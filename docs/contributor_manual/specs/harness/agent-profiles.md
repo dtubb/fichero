@@ -181,7 +181,7 @@ harnesses over time and a bake-off is just runs that share a brief.
 
 ### D. Required MCP servers; project profile; declared workflows
 
-- `agent-profiles.mcp.required` [GAP] (#6624) (owner 2026-11-16: Pi workers were confused without them) — jcodemunch
+- `agent-profiles.mcp.required` [PARTIAL] (#6624) (owner 2026-11-16: Pi workers were confused without them) — jcodemunch
   and jdocmunch are **required** for every worker on every harness: the adapter writes both, the index is built or
   refreshed over the worktree as the worker user before the first prompt (under the workroot, never the owner's
   home), and a harness that cannot load them, or a start whose index build fails, **cannot take a lane**: it refuses
@@ -198,7 +198,7 @@ harnesses over time and a bake-off is just runs that share a brief.
   adapter's generated config names the two required servers with commands the worker user can run; a fake adapter
   whose MCP answer is `Unsupported` refuses; a failed index build refuses; a testing × swift worker's config has the
   Xcode set and no engine server, a testing × python worker's the reverse; a server the project lacks yields a
-  row; the assembled prompt names exactly the delivered servers. Test (to write): fichero-builder/tests/test_mcp_servers (new).
+  row; the assembled prompt names exactly the delivered servers. Test: fichero-builder/tests/test_mcp_servers. Built for the Claude adapter (the two servers, the index build, the refusals, role x stack x project sets, the prompt line); left: nothing copies jdocmunch into `<workroot>/bin` as `codemap.provide` does for jcodemunch, jdocmunch's `index-local` verb is unchecked against a real install, no role, stack or project prompt file carries a `tools:` list yet, and the other adapters.
 - `agent-profiles.project.profile` [GAP] (#6627) — a project is its `harness.toml`: a `[project]` table (name, kind
   `code`, `data` or `text` (`data` is research on a Fichero library's records, the sibling's § E), languages, tools by name and path, the checks it owns, the paths each rung applies to, the
   integration branch) beside the existing `[check]`, `[policy]`, `[jail]`, `[land]`, `[models]` tables; the builder's
