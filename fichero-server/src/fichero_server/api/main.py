@@ -2954,6 +2954,7 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     # Slice 14 (#4935): campaigns of writing -- what lies over what.
     (document_campaigns.router, "/api", ["campaigns"]),
     # #5545: a page marked checked for names or statements -- the pages a names set may learn from.
+    # No endpoints of its own: included so importing it registers `page.mark_checked` / `page.restore_checked`.
     (document_page_checked.router, "/api", ["pages"]),
     # Source-model (#4943): a file becomes a pass. The export half lives in
     # `page_export`; this is the way in, so `source.format.everywhere` has both

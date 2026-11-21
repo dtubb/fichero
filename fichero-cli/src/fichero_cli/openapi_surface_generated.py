@@ -13267,18 +13267,6 @@ def register_generated_openapi_commands(
         root_app.add_typer(target_app, name='pages')
         existing_apps['pages'] = target_app
 
-    @target_app.command("checked")
-    def pages_checked_get(
-        ctx: typer.Context,
-        document_id: str = typer.Argument(..., help='Document Id'),
-    ) -> None:
-        """Page Checked (GET /api/pages/{document_id}/checked)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = f"/api/pages/{document_id}/checked"
-            params = None
-            return client.request("GET", endpoint_path, params=params)
-        invoke(ctx, op_call)
-
     @target_app.command("get-image-chain")
     def pages_get_image_chain_get(
         ctx: typer.Context,

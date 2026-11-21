@@ -16765,48 +16765,6 @@
         }
       }
     },
-    "/api/pages/{document_id}/checked": {
-      "get": {
-        "tags": [
-          "pages"
-        ],
-        "summary": "Page Checked",
-        "operationId": "page_checked_api_pages__document_id__checked_get",
-        "parameters": [
-          {
-            "name": "document_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Document Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageCheckedResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/documents/{doc_id}/import": {
       "post": {
         "tags": [
@@ -70826,37 +70784,6 @@
         ],
         "title": "CheckVerdictParams"
       },
-      "CheckedState": {
-        "properties": {
-          "checked": {
-            "type": "boolean",
-            "title": "Checked"
-          },
-          "by": {
-            "type": "string",
-            "nullable": true,
-            "title": "By"
-          },
-          "at": {
-            "type": "string",
-            "nullable": true,
-            "title": "At"
-          },
-          "cleared": {
-            "type": "string",
-            "nullable": true,
-            "title": "Cleared"
-          }
-        },
-        "type": "object",
-        "required": [
-          "checked",
-          "by",
-          "at",
-          "cleared"
-        ],
-        "title": "CheckedState"
-      },
       "ChecklistCreateRequest": {
         "properties": {
           "project_id": {
@@ -97352,22 +97279,6 @@
           "password"
         ],
         "title": "OwnerPasswordRequest"
-      },
-      "PageCheckedResponse": {
-        "properties": {
-          "names": {
-            "$ref": "#/components/schemas/CheckedState"
-          },
-          "statements": {
-            "$ref": "#/components/schemas/CheckedState"
-          }
-        },
-        "type": "object",
-        "required": [
-          "names",
-          "statements"
-        ],
-        "title": "PageCheckedResponse"
       },
       "PageExportResponse": {
         "properties": {
