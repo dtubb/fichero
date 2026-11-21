@@ -778,6 +778,10 @@ class Segment(BaseModel):
     #: One mark per segment (#4928): ticked | crossed | struck | none. Set only through `segment.update`.
     mark_state: str = "none"
     provenance_kind: ProvenanceKind
+    #: Ground truth on a region or table (`truth.mark.on-a-region`, #4947): the person who marked it and when, set only
+    #: by `segment.ground_truth`. Marked iff ``ground_truth_at`` is set. Who made the shape stays `provenance_kind`.
+    ground_truth_by: str | None = None
+    ground_truth_at: datetime | None = None
     created_by: str | None = None
     #: Starts at 1; compare-and-set and stale-edit refusal arrive in slice 5.
     version: int = 1
