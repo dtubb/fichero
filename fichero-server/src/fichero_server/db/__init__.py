@@ -482,6 +482,8 @@ def _fold_for_search(text: str) -> str:
     """
     if not text:
         return ""
+    if text.isascii():  # NFKD leaves ASCII alone and ASCII has no combining marks: the fold is the casefold (#6897)
+        return text.casefold()
     # SCRIPT-AWARE mark handling (Daniel's ruling, #4604 Q9): combining marks
     # are ACCENTS in Latin/Greek/Cyrillic (and optional pointing in
     # Arabic/Hebrew) — strip them so keyboard-ASCII queries match. In the
@@ -496,7 +498,7 @@ def _fold_for_search(text: str) -> str:
             if base_preserves_marks:
                 out.append(c)
             continue
-        base_preserves_marks = _script_preserves_marks(ord(c))
+        base_preserves_marks = c >= "\u0900" and _script_preserves_marks(ord(c))  # every significant range starts at U+0900
         out.append(c)
     return "".join(out)
 
@@ -7289,6 +7291,35 @@ class Database(DatabaseEmbeddingMixin):
             logger.warning("KG evidence leg failed; ranking without it: %s", exc)
             return []
 
+    def _search_eligible_ids(self, document_ids: list[str], embedded_doc_ids: Any) -> set[str]:
+        """The ids `_is_active_document_id` accepts and `_has_indexed_page_children` does not, from two statements per 500
+        ids instead of two or three reads per id (#6897)."""
+        eligible: set[str] = set()
+        for start in range(0, len(document_ids), 500):
+            chunk = document_ids[start: start + 500]
+            placeholders = ",".join(f"$i{i}" for i in range(len(chunk)))
+            params = {f"i{i}": doc_id for i, doc_id in enumerate(chunk)}
+            live = self._execute(
+                f"SELECT id, doc_type FROM documents WHERE id IN ({placeholders}) "
+                "AND deleted_at IS NULL AND COALESCE(exclude_from_search, FALSE) = FALSE",
+                params,
+                fetch="all",
+            )
+            superseded = {
+                parent_id
+                for page_id, parent_id in self._execute(
+                    f"SELECT id, parent_id FROM documents WHERE parent_id IN ({placeholders}) AND doc_type = 'page'",
+                    params,
+                    fetch="all",
+                )
+                if page_id in embedded_doc_ids
+            }
+            eligible.update(
+                doc_id for doc_id, doc_type in live
+                if not (str(getattr(doc_type, "value", doc_type)) == "file" and doc_id in superseded)
+            )
+        return eligible
+
     def _is_active_document_id(self, document_id: str | None) -> bool:
         """True when the document may appear in search results: it exists,
         is not soft-deleted, and is not excluded from search (#4580 — the
@@ -8012,8 +8043,14 @@ class Database(DatabaseEmbeddingMixin):
                         and (scope_ids is None or row[0] in scope_ids)
                     ]
 
-                    if uncovered_ids:
+                    scan_terms = [t for t in folded_terms if t]
+                    if uncovered_ids and scan_terms:
                         rows: list[Any] = []
+                        # SQL prefilter (#6897): a page whose text is pure ASCII folds to its own lower-casing, so
+                        # the database can say whether a term is in it without the text leaving the database; every
+                        # page with any other character still goes to `_fold_for_search` (its fold is not SQL's).
+                        term_params = {f"t{i}": t for i, t in enumerate(scan_terms)}
+                        term_clause = " OR ".join(f"contains(lower(d.page_content), $t{i})" for i in range(len(scan_terms)))
                         for chunk_start in range(0, len(uncovered_ids), 500):
                             chunk = uncovered_ids[chunk_start: chunk_start + 500]
                             chunk_placeholders = ",".join(
@@ -8022,6 +8059,8 @@ class Database(DatabaseEmbeddingMixin):
                             chunk_params = {
                                 f"u{i}": doc_id for i, doc_id in enumerate(chunk)
                             }
+                            chunk_params.update(term_params)
+                            chunk_params["ascii_only"] = r"^[\x00-\x7F]*$"
                             rows.extend(
                                 self._execute(
                                     f"""
@@ -8029,17 +8068,16 @@ class Database(DatabaseEmbeddingMixin):
                                            d.created_at, d.updated_at, d.page_content
                                     FROM documents d
                                     WHERE d.id IN ({chunk_placeholders})
+                                      AND (NOT regexp_matches(d.page_content, $ascii_only) OR {term_clause})
                                     """,
                                     chunk_params,
                                     fetch="all",
                                 )
                             )
+                        eligible_ids = self._search_eligible_ids([row[0] for row in rows], embedded_doc_ids)
                         matched = []
                         for row in rows:
-                            document_id = row[0]
-                            if not self._is_active_document_id(document_id):
-                                continue
-                            if self._has_indexed_page_children(document_id):
+                            if row[0] not in eligible_ids:
                                 continue
                             folded_content = _fold_for_search(str(row[6] or ""))
                             if not any(term and term in folded_content for term in folded_terms):
