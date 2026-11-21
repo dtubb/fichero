@@ -1,0 +1,71 @@
+"""A page marked checked for names (#5545), tested to the spec
+(docs/contributor_manual/specs/kg/kg-entities-and-statements.md): `kg.teach.page-is-checked-for-names`.
+
+Through the public routes: the mark as the audited action `page.mark_checked` through `POST /api/actions/invoke`,
+its undo through `POST /api/actions/audit/{id}/undo`, and the read `GET /api/pages/{id}/checked`.
+"""
+from __future__ import annotations
+
+import fichero_server.api.main  # noqa: F401  (registers every action)
+from fichero_server.knowledge.page_checked import checked_pages
+from fichero_server.models import DocType, Document, FileType
+
+
+def _page(db, text="Ysabel de Rojas fue a Cali."):
+    doc = Document(name="p.png", doc_type=DocType.file, file_type=FileType.image, page_content=text)
+    db.save(doc)
+    return doc.id
+
+
+def _ok(response):
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _mark(client, doc_id, work="names"):
+    return _ok(client.post("/api/actions/invoke", json={"name": "page.mark_checked",
+                                                        "params": {"document_id": doc_id, "work": work}}))
+
+
+def _checked(client, doc_id):
+    return _ok(client.get(f"/api/pages/{doc_id}/checked"))
+
+
+def test_kg_teach_page_is_checked_for_names__the_mark_names_who_and_when_per_kind_of_work(db, client):
+    """kg.teach.page-is-checked-for-names: "The mark is per page and per kind of work (names; statements,
+    separately), names who made it and when"; a page with no mark is not checked."""
+    doc_id = _page(db)
+    assert _checked(client, doc_id)["names"] == {"checked": False, "by": None, "at": None, "cleared": None}
+
+    marked = _mark(client, doc_id)
+    names = _checked(client, doc_id)["names"]
+    assert names["checked"] is True and names["by"] and names["at"] and names["cleared"] is None
+    assert _checked(client, doc_id)["statements"]["checked"] is False, "names and statements are marked apart"
+    assert checked_pages(db, [doc_id, _page(db)], "names") == [doc_id]
+
+    _ok(client.post(f"/api/actions/audit/{marked['audit_id']}/undo"))
+    assert _checked(client, doc_id)["names"]["checked"] is False, "the mark is an audited, undoable action"
+
+
+def test_kg_teach_page_is_checked_for_names__a_correction_of_the_reading_clears_the_mark_in_words(db, client):
+    """kg.teach.page-is-checked-for-names: the mark "is cleared in words when the page's text changes under it (a
+    correction of the reading after the mark)"."""
+    doc_id = _page(db)
+    _mark(client, doc_id)
+    page = db.get(Document, doc_id)
+    page.page_content = "Ysabel de Rojas fue a Popayán."
+    db.save(page)
+
+    names = _checked(client, doc_id)["names"]
+    assert names["checked"] is False
+    assert names["cleared"].startswith("the page's text changed after the mark")
+    assert checked_pages(db, [doc_id], "names") == []
+
+
+def test_kg_teach_page_is_checked_for_names__an_unknown_page_or_work_is_refused(db, client):
+    assert client.post("/api/actions/invoke", json={"name": "page.mark_checked",
+                                                    "params": {"document_id": "nope", "work": "names"}}
+                       ).status_code == 404
+    assert client.post("/api/actions/invoke", json={"name": "page.mark_checked",
+                                                    "params": {"document_id": _page(db), "work": "dates"}}
+                       ).status_code == 422

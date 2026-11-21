@@ -9211,6 +9211,18 @@
     "pages": [
       {
         "method": "GET",
+        "path": "/pages/{document_id}/checked",
+        "operation_id": "page_checked_api_pages__document_id__checked_get",
+        "summary": "Page Checked",
+        "path_params": [
+          "document_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "PageCheckedResponse"
+      },
+      {
+        "method": "GET",
         "path": "/pages/{page_id}/image-chain",
         "operation_id": "get_image_chain_api_pages__page_id__image_chain_get",
         "summary": "Get Image Chain",
