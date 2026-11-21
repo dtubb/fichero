@@ -2,9 +2,10 @@
 
 Kraken lists regions by TYPE then in its own order, and a detector lists them by score, so the first
 region of a page need not be its top (a page's second block was read first). This orders
-boxes from where they are: an XY-cut, the cut taken on the axis with the widest gap (a column gutter
-beats a paragraph gap), columns taken in the page's direction, marginalia put after the body block they
-sit beside. Pure geometry, no model.
+boxes from where they are: an XY-cut, columns first when every column runs down most of the group's height
+(a gutter beats a paragraph break level in both columns), else the cut taken on the axis with the widest gap,
+columns taken in the page's direction, marginalia put after the body block they sit beside. Pure geometry,
+no model.
 
 ponytail: a recursive XY-cut, no learned layout. It orders a page whose blocks have gaps between them;
 a page with blocks that interlock (an L-shaped region) falls back to top-then-side, which is the order
@@ -24,6 +25,9 @@ _CORE = 0.15
 #: A column gutter must be this many times the widest gap down the page before columns are read first: a
 #: paragraph gap is small beside a gutter, but blocks that merely overlap sideways are not columns.
 _COLUMN_BIAS = 2.0
+#: A run cut off sideways is a column when it runs down at least this share of its group's height: then the
+#: gutter wins over any gap down the page, so two columns whose paragraphs break level are not read row by row (#6823).
+_COLUMN_HEIGHT = 0.5
 #: The most a box's core shrinks, as a share of the group's extent on the axis.
 _MAX_PAD = 0.02
 
@@ -66,7 +70,13 @@ def _cut(boxes: list[Box], members: list[int], rtl: bool) -> list[int]:
         return list(members)
     across, across_gap = _groups(boxes, members, 0)
     down, down_gap = _groups(boxes, members, 1)
-    if len(across) > 1 and (len(down) == 1 or across_gap > _COLUMN_BIAS * down_gap):
+    height = max(boxes[i][3] for i in members) - min(boxes[i][1] for i in members)
+
+    def runs_down(run: list[int]) -> bool:
+        return max(boxes[i][3] for i in run) - min(boxes[i][1] for i in run) >= _COLUMN_HEIGHT * height
+
+    columns = len(across) > 1 and height > 0 and all(runs_down(run) for run in across)
+    if len(across) > 1 and (columns or len(down) == 1 or across_gap > _COLUMN_BIAS * down_gap):
         runs = list(reversed(across)) if rtl else across
     elif len(down) > 1:
         runs = down
@@ -95,6 +105,17 @@ def reading_order(boxes: list[Box], *, direction: str | None = None, kinds: list
     if not ordered:
         return sorted(margins, key=lambda i: boxes[i][1])
     return [j for i in ordered for j in [i, *host.get(i, [])]]
+
+
+def order_kept(reference: list[Any], read: list[Any]) -> float:
+    """The corpus measure's order figure: the share of the checked text's steps from one line to the next that the
+    read also takes, the next line straight after (1.0 kept, 0.0 for columns read across). A line the read lost
+    loses the steps into and out of it."""
+    steps = list(zip(reference, reference[1:]))
+    if not steps:
+        return 1.0
+    taken = set(zip(read, read[1:]))
+    return sum(step in taken for step in steps) / len(steps)
 
 
 def _bbox(polygon: list[list[float]]) -> Box:
