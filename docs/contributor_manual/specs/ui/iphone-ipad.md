@@ -64,23 +64,24 @@ paged container with a small indicator, where a zoomed picture keeps its own pan
 
 ### The project the phone asks the Mac for
 
-- `ios.project.never-its-own-path` — **[BROKEN]** (#6754; the same fault as #5965 and #6555, which fixed the load and the
+- `ios.project.never-its-own-path` — **[PARTIAL]** (#6754; the same fault as #5965 and #6555, which fixed the load and the
   two pollers but not the window) from its first frame, a paired iPhone or iPad addresses only a project of the Mac it is
   paired with. A path inside the device's own container is never sent to a Mac as the project, by any view, at launch,
-  after the app was put away and reopened, or after the Mac restarted. Today `LibraryManager.loadGlobalLibrary`
-  (`Models/LibraryManager.swift`) always builds the always-there slot from the device's own Application Support path, and
-  the Mac's project replaces it only on the connected edge (`refreshAfterBackendBecameReady`, reached from the
-  `isBackendRunning` change in `FicheroApp_iOS.swift`). Until then the window is mounted on the device's own reference
-  (the gate draws the workspace while connecting), and `LibraryWorkspaceRoot`'s task, keyed on the same
-  `isBackendRunning` flip, starts the change stream, the Activity poll and the font loads in the same turn the replacement
-  is queued in, so which runs first is not decided by the code. Every call that goes out with the device's path is a 403
-  (`library_outside_allowed_locations`; measured below). iOS ends a put-away app freely, so "after a relaunch" is the
-  common case, not a rare one. Rule: on a device with no engine, when a project is paired the always-there slot is BUILT
-  from the paired path, before any view mounts; when none is paired there is no project reference at all and the window
-  shows `ios.project.problem-is-shown`. The replacement by a same-id reference (and the "re-watch the replaced stores"
-  repairs that followed it) is then not needed on the device. Test (not yet written):
-  `PairedLaunchLibraryTests.swift` (a paired device's first always-there reference has
-  the paired path; an unpaired one has none; no request built from the first reference carries a container path).
+  after the app was put away and reopened, or after the Mac restarted. iOS ends a put-away app freely, so "after a
+  relaunch" is the common case, not a rare one. Rule: on a device with no engine, when a project is paired the
+  always-there slot is BUILT from the paired path, before any view mounts; when none is paired there is no project
+  reference at all and the window shows `ios.project.problem-is-shown`. The replacement by a same-id reference (and the
+  "re-watch the replaced stores" repairs that followed it) is then not needed on the device. **Built:**
+  `LibraryManager.loadGlobalLibrary` (`Models/LibraryManager.swift`) builds the slot from
+  `AlwaysThereProject.launchURL` (`Models/AlwaysThereProject.swift`): a device whose engine is another Mac
+  (`EngineConfig.requiresExternalBackendConnection`) gets `RemoteAccessConfig.pairedLibraryPath`, or no reference when
+  none is paired; a device with its own engine keeps its own package. Before this the slot was always the device's own
+  Application Support package until the connected edge replaced it, and every call that went out with it was a 403
+  (`library_outside_allowed_locations`, made before authentication, so the stored credential was not the cause). Not
+  run on a device; the window's mount order after the change is not tested. Test:
+  `fichero/Tests/Unit/general/Sharing/PairedLaunchLibraryTests.swift` (a paired device's first always-there reference
+  has the paired path and the device token is read back for the host; an unpaired one has none; only a device with its
+  own engine addresses its own package).
 - `ios.project.problem-is-shown` — **[BROKEN]** (#6754) when the Mac refuses the project the phone asked for, serves none
   to this device, or cannot be asked, the phone says which in one sentence where the items would be, with the buttons that
   fix it: **Choose Project…** (the Mac's list for this device), **Reconnect**, and **Pair Again…** when the Mac no longer
