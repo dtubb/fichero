@@ -741,7 +741,7 @@ security = "type:bug"
 needs-design = "needs-spec"
 
 [perf.workloads]
-# #6600 Step 3 (perf-sweep.workload.set): the ten fixed workloads of the performance sweep. side, driver (a pytest or script command from the
+# #6600 Step 3 (perf-sweep.workload.set): the fixed workloads of the performance sweep (w1-w5 and w11-w14 engine, w6-w10 app). side, driver (a pytest or script command from the
 # repo root, or FICHERO_PERF_WORKLOAD=<w> for an app scenario in the Dev Local build), corpus (a name in scripts/perf_corpus.json), outputs
 # (the directories the workload writes, which the disk reader subtracts) and budget_s. A workload missing one is refused by name.
 w1 = { side = "engine", corpus = "perf-trial-samples", budget_s = 900, outputs = ["library", "cache", "log"], driver = [
@@ -756,6 +756,14 @@ w4 = { side = "engine", corpus = "perf-trial-samples", budget_s = 3600, outputs 
   "pytest fichero-server/tests/perf/test_entity_list_perf.py fichero-server/tests/perf/test_entity_detail_perf.py fichero-server/tests/perf/test_kg_claims_list_perf.py fichero-server/tests/perf/test_kg_graph_build_perf.py fichero-server/tests/perf/test_kg_neighbourhood_perf.py"] }
 w5 = { side = "engine", corpus = "perf-trial-samples", budget_s = 300, outputs = ["library", "log"], driver = [
   "python scripts/perf_activity_store_5645.py"] }
+w11 = { side = "engine", corpus = "perf-scale-5k", budget_s = 240, outputs = ["library", "log"], driver = [
+  "pytest fichero-server/tests/perf/test_scale_listing_perf.py"] }
+w12 = { side = "engine", corpus = "perf-scale-5k", budget_s = 240, outputs = ["library", "log"], driver = [
+  "pytest fichero-server/tests/perf/test_scale_search_perf.py"] }
+w13 = { side = "engine", corpus = "perf-trial-page", budget_s = 240, outputs = ["library", "log"], driver = [
+  "pytest fichero-server/tests/perf/test_scale_segments_perf.py"] }
+w14 = { side = "engine", corpus = "perf-scale-5k", budget_s = 240, outputs = ["library", "log"], driver = [
+  "pytest fichero-server/tests/perf/test_scale_event_writes_perf.py"] }
 w6 = { side = "app", corpus = "perf-trial-samples", budget_s = 120, outputs = ["library", "log", "trace"], driver = "FICHERO_PERF_WORKLOAD=w6" }
 w7 = { side = "app", corpus = "perf-trial-samples", budget_s = 120, outputs = ["library", "log", "trace"], driver = "FICHERO_PERF_WORKLOAD=w7" }
 w8 = { side = "app", corpus = "perf-trial-page", budget_s = 180, outputs = ["library", "log", "trace"], driver = "FICHERO_PERF_WORKLOAD=w8" }
