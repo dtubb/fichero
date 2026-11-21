@@ -65,15 +65,25 @@ def test_a_failed_copy_says_why_and_the_worker_still_runs(world, monkeypatch, ca
     assert "disk full" in capsys.readouterr().out
 
 
-def test_prepare_registers_only_the_copied_server_and_keeps_the_strict_config(world, tmp_path, monkeypatch):
+def _jdocmunch(world):
+    """mcp_servers requires jdocmunch too (agent-profiles.mcp.required, #6624); provide does not copy it yet."""
+    d = world.wr / "bin" / "jdocmunch-mcp"
+    d.write_text("#!/bin/sh\n")
+    d.chmod(0o755)
+    return str(d)
+
+
+def test_prepare_registers_the_two_index_servers_and_keeps_the_strict_config(world, tmp_path, monkeypatch):
     wt = tmp_path / "wt"
     wt.mkdir()
     subprocess.run(["git", "-C", str(wt), "init", "-q"], check=True)
     monkeypatch.setenv("HOME", str(tmp_path / "h"))
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gc"))
-    w = codemap.provide(world.root)
+    w, d = codemap.provide(world.root), _jdocmunch(world)
     argv = start_tool.prepare(world.root, wt, "do it", tmp_path / "scratch")
-    assert json.loads((tmp_path / "scratch" / "mcp.json").read_text()) == {"mcpServers": {"jcodemunch": {"type": "stdio", "command": w, "args": [], "env": {}}}}
+    assert json.loads((tmp_path / "scratch" / "mcp.json").read_text()) == {"mcpServers": {
+        "jcodemunch": {"type": "stdio", "command": w, "args": [], "env": {}},
+        "jdocmunch": {"type": "stdio", "command": d, "args": [], "env": {}}}}
     assert "--strict-mcp-config" in argv
 
 
@@ -86,6 +96,7 @@ def test_prepare_makes_the_workers_git_commit_as_claude(world, tmp_path, monkeyp
     for k in start_tool.AUTHOR:
         monkeypatch.delenv(k, raising=False)
     codemap.provide(world.root)
+    _jdocmunch(world)
     start_tool.prepare(world.root, wt, "do it", tmp_path / "scratch")
     (wt / "f").write_text("x")
     subprocess.run(["git", "-C", str(wt), "add", "f"], check=True)
