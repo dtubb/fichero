@@ -543,10 +543,11 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   held-out set, and the set says how many were left out for it. The mark is per page and per kind of work (names;
   statements, separately), names who made it and when, and is cleared in words when the page's text changes under it
   (a correction of the reading after the mark). The check set of `kg.names.measured` is the pages that carry the mark.
-  Built (engine): the audited, undoable action `page.mark_checked` (`work`: names or statements) and the read
-  `GET /api/pages/{id}/checked` (`api/routes/document/page_checked.py`); the mark keeps who, when and a fingerprint
+  Built (engine): the audited, undoable action `page.mark_checked` (`work`: names or statements,
+  `api/routes/document/page_checked.py`), which returns the page's state; the mark keeps who, when and a fingerprint
   of the page text a mention's offsets count in, and reads as cleared, in words, once that text differs
-  (`knowledge/page_checked.checked_state`); `checked_pages` lists the marked pages. Not built: the mark in the app,
+  (`knowledge/page_checked.checked_state`); `checked_pages` lists the marked pages. Not built: the mark in the app
+  with its read route (a route no app code calls is a gap in the endpoint coverage matrix, so the two come together),
   and the set's count of pages left out for want of it (the builder, `kg.teach.names-set-from-corrections`).
   *Test:* `fichero-server/tests/unit/knowledge/test_page_checked_for_names.py` (a marked page is in, per kind of work, and
   undo takes the mark away; correcting its reading clears the mark and says so). Not yet tested: an unmarked page
