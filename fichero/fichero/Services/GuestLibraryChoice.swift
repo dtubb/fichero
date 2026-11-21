@@ -15,10 +15,11 @@ enum GuestLibraryChoice {
     /// old to list them (404 or 405), or not reachable. The guest drops its own local library for each of these: its own path is
     /// never what a remote host is asked about (## 688).
     static func problemWords(for error: Error) -> String {
+        if isNotSignedIn(error) {
+            return "This device is not signed in to the Mac it is connected to. Pair it again from that Mac."
+        }
         if let api = error as? APIError {
             switch api {
-            case .httpError(let status, _) where status == 401 || status == 403:
-                return "This device is not signed in to the Mac it is connected to. Pair it again from that Mac."
             case .httpError(let status, _) where status == 404 || status == 405:
                 return "The Mac you are connected to needs a newer Fichero to share its projects."
             case .notFound:
@@ -28,6 +29,12 @@ enum GuestLibraryChoice {
             }
         }
         return "The Mac you are connected to cannot be reached right now."
+    }
+
+    /// Whether the host answered that this device is not signed in (401 or 403): the Mac no longer knows it.
+    static func isNotSignedIn(_ error: Error) -> Bool {
+        guard case .httpError(let status, _)? = error as? APIError else { return false }
+        return status == 401 || status == 403
     }
 
     /// The current library once the guest's local ones are dropped: it keeps a library of the HOST it already had, else takes

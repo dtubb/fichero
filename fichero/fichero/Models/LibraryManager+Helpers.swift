@@ -284,12 +284,12 @@ extension LibraryManager {
                 guestLibraryProblem = nil
                 adoptRemoteLibrary(at: path)
             case .none:
-                guestLibraryProblem = GuestLibraryChoice.noneServedWords
+                guestLibraryProblem = .noneServed
                 dropLocalLibraryForRemoteHost()
             }
         } catch {
             libraryManagerLogger.error("Could not ask the host which libraries it serves: \(error.localizedDescription, privacy: .public)")
-            guestLibraryProblem = GuestLibraryChoice.problemWords(for: error)
+            guestLibraryProblem = .asking(failedWith: error)
             dropLocalLibraryForRemoteHost()
         }
     }
@@ -477,12 +477,13 @@ extension LibraryManager {
                 """
             )
             // The host refused this library: another try sends the same path (#6555). Stop, and say so.
-            if GuestLibraryChoice.isLibraryRefusal(store.error) { guestLibraryProblem = GuestLibraryChoice.refusedWords; return }
+            if GuestLibraryChoice.isLibraryRefusal(store.error) { guestLibraryProblem = .refused; return }
             scheduleLoadRetry(for: library)
             return
         }
 
         libraryLoadRetryAttempts.removeValue(forKey: library.id)
+        guestLibraryProblem = nil  // a project of the host loaded: the problem bar's sentence is no longer true
         // NOTHING creates an Inbox (ruling 2026-08-31). `ensureInboxFolder` ran
         // here on every successful load: it seeded a brand-new library with a
         // folder it had no use for and re-created a deleted one forever. Loose

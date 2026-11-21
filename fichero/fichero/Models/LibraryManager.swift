@@ -21,8 +21,9 @@ class LibraryManager {
 
     /// The currently active library (used for new tabs/windows)
     var currentLibraryId: UUID?
-    /// Why a paired guest has no library to address on its host (the host serves none for it), said in words (#5965).
-    var guestLibraryProblem: String?
+    /// Why a paired guest has no library to address on its host, said in words with the buttons that fix it (#5965,
+    /// `ios.project.problem-is-shown`). The iOS window draws it as `GuestLibraryProblemBar`; a library that loads clears it.
+    var guestLibraryProblem: GuestLibraryProblem?
 
     /// Cross-window "Open in New Tab / New Window" intent (#1685). Set just
     /// before `openWindow(id: "main")`; the destination LibraryView consumes

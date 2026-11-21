@@ -173,6 +173,18 @@ private struct FicheroSharedPlatformRoot: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if IOSConnectionRecoveryPolicy.offersRecovery(phase: appState.engine.phase) {
                 IOSConnectionRecoveryBar { await reconnectToConfiguredHost() }
+            } else if let problem = libraryManager.guestLibraryProblem {
+                // Connected, but the Mac gives this device no project: say why (`ios.project.problem-is-shown`).
+                GuestLibraryProblemBar(
+                    problem: problem,
+                    onChooseProject: { showingChooser = true },
+                    onReconnect: { await reconnectToConfiguredHost() },
+                    onPairAgain: {
+                        libraryManager.guestLibraryProblem = nil
+                        RemoteClientPairing.forgetPairing()
+                        appState.engine.markSetupNeeded()
+                    }
+                )
             }
         }
         .background { Color.clear.sheet(isPresented: $showingChooser) { NavigationStack { chooser } } }
