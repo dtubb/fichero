@@ -1129,6 +1129,79 @@ def unchoose_reading(
     )
 
 
+class ReadingGroundTruthParams(BaseModel):
+    """`reading.ground_truth` — "this reading is right" (`source.reading.ground-truth-is-a-reading`, #4947)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    segment_id: str
+    reading_id: str
+    #: True marks the reading ground truth; False unmarks it.
+    ground_truth: bool
+
+
+def _invert_reading_ground_truth(before, after, ctx: ActionContext):
+    """Undo puts back the reading that was marked before, or unmarks the one this call marked."""
+    if before.get("reading_ids"):
+        return ("reading.ground_truth", {"segment_id": before["segment_id"],
+                                         "reading_id": before["reading_ids"][0], "ground_truth": True})
+    return ("reading.ground_truth", {"segment_id": before["segment_id"],
+                                     "reading_id": before["reading_id"], "ground_truth": False})
+
+
+@action(
+    "reading.ground_truth",
+    ReadingGroundTruthParams,
+    domains=["representation", "segment"],
+    undoable=True,
+    invert=_invert_reading_ground_truth,
+)
+def mark_reading_ground_truth(
+    db: Database,
+    params: ReadingGroundTruthParams,
+    ctx: ActionContext,
+) -> tuple[dict, ChangeSpec]:
+    """Mark one reading of a segment as its ground truth, or unmark it. Only a person may (403 for a machine).
+
+    One reading per segment, kind and level is marked: a mark clears the others at that kind and level. The mark
+    records who and when on the reading; the text and who made the reading are not touched.
+    """
+    _assert_a_person(ctx, "ground truth")
+    assert_not_provisional(params.reading_id, what="reading_id")
+    segment = _live_segment(db, params.segment_id)
+    reading = db.get(ContentRepresentation, params.reading_id)
+    if reading is None or reading.retracted_at is not None:
+        raise LookupError(f"Content representation not found: {params.reading_id}")
+    if reading.segment_id != segment.id:
+        raise ValueError(f"reading {reading.id} reads segment {reading.segment_id}, not {segment.id}")
+
+    level = counting_level(reading.level)
+    same = [
+        row for row in db.query(ContentRepresentation, segment_id=segment.id)
+        if row.kind == reading.kind and counting_level(row.level) == level
+    ]
+    marked_before = [row.id for row in same if row.ground_truth_at is not None]
+    now = utc_now()
+    for row in same:
+        mark = params.ground_truth and row.id == reading.id
+        if mark:
+            db.save(row.model_copy(update={"ground_truth_by": ctx.actor, "ground_truth_at": now}))
+        elif row.ground_truth_at is not None and (params.ground_truth or row.id == reading.id):
+            db.save(row.model_copy(update={"ground_truth_by": None, "ground_truth_at": None}))
+
+    before = {"segment_id": segment.id, "reading_id": reading.id, "reading_ids": marked_before}
+    after = {"segment_id": segment.id, "reading_ids": [reading.id] if params.ground_truth else []}
+    return after, ChangeSpec(
+        domains=["representation", "segment"],
+        target_ids=[reading.id, *marked_before],
+        before=before,
+        after=after,
+        emit_type="reading.ground_truth_changed",
+        document_ids=[segment.document_id],
+        segment_ids=[segment.id],
+    )
+
+
 class ReadingChooseManyParams(BaseModel):
     """`reading.choose_many` — "Accept all N": confirm every line's review reading on one page (`wide.review.accept-line-and-all`)."""
 
