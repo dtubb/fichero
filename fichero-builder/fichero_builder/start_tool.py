@@ -78,7 +78,7 @@ _READ_PROMPT = 'f=$1; b=$2; shift 2; exec "$@" --append-system-prompt "$(cat "$f
 
 
 def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_bin: str = "claude", *, role: str | None = None,
-            stack: str | None = None, project: str | None = None) -> list[str]:
+            stack: str | None = None, project: str | None = None, adapter: adapters.Adapter = adapters.ClaudeCode()) -> list[str]:
     """Write settings.json, mcp.json under `scratch` and the commit-msg hook in the clone; return claude's argv, whose
     --append-system-prompt is the assembled common + role + stack + project (profiles.assemble)."""
     root, worktree, scratch = Path(root), Path(worktree), Path(scratch)
@@ -97,9 +97,10 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
     for k, v in (("user.name", AUTHOR["GIT_AUTHOR_NAME"]), ("user.email", AUTHOR["GIT_AUTHOR_EMAIL"])):
         subprocess.run(["git", "config", "--global", k, v], check=True)
     try:
+        adapters.require_lane_capable(adapter)  # a harness that cannot load the servers never takes a lane
         table = mcp_servers.servers(root, role=role, stack=stack, project=project)
         mcp_servers.build_index(table, worktree)  # a failed build raises: no lane starts without the index
-    except mcp_servers.McpRefused as e:
+    except adapters.AdapterRefused as e:
         journal.append("mcp", refused=str(e), worktree=str(worktree))
         raise
     mcp_servers.write(scratch, table)  # with --strict-mcp-config: this file is all the worker gets

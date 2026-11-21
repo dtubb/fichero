@@ -115,3 +115,17 @@ def test_prompt_and_config_name_exactly_the_delivered_servers(tmp_path, monkeypa
     cfg = sorted(json.loads((scratch / "mcp.json").read_text())["mcpServers"])
     assert cfg == ["jcodemunch", "jdocmunch"]
     assert "MCP servers you have: jcodemunch, jdocmunch." in (scratch / "prompt.md").read_text()
+
+
+def test_a_harness_that_cannot_load_the_servers_refuses_the_start_with_a_journal_row(tmp_path, monkeypatch):
+    class NoMcp(adapters.ClaudeCode):
+        def answer(self, q):
+            return adapters.Unsupported("cannot load servers") if q == "mcp" else super().answer(q)
+
+    root = _root(tmp_path)
+    wt = _wt(tmp_path, monkeypatch)
+    with pytest.raises(adapters.AdapterRefused, match="cannot load servers"):
+        start_tool.prepare(root, wt, "x", tmp_path / "s", adapter=NoMcp())
+    rows = [r for r in journal.read() if r["event"] == "mcp"]
+    assert len(rows) == 1 and "cannot load servers" in rows[0]["refused"]
+    assert not (tmp_path / "s" / "mcp.json").exists() and not (tmp_path / "s" / "prompt.md").exists()
