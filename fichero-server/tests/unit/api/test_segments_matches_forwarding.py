@@ -765,6 +765,18 @@ class TestEveryEmitTypeCarriesItsIdLists:
         assert call["pass_ids"] == [pass_row.id]
         assert call["document_ids"] == [doc.id]
 
+    def test_segment_ground_truth_changed(self, db, captured):
+        """#4947: marking a region ground truth tells every open window which region and page changed."""
+        doc = _make_doc(db)
+        pass_row = _make_pass(db, doc.id)
+        region = _make_segment(db, document_id=doc.id, pass_id=pass_row.id, rect=[0.1, 0.1, 0.5, 0.5], kind="region")
+        ctx = _ctx(db, actor="daniel")
+        registry.invoke(db, "segment.ground_truth", {"segment_ids": [region.id], "ground_truth": True}, ctx)
+        call = captured[-1]
+        assert call["type"] == "segment.ground_truth_changed"
+        assert call["segment_ids"] == [region.id]
+        assert call["document_ids"] == [doc.id]
+
     def test_segment_created(self, db, captured):
         doc = _make_doc(db)
         pass_row = _make_pass(db, doc.id)
@@ -880,7 +892,7 @@ class TestEveryEmitTypeCarriesItsIdLists:
         tested = {
             "pass.created", "pass.deleted", "segment.pass_updated", "segment.created", "segment.deleted",
             "segment.restored", "segment.updated", "segment.matched",
-            "segment.merged", "segment.split",
+            "segment.merged", "segment.split", "segment.ground_truth_changed",
         }
         assert found == tested, f"untested emit_type(s): {found - tested}; stale test(s): {tested - found}"
 
@@ -1845,6 +1857,11 @@ _ROUTE_ID_CHECKS: dict[tuple[str, str], list[tuple[str, Any]]] = {
     ("POST", "/segments/undelete"): [
         ("segment_ids[]", lambda doc_id, pass_id: (
             "POST", "/api/segments/undelete", {"segment_ids": ["legacy:x"]},
+        )),
+    ],
+    ("POST", "/segments/ground-truth"): [
+        ("segment_ids[]", lambda doc_id, pass_id: (
+            "POST", "/api/segments/ground-truth", {"segment_ids": ["legacy:x"], "ground_truth": True},
         )),
     ],
     ("POST", "/segments/{segment_id}/restore-version"): [
