@@ -6116,14 +6116,6 @@ def fichero_notes_delete_link(
     return _rt.call("DELETE", f"/api/notes/{note_id}/links/{link_id}")
 
 
-def fichero_pages_checked(
-    *,
-    document_id: Annotated[str, Field(description='Document Id')],
-) -> Any:
-    'Page Checked\n\nRoute: GET /api/pages/{document_id}/checked (toolset `pages`; reads).'
-    return _rt.call("GET", f"/api/pages/{document_id}/checked")
-
-
 def fichero_renditions_get_image_chain(
     *,
     page_id: Annotated[str, Field(description='Page Id')],
@@ -10343,7 +10335,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_notes_forward_links", "notes", "GET", "/api/notes/{note_id}/forward-links", fichero_notes_forward_links),
     GeneratedTool("fichero_notes_create_link", "notes", "POST", "/api/notes/{note_id}/links", fichero_notes_create_link),
     GeneratedTool("fichero_notes_delete_link", "notes", "DELETE", "/api/notes/{note_id}/links/{link_id}", fichero_notes_delete_link),
-    GeneratedTool("fichero_pages_checked", "pages", "GET", "/api/pages/{document_id}/checked", fichero_pages_checked),
     GeneratedTool("fichero_renditions_get_image_chain", "renditions", "GET", "/api/pages/{page_id}/image-chain", fichero_renditions_get_image_chain),
     GeneratedTool("fichero_pairing_pair_device", "pairing", "POST", "/api/pair", fichero_pairing_pair_device),
     GeneratedTool("fichero_pairing_pair_addresses", "pairing", "GET", "/api/pair/addresses", fichero_pairing_pair_addresses),
@@ -10715,4 +10706,4 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_views_document", "views", "GET", "/view/document/{doc_id}", fichero_views_document),
     GeneratedTool("fichero_views_global_kg", "views", "GET", "/view/kg/global", fichero_views_global_kg),
 )
-TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "pages", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)
+TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)

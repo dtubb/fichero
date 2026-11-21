@@ -2,19 +2,20 @@
 clearing rule: `knowledge/page_checked.py`.
 
 The write is the audited, undoable action `page.mark_checked` (undo: `page.restore_checked` puts back the mark
-that was there before); the read is `GET /api/pages/{document_id}/checked`.
+that was there before). No endpoints of its own: the router is included in `api/main.py` only so that importing this
+module registers the two actions. A read route comes with the app's caller (the endpoint coverage matrix counts a route
+no app code calls as a gap); until then the state is `knowledge/page_checked.checked_state`, which each action returns.
 """
 from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action
-from fichero_server.api.main import get_library_database
 from fichero_server.db import Database
-from fichero_server.knowledge.page_checked import WORKS, Work, checked_state, new_mark, put_mark, stored_mark
+from fichero_server.knowledge.page_checked import Work, checked_state, new_mark, put_mark, stored_mark
 from fichero_server.models import Document
 
 router = APIRouter(prefix="/pages")
@@ -65,20 +66,3 @@ def _action_restore(db: Database, params: PageRestoreMarkParams, ctx: ActionCont
     put_mark(db, document, params.work, params.previous)
     return checked_state(db, document, params.work), _spec(document, params.work, previous)
 
-
-class CheckedState(BaseModel):
-    checked: bool
-    by: Optional[str]
-    at: Optional[str]
-    cleared: Optional[str]
-
-
-class PageCheckedResponse(BaseModel):
-    names: CheckedState
-    statements: CheckedState
-
-
-@router.get("/{document_id}/checked", response_model=PageCheckedResponse)
-async def page_checked(document_id: str, db: Database = Depends(get_library_database)) -> PageCheckedResponse:
-    document = _page(db, document_id)
-    return PageCheckedResponse(**{work: checked_state(db, document, work) for work in WORKS})
