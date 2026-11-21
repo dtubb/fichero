@@ -536,15 +536,21 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   prompt version and a claim no run today, so those fields read none. *Test:*
   `fichero-server/tests/unit/kg/test_precision_from_review_decisions.py` (two makers, one with 8 verified and 2
   rejected names, one unreviewed: 0.80 on 10 for the first, "not reviewed" for the second).
-- `kg.teach.page-is-checked-for-names` — **[GAP]** (#5545) engine and app. A page counts as ground truth for names
+- `kg.teach.page-is-checked-for-names` — **[PARTIAL]** (#5545) engine and app. A page counts as ground truth for names
   only when a person has marked its names checked: every name on it is confirmed or placed and what is left is not a
   name. A tagger learns "not a name" from every word that carries no label, so a page with three confirmed names of
   twenty teaches it to miss seventeen; pages with some names confirmed and no mark are never in a training or
   held-out set, and the set says how many were left out for it. The mark is per page and per kind of work (names;
   statements, separately), names who made it and when, and is cleared in words when the page's text changes under it
   (a correction of the reading after the mark). The check set of `kg.names.measured` is the pages that carry the mark.
-  No such mark exists today. *Test (to write):* test_page_checked_for_names.py (an unmarked page with confirmed names
-  is left out and counted; a marked page is in; correcting its reading clears the mark and says so).
+  Built (engine): the audited, undoable action `page.mark_checked` (`work`: names or statements) and the read
+  `GET /api/pages/{id}/checked` (`api/routes/document/page_checked.py`); the mark keeps who, when and a fingerprint
+  of the page text a mention's offsets count in, and reads as cleared, in words, once that text differs
+  (`knowledge/page_checked.checked_state`); `checked_pages` lists the marked pages. Not built: the mark in the app,
+  and the set's count of pages left out for want of it (the builder, `kg.teach.names-set-from-corrections`).
+  *Test:* `fichero-server/tests/unit/kg/test_page_checked_for_names.py` (a marked page is in, per kind of work, and
+  undo takes the mark away; correcting its reading clears the mark and says so). Not yet tested: an unmarked page
+  with confirmed names left out of the set and counted.
 - `kg.teach.names-set-from-corrections` — **[GAP]** (#5536) engine. One builder writes the names set from the
   checked pages: for each page its standing text (`actions/page_text_cache.standing_text`) and its mentions as spans
   (start, end, kind, entity) from the one mention reader (`export_service.record_mentions`), leaving out names a
