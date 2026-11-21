@@ -41,7 +41,6 @@ def _hit_ids(response):
     return {r.get("document_id") or r.get("id") for r in results}
 
 
-@pytest.mark.xfail(strict=True, reason="#6897: every page without a vector is folded in Python per query")
 def test_a_query_over_unembedded_pages_meets_its_budget(client, db):
     seed_folder(db, texts=_texts())
     for query in ("zephyr", "cafe", "zurich"):
@@ -58,7 +57,6 @@ def test_a_query_over_unembedded_pages_meets_its_budget(client, db):
         assert elapsed_ms <= BUDGET_MS, f"{query!r} took {elapsed_ms:.0f} ms over {PAGES} pages; budget {BUDGET_MS} ms"
 
 
-@pytest.mark.xfail(strict=True, reason="#6898: two or three single-row reads per candidate")
 def test_statements_per_query_do_not_grow_with_hits(client, db, monkeypatch):
     seed_folder(db, texts=_texts())
     counts = {"n": 0}
