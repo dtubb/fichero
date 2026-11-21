@@ -14,7 +14,7 @@ import stat
 import sys
 from pathlib import Path
 
-from fichero_builder import adapters, check_tool, mcp_servers, profiles
+from fichero_builder import adapters, check_tool, journal, mcp_servers, profiles
 from fichero_builder.jail import Jail
 
 _HOOK = Path(__file__).resolve().parents[2] / "scripts" / "harness_policy_hook.py"  # <repo>/scripts; the first live run found parents[4] after the move
@@ -96,8 +96,12 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
     # the worker commits as Claude, never as the jail user (a host name leaked, check_agent_commits_authored_as_claude, 2026-11-02)
     for k, v in (("user.name", AUTHOR["GIT_AUTHOR_NAME"]), ("user.email", AUTHOR["GIT_AUTHOR_EMAIL"])):
         subprocess.run(["git", "config", "--global", k, v], check=True)
-    table = mcp_servers.servers(root, role=role, stack=stack, project=project)
-    mcp_servers.build_index(table, worktree)  # a failed build raises: no lane starts without the index
+    try:
+        table = mcp_servers.servers(root, role=role, stack=stack, project=project)
+        mcp_servers.build_index(table, worktree)  # a failed build raises: no lane starts without the index
+    except mcp_servers.McpRefused as e:
+        journal.append("mcp", refused=str(e), worktree=str(worktree))
+        raise
     mcp_servers.write(scratch, table)  # with --strict-mcp-config: this file is all the worker gets
     # a linked worktree's .git is a file: ask git where hooks live (the clone's shared hooks dir)
     hooks = subprocess.run(["git", "-C", str(worktree), "rev-parse", "--path-format=absolute", "--git-path", "hooks"],

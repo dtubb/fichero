@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
 
-from fichero_builder import adapters, mcp_servers, start_tool
+from fichero_builder import adapters, journal, mcp_servers, start_tool
 
 
 def _root(tmp_path, wrappers=("jcodemunch-mcp", "jdocmunch-mcp")):
@@ -85,15 +86,30 @@ def test_a_server_the_project_lacks_is_a_row_not_a_drop(tmp_path):
     assert [r["missing"] for r in rows] == ["apple-docs", "none-for-swift"]
 
 
-def test_prompt_and_config_name_exactly_the_delivered_servers(tmp_path):
-    import subprocess
-    root = _root(tmp_path)
+def _wt(tmp_path, monkeypatch):
     wt = tmp_path / "wt"
     wt.mkdir()
     subprocess.run(["git", "-C", str(wt), "init", "-q"], check=True)
-    import os
-    os.environ["HOME"] = str(tmp_path / "h")
-    os.environ["GIT_CONFIG_GLOBAL"] = str(tmp_path / "gc")
+    monkeypatch.setenv("HOME", str(tmp_path / "h"))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gc"))
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    return wt
+
+
+def test_a_failed_index_at_start_refuses_with_a_journal_row(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+    (root / "bin" / "jdocmunch-mcp").write_text("#!/bin/sh\necho nope >&2\nexit 3\n")
+    wt = _wt(tmp_path, monkeypatch)
+    with pytest.raises(mcp_servers.McpRefused, match="jdocmunch index .* failed"):
+        start_tool.prepare(root, wt, "x", tmp_path / "s")
+    rows = [r for r in journal.read() if r["event"] == "mcp"]
+    assert len(rows) == 1 and "jdocmunch index" in rows[0]["refused"]
+    assert not (tmp_path / "s" / "prompt.md").exists()
+
+
+def test_prompt_and_config_name_exactly_the_delivered_servers(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+    wt = _wt(tmp_path, monkeypatch)
     scratch = tmp_path / "s"
     start_tool.prepare(root, wt, "x", scratch)
     cfg = sorted(json.loads((scratch / "mcp.json").read_text())["mcpServers"])
