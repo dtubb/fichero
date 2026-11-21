@@ -43,6 +43,7 @@ import duckdb
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
+from fichero_server.core.perf import perf_span
 from fastapi.middleware.cors import CORSMiddleware
 
 from fichero_server.api import client_presence
@@ -1693,6 +1694,26 @@ async def _observe_first_registry_200(request: Request, call_next):
     # non-health traffic re-arms the idle window the warm-up waits for.
     if routed_path != "/api/health":
         _mark_request_activity(request.app)
+    return response
+
+
+_request_duration_logger = logging.getLogger("fichero_server.api.request_duration")
+
+
+@app.middleware("http")
+async def _log_request_duration(request: Request, call_next):
+    """One `PERF http.request` line per request: method, route template (never the ids), status, duration and answer
+    bytes (`speed.engine.every-route-logs-its-duration`, #6549). Health polling is left out, as in the activity gate."""
+    if request.scope.get("path") == "/api/health":
+        return await call_next(request)
+    with perf_span("http.request", logger=_request_duration_logger, method=request.method) as details:
+        response = await call_next(request)
+        template = request.scope["path"]
+        for name, value in request.scope.get("path_params", {}).items():  # the path with each id put back as its name
+            template = template.replace(f"/{value}", f"/{{{name}}}", 1)
+        details["route"] = template if request.scope.get("route") else "unmatched"
+        details["status"] = response.status_code
+        details["bytes"] = response.headers.get("content-length")
     return response
 
 

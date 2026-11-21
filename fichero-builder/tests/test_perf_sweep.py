@@ -112,17 +112,18 @@ def test_the_workload_table_loads_and_refuses_an_undeclared_corpus_or_budget():
     """perf-sweep.workload.set"""
     rules, manifest = _rules(), _manifest()
     table = perf_workloads.load(rules, manifest)
-    assert [w["name"] for w in table] == [f"w{i}" for i in range(1, 11)]
-    assert [w["side"] for w in table] == ["engine"] * 5 + ["app"] * 5
+    assert [w["name"] for w in table] == [f"w{i}" for i in range(1, 15)]
+    assert [w["side"] for w in table] == ["engine"] * 5 + ["app"] * 5 + ["engine"] * 4
     for w in table:
         assert w["corpus"] and w["budget_s"] > 0 and w["outputs"]
     # an engine workload is a pytest driver or a script that exists; an app workload is a FICHERO_PERF_WORKLOAD scenario
-    for w in table[:5]:
+    engine, app = table[:5] + table[10:], table[5:10]
+    for w in engine:
         files = [t.split("::")[0] for d in w["drivers"] for t in d.split() if t.endswith(".py") or ".py::" in t]
         assert files and all((REPO / f).is_file() for f in files), w["name"]
-    assert [w["drivers"] for w in table[5:]] == [[f"FICHERO_PERF_WORKLOAD=w{i}"] for i in range(6, 11)]
-    # the seven perf tests are regrouped, none dropped, none run twice
-    drivers = " ".join(d for w in table[:5] for d in w["drivers"])
+    assert [w["drivers"] for w in app] == [[f"FICHERO_PERF_WORKLOAD=w{i}"] for i in range(6, 11)]
+    # the perf tests are regrouped, none dropped, none run twice
+    drivers = " ".join(d for w in engine for d in w["drivers"])
     for f in sorted((REPO / "fichero-server" / "tests" / "perf").glob("test_*.py")):
         assert drivers.count(f.name) == 1, f.name
 
@@ -284,7 +285,7 @@ def test_the_nightly_runs_one_workload_at_a_time_w2_last_with_its_own_budget_and
     runner = _Runner()
     out = _nightly(tmp_path, runner)
     profiled = [c["cmd"] for c in runner.calls if "pyinstrument" in c["cmd"] or "py-spy record" in c["cmd"]]
-    assert len(profiled) == 5 and "test_dense_page_whole_read_perf" in profiled[-1]  # w2 last
+    assert len(profiled) == 9 and "test_dense_page_whole_read_perf" in profiled[-1]  # w2 last
     table = {w["name"]: w for w in perf_workloads.load(_rules(), _manifest())}
     for c in runner.calls:
         if "test_dense_page_whole_read_perf" in c["cmd"]:
@@ -328,7 +329,7 @@ def test_a_machine_without_sudo_py_spy_never_spawns_it_and_a_missing_sudoers_lin
     runner = _Runner()
     _nightly(tmp_path, runner)
     spy = [c["cmd"] for c in runner.calls if "py-spy record" in c["cmd"]]
-    assert len(spy) == 5 and all(c.startswith("sudo -n ") and "--subprocesses" in c and "--format speedscope" in c for c in spy)
+    assert len(spy) == 9 and all(c.startswith("sudo -n ") and "--subprocesses" in c and "--format speedscope" in c for c in spy)
 
 
 def test_no_shell_no_root_workload_a_minimal_env_the_engine_pointed_at_the_measured_folders_and_the_run_cleaned_up(tmp_path):
@@ -343,7 +344,7 @@ def test_no_shell_no_root_workload_a_minimal_env_the_engine_pointed_at_the_measu
     assert not list((gate / "perf" / "n1").glob("*.bin")) and not (gate / "perf" / "n1" / "tmp").exists()
     assert (gate / "perf" / "n1" / "w1.memray.json").is_file()
     spy = [c for c in runner.calls if c["attach"]]
-    assert len(spy) == 5 and all(c["argv"][:2] == ["/usr/bin/time", "-l"] and c["attach"][:3] == ["sudo", "-n", "py-spy"] for c in spy)
+    assert len(spy) == 9 and all(c["argv"][:2] == ["/usr/bin/time", "-l"] and c["attach"][:3] == ["sudo", "-n", "py-spy"] for c in spy)
     assert not any(c["argv"][0] == "sudo" for c in runner.calls if c["attach"])  # the workload itself never runs under sudo
     for c in runner.calls:
         if c["env"]:
@@ -377,7 +378,7 @@ def test_the_temp_folder_goes_after_every_workload_and_a_missing_child_pid_is_ne
 
     _nightly(tmp_path, Leaky())
     # two env-carrying calls a workload (the profiled run, then memray): the first of each finds the temp folder empty
-    assert len(seen) == 10 and all(names == [] for names in seen[0::2])
+    assert len(seen) == 18 and all(names == [] for names in seen[0::2])
     assert not (tmp_path / "Dev Disk" / "gate" / "perf" / "n1" / "tmp").exists()
 
     monkeypatch.setattr(perf_profiles, "_child_pid", lambda pid: None)
