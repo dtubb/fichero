@@ -86,14 +86,14 @@ paged container with a small indicator, where a zoomed picture keeps its own pan
   to this device, or cannot be asked, the phone says which in one sentence where the items would be, with the buttons that
   fix it: **Choose Project…** (the Mac's list for this device), **Reconnect**, and **Pair Again…** when the Mac no longer
   knows the device. **Built:** `LibraryManager.guestLibraryProblem` is a `GuestLibraryProblem`
-  (`Services/GuestLibraryProblem.swift`), the sentence and its buttons, set from `GuestLibraryChoice.noneServedWords`,
+  (`Services/Connectivity/GuestLibraryProblem.swift`), the sentence and its buttons, set from `GuestLibraryChoice.noneServedWords`,
   `problemWords(for:)` and `refusedWords`. Pair Again… is offered after a 401 or 403 and for a refused project, whose
   sentence says to pair again. `GuestLibraryProblemBar` (`Views/Connect/GuestLibraryProblemBar.swift`) draws it at the top
   of whichever column is showing, in `FicheroApp_iOS.swift`, when the connection works. Choose Project… opens the
   shared-project chooser, Reconnect calls the one connect entry point, and Pair Again… forgets the pairing and returns to
-  Connect. A library that loads clears it. Not run on a device; the clearing has no test. Test:
+  Connect. A library that loads clears it. Not run on a device; the clearing and the bar have no test. Test:
   `fichero/Tests/Unit/general/Sharing/GuestLibraryProblemBannerTests.swift` (each of the three causes yields its sentence
-  and its buttons; a source check that the iOS window reads `guestLibraryProblem`).
+  and its buttons). That the iOS window draws the bar is not tested.
 - `ios.project.survives-the-macs-restart` — **[GAP]** (#6754) a project the Mac listed to this device is still served to
   it after the Mac's app or engine restarts, with nothing done on the phone: the phone's heartbeat sees the Mac again
   (within 5 s of it answering), the connected edge runs once, the change stream and Activity start again, and the lists
