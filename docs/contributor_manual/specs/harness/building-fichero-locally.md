@@ -4201,7 +4201,7 @@ browser (the report file above); and whether 20 MB of history is enough.
 ### From `performance-sweep.md` — Workloads — the fixed, reproducible set
 
 
-- `perf-sweep.workload.set` [PARTIAL] (#6600) — ten workloads, each a named scripted scenario with a fixed corpus, declared
+- `perf-sweep.workload.set` [PARTIAL] (#6600) — fourteen workloads, each a named scripted scenario with a fixed corpus, declared
   in `harness.toml [perf.workloads]` (name, side, driver, corpus, declared outputs, budget seconds). Engine (pytest
   drivers under `fichero-server/tests/perf/`, run one test per workload against a uvicorn engine, never `main()`):
   **W1 import** (the generated 200-page library: `scripts/perf_fixture.py` pages plus the pdf and image fixtures already
@@ -4216,7 +4216,7 @@ browser (the report file above); and whether 20 MB of history is enough.
   presses: `preview swipe → image` and `preview region press`), **W9 library grid** (first scroll of 200 cells),
   **W10 Activity view** (the table with 200 rows updating). Each app workload runs on macOS; W6–W8 also run in the iOS
   and iPad simulators for CPU, memory and body counts (simulator timings are recorded but never ratcheted: a simulator
-  is not a device). Acceptance: the table loads with ten workloads; one missing a corpus or a budget is refused by name;
+  is not a device). Acceptance: the table loads with fourteen workloads; one missing a corpus or a budget is refused by name;
   a workload's declared outputs are what the disk reader subtracts. Test (to write):
   test_perf_sweep (a new test file), case test_the_workload_table_loads_and_refuses_an_undeclared_corpus_or_budget. Built: the `[perf.workloads]` table (W1–W5 pytest and script drivers, W3 is `test_search_workload_perf.py` over `scripts/perf_search_queries.txt`, text queries only, plus `test_vector_index_when_large.py` (#6793) on its own 501,000-row table, so W3's `budget_s` is 1200 s) and the `PerfWorkload` selector for W6–W10. Not built: the scripted scenario steps in the view layer, and the simulator runs.
 - `perf-sweep.workload.corpus` [PARTIAL] (#6600; `ruling-2026-11-13-no-archive-names-in-specs`) — every corpus is synthetic
