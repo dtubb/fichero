@@ -534,7 +534,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   never stands in for the check set. Built (`knowledge/review_precision.precision_from_review_decisions`): a name
   merged into another counts as right, a shortlisted statement is not counted as reviewed; a names run records no
   prompt version and a claim no run today, so those fields read none. *Test:*
-  `fichero-server/tests/unit/kg/test_precision_from_review_decisions.py` (two makers, one with 8 verified and 2
+  `fichero-server/tests/unit/knowledge/test_precision_from_review_decisions.py` (two makers, one with 8 verified and 2
   rejected names, one unreviewed: 0.80 on 10 for the first, "not reviewed" for the second).
 - `kg.teach.page-is-checked-for-names` — **[PARTIAL]** (#5545) engine and app. A page counts as ground truth for names
   only when a person has marked its names checked: every name on it is confirmed or placed and what is left is not a
@@ -548,7 +548,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   of the page text a mention's offsets count in, and reads as cleared, in words, once that text differs
   (`knowledge/page_checked.checked_state`); `checked_pages` lists the marked pages. Not built: the mark in the app,
   and the set's count of pages left out for want of it (the builder, `kg.teach.names-set-from-corrections`).
-  *Test:* `fichero-server/tests/unit/kg/test_page_checked_for_names.py` (a marked page is in, per kind of work, and
+  *Test:* `fichero-server/tests/unit/knowledge/test_page_checked_for_names.py` (a marked page is in, per kind of work, and
   undo takes the mark away; correcting its reading clears the mark and says so). Not yet tested: an unmarked page
   with confirmed names left out of the set and counted.
 - `kg.teach.names-set-from-corrections` — **[GAP]** (#5536) engine. One builder writes the names set from the
@@ -866,10 +866,10 @@ starts. Each step is one builder step of at most 25 files.
 
 #### Step 8.1 — precision from the review decisions that exist (#5545)
 - Behaviours: `kg.teach.precision-from-review-decisions`
-- Tests: fichero-server/tests/unit/kg/test_precision_from_review_decisions.py
+- Tests: fichero-server/tests/unit/knowledge/test_precision_from_review_decisions.py
 - Size: S
 
-- test: `test_precision_from_review_decisions.py` in fichero-server/tests/unit/kg/ (per maker and kind: verified, rejected, merged and the precision on the reviewed, with its count; an unreviewed maker reads "not reviewed"; the same for curated and rejected statements)
+- test: `test_precision_from_review_decisions.py` in fichero-server/tests/unit/knowledge/ (per maker and kind: verified, rejected, merged and the precision on the reviewed, with its count; an unreviewed maker reads "not reviewed"; the same for curated and rejected statements)
 
 #### Step 8.2 — a page marked checked for names; the names set, one file with a manifest (#5545, #5536)
 - Behaviours: `kg.teach.page-is-checked-for-names`, `kg.teach.names-set-from-corrections`, `kg.teach.teacher-names-must-stand-on-the-page`
