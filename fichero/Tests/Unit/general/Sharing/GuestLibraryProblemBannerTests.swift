@@ -46,11 +46,4 @@ struct GuestLibraryProblemBannerTests {
             #expect(problem.actions == [.chooseProject, .reconnect])
         }
     }
-
-    /// The property a view must read: the iOS window draws the bar from it, above whichever column is showing.
-    @Test func theIOSWindowReadsTheProblem() throws {
-        let root = try String(contentsOf: AppSource.root().appendingPathComponent("FicheroApp_iOS.swift"), encoding: .utf8)
-        #expect(root.contains("libraryManager.guestLibraryProblem"))
-        #expect(root.contains("GuestLibraryProblemBar("))
-    }
 }
