@@ -1,19 +1,19 @@
 """The performance sweep's workload table and machine tags (#6600 Step 3: `perf-sweep.workload.set`, `perf-sweep.source.machines`).
 
-`harness.toml [perf.workloads]` declares ten fixed workloads (w1..w5 engine, w6..w10 app); `[perf.machines.<name>]` declares where
+`harness.toml [perf.workloads]` declares fourteen fixed workloads (w1..w5 and w11..w14 engine, w6..w10 app); `[perf.machines.<name>]` declares where
 profiling may run (`tags`) and which tools may use sudo there. Both are read, never probed: a table with a missing field is refused
 naming the workload, and a profile is placed only on a machine whose tags say it may be."""
 from __future__ import annotations
 
 from fichero_builder import perf_corpus
 
-NAMES = tuple(f"w{i}" for i in range(1, 11))
-SIDE_OF = {n: "engine" if i < 5 else "app" for i, n in enumerate(NAMES)}
+NAMES = tuple(f"w{i}" for i in range(1, 15))
+SIDE_OF = {n: "app" if 6 <= int(n[1:]) <= 10 else "engine" for n in NAMES}
 FIELDS = ("side", "driver", "corpus", "outputs", "budget_s")
 
 
 def load(rules: dict, manifest: dict) -> list[dict]:
-    """The ten workloads in order, each with `drivers` (a list). ValueError names the workload and the field that is missing
+    """The workloads in order, each with `drivers` (a list). ValueError names the workload and the field that is missing
     or points at a corpus the manifest does not declare."""
     table = rules.get("perf", {}).get("workloads", {})
     corpora = {e["name"] for e in perf_corpus.load(manifest)}
