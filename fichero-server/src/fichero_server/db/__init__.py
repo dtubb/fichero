@@ -675,6 +675,9 @@ _LEXICAL_EVIDENCE_FLOOR = 0.5
 # scoring 0.8+) is unaffected.
 _SEMANTIC_DISCRIMINATION_FLOOR = 0.76
 
+# A meaning-only page must beat the sampled noise ceiling by this much (#6787).
+_NOISE_CEILING_MARGIN = 0.02
+
 
 def _drop_semantic_only_below_discrimination_floor(
     combined_results: list[dict],
@@ -6559,6 +6562,21 @@ class Database(DatabaseEmbeddingMixin):
         vector = rows[0].get("vector") if rows else None
         return list(vector) if vector is not None else None
 
+    def _passage_noise_ceiling(self, table_name: str, query_vector: list[float], sample: int = 64) -> float:
+        """The cosine a passage of this project reaches against the query by chance (#6787).
+
+        The 90th percentile of the vector-leg scores of a random sample of the table's passages. A page found by meaning alone is shown only
+        when its cosine is above this."""
+        table = self.lance.open_table(table_name)
+        rows = table.to_lance().sample(min(sample, table.count_rows()), columns=["vector"]).column("vector").to_pylist()
+        # Scored as the vector leg scores a hit: Lance's `_distance` is 2 - 2·dot for unit vectors, and the leg
+        # maps it with 1 - distance²/2, so the sample goes through the same map to be comparable.
+        cosines = sorted(
+            max(0.0, min(1.0, 1.0 - (2.0 - 2.0 * sum(a * b for a, b in zip(v, query_vector, strict=True))) ** 2 / 2.0))
+            for v in rows
+        )
+        return cosines[min(len(cosines) - 1, int(0.9 * len(cosines)))] if cosines else 0.0
+
     def search_vectors(
         self, table_name: str, query_vector: list[float], limit: int = 10, *, where: str | None = None
     ) -> list[dict]:
@@ -7557,6 +7575,7 @@ class Database(DatabaseEmbeddingMixin):
             semantic_results = []
             fulltext_results = []
             fulltext_candidates_capped = False
+            semantic_noise_ceiling = 0.0
 
             # Check if embeddings table exists
             has_embeddings = EMBEDDINGS_TABLE in self._lance_tables()
@@ -7583,6 +7602,10 @@ class Database(DatabaseEmbeddingMixin):
                         max(limit * 4, offset + limit * 2),
                         where=scope_where,
                     )
+
+                    if search_type == "hybrid" and raw_results:
+                        semantic_noise_ceiling = self._passage_noise_ceiling(EMBEDDINGS_TABLE, query_vector)
+                        search_stats["semantic_noise_ceiling"] = semantic_noise_ceiling
 
                     # Convert to SearchResult, filter by score
                     for r in raw_results:
@@ -8073,10 +8096,22 @@ class Database(DatabaseEmbeddingMixin):
                             >= _LEXICAL_EVIDENCE_FLOOR
                         )
 
+                    def _stands_clear(row: dict) -> bool:
+                        # A page found by meaning alone is judged by its own cosine against the
+                        # project's noise level, not by its fused rank score (#6787).
+                        if row.get("match_sources") != ["semantic"]:
+                            return row["score"] >= min_score
+                        cosine = (row.get("metadata") or {}).get("semantic_similarity", 0.0)
+                        return cosine >= min_score and cosine > semantic_noise_ceiling + _NOISE_CEILING_MARGIN
+
                     combined_results = [
                         r for r in merged.values()
-                        if _is_evidence(r) or r["score"] >= min_score
+                        if _is_evidence(r) or _stands_clear(r)
                     ]
+                    # Keyword and graph pages first, pages found by meaning alone under them.
+                    combined_results.sort(
+                        key=lambda r: (r.get("match_sources") == ["semantic"], -r["score"])
+                    )
                 else:
                     combined_results = list(merged.values())
 

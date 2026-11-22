@@ -243,6 +243,7 @@ class TestHybridRanking:
         monkeypatch.setattr(type(db), "lance", property(lambda self: fake_lance))
         monkeypatch.setattr(type(db), "_lance_tables", lambda self: [EMBEDDINGS_TABLE])
         monkeypatch.setattr(type(db), "_embed_text", lambda self, _query: [0.0])
+        monkeypatch.setattr(type(db), "_passage_noise_ceiling", lambda self, _table, _vector: 0.0)
         monkeypatch.setattr(
             type(db),
             "search_vectors",
