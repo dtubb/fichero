@@ -366,6 +366,13 @@ final class RecipeSetupStore {
     static func convert<From: Encodable, To: Decodable>(_ value: From, to type: To.Type) throws -> To {
         try JSONDecoder().decode(type, from: JSONEncoder().encode(value))
     }
+
+    /// The recipe's `overrides` as the engine last saved them (Use This writes them,
+    /// `source.try.use-this-scope`). A recipe proposed for an open project carries them (and a
+    /// project-scope one has already set its step's reader); one that does not (read before the
+    /// engine sent them) has them kept here and sent back with every save, so a save never drops
+    /// a reader the person chose.
+    @ObservationIgnored private var savedRecipeOverrides: Data?
 }
 
 // Behaviour over the stored answers above, in an extension so the class body holds the state.
@@ -773,14 +780,6 @@ extension RecipeSetupStore {
     }
 
     // MARK: What the engine wrote on the recipe (Use This, #4951)
-
-    /// The recipe's `overrides` as the engine last saved them (Use This writes them,
-    /// `source.try.use-this-scope`). A recipe proposed for an open project carries them (and a
-    /// project-scope one has already set its step's reader); one that does not (read before the
-    /// engine sent them) has them kept here and sent back with every save, so a save never drops
-    /// a reader the person chose.
-    @ObservationIgnored private var savedRecipeOverrides: Data?
-
     func rememberOverrides(from recipeJSON: Data) {
         // `"overrides": null` arrives as NSNull, and `data(withJSONObject:)` RAISES an Objective-C
         // exception on a non-collection, which `try?` cannot catch: it ended the process.
