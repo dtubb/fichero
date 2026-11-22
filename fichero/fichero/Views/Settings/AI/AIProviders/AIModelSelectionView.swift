@@ -263,7 +263,32 @@ struct AIModelSelectionView: View {
             await loadModels()
         }
     }
+}
 
+/// Error state shown when fetching available models fails, with a retry action.
+struct ModelLoadErrorView: View {
+    let message: String
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 40))
+                .foregroundColor(.orange)
+            Text("Couldn't load models")
+                .foregroundColor(.secondary)
+            Text(message)
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal)
+            Button("Retry", action: retry)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+extension AIModelSelectionView {
     private func handleModelTap(_ model: ModelInfo) {
         switch selectionMode {
         case .immediate:
@@ -305,29 +330,6 @@ struct AIModelSelectionView: View {
                 addError = "Couldn't add \(model.modelId): \(error.localizedDescription)"
             }
         }
-    }
-}
-
-/// Error state shown when fetching available models fails, with a retry action.
-struct ModelLoadErrorView: View {
-    let message: String
-    let retry: () -> Void
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 40))
-                .foregroundColor(.orange)
-            Text("Couldn't load models")
-                .foregroundColor(.secondary)
-            Text(message)
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
-            Button("Retry", action: retry)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

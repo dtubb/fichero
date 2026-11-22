@@ -296,6 +296,46 @@ struct CanvasSpaceView: View {
         }
     }
 
+    // MARK: - Gestures
+
+    /// Where double-click zoom returns to; nil = not zoomed into a node.
+    @State var focusReturnSnapshot: (lookAt: SIMD3<Float>, distance: Float)?
+
+    /// ⇧⌥ rubber band (user, 2026-08-20). Screen-space: nodes whose projected
+    /// centers fall inside the rect join the selection through the SAME
+    /// SelectionGrammar.marquee path the 2D canvas uses.
+    @State var marqueeStart: CGPoint?
+    @State var marqueeScreenRect: CGRect?
+
+    /// Background drag: option-held → pan the look-at target; otherwise orbit.
+    private var orbitOrPan: some Gesture {
+        DragGesture(minimumDistance: 2)
+            .onChanged { value in
+                let delta = CGSize(
+                    width: value.translation.width - cameraBaseline.width,
+                    height: value.translation.height - cameraBaseline.height
+                )
+                cameraBaseline = value.translation
+                if optionHeld {
+                    renderer.pan(byScreenDelta: delta)
+                } else {
+                    renderer.orbit(byScreenDelta: delta)
+                }
+            }
+            .onEnded { _ in cameraBaseline = .zero }
+    }
+
+    private var zoom: some Gesture {
+        MagnificationGesture()
+            .onChanged { value in
+                if zoomBaseline == 0 { zoomBaseline = renderer.currentDistance }
+                renderer.setDistance(zoomBaseline / Float(max(value, 0.01)))
+            }
+            .onEnded { _ in zoomBaseline = 0 }
+    }
+}
+
+extension CanvasSpaceView {
     // MARK: - CRUD + z toolbar (#3090)
 
     private var commandTargetIsCanvasItem: Bool {
@@ -458,43 +498,5 @@ struct CanvasSpaceView: View {
     func dropTarget(near world: SIMD3<Double>, dragged: String) -> CanvasDropTarget? {
         renderer.dropTargetId(nearWorld: world, excluding: dragged)
             .map { CanvasDropTarget(id: $0, kind: targetKind($0)) }
-    }
-
-    // MARK: - Gestures
-
-    /// Where double-click zoom returns to; nil = not zoomed into a node.
-    @State var focusReturnSnapshot: (lookAt: SIMD3<Float>, distance: Float)?
-
-    /// ⇧⌥ rubber band (user, 2026-08-20). Screen-space: nodes whose projected
-    /// centers fall inside the rect join the selection through the SAME
-    /// SelectionGrammar.marquee path the 2D canvas uses.
-    @State var marqueeStart: CGPoint?
-    @State var marqueeScreenRect: CGRect?
-
-    /// Background drag: option-held → pan the look-at target; otherwise orbit.
-    private var orbitOrPan: some Gesture {
-        DragGesture(minimumDistance: 2)
-            .onChanged { value in
-                let delta = CGSize(
-                    width: value.translation.width - cameraBaseline.width,
-                    height: value.translation.height - cameraBaseline.height
-                )
-                cameraBaseline = value.translation
-                if optionHeld {
-                    renderer.pan(byScreenDelta: delta)
-                } else {
-                    renderer.orbit(byScreenDelta: delta)
-                }
-            }
-            .onEnded { _ in cameraBaseline = .zero }
-    }
-
-    private var zoom: some Gesture {
-        MagnificationGesture()
-            .onChanged { value in
-                if zoomBaseline == 0 { zoomBaseline = renderer.currentDistance }
-                renderer.setDistance(zoomBaseline / Float(max(value, 0.01)))
-            }
-            .onEnded { _ in zoomBaseline = 0 }
     }
 }
