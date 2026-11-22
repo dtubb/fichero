@@ -414,18 +414,24 @@ get the user to the exact passage or region that matched, not just the containin
   ("andagueda" surfacing "Andagoya," a different place, as the #1 semantic-only hit) was not
   re-run this pass — the infrastructure to fix it (leg weighting, `_lexical_evidence_strength`)
   exists, but the specific regression case is unconfirmed either way.
-- `search.hybrid.meaning-survives-a-weak-keyword-hit` — **[BROKEN]** (#1782, → #6787) when any page
+- `search.hybrid.meaning-survives-a-weak-keyword-hit` — **[OK]** (#1782, → #6787) when any page
   matches a query word, hybrid shows only the keyword pages and drops pages found by meaning alone.
   Measured: an English question about a Spanish deed ranked the deed second by meaning (0.85) and hybrid
   returned one English page that shared two common words, and not the deed. Should: a page found by
   meaning alone stays, under the keyword pages, when its score stands clear of the project's own floor
   (below). Test to write: test_hybrid_keeps_clear_semantic_hits.py in `fichero-server/tests/unit/search/`.
-- `search.hybrid.floor-is-the-projects-own` — **[BROKEN]** (#4119, → #6787) the default floor of 0.55
+  Built: a page found by meaning alone stays, under the keyword pages, when its vector-leg score is at
+  least `min_score` and more than 0.02 above the project's noise level (next line); pinned: `fichero-server/tests/unit/search/test_hybrid_keeps_clear_semantic_hits.py`.
+- `search.hybrid.floor-is-the-projects-own` — **[PARTIAL]** (#4119, → #6787) the default floor of 0.55
   does nothing with this model: nonsense scores 0.68 to 0.69 and right answers 0.79 to 0.85, a band
   0.15 wide. Should: the floor is measured for the project (the scores of a few random passages against
   the query, or kept from the last searches), and a hit is shown as found by meaning only when it stands
   above it. The fused score is not shown as a percentage: three rows read 100% in one result. Two words
   instead, as `search.adopt.two-bands`.
+  Built: a hybrid search samples 64 random passages, scores them against the query as the vector leg
+  scores a hit and takes the 90th percentile as the project's noise level, reported as
+  `semantic_noise_ceiling` in the search stats; pinned: `fichero-server/tests/unit/search/test_hybrid_keeps_clear_semantic_hits.py`. Not built: the fused score is
+  still shown as a percentage and can still read 100% on several rows, and the two words.
 - `search.real-relevance-signal-exists` — **[PARTIAL]** (#4119) `best_semantic_similarity` (raw
   cosine) and the leg-count/weak-flag infrastructure above give a REAL signal to build an honest
   display from — this is not the fake-71%-everywhere state the issue describes. Not built: the
