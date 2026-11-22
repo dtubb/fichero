@@ -44,11 +44,6 @@ struct StageCandidate: Decodable, Equatable, Identifiable {
         let page: String?
         let step: String?
         let waitingFor: String?
-
-        enum CodingKeys: String, CodingKey {
-            case state, done, total, page, step
-            case waitingFor = "waiting_for"
-        }
     }
 
     var id: String { card }
@@ -142,6 +137,13 @@ struct StageCandidate: Decodable, Equatable, Identifiable {
 /// How a candidate compared, by what the stage makes: `text` (agreement, and CER on lines a person corrected),
 /// `shapes` (overlap with the other candidates' regions or lines), `items` (names, statements or dates found, and how
 /// many only this one found).
+extension StageCandidate.Progress {
+    enum CodingKeys: String, CodingKey {
+        case state, done, total, page, step
+        case waitingFor = "waiting_for"
+    }
+}
+
 struct StageCandidateMeasures: Decodable, Equatable {
     let kind: String
     let agreement: Double?
