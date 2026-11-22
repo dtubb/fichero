@@ -60,8 +60,8 @@ struct PageExportTextTests {
     @Test("every loss is named, with its count and its reason")
     func lossesAreNamedWithReasons() {
         let text = PageExportRunner.Text.losses([
-            (what: "named reading orders", why: "PAGE XML holds one per page", count: 2),
-            (what: "which reading counts", why: "TextEquiv indexes but cannot say", count: 1),
+            PageExportRunner.Loss(what: "named reading orders", why: "PAGE XML holds one per page", count: 2),
+            PageExportRunner.Loss(what: "which reading counts", why: "TextEquiv indexes but cannot say", count: 1),
         ])
         #expect(text.contains("named reading orders ×2"))
         #expect(text.contains("PAGE XML holds one per page"))

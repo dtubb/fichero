@@ -34,7 +34,8 @@ extension EngineLifecycleController {
         // The keychain is read off the main actor (#5265): it answers slowly or not at all while it is
         // locked, and this runs at every connect, in the middle of launch.
         let found = await Task.detached(priority: .userInitiated) { ProviderKeyStore.keysForEngineSupply() }.value
-        for (provider, migration, key) in found {
+        for entry in found {
+            let (provider, migration, key) = (entry.provider, entry.migration, entry.key)
             switch migration {
             case .migrated:
                 logger.info("Adopted engine-written key for \(provider, privacy: .public) (#4534)")

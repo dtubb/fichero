@@ -121,7 +121,8 @@ extension EmbeddedBackendService {
     /// candidate's environment with `ps -E`). Called off the main actor before spawning, so the new engine can bind.
     ///
     /// SAFETY, the whole policy in `StaleEngineSweep.pidsToEnd` (pure, tested): only a process whose executable is a
-    /// `Fichero Server.app` helper inside a `Fichero*.app`, by its real path (`proc_pidpath`), owned by this user, and an ORPHAN (its parent is launchd or gone). A helper whose
+    /// `Fichero Server.app` helper inside a `Fichero*.app`, by its real path (`proc_pidpath`), owned by this user, and an ORPHAN
+    /// (its parent is launchd or gone). A helper whose
     /// parent is alive — this app's own engine, another running copy of the app, one started from a shell — is spared,
     /// and so is every uvicorn/python dev engine (not a bundle): the maintainer's external dev engine is never touched.
     /// When in doubt we spare. SIGTERM, then `TerminationDeadlinePolicy.quit` (2 s) and SIGKILL.
@@ -157,7 +158,8 @@ extension EmbeddedBackendService {
             switch policy.action(elapsed: Date().timeIntervalSince(started), childHasExited: allGone, hasEscalated: escalated) {
             case .replyNow:
                 let ended = chosen.filter(isGone).map(\.pid)
-                logger.info("Ended \(ended.count) stale Fichero Server process(es) from an earlier run: \(ended.map(String.init).joined(separator: ", "), privacy: .public)")
+                let endedList = ended.map(String.init).joined(separator: ", ")
+                logger.info("Ended \(ended.count) stale Fichero Server process(es) from an earlier run: \(endedList, privacy: .public)")
                 StaleEngineSweep.record(ended: ended)
                 return
             case .escalateToSIGKILL:
