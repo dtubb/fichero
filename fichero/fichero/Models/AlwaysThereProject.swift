@@ -25,10 +25,10 @@ nonisolated enum AlwaysThereProject {
         isPackage(path: path) ? "" : (given ?? "")
     }
 
-    /// The package the always-there slot is built from at launch (`ios.project.never-its-own-path`, #6754). A device whose
-    /// engine is another Mac addresses only that Mac's project: the paired path, or nil (no reference at all) when none is
-    /// paired. Its own package would put a path inside this device's container on every request, which the Mac refuses
-    /// (403 `library_outside_allowed_locations`).
+    /// The package the always-there slot is built from at launch (`ios.project.never-its-own-path`, #6754). A device
+    /// whose engine is another Mac addresses only that Mac's project: the paired path, or nil (no reference at all)
+    /// when none is paired. Its own package would put a path inside this device's container on every request, which
+    /// the Mac refuses (403 `library_outside_allowed_locations`).
     static func launchURL(ownURL: URL, requiresExternalEngine: Bool, pairedLibraryPath: String) -> URL? {
         guard requiresExternalEngine else { return ownURL }
         return pairedLibraryPath.isEmpty ? nil : URL(fileURLWithPath: pairedLibraryPath)

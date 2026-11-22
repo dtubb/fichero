@@ -51,7 +51,8 @@ struct PairedLaunchLibraryTests {
     /// Pair, quit, relaunch: the first request names the Mac's project and carries the token pairing stored.
     @Test func aPairedDeviceFirstReferenceIsTheMacsProjectWithItsCredential() throws {
         try withCleanPairing {
-            let result = PairingExchangeResult(apiRoot: host, deviceToken: "device-token", expiresAt: Date(timeIntervalSinceNow: 86_400))
+            let result = PairingExchangeResult(
+                apiRoot: host, deviceToken: "device-token", expiresAt: Date(timeIntervalSinceNow: 86_400))
             try RemoteClientPairing.persistPairedHost(result, expectedSPKIPin: nil, libraryPath: macProject)
 
             let first = try #require(launchReference())
@@ -59,7 +60,8 @@ struct PairedLaunchLibraryTests {
             #expect(!first.path.hasPrefix("/var/mobile"))
             #expect(LibraryPathMiddleware.headerValue(forLibraryPath: first.path)
                 == LibraryPathMiddleware.headerValue(forLibraryPath: macProject))
-            #expect(AuthTokenMiddleware.readTokenFromDisk(hostString: EngineConfig.host.absoluteString) == "device-token")
+            let stored = AuthTokenMiddleware.readTokenFromDisk(hostString: EngineConfig.host.absoluteString)
+            #expect(stored == "device-token")
         }
     }
 
@@ -73,7 +75,10 @@ struct PairedLaunchLibraryTests {
 
     /// A device running its own engine keeps its own always-there package; one dialling another Mac never does.
     @Test func onlyADeviceWithItsOwnEngineAddressesItsOwnPackage() {
-        #expect(AlwaysThereProject.launchURL(ownURL: ownPackage, requiresExternalEngine: false, pairedLibraryPath: "") == ownPackage)
-        #expect(AlwaysThereProject.launchURL(ownURL: ownPackage, requiresExternalEngine: true, pairedLibraryPath: "") == nil)
+        let own = AlwaysThereProject.launchURL(ownURL: ownPackage, requiresExternalEngine: false, pairedLibraryPath: "")
+        let remote = AlwaysThereProject.launchURL(
+            ownURL: ownPackage, requiresExternalEngine: true, pairedLibraryPath: "")
+        #expect(own == ownPackage)
+        #expect(remote == nil)
     }
 }

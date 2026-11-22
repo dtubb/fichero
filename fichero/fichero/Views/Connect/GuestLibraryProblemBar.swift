@@ -1,8 +1,9 @@
 #if os(iOS) || os(visionOS)
 import SwiftUI
 
-/// Why the paired Mac gives this device no project, in one sentence, with the buttons that fix it, at the top of whichever
-/// column is showing (`ios.project.problem-is-shown`, #6754). The buttons are the problem's own (`GuestLibraryProblem`).
+/// Why the paired Mac gives this device no project, in one sentence, with the buttons that fix it, at the top of
+/// whichever column is showing (`ios.project.problem-is-shown`, #6754). The buttons are the problem's own
+/// (`GuestLibraryProblem`).
 struct GuestLibraryProblemBar: View {
     let problem: GuestLibraryProblem
     let onChooseProject: @MainActor () -> Void
