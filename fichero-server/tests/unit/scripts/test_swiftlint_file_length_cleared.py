@@ -29,9 +29,20 @@ CLEARED = [
 ]
 
 
+HOMEBREW_SWIFTLINT = Path("/opt/homebrew/bin/swiftlint")
+
+
+def _swiftlint() -> str | None:
+    # The Homebrew location first: a grader or CI PATH may not carry /opt/homebrew/bin,
+    # and a missing binary would fail this guard for the wrong reason.
+    if HOMEBREW_SWIFTLINT.exists():
+        return str(HOMEBREW_SWIFTLINT)
+    return shutil.which("swiftlint")
+
+
 def test_cleared_files_have_no_file_length_warning():
-    swiftlint = shutil.which("swiftlint")
-    assert swiftlint, "swiftlint is not on PATH: this guard must fail, not skip"
+    swiftlint = _swiftlint()
+    assert swiftlint, "swiftlint not found at /opt/homebrew/bin or on PATH: this guard must fail, not skip"
     paths = [str(SWIFT_DIR / rel) for rel in CLEARED]
     proc = subprocess.run(
         [swiftlint, "lint", "--config", ".swiftlint.yml", "--quiet", "--reporter", "json", *paths],
