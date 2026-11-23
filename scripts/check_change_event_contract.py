@@ -42,7 +42,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PY_SOURCE = ROOT / "fichero-server" / "src" / "fichero_server" / "api" / "change_stream.py"
-SWIFT_SOURCE = ROOT / "fichero" / "fichero" / "Services" / "LibraryChangeStream.swift"
+SWIFT_SOURCE = ROOT / "fichero" / "fichero" / "Services" / "ChangeStream" / "ChangeEvent.swift"
 RULE_DOC = "#4211"
 
 # Engine fields the Swift client deliberately does not decode. Each needs a
