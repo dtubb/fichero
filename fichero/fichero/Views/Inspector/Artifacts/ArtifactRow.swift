@@ -96,3 +96,18 @@ struct ArtifactRow: View {
         }
     }
 }
+
+#Preview {
+    ArtifactRow(
+        artifact: Artifact(id: "artifact-preview", documentId: "doc-preview", sourceArtifactId: nil,
+                           version: 1, artifactType: "transcript", content: nil,
+                           data: nil, runId: nil, provider: nil, model: nil,
+                           stepName: "transcript", confidence: nil,
+                           reviewed: false, createdAt: Date()),
+        provenance: ArtifactProvenanceDisplay(
+            sourceDocumentId: "doc-preview", sourceLabel: "Sample letter", pageLabel: "p. 2",
+            relation: .currentPage, workflowLabel: nil, providerLabel: nil)
+    )
+    .padding()
+    .frame(width: 320)
+}

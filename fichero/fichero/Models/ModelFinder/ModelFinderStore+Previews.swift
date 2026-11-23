@@ -26,17 +26,6 @@ extension ModelFinderStore {
     }()
 }
 
-#Preview("Model finder") {
-    ScrollView {
-        ModelFinderView(
-            store: ModelFinderStore(client: FicheroClient(libraryPath: nil), list: ModelFinderStore.previewList),
-            query: .init(scripts: ["Latn"], languages: ["es"])
-        )
-        .padding()
-    }
-    .frame(width: 420, height: 420)
-}
-
 #Preview("Model finder card") {
     if let candidate = ModelFinderStore.previewList?.items.last {
         ModelFinderCard(candidate: candidate, store: ModelFinderStore(client: FicheroClient(libraryPath: nil)))

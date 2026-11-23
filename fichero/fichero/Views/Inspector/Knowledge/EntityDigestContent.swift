@@ -205,3 +205,15 @@ struct EntityDigestContent: View {
         return "Source \(docId.prefix(8))…"
     }
 }
+
+#Preview {
+    EntityDigestContent(
+        entity: {
+            var entity = Components.Schemas.KnowledgeEntity(canonicalName: "Sample Person")
+            entity.id = "entity-preview"
+            return entity
+        }(),
+        entityService: EntityService(ficheroClient: FicheroClient(libraryPath: nil))
+    )
+    .frame(width: 360, height: 480)
+}

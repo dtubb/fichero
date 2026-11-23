@@ -343,6 +343,17 @@ struct ProjectModelFinder: View {
     }
 }
 
+#Preview("Model finder") {
+    ScrollView {
+        ModelFinderView(
+            store: ModelFinderStore(client: FicheroClient(libraryPath: nil), list: ModelFinderStore.previewList),
+            query: .init(scripts: ["Latn"], languages: ["es"])
+        )
+        .padding()
+    }
+    .frame(width: 420, height: 420)
+}
+
 private extension Components.Schemas.HtrUnitedDataset {
     /// A missing url is stored as "", so the title joins it to tell two datasets apart.
     var key: String { title + "|" + url }
