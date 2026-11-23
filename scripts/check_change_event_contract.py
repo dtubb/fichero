@@ -42,7 +42,27 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PY_SOURCE = ROOT / "fichero-server" / "src" / "fichero_server" / "api" / "change_stream.py"
-SWIFT_SOURCE = ROOT / "fichero" / "fichero" / "Services" / "ChangeStream" / "ChangeEvent.swift"
+
+
+def find_change_event_source(root: Path = ROOT) -> Path:
+    """The one Swift file that declares `struct ChangeEvent`, found by search.
+
+    c1faf17dba moved the struct out of LibraryChangeStream.swift, and a fixed
+    path went BLIND. Exactly one declaration is required: two would let the
+    guard read an arbitrary one.
+    """
+    hits = [
+        p
+        for p in sorted((root / "fichero" / "fichero").rglob("*.swift"))
+        if re.search(r"\bstruct\s+ChangeEvent\b", p.read_text(encoding="utf-8"))
+    ]
+    if len(hits) != 1:
+        print(
+            f"BLIND: expected one `struct ChangeEvent` under fichero/fichero, found {len(hits)} (#4487)",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    return hits[0]
 RULE_DOC = "#4211"
 
 # Engine fields the Swift client deliberately does not decode. Each needs a
@@ -94,7 +114,7 @@ def python_fields(path: Path = PY_SOURCE) -> set[str]:
     raise SystemExit(2)
 
 
-def swift_wire_keys(path: Path = SWIFT_SOURCE) -> set[str]:
+def swift_wire_keys(path: Path | None = None) -> set[str]:
     """Wire names the Swift `ChangeEvent` decodes, from its CodingKeys enum.
 
     A bare `case actor` means the wire name IS the property name.
@@ -104,6 +124,7 @@ def swift_wire_keys(path: Path = SWIFT_SOURCE) -> set[str]:
     different Decodable type if one were ever declared above this one — and it
     would still PASS, which is the failure direction that hides.
     """
+    path = path or find_change_event_source()
     source = path.read_text(encoding="utf-8")
     declaration = re.search(r"\bstruct\s+ChangeEvent\b", source)
     if not declaration:
@@ -158,7 +179,7 @@ def main() -> int:
     new_unconsumed = sorted(unconsumed - known)
     stale = sorted(known - unconsumed)
 
-    print("ChangeEvent contract: fichero_server.api.change_stream <-> LibraryChangeStream.swift")
+    print("ChangeEvent contract: fichero_server.api.change_stream <-> Swift ChangeEvent")
     print(f"  {len(swift_wire_keys())} Swift keys; {len(python_fields())} engine fields.")
 
     if stale:
