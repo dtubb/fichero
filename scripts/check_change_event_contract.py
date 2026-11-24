@@ -38,6 +38,7 @@ import re
 import sys
 
 from _check_floor import require_scan_floor
+from _scan_files import scan_rglob
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,7 +54,7 @@ def find_change_event_source(root: Path = ROOT) -> Path:
     """
     hits = [
         p
-        for p in sorted((root / "fichero" / "fichero").rglob("*.swift"))
+        for p in sorted(scan_rglob(root / "fichero" / "fichero", "*.swift"))
         if re.search(r"\bstruct\s+ChangeEvent\b", p.read_text(encoding="utf-8"))
     ]
     if len(hits) != 1:
