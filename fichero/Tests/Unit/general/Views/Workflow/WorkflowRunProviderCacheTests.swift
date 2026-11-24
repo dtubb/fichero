@@ -78,8 +78,14 @@ final class WorkflowRunProviderCacheTests: XCTestCase {
     // MARK: - Regression: every mutation path invalidates
 
     func testEveryProviderMutationEndpointInvalidatesTheRunMenus() throws {
-        let url = try AppSource.root().appendingPathComponent("Services/ProviderAPIService.swift")
-        let source = try String(contentsOf: url, encoding: .utf8)
+        // The provider mutations live in ProviderAPIService.swift and, since the
+        // model and ref split, in ProviderAPI/ProviderAPIService+Models.swift.
+        // Count across both, so the total does not depend on which file holds a site.
+        let root = try AppSource.root()
+        let providerFiles = ["Services/ProviderAPIService.swift", "Services/ProviderAPI/ProviderAPIService+Models.swift"]
+        let source = try providerFiles
+            .map { try String(contentsOf: root.appendingPathComponent($0), encoding: .utf8) }
+            .joined(separator: "\n")
 
         // One invalidation per successful mutation: create/update/delete
         // provider, set/delete API key, add/remove model, add/update/delete

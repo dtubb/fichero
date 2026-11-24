@@ -12,7 +12,8 @@ final class EntityDigestViewFontTests: XCTestCase {
     }
 
     func testCanonicalNameHeadlineUsesASemanticFontNotAFixedSerifSize() throws {
-        let source = try Self.appSource("Views/Inspector/Knowledge/EntityDigestView.swift")
+        // headerSection moved to EntityDigestContent.swift in the #4896 split.
+        let source = try Self.appSource("Views/Inspector/Knowledge/EntityDigestContent.swift")
         XCTAssertFalse(
             source.contains(".system(size: 32, weight: .bold, design: .serif)"),
             "the reported fixed-size custom serif headline must not reappear"
