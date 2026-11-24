@@ -118,6 +118,8 @@ final class StreamDenialAttributionTests: XCTestCase {
             "Services/ActivityStreamService.swift"
         ] {
             let source = try Self.appSource(path)
+                + (path == "Services/LibraryChangeStream.swift"
+                    ? Self.appSource("Services/ChangeStream/LibraryChangeStream+Internals.swift") : "")
 
             XCTAssertFalse(
                 source.contains("no role on library"),

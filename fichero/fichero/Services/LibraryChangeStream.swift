@@ -184,17 +184,17 @@ protocol ChangeEventConsumer: AnyObject {
 @Observable
 final class LibraryChangeStream {
     private let baseURLProvider: @MainActor () -> URL
-    private var baseURL: URL { baseURLProvider() }
-    private let libraryPath: String
+    var baseURL: URL { baseURLProvider() }
+    let libraryPath: String
 
     /// This stream's origin tag — used for self-echo de-dup (spec §3.5) once
     /// optimistic local updates and the `X-Fichero-Origin-Window` header land.
     let windowId: String
 
-    private struct WeakConsumer {
+    struct WeakConsumer {
         weak var value: (any ChangeEventConsumer)?
     }
-    private var consumers: [WeakConsumer] = []
+    var consumers: [WeakConsumer] = []
 
     // Plumbing, not observed UI state — exclude from @Observable tracking, and
     // `nonisolated(unsafe)` so `deinit` (nonisolated in Swift 6) can cancel it
@@ -202,18 +202,18 @@ final class LibraryChangeStream {
     @ObservationIgnored nonisolated(unsafe) private var task: Task<Void, Never>?
     private var started = false
 
-    private(set) var isConnected = false
+    var isConnected = false
 
     /// True once a connect/stream attempt has failed and live updates are NOT
     /// arriving — the UI can surface a "live updates unavailable" affordance
     /// instead of silently showing stale data while the run completes server-side
     /// (#2518 — no-silent-fallback). Cleared on every successful (re)connect.
     /// Observed (not `@ObservationIgnored`) so views react to it.
-    private(set) var liveUpdatesUnavailable = false
+    var liveUpdatesUnavailable = false
 
     /// True once the host sent the typed `sharing.stopped` event: the host turned Sharing off, so
     /// this stream ends for good and never reconnects (`sharing.off-closes-the-guest`, #5731).
-    private(set) var sharingStopped = false
+    var sharingStopped = false
 
     /// Called once, on the main actor, when `sharing.stopped` arrives.
     @ObservationIgnored var onSharingStopped: (() -> Void)?
@@ -222,13 +222,13 @@ final class LibraryChangeStream {
     /// (routing through the shared `FicheroClient` transport so the stream works
     /// over `.https` / `.uds` / in-process); tests inject a stub so canned frames
     /// can drive the classify loop without a socket.
-    private let transport: any ChangeStreamTransport
+    let transport: any ChangeStreamTransport
 
     /// Runs before every REconnect attempt (never the first connect). Production registers
     /// this library with the engine again (#5468): an engine that restarted while the app kept
     /// running has forgotten the open libraries and refuses them (403, `failed_check=roots`)
     /// until they are registered again, so this must land BEFORE the stream asks.
-    private let beforeReconnect: (@MainActor () async -> Void)?
+    let beforeReconnect: (@MainActor () async -> Void)?
 
     init(
         baseURL: URL,
@@ -266,11 +266,11 @@ final class LibraryChangeStream {
     /// Retrying cannot mint authorization, so the run loop stops and the UI
     /// shows an access-denied state instead of a perpetual reconnect spinner
     /// (#2479). Cleared on `stop()`.
-    private(set) var accessDenied = false
+    var accessDenied = false
 
     /// The engine's OWN explanation for the 403, or `nil` if it sent none.
     /// Never a guess — this reaches the user (#4532).
-    private(set) var accessDeniedMessage: String?
+    var accessDeniedMessage: String?
 
     /// Register a store to receive events for its `changeDomains`. Held weakly —
     /// the store's owner (`LibraryReference`) keeps it alive.
@@ -302,7 +302,7 @@ final class LibraryChangeStream {
     /// for the session).
     private var accessChangeObserver: (any NSObjectProtocol)?
 
-    private func armRevivalOnAccessChange() {
+    func armRevivalOnAccessChange() {
         guard accessChangeObserver == nil else { return }
         accessChangeObserver = NotificationCenter.default.addObserver(
             forName: .ficheroEngineAccessChanged, object: nil, queue: .main
@@ -355,151 +355,5 @@ final class LibraryChangeStream {
     /// (#3874). Once connected, the usual two-strike debounce applies.
     nonisolated static func shouldSurfaceAfterDrop(failureCount: Int, hasConnectedBefore: Bool) -> Bool {
         hasConnectedBefore && shouldSurfaceUnavailable(failureCount: failureCount)
-    }
-
-    // MARK: - Internals
-
-    /// Distinguishes an authorization failure (terminal — don't retry) from a
-    /// transient drop (retry with backoff).
-    private enum StreamError: Error { case accessDenied(String?) }
-
-    private func runLoop() async {
-        var backoffNanos = Self.initialBackoffNanos
-        var hasConnectedBefore = false
-        var consecutiveUnavailableCycles = 0
-        while !Task.isCancelled && !sharingStopped {
-            do {
-                if hasConnectedBefore, let beforeReconnect {
-                    await beforeReconnect()
-                }
-                try await subscribeOnce(resyncOnConnect: hasConnectedBefore)
-                hasConnectedBefore = true
-                consecutiveUnavailableCycles = 0
-                backoffNanos = Self.initialBackoffNanos  // clean end → reset backoff
-            } catch StreamError.accessDenied(let detail) {
-                // 403: terminal, retrying cannot change an authorization answer
-                // (#2479). It no longer NAMES the cause: this logged "no role on
-                // library", a guess, and usually the wrong one — the denial that
-                // actually fires is the library-path allowlist (#4532).
-                if !Task.isCancelled {
-                    let reason = detail ?? "engine gave no reason"
-                    changeStreamLogger.error("change-stream denied (403), not retrying — \(reason, privacy: .public)")
-                    accessDeniedMessage = detail
-                    accessDenied = true
-                    liveUpdatesUnavailable = true
-                    armRevivalOnAccessChange()
-                }
-                isConnected = false
-                return
-            } catch {
-                if !Task.isCancelled {
-                    // ponytail: require a second consecutive miss before surfacing
-                    // the paused pill; one dropped cycle often self-heals on the
-                    // next backoff tick and should stay invisible to the user.
-                    changeStreamLogger.error(
-                        "change-stream dropped: \(error.localizedDescription, privacy: .public)"
-                    )
-                    consecutiveUnavailableCycles += 1
-                    // Surface the paused pill only for a drop AFTER a successful
-                    // connect; during the initial connect window the app-level
-                    // BackendConnectionView owns "not connected yet", so the pill
-                    // stays hidden and doesn't flash on launch (#3874).
-                    liveUpdatesUnavailable = Self.shouldSurfaceAfterDrop(
-                        failureCount: consecutiveUnavailableCycles,
-                        hasConnectedBefore: hasConnectedBefore
-                    )
-                }
-            }
-            isConnected = false
-            // A CLEAN end (subscribeOnce returned without throwing) is a healthy
-            // server-side connection rotation, NOT a failure (#3351): the loop
-            // reconnects on the next tick, and `liveUpdatesUnavailable` was already
-            // cleared to false on connect. Counting it as an unavailable cycle made
-            // a normal rotation followed by a single transient error surface the
-            // reconnect pill prematurely — the spurious "Reconnect" prompt while the
-            // backend is healthy. Only genuine errors (the catch above) count.
-            if Task.isCancelled { break }
-            try? await Task.sleep(nanoseconds: backoffNanos)
-            backoffNanos = Self.nextBackoffNanos(after: backoffNanos)
-        }
-    }
-
-    /// Open one SSE subscription and classify frames until it ends. `internal`
-    /// (not `private`) so `@testable` tests can drive it directly with a stub
-    /// transport, skipping the reconnect loop.
-    func subscribeOnce(resyncOnConnect: Bool) async throws {
-        let request = engineEventStreamRequest(
-            baseURL: baseURL,
-            pathComponents: ["changes", "stream"],
-            libraryPath: libraryPath
-        )
-
-        let (status, lines) = try await transport.connect(request)
-        if status == 403 {
-            // 403: no role on this library — terminal, don't retry (#2479).
-            // The engine's explanation is right here in `lines` (#4532).
-            throw StreamError.accessDenied(await AccessError.denialMessage(fromBodyLines: lines))
-        }
-        guard status == 200 else {
-            throw URLError(.badServerResponse)
-        }
-
-        isConnected = true
-        accessDenied = false
-        liveUpdatesUnavailable = false  // (re)connected — live updates flowing (#2518)
-        // On a *re*connect we may have missed events while down — resync stores.
-        if resyncOnConnect {
-            await resyncConsumers()
-        }
-
-        for try await line in lines {
-            guard !Task.isCancelled else { break }
-            if line.isEmpty || line.hasPrefix(":") || line.hasPrefix("event:") {
-                continue  // keepalive comment / blank / event-type line
-            }
-            if sharingStopped { break }
-            if line.hasPrefix("data:") {
-                let json = String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)
-                if let event = decode(json) {
-                    route(event)
-                }
-            }
-        }
-    }
-
-    private func decode(_ json: String) -> ChangeEvent? {
-        guard let data = json.data(using: .utf8) else { return nil }
-        do {
-            return try JSONDecoder().decode(ChangeEvent.self, from: data)
-        } catch {
-            changeStreamLogger.debug(
-                "change-stream undecodable frame: \(error.localizedDescription, privacy: .public)"
-            )
-            return nil
-        }
-    }
-
-    private func route(_ event: ChangeEvent) {
-        if event.type == SharingStopped.eventType {
-            guard !sharingStopped else { return }
-            sharingStopped = true
-            onSharingStopped?()
-            return
-        }
-        // Self-echo de-dup seam (spec §3.5): drop events this window initiated.
-        if let origin = event.originWindow, origin == windowId { return }
-        let domain = event.domain
-        for box in consumers {
-            guard let consumer = box.value else { continue }
-            if consumer.changeDomains.contains(domain) {
-                consumer.apply(event)
-            }
-        }
-    }
-
-    private func resyncConsumers() async {
-        for box in consumers {
-            await box.value?.resync()
-        }
     }
 }
