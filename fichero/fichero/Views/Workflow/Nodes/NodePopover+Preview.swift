@@ -1,13 +1,7 @@
-import SwiftUI
-
-// MARK: - Preview
-
-#Preview {
-    let libraryManager = LibraryManager.shared
-    let library = libraryManager.globalLibrary!
-
-    NodePopover(
-        node: .constant(WorkflowNode(
+extension NodePopover {
+    /// The node the Xcode preview renders.
+    static var previewNode: WorkflowNode {
+        WorkflowNode(
             tool: "transcribe",
             label: "Transcribe Text",
             positionX: 0,
@@ -24,12 +18,6 @@ import SwiftUI
                     dataType: "text", required: true, description: ""
                 )
             ]
-        )),
-        allNodes: [],
-        workflowId: "preview-workflow-id",
-        onDelete: {},
-        onDuplicate: {}
-    )
-    .libraryServiceEnvironment(library)
-    .environment(FeatureManager.shared)
+        )
+    }
 }

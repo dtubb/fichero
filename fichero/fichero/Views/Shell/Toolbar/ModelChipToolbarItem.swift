@@ -37,7 +37,7 @@ struct ModelChipToolbarItem: View {
     @State private var defaults = AIDefaults()
     /// True when the last fetch FAILED, as distinct from a genuinely unset
     /// tier — the chip must not report an engine problem as a user one.
-    @State private var loadFailed = false
+    @State var loadFailed = false
 
     /// Configured models the picker offers — vision-capable ones for a page
     /// selection, everything for text. From the same provider cache the Run
@@ -57,63 +57,6 @@ struct ModelChipToolbarItem: View {
     private var chatService: ChatService? {
         libraryManager?.globalLibrary?.chatService
             ?? libraryManager?.openLibraries.first?.chatService
-    }
-
-    /// Every configured model, NEVER filtered — only marked (Daniel,
-    /// 2026-09-01: "cannot select a model like Opus or Google — maybe it's
-    /// not got the right vision toggle"). Hiding a model because a capability
-    /// flag says it lacks vision makes a metadata gap indistinguishable from
-    /// a provider that ships no such model, and the flag is exactly the thing
-    /// that goes missing for a model newer than the catalog. A greyed row
-    /// with a reason can be argued with; an absent row cannot.
-    ///
-    /// Built by the ONE shared list-builder (spec RATIFIED 2026-09-15,
-    /// docs/contributor_manual/specs/ai/ai-settings.md, section M) so this
-    /// surface can never drift from the workflow bar's tier-first,
-    /// provider+model-deduped list.
-    private var pickableModels: [SharedModelChoice] {
-        SharedModelListBuilder.build(
-            providers: WorkflowRunProviderCache.shared.providers,
-            tierDefaults: []
-        )
-    }
-
-    /// What the popover says when it has no rows — THREE answers, not two
-    /// (#4560).
-    ///
-    /// `loadFailed` describes the AI-DEFAULTS fetch. The rows come from
-    /// `WorkflowRunProviderCache`, a separate load with its own outcome, and
-    /// this view never read it. So both "the provider list failed" and "the
-    /// provider list loaded and holds no models" rendered as `Loading
-    /// models…` — a spinner for work that had already finished. Daniel hit
-    /// exactly that (2026-09-03): the popover sat on "Loading models…"
-    /// indefinitely while the rest of the app stayed responsive, which is the
-    /// signature of a finished load being drawn as an unfinished one rather
-    /// than of anything actually hanging.
-    ///
-    /// A spinner is a PROMISE that something is still coming. It may only be
-    /// shown while that is true.
-    private var emptyState: (text: String, spinning: Bool) {
-        let cache = WorkflowRunProviderCache.shared
-        if loadFailed || cache.lastLoadFailed {
-            return ("The engine did not answer.", false)
-        }
-        if cache.loaded {
-            return ("No models available. Add a provider in AI Settings.", false)
-        }
-        return ("Loading models…", true)
-    }
-
-    /// Why this row cannot be picked for the tier the chip resolves, or nil
-    /// when it can. The ONLY gate, and it states itself.
-    ///
-    /// `supportsVision == false` is a definite catalog "no"; `nil` means the
-    /// catalog does not say, which is NOT a "no" (Daniel, 2026-09-01) — only a
-    /// definite false may grey a row.
-    private func disabledReason(for choice: SharedModelChoice) -> String? {
-        guard prefersVision, choice.supportsVision == false else { return nil }
-        return "This selection is a page, so the run needs a model that can "
-            + "read images. The catalog does not list image input for this model."
     }
 
     /// Catalog pricing per `provider/model` (the shared choice's dedupe key —
@@ -324,5 +267,93 @@ struct ModelChipToolbarItem: View {
     /// model code (`StagedWorkflowStep.modelDescription`).
     nonisolated static func shorten(_ model: String) -> String {
         model.split(separator: "/").last.map(String.init) ?? model
+    }
+}
+
+/// A model family as a compact mark: Apple's own glyph where one exists, a
+/// coloured monogram everywhere else. The COLOUR carries the family (Claude
+/// rust, Gemini blue, OpenAI green...), so the mark stays legible even when
+/// two families share an initial.
+struct ModelFamilyMark: View {
+    let model: String
+    let provider: String
+    /// Edge of the square the mark occupies. The toolbar chip wants a
+    /// standard toolbar glyph (`ToolbarMetrics.glyphSide`); the workflow
+    /// sentence's lozenges are 10pt type, where even that would set the line
+    /// height on its own — so the mark scales rather than the sentence
+    /// growing around it. The default is the toolbar's.
+    var side: CGFloat = ToolbarMetrics.glyphSide
+
+    /// The bundled provider logos Settings already ships
+    /// (Resources/Assets.xcassets/Providers/*) — matched on the MODEL first,
+    /// because through OpenRouter the model's family is what the user thinks
+    /// of as "the model", and the router is plumbing.
+    private var logoAsset: String? {
+        let haystack = "\(provider)/\(model)".lowercased()
+        let table: [(needle: String, asset: String)] = [
+            ("claude", "Providers/Anthropic"), ("anthropic", "Providers/Anthropic"),
+            ("gemini", "Providers/GoogleAI"), ("google", "Providers/GoogleAI"),
+            ("gpt", "Providers/OpenAI"), ("openai", "Providers/OpenAI"),
+            ("mistral", "Providers/MistralAI"),
+            ("qwen", "Providers/DashScope"),
+            ("deepseek", "Providers/DeepSeek"),
+            ("grok", "Providers/xAI"),
+            ("groq", "Providers/Groq"),
+            ("ollama", "Providers/Ollama"),
+            ("lmstudio", "Providers/LMStudio"), ("lm-studio", "Providers/LMStudio"),
+            ("openrouter", "Providers/OpenRouter")
+        ]
+        return table.first { haystack.contains($0.needle) }?.asset
+    }
+
+    /// True when the call is ROUTED: the provider is a router (OpenRouter)
+    /// while the model belongs to another family — the case Daniel wants
+    /// visible at a glance ("we're showing google — could we indicate
+    /// OpenRouter + Google", 2026-08-29). Shown as a small router badge on
+    /// the family logo's corner.
+    private var isRouted: Bool {
+        provider.lowercased().contains("openrouter")
+            && !model.lowercased().contains("openrouter")
+    }
+
+    var body: some View {
+        let haystack = "\(provider)/\(model)".lowercased()
+        if haystack.contains("apple") {
+            Image(systemName: "apple.logo")
+                .font(.system(size: side * 0.6))
+                .frame(width: side, height: side)
+        } else if let logoAsset {
+            Image(logoAsset)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                // 0.62, not 0.9 (Daniel, 2026-09-03: "still giant"). The
+                // frame was already toolbar-sized; the INK wasn't — a logo
+                // asset fills its square edge-to-edge while an SF symbol
+                // inks ~60% of its frame, so at equal frames the logo read
+                // half-again bigger than its neighbours. Match the symbol
+                // ink ratio; the full `side` square stays the hit target.
+                .frame(width: side * 0.62, height: side * 0.62)
+                .frame(width: side, height: side)
+                .overlay(alignment: .bottomTrailing) {
+                    if isRouted {
+                        Image("Providers/OpenRouter")
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: side * 0.45, height: side * 0.45)
+                            .padding(1)
+                            .background(.background, in: Circle())
+                            .offset(x: side * 0.15, y: side * 0.15)
+                    }
+                }
+        } else {
+            // A family with no bundled logo still gets a mark: its initial in
+            // a quiet circle. This is what lets logo-first survive providers
+            // that ship no logo.
+            Text(model.isEmpty ? "?" : String(model.prefix(1)).uppercased())
+                .font(.system(size: side * 0.55, weight: .bold, design: .rounded))
+                .foregroundStyle(.secondary)
+                .frame(width: side, height: side)
+                .background(.quaternary.opacity(0.5), in: Circle())
+        }
     }
 }

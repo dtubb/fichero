@@ -369,3 +369,20 @@ struct NodePopover: View {
     }
 
 }
+
+// MARK: - Preview
+
+#Preview {
+    let libraryManager = LibraryManager.shared
+    let library = libraryManager.globalLibrary!
+
+    NodePopover(
+        node: .constant(NodePopover.previewNode),
+        allNodes: [],
+        workflowId: "preview-workflow-id",
+        onDelete: {},
+        onDuplicate: {}
+    )
+    .libraryServiceEnvironment(library)
+    .environment(FeatureManager.shared)
+}
