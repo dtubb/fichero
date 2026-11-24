@@ -18,9 +18,9 @@ private let logger = Logger(subsystem: "app.fichero.fichero", category: "Provide
 @MainActor
 @Observable
 class ProviderAPIService {
-    private let client: FicheroClient
+    let client: FicheroClient
     /// One fetch of a provider's configured models for every picker that asks (#6376).
-    private let configuredLists = ConfiguredModelLists()
+    let configuredLists = ConfiguredModelLists()
 
     /// Initialize with FicheroClient (preferred)
     init(ficheroClient: FicheroClient) {
@@ -45,7 +45,7 @@ class ProviderAPIService {
     /// change-stream domain and every provider/model/key mutation in the app
     /// funnels through this service, so a successful mutation HERE is the
     /// cache's invalidation signal — the next menu mount refetches once.
-    private func invalidateRunWorkflowProviderMenus() {
+    func invalidateRunWorkflowProviderMenus() {
         WorkflowRunProviderCache.shared.invalidate()
     }
 
