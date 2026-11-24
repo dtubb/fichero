@@ -1,8 +1,9 @@
-"""The eight files cleared of file_length stay under the cap (#5995).
+"""The files cleared of file_length stay under the cap (#5995).
 
-Commit c1faf17dba moved extra types and extensions out of these eight files
-into new files beside them. This runs the real `swiftlint` binary on the eight
-files under the root config and fails if any of them reports file_length again.
+Commit c1faf17dba moved extra types and extensions out of the first eight
+files into new files beside them; the commits that followed moved out the
+second eight. This runs the real `swiftlint` binary on every listed file under
+the root config and fails if any of them reports file_length again.
 A missing `swiftlint` on PATH is a failure, not a skip: the guard cannot be
 silently absent.
 """
@@ -26,6 +27,14 @@ CLEARED = [
     "Views/Shell/ContentView/Actions/ContentView+ActionsNavigation.swift",
     "Views/Inspector/Artifacts/ArtifactListView.swift",
     "Views/Workflow/Editor/WorkflowEditor+Actions.swift",
+    "Views/Workflow/Nodes/NodePopover.swift",
+    "Views/Shell/Toolbar/WorkflowBarModelTier.swift",
+    "Models/Selection/SelectionGrammar.swift",
+    "Views/Library/ViewModes/Columns/LibraryView+ColumnsView.swift",
+    "Views/Library/LibraryView+KeyboardShortcuts.swift",
+    "Views/Library/LibraryView+Body.swift",
+    "Views/Shell/Toolbar/WorkflowBarPolicy.swift",
+    "Views/Shell/Toolbar/ModelChipToolbarItem.swift",
 ]
 
 
