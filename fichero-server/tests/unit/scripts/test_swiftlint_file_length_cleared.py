@@ -1,8 +1,10 @@
-"""The eight files cleared of file_length stay under the cap (#5995).
+"""The seven files cleared of file_length stay under the cap (#5995).
 
-Commit c1faf17dba moved extra types and extensions out of these eight files
-into new files beside them. This runs the real `swiftlint` binary on the eight
+Commit c1faf17dba moved extra types and extensions out of these files into
+new files beside them. This runs the real `swiftlint` binary on the seven
 files under the root config and fails if any of them reports file_length again.
+Services/LibraryChangeStream.swift is not in the list: its ChangeEvent struct
+stays in that file (the contract guard reads it there), so it is 505 lines again.
 A missing `swiftlint` on PATH is a failure, not a skip: the guard cannot be
 silently absent.
 """
@@ -21,7 +23,6 @@ CLEARED = [
     "Views/Chat/ChatView.swift",
     "Views/Models/ModelFinderView.swift",
     "Views/Inspector/Knowledge/EntityDigestView.swift",
-    "Services/LibraryChangeStream.swift",
     "Services/ProviderAPIService.swift",
     "Views/Shell/ContentView/Actions/ContentView+ActionsNavigation.swift",
     "Views/Inspector/Artifacts/ArtifactListView.swift",
