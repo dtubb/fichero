@@ -4,7 +4,7 @@ import Foundation
 /// held or armed, Order clicks, the Simplify slider's release and the order overlay's flash.
 /// The segment editor's tools that are armed by a flag rather than by `activeMarkupTool`.
 enum SegmentFlagTool: Equatable {
-    case knife, marker, order, brush, paint
+    case knife, marker, order, brush, paint, expandVertical, expandHorizontal
 }
 
 extension WindowState {
@@ -16,6 +16,8 @@ extension WindowState {
         if orderArmed { return .order }
         if brushArmed { return .brush }
         if paintArmed { return .paint }
+        if expandVerticalArmed { return .expandVertical }
+        if expandHorizontalArmed { return .expandHorizontal }
         return nil
     }
 
@@ -29,6 +31,8 @@ extension WindowState {
         orderArmed = tool == .order
         brushArmed = tool == .brush
         paintArmed = tool == .paint
+        expandVerticalArmed = tool == .expandVertical
+        expandHorizontalArmed = tool == .expandHorizontal
     }
 
     /// Add Line / Add Word (#7083): the polygon tool armed to draw `level`, which goes into the region or line it is drawn in.

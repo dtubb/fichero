@@ -131,7 +131,7 @@ extension RegionInteractionLayer {
     }
 
     /// The selected boxes' positions in the full list (the first picked first), or nil when none are selected here.
-    private func selectedBoxIndices() -> [Int]? {
+    func selectedBoxIndices() -> [Int]? {
         guard let artifactId, selection.artifactId == artifactId else { return nil }
         let picked = selection.resolvedIndices(in: allBoxes).filter(allBoxes.indices.contains)
         return picked.isEmpty ? nil : picked
@@ -150,6 +150,16 @@ extension RegionInteractionLayer {
     @ViewBuilder
     func liveReshape(in size: CGSize) -> some View {
         if let drag = resizeDrag {
+            ForEach(Array(drag.live.enumerated()), id: \.offset) { _, bbox in
+                if let rect = BoundingBoxGeometry.viewRect(normalized: bbox, in: size, visible: visible) {
+                    Rectangle()
+                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [4]))
+                        .frame(width: rect.width, height: rect.height)
+                        .offset(x: rect.minX, y: rect.minY)
+                }
+            }
+        }
+        if let drag = expandDrag {
             ForEach(Array(drag.live.enumerated()), id: \.offset) { _, bbox in
                 if let rect = BoundingBoxGeometry.viewRect(normalized: bbox, in: size, visible: visible) {
                     Rectangle()

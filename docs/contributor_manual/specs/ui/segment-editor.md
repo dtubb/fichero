@@ -141,6 +141,7 @@ and three of them are also **spring-loaded**: hold the key for a stroke, let go,
 | Select Brush | B | hold B | paints a selection mask; ⌥ subtracts; `[` `]` size |
 | Knife | K | hold K | one stroke cuts every line it crosses |
 | Marker | M | hold M | freehand outline (closed) or baseline (open), simplified on release |
+| Expand Vertically / Horizontally | V / H (tools; Select keeps Esc) | — | a drag over a segment grows only its height / width, the other edges locked; ⇧ applies to every selected segment |
 | Line Brush (the Paintbrush) | P | — | paints a polygon along the ink; width on a slider, pressure optional |
 | Order | O | — | click segments in sequence to set the reading order |
 | Shape (box / polygon / baseline by points) | S | — | the umbrella's one Shape tool, unchanged (`source.editor.draw-shapes`) |
@@ -781,12 +782,7 @@ See section 7.2 below for what exists. The design:
 - `segment-editor.expand-one-axis` — **[PARTIAL]** (#6735; app) owner ruling 2026-11-21: dragging a handle with ⇧ held changes
   one axis, chosen by the way the drag first moves; the other edges stay; without ⇧ the drag is as before; one undoable move; lines
   and regions both. *Built note (needs an on-screen check):* `BoxResize.axis`, `resized(axis:)` and `handleResize`;
-  `fichero/Tests/Unit/general/Views/Segments/ShiftDragOneAxisTests.swift`. The tools and keys below stay **[PROPOSED]** (open choice
-  for the owner: tools plus keys, or only one of them): a way to expand a segment only vertically or only horizontally. Proposed, A: two tools, Expand Vertically (V) and
-  Expand Horizontally (H); dragging over a segment changes only that axis with the other edges locked; a click grows that axis
-  to fit the ink (snapping to the page's text); Shift applies it to every selected segment. Proposed, C: keys on a selection,
-  ⌥↑ and ⌥↓ for height and ⌥← and ⌥→ for width, 1 px a press (10 px with Shift), working on many lines at once. Edge handles
-  that move one axis with ⌥-drag are left out as fiddly on small line boxes. Saved and undoable; a test per gesture.
+  `fichero/Tests/Unit/general/Views/Segments/ShiftDragOneAxisTests.swift`. *Built (owner confirmed 2026-11-26, A + C):* the Expand Vertically (V) and Expand Horizontally (H) tools: a drag over a segment grows only that axis to the stretch dragged, the other edges locked, never shrinking; ⇧ applies it to every selected segment; one `segment.move` batch, one ⌘Z (`AxisExpand`, `handleExpandAxis`; `fichero/Tests/Unit/general/Views/Preview/ExpandAxisToolTests.swift`). The keys on a selection (⌥↑ ⌥↓ ⌥← ⌥→, 1 px, ⇧ 10 px, many lines at once) are `segment-editor.edges-move-by-key`. *Not built:* a click that grows the axis to fit the ink (snap to the page's text): no ink-fitting call exists yet; a click does nothing. Needs an on-screen check. Edge handles that move one axis with ⌥-drag are left out as fiddly on small line boxes.
 - `segment-editor.edges-drag-and-say-so` — **[PARTIAL]** (#6735; app) an edge of a box is grabbed anywhere along its length (a corner first), in
   any mode; with several boxes selected the same edge of every box moves by the same amount, as one undoable change. *Built:*
   `BoxResize.grab`, `resizedTogether`, `cursor(overHandle:)`, `handleResize` for the selection, and the host commit

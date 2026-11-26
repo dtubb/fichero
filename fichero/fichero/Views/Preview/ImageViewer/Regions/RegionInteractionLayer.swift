@@ -140,6 +140,7 @@ struct RegionInteractionLayer: View {
     @State var reshapeDrag: ReshapeDrag?
     /// Live Resize (#5215): the box, the handle pressed, and the box as it is now.
     @State var resizeDrag: BoxResize.Drag?
+    @State var expandDrag: ExpandDrag?
     /// The segment box a double-click opened, shown in its popover (#5414); nil when none is open.
     @State var segmentPopover: SegmentPopoverTarget?
     @State var boxDrawActive = false
@@ -382,7 +383,8 @@ extension RegionInteractionLayer {
     private func handleChosenTool(_ event: PreviewPointerEvent, at point: CGPoint, in size: CGSize) -> Bool {
         handleOrderClick(event, at: point, in: size)
             || handleKnife(event) || handleMarker(event, in: size) || handlePaint(event, in: size)
-            || handleBrush(event, in: size) || handleDrawShape(event, in: size) || handleCutMark(event, in: size)
+            || handleBrush(event, in: size) || handleExpandAxis(event, at: point, in: size)
+            || handleDrawShape(event, in: size) || handleCutMark(event, in: size)
             || handleReshape(event, in: size) || handleBoxDraw(event, at: point, in: size) || handleLasso(event, at: point, in: size)
     }
 

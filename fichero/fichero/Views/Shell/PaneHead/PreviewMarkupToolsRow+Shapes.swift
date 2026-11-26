@@ -20,6 +20,8 @@ extension PreviewMarkupToolsRow {
             orderButton
             brushButton
             paintButton
+            expandButton(.expandVertical, label: "Expand Vertically", icon: "arrow.up.and.down", key: "V", axis: "height")
+            expandButton(.expandHorizontal, label: "Expand Horizontally", icon: "arrow.left.and.right", key: "H", axis: "width")
             labeled("Simplify") { SimplifySliderButton(windowState: windowState) }
         }
     }
@@ -146,6 +148,23 @@ extension PreviewMarkupToolsRow {
             .help("Line Brush — paint along a line of writing to make a line (P); [ and ] change the width")
             .accessibilityLabel("Line Brush")
             .accessibilityIdentifier("segmentEditor.tool.paintbrush")
+        }
+    }
+
+    /// Expand Vertically / Horizontally (`segment-editor.expand-one-axis`): drag over a segment to grow only its height or its width.
+    private func expandButton(_ tool: SegmentFlagTool, label: String, icon: String, key: String, axis: String) -> some View {
+        let armed = windowState?.activeSegmentTool == tool
+        return labeled(label) {
+            Button {
+                windowState?.chooseSegmentTool(armed ? nil : tool)
+            } label: {
+                Image(systemName: icon)
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(armed ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+            .help("\(label) — drag over a segment to grow its \(axis) only; ⇧ applies to every selected segment (\(key))")
+            .accessibilityLabel(label)
+            .accessibilityIdentifier("segmentEditor.tool.\(tool == .expandVertical ? "expandVertical" : "expandHorizontal")")
         }
     }
 
