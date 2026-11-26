@@ -99,8 +99,7 @@ class WindowState {
         // Another tool chosen puts the Knife down (`segment-editor.split-knife`).
         didSet {
             if activeMarkupTool != oldValue {
-                knifeArmed = false; markerArmed = false; orderArmed = false; brushArmed = false; paintArmed = false
-                expandVerticalArmed = false; expandHorizontalArmed = false
+                knifeArmed = false; markerArmed = false; orderArmed = false; brushArmed = false; paintArmed = false; expandArmed = nil
             }
         }
     }
@@ -189,13 +188,8 @@ class WindowState {
     /// The Paintbrush (`segment-editor.paintbrush`), a mode (P, or the tool row): a drag paints along a line of ink and
     /// makes it a line. `paintWidth` is the brush's width on screen, in points, `[` and `]` change it.
     var paintArmed = false
-
-    /// Expand Vertically (V) and Expand Horizontally (H), modes (`segment-editor.expand-one-axis`): a drag over a segment grows it
-    /// along that one axis.
-    var expandVerticalArmed = false
-    var expandHorizontalArmed = false
-    var paintStroke: [[Double]] = []
-    var paintWidth = 20.0
+    var paintStroke: [[Double]] = [], paintWidth = 20.0
+    var expandArmed: BoxResize.Axis?  // Expand Vertically (.vertical) or Horizontally tool (`segment-editor.expand-one-axis`)
 
     /// The cut mark last clicked, [the piece before it, the piece after it] (`segment-editor.cut-marks-editable`): ⌫
     /// removes that cut. A press anywhere else lets it go.

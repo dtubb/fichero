@@ -11,8 +11,8 @@ import Testing
 struct ExpandAxisToolTests {
     private let box = [0.2, 0.3, 0.4, 0.1]
 
-    private func same(_ a: [Double], _ b: [Double]) -> Bool {
-        a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) < 1e-9 }
+    private func same(_ got: [Double], _ want: [Double]) -> Bool {
+        got.count == want.count && zip(got, want).allSatisfy { abs($0 - $1) < 1e-9 }
     }
 
     @Test("a vertical drag grows height to the stretch dragged and leaves x and width")
@@ -47,11 +47,11 @@ struct ExpandAxisToolTests {
         window.chooseSegmentTool(.knife)
         window.chooseSegmentTool(.expandVertical)
         #expect(window.activeSegmentTool == .expandVertical)
-        #expect(window.expandVerticalArmed && !window.expandHorizontalArmed && !window.knifeArmed)
+        #expect(window.expandArmed == .vertical && !window.knifeArmed)
         #expect(window.activeMarkupTool == nil)
         window.chooseSegmentTool(.expandHorizontal)
         #expect(window.activeSegmentTool == .expandHorizontal)
-        #expect(!window.expandVerticalArmed)
+        #expect(window.expandArmed == .horizontal)
         window.chooseSegmentTool(nil)
         #expect(window.activeSegmentTool == nil)
         window.chooseSegmentTool(.expandVertical)

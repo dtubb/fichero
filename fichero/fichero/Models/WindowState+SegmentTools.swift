@@ -16,8 +16,8 @@ extension WindowState {
         if orderArmed { return .order }
         if brushArmed { return .brush }
         if paintArmed { return .paint }
-        if expandVerticalArmed { return .expandVertical }
-        if expandHorizontalArmed { return .expandHorizontal }
+        if expandArmed == .vertical { return .expandVertical }
+        if expandArmed == .horizontal { return .expandHorizontal }
         return nil
     }
 
@@ -31,8 +31,7 @@ extension WindowState {
         orderArmed = tool == .order
         brushArmed = tool == .brush
         paintArmed = tool == .paint
-        expandVerticalArmed = tool == .expandVertical
-        expandHorizontalArmed = tool == .expandHorizontal
+        expandArmed = tool == .expandVertical ? .vertical : tool == .expandHorizontal ? .horizontal : nil
     }
 
     /// Add Line / Add Word (#7083): the polygon tool armed to draw `level`, which goes into the region or line it is drawn in.

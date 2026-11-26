@@ -241,8 +241,8 @@ extension ZoomableImagePreview {
         return .handled
     }
 
-    /// O (Order), P (Paintbrush), V and H (Expand Vertically and Horizontally), the tools that are modes rather than spring-loaded, and [ / ] for the Brush's
-    /// size or the Paintbrush's width; nil for any other key.
+    /// O (Order), P (Paintbrush), V and H (Expand Vertically and Horizontally), the tools that are modes rather than
+    /// spring-loaded, and [ / ] for the Brush's size or the Paintbrush's width; nil for any other key.
     private func chooseModeTool(_ press: KeyPress, _ windowState: WindowState) -> KeyPress.Result? {
         if press.key == KeyEquivalent("o") {
             // The Order tool is a mode, not spring-loaded: O chooses it and O again leaves it (sending the clicks).
