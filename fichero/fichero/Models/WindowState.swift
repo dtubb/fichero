@@ -188,7 +188,8 @@ class WindowState {
     /// The Paintbrush (`segment-editor.paintbrush`), a mode (P, or the tool row): a drag paints along a line of ink and
     /// makes it a line. `paintWidth` is the brush's width on screen, in points, `[` and `]` change it.
     var paintArmed = false
-    var paintStroke: [[Double]] = [], paintWidth = 20.0
+    var paintStroke: [[Double]] = []
+    var paintWidth = 20.0
     var expandArmed: BoxResize.Axis?  // Expand Vertically (.vertical) or Horizontally tool (`segment-editor.expand-one-axis`)
 
     /// The cut mark last clicked, [the piece before it, the piece after it] (`segment-editor.cut-marks-editable`): ⌫
