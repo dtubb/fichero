@@ -185,8 +185,7 @@ class WindowState {
     var brushStroke: [[Double]] = []
     var brushSize = 24.0
 
-    /// The Paintbrush (`segment-editor.paintbrush`), a mode (P, or the tool row): a drag paints along a line of ink and
-    /// makes it a line. `paintWidth` is the brush's width on screen, in points, `[` and `]` change it.
+    /// The Paintbrush (`segment-editor.paintbrush`), a mode (P): a drag along ink makes a line; `[` `]` set `paintWidth` (points).
     var paintArmed = false
     var paintStroke: [[Double]] = []
     var paintWidth = 20.0
