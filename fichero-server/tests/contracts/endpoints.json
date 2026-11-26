@@ -13216,7 +13216,7 @@
         "method": "GET",
         "path": "/training/start-sheet",
         "operation_id": "training_start_sheet_api_training_start_sheet_get",
-        "summary": "The start sheet: every place a training run could go, with its figures",
+        "summary": "The start sheet: every place a training run could go, or the run a chosen place gives",
         "path_params": [],
         "query_params": [
           {
@@ -13235,22 +13235,17 @@
             "type": "integer"
           },
           {
+            "name": "place",
+            "required": false,
+            "type": "string"
+          },
+          {
             "name": "recipe",
             "required": true,
             "type": "string"
           }
         ],
         "request_model": null,
-        "response_model": null
-      },
-      {
-        "method": "POST",
-        "path": "/training/start-sheet/choose",
-        "operation_id": "training_start_sheet_choose_api_training_start_sheet_choose_post",
-        "summary": "Choose a place on the start sheet: the run's three choices, or a refusal",
-        "path_params": [],
-        "query_params": [],
-        "request_model": "StartSheetChoice",
         "response_model": null
       },
       {

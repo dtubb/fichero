@@ -67,7 +67,7 @@ def test_the_start_sheet_is_served_and_a_refused_place_is_refused(client, monkey
     sheet = client.get("/api/training/start-sheet", params={"recipe": "r", "base_model": "b", "pages": 3, "lines": 40}).json()
     assert [p["place"] for p in sheet["places"]] == ["this-mac", "huggingface", "acenet"]
     assert sheet["set"] == {"pages": 3, "lines": 40}
-    body = {"recipe": "r", "base_model": "b", "pages": 3, "lines": 40}
-    ok = client.post("/api/training/start-sheet/choose", json={**body, "place": "huggingface"})
+    query = {"recipe": "r", "base_model": "b", "pages": 3, "lines": 40}
+    ok = client.get("/api/training/start-sheet", params={**query, "place": "huggingface"})
     assert ok.status_code == 200 and ok.json() == {"recipe": "r", "base_model": "b", "place": "huggingface"}
-    assert client.post("/api/training/start-sheet/choose", json={**body, "place": "mars"}).status_code == 409
+    assert client.get("/api/training/start-sheet", params={**query, "place": "mars"}).status_code == 409

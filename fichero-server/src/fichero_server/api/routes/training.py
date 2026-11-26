@@ -396,32 +396,19 @@ async def trained_model_inspector(
     return TrainedModelInspector(**node)
 
 
-class StartSheetChoice(BaseModel):
-    recipe: str
-    base_model: str
-    pages: int = Field(ge=0)
-    lines: int = Field(ge=0)
-    place: str
-
-
-@router.get("/start-sheet", summary="The start sheet: every place a training run could go, with its figures")
-async def training_start_sheet(recipe: str = Query(...), base_model: str = Query(...),
-                               pages: int = Query(0, ge=0), lines: int = Query(0, ge=0)) -> dict[str, Any]:
+@router.get("/start-sheet", summary="The start sheet: every place a training run could go, or the run a chosen place gives")
+async def training_start_sheet(recipe: str = Query(...), base_model: str = Query(...), pages: int = Query(0, ge=0),
+                               lines: int = Query(0, ge=0), place: str | None = Query(None)) -> dict[str, Any]:
     """`compute.tune.start-sheet`: this Mac, Hugging Face and the cluster, each with its cost and time (null where
-    nothing was measured) and whether the app's places allow it. Nothing is started."""
+    nothing was measured) and whether the app's places allow it. With `place`, the run's three choices (recipe, base
+    model, place), or 409 with the refusal in words. Nothing is started."""
     from fichero_server.training import start_sheet
 
-    return start_sheet.build(recipe=recipe, base_model=base_model, pages=pages, lines=lines, figures={})
-
-
-@router.post("/start-sheet/choose", summary="Choose a place on the start sheet: the run's three choices, or a refusal")
-async def training_start_sheet_choose(choice: StartSheetChoice) -> dict[str, Any]:
-    from fichero_server.training import start_sheet
-
-    sheet = start_sheet.build(recipe=choice.recipe, base_model=choice.base_model, pages=choice.pages,
-                              lines=choice.lines, figures={})
+    sheet = start_sheet.build(recipe=recipe, base_model=base_model, pages=pages, lines=lines, figures={})
+    if place is None:
+        return sheet
     try:
-        return start_sheet.start(sheet, place=choice.place)
+        return start_sheet.start(sheet, place=place)
     except start_sheet.PlaceRefused as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 

@@ -9099,8 +9099,8 @@
         "tags": [
           "training"
         ],
-        "summary": "The start sheet: every place a training run could go, with its figures",
-        "description": "`compute.tune.start-sheet`: this Mac, Hugging Face and the cluster, each with its cost and time (null where\nnothing was measured) and whether the app's places allow it. Nothing is started.",
+        "summary": "The start sheet: every place a training run could go, or the run a chosen place gives",
+        "description": "`compute.tune.start-sheet`: this Mac, Hugging Face and the cluster, each with its cost and time (null where\nnothing was measured) and whether the app's places allow it. With `place`, the run's three choices (recipe, base\nmodel, place), or 409 with the refusal in words. Nothing is started.",
         "operationId": "training_start_sheet_api_training_start_sheet_get",
         "parameters": [
           {
@@ -9142,6 +9142,16 @@
               "default": 0,
               "title": "Lines"
             }
+          },
+          {
+            "name": "place",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "Place"
+            }
           }
         ],
         "responses": {
@@ -9153,49 +9163,6 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Training Start Sheet Api Training Start Sheet Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/training/start-sheet/choose": {
-      "post": {
-        "tags": [
-          "training"
-        ],
-        "summary": "Choose a place on the start sheet: the run's three choices, or a refusal",
-        "operationId": "training_start_sheet_choose_api_training_start_sheet_choose_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StartSheetChoice"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Training Start Sheet Choose Api Training Start Sheet Choose Post"
                 }
               }
             }
@@ -104543,41 +104510,6 @@
         ],
         "title": "StartRun",
         "description": "One card Start runs, in order: a shipped workflow, a check run, or the project's synced folder."
-      },
-      "StartSheetChoice": {
-        "properties": {
-          "recipe": {
-            "type": "string",
-            "title": "Recipe"
-          },
-          "base_model": {
-            "type": "string",
-            "title": "Base Model"
-          },
-          "pages": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Pages"
-          },
-          "lines": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Lines"
-          },
-          "place": {
-            "type": "string",
-            "title": "Place"
-          }
-        },
-        "type": "object",
-        "required": [
-          "recipe",
-          "base_model",
-          "pages",
-          "lines",
-          "place"
-        ],
-        "title": "StartSheetChoice"
       },
       "StartWorkflow": {
         "properties": {

@@ -9224,22 +9224,11 @@ def fichero_training_start_sheet(
     base_model: Annotated[str, Field(description='Base Model')],
     lines: Annotated[Optional[int], Field(description='Lines')] = None,
     pages: Annotated[Optional[int], Field(description='Pages')] = None,
+    place: Annotated[Optional[str], Field(description='Place')] = None,
     recipe: Annotated[str, Field(description='Recipe')],
 ) -> Any:
-    "The start sheet: every place a training run could go, with its figures\n\n`compute.tune.start-sheet`: this Mac, Hugging Face and the cluster, each with its cost and time (null where\nnothing was measured) and whether the app's places allow it. Nothing is started.\n\nRoute: GET /api/training/start-sheet (toolset `training`; reads)."
-    return _rt.call("GET", "/api/training/start-sheet", params={"base_model": base_model, "lines": lines, "pages": pages, "recipe": recipe})
-
-
-def fichero_training_start_sheet_choose(
-    *,
-    base_model: Annotated[str, Field(description='Base Model.')],
-    lines: Annotated[int, Field(description='Lines.')],
-    pages: Annotated[int, Field(description='Pages.')],
-    place: Annotated[str, Field(description='Place.')],
-    recipe: Annotated[str, Field(description='Recipe.')],
-) -> Any:
-    "Choose a place on the start sheet: the run's three choices, or a refusal\n\nRoute: POST /api/training/start-sheet/choose (toolset `training`; changes data, as the agent account when one exists)."
-    return _rt.call("POST", "/api/training/start-sheet/choose", json=_rt.body({"base_model": base_model, "lines": lines, "pages": pages, "place": place, "recipe": recipe}))
+    "The start sheet: every place a training run could go, or the run a chosen place gives\n\n`compute.tune.start-sheet`: this Mac, Hugging Face and the cluster, each with its cost and time (null where\nnothing was measured) and whether the app's places allow it. With `place`, the run's three choices (recipe, base\nmodel, place), or 409 with the refusal in words. Nothing is started.\n\nRoute: GET /api/training/start-sheet (toolset `training`; reads)."
+    return _rt.call("GET", "/api/training/start-sheet", params={"base_model": base_model, "lines": lines, "pages": pages, "place": place, "recipe": recipe})
 
 
 def fichero_training_start_vision_lora(
@@ -10814,7 +10803,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_training_start_regions_here", "training", "POST", "/api/training/regions/here", fichero_training_start_regions_here),
     GeneratedTool("fichero_training_preview_set", "training", "GET", "/api/training/set", fichero_training_preview_set),
     GeneratedTool("fichero_training_start_sheet", "training", "GET", "/api/training/start-sheet", fichero_training_start_sheet),
-    GeneratedTool("fichero_training_start_sheet_choose", "training", "POST", "/api/training/start-sheet/choose", fichero_training_start_sheet_choose),
     GeneratedTool("fichero_training_start_vision_lora", "training", "POST", "/api/training/vision-lora", fichero_training_start_vision_lora),
     GeneratedTool("fichero_triggers_list", "triggers", "GET", "/api/triggers", fichero_triggers_list),
     GeneratedTool("fichero_triggers_create", "triggers", "POST", "/api/triggers", fichero_triggers_create),
