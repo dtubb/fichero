@@ -4,6 +4,7 @@ the A/B table, the recipe version bumps only when the person takes it, and the s
 answer. Nothing is trained, run or sent."""
 from __future__ import annotations
 
+import importlib
 import json
 from pathlib import Path
 
@@ -11,10 +12,23 @@ import pytest
 
 import fichero_server.api.main  # noqa: F401  (registers every action)
 from fichero_server.recipes.project import read_project_setup, write_noise_band, write_project_setup
-from tests.unit.training._late_module import LateModule
 from fichero_server.training.landing import land_trained_reader
 
-cycle = LateModule("fichero_server.training.cycle")
+class _LateModule:
+    """A module the step builds, read on first use, so a base without it fails by assertion."""
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+
+    def __getattr__(self, attr: str):
+        try:
+            module = importlib.import_module(self._name)
+        except ImportError as exc:
+            raise AssertionError(f"{self._name} does not exist yet: {exc}") from exc
+        return getattr(module, attr)
+
+
+cycle = _LateModule("fichero_server.training.cycle")
 
 BASE = "kraken-mccatmus"
 RECIPE = {"version": 1, "steps": [{"id": "read", "job": "read-a-line", "model": {"zenodo": "10.5281/zenodo.13788177"}}]}

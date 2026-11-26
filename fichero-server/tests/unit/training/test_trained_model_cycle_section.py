@@ -5,12 +5,12 @@ Hugging Face is replaced by `FakeHub`. Nothing is trained, downloaded or sent.""
 # ruff: noqa: F811  (the fixtures imported from test_training_job are pytest fixtures, used by name)
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 
 import pytest
 
 from fichero_server.recipes.project import read_project_setup, write_project_setup
-from tests.unit.training._late_module import LateModule
 from tests.unit.training.test_kraken_training_set import TEACHER
 from tests.unit.training.test_models_live_in_the_project import _train_reader
 from tests.unit.training.test_training_job import (  # noqa: F401  (fixtures)
@@ -20,7 +20,21 @@ from tests.unit.training.test_training_job import (  # noqa: F401  (fixtures)
     notebook,
 )
 
-cycle = LateModule("fichero_server.training.cycle")
+class _LateModule:
+    """A module the step builds, read on first use, so a base without it fails by assertion."""
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+
+    def __getattr__(self, attr: str):
+        try:
+            module = importlib.import_module(self._name)
+        except ImportError as exc:
+            raise AssertionError(f"{self._name} does not exist yet: {exc}") from exc
+        return getattr(module, attr)
+
+
+cycle = _LateModule("fichero_server.training.cycle")
 
 pytestmark = pytest.mark.usefixtures("project_says_yes")
 

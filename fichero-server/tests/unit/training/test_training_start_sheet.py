@@ -3,6 +3,7 @@ time and the set's size, and refuses a place the app does not allow; the bake-of
 each with its check level, and only a private dataset takes them. Nothing is trained, run or sent."""
 from __future__ import annotations
 
+import importlib
 import json
 from pathlib import Path
 
@@ -10,9 +11,22 @@ import pytest
 from PIL import Image, ImageDraw
 
 from fichero_server.training import bakeoff_lines as bl
-from tests.unit.training._late_module import LateModule
 
-start_sheet = LateModule("fichero_server.training.start_sheet")
+class _LateModule:
+    """A module the step builds, read on first use, so a base without it fails by assertion."""
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+
+    def __getattr__(self, attr: str):
+        try:
+            module = importlib.import_module(self._name)
+        except ImportError as exc:
+            raise AssertionError(f"{self._name} does not exist yet: {exc}") from exc
+        return getattr(module, attr)
+
+
+start_sheet = _LateModule("fichero_server.training.start_sheet")
 
 FIGURES = {"this-mac": {"cost_usd": 0.0, "minutes": 95}, "huggingface": {"cost_usd": 1.2, "minutes": 20},
            "acenet": {"cost_usd": 0.0, "minutes": 40}}
