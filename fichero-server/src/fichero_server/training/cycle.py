@@ -88,28 +88,31 @@ def offer_for_step(package: str | Path, *, step_id: str, trained: dict[str, Any]
     offer = {"step": step_id, "model": trained["model"], "words": verdict["words"], "noise_band": band, "pages": pages,
              "table": [{"model": current["model"], "role": "current", "error_per_step": current["cer"]},
                        {"model": trained["model"], "role": "trained", "error_per_step": trained["cer"]}]}
-    kept = [o for o in pending_offers(package) if (o["step"], o["model"]) != (step_id, trained["model"])]
-    _write_offers(package, [*kept, offer])
+    with card_lock(_offers_path(package)):
+        kept = [o for o in pending_offers(package) if (o["step"], o["model"]) != (step_id, trained["model"])]
+        _write_offers(package, [*kept, offer])
     return offer
 
 
-def take_offer(db: Any, *, step_id: str, model: str) -> dict[str, Any]:
+def take_offer(db: Any, *, step_id: str, model: str, ctx: Any) -> dict[str, Any]:
     """The person takes the offer: the step's card becomes the trained model and the recipe's version goes up by one,
-    saved through `project.save_setup` (audited, undoable). The offer is spent."""
-    from fichero_server.actions.registry import ActionContext, registry
+    saved through `project.save_setup` with the caller's `ctx` (authorised, audited, undoable). The offer is spent."""
+    from fichero_server.actions.registry import registry
     from fichero_server.recipes.project import read_project_setup
 
     library = Path(db.path).parent
-    offers = pending_offers(library)
-    if not any((o["step"], o["model"]) == (step_id, model) for o in offers):
-        raise NoSuchOffer(f"no offer of {model} is waiting for step {step_id}")
-    recipe = read_project_setup(library)["recipe"]
-    step = next(s for s in recipe["steps"] if s["id"] == step_id)
-    step["model"] = {"trained": model}
-    recipe["version"] = int(recipe.get("version") or 1) + 1
-    ctx = ActionContext(actor="person", library_path=str(library), is_bootstrap=True)
-    registry.invoke(db, "project.save_setup", {"recipe": recipe}, ctx)
-    _write_offers(library, [o for o in offers if (o["step"], o["model"]) != (step_id, model)])
+    with card_lock(_offers_path(library)):
+        offers = pending_offers(library)
+        if not any((o["step"], o["model"]) == (step_id, model) for o in offers):
+            raise NoSuchOffer(f"no offer of {model} is waiting for step {step_id}")
+        recipe = read_project_setup(library)["recipe"]
+        step = next((s for s in recipe["steps"] if s["id"] == step_id), None)
+        if step is None:
+            raise NoSuchOffer(f"step {step_id} is not in the recipe any more")
+        step["model"] = {"trained": model}
+        recipe["version"] = int(recipe.get("version") or 1) + 1
+        registry.invoke(db, "project.save_setup", {"recipe": recipe}, ctx)
+        _write_offers(library, [o for o in offers if (o["step"], o["model"]) != (step_id, model)])
     return {"step": step_id, "model": model, "version": recipe["version"]}
 
 
@@ -119,3 +122,15 @@ def cycle_facts(node: dict[str, Any], *, offer: dict[str, Any] | None) -> dict[s
     return {"teacher": node.get("teacher"), "set": node.get("training_set"), "place": node.get("trained_where"),
             "cost": node.get("cost_usd"), "score": node.get("score"),
             "switch": "offered" if offer else "not offered"}
+
+
+def cycle_section(db: Any, model: str) -> dict[str, Any] | None:
+    """The stage page's cycle for one trained model: its six facts and the offer waiting for it, or None when this
+    project did not train it."""
+    from fichero_server.training import model_nodes
+
+    node = model_nodes.model_node(db, model)
+    if node is None:
+        return None
+    offer = next((o for o in pending_offers(Path(db.path).parent) if o["model"] == model), None)
+    return {"model": model, "facts": cycle_facts(node, offer=offer), "offer": offer}

@@ -193,7 +193,7 @@ def as_trainer_set(staged: Staged, out_dir: str | Path, *, language: str | None)
         for raw in src:
             row = json.loads(raw)
             dst.write(json.dumps({"image": row["image"], "prompt": prompt, "answer": json.dumps([row["text"]], ensure_ascii=False),
-                                  "check_level": row["check_level"], "checked_by_person": row["checked_by_person"]},
+                                  "check_level": row.get("check_level"), "checked_by_person": row["checked_by_person"]},
                                  ensure_ascii=False) + "\n")
     return out
 

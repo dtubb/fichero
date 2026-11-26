@@ -396,6 +396,66 @@ async def trained_model_inspector(
     return TrainedModelInspector(**node)
 
 
+class StartSheetChoice(BaseModel):
+    recipe: str
+    base_model: str
+    pages: int = Field(ge=0)
+    lines: int = Field(ge=0)
+    place: str
+
+
+@router.get("/start-sheet", summary="The start sheet: every place a training run could go, with its figures")
+async def training_start_sheet(recipe: str = Query(...), base_model: str = Query(...),
+                               pages: int = Query(0, ge=0), lines: int = Query(0, ge=0)) -> dict[str, Any]:
+    """`compute.tune.start-sheet`: this Mac, Hugging Face and the cluster, each with its cost and time (null where
+    nothing was measured) and whether the app's places allow it. Nothing is started."""
+    from fichero_server.training import start_sheet
+
+    return start_sheet.build(recipe=recipe, base_model=base_model, pages=pages, lines=lines, figures={})
+
+
+@router.post("/start-sheet/choose", summary="Choose a place on the start sheet: the run's three choices, or a refusal")
+async def training_start_sheet_choose(choice: StartSheetChoice) -> dict[str, Any]:
+    from fichero_server.training import start_sheet
+
+    sheet = start_sheet.build(recipe=choice.recipe, base_model=choice.base_model, pages=choice.pages,
+                              lines=choice.lines, figures={})
+    try:
+        return start_sheet.start(sheet, place=choice.place)
+    except start_sheet.PlaceRefused as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get("/cycle", summary="A trained model's cycle: teacher, set, place, cost, score and the switch")
+async def trained_model_cycle(model: str = Query(...), db: Database = Depends(get_library_database)) -> dict[str, Any]:
+    """`compute.tune.loop-is-one-visible-cycle`: the six facts from the model's node and the offer waiting for it."""
+    from fichero_server.training import cycle
+
+    section = cycle.cycle_section(db, model)
+    if section is None:
+        raise HTTPException(status_code=404, detail=f"{model} is not a model trained in this project")
+    return section
+
+
+class TakeOfferParams(BaseModel):
+    step_id: str
+    model: str
+
+
+@router.post("/offers/take", summary="Take an offered model: the recipe step's card changes and its version goes up by one")
+async def take_trained_model_offer(
+    params: TakeOfferParams,
+    db: Database = Depends(get_library_database_for_write),
+    ctx: ActionContext = Depends(action_context),
+) -> dict[str, Any]:
+    from fichero_server.training import cycle
+
+    try:
+        return cycle.take_offer(db, step_id=params.step_id, model=params.model, ctx=ctx)
+    except cycle.NoSuchOffer as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 class MakeModelGlobalParams(BaseModel):
     model: str = Field(description="The project's model: kraken-trained-<job> or fichero-trained/<name>.")
 

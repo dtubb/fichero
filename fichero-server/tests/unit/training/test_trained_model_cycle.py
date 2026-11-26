@@ -83,18 +83,24 @@ def test_a_model_inside_the_band_or_worse_is_not_offered(tmp_path):
     assert cycle.pending_offers(package) == []
 
 
+def _ctx(library):
+    from fichero_server.actions.registry import ActionContext
+
+    return ActionContext(actor="person", library_path=str(library), is_bootstrap=True)
+
+
 def test_taking_the_offer_sets_the_card_and_bumps_the_version_once(db):
     library = Path(db.path).parent
     write_project_setup(library, {"purposes": ["transcribe"]}, dict(RECIPE))
     write_noise_band(library, 0.01, pages=20, model=BASE)
     _offer(library, 0.05, 0.08)
-    taken = cycle.take_offer(db, step_id="read", model="kraken-trained-new")
+    taken = cycle.take_offer(db, step_id="read", model="kraken-trained-new", ctx=_ctx(library))
     assert taken["version"] == 2
     recipe = read_project_setup(library)["recipe"]
     assert recipe["version"] == 2 and recipe["steps"][0]["model"] == {"trained": "kraken-trained-new"}
     assert cycle.pending_offers(library) == []
     with pytest.raises(cycle.NoSuchOffer):
-        cycle.take_offer(db, step_id="read", model="kraken-trained-new")
+        cycle.take_offer(db, step_id="read", model="kraken-trained-new", ctx=_ctx(library))
     assert read_project_setup(library)["recipe"]["version"] == 2
 
 
