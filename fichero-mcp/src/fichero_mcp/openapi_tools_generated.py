@@ -9052,6 +9052,14 @@ def fichero_topics_get(
     return _rt.call("GET", f"/api/topics/{topic_id}")
 
 
+def fichero_training_trained_model_cycle(
+    *,
+    model: Annotated[str, Field(description='Model')],
+) -> Any:
+    "A trained model's cycle: teacher, set, place, cost, score and the switch\n\n`compute.tune.loop-is-one-visible-cycle`: the six facts from the model's node and the offer waiting for it.\n\nRoute: GET /api/training/cycle (toolset `training`; reads)."
+    return _rt.call("GET", "/api/training/cycle", params={"model": model})
+
+
 def fichero_training_job_status(
     *,
     job_id: Annotated[str, Field(description='Job Id')],
@@ -9128,6 +9136,15 @@ def fichero_training_make_trained_model_global(
     return _rt.call("POST", "/api/training/models/make-global", json=_rt.body({"model": model}))
 
 
+def fichero_training_take_trained_model_offer(
+    *,
+    model: Annotated[str, Field(description='Model.')],
+    step_id: Annotated[str, Field(description='Step Id.')],
+) -> Any:
+    "Take an offered model: the recipe step's card changes and its version goes up by one\n\nRoute: POST /api/training/offers/take (toolset `training`; changes data, as the agent account when one exists)."
+    return _rt.call("POST", "/api/training/offers/take", json=_rt.body({"model": model, "step_id": step_id}))
+
+
 def fichero_training_start_gathering_reasons(
     *,
     checked: Annotated[str, Field(description='The model id of the CHECKED pass (its lines and their right readings).')],
@@ -9200,6 +9217,29 @@ def fichero_training_preview_set(
 ) -> Any:
     "What a training set from these pages would hold, and the flagged lines it leaves out\n\nCounted exactly as a training job builds its set, nothing written or sent\n(`compute.tune.set-excludes-flagged-lines`): the pages and lines that would teach, the lines left\nout by flag (an empty or `null` reading, a reading whose standing check verdict rejects it: a person's verdict outranks a model's, otherwise the newest) with\neach line's segment, whether the check had run on the set's lines, the held-out pages and the\npages missing with why.\n\nRoute: GET /api/training/set (toolset `training`; reads)."
     return _rt.call("GET", "/api/training/set", params={"held_out_ids": held_out_ids, "scope_ids": scope_ids, "teacher": teacher})
+
+
+def fichero_training_start_sheet(
+    *,
+    base_model: Annotated[str, Field(description='Base Model')],
+    lines: Annotated[Optional[int], Field(description='Lines')] = None,
+    pages: Annotated[Optional[int], Field(description='Pages')] = None,
+    recipe: Annotated[str, Field(description='Recipe')],
+) -> Any:
+    "The start sheet: every place a training run could go, with its figures\n\n`compute.tune.start-sheet`: this Mac, Hugging Face and the cluster, each with its cost and time (null where\nnothing was measured) and whether the app's places allow it. Nothing is started.\n\nRoute: GET /api/training/start-sheet (toolset `training`; reads)."
+    return _rt.call("GET", "/api/training/start-sheet", params={"base_model": base_model, "lines": lines, "pages": pages, "recipe": recipe})
+
+
+def fichero_training_start_sheet_choose(
+    *,
+    base_model: Annotated[str, Field(description='Base Model.')],
+    lines: Annotated[int, Field(description='Lines.')],
+    pages: Annotated[int, Field(description='Pages.')],
+    place: Annotated[str, Field(description='Place.')],
+    recipe: Annotated[str, Field(description='Recipe.')],
+) -> Any:
+    "Choose a place on the start sheet: the run's three choices, or a refusal\n\nRoute: POST /api/training/start-sheet/choose (toolset `training`; changes data, as the agent account when one exists)."
+    return _rt.call("POST", "/api/training/start-sheet/choose", json=_rt.body({"base_model": base_model, "lines": lines, "pages": pages, "place": place, "recipe": recipe}))
 
 
 def fichero_training_start_vision_lora(
@@ -10757,6 +10797,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_tasks_get_result", "tasks", "GET", "/api/tasks/{task_id}/result", fichero_tasks_get_result),
     GeneratedTool("fichero_topics_list", "topics", "GET", "/api/topics", fichero_topics_list),
     GeneratedTool("fichero_topics_get", "topics", "GET", "/api/topics/{topic_id}", fichero_topics_get),
+    GeneratedTool("fichero_training_trained_model_cycle", "training", "GET", "/api/training/cycle", fichero_training_trained_model_cycle),
     GeneratedTool("fichero_training_job_status", "training", "GET", "/api/training/jobs/{job_id}", fichero_training_job_status),
     GeneratedTool("fichero_training_cancel_job", "training", "POST", "/api/training/jobs/{job_id}/cancel", fichero_training_cancel_job),
     GeneratedTool("fichero_training_start_kraken", "training", "POST", "/api/training/kraken", fichero_training_start_kraken),
@@ -10764,6 +10805,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_training_trained_model_inspector", "training", "GET", "/api/training/model", fichero_training_trained_model_inspector),
     GeneratedTool("fichero_training_list_trained_models", "training", "GET", "/api/training/models", fichero_training_list_trained_models),
     GeneratedTool("fichero_training_make_trained_model_global", "training", "POST", "/api/training/models/make-global", fichero_training_make_trained_model_global),
+    GeneratedTool("fichero_training_take_trained_model_offer", "training", "POST", "/api/training/offers/take", fichero_training_take_trained_model_offer),
     GeneratedTool("fichero_training_start_gathering_reasons", "training", "POST", "/api/training/reasons", fichero_training_start_gathering_reasons),
     GeneratedTool("fichero_training_start_reasons_ab", "training", "POST", "/api/training/reasons-ab", fichero_training_start_reasons_ab),
     GeneratedTool("fichero_training_reasons_ab_status", "training", "GET", "/api/training/reasons-ab/{job_id}", fichero_training_reasons_ab_status),
@@ -10771,6 +10813,8 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_training_cancel_reasons_job", "training", "POST", "/api/training/reasons/{job_id}/cancel", fichero_training_cancel_reasons_job),
     GeneratedTool("fichero_training_start_regions_here", "training", "POST", "/api/training/regions/here", fichero_training_start_regions_here),
     GeneratedTool("fichero_training_preview_set", "training", "GET", "/api/training/set", fichero_training_preview_set),
+    GeneratedTool("fichero_training_start_sheet", "training", "GET", "/api/training/start-sheet", fichero_training_start_sheet),
+    GeneratedTool("fichero_training_start_sheet_choose", "training", "POST", "/api/training/start-sheet/choose", fichero_training_start_sheet_choose),
     GeneratedTool("fichero_training_start_vision_lora", "training", "POST", "/api/training/vision-lora", fichero_training_start_vision_lora),
     GeneratedTool("fichero_triggers_list", "triggers", "GET", "/api/triggers", fichero_triggers_list),
     GeneratedTool("fichero_triggers_create", "triggers", "POST", "/api/triggers", fichero_triggers_create),

@@ -9094,6 +9094,235 @@
         }
       }
     },
+    "/api/training/start-sheet": {
+      "get": {
+        "tags": [
+          "training"
+        ],
+        "summary": "The start sheet: every place a training run could go, with its figures",
+        "description": "`compute.tune.start-sheet`: this Mac, Hugging Face and the cluster, each with its cost and time (null where\nnothing was measured) and whether the app's places allow it. Nothing is started.",
+        "operationId": "training_start_sheet_api_training_start_sheet_get",
+        "parameters": [
+          {
+            "name": "recipe",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Recipe"
+            }
+          },
+          {
+            "name": "base_model",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Base Model"
+            }
+          },
+          {
+            "name": "pages",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Pages"
+            }
+          },
+          {
+            "name": "lines",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Lines"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Training Start Sheet Api Training Start Sheet Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/training/start-sheet/choose": {
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "Choose a place on the start sheet: the run's three choices, or a refusal",
+        "operationId": "training_start_sheet_choose_api_training_start_sheet_choose_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSheetChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Training Start Sheet Choose Api Training Start Sheet Choose Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/training/cycle": {
+      "get": {
+        "tags": [
+          "training"
+        ],
+        "summary": "A trained model's cycle: teacher, set, place, cost, score and the switch",
+        "description": "`compute.tune.loop-is-one-visible-cycle`: the six facts from the model's node and the offer waiting for it.",
+        "operationId": "trained_model_cycle_api_training_cycle_get",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Model"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Trained Model Cycle Api Training Cycle Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/training/offers/take": {
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "Take an offered model: the recipe step's card changes and its version goes up by one",
+        "operationId": "take_trained_model_offer_api_training_offers_take_post",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeOfferParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Take Trained Model Offer Api Training Offers Take Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/training/models/make-global": {
       "post": {
         "tags": [
@@ -104315,6 +104544,41 @@
         "title": "StartRun",
         "description": "One card Start runs, in order: a shipped workflow, a check run, or the project's synced folder."
       },
+      "StartSheetChoice": {
+        "properties": {
+          "recipe": {
+            "type": "string",
+            "title": "Recipe"
+          },
+          "base_model": {
+            "type": "string",
+            "title": "Base Model"
+          },
+          "pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Pages"
+          },
+          "lines": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Lines"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipe",
+          "base_model",
+          "pages",
+          "lines",
+          "place"
+        ],
+        "title": "StartSheetChoice"
+      },
       "StartWorkflow": {
         "properties": {
           "steps": {
@@ -105437,6 +105701,24 @@
         },
         "type": "object",
         "title": "TailnetOfferResponse"
+      },
+      "TakeOfferParams": {
+        "properties": {
+          "step_id": {
+            "type": "string",
+            "title": "Step Id"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step_id",
+          "model"
+        ],
+        "title": "TakeOfferParams"
       },
       "TakenOutStep": {
         "properties": {
