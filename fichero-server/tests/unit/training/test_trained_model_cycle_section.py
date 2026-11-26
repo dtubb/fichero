@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from fichero_server.recipes.project import read_project_setup, write_project_setup
-from fichero_server.training import cycle
+from tests.unit.training._late_module import LateModule
 from tests.unit.training.test_kraken_training_set import TEACHER
 from tests.unit.training.test_models_live_in_the_project import _train_reader
 from tests.unit.training.test_training_job import (  # noqa: F401  (fixtures)
@@ -19,6 +19,8 @@ from tests.unit.training.test_training_job import (  # noqa: F401  (fixtures)
     isolated,
     notebook,
 )
+
+cycle = LateModule("fichero_server.training.cycle")
 
 pytestmark = pytest.mark.usefixtures("project_says_yes")
 

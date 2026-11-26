@@ -10,7 +10,9 @@ import pytest
 from PIL import Image, ImageDraw
 
 from fichero_server.training import bakeoff_lines as bl
-from fichero_server.training import start_sheet
+from tests.unit.training._late_module import LateModule
+
+start_sheet = LateModule("fichero_server.training.start_sheet")
 
 FIGURES = {"this-mac": {"cost_usd": 0.0, "minutes": 95}, "huggingface": {"cost_usd": 1.2, "minutes": 20},
            "acenet": {"cost_usd": 0.0, "minutes": 40}}

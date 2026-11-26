@@ -11,8 +11,10 @@ import pytest
 
 import fichero_server.api.main  # noqa: F401  (registers every action)
 from fichero_server.recipes.project import read_project_setup, write_noise_band, write_project_setup
-from fichero_server.training import cycle
+from tests.unit.training._late_module import LateModule
 from fichero_server.training.landing import land_trained_reader
+
+cycle = LateModule("fichero_server.training.cycle")
 
 BASE = "kraken-mccatmus"
 RECIPE = {"version": 1, "steps": [{"id": "read", "job": "read-a-line", "model": {"zenodo": "10.5281/zenodo.13788177"}}]}
@@ -54,7 +56,9 @@ def test_landing_changes_no_default(tmp_path):
     package.mkdir()
     write_project_setup(package, {"purposes": ["transcribe"]}, dict(RECIPE))
     before = (package / "recipe" / "recipe.yaml").read_bytes()
-    _land(tmp_path)
+    model, _ = _land(tmp_path)
+    cycle.score_landed(model, "kraken", _entry(0.05), base=BASE, base_entry=_entry(0.08), band=0.01,
+                       policy="diplomatic", record=cycle.card_recorder(package))
     assert (package / "recipe" / "recipe.yaml").read_bytes() == before
 
 
