@@ -355,8 +355,17 @@ def _action_item_order_delete(db: Database, params: ItemOrderDeleteParams, ctx: 
 def filed_order(db: Database, folder_id: str) -> list[str]:
     """The ids filed directly in a folder, in the library's own order. Never stored, never copied into an
     order record (`canvas-organize.order.filed-is-kept`)."""
-    rows = [d for d in db.query(Document, parent_id=folder_id) if getattr(d, "deleted_at", None) is None]
+    # ponytail: the natural name key is computed in Python, so every child's sort fields are read; a stored
+    # sort key would let SQL page it.
+    rows = db.query_fields(Document, ("id", "sort_order", "sequence", "name"), parent_id=folder_id, deleted_at=None)
     return [d.id for d in sorted(rows, key=in_folder_order)]
+
+
+class FiledOrderResponse(BaseModel):
+    folder_id: str
+    ids: list[str]
+    #: How many items are filed in the folder, so a client can page.
+    total: int
 
 
 class RelationRead(BaseModel):
@@ -457,12 +466,18 @@ async def folder_relations(
     return relations_in_scope(db, folder_id, limit=limit, offset=offset)
 
 
-@router.get("/folders/{folder_id}/filed-order", response_model=list[str])
-async def folder_filed_order(folder_id: str, db: Database = Depends(get_library_database)) -> list[str]:
-    """`GET /api/organize/folders/{id}/filed-order` — As Filed: the library's own order, never stored."""
+@router.get("/folders/{folder_id}/filed-order", response_model=FiledOrderResponse)
+async def folder_filed_order(
+    folder_id: str,
+    limit: int = Query(200, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    db: Database = Depends(get_library_database),
+) -> FiledOrderResponse:
+    """`GET /api/organize/folders/{id}/filed-order` — As Filed: the library's own order, never stored, paged."""
     if db.get(Document, folder_id) is None:
         raise HTTPException(status_code=404, detail=f"Folder not found: {folder_id}")
-    return filed_order(db, folder_id)
+    ids = filed_order(db, folder_id)
+    return FiledOrderResponse(folder_id=folder_id, ids=ids[offset:offset + limit], total=len(ids))
 
 
 @router.post("/sets", response_model=dict)

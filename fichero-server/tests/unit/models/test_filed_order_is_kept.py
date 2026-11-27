@@ -30,3 +30,26 @@ def test_organizing_changes_no_parent_and_no_sort_order(db):
     with pytest.raises(HTTPException) as refused:
         _order(db, one, name="As Filed")
     assert refused.value.status_code == 422
+
+
+def test_the_filed_order_reads_ids_only_and_pages(db, monkeypatch):
+    import asyncio
+
+    from fichero_server.api.routes.document.organize import filed_order, folder_filed_order
+    from fichero_server.models import Document
+
+    one, two, a, b = _two_folders(db)
+    pages = [_node(db, DocType.page, f"p{i}", one.id, sort_order=10 + i) for i in range(5)]
+    expected = [a.id, *(p.id for p in pages)]
+    real = db.query
+
+    def guarded(model, **filters):
+        assert model is not Document, "the filed order reads ids and sort keys, not whole Document rows"
+        return real(model, **filters)
+
+    monkeypatch.setattr(db, "query", guarded)
+    assert filed_order(db, one.id) == expected
+    monkeypatch.undo()
+
+    got = asyncio.run(folder_filed_order(one.id, limit=2, offset=1, db=db))
+    assert got.model_dump() == {"folder_id": one.id, "ids": expected[1:3], "total": 6}
