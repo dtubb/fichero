@@ -6,6 +6,23 @@ import XCTest
 @MainActor
 final class ReaderFindInPageTests: XCTestCase {
 
+    // MARK: - The bar's field (panes.chrome.one-filter-pattern)
+
+    /// The Reader's find field is the shared Filter field now (2026-11-27); its clear button only empties the text, so
+    /// emptying it must end the find the way the old bar's own clear button did, never leave "1 of 14" behind.
+    func testClearingTheFieldEndsTheFind() {
+        let state = ReaderSearchState()
+        ReaderFindBar.type("letter", into: state)
+        state.isActive = true
+        state.recordMatches(14)
+        XCTAssertEqual(state.query, "letter")
+
+        ReaderFindBar.type("", into: state)
+        XCTAssertEqual(state.query, "")
+        XCTAssertEqual(state.matchCount, 0)
+        XCTAssertFalse(state.isActive)
+    }
+
     // MARK: - Wrap-around navigation
 
     func testWrappedNavigation() {
