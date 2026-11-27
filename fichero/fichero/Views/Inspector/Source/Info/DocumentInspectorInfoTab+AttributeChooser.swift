@@ -50,7 +50,7 @@ extension DocumentInspectorInfoTab {
                         }
                     }
                 } label: {
-                    Label("Choose Attributes", systemImage: "line.3.horizontal.decrease.circle")
+                    Label("Choose Attributes", systemImage: PaneMetadataButton<EmptyView>.symbol)
                         .labelStyle(.iconOnly)
                 }
                 .menuStyle(.borderlessButton)

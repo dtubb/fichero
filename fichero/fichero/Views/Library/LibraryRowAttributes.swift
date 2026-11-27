@@ -181,10 +181,12 @@ struct LibraryRowAttributesButton: View {
         Button {
             isPresented.toggle()
         } label: {
-            Label("Metadata", systemImage: "switch.2")
+            Label("Metadata", systemImage: PaneMetadataButton<EmptyView>.symbol)
                 .labelStyle(.iconOnly)
         }
-        .buttonStyle(.borderless)
+        // The sidebar's Metadata button's look (`panes.chrome.one-filter-pattern`); a button, as its popover cannot be a menu.
+        .paneBarButtonStyle()
+        .controlSize(PaneFilterField<EmptyView>.controlSize)
         .help("Choose which attributes list rows display")
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 8) {

@@ -278,18 +278,9 @@ extension ReadingPaneView {
     /// the match count back.
     @ViewBuilder
     var readerFindBar: some View {
-        // The app's one filter field (#7102), not a field of the Reader's own: its glyph, its font, its clear button.
-        PaneFilterField(
-            text: Binding(
-                get: { searchState.query },
-                set: { searchState.setQuery($0) }
-            ),
-            prompt: "Find in document",
-            accessibilityID: "readerFindField"
-        )
-        .onSubmit { searchState.next() }
-        .frame(minWidth: 90, maxWidth: 360)
-
+        // Metadata · Filter on the right, as every bar (`panes.chrome.one-filter-pattern`, owner 2026-11-27); the match
+        // count and the previous/next arrows sit before them while there is a query.
+        Spacer(minLength: 0)
         if !searchState.query.isEmpty {
             Text(searchState.statusText)
                 .font(.caption)
@@ -316,10 +307,20 @@ extension ReadingPaneView {
             .help("Next match")
             .accessibilityLabel("Next match")
         }
-        Spacer(minLength: 0)
         // The bar's Metadata menu (`PaneMetadataButton`, every bar's): the transcription font, which left the pane
         // menu's Pane Options (#7103).
         PaneMetadataButton { TranscriptionFontMenu() }
+        // The app's one filter field (#7102): clearing it ends the find.
+        PaneFilterField(
+            text: Binding(
+                get: { searchState.query },
+                set: { searchState.setQuery($0) }
+            ),
+            prompt: "Find in document",
+            accessibilityID: "readerFindField"
+        )
+        .frame(minWidth: 90, maxWidth: 200)
+        .onSubmit { searchState.next() }
     }
 
     /// The page children of the document this reader shows, live from the store.
