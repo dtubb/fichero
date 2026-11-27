@@ -14,6 +14,10 @@ struct PaneFilterField<MenuContent: View>: View {
     /// The filter icon every bar shows, Xcode's navigator filter.
     static var symbol: String { "line.3.horizontal.decrease.circle" }
 
+    /// One size for the Filter and Metadata controls of every bar: the Items bar's small text (owner 2026-11-27), so the
+    /// sidebar, Reader, Source and inspector bars read the same whatever their host sets.
+    static var controlSize: ControlSize { .small }
+
     @ViewBuilder
     private var field: some View {
         let plain = TextField(prompt, text: $text)
@@ -58,6 +62,7 @@ struct PaneFilterField<MenuContent: View>: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
         .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 6))
+        .controlSize(Self.controlSize)
     }
 }
 
@@ -81,6 +86,7 @@ struct PaneMetadataButton<MenuContent: View>: View {
         .fixedSize()
         .help("Metadata: what each row shows")
         .accessibilityLabel("Metadata")
+        .controlSize(PaneFilterField<EmptyView>.controlSize)
     }
 }
 

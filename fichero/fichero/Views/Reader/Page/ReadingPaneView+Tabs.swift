@@ -278,16 +278,9 @@ extension ReadingPaneView {
     /// the match count back.
     @ViewBuilder
     var readerFindBar: some View {
-        Image(systemName: ToolbarSymbols.findField)
-            .foregroundStyle(.secondary)
-        TextField("Find in document", text: Binding(
-            get: { searchState.query },
-            set: { searchState.query = $0 }
-        ))
-        .textFieldStyle(.plain)
-        .onSubmit { searchState.next() }
-        .accessibilityIdentifier("readerFindField")
-
+        // Metadata · Filter on the right, as every bar (`panes.chrome.one-filter-pattern`, owner 2026-11-27); the match
+        // count and the previous/next arrows sit before them while there is a query.
+        Spacer(minLength: 0)
         if !searchState.query.isEmpty {
             Text(searchState.statusText)
                 .font(.caption)
@@ -313,18 +306,21 @@ extension ReadingPaneView {
             .disabled(searchState.matchCount == 0)
             .help("Next match")
             .accessibilityLabel("Next match")
-            Button {
-                searchState.dismiss()
-            } label: {
-                Image(systemName: ToolbarSymbols.clearField)
-                    .foregroundStyle(.secondary)
-                    .readerIconTarget()
-            }
-            .buttonStyle(.plain)
-            .help("Clear find")
-            .accessibilityLabel("Clear find")
         }
-        Spacer(minLength: 0)
+        PaneMetadataButton { Text("Nothing to choose yet") }
+        PaneFilterField(
+            text: Binding(
+                get: { searchState.query },
+                // Clearing the field ends the find, as its own clear button did.
+                set: { $0.isEmpty ? searchState.dismiss() : (searchState.query = $0) }
+            ),
+            prompt: "Find in document",
+            accessibilityID: "readerFindField"
+        ) {
+            Text("Nothing to filter yet")
+        }
+        .frame(minWidth: 90, maxWidth: 200)
+        .onSubmit { searchState.next() }
     }
 
     /// The page children of the document this reader shows, live from the store.
