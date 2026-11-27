@@ -37,3 +37,19 @@ def test_a_set_needs_a_kind_and_a_folder(db):
     with pytest.raises(HTTPException) as refused:
         _run(db, "set.create", {"folder_id": "nope", "label": "x", "set_kind": "free"})
     assert refused.value.status_code == 404
+
+
+@pytest.mark.parametrize("params", [
+    {"label": "x" * 201, "set_kind": "free"},
+    {"label": "s", "set_kind": "k" * 65},
+    {"label": "s", "set_kind": "free", "color": "c" * 33},
+])
+def test_an_oversized_set_field_is_refused(db, params):
+    from pydantic import ValidationError
+
+    one, two, a, b = _two_folders(db)
+    with pytest.raises(ValidationError):
+        _run(db, "set.create", {"folder_id": one.id, **params})
+    made = _run(db, "set.create", {"folder_id": one.id, "label": "s", "set_kind": "free"})["set_id"]
+    with pytest.raises(ValidationError):
+        _run(db, "set.rename", {"set_id": made, "label": "x" * 201})

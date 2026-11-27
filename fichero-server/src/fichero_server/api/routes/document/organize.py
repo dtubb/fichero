@@ -11,10 +11,10 @@ so one renumbering rule and one position rule serve both. No action here writes 
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
 from fichero_server.api.auth import action_context
@@ -40,8 +40,13 @@ router = APIRouter(prefix="/organize")
 BUILTIN_SET_KINDS: tuple[str, ...] = ("series", "correspondence", "case", "file", "bundle", "free")
 
 #: What an item order may belong to, and what an item in it may be.
-ORDER_OWNER_KINDS: tuple[str, ...] = ("set", "group", "folder")
+OrderOwnerKind = Literal["set", "group", "folder"]
 ORDERED_ITEM_TYPES: tuple[str, ...] = ("page", "file", "group")
+
+#: Caps on what a person types; each lands in the audit chain, which nothing purges.
+_LABEL_MAX = 200
+_KIND_MAX = 64
+_COLOR_MAX = 32
 
 #: The one name no stored order may carry: the filed order is the library's own sort order.
 AS_FILED = "as filed"
@@ -63,9 +68,9 @@ class SetCreateParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     folder_id: str
-    label: str
-    set_kind: str
-    color: Optional[str] = None
+    label: str = Field(max_length=_LABEL_MAX)
+    set_kind: str = Field(max_length=_KIND_MAX)
+    color: Optional[str] = Field(default=None, max_length=_COLOR_MAX)
 
 
 @action(
@@ -99,7 +104,7 @@ class SetRenameParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     set_id: str
-    label: str
+    label: str = Field(max_length=_LABEL_MAX)
 
 
 @action(
@@ -159,10 +164,8 @@ def _action_set_delete(db: Database, params: SetDeleteParams, ctx: ActionContext
 # ---------------------------------------------------------------------------
 
 
-def _owner_document_id(db: Database, owner_kind: str, owner_id: str) -> str:
+def _owner_document_id(db: Database, owner_kind: OrderOwnerKind, owner_id: str) -> str:
     """The document node an order's owner lives on (access follows it)."""
-    if owner_kind not in ORDER_OWNER_KINDS:
-        raise HTTPException(status_code=422, detail=f"an order belongs to one of {', '.join(ORDER_OWNER_KINDS)}")
     if owner_kind == "set":
         return _live_set(db, owner_id).folder_id
     doc = db.get(Document, owner_id)
@@ -183,12 +186,12 @@ def _item_order(db: Database, order_id: str) -> ReadingOrder:
 class ItemOrderCreateParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    owner_kind: str
+    owner_kind: OrderOwnerKind
     owner_id: str
-    name: str
+    name: str = Field(max_length=_LABEL_MAX)
     #: `physical`, `chronological`, `as-read` or a project's own term.
-    kind: str = "as-read"
-    certainty: Optional[float] = None
+    kind: str = Field(default="as-read", max_length=_KIND_MAX)
+    certainty: Optional[float] = Field(default=None, ge=0, le=1)
 
 
 @action(

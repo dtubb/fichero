@@ -47,3 +47,18 @@ def test_an_item_that_is_no_document_is_refused(db):
     with pytest.raises(HTTPException) as refused:
         _run(db, "item_order.place", {"order_id": order, "item_id": "ghost", "at_end": True})
     assert refused.value.status_code == 404
+
+
+@pytest.mark.parametrize("params", [
+    {"name": "n" * 201},
+    {"kind": "k" * 65},
+    {"owner_kind": "shelf"},
+    {"certainty": 1.5},
+    {"certainty": -0.1},
+])
+def test_an_out_of_range_order_field_is_refused(db, params):
+    from pydantic import ValidationError
+
+    one, two, a, b = _two_folders(db)
+    with pytest.raises(ValidationError):
+        _run(db, "item_order.create", {"owner_kind": "folder", "owner_id": one.id, "name": "n", **params})
