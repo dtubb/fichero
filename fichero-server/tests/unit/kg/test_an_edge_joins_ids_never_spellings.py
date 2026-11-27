@@ -116,3 +116,45 @@ def test_a_rerun_that_reproduces_an_edit_fills_the_object_id(db):
     )
     assert again == first
     assert db.get(KnowledgeClaim, first).object_entity_id == "e-c"
+
+
+def test_a_library_from_before_the_field_gets_its_object_ids_when_it_opens(client, db, test_package):
+    """The column is dropped from a real library, as one made before the field has it, and the library is reopened."""
+    from fichero_server.db import db_manager
+
+    _people(db)
+    db.save(KnowledgeEntity(id="e-c", canonical_name="Carla Ruiz", aliases=["Carla"], entity_type=EntityType.person))
+    db.save_many([
+        KnowledgeClaim(
+            id="c-name", text="Ana wrote to Berta.", source_document_id="d", entity_ids=["e-a"],
+            subject_entity_id="e-a", svo_object=" Berta ", metadata={"verb": "wrote to", "object": "Berta"},
+        ),
+        KnowledgeClaim(
+            id="c-alias", text="Ana met Carla.", source_document_id="d", entity_ids=["e-a"],
+            subject_entity_id="e-a", metadata={"verb": "met", "object": "carla"},
+        ),
+        KnowledgeClaim(
+            id="c-literal", text="Ana sold the mine.", source_document_id="d", entity_ids=["e-a"],
+            subject_entity_id="e-a", object_phrase="the mine", metadata={"verb": "sold", "object": "the mine"},
+        ),
+    ])
+    by_name = db.entity_ids_by_lowered_name(["berta"])  # the lookup save_claim does; two entities are spelled Berta
+    db.conn.execute("ALTER TABLE knowledgeclaims DROP COLUMN object_entity_id")
+    db_manager.close_all()
+
+    r = client.get("/api/kg/graph/neighborhood/e-a")
+    assert r.status_code == 200, r.text
+    assert {e["target_id"] for e in r.json()["edges"]} == {by_name["berta"], "e-c", "literal:the mine"}
+
+    reopened = db_manager.get_database(test_package)
+    stored = dict(reopened.conn.execute("SELECT id, object_entity_id FROM knowledgeclaims").fetchall())
+    assert stored == {"c-name": by_name["berta"], "c-alias": "e-c", "c-literal": None}
+    objects = set(reopened.conn.execute("SELECT claim_id, entity_id FROM kg_mentions WHERE role = 'object'").fetchall())
+    assert objects == {("c-name", by_name["berta"]), ("c-alias", "e-c")}
+    assert ("knowledgeclaims", "object_entity_id") in reopened._columns_added
+
+    reopened.conn.execute("UPDATE knowledgeclaims SET object_entity_id = NULL WHERE id = 'c-alias'")
+    db_manager.close_all()
+    third = db_manager.get_database(test_package)
+    # the column was already there on this open, so the step did not run again
+    assert third.conn.execute("SELECT object_entity_id FROM knowledgeclaims WHERE id = 'c-alias'").fetchone() == (None,)
