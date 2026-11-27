@@ -93,3 +93,22 @@ def test_rename_and_place_through_their_routes(db):
     placed = asyncio.run(place_in_item_order(
         order, ItemOrderPlaceBody(item_id=page.id, at_end=True), db=db, ctx=_person()))
     assert db.get(ReadingOrderEntry, placed.entry_id).item_id == page.id
+
+
+def test_an_item_order_lists_its_entries_paged_and_the_segment_route_refuses_it(db):
+    import asyncio
+
+    from fichero_server.api.routes.document.organize import item_order_entries
+    from fichero_server.api.routes.document.reading_orders import list_order_entries
+
+    folder = _node(db, DocType.folder, "f")
+    pages = [_node(db, DocType.page, f"p{i}", folder.id) for i in range(4)]
+    order = _order(db, folder)["order_id"]
+    placed = [_run(db, "item_order.place", {"order_id": order, "item_id": p.id, "at_end": True}) for p in pages]
+
+    got = asyncio.run(item_order_entries(order, limit=2, offset=1, db=db))
+    assert got.total == 4
+    assert [(e.id, e.item_id) for e in got.entries] == [(placed[i]["entry_id"], pages[i].id) for i in (1, 2)]
+    with pytest.raises(HTTPException) as refused:
+        asyncio.run(list_order_entries(order, parent_entry_id=None, db=db))
+    assert refused.value.status_code == 422

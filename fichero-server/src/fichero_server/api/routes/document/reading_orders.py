@@ -1175,7 +1175,10 @@ async def list_order_entries(
     inside each), and returning a whole tree would make a bounded read depend on
     how deeply a scholar nested their reading.
     """
-    _live_order(db, order_id)
+    if _live_order(db, order_id).owner_kind is not None:
+        raise HTTPException(
+            status_code=422,
+            detail=f"{order_id} is an order of items; list it with GET /api/organize/orders/{order_id}/entries")
     return ReadingOrderEntryListResponse(
         order_id=order_id,
         parent_entry_id=parent_entry_id,

@@ -486,6 +486,38 @@ async def folder_filed_order(
     return FiledOrderResponse(folder_id=folder_id, ids=ids[offset:offset + limit], total=len(ids))
 
 
+class ItemEntryRead(BaseModel):
+    id: str
+    item_id: str
+    position: float
+    version: int
+
+
+class ItemEntryListResponse(BaseModel):
+    order_id: str
+    entries: list[ItemEntryRead]
+    #: Every entry in the order, so a client can page.
+    total: int
+
+
+@router.get("/orders/{order_id}/entries", response_model=ItemEntryListResponse)
+async def item_order_entries(
+    order_id: str,
+    limit: int = Query(200, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    db: Database = Depends(get_library_database),
+) -> ItemEntryListResponse:
+    """`GET /api/organize/orders/{id}/entries` — an item order's entries in its own order, paged."""
+    _item_order(db, order_id)
+    # ponytail: sorted in Python over the entries' four fields; an ORDER BY ... LIMIT read pages it in SQL.
+    rows = sorted(
+        db.query_fields(ReadingOrderEntry, ("id", "item_id", "position", "version"), order_id=order_id),
+        key=lambda r: (r.position, r.id))
+    return ItemEntryListResponse(
+        order_id=order_id, total=len(rows),
+        entries=[ItemEntryRead(**vars(r)) for r in rows[offset:offset + limit]])
+
+
 class SetCreated(BaseModel):
     set_id: str
 
