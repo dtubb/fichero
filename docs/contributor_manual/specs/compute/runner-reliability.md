@@ -207,9 +207,9 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
 - `runner.kinds.one-table` — **[PARTIAL]** (#6354, #6597) every runner's failure is classified by `llm/failure.classify`
   and nothing else: the recipe runner, the workflow runner, the lane (`execution/jobs.failed_reason`), the remote-read loop
   (`remote_read/job.py`), the cloud-batch loop, the training job and the download job. Built: `failure.py` with sixteen
-  kinds; `jobs.failed_reason` writes the kind's row words; the workflow run row carries `failure`. Not built: the per-page
-  `error_category` still comes from `execution/runner._classify_provider_error`'s own words; the remote-read, cloud-batch,
-  training and download paths write their own strings. *Test:* `fichero-server/tests/unit/llm/test_run_failure_kinds_6354.py`
+  kinds; `jobs.failed_reason` writes the kind's row words; the workflow run row carries `failure`. the per-page `error_category`, hint and action are
+  its kind's row (`llm/failure.page_reason`). Not built: the remote-read, cloud-batch, training and download paths
+  write their own strings. *Test:* `fichero-server/tests/unit/llm/test_run_failure_kinds_6354.py`
   (extend: each runner's failure path through a stub yields a `RunFailure`, never a bare string).
 - `runner.kinds.pause-or-fail-is-the-tables` — **[OK]** (#6675, #6569, #6354) each kind's pause-or-fail rule (section 1)
   is a column of the table (`pauses: bool`, `engine_retries: bool`) served on `RunFailure`, and the runner acts on it: a
