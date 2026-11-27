@@ -4042,6 +4042,30 @@ class Database(DatabaseEmbeddingMixin):
             if (hydrated := self._hydrate_row(model, columns, row)) is not None
         ]
 
+    def segment_pages(self, column: str, values, *, live_only: bool = True) -> dict[str, str]:
+        """Segment id -> page id for the segments whose `column` (``id`` or ``document_id``) is in `values`.
+
+        Two columns, not whole rows: a scope listing needs only which page a line is on.
+        """
+        if column not in ("id", "document_id"):
+            raise ValueError(f"not a segment lookup column: {column}")
+        from fichero_server.models import Segment
+
+        table = self._sql_table_name(Segment)
+        self._ensure_table(Segment)
+        ids = sorted(set(values))
+        out: dict[str, str] = {}
+        live = " AND deleted_at IS NULL" if live_only else ""
+        for start in range(0, len(ids), 500):
+            chunk = ids[start : start + 500]
+            marks = ",".join(f"$v{i}" for i in range(len(chunk)))
+            rows = self.execute_fetchall(
+                f"SELECT id, document_id FROM {table} WHERE {column} IN ({marks}){live}",
+                {f"v{i}": v for i, v in enumerate(chunk)},
+            )
+            out.update((seg_id, page) for seg_id, page in rows)
+        return out
+
     def query_in(self, model: Type[T], column: str, values) -> list[T]:
         """Query rows where `column` matches any of `values` (SQL ``IN``).
 
