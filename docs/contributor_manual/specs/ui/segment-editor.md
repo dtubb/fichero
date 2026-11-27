@@ -137,7 +137,7 @@ and three of them are also **spring-loaded**: hold the key for a stroke, let go,
 
 | Tool | Key | Spring-loaded | What a drag does |
 |---|---|---|---|
-| Select | V, Esc | — | band (marquee); ⌃-drag lasso; ⌥-drag draws a new box; ⌥-clicks place a baseline (⌥-double-click or Return finishes); drag on a selected shape moves it; drag a handle reshapes |
+| Select | ⌘⌥V, Esc | — | band (marquee); ⌃-drag lasso; ⌥-drag draws a new box; ⌥-clicks place a baseline (⌥-double-click or Return finishes); drag on a selected shape moves it; drag a handle reshapes |
 | Select Brush | B | hold B | paints a selection mask; ⌥ subtracts; `[` `]` size |
 | Knife | K | hold K | one stroke cuts every line it crosses |
 | Marker | M | hold M | freehand outline (closed) or baseline (open), simplified on release |
