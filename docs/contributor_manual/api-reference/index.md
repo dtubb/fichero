@@ -1605,6 +1605,49 @@ unknown page, or a stage with no Try, is 404. Read-only.
 - `422` when no order is named, because there is no default order to fall back
   to.
 
+### Organize: sets, item orders, the filed order
+
+`GET /api/organize/folders/{folder_id}/relations`
+
+- Every link, set and item order whose ends are in a folder's scope (the folder and everything filed under
+  it), in one paged call (`limit` up to 1000, `offset`). A link whose end is a segment is reported against
+  that segment's page, with `count` and `rolled_up`. `404` for no such folder.
+
+`GET /api/organize/folders/{folder_id}/filed-order`
+
+- As Filed: the ids filed directly in the folder, in the library's own order. Read, never stored.
+
+`POST /api/organize/sets`
+
+- Makes a set on a folder's board: a canvas item of kind `set` with a label and a set kind. Members are
+  `member_of` typed links; no document moves. `422` for an empty label or set kind, `404` for no such folder.
+
+`PATCH /api/organize/sets/{set_id}`
+
+- Renames a set (`label`).
+
+`DELETE /api/organize/sets/{set_id}`
+
+- Deletes a set and withdraws its `member_of` links. The members are untouched.
+
+`POST /api/organize/orders`
+
+- Makes a named order over pages and documents, owned by a set, group or folder. `422` for the name
+  "As Filed", which is the library's own order.
+
+`POST /api/organize/orders/{order_id}/place`
+
+- Puts one item in the order (`item_id`), after `after_entry_id` or at the end, writing one row. `404` for an
+  unknown item, `422` for an item that is not a page, file or group.
+
+`DELETE /api/organize/orders/entries/{entry_id}`
+
+- Takes one item out of an order. The item is untouched.
+
+`DELETE /api/organize/orders/{order_id}`
+
+- Soft-deletes an item order; its entries stay.
+
 ### Typed links
 
 `GET /api/links/types`
