@@ -376,7 +376,8 @@ final class AdaptiveShellPolicyTests: XCTestCase {
             "the sidebar filter field lives in the shared bottom toolbar (#4061, panes.chrome.one-filter-pattern)")
         XCTAssertTrue(sidebarHelpersSource.contains("var filteredLibraryHeaders: [SidebarItem]"))
         XCTAssertTrue(annotationsSource.contains("annotationFilterBar"))
-        XCTAssertTrue(annotationsSource.contains("TextField(\"Search notes, tags, claim id…\", text: $searchText)"))
+        XCTAssertTrue(annotationsSource.contains("PaneFilterField(text: $searchText"),
+                      "the notes filter is the shared field (panes.chrome.one-filter-pattern)")
     }
 
     func testContentPaneControlsLiveInTopToolbar() throws {

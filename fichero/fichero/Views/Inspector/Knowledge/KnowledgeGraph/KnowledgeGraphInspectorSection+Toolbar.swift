@@ -24,8 +24,6 @@ extension KnowledgeGraphInspectorSection {
             .fixedSize()
             .disabled(isMutatingClaims)
 
-            kgFilterMenu
-
             Button {
                 displayMode = .text
             } label: {
@@ -46,9 +44,11 @@ extension KnowledgeGraphInspectorSection {
             .help("List view — entities as grouped, expandable rows you can click through to the source")
             .accessibilityLabel("List view")
 
+            // Metadata · Filter, the order of every bar (`panes.chrome.one-filter-pattern`).
             if displayMode == .list {
                 rowDetailMenu
             }
+            kgFilterMenu
 
             Button {
                 Task { await loadStatements() }
@@ -78,7 +78,7 @@ extension KnowledgeGraphInspectorSection {
             Toggle("Context", isOn: $rowShowContext)
             Toggle("Source excerpt", isOn: $rowShowExcerpt)
         } label: {
-            Image(systemName: "slider.horizontal.3")
+            Image(systemName: PaneMetadataButton<EmptyView>.symbol)
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
