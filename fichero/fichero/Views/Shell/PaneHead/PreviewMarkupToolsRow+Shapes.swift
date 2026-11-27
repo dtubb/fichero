@@ -20,8 +20,14 @@ extension PreviewMarkupToolsRow {
             orderButton
             brushButton
             paintButton
-            expandButton(.expandVertical, label: "Expand Vertically", icon: "arrow.up.and.down", key: "V", axis: "height")
-            expandButton(.expandHorizontal, label: "Expand Horizontally", icon: "arrow.left.and.right", key: "H", axis: "width")
+            expandButton(
+                .expandVertical, label: "Expand Vertically", icon: "arrow.up.and.down",
+                help: "Expand Vertically — drag over a segment to grow its height only; ⇧ applies to every selected segment (V)"
+            )
+            expandButton(
+                .expandHorizontal, label: "Expand Horizontally", icon: "arrow.left.and.right",
+                help: "Expand Horizontally — drag over a segment to grow its width only; ⇧ applies to every selected segment (H)"
+            )
             labeled("Simplify") { SimplifySliderButton(windowState: windowState) }
         }
     }
@@ -152,7 +158,7 @@ extension PreviewMarkupToolsRow {
     }
 
     /// Expand Vertically / Horizontally (`segment-editor.expand-one-axis`): drag over a segment to grow only its height or its width.
-    private func expandButton(_ tool: SegmentFlagTool, label: String, icon: String, key: String, axis: String) -> some View {
+    private func expandButton(_ tool: SegmentFlagTool, label: String, icon: String, help: String) -> some View {
         let armed = windowState?.activeSegmentTool == tool
         return labeled(label) {
             Button {
@@ -162,7 +168,7 @@ extension PreviewMarkupToolsRow {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(armed ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
-            .help("\(label) — drag over a segment to grow its \(axis) only; ⇧ applies to every selected segment (\(key))")
+            .help(help)
             .accessibilityLabel(label)
             .accessibilityIdentifier("segmentEditor.tool.\(tool == .expandVertical ? "expandVertical" : "expandHorizontal")")
         }
