@@ -269,12 +269,13 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
 - `runner.models.blocked-never-polled` — **[OK]** (#6593; `activity.pane.blocked-under-its-blocker` owns it) work that needs
   a missing or broken model is `blocked` under the blocker's row and never picked and re-deferred. *Test:*
   `fichero-server/tests/unit/jobs/test_blocked_work_waits_on_its_blocker_6593.py::test_a_missing_model_blocks_the_embeds_on_one_download_and_the_lane_picks_none`, `::test_a_failed_download_keeps_them_blocked_and_a_finished_one_lets_them_run`.
-- `runner.results.no-silent-loss` — **[PARTIAL]** (#6673, #6271) no runner drops an item it found without a word: Kraken's
+- `runner.results.no-silent-loss` — **[OK]** (#6673, #6271, #4420) no runner drops an item it found without a word: Kraken's
   line without an outline is boxed and counted (`recipes-run.kraken.no-silent-line-loss`, built); a page a step skipped is
   counted and named with its reason on the step (#6271: 545 pages never segmented and counted done, owed); a names run
   counts its "left out: no text" pages on its row (`engine.silent.pages-left-out-of-a-names-run`, owed). *Test:*
   `fichero-server/tests/unit/llm/test_kraken_line_without_outline_is_boxed_6673.py`, `fichero-server/tests/unit/recipes/test_left_out_is_not_done_6271.py`.
   Built: #6271's skipped pages are counted and named on the step (`left_out`), never "already done".
+  Built: a finished names run's row says the count and the reason ("Partial: 997 pages left out: no text", `run_account.done_row_words`); *test:* `fichero-server/tests/unit/workflows/test_entities_only_left_out_is_counted.py`. Both parts the text calls owed are built.
 - `runner.results.counted-done-only-with-a-result` — **[OK]** (#6271, #6673; `fichero-server/tests/unit/recipes/test_left_out_is_not_done_6271.py::test_a_page_with_no_lines_and_no_judgement_is_not_done_for_read_a_line_and_is_not_dropped`, `::test_find_lines_is_done_only_on_a_page_that_has_lines_and_a_page_without_them_stays_to_do`, `::test_every_page_left_out_as_blank_is_not_said_to_be_already_done`, `fichero-server/tests/unit/recipes/test_unread_lines_not_read_5758.py`) a page is done for a step only when the
   step's result is there (lines on the working pass, a reading on each line, a judgement "blank"); a page with no result and
   no judgement is neither done nor silent. Built for the steps §13 covers; owed for `read-a-line`'s done check against pages
