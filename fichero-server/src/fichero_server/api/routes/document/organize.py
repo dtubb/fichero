@@ -97,11 +97,14 @@ def _action_set_create(db: Database, params: SetCreateParams, ctx: ActionContext
     return {"set_id": item.id}, spec
 
 
-class SetRenameParams(BaseModel):
+class SetRenameBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    set_id: str
     label: str = Field(max_length=_LABEL_MAX)
+
+
+class SetRenameParams(SetRenameBody):
+    set_id: str
 
 
 @action(
@@ -222,13 +225,16 @@ def _action_item_order_create(db: Database, params: ItemOrderCreateParams, ctx: 
     return {"order_id": order.id}, spec
 
 
-class ItemOrderPlaceParams(BaseModel):
+class ItemOrderPlaceBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    order_id: str
     item_id: str
     after_entry_id: Optional[str] = None
     at_end: bool = False
+
+
+class ItemOrderPlaceParams(ItemOrderPlaceBody):
+    order_id: str
 
 
 def _invert_item_place(before, after, ctx: ActionContext):
@@ -480,59 +486,91 @@ async def folder_filed_order(
     return FiledOrderResponse(folder_id=folder_id, ids=ids[offset:offset + limit], total=len(ids))
 
 
-@router.post("/sets", response_model=dict)
+class SetCreated(BaseModel):
+    set_id: str
+
+
+class SetRenamed(BaseModel):
+    set_id: str
+    label: str
+
+
+class SetDeleted(BaseModel):
+    set_id: str
+    deleted: bool
+
+
+class OrderCreated(BaseModel):
+    order_id: str
+
+
+class EntryPlaced(BaseModel):
+    entry_id: str
+    position: float
+    version: int
+
+
+class EntryRemoved(BaseModel):
+    entry_id: str
+    removed: bool
+
+
+class OrderDeleted(BaseModel):
+    order_id: str
+    deleted: bool
+
+
+@router.post("/sets", response_model=SetCreated)
 async def create_set(
     body: SetCreateParams, db: Database = Depends(get_library_database_for_write),
     ctx: ActionContext = Depends(action_context),
-) -> dict:
-    return _invoke(db, "set.create", body.model_dump(), ctx)
+) -> SetCreated:
+    return SetCreated(**_invoke(db, "set.create", body.model_dump(), ctx))
 
 
-@router.patch("/sets/{set_id}", response_model=dict)
+@router.patch("/sets/{set_id}", response_model=SetRenamed)
 async def rename_set(
-    set_id: str, label: str = Query(...), db: Database = Depends(get_library_database_for_write),
+    set_id: str, body: SetRenameBody, db: Database = Depends(get_library_database_for_write),
     ctx: ActionContext = Depends(action_context),
-) -> dict:
-    return _invoke(db, "set.rename", {"set_id": set_id, "label": label}, ctx)
+) -> SetRenamed:
+    return SetRenamed(**_invoke(db, "set.rename", {"set_id": set_id, **body.model_dump()}, ctx))
 
 
-@router.delete("/sets/{set_id}", response_model=dict)
+@router.delete("/sets/{set_id}", response_model=SetDeleted)
 async def delete_set(
     set_id: str, db: Database = Depends(get_library_database_for_write),
     ctx: ActionContext = Depends(action_context),
-) -> dict:
-    return _invoke(db, "set.delete", {"set_id": set_id}, ctx)
+) -> SetDeleted:
+    return SetDeleted(**_invoke(db, "set.delete", {"set_id": set_id}, ctx))
 
 
-@router.post("/orders", response_model=dict)
+@router.post("/orders", response_model=OrderCreated)
 async def create_item_order(
     body: ItemOrderCreateParams, db: Database = Depends(get_library_database_for_write),
     ctx: ActionContext = Depends(action_context),
-) -> dict:
-    return _invoke(db, "item_order.create", body.model_dump(), ctx)
+) -> OrderCreated:
+    return OrderCreated(**_invoke(db, "item_order.create", body.model_dump(), ctx))
 
 
-@router.post("/orders/{order_id}/place", response_model=dict)
+@router.post("/orders/{order_id}/place", response_model=EntryPlaced)
 async def place_in_item_order(
-    order_id: str, item_id: str = Query(...), after_entry_id: Optional[str] = Query(None),
-    at_end: bool = Query(False), db: Database = Depends(get_library_database_for_write),
+    order_id: str, body: ItemOrderPlaceBody, db: Database = Depends(get_library_database_for_write),
     ctx: ActionContext = Depends(action_context),
-) -> dict:
-    return _invoke(db, "item_order.place", {
-        "order_id": order_id, "item_id": item_id, "after_entry_id": after_entry_id, "at_end": at_end}, ctx)
+) -> EntryPlaced:
+    return EntryPlaced(**_invoke(db, "item_order.place", {"order_id": order_id, **body.model_dump()}, ctx))
 
 
-@router.delete("/orders/entries/{entry_id}", response_model=dict)
+@router.delete("/orders/entries/{entry_id}", response_model=EntryRemoved)
 async def remove_from_item_order(
     entry_id: str, db: Database = Depends(get_library_database_for_write),
     ctx: ActionContext = Depends(action_context),
-) -> dict:
-    return _invoke(db, "item_order.remove", {"entry_id": entry_id}, ctx)
+) -> EntryRemoved:
+    return EntryRemoved(**_invoke(db, "item_order.remove", {"entry_id": entry_id}, ctx))
 
 
-@router.delete("/orders/{order_id}", response_model=dict)
+@router.delete("/orders/{order_id}", response_model=OrderDeleted)
 async def delete_item_order(
     order_id: str, db: Database = Depends(get_library_database_for_write),
     ctx: ActionContext = Depends(action_context),
-) -> dict:
-    return _invoke(db, "item_order.delete", {"order_id": order_id}, ctx)
+) -> OrderDeleted:
+    return OrderDeleted(**_invoke(db, "item_order.delete", {"order_id": order_id}, ctx))

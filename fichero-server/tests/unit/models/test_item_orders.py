@@ -62,3 +62,34 @@ def test_an_out_of_range_order_field_is_refused(db, params):
     one, two, a, b = _two_folders(db)
     with pytest.raises(ValidationError):
         _run(db, "item_order.create", {"owner_kind": "folder", "owner_id": one.id, "name": "n", **params})
+
+
+def test_every_organize_route_is_typed_and_takes_its_input_as_a_body():
+    from fastapi.routing import APIRoute
+
+    from fichero_server.api.routes.document.organize import router
+
+    routes = [r for r in router.routes if isinstance(r, APIRoute)]
+    assert routes
+    for route in routes:
+        assert route.response_model not in (None, dict), f"{route.path} {route.methods} is untyped"
+        if route.methods & {"POST", "PATCH"}:
+            assert not route.dependant.query_params, f"{route.path} {route.methods} takes its input as a query"
+            assert route.body_field is not None, f"{route.path} {route.methods} takes no body"
+
+
+def test_rename_and_place_through_their_routes(db):
+    import asyncio
+
+    from fichero_server.api.routes.document.organize import (
+        ItemOrderPlaceBody, SetRenameBody, place_in_item_order, rename_set)
+
+    folder = _node(db, DocType.folder, "f")
+    page = _node(db, DocType.page, "p", folder.id)
+    made = _run(db, "set.create", {"folder_id": folder.id, "label": "s", "set_kind": "free"})["set_id"]
+    renamed = asyncio.run(rename_set(made, SetRenameBody(label="Letters"), db=db, ctx=_person()))
+    assert (renamed.set_id, renamed.label) == (made, "Letters")
+    order = _order(db, folder)["order_id"]
+    placed = asyncio.run(place_in_item_order(
+        order, ItemOrderPlaceBody(item_id=page.id, at_end=True), db=db, ctx=_person()))
+    assert db.get(ReadingOrderEntry, placed.entry_id).item_id == page.id
