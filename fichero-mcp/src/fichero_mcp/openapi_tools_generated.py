@@ -6156,9 +6156,11 @@ def fichero_notes_delete_link(
 def fichero_organize_folder_filed_order(
     *,
     folder_id: Annotated[str, Field(description='Folder Id')],
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
 ) -> Any:
-    "Folder Filed Order\n\n`GET /api/organize/folders/{id}/filed-order` — As Filed: the library's own order, never stored.\n\nRoute: GET /api/organize/folders/{folder_id}/filed-order (toolset `organize`; reads)."
-    return _rt.call("GET", f"/api/organize/folders/{folder_id}/filed-order")
+    "Folder Filed Order\n\n`GET /api/organize/folders/{id}/filed-order` — As Filed: the library's own order, never stored, paged.\n\nRoute: GET /api/organize/folders/{folder_id}/filed-order (toolset `organize`; reads)."
+    return _rt.call("GET", f"/api/organize/folders/{folder_id}/filed-order", params={"limit": limit, "offset": offset})
 
 
 def fichero_organize_folder_relations(
@@ -6177,7 +6179,7 @@ def fichero_organize_create_item_order(
     kind: Annotated[Optional[str], Field(description='Kind. Default: "as-read".')] = None,
     name: Annotated[str, Field(description='Name.')],
     owner_id: Annotated[str, Field(description='Owner Id.')],
-    owner_kind: Annotated[str, Field(description='Owner Kind.')],
+    owner_kind: Annotated[str, Field(description='Owner Kind. One of: set, group, folder.')],
 ) -> Any:
     'Create Item Order\n\nRoute: POST /api/organize/orders (toolset `organize`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/organize/orders", json=_rt.body({"certainty": certainty, "kind": kind, "name": name, "owner_id": owner_id, "owner_kind": owner_kind}))
@@ -6199,15 +6201,25 @@ def fichero_organize_delete_item_order(
     return _rt.call("DELETE", f"/api/organize/orders/{order_id}")
 
 
+def fichero_organize_item_order_entries(
+    *,
+    order_id: Annotated[str, Field(description='Order Id')],
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
+) -> Any:
+    "Item Order Entries\n\n`GET /api/organize/orders/{id}/entries` — an item order's entries in its own order, paged.\n\nRoute: GET /api/organize/orders/{order_id}/entries (toolset `organize`; reads)."
+    return _rt.call("GET", f"/api/organize/orders/{order_id}/entries", params={"limit": limit, "offset": offset})
+
+
 def fichero_organize_place_in_item_order(
     *,
     order_id: Annotated[str, Field(description='Order Id')],
-    after_entry_id: Annotated[Optional[str], Field(description='After Entry Id')] = None,
-    at_end: Annotated[Optional[bool], Field(description='At End')] = None,
-    item_id: Annotated[str, Field(description='Item Id')],
+    after_entry_id: Annotated[Optional[str], Field(description='After Entry Id.')] = None,
+    at_end: Annotated[Optional[bool], Field(description='At End. Default: false.')] = None,
+    item_id: Annotated[str, Field(description='Item Id.')],
 ) -> Any:
     'Place In Item Order\n\nRoute: POST /api/organize/orders/{order_id}/place (toolset `organize`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", f"/api/organize/orders/{order_id}/place", params={"after_entry_id": after_entry_id, "at_end": at_end, "item_id": item_id})
+    return _rt.call("POST", f"/api/organize/orders/{order_id}/place", json=_rt.body({"after_entry_id": after_entry_id, "at_end": at_end, "item_id": item_id}))
 
 
 def fichero_organize_create_set(
@@ -6232,10 +6244,10 @@ def fichero_organize_delete_set(
 def fichero_organize_rename_set(
     *,
     set_id: Annotated[str, Field(description='Set Id')],
-    label: Annotated[str, Field(description='Label')],
+    label: Annotated[str, Field(description='Label.')],
 ) -> Any:
     'Rename Set\n\nRoute: PATCH /api/organize/sets/{set_id} (toolset `organize`; changes data, as the agent account when one exists).'
-    return _rt.call("PATCH", f"/api/organize/sets/{set_id}", params={"label": label})
+    return _rt.call("PATCH", f"/api/organize/sets/{set_id}", json=_rt.body({"label": label}))
 
 
 def fichero_renditions_get_image_chain(
@@ -10582,6 +10594,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_organize_create_item_order", "organize", "POST", "/api/organize/orders", fichero_organize_create_item_order),
     GeneratedTool("fichero_organize_remove_from_item_order", "organize", "DELETE", "/api/organize/orders/entries/{entry_id}", fichero_organize_remove_from_item_order),
     GeneratedTool("fichero_organize_delete_item_order", "organize", "DELETE", "/api/organize/orders/{order_id}", fichero_organize_delete_item_order),
+    GeneratedTool("fichero_organize_item_order_entries", "organize", "GET", "/api/organize/orders/{order_id}/entries", fichero_organize_item_order_entries),
     GeneratedTool("fichero_organize_place_in_item_order", "organize", "POST", "/api/organize/orders/{order_id}/place", fichero_organize_place_in_item_order),
     GeneratedTool("fichero_organize_create_set", "organize", "POST", "/api/organize/sets", fichero_organize_create_set),
     GeneratedTool("fichero_organize_delete_set", "organize", "DELETE", "/api/organize/sets/{set_id}", fichero_organize_delete_set),

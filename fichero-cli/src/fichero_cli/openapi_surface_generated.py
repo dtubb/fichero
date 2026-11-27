@@ -13011,11 +13011,16 @@ def register_generated_openapi_commands(
     def organize_folder_filed_order_get(
         ctx: typer.Context,
         folder_id: str = typer.Argument(..., help='Folder Id'),
+        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
     ) -> None:
         """Folder Filed Order (GET /api/organize/folders/{folder_id}/filed-order)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/organize/folders/{folder_id}/filed-order"
-            params = None
+            params = {
+                "limit": limit,
+                "offset": offset,
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
@@ -13043,7 +13048,7 @@ def register_generated_openapi_commands(
         kind: Optional[str] = typer.Option(None, '--kind', help='Kind. Default: "as-read".'),
         name: str = typer.Option(..., '--name', help='Name.'),
         owner_id: str = typer.Option(..., '--owner-id', help='Owner Id.'),
-        owner_kind: str = typer.Option(..., '--owner-kind', help='Owner Kind.'),
+        owner_kind: str = typer.Option(..., '--owner-kind', help='Owner Kind. One of: set, group, folder.'),
     ) -> None:
         """Create Item Order (POST /api/organize/orders)."""
         def op_call(client: FicheroClient) -> Any:
@@ -13056,11 +13061,11 @@ def register_generated_openapi_commands(
                 "owner_id": owner_id,
                 "owner_kind": owner_kind,
             }, {
-                "certainty": {'type': 'number', 'nullable': True, 'title': 'Certainty', 'x-cli-required': False},
-                "kind": {'type': 'string', 'title': 'Kind', 'default': 'as-read', 'x-cli-required': False},
-                "name": {'type': 'string', 'title': 'Name', 'x-cli-required': True},
+                "certainty": {'type': 'number', 'maximum': 1.0, 'minimum': 0.0, 'nullable': True, 'title': 'Certainty', 'x-cli-required': False},
+                "kind": {'type': 'string', 'maxLength': 64, 'title': 'Kind', 'default': 'as-read', 'x-cli-required': False},
+                "name": {'type': 'string', 'maxLength': 200, 'title': 'Name', 'x-cli-required': True},
                 "owner_id": {'type': 'string', 'title': 'Owner Id', 'x-cli-required': True},
-                "owner_kind": {'type': 'string', 'title': 'Owner Kind', 'x-cli-required': True},
+                "owner_kind": {'type': 'string', 'enum': ['set', 'group', 'folder'], 'title': 'Owner Kind', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -13095,23 +13100,45 @@ def register_generated_openapi_commands(
             return client.request("DELETE", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("item-order-entries")
+    def organize_item_order_entries_get(
+        ctx: typer.Context,
+        order_id: str = typer.Argument(..., help='Order Id'),
+        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
+    ) -> None:
+        """Item Order Entries (GET /api/organize/orders/{order_id}/entries)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/orders/{order_id}/entries"
+            params = {
+                "limit": limit,
+                "offset": offset,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("place-in-item-order")
     def organize_place_in_item_order_post(
         ctx: typer.Context,
         order_id: str = typer.Argument(..., help='Order Id'),
         after_entry_id: Optional[str] = typer.Option(None, '--after-entry-id', help='After Entry Id.'),
-        at_end: Optional[bool] = typer.Option(None, '--at-end/--no-at-end', help='At End.'),
+        at_end: Optional[bool] = typer.Option(None, '--at-end/--no-at-end', help='At End. Default: false.'),
         item_id: str = typer.Option(..., '--item-id', help='Item Id.'),
     ) -> None:
         """Place In Item Order (POST /api/organize/orders/{order_id}/place)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/organize/orders/{order_id}/place"
-            params = {
+            params = None
+            payload = _build_json_payload({
                 "after_entry_id": after_entry_id,
                 "at_end": at_end,
                 "item_id": item_id,
-            }
-            return client.request("POST", endpoint_path, params=params)
+            }, {
+                "after_entry_id": {'type': 'string', 'nullable': True, 'title': 'After Entry Id', 'x-cli-required': False},
+                "at_end": {'type': 'boolean', 'title': 'At End', 'default': False, 'x-cli-required': False},
+                "item_id": {'type': 'string', 'title': 'Item Id', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
     @target_app.command("create-set")
@@ -13132,10 +13159,10 @@ def register_generated_openapi_commands(
                 "label": label,
                 "set_kind": set_kind,
             }, {
-                "color": {'type': 'string', 'nullable': True, 'title': 'Color', 'x-cli-required': False},
+                "color": {'type': 'string', 'maxLength': 32, 'nullable': True, 'title': 'Color', 'x-cli-required': False},
                 "folder_id": {'type': 'string', 'title': 'Folder Id', 'x-cli-required': True},
-                "label": {'type': 'string', 'title': 'Label', 'x-cli-required': True},
-                "set_kind": {'type': 'string', 'title': 'Set Kind', 'x-cli-required': True},
+                "label": {'type': 'string', 'maxLength': 200, 'title': 'Label', 'x-cli-required': True},
+                "set_kind": {'type': 'string', 'maxLength': 64, 'title': 'Set Kind', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -13164,10 +13191,13 @@ def register_generated_openapi_commands(
         """Rename Set (PATCH /api/organize/sets/{set_id})."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/organize/sets/{set_id}"
-            params = {
+            params = None
+            payload = _build_json_payload({
                 "label": label,
-            }
-            return client.request("PATCH", endpoint_path, params=params)
+            }, {
+                "label": {'type': 'string', 'maxLength': 200, 'title': 'Label', 'x-cli-required': True},
+            }, required=True)
+            return client.request("PATCH", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
     target_app = existing_apps.get('pages')
