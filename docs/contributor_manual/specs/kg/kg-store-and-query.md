@@ -142,7 +142,8 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
   `entity_ids`) and the object from `object_entity_id`; `api/routes/kg/graph.py::neighborhood_impl`
   takes the object from `object_entity_id`. Neither looks the object up by spelling. A statement
   written before this change has no `object_entity_id` and draws a literal-object edge until it is
-  written again; no backfill exists. *Test:* `tests/unit/kg/test_an_edge_joins_ids_never_spellings.py`.
+  written again; no backfill exists. Was: the graph ignored `subject_entity_id` and found the object by a
+  lower-cased lookup of its text at every question. *Test:* `tests/unit/kg/test_an_edge_joins_ids_never_spellings.py`.
 - `kg.store.mention-rows-carry-the-segment` — **[GAP]** (#5488) when the mention on a segment
   stretch becomes the record of a name's tie to a page
   (`kg.one.mention-is-the-link`), the link table is derived from mentions and gains the segment
