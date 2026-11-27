@@ -362,6 +362,15 @@ def memory_pause_failure(paused: dict, *, step: str | None = None, done: int | N
     return failure
 
 
+def with_pages_kept(failure: dict, done: int | None, total: int | None) -> dict:
+    """A paused run's served failure, saying how many pages the run finished before it paused
+    (`activity.failure.partial-results-kept`): the count on `pages_done`/`pages_total` and in the words. No page done, no words."""
+    if not done:
+        return failure
+    kept = "The 1 page it finished is kept." if done == 1 else f"The {done} pages it finished are kept."
+    return {**failure, "pages_done": done, "pages_total": total, "words": f"{failure['words']} {kept}"}
+
+
 def _a(kind: str, control: str | None = None) -> FailureAction:
     return FailureAction(kind=kind, control=control)  # type: ignore[arg-type]
 

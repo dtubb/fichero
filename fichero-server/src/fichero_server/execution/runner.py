@@ -1607,6 +1607,13 @@ async def _run_workflow_body(
 
                 paused_failure = _build("rate-limited", None, None, "", step=workflow.name,
                                         provider=limited["provider"]).model_dump(mode="json")
+        if paused_failure:  # what the run finished is kept, and the words say how many (`activity.failure.partial-results-kept`)
+            from fichero_server.llm.failure import with_pages_kept  # noqa: PLC0415
+            from fichero_server.workflows.run_account import run_account  # noqa: PLC0415
+
+            account = await run_account(db, thread_id)
+            if account is not None:
+                paused_failure = with_pages_kept(paused_failure, account.pages_done, account.pages_total)
         activity_tracker.workflow_paused(
             workflow_id=workflow_id,
             thread_id=thread_id,
