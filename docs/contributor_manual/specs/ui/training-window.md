@@ -284,7 +284,7 @@ Swift tests in `fichero/Tests/Unit/general/Views/Training/`; each is named as fi
   the chosen model got most wrong, each with its picture, the editor's answer and the model's
   (`training.errors.worst-lines`), and opens one where it is corrected. Test:
   `TrainingStagePaneTests.swift::showErrorsListsTheWorstHeldOutExamplesFirst`.
-- `training-window.stage.model-cycle-section` — **[GAP]** (#5240, #4947, #5337, #5941; app) the
+- `training-window.stage.model-cycle-section` — **[PARTIAL]** (#5240, #4947, #5337, #5941; app) the
   stage pane's Model cycle section shows the loop as one visible cycle from one answer
   (`compute.tune.loop-is-one-visible-cycle`, read from `GET /api/training/cycle`): the teacher, the
   set, the place, the cost, the score (the error per step with its range, `measure.error.range-is-stated`)
@@ -295,6 +295,10 @@ Swift tests in `fichero/Tests/Unit/general/Views/Training/`; each is named as fi
   draw at once from the one answer and the offer as it arrives. Error: the section says the answer
   could not be read and keeps the last answer with its time. Test:
   `TrainingStagePaneTests.swift::theModelCycleSectionShowsTheSixFactsAndTakingBumpsTheVersion`.
+  Built: the section itself (`ModelCycleSection`, worded by `ModelCycleFacts`), with Take It and Fine-tune…, in the
+  trained model's Inspector (the Models node), loading and error states included; tested in
+  `fichero/Tests/Unit/general/Models/TrainedModelCycleTests.swift`. Not built: the section on this window's stage pane
+  and its three openers here, and the "No trained model yet" empty state (a model's Inspector always has a model).
 
 ### D. Actions and the switch
 
@@ -507,7 +511,8 @@ candidate row is spoken as a sentence: "Student, 4.1 percent character error, ra
 | Control (a11y id) | Label | Tooltip/help text | Localized key | Verified by |
 |---|---|---|---|---|
 | `training-window.action.distil` | Distil… | Teach a small model from this stage's large model and your corrections | `training.window.action.distil` | [MISSING] |
-| `training-window.action.fine-tune` | Fine-tune… | Train this stage's model on your corrections | `training.window.action.fine-tune` | [MISSING] |
+| `training-window.action.fine-tune` | Fine-tune… | Train this stage's model on your corrections | `training.window.action.fine-tune` | `TrainedModelCycleTests.swift::fineTuneReasons` (the item on a trained model; no String Catalog key yet) |
+| `training-window.cycle.take` | Take It | Use this model for the step; the recipe's version goes up by one, and you can undo it | `training.window.cycle.take` | `TrainedModelCycleTests.swift::theModelCycleSectionShowsTheSixFactsAndTakingBumpsTheVersion` (no String Catalog key yet) |
 | `training-window.action.evaluate` | Evaluate | Measure this stage's models on the examples set aside | `training.window.action.evaluate` | [MISSING] |
 | `training-window.action.switch` | Switch… | Use this model for the stage; you can switch back | `training.window.action.switch` | [MISSING] |
 | `training-window.action.switch-back` | Switch Back | Return to the model this stage used before | `training.window.action.switch-back` | [MISSING] |
