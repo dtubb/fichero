@@ -114,6 +114,7 @@ def redact(text: str) -> str:
 _ICLOUD = ("stored in icloud", "not downloaded locally", ".icloud", "is in icloud")
 _MISSING_FILE = ("no such file", "file not found")
 _NETWORK = ("dns", "connection", "timeout", "timed out", "network", "unreachable")
+_MODEL_NOT_FOUND = ("model_not_found", "model not found", "unknown model")
 
 
 def _first_line(exc: BaseException | None, text: str) -> str:
@@ -178,14 +179,17 @@ def _provider_kind(exc: BaseException | None, text: str, status: int | None) -> 
     return None
 
 
-def kind_of(exc: BaseException | None, text: str = "") -> tuple[str, CloudRefusal | None]:
-    """The failure kind, and the typed refusal a refusal kind carries. The type of the exception decides first."""
+def typed_kind(exc: BaseException | None, text: str = "") -> tuple[str, CloudRefusal | None] | None:
+    """The kind an exception's own TYPE names, with the typed refusal a refusal kind carries; None for an exception with no type
+    of its own (its status and words decide then, in `kind_of`)."""
     from fichero_server.execution.throttle import MemoryShortError
     from fichero_server.llm import (
-        AppleUnavailableError, EgressRefusedError, LocalOnlyViolationError, StructuredCallEmptyError, StructuredDecodeError,
+        AppleUnavailableError, EgressRefusedError, LocalOnlyViolationError, ProviderQuotaError, StructuredCallEmptyError,
+        StructuredDecodeError,
     )
     from fichero_server.llm.local_inference import LocalModelMemoryUnavailableError, LocalModelNotInstalledError
     from fichero_server.llm.spend import CloudSpendRefusedError
+    from fichero_server.workflows.circuit_breaker import ProviderRateLimitedError
 
     refusal = getattr(exc, "refusal", None)
     if isinstance(exc, CloudSpendRefusedError):
@@ -200,20 +204,32 @@ def kind_of(exc: BaseException | None, text: str = "") -> tuple[str, CloudRefusa
         return "model-broken", None
     if _of(exc, "ExportFolderGone"):
         return "export-folder-gone", None
-    if _library_closed(exc, text):
-        return "library-closed", None
     if isinstance(exc, (StructuredDecodeError, StructuredCallEmptyError)):
         return "model-error", None  # before the runtime-missing types: a decode error is an AppleUnavailableError subclass
     if isinstance(exc, AppleUnavailableError) or _of(exc, "LocalInferenceRuntimeMissingError", "KrakenRuntimeMissingError"):
         return "runtime-unavailable", None
+    if isinstance(exc, (ProviderRateLimitedError, ProviderQuotaError)):  # the breaker's errors and the quota error
+        kind = _provider_kind(exc, text, _status(exc, text))
+        return (kind, None) if kind else None
+    return None
+
+
+def kind_of(exc: BaseException | None, text: str = "") -> tuple[str, CloudRefusal | None]:
+    """The failure kind, and the typed refusal a refusal kind carries. The type of the exception decides first; then words about
+    the FILES, before any status or provider word (a missing `401.jpg` is a file, not a refused key)."""
+    typed = typed_kind(exc, text)
+    if typed is not None:
+        return typed
+    if _library_closed(exc, text):
+        return "library-closed", None
+    low = (text or (str(exc) if exc is not None else "")).lower()
+    if any(w in low for w in _ICLOUD) or any(w in low for w in _MISSING_FILE):
+        return "files-unavailable", None
     status = _status(exc, text)
     kind = _provider_kind(exc, text, status)
     if kind:
         return kind, None
-    low = (text or (str(exc) if exc is not None else "")).lower()
-    if any(w in low for w in _ICLOUD) or any(w in low for w in _MISSING_FILE):
-        return "files-unavailable", None
-    if status == 404 or any(w in low for w in ("model_not_found", "model not found", "unknown model")):
+    if status == 404 or any(w in low for w in _MODEL_NOT_FOUND):
         return "model-error", None
     if (status is not None and status >= 500) or "internal server error" in low or any(w in low for w in _NETWORK):
         return "network", None
@@ -433,3 +449,59 @@ _WORDS: dict[str, Any] = {
         _a("report-bug"), _a("retry")),
 }
 
+
+# --- a page's reason, from the same table -----------------------------------------------------------------------------------
+
+#: kind -> the per-page `error_category`, hint and action that kind has had since #732 (`run.fail.kinds-table`): a page's reason
+#: is its kind's row here, so the page and the run never read one failure two ways. A kind with no row says the table's own
+#: words and fix under its kind's name.
+_PAGE: dict[str, tuple[str, str, str]] = {
+    "no-credit": ("quota", "Provider quota or rate limit reached.", "Top up account or switch provider/model."),
+    "rate-limited": ("quota", "Provider quota or rate limit reached.", "Top up account or switch provider/model."),
+    "key-refused": ("auth", "Provider authentication failed.", "Update API key in Settings."),
+    "cap-refused": ("spend_refused", "A cloud spend cap refused this call.", "Raise the cap, or run past it once."),
+    "images-refused": ("egress_refused", "This project keeps its pages on this Mac.",
+                       "Allow cloud models for the project (one click, recorded), or choose a model on this Mac."),
+    "memory": ("memory", "This Mac does not have the memory for this model now.", "Close other work, or choose a smaller model."),
+    "model-missing": ("model_missing", "The model is not downloaded to this Mac.", "Download it in Settings, or choose another model."),
+    "runtime-unavailable": ("unavailable_in_this_build", "This runtime is not available in this build or on this Mac.",
+                            "Choose another model or runtime."),
+    "network": ("network", "Could not reach provider service.", "Check connectivity and provider status."),
+    "files-unavailable": ("file_unavailable", "Source files are not available locally.",
+                          "Copy the pages into the project, or download them from iCloud in Finder, then run again."),
+    "unexpected": ("unknown", "Provider call failed.", "Inspect detailed error and retry."),
+}
+
+
+def page_reason(exc: BaseException | None, text: str = "", *, typed_only: bool = False) -> dict[str, Any] | None:
+    """A failed page's `category`, `message` and `action`, with the `kind` they come from (and the typed `refusal` of a refusal
+    kind). `typed_only`: None unless the exception's own type names the kind."""
+    found = typed_kind(exc, text) if typed_only else kind_of(exc, text)
+    if found is None:
+        return None
+    kind, refusal = found
+    raw = text or (str(exc) if exc is not None else "")
+    low = raw.lower()
+    if kind in _PAGE:
+        category, message, action = _PAGE[kind]
+    else:
+        said = _build(kind, refusal, exc, text)
+        category, message, action = kind.replace("-", "_"), said.words, said.fix
+    if kind == "model-error" and (_status(exc, text) == 404 or any(w in low for w in _MODEL_NOT_FOUND)):
+        category, message, action = ("model_not_found", "Requested model is unavailable on this provider.",
+                                     "Choose a different model.")
+    elif kind == "network" and not any(w in low for w in _NETWORK):  # the provider answered, with a 5xx
+        category, message, action = "server", "Provider service error.", "Retry later or switch provider."
+    elif kind == "files-unavailable" and not any(w in low for w in _ICLOUD):
+        # #5019: a plain missing file is not an iCloud eviction; name the file and the folder, and nothing for an empty path.
+        named = re.search(r"['\"]([^'\"]+)['\"]", raw)
+        where = ""
+        if named:
+            folder, _, name = named.group(1).rpartition("/")
+            where = f" ({name} in {folder})" if folder else f" ({name})"
+        message = f"A source file could not be found at its recorded location{where}."
+        action = "Check the file still exists there (moved, renamed or folder access lost) and re-run."
+    out: dict[str, Any] = {"category": category, "message": message, "action": action, "kind": kind}
+    if refusal is not None:
+        out["refusal"] = refusal.model_dump()
+    return out
