@@ -378,6 +378,8 @@ class SetRead(BaseModel):
     set_kind: str
     color: Optional[str] = None
     folder_id: str
+    member_count: int
+    #: The first `_ROLLED_IDS_CAP` members by id; every membership is also a `member_of` row in `links`.
     member_ids: list[str]
 
 
@@ -391,69 +393,48 @@ class OrderRead(BaseModel):
 
 
 class ScopeRelationsResponse(BaseModel):
+    """One page of each list: `limit` and `offset` apply to links, sets and orders alike."""
+
     folder_id: str
     links: list[RelationRead]
     #: Every rolled-up relation in the scope, so a client can page.
     total: int
     sets: list[SetRead]
+    sets_total: int
     orders: list[OrderRead]
+    orders_total: int
 
 
-#: Link ids kept on one rolled-up row; the count says how many there were.
+#: Link ids kept on one rolled-up row, and member ids on one set; the count says how many there were.
 _ROLLED_IDS_CAP = 20
-
-
-def _scope_document_ids(db: Database, folder_id: str) -> set[str]:
-    if db.get(Document, folder_id) is None:
-        raise HTTPException(status_code=404, detail=f"Folder not found: {folder_id}")
-    scope = {folder_id}
-    frontier = [folder_id]
-    while frontier:
-        children = db.query_in(Document, "parent_id", frontier)
-        frontier = [c.id for c in children if c.id not in scope]
-        scope.update(frontier)
-    return scope
 
 
 def relations_in_scope(db: Database, folder_id: str, *, limit: int, offset: int) -> ScopeRelationsResponse:
     """Every link, set and order whose ends are in a folder's scope (the folder and what is filed under it),
     paged. A link whose end is a segment is reported against that segment's page."""
-    scope = _scope_document_ids(db, folder_id)
-    scope_items = {i.id: i for i in db.query_in(CanvasItem, "folder_id", scope)}
+    if db.get(Document, folder_id) is None:
+        raise HTTPException(status_code=404, detail=f"Folder not found: {folder_id}")
     rows, total = db.scope_link_rows(folder_id, limit=limit, offset=offset, ids_cap=_ROLLED_IDS_CAP)
-    ordered = [
+    links = [
         RelationRead(from_kind=fk, from_id=fid, to_kind=tk, to_id=tid, link_type=link_type,
                      count=n, rolled_up=bool(rolled), link_ids=ids)
         for fk, fid, tk, tid, link_type, n, rolled, ids in rows
     ]
-
-    members: dict[str, list[str]] = {}
-    set_ids = [i for i, item in scope_items.items() if item.kind == CanvasItemKind.set]
-    for link in db.query_in(TypedLink, "to_id", set_ids):
-        if link.link_type == "member_of" and link.deleted_at is None:
-            members.setdefault(link.to_id, []).append(link.from_id)
+    set_rows, sets_total = db.scope_set_rows(folder_id, limit=limit, offset=offset, ids_cap=_ROLLED_IDS_CAP)
     sets = [
-        SetRead(
-            id=i, label=scope_items[i].text, set_kind=scope_items[i].payload.get("set_kind", ""),
-            color=scope_items[i].payload.get("color"), folder_id=scope_items[i].folder_id,
-            member_ids=sorted(members.get(i, [])))
-        for i in sorted(set_ids)
+        SetRead(id=item.id, label=item.text, set_kind=item.payload.get("set_kind", ""),
+                color=item.payload.get("color"), folder_id=item.folder_id,
+                member_count=n, member_ids=ids)
+        for item, n, ids in set_rows
     ]
-    order_rows = [
-        o for o in sorted(db.query_in(ReadingOrder, "document_id", scope), key=lambda o: o.id)
-        if o.owner_kind is not None and o.deleted_at is None
-    ]
-    entry_counts: dict[str, int] = {}
-    for entry in db.query_in(ReadingOrderEntry, "order_id", [o.id for o in order_rows]):
-        entry_counts[entry.order_id] = entry_counts.get(entry.order_id, 0) + 1
+    order_rows, orders_total = db.scope_order_rows(folder_id, limit=limit, offset=offset)
     orders = [
-        OrderRead(
-            id=o.id, name=o.name, kind=o.kind, owner_kind=o.owner_kind, owner_id=o.owner_id,
-            entry_count=entry_counts.get(o.id, 0))
-        for o in order_rows
+        OrderRead(id=oid, name=name, kind=kind, owner_kind=owner_kind, owner_id=owner_id, entry_count=n)
+        for oid, name, kind, owner_kind, owner_id, n in order_rows
     ]
     return ScopeRelationsResponse(
-        folder_id=folder_id, links=ordered, total=total, sets=sets, orders=orders)
+        folder_id=folder_id, links=links, total=total, sets=sets, sets_total=sets_total,
+        orders=orders, orders_total=orders_total)
 
 
 # ---------------------------------------------------------------------------

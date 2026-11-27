@@ -7,6 +7,19 @@ import pytest
 from ._organize_fixtures import _add, _doc, _filed, _link, _node, _order, _person, _run, _segment, _two_folders, EIGHT  # noqa: F401
 
 
+def _count_queries(db, monkeypatch) -> list:
+    counted: list = []
+    for name in ("_execute", "_execute_fetch_with_columns"):
+        real = getattr(db, name)
+
+        def counting(sql, *args, _real=real, **kwargs):
+            counted.append(sql)
+            return _real(sql, *args, **kwargs)
+
+        monkeypatch.setattr(db, name, counting)
+    return counted
+
+
 def test_segment_links_roll_up_to_their_pages(db):
     from fichero_server.api.routes.document.organize import relations_in_scope
 
@@ -54,7 +67,7 @@ def test_scope_listing_does_not_build_a_segment_model_per_line(db, monkeypatch):
     assert [(lk.from_id, lk.to_id, lk.count) for lk in got.links if lk.link_type == "glosses"] == [(a.id, b.id, 1)]
 
 
-def test_a_folder_of_two_thousand_segments_costs_a_bounded_number_of_queries(db):
+def test_a_folder_of_two_thousand_segments_costs_a_bounded_number_of_queries(db, monkeypatch):
     from fichero_server.api.routes.document.organize import relations_in_scope
 
     one, two, a, b = _two_folders(db)
@@ -62,24 +75,45 @@ def test_a_folder_of_two_thousand_segments_costs_a_bounded_number_of_queries(db)
     far = _segment(db, b, 0.5)
     for seg in inside[:50]:
         _run(db, "typed_link.create", {"from_id": seg.id, "to_id": far.id, "link_type": "glosses"})
-    counted = []
-    real_execute, real_fetch = db._execute, db._execute_fetch_with_columns
-
-    def counting_execute(sql, *args, **kwargs):
-        counted.append(sql)
-        return real_execute(sql, *args, **kwargs)
-
-    def counting_fetch(sql, *args, **kwargs):
-        counted.append(sql)
-        return real_fetch(sql, *args, **kwargs)
-
-    # query_in runs through _execute_fetch_with_columns, so both entry points are counted.
-    db._execute, db._execute_fetch_with_columns = counting_execute, counting_fetch
-    try:
-        got = relations_in_scope(db, one.id, limit=10, offset=0)
-    finally:
-        del db._execute, db._execute_fetch_with_columns
+    counted = _count_queries(db, monkeypatch)
+    got = relations_in_scope(db, one.id, limit=10, offset=0)
     assert [(lk.from_id, lk.to_id, lk.count) for lk in got.links] == [(a.id, b.id, 50)]
     assert got.total == 1
     assert len(counted) <= 8, f"{len(counted)} queries for a 2,000 segment folder"
     assert relations_in_scope(db, one.id, limit=10, offset=5).total == 1
+
+
+def test_a_folder_of_two_thousand_pages_costs_a_bounded_number_of_queries(db, monkeypatch):
+    from fichero_server.api.routes.document.organize import relations_in_scope
+
+    one, two, a, b = _two_folders(db)
+    pages = [_node(db, DocType.page, f"p{i}", one.id, sort_order=i) for i in range(2000)]
+    s = _run(db, "set.create", {"folder_id": one.id, "label": "s", "set_kind": "free"})["set_id"]
+    for page in pages[:30]:
+        _add(db, page, s)
+    order = _order(db, one)["order_id"]
+    for page in pages[:3]:
+        _run(db, "item_order.place", {"order_id": order, "item_id": page.id, "at_end": True})
+    counted = _count_queries(db, monkeypatch)
+
+    got = relations_in_scope(db, one.id, limit=10, offset=0)
+
+    assert len(counted) <= 6, f"{len(counted)} queries for a 2,000 page folder"
+    assert not any("parent_id IN" in sql for sql in counted), "the scope is walked in SQL, not level by level"
+    assert got.total == 30 and len(got.links) == 10
+    assert [(x.id, x.member_count, len(x.member_ids)) for x in got.sets] == [(s, 30, 20)]
+    assert [(o.id, o.entry_count) for o in got.orders] == [(order, 3)]
+
+
+def test_sets_and_orders_are_paged_with_the_links(db):
+    from fichero_server.api.routes.document.organize import relations_in_scope
+
+    one, two, a, b = _two_folders(db)
+    sets = sorted(_run(db, "set.create", {"folder_id": one.id, "label": f"s{i}", "set_kind": "free"})["set_id"]
+                  for i in range(3))
+    orders = sorted(_order(db, one, name=f"o{i}")["order_id"] for i in range(3))
+
+    got = relations_in_scope(db, one.id, limit=2, offset=1)
+
+    assert [x.id for x in got.sets] == sets[1:3] and got.sets_total == 3
+    assert [o.id for o in got.orders] == orders[1:3] and got.orders_total == 3
