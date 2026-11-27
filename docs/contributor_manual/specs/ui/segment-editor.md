@@ -987,8 +987,9 @@ Mac keys (every one is also a Segment menu item; ⌘ chords stay unique across t
 
 | Action | Key |
 |---|---|
-| Select tool / leave mode / clear | V / Esc |
+| Select tool / leave mode / clear | ⌘⌥V / Esc |
 | Brush select, Knife, Marker, Paintbrush, Order, Shape | B, K, M, P, O, S (hold B/K/M for one stroke) |
+| Expand Vertically / Expand Horizontally tools | V / H |
 | New Line tool | ⌥⇧⌘L |
 | Brush size down / up | [ / ] |
 | Pan while held | Space |
