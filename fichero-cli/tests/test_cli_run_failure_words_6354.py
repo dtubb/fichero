@@ -174,3 +174,18 @@ def test_the_jobs_json_keeps_each_failure_intact(monkeypatch):
     result = _invoke(monkeypatch, {"jobs": [PAUSED_ROW, REMOTE]}, "--json", "activity", "jobs")
     listed = json.loads(result.stdout)["jobs"]
     assert [j["failure"] for j in listed] == [PAUSED_ROW["failure"], REMOTE["failure"]]
+
+
+# A recipe run parked on a step paused for a cause is a live block of the summary, not a row of the list.
+PARKED = {"id": "recipe-9", "recipe": "Read the diaries", "state": "waiting", "reason": "Paused: Out of credit at OpenRouter",
+          "failure": {**PAUSED_ROW["failure"], "step": "Read each line"}}
+
+
+def test_a_parked_recipe_runs_cause_is_said_with_continue_as_its_command(monkeypatch):
+    result = _invoke(monkeypatch, {"jobs": [], "activity": {"live": [PARKED, {"id": "recipe-10", "state": "running"}]}},
+                     "activity", "jobs")
+    assert result.exit_code == 0, result.output
+    said = result.stderr
+    assert "recipe-9: OpenRouter has no credit left, so the run is paused." in said
+    assert "continue it: fichero activity-api set-job-paused recipe-9 --no-paused" in said
+    assert "recipe-10" not in said and "retry-job" not in said

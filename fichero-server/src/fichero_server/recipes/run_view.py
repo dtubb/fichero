@@ -373,6 +373,28 @@ async def _step_failure(db: Any, step: dict[str, Any]) -> Optional[dict[str, Any
     return {**failure, "step": step.get("title") or failure.get("step")} if failure else None
 
 
+async def parked_failure(db: Any, job_id: str, status: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """The failure of the step run a recipe is parked on, when that run PAUSED for a cause (no credit, a refused key, a rate
+    limit, memory: `llm/failure.PAUSES`), named for its stage; None when the recipe is not parked on a run, or a person paused it
+    (`activity.failure.credit-exhausted-pauses`, #6354)."""
+    from fichero_server.execution import jobs
+    from fichero_server.recipes import runner
+    from fichero_server.workflows.activity import get_activity_tracker
+
+    child = await asyncio.to_thread(runner._awaited_child, db, job_id)
+    run = await get_activity_tracker(str(db.path)).store.get_workflow_run(child) if child else None
+    if run is None or run.status != "paused":
+        return None
+    failure = run.failure
+    if not failure:  # a run paused before its row kept a failure says its cause in its reason's words
+        listed = await asyncio.to_thread(jobs.paused_failure, db, child, run.error)
+        failure = listed.model_dump(mode="json") if listed is not None else None
+    if not failure:
+        return None
+    title = next((s.get("title") for s in status.get("steps") or [] if s.get("child_id") == child), None)
+    return {**failure, "step": title or failure.get("step")}
+
+
 async def with_accounts(db: Any, status: dict[str, Any]) -> dict[str, Any]:
     """The run's status with each started workflow stage's account, and `waiting_for` and
     `estimate_seconds_left` for the run: what it waits for now, and the running stage's time left."""

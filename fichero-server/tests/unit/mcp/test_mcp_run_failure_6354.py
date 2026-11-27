@@ -72,6 +72,19 @@ def test_a_paused_row_and_a_failed_remote_job_reach_the_caller_with_their_failur
     assert [j["failure"] for j in listed] == [PAUSED, REMOTE]
 
 
+def test_a_parked_recipe_runs_block_reaches_the_caller_with_its_failure_intact():
+    import httpx
+    from fichero_cli.client import FicheroClient
+
+    block = {"id": "recipe-9", "recipe": "Read the diaries", "state": "waiting",
+             "reason": "Paused: Out of credit at OpenRouter", "failure": {**PAUSED, "step": "Read each line"}}
+    ok = lambda: FicheroClient(base_url="http://engine.test", token="t",  # noqa: E731
+                               transport=httpx.MockTransport(lambda request: httpx.Response(200, json={
+                                   "jobs": [], "activity": {"live": [block]}})))
+    openapi_runtime.configure(ok, ok)
+    assert openapi_runtime.call("GET", "/api/activity/jobs")["activity"]["live"] == [block]
+
+
 def test_a_pause_names_the_tool_that_continues_it_not_the_one_that_runs_it_again():
     message = _with_ways_through({"message": "The run is paused.", "failure": PAUSED})["message"]
     assert "fichero_activity_set_job_paused" in message and "paused=false" in message

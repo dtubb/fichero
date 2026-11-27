@@ -81689,6 +81689,11 @@
             "title": "Eta Basis",
             "description": "what `seconds_left` rests on: \"this run's pace\" (`activity.summary.eta-basis`)"
           },
+          "failure": {
+            "$ref": "#/components/schemas/RunFailure",
+            "nullable": true,
+            "description": "a recipe run parked on a step whose run paused for a cause (no credit, a refused key, a rate limit, memory): that run's failure, named for the stage, with what to do and the buttons; null for any other block"
+          },
           "cost_usd": {
             "type": "number",
             "nullable": true,

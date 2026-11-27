@@ -419,6 +419,9 @@ class LiveBlock(BaseModel):
         "outside a recipe"))
     seconds_left: Optional[float] = Field(None, description="the running stage's time left; null until it has done a page (#5960)")
     eta_basis: Optional[str] = Field(None, description="what `seconds_left` rests on: \"this run's pace\" (`activity.summary.eta-basis`)")
+    failure: Optional[RunFailure] = Field(None, description=(
+        "a recipe run parked on a step whose run paused for a cause (no credit, a refused key, a rate limit, memory): that "
+        "run's failure, named for the stage, with what to do and the buttons; null for any other block"))
     cost_usd: Optional[float] = Field(None, description=(
         "the run's cloud calls in dollars so far, from its stages' usage; null when unpriced (`activity.summary.cost-so-far`)"))
 
@@ -521,7 +524,8 @@ def recipe_block(job: "BackgroundJob", status: dict[str, Any], workflow_name: Op
         id=job.id, recipe=job.name, stage=(running or {}).get("doing"), workflow=workflow_name, state=job.state,
         reason=waiting, done=account.pages_done if account else 0, failed=account.pages_failed if account else 0,
         left=account.pages_left if account else 0, total=account.pages_total if account else 0,
-        folders_done=status.get("folders_done"), folders_total=status.get("folders_total"), model=model, where=where)
+        folders_done=status.get("folders_done"), folders_total=status.get("folders_total"), model=model, where=where,
+        failure=status.get("paused_failure"))
 
 
 #: The model and place of a stage run, kept a few seconds: the summary is polled every second or two and each read is the
@@ -1321,7 +1325,8 @@ def _run_ids_under(tree: Optional[dict[str, Any]]) -> set[str]:
 async def _recipe_state(db: Database, job_id: str) -> tuple[str, Optional[str], dict[str, Any]]:
     """A recipe run's state and reason, THE one derivation its row in the list and its tree both show (#5606):
     the row's own (`jobs.state_and_reason`: a waiting run says what it waits for as every waiting row does),
-    and, while it runs, what its running stage waits for. Also its status with the stages' accounts."""
+    and, while it runs, what its running stage waits for. Also its status with the stages' accounts, and under `paused_failure` the failure of the step run it is parked on
+    when that run paused for a cause (`run_view.parked_failure`), which its reason then names."""
     from fichero_server.execution import jobs as job_queue
     from fichero_server.recipes import run_view, runner
 
@@ -1331,6 +1336,12 @@ async def _recipe_state(db: Database, job_id: str) -> tuple[str, Optional[str], 
     if state == "running":
         # What it waits for, else the stage in words with its pages (#6125), not the stored "Running step 2 of 5".
         reason = status["waiting_for"] or status["reason"] or reason
+    status["paused_failure"] = None
+    if reason == job_queue.PAUSED_WITH_RUN:
+        # Parked on a step whose run paused for a cause: the run says the cause, as that step's own row does (#6354).
+        status["paused_failure"] = parked = await run_view.parked_failure(db, job_id, status)
+        if parked and parked.get("row_words"):
+            reason = f"Paused: {parked['row_words']}"
     return state, reason, status
 
 

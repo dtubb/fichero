@@ -2265,6 +2265,12 @@ def activity_jobs(ctx: typer.Context) -> None:
         if job.get("state") in ("failed", "paused") and (failure := run_failure.of(job)):
             said = run_failure.words(failure, str(job.get("id")), paused=job.get("state") == "paused")
             typer.secho(f"{job.get('id')}: {said}", fg=typer.colors.RED, err=True)
+    # A recipe run parked on a step paused for a cause is a live block of the summary, not a row of the list.
+    for block in (listed.get("activity") or {}).get("live") or []:
+        failure = block.get("failure")
+        if isinstance(failure, dict) and failure.get("kind"):
+            said = run_failure.words(failure, str(block.get("id")), paused=True)
+            typer.secho(f"{block.get('id')}: {said}", fg=typer.colors.RED, err=True)
 
 
 @activity_app.command("bug-report")
