@@ -37,12 +37,15 @@ struct LibraryAccessDeniedView: View {
     /// Choose the library (or a folder holding it), grant the engine access, and load again (#5198). Nil
     /// (iOS, where a document picker grants) falls back to Try Again.
     var onGrantAccess: (@MainActor () async -> Void)?
+    /// Allow the project's folder in the Dev Local engine's library roots, restart it, and load again (#7104). Nil
+    /// (no Dev Local checkout, or no path) falls back to Try Again under the engine's words.
+    var onAllowFolder: (@MainActor () async -> Void)?
 
     /// The one next-step this denial resolves to, from error × identity.
     /// The concrete next-action a denial resolves to. Internal (not private) so
     /// the decision can be unit-tested for every failure case without rendering.
     nonisolated enum PrimaryAction: Equatable {
-        case signIn, grantAccess, requestAccess, restartEngine, resetPin, rePair, retry
+        case signIn, grantAccess, allowFolder, requestAccess, restartEngine, resetPin, rePair, retry
     }
 
     private var primaryAction: PrimaryAction {
@@ -74,21 +77,31 @@ struct LibraryAccessDeniedView: View {
             return .rePair
         case .unauthenticated:
             return .signIn
-        case .forbidden where error.recovery == .grantAccess:
-            // Outside every location the engine may open (#5198): only a folder grant fixes it -- never
-            // "ask the owner", never a retry that can never succeed. Checked before identity: it is about
-            // WHERE the library is, not WHO you are.
-            return .grantAccess
-        case .forbidden:
-            // 401/403 collapse in some load paths — let identity disambiguate.
-            if let isAuthenticated {
-                if !isAuthenticated { return .signIn }
-                if isOwnerAccess { return .restartEngine }
-            }
-            return .requestAccess
+        case .forbidden(let reason, _):
+            return forbiddenAction(reason: reason, error: error, isAuthenticated: isAuthenticated, isOwnerAccess: isOwnerAccess)
         case .transport:
             return .retry
         }
+    }
+
+    /// A 403's next action. Where the library is decides before who you are.
+    nonisolated private static func forbiddenAction(
+        reason: String?,
+        error: AccessError,
+        isAuthenticated: Bool?,
+        isOwnerAccess: Bool
+    ) -> PrimaryAction {
+        // A dev engine whose roots leave out this folder (#7104): a grant cannot lift it, allowing the folder can.
+        if reason == AccessError.outsideDevRoots { return .allowFolder }
+        // Outside every location the engine may open (#5198): only a folder grant fixes it -- never
+        // "ask the owner", never a retry that can never succeed.
+        if error.recovery == .grantAccess { return .grantAccess }
+        // 401/403 collapse in some load paths — let identity disambiguate.
+        if let isAuthenticated {
+            if !isAuthenticated { return .signIn }
+            if isOwnerAccess { return .restartEngine }
+        }
+        return .requestAccess
     }
 
     private var symbol: String {
@@ -142,6 +155,17 @@ struct LibraryAccessDeniedView: View {
                 Button("Grant Access…") { Task { await onGrantAccess() } }
                     .buttonStyle(.borderedProminent)
                     .help("Choose this project (or a folder holding it) so Fichero may open it")
+                retryButton(title: "Try Again")
+            } else {
+                retryButton(title: "Try Again", prominent: true)
+            }
+
+        case .allowFolder:
+            if let onAllowFolder, let libraryPath {
+                let folder = URL(fileURLWithPath: libraryPath).deletingLastPathComponent().lastPathComponent
+                Button("Allow \u{201C}\(folder)\u{201D}") { Task { await onAllowFolder() } }
+                    .buttonStyle(.borderedProminent)
+                    .help("Add this project's folder to the dev engine's library roots and restart it")
                 retryButton(title: "Try Again")
             } else {
                 retryButton(title: "Try Again", prominent: true)

@@ -73,7 +73,8 @@ extension LibraryView {
                 onRetry: { onRetry() },
                 onSignIn: nil,
                 onResetPin: { RemoteCertificatePinning.clearPersistedSPKIPin(hostString: EngineConfig.hostString) },
-                onGrantAccess: grantAccessAction
+                onGrantAccess: grantAccessAction,
+                onAllowFolder: DevLocalEngineLauncher.allowAction(for: libraryReference?.url, retry: { onRetry() })
             )
         } else if !isShowingEntitiesCollection, Self.isEngineOutage(documentStore.error) {
             connectionErrorState(message: engineUnreachableDetail)
