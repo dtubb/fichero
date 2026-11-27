@@ -122,8 +122,7 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
   in the same transaction as the statement it describes (the statement's old rows deleted, its new
   rows inserted) and by nothing else. Built: `Database.save`, `save_many` and `delete` write it for a
   statement, with the roles `subject` (the statement's `subject_entity_id`) and `named` (every other
-  id in `entity_ids`). Not built: the `object` role, which waits for the object's id on the statement
-  (`kg.store.edge-ends-are-ids`, #6756). The readers still use the JSON list `entity_ids`, searched
+  id in `entity_ids`). The `object` role is written from `object_entity_id` (#6756). The readers still use the JSON list `entity_ids`, searched
   with `LIKE '%"id"%'` (`db/__init__.py::knowledge_claim_entity_id_values`,
   `knowledge_claims_for_entity_frontier`, `entity_document_link_rows`) or in Python; moving them
   is Step 2.2 and 2.3. Was: no such table; the link was the JSON list `entity_ids` alone.
@@ -136,14 +135,14 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
   Not built: the rebuild at open and its Activity-pane job; the `/api/kg/rebuild` response does not
   carry the row count. Was: the rebuild remade vectors, triples and predictions only.
   *Test:* `tests/unit/db/test_rebuild_remakes_the_link_table.py`.
-- `kg.store.edge-ends-are-ids` — **[GAP]** (#6756, #5032) a statement that joins two names
-  stores both ends as ids when it is written: `subject_entity_id` and the object's id among its
-  roles. Code today: the graph ignores `subject_entity_id`; it reads the verb and the object's
-  TEXT from `metadata` (`knowledge/_common.py::extract_svo`) and finds the object by a lower-cased
-  name lookup at every question (`knowledge/graph.py::build_graph`,
-  `api/routes/kg/graph.py::neighborhood_impl`), so two names spelled alike share one end and
-  which one is an accident of row order. *Test:*
-  `test_an_edge_joins_ids_never_spellings.py` (not yet written).
+- `kg.store.edge-ends-are-ids` — **[OK]** (#6756, #5032) a statement that joins two names
+  stores both ends as ids when it is written: `subject_entity_id` and `object_entity_id`, the
+  latter set by `save_claim` when the object's text is a canonical name or alias at that moment.
+  `knowledge/graph.py::build_graph` takes the subject from `subject_entity_id` (else each id in
+  `entity_ids`) and the object from `object_entity_id`; `api/routes/kg/graph.py::neighborhood_impl`
+  takes the object from `object_entity_id`. Neither looks the object up by spelling. A statement
+  written before this change has no `object_entity_id` and draws a literal-object edge until it is
+  written again; no backfill exists. *Test:* `tests/unit/kg/test_an_edge_joins_ids_never_spellings.py`.
 - `kg.store.mention-rows-carry-the-segment` — **[GAP]** (#5488) when the mention on a segment
   stretch becomes the record of a name's tie to a page
   (`kg.one.mention-is-the-link`), the link table is derived from mentions and gains the segment
