@@ -597,16 +597,18 @@ open question 3). No test cited any of the twelve ids.
   and Resume after the stub recovers reads pages 4 to 10 only and ends `done`);
   `test_recipe_parks_on_a_paused_step_6354.py` (the recipe row
   reads paused with the step's words and takes the step up again on Resume).
-- `activity.failure.partial-results-kept` — **[PARTIAL]** (#6354; #5937, #5758, #4315) whatever a
+- `activity.failure.partial-results-kept` — **[OK]** (#6354; #5937, #5758, #4315) whatever a
   run finished before it failed or paused is kept and shown: the pages read stay read, their
   entities and claims stay, the run's account counts them, and the row says how many ("The run is
   paused; the 212 pages it finished are kept"). A failed run reverts only the pages it was in the
   middle of to pending (`runner.py:2773`, `_finalize_documents("failed")`), never the done ones.
   *Built:* the account's done count on a failed run (`activity.run.partial-said-on-a-done-row`,
-  `activity.run.step-honest-about-lost-pages`); the revert of in-flight pages (#4315). *Not
-  built:* the count in the words, pinned against a mid-run 402. *Tests:*
-  `fichero-server/tests/unit/jobs/test_partial_is_said_on_a_done_row_5937.py`; to write, in
-  `test_out_of_credit_pauses_the_run_6354.py`, the three done pages are still read after the pause.
+  `activity.run.step-honest-about-lost-pages`); the revert of in-flight pages (#4315); the count in a paused run's
+  words and on its `failure` (`failure.with_pages_kept`). *Tests:*
+  `fichero-server/tests/unit/jobs/test_partial_is_said_on_a_done_row_5937.py`,
+  `fichero-server/tests/unit/llm/test_out_of_credit_pauses_the_run_6354.py` (a 402 on page 4 of 10: the three done pages
+  are still read, the account counts them and the words say so),
+  `fichero-server/tests/unit/workflows/test_finalize_run_documents.py` (the revert).
 
 ## Changes to existing behaviours (made in the integration of 2026-11-18)
 
