@@ -251,12 +251,17 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   one the step names: a step whose model cannot run says so and is skipped or blocked; the only fallback is the same card at
   a place the person accepted at Start (`ai.where.fallback-free-and-asked`). Built: the plan's `use-instead`; the read-a-page
   override honoured (#6269's model-choice half). *Test:* `fichero-server/tests/unit/recipes/test_fallback_free_and_asked.py::test_ai_where_fallback_free_and_asked_offers_a_free_place_and_applies_it_only_on_the_press`, `::test_a_paid_or_unpriced_place_is_never_offered`.
-- `runner.cli-mcp.same-words` — **[PARTIAL]** (#6354, #6350) the CLI and MCP print the run's `failure` words, fix and
+- `runner.cli-mcp.same-words` — **[OK]** (#6354, #6350) the CLI and MCP print the run's `failure` words, fix and
   actions; a refusal or a pause carries its typed shape intact. Built for a failed workflow run and a cloud refusal; not for a
   paused recipe run's cause or a remote job. *Test:* `fichero-cli/tests/test_cli_run_failure_words_6354.py`,
   `fichero-server/tests/unit/mcp/test_mcp_run_failure_6354.py`.
   Built: a job row paused for a cause (its way on is Continue) and a failed remote job, in `fichero activity jobs` and the MCP
   jobs answer. Not built: a paused recipe run's cause, which waits on the recipe parking on its paused step (`runner.pause.one-path`).
+  Built: a paused recipe run's cause. A recipe run parked on a step paused for a cause names it in its reason and carries the
+  step run's `failure` on its live block (`LiveBlock.failure`); `fichero activity jobs` prints it with the command that
+  continues it. *Test:* `fichero-server/tests/unit/recipes/test_recipe_parks_on_a_paused_step_6354.py`,
+  `fichero-cli/tests/test_cli_run_failure_words_6354.py::test_a_parked_recipe_runs_cause_is_said_with_continue_as_its_command`,
+  `fichero-server/tests/unit/mcp/test_mcp_run_failure_6354.py::test_a_parked_recipe_runs_block_reaches_the_caller_with_its_failure_intact`.
 
 ### B. Inputs, models and empty results (the recipe's half, owned by `recipes-run.md` §13)
 
