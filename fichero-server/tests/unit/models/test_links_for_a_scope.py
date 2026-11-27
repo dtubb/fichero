@@ -63,17 +63,22 @@ def test_a_folder_of_two_thousand_segments_costs_a_bounded_number_of_queries(db)
     for seg in inside[:50]:
         _run(db, "typed_link.create", {"from_id": seg.id, "to_id": far.id, "link_type": "glosses"})
     counted = []
-    real = db._execute
+    real_execute, real_fetch = db._execute, db._execute_fetch_with_columns
 
-    def counting(sql, *args, **kwargs):
+    def counting_execute(sql, *args, **kwargs):
         counted.append(sql)
-        return real(sql, *args, **kwargs)
+        return real_execute(sql, *args, **kwargs)
 
-    db._execute = counting
+    def counting_fetch(sql, *args, **kwargs):
+        counted.append(sql)
+        return real_fetch(sql, *args, **kwargs)
+
+    # query_in runs through _execute_fetch_with_columns, so both entry points are counted.
+    db._execute, db._execute_fetch_with_columns = counting_execute, counting_fetch
     try:
         got = relations_in_scope(db, one.id, limit=10, offset=0)
     finally:
-        del db._execute
+        del db._execute, db._execute_fetch_with_columns
     assert [(lk.from_id, lk.to_id, lk.count) for lk in got.links] == [(a.id, b.id, 50)]
     assert got.total == 1
     assert len(counted) <= 8, f"{len(counted)} queries for a 2,000 segment folder"
