@@ -164,6 +164,26 @@ def partial_words(state: dict[str, Any] | None) -> str | None:
     return f"Partial: {account.pages_done} of {account.pages_total} pages read ({', '.join(lost)})"
 
 
+def left_out_words(state: dict[str, Any] | None) -> str | None:
+    """"997 pages left out: no text" for a run whose steps left pages out, else None (`runner.results.no-silent-loss`, #4420):
+    counted from each step's `summary.left_out`, one count per reason (the reason's words before its first colon), in the order
+    met. `done_row_words` puts it on the finished run's row."""
+    counts: dict[str, int] = {}
+    for output in ((state or {}).get("outputs") or {}).values() if isinstance(state, dict) else ():
+        summary = output.get("summary") if isinstance(output, dict) else None
+        for entry in (summary.get("left_out") or []) if isinstance(summary, dict) else []:
+            why = str((entry.get("why") if isinstance(entry, dict) else None) or "no reason given").split(":")[0].strip()
+            counts[why] = counts.get(why, 0) + 1
+    return "; ".join(f"{n} page{'' if n == 1 else 's'} left out: {why}" for why, n in counts.items()) or None
+
+
+def done_row_words(state: dict[str, Any] | None) -> str | None:
+    """A finished run's row words: its lost pages (`partial_words`, #5937), then the pages a step left out (`left_out_words`);
+    None for a run that lost and left out nothing. They begin "Partial", the word a done row is shown by."""
+    lost, left = partial_words(state), left_out_words(state)
+    return f"{lost}; {left}" if lost and left else lost or (f"Partial: {left}" if left else None)
+
+
 def build_account(*, status: str | None, reason: str | None, state: dict[str, Any] | None,
                   pending_writes: Iterable[Any] = (), started_at: datetime | None = None,
                   run_usage: dict[str, Any] | None = None, live_peaks: dict[str, int] | None = None,
