@@ -463,7 +463,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   fails again gets a new `failure` and a new `failed_at`, so the attempt is told apart by `id@failed_at`
   (`activity.jobs.failed-at`). Tests: `fichero-server/tests/unit/workflows/test_run_carries_its_failure_6354.py`
   (three calls fail, one `failure`; a retried run has two attempts, each with its own `failed_at`).
-- `run.fail.failed-stream-event` [PARTIAL] (#6354; built: the `error` and `systemic_error` events and the `complete` event of a run whose every file failed carry `failure`; the runner has no event named `workflow_failed`) — the execution stream's `workflow_failed` event (and `systemic_error`)
+- `run.fail.failed-stream-event` [OK] (#6354; `fichero-server/tests/unit/workflows/test_failed_event_carries_failure_6354.py`; `workflow_failed` is the activity stream's event, its `failure` JSON text in `metadata.failure`; the `error` and `systemic_error` events and the `complete` event of a run whose every file failed carry it too) — the execution stream's `workflow_failed` event (and `systemic_error`)
   carries `failure`, so a client on the stream need not poll; the `refused` event stays for the cap pause as built.
   Tests: `fichero-server/tests/unit/workflows/test_failed_event_carries_failure_6354.py`.
 - `run.fail.unexpected-is-logged-whole` [OK] (#6354) — an
