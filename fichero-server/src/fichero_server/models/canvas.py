@@ -155,6 +155,9 @@ class CanvasItemKind(str, Enum):
     work_note = "work_note"
     link = "link"  # a connector between two other item_ids
     text = "text"
+    #: A labelled region that remembers its members (`canvas-organize.set.record`): `text` is the
+    #: label, `payload` holds `set_kind` and `color`, and each member is a `member_of` typed link.
+    set = "set"
 
 
 class CanvasItem(BaseModel):

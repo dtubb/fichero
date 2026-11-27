@@ -2987,7 +2987,7 @@ def register_generated_openapi_commands(
     def canvas_create_folder_item_post(
         ctx: typer.Context,
         folder_id: str = typer.Argument(..., help='Folder Id'),
-        kind: Optional[str] = typer.Option(None, '--kind', help='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text, set.'),
         payload_2: Optional[str] = typer.Option(None, '--payload', help='Payload. JSON.'),
         source_item_id: Optional[str] = typer.Option(None, '--source-item-id', help='Source Item Id.'),
         target_item_id: Optional[str] = typer.Option(None, '--target-item-id', help='Target Item Id.'),
@@ -3004,7 +3004,7 @@ def register_generated_openapi_commands(
                 "target_item_id": target_item_id,
                 "text": text,
             }, {
-                "kind": {'type': 'string', 'enum': ['note', 'quote', 'work_note', 'link', 'text'], 'title': 'CanvasItemKind', 'description': 'What a standalone (non-document) canvas item IS.', 'x-cli-required': False},
+                "kind": {'type': 'string', 'enum': ['note', 'quote', 'work_note', 'link', 'text', 'set'], 'title': 'CanvasItemKind', 'description': 'What a standalone (non-document) canvas item IS.', 'x-cli-required': False},
                 "payload": {'additionalProperties': True, 'type': 'object', 'title': 'Payload', 'x-cli-required': False},
                 "source_item_id": {'type': 'string', 'nullable': True, 'title': 'Source Item Id', 'x-cli-required': False},
                 "target_item_id": {'type': 'string', 'nullable': True, 'title': 'Target Item Id', 'x-cli-required': False},
@@ -3034,7 +3034,7 @@ def register_generated_openapi_commands(
         ctx: typer.Context,
         folder_id: str = typer.Argument(..., help='Folder Id'),
         item_id: str = typer.Argument(..., help='Item Id'),
-        kind: Optional[str] = typer.Option(None, '--kind', help='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text, set.'),
         payload_2: Optional[str] = typer.Option(None, '--payload', help='Payload. JSON.'),
         source_item_id: Optional[str] = typer.Option(None, '--source-item-id', help='Source Item Id.'),
         target_item_id: Optional[str] = typer.Option(None, '--target-item-id', help='Target Item Id.'),
@@ -3051,7 +3051,7 @@ def register_generated_openapi_commands(
                 "target_item_id": target_item_id,
                 "text": text,
             }, {
-                "kind": {'type': 'string', 'enum': ['note', 'quote', 'work_note', 'link', 'text'], 'title': 'CanvasItemKind', 'description': 'What a standalone (non-document) canvas item IS.', 'x-cli-required': False},
+                "kind": {'type': 'string', 'enum': ['note', 'quote', 'work_note', 'link', 'text', 'set'], 'title': 'CanvasItemKind', 'description': 'What a standalone (non-document) canvas item IS.', 'x-cli-required': False},
                 "payload": {'additionalProperties': True, 'type': 'object', 'nullable': True, 'title': 'Payload', 'x-cli-required': False},
                 "source_item_id": {'type': 'string', 'nullable': True, 'title': 'Source Item Id', 'x-cli-required': False},
                 "target_item_id": {'type': 'string', 'nullable': True, 'title': 'Target Item Id', 'x-cli-required': False},
@@ -11413,6 +11413,7 @@ def register_generated_openapi_commands(
     def links_create_post(
         ctx: typer.Context,
         certainty: Optional[float] = typer.Option(None, '--certainty', help='Certainty.'),
+        evidence: Optional[str] = typer.Option(None, '--evidence', help='Evidence. JSON.'),
         from_id: str = typer.Option(..., '--from-id', help='From Id.'),
         from_kind: Optional[str] = typer.Option(None, '--from-kind', help='From Kind. Default: "segment".'),
         link_type: str = typer.Option(..., '--link-type', help='Link Type.'),
@@ -11426,6 +11427,7 @@ def register_generated_openapi_commands(
             params = None
             payload = _build_json_payload({
                 "certainty": certainty,
+                "evidence": evidence,
                 "from_id": from_id,
                 "from_kind": from_kind,
                 "link_type": link_type,
@@ -11434,6 +11436,7 @@ def register_generated_openapi_commands(
                 "to_kind": to_kind,
             }, {
                 "certainty": {'type': 'number', 'nullable': True, 'title': 'Certainty', 'x-cli-required': False},
+                "evidence": {'items': {'$ref': '#/components/schemas/LinkEvidence'}, 'type': 'array', 'nullable': True, 'title': 'Evidence', 'x-cli-required': False},
                 "from_id": {'type': 'string', 'title': 'From Id', 'x-cli-required': True},
                 "from_kind": {'type': 'string', 'title': 'From Kind', 'default': 'segment', 'x-cli-required': False},
                 "link_type": {'type': 'string', 'title': 'Link Type', 'x-cli-required': True},
@@ -12996,6 +12999,175 @@ def register_generated_openapi_commands(
             endpoint_path = f"/api/notes/{note_id}/links/{link_id}"
             params = None
             return client.request("DELETE", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    target_app = existing_apps.get('organize')
+    if target_app is None:
+        target_app = typer.Typer(help='Generated OpenAPI commands for organize endpoints.', no_args_is_help=True)
+        root_app.add_typer(target_app, name='organize')
+        existing_apps['organize'] = target_app
+
+    @target_app.command("folder-filed-order")
+    def organize_folder_filed_order_get(
+        ctx: typer.Context,
+        folder_id: str = typer.Argument(..., help='Folder Id'),
+    ) -> None:
+        """Folder Filed Order (GET /api/organize/folders/{folder_id}/filed-order)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/folders/{folder_id}/filed-order"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("folder-relations")
+    def organize_folder_relations_get(
+        ctx: typer.Context,
+        folder_id: str = typer.Argument(..., help='Folder Id'),
+        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
+    ) -> None:
+        """Folder Relations (GET /api/organize/folders/{folder_id}/relations)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/folders/{folder_id}/relations"
+            params = {
+                "limit": limit,
+                "offset": offset,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("create-item-order")
+    def organize_create_item_order_post(
+        ctx: typer.Context,
+        certainty: Optional[float] = typer.Option(None, '--certainty', help='Certainty.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='Kind. Default: "as-read".'),
+        name: str = typer.Option(..., '--name', help='Name.'),
+        owner_id: str = typer.Option(..., '--owner-id', help='Owner Id.'),
+        owner_kind: str = typer.Option(..., '--owner-kind', help='Owner Kind.'),
+    ) -> None:
+        """Create Item Order (POST /api/organize/orders)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/organize/orders"
+            params = None
+            payload = _build_json_payload({
+                "certainty": certainty,
+                "kind": kind,
+                "name": name,
+                "owner_id": owner_id,
+                "owner_kind": owner_kind,
+            }, {
+                "certainty": {'type': 'number', 'nullable': True, 'title': 'Certainty', 'x-cli-required': False},
+                "kind": {'type': 'string', 'title': 'Kind', 'default': 'as-read', 'x-cli-required': False},
+                "name": {'type': 'string', 'title': 'Name', 'x-cli-required': True},
+                "owner_id": {'type': 'string', 'title': 'Owner Id', 'x-cli-required': True},
+                "owner_kind": {'type': 'string', 'title': 'Owner Kind', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("remove-from-item-order")
+    def organize_remove_from_item_order_delete(
+        ctx: typer.Context,
+        entry_id: str = typer.Argument(..., help='Entry Id'),
+        yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt."),
+    ) -> None:
+        """Remove From Item Order (DELETE /api/organize/orders/entries/{entry_id})."""
+        if not yes:
+            typer.confirm("Delete organize?", abort=True)
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/orders/entries/{entry_id}"
+            params = None
+            return client.request("DELETE", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("delete-item-order")
+    def organize_delete_item_order_delete(
+        ctx: typer.Context,
+        order_id: str = typer.Argument(..., help='Order Id'),
+        yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt."),
+    ) -> None:
+        """Delete Item Order (DELETE /api/organize/orders/{order_id})."""
+        if not yes:
+            typer.confirm("Delete organize?", abort=True)
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/orders/{order_id}"
+            params = None
+            return client.request("DELETE", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("place-in-item-order")
+    def organize_place_in_item_order_post(
+        ctx: typer.Context,
+        order_id: str = typer.Argument(..., help='Order Id'),
+        after_entry_id: Optional[str] = typer.Option(None, '--after-entry-id', help='After Entry Id.'),
+        at_end: Optional[bool] = typer.Option(None, '--at-end/--no-at-end', help='At End.'),
+        item_id: str = typer.Option(..., '--item-id', help='Item Id.'),
+    ) -> None:
+        """Place In Item Order (POST /api/organize/orders/{order_id}/place)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/orders/{order_id}/place"
+            params = {
+                "after_entry_id": after_entry_id,
+                "at_end": at_end,
+                "item_id": item_id,
+            }
+            return client.request("POST", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("create-set")
+    def organize_create_set_post(
+        ctx: typer.Context,
+        color: Optional[str] = typer.Option(None, '--color', help='Color.'),
+        folder_id: str = typer.Option(..., '--folder-id', help='Folder Id.'),
+        label: str = typer.Option(..., '--label', help='Label.'),
+        set_kind: str = typer.Option(..., '--set-kind', help='Set Kind.'),
+    ) -> None:
+        """Create Set (POST /api/organize/sets)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/organize/sets"
+            params = None
+            payload = _build_json_payload({
+                "color": color,
+                "folder_id": folder_id,
+                "label": label,
+                "set_kind": set_kind,
+            }, {
+                "color": {'type': 'string', 'nullable': True, 'title': 'Color', 'x-cli-required': False},
+                "folder_id": {'type': 'string', 'title': 'Folder Id', 'x-cli-required': True},
+                "label": {'type': 'string', 'title': 'Label', 'x-cli-required': True},
+                "set_kind": {'type': 'string', 'title': 'Set Kind', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("delete-set")
+    def organize_delete_set_delete(
+        ctx: typer.Context,
+        set_id: str = typer.Argument(..., help='Set Id'),
+        yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt."),
+    ) -> None:
+        """Delete Set (DELETE /api/organize/sets/{set_id})."""
+        if not yes:
+            typer.confirm("Delete organize?", abort=True)
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/sets/{set_id}"
+            params = None
+            return client.request("DELETE", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("rename-set")
+    def organize_rename_set_patch(
+        ctx: typer.Context,
+        set_id: str = typer.Argument(..., help='Set Id'),
+        label: str = typer.Option(..., '--label', help='Label.'),
+    ) -> None:
+        """Rename Set (PATCH /api/organize/sets/{set_id})."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/sets/{set_id}"
+            params = {
+                "label": label,
+            }
+            return client.request("PATCH", endpoint_path, params=params)
         invoke(ctx, op_call)
 
     target_app = existing_apps.get('pages')

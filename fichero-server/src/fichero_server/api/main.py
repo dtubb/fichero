@@ -2762,6 +2762,7 @@ from fichero_server.api.routes.document import (  # noqa: E402
     segment_pictures as document_segment_pictures,
     segment_readings as document_segment_readings,
     page_export as document_page_export,
+    organize as document_organize,
     reading_orders as document_reading_orders,
     segments as document_segments,
     source_settings as document_source_settings,
@@ -2884,6 +2885,8 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     # page holds several orders and answering from a default would be the engine
     # choosing a reading without saying so.
     (document_reading_orders.router, "/api", ["reading-orders"]),
+    # `canvas-organize` Stage 1.2 (#4192): sets, item orders and the filed order; one listing for a folder scope.
+    (document_organize.router, "/api", ["organize"]),
     # `source.format.everywhere` (#4943): one page out as PAGE XML, ALTO or TEI, with the loss
     # report and the choices (pass, order, reading kind) that were made.
     (document_page_export.router, "/api", ["formats"]),

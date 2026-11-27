@@ -54,7 +54,7 @@ JOINS: dict[str, Join] = {
     "ContentRepresentationRevision": Join(owners=("representation_id",)),
     "ReadingChoice": Join(owners=("document_id",), whole=("representation_id",)),
     "ReadingOrder": Join(owners=("document_id",)),
-    "ReadingOrderEntry": Join(owners=("order_id",), whole=("segment_id",)),
+    "ReadingOrderEntry": Join(owners=("order_id",), whole=("segment_id", "item_id")),
     "EditorialFact": Join(owners=("segment_id", "representation_id")),
     "Campaign": Join(owners=("document_id",)),
     "CampaignMembership": Join(owners=("campaign_id",), whole=("segment_id",)),

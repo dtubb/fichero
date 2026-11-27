@@ -604,6 +604,8 @@ class ReadingOrderRestorePlaceParams(BaseModel):
     #: Only needed when the entry was REMOVED and has to be made again.
     order_id: Optional[str] = None
     segment_id: Optional[str] = None
+    #: An item order's entry names a page or document instead of a segment.
+    item_id: Optional[str] = None
 
 
 def _restored_position(
@@ -661,18 +663,19 @@ def _action_order_restore_place(
 ):
     entry = db.get(ReadingOrderEntry, params.entry_id)
     if entry is None:
-        if not params.order_id or not params.segment_id:
+        if not params.order_id or not (params.segment_id or params.item_id):
             raise HTTPException(
                 status_code=404,
                 detail=(
                     f"Entry not found: {params.entry_id}; restoring a removed entry "
-                    "needs order_id and segment_id"
+                    "needs order_id and segment_id (or item_id)"
                 ),
             )
         entry = ReadingOrderEntry(
             id=params.entry_id,
             order_id=params.order_id,
             segment_id=params.segment_id,
+            item_id=params.item_id,
             position=params.position,
             parent_entry_id=params.parent_entry_id,
         )
@@ -691,8 +694,8 @@ def _action_order_restore_place(
         before=None,
         after={"entry_id": entry.id, "position": entry.position},
         emit_type="reading_order.changed",
-        segment_ids=[entry.segment_id],
-        pass_ids=[order.pass_id] if order else [],
+        segment_ids=[entry.segment_id] if entry.segment_id else [],
+        pass_ids=[order.pass_id] if order and order.pass_id else [],
         document_ids=[order.document_id] if order else [],
     )
     return {"entry_id": entry.id, "position": entry.position}, spec
@@ -1146,7 +1149,7 @@ async def list_document_orders(
     orders = [
         _order_read(db, row)
         for row in db.query(ReadingOrder, document_id=document_id)
-        if include_deleted or row.deleted_at is None
+        if row.owner_kind is None and (include_deleted or row.deleted_at is None)
     ]
     # The WORKING pass's own order first (#5450): the Order tab shows the first `as-written` order
     # listed, and sorted by name and id alone that was any pass's -- the tab listed one pass's lines
