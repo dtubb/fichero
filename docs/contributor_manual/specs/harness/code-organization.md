@@ -51,7 +51,7 @@ runs on the builder, not by a sweep: the files a batch adds or moves are judged 
 | Dead Swift files | `scripts/check_dead_files.py` | per batch | primary type referenced nowhere else; 18 known candidates, 5 of them false positives (extension-only files) |
 | Swift file in the target | `scripts/check_xcode_registration.py` | per batch | synchronized root, so a file on disk compiles; catches `membershipExceptions` |
 | Shell file size | `scripts/check_shell_chrome.py` rule 3 | per batch | `ContentView*` / `Sidebar*` ≤ 1000 lines, no allowlist |
-| SwiftLint sizes | `.swiftlint.yml`, `fichero/.swiftlint.yml` | per batch (errors) | file 400 warn / 1000 error; type 250 / 500; function 50 / 100; line 140 / 200 |
+| SwiftLint sizes | `.swiftlint.yml` (the one config) | per batch (errors) | file 400 warn / 1000 error; type 250 / 500; function 50 / 100; line 140 / 200 |
 | SwiftLint warnings | `scripts/check_swiftlint_warning_ratchet.py` | `--since` per batch; whole tree nightly | baseline 123 in `scripts/swiftlint_warning_baseline.json`; harness.toml `since_guards` |
 | Per-file lint ratchet | `fichero-builder/fichero_builder/lint.py` | ready check, per batch | swiftlint and ruff by rule per touched file against the base; a new file must be clean |
 | Python lint | `ruff.toml` (`E4 E7 E9 F`) | per batch | error-only set, zero tolerance; no warning class to ratchet |

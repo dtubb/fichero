@@ -1,4 +1,4 @@
-<!-- Verified against fichero/Configs/Version.xcconfig (MARKETING_VERSION), scripts/{check_version_date,set-release-version}.sh, fichero/.swiftlint.yml (2026-07-30). -->
+<!-- Verified against fichero/Configs/Version.xcconfig (MARKETING_VERSION), scripts/{check_version_date,set-release-version}.sh, .swiftlint.yml (2026-11-27). -->
 
 # Fichero Release Process
 
@@ -202,7 +202,7 @@ Run `/milestone-check` at any time to see:
 | Python (.py) | 400 lines | 1000 lines |
 | Swift (.swift) | 400 lines | 1000 lines |
 
-Swift limits are the `file_length` rule in `fichero/.swiftlint.yml`
+Swift limits are the `file_length` rule in the root `.swiftlint.yml`
 (warning 400 / error 1000); `type_body_length` is warning 250 / error 500.
 Files over the soft limit should be split before merging to main; files over
 the hard limit **must** be split.
