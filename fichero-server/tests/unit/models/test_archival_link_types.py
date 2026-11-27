@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fichero_server.models import DocType
 from fichero_server.models.typed_links import LibraryLinkType
-from .organize_fixtures import _add, _doc, _filed, _link, _node, _order, _person, _run, _segment, _two_folders, EIGHT  # noqa: F401
+from ._organize_fixtures import _add, _doc, _filed, _link, _node, _order, _person, _run, _segment, _two_folders, EIGHT  # noqa: F401
 
 
 def test_the_eight_types_are_seeded_once(db):

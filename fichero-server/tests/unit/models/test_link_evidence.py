@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fichero_server.models import DocType
 from fichero_server.models.typed_links import TypedLink
-from .organize_fixtures import _add, _doc, _filed, _link, _node, _order, _person, _run, _segment, _two_folders, EIGHT  # noqa: F401
+from ._organize_fixtures import _add, _doc, _filed, _link, _node, _order, _person, _run, _segment, _two_folders, EIGHT  # noqa: F401
 
 
 def test_a_hand_made_link_says_a_person_made_it(db):

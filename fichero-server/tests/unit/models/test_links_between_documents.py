@@ -7,7 +7,7 @@ from fichero_server.models import DocType
 from fichero_server.models.canvas import CanvasItem
 from fichero_server.models.typed_links import TypedLink
 import pytest
-from .organize_fixtures import _add, _doc, _filed, _link, _node, _order, _person, _run, _segment, _two_folders, EIGHT  # noqa: F401
+from ._organize_fixtures import _add, _doc, _filed, _link, _node, _order, _person, _run, _segment, _two_folders, EIGHT  # noqa: F401
 
 
 def test_a_letter_answers_a_letter(db):

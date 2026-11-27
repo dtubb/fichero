@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from fichero_server.models import DocType
 from fichero_server.models.reading_orders import ReadingOrderEntry
 import pytest
-from .organize_fixtures import _add, _doc, _filed, _link, _node, _order, _person, _run, _segment, _two_folders, EIGHT  # noqa: F401
+from ._organize_fixtures import _add, _doc, _filed, _link, _node, _order, _person, _run, _segment, _two_folders, EIGHT  # noqa: F401
 
 
 def test_moving_one_item_writes_one_row(db):
