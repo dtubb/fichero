@@ -439,7 +439,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
 
 ### F. The engine: one failure, on the run (carried from the former failure-alerts spec, 2026-11-18)
 
-- `run.fail.kinds-table` [PARTIAL] (#6354; built: the kinds, the served model, `classify`, `redact`, the provider and model names in the words, `unexpected` for what the table does not name, and the kind beside the page's legacy category; not built: `_typed_failure` and `_classify_provider_error` answering from the table, so the per-page `error_category`/`error_hint`/`error_action` still come from their own code) — `llm/failure` holds `RunFailure` (`kind`, `words`, `fix`, `actions[]`
+- `run.fail.kinds-table` [OK] (#6354; `fichero-server/tests/unit/llm/test_run_failure_kinds_6354.py`; the page's category is its kind's row in `llm/failure.page_reason`, `::test_a_pages_category_is_its_kinds`, `::test_the_typed_reading_is_the_tables_and_none_without_a_type`) — `llm/failure` holds `RunFailure` (`kind`, `words`, `fix`, `actions[]`
   of `{kind, control?, usd?, retry_after_seconds?}`, `provider`, `model`, `step`, `pages_done`, `pages_total`,
   `exception_type`, `detail` (the error's first line, redacted as in C), `refusal: CloudRefusal | None`) and one function
   `classify(exc, text, *, step, provider, model, done, total) -> RunFailure` that is the table above. `_typed_failure` and
