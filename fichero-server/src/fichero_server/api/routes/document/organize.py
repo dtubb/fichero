@@ -24,7 +24,7 @@ from fichero_server.api.routes.document.segments import provenance_kind_from_ctx
 from fichero_server.core.naturalsort import in_folder_order
 from fichero_server.core.timeutil import utc_now
 from fichero_server.db import Database
-from fichero_server.models import Document, Segment
+from fichero_server.models import Document
 from fichero_server.models.canvas import CanvasItem, CanvasItemKind
 from fichero_server.models.reading_orders import (
     OrderNeedsRenumbering,
