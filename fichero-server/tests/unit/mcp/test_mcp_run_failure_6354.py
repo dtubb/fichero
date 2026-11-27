@@ -77,3 +77,90 @@ def test_a_pause_names_the_tool_that_continues_it_not_the_one_that_runs_it_again
     assert "fichero_activity_set_job_paused" in message and "paused=false" in message
     assert "fichero_activity_retry_job" not in message
     assert "fichero_activity_retry_job" in _with_ways_through({"failure": REMOTE})["message"]
+
+
+# `fichero_workflow_run` with `wait` (`run.fail.mcp-says-the-fix`): a failed run is an error carrying the run's failure.
+def _engine(monkeypatch, statuses: list[dict]):
+    """The MCP server over a stub engine: `execute` answers a thread id, the status route answers `statuses` in turn (the
+    last one again after that). Returns the requests made, as (method, path)."""
+    import httpx
+    from fichero_cli.client import FicheroClient
+    from fichero_mcp import server
+
+    asked: list[tuple[str, str]] = []
+    left = list(statuses)
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append((request.method, request.url.path))
+        if request.url.path.endswith("/execute"):
+            return httpx.Response(202, json={"thread_id": "t1", "status": "accepted"})
+        return httpx.Response(200, json=left.pop(0) if len(left) > 1 else left[0])
+
+    stub = lambda: FicheroClient(base_url="http://engine.test", token="t", transport=httpx.MockTransport(answer))  # noqa: E731
+    monkeypatch.setattr(server, "_client", stub)
+    monkeypatch.setattr(server, "_mutating_client", stub)
+    monkeypatch.setattr(server.time, "sleep", lambda seconds: None)
+    openapi_runtime.configure(lambda: server._client(), lambda: server._mutating_client())
+    return server, asked
+
+
+def test_the_run_tool_takes_wait_beside_every_argument_of_the_generated_tool():
+    import asyncio
+
+    from fichero_mcp import server
+    from fichero_mcp.openapi_tools_generated import fichero_workflow_execution_execute as generated
+
+    tool = next(t for t in asyncio.run(server.mcp.list_tools()) if t.name == "fichero_workflow_run")
+    properties = tool.inputSchema["properties"]
+    assert properties["wait"]["type"] == "boolean" and "wait_seconds" in properties
+    import inspect
+
+    assert set(inspect.signature(generated).parameters) <= set(properties)
+    assert tool.inputSchema["required"] == ["workflow_id"]
+
+
+def test_run_with_wait_on_a_run_that_fails_is_an_error_carrying_the_failure_and_naming_the_tools(monkeypatch):
+    import pytest
+
+    server, asked = _engine(monkeypatch, [{"thread_id": "t1", "status": "running"},
+                                          {"thread_id": "t1", "status": "failed", "failure": FAILURE}])
+    with pytest.raises(EngineError) as raised:
+        server.fichero_workflow_run(workflow_id="wf", wait=True)
+    said = json.loads(str(raised.value))["detail"]
+    assert said["failure"] == FAILURE and said["thread_id"] == "t1"
+    assert said["message"].startswith("OpenRouter has no credit left.") and "Fix: Add credit" in said["message"]
+    assert "fichero_activity_retry_job" in said["message"] and "fichero_providers_set_api_key" in said["message"]
+    assert asked[0] == ("POST", "/api/workflow-execution/execute") and len(asked) == 3, asked
+
+
+def test_run_with_wait_on_a_bug_names_the_bug_report_tool_first(monkeypatch):
+    import pytest
+
+    server, _asked = _engine(monkeypatch, [{"thread_id": "t1", "status": "failed", "failure": BUG}])
+    with pytest.raises(EngineError) as raised:
+        server.fichero_workflow_run(workflow_id="wf", wait=True)
+    message = json.loads(str(raised.value))["detail"]["message"]
+    assert message.index("fichero_activity_post_job_bug_report") < message.index("fichero_activity_retry_job")
+
+
+def test_run_with_wait_on_a_run_that_completes_answers_its_last_status(monkeypatch):
+    server, _asked = _engine(monkeypatch, [{"thread_id": "t1", "status": "accepted"}, {"thread_id": "t1", "status": "running"},
+                                           {"thread_id": "t1", "status": "completed", "failure": None}])
+    assert server.fichero_workflow_run(workflow_id="wf", wait=True)["status"] == "completed"
+
+
+def test_run_with_wait_on_a_run_paused_for_a_cause_answers_the_status_with_its_failure_intact(monkeypatch):
+    server, _asked = _engine(monkeypatch, [{"thread_id": "t1", "status": "paused", "failure": PAUSED}])
+    answer = server.fichero_workflow_run(workflow_id="wf", wait=True)
+    assert answer["status"] == "paused" and answer["failure"] == PAUSED
+
+
+def test_run_without_wait_starts_the_run_and_asks_for_no_status(monkeypatch):
+    server, asked = _engine(monkeypatch, [{"thread_id": "t1", "status": "failed", "failure": FAILURE}])
+    assert server.fichero_workflow_run(workflow_id="wf")["thread_id"] == "t1"
+    assert asked == [("POST", "/api/workflow-execution/execute")]
+
+
+def test_a_wait_that_runs_out_answers_the_status_as_it_is(monkeypatch):
+    server, _asked = _engine(monkeypatch, [{"thread_id": "t1", "status": "running"}])
+    assert server.fichero_workflow_run(workflow_id="wf", wait=True, wait_seconds=0)["status"] == "running"

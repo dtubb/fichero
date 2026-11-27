@@ -29,8 +29,12 @@ variables the CLI honours.
 from __future__ import annotations
 
 import argparse
+import inspect
 import logging
-from typing import Any, Iterable, Optional
+import time
+from typing import Annotated, Any, Iterable, Optional
+
+from pydantic import Field
 
 from mcp.server.fastmcp import FastMCP
 
@@ -98,7 +102,6 @@ OPERATOR_ALIASES: dict[str, tuple[str, str]] = {
     "fichero_segment_versions": ("GET", "/api/segments/{segment_id}/versions"),
     "fichero_segments": ("GET", "/api/segments/document/{doc_id}"),
     "fichero_segments_in_scope": ("GET", "/api/segments"),
-    "fichero_workflow_run": ("POST", "/api/workflow-execution/execute"),
     "fichero_workflow_status": ("GET", "/api/workflow-execution/threads/{thread_id}/status"),
     # Undo on the default surface (`openapi.mcp.onboarding-journey`): every write the golden path makes (an
     # accept, a reject, a split) answers its `audit_id` and says "undo it", and the `actions` toolset is not listed.
@@ -247,6 +250,56 @@ def fichero_health() -> Any:
     """
     with _client() as client:
         return client.health()
+
+
+_EXECUTE = _BY_ROUTE[("POST", "/api/workflow-execution/execute")].fn
+#: A run in one of these states is still going; any other state is where it stopped.
+_RUN_STILL_GOING = ("accepted", "running")
+_WAIT_POLL_SECONDS = 2.0
+
+
+def fichero_workflow_run(*, wait: bool = False, wait_seconds: float = 600.0, **arguments: Any) -> Any:
+    """Run a workflow. Without `wait` this starts the run and answers its `thread_id`, as `fichero_workflow_execution_execute`
+    does (same arguments). With `wait` it then reads the run's status until the run stops or `wait_seconds` pass, and answers
+    that status; a run still going when the wait runs out answers its status as it is.
+
+    A run that ended failed is an error: its `detail.failure` is the run's failure intact, `detail.thread_id` the run, and
+    the message names the tool that does each action (`run.fail.mcp-says-the-fix`, #6354). A run paused for a cause answers
+    its status, with `failure` saying why and how to continue.
+
+    Routes: POST /api/workflow-execution/execute, GET /api/workflow-execution/threads/{thread_id}/status.
+    """
+    started = _EXECUTE(**arguments)
+    if not wait:
+        return started
+    thread_id = started["thread_id"]
+    route = f"/api/workflow-execution/threads/{thread_id}/status"
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        try:
+            status = openapi_runtime.call("GET", route)
+        except openapi_runtime.EngineError as not_yet:
+            if not_yet.status != 404:  # the run has no status until its first checkpoint
+                raise
+            status = {"thread_id": thread_id, "status": "accepted"}
+        if status.get("status") not in _RUN_STILL_GOING or time.monotonic() >= deadline:
+            break
+        time.sleep(_WAIT_POLL_SECONDS)
+    if status.get("status") == "failed" and isinstance(status.get("failure"), dict):
+        detail = openapi_runtime._with_ways_through({"thread_id": thread_id, "failure": status["failure"]})
+        raise openapi_runtime.EngineError(None, detail, f"GET {route}")
+    return status
+
+
+# The tool lists the generated tool's own arguments, then the two the wait adds: one signature, never a second copy to drift.
+fichero_workflow_run.__signature__ = inspect.signature(_EXECUTE).replace(parameters=[  # type: ignore[attr-defined]
+    *inspect.signature(_EXECUTE).parameters.values(),
+    inspect.Parameter("wait", inspect.Parameter.KEYWORD_ONLY, default=False, annotation=Annotated[bool, Field(
+        description="Wait for the run to stop and answer its status; a failed run is then an error carrying its failure.")]),
+    inspect.Parameter("wait_seconds", inspect.Parameter.KEYWORD_ONLY, default=600.0, annotation=Annotated[float, Field(
+        description="With `wait`: the longest to wait, in seconds. A run still going after it answers its status as it is.")]),
+])
+mcp.add_tool(fichero_workflow_run)
 
 
 def _project_path(value: str) -> str:
