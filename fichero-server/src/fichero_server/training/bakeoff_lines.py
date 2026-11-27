@@ -176,7 +176,7 @@ def stage_dataset(winning: Winning, pages_dir: str | Path, out_dir: str | Path,
 
 def as_trainer_set(staged: Staged, out_dir: str | Path, *, language: str | None) -> Path:
     """The staged lines as a set the vision trainer reads (`training.line_pairs`: `pairs.jsonl` with each line's prompt and
-    answer, and `lines/`), each row keeping its check level. `out_dir` is new or empty and outside every git work tree,
+    answer, and `lines/`), each row keeping its check level (a staged row without one is refused: KeyError). `out_dir` is new or empty and outside every git work tree,
     as the staged folder is."""
     import shutil
 
@@ -193,7 +193,7 @@ def as_trainer_set(staged: Staged, out_dir: str | Path, *, language: str | None)
         for raw in src:
             row = json.loads(raw)
             dst.write(json.dumps({"image": row["image"], "prompt": prompt, "answer": json.dumps([row["text"]], ensure_ascii=False),
-                                  "check_level": row.get("check_level"), "checked_by_person": row["checked_by_person"]},
+                                  "check_level": row["check_level"], "checked_by_person": row["checked_by_person"]},
                                  ensure_ascii=False) + "\n")
     return out
 

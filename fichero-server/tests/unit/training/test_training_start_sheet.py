@@ -68,6 +68,16 @@ def test_a_place_not_on_the_sheet_is_refused():
         start_sheet.start(_sheet(), place="mars")
 
 
+def test_a_staged_line_without_a_check_level_is_refused_not_written_blank(tmp_path):
+    lines, pages = _lines_and_pages(tmp_path)
+    staged = bl.stage_dataset(bl.winning_lines(lines, winner="mlx:m"), pages, tmp_path / "stage", person_keys=set())
+    pairs = staged.path / "pairs.jsonl"
+    rows = [json.loads(x) for x in pairs.read_text().splitlines()]
+    pairs.write_text("".join(json.dumps({k: v for k, v in r.items() if k != "check_level"}) + "\n" for r in rows))
+    with pytest.raises(KeyError, match="check_level"):
+        bl.as_trainer_set(staged, tmp_path / "set", language=None)
+
+
 def _lines_and_pages(tmp_path: Path):
     poly = [[10, 10], [390, 10], [390, 40], [10, 40]]
     rows = [{"page": "p0.png", "id": "0", "polygon": poly, "kraken": "hola", "vision": "hola", "mlx:m": "hola", "agreement": "agree"}]
