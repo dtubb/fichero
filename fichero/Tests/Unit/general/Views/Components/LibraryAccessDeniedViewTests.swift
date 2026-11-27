@@ -24,6 +24,17 @@ struct LibraryAccessDeniedViewTests {
 
     // MARK: - Identity-independent failures each get their own action
 
+    /// `engine.dev-local-starts-its-engine` (#7104): a dev engine refusing a real library folder its roots leave out
+    /// offers to allow the folder, never a Grant Access… that cannot lift it, whoever is signed in. The 403 body is
+    /// read the way the load path reads it, so the engine's code is what decides.
+    @Test func devRootsRefusalOffersAllowFolder() throws {
+        let body = Data(#"{"detail": "Refusing to open /u/Fichero/A.fichero: ...", "code": "library_outside_dev_roots"}"#.utf8)
+        let error = try #require(AccessError.classify(statusCode: 403, body: body))
+        #expect(action(error) == .allowFolder)
+        #expect(action(error, isAuthenticated: true, isOwnerAccess: true) == .allowFolder)
+        #expect(error.errorDescription == "Refusing to open /u/Fichero/A.fichero: ...")
+    }
+
     @Test func tlsPinFailureOffersResetPin() {
         #expect(action(.tlsPinFailure) == .resetPin)
     }
