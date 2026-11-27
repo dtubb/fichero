@@ -442,7 +442,7 @@ letter by letter by a crowd. Seven things change.
 
 ## Behaviors
 
-Every test named below is owed (none is written). Engine tests go in `fichero-server/tests/unit/models/` and
+A test named under an **[OK]** behaviour exists; every other test named below is owed. Engine tests go in `fichero-server/tests/unit/models/` and
 `fichero-server/tests/unit/physical/` (the bounded-run test under `fichero-server/tests/perf/`), Swift tests in
 `fichero/Tests/Unit/general/Views/Library/` (the Relations section's under `Views/Inspector/`); each is named as
 file, then function.
@@ -485,8 +485,8 @@ file, then function.
 Routes the engine behaviours above add (the app's view of each is Stage 2; the engine, the generated CLI and MCP reach them first):
 `GET /api/organize/folders/{folder_id}/relations`, `GET /api/organize/folders/{folder_id}/filed-order`, `POST /api/organize/sets`,
 `PATCH /api/organize/sets/{set_id}`, `DELETE /api/organize/sets/{set_id}`, `POST /api/organize/orders`,
-`POST /api/organize/orders/{order_id}/place`, `DELETE /api/organize/orders/{order_id}` and
-`DELETE /api/organize/orders/entries/{entry_id}`.
+`GET /api/organize/orders/{order_id}/entries`, `POST /api/organize/orders/{order_id}/place`,
+`DELETE /api/organize/orders/{order_id}` and `DELETE /api/organize/orders/entries/{entry_id}`.
 
 ### B. The board
 
