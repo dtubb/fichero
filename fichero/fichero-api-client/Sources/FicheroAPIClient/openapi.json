@@ -721,7 +721,7 @@
           "activity"
         ],
         "summary": "Post Job Bug Report",
-        "description": "The bug report for a failed workflow run (`run.fail.bug-report-route`, #6354): a title, a plain-text body and two attachments\n(`run.json`, `log.txt`), built here so the app, the CLI and an agent send the same one, with what is private taken out\n(`llm/failure.redact`). Builds and answers; sends nothing. 404 when the project has no such run, 409 (in words) when the run\ndid not fail.",
+        "description": "The bug report for a failed workflow run (`run.fail.bug-report-route`, #6354): a title, a plain-text body and two attachments\n(`run.json`, `log.txt`), built here so the app, the CLI and an agent send the same one, with what is private taken out\n(`llm/failure.redact`). Builds and answers; sends nothing. The body is optional: the app names its version and build there, and\nthe report carries them. 404 when the project has no such run, 409 (in words) when the run did not fail.",
         "operationId": "post_job_bug_report_api_activity_jobs__job_id__bug_report_post",
         "parameters": [
           {
@@ -734,6 +734,17 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BugReportRequest",
+                "nullable": true,
+                "title": "Request"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -59349,6 +59360,27 @@
           "text"
         ],
         "title": "BugReportAttachment"
+      },
+      "BugReportRequest": {
+        "properties": {
+          "app_version": {
+            "type": "string",
+            "maxLength": 40,
+            "nullable": true,
+            "title": "App Version",
+            "description": "the app's version, as its About box says it"
+          },
+          "app_build": {
+            "type": "string",
+            "maxLength": 40,
+            "nullable": true,
+            "title": "App Build",
+            "description": "the app's build number"
+          }
+        },
+        "type": "object",
+        "title": "BugReportRequest",
+        "description": "What only the caller knows about itself. The app names its version and build; a caller that is not the app names none."
       },
       "BuiltInStep": {
         "properties": {

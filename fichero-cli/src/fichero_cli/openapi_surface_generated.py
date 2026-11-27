@@ -847,12 +847,21 @@ def register_generated_openapi_commands(
     def activity_post_job_bug_report_post(
         ctx: typer.Context,
         job_id: str = typer.Argument(..., help='Job Id'),
+        app_build: Optional[str] = typer.Option(None, '--app-build', help="the app's build number."),
+        app_version: Optional[str] = typer.Option(None, '--app-version', help="the app's version, as its About box says it."),
     ) -> None:
         """Post Job Bug Report (POST /api/activity/jobs/{job_id}/bug-report)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/activity/jobs/{job_id}/bug-report"
             params = None
-            return client.request("POST", endpoint_path, params=params)
+            payload = _build_json_payload({
+                "app_build": app_build,
+                "app_version": app_version,
+            }, {
+                "app_build": {'type': 'string', 'maxLength': 40, 'nullable': True, 'title': 'App Build', 'description': "the app's build number", 'x-cli-required': False},
+                "app_version": {'type': 'string', 'maxLength': 40, 'nullable': True, 'title': 'App Version', 'description': "the app's version, as its About box says it", 'x-cli-required': False},
+            }, required=False)
+            return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
     @target_app.command("cancel-job")

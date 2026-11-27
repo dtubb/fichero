@@ -367,9 +367,11 @@ def fichero_activity_get_job_tree(
 def fichero_activity_post_job_bug_report(
     *,
     job_id: Annotated[str, Field(description='Job Id')],
+    app_build: Annotated[Optional[str], Field(description="the app's build number.")] = None,
+    app_version: Annotated[Optional[str], Field(description="the app's version, as its About box says it.")] = None,
 ) -> Any:
-    'Post Job Bug Report\n\nThe bug report for a failed workflow run (`run.fail.bug-report-route`, #6354): a title, a plain-text body and two attachments\n(`run.json`, `log.txt`), built here so the app, the CLI and an agent send the same one, with what is private taken out\n(`llm/failure.redact`). Builds and answers; sends nothing. 404 when the project has no such run, 409 (in words) when the run\ndid not fail.\n\nRoute: POST /api/activity/jobs/{job_id}/bug-report (toolset `activity`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", f"/api/activity/jobs/{job_id}/bug-report")
+    'Post Job Bug Report\n\nThe bug report for a failed workflow run (`run.fail.bug-report-route`, #6354): a title, a plain-text body and two attachments\n(`run.json`, `log.txt`), built here so the app, the CLI and an agent send the same one, with what is private taken out\n(`llm/failure.redact`). Builds and answers; sends nothing. The body is optional: the app names its version and build there, and\nthe report carries them. 404 when the project has no such run, 409 (in words) when the run did not fail.\n\nRoute: POST /api/activity/jobs/{job_id}/bug-report (toolset `activity`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", f"/api/activity/jobs/{job_id}/bug-report", json=_rt.body({"app_build": app_build, "app_version": app_version}))
 
 
 def fichero_activity_cancel_job(

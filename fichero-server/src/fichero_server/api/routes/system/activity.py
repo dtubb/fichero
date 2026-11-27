@@ -50,7 +50,7 @@ from fichero_server.workflows.activity import (
     get_activity_tracker,
 )
 from fichero_server.models import ActivityListResponse
-from fichero_server.api.routes.system.bug_report import BugReport
+from fichero_server.api.routes.system.bug_report import BugReport, BugReportRequest
 from fichero_server.llm.failure import RunFailure
 from fichero_server.workflows.run_account import RunAccount
 from fichero_server.recipes.run_view import RecipeRunStep, RecipeRunSummary, StepTiming
@@ -1646,11 +1646,12 @@ async def get_job_log(
 
 
 @router.post("/jobs/{job_id}/bug-report", response_model=BugReport)
-async def post_job_bug_report(job_id: str, db: Database = Depends(get_library_database)) -> BugReport:
+async def post_job_bug_report(job_id: str, request: Optional[BugReportRequest] = None,
+                              db: Database = Depends(get_library_database)) -> BugReport:
     """The bug report for a failed workflow run (`run.fail.bug-report-route`, #6354): a title, a plain-text body and two attachments
     (`run.json`, `log.txt`), built here so the app, the CLI and an agent send the same one, with what is private taken out
-    (`llm/failure.redact`). Builds and answers; sends nothing. 404 when the project has no such run, 409 (in words) when the run
-    did not fail."""
+    (`llm/failure.redact`). Builds and answers; sends nothing. The body is optional: the app names its version and build there, and
+    the report carries them. 404 when the project has no such run, 409 (in words) when the run did not fail."""
     from fichero_server.api.routes.system import bug_report
     from fichero_server.core import engine_log
 
@@ -1664,8 +1665,9 @@ async def post_job_bug_report(job_id: str, db: Database = Depends(get_library_da
     trace = None
     if run.failure.get("kind") == "unexpected" and path:
         trace = await asyncio.to_thread(engine_log.traceback_for_run, Path(path), job_id)
+    _model, where = await _stage_where_and_model(db, job_id)
     return bug_report.build_report(run, [f"{x.timestamp} {x.level} {x.message}" for x in problems.lines], traceback=trace,
-                                   env=await asyncio.to_thread(bug_report.environment))
+                                   env=await asyncio.to_thread(bug_report.environment), where=where, app=request)
 
 
 @router.put("/jobs/paused", response_model=BackgroundPauseResponse)
