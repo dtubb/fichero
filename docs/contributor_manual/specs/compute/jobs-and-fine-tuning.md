@@ -661,7 +661,7 @@ needs them.
   estimate or unknown (`activity.run.where-and-estimate`, `activity.ghg.estimate-with-its-basis`),
   and the base the recipe picked (`source.recipe.picks-the-tuning-base`). Today the training routes
   have no caller in the app; the notebook corpus's runs are made by API and CLI. The estimate covers the whole
-  archive before anything starts (`recipe.distil.whole-archive-estimate-first`). Built: `training/start_sheet.py` `build` lists this Mac, Hugging Face and the cluster with cost, time and the set's size and refuses a place the app does not allow; tested in `fichero-server/tests/unit/training/test_training_start_sheet.py`. `GET /api/training/start-sheet` serves it, and with `place` returns the run's three choices or a 409 refusal; tested in `test_trained_model_cycle_section.py`. Not built: measured or estimate marks, greenhouse gas. The screen is ui/training-window.md's (milestone training-window #371); this step builds the engine only.
+  archive before anything starts (`recipe.distil.whole-archive-estimate-first`). Built: `training/start_sheet.py` `build` lists this Mac, Hugging Face and the cluster with cost, time and the set's size and says, in words, why a place the app does not allow is refused; `measured_figures` gives each place the minutes and cost of the project's newest finished training job there (Hugging Face and a cluster whose id is `acenet`), null where it never trained there; tested in `fichero-server/tests/unit/training/test_training_start_sheet.py`. `GET /api/training/start-sheet` serves it as `StartSheet`; tested in `test_trained_model_cycle_section.py`. In the app, Fine-tune… on a trained model (Project › Train, the Models node's row menu, the model Inspector) opens the sheet (`TrainingStartSheet`); tested in `fichero/Tests/Unit/general/Models/TrainedModelCycleTests.swift`. Not built: the sheet opened from the recipe or onboarding; a figure for this Mac or for a place the project never trained at (an estimate); a button on the sheet that starts the run; measured or estimate marks; greenhouse gas; a cloud service as a place.
 - `compute.tune.local-mlx-shown-never-default` — **[GAP]** (#5440, #5240) fine-tuning a vision or
   language model with MLX on this Mac is offered with its estimated time, because it is slow, and is
   never the default route; only the person chooses it. Ruled 2026-10-04: nothing trains on this Mac by
@@ -781,7 +781,7 @@ needs them.
   precision and recall per region kind, and the CER of reading the pages it prepared. A model
   that is worse is shown as worse. *Routed:* the scoring is `source.train.measured`. *Test:* a
   deliberately bad model lands with a worse score displayed; a reference that no person checked
-  is labelled agreement. Built: `training/cycle.py` `score_landed` writes the error per step with its range beside the base's on the card; tested in `fichero-server/tests/unit/training/test_trained_model_cycle.py`. Not built: calling it when a model lands, and the detector's score.
+  is labelled agreement. Built: `training/cycle.py` `score_landed` writes the error per step with its range beside the base's on the card; tested in `fichero-server/tests/unit/training/test_trained_model_cycle.py`. Not built: calling it when a model lands, and the detector's score. In the app the score with its range is the Model Cycle section's Error per Step line (`ModelCycleFacts`).
 - `compute.tune.not-default-until-chosen` — **[OK]** (#5240) a returned model is never made a project's
   default by landing; the person chooses it (`source.find.try-before-default`). *Test:* defaults
   unchanged after landing. Built: landing writes no recipe or default; tested in `fichero-server/tests/unit/training/test_trained_model_cycle.py`.
@@ -791,9 +791,9 @@ needs them.
   speed, carbon, trainability); a model that does not beat it is kept as a card and not offered.
   Training and adoption run by themselves only if the person chose automatic training in setup
   (`source.recipe.train-never-automatic`). *Test:* a better tiny model yields a proposed recipe
-  version pinning its card; a worse one yields none. Built: `training/cycle.py` `offer_for_step` offers a model past the noise band with the A/B table and `take_offer` bumps the recipe version only when the person takes it; tested in `fichero-server/tests/unit/training/test_trained_model_cycle.py`. Not built: the evaluation job does not write the offer, and the table has no cost, speed or carbon.
+  version pinning its card; a worse one yields none. Built: the evaluation's one rule (`training/evaluation.py` `adopt_trained`) writes the offer with the A/B table (`training/cycle.py` `write_offer`) when a trained reader beats, past the noise band, the reader the person chose; `take_offer` sets it on the step and bumps the recipe version only when the person takes it. Both save through `cycle.set_trained_on_step`, which writes the step and the project override saying who set it. An offer is open while its step does not read with the offered model, so a recipe put back as it was before the take (what Undo of the save does) has the offer open again; tested in `fichero-server/tests/unit/training/test_trained_model_cycle.py` and `test_adopt_past_the_noise_band_5700.py`. Not built: the table has no cost, speed or carbon; a trained vision model is not offered (Kraken readers only).
 - `compute.tune.loop-is-one-visible-cycle` — **[PARTIAL]** (#5941; owner vision 2026-10-20; after `compute.tune.adopted-by-the-recipe`, the `distill.licence.*` gates and `ai.where.one-egress-gate` #5368, since training sends pages out) the fine-tuning loop is one visible cycle in the recipe: a step shows, in one section, its teacher (local, cloud or batch), the training set made from its reads (lines, checked trust level), where it trains (Hugging Face first, ACENet later), the card that came back with its scores on landing, and whether the recipe adopted it. It runs both ways: a model trained locally can go up to Hugging Face (published or served there) and a model trained there comes back to run here. Test (to write): a recipe step with a fake teacher, set, training job and landed card reads back one cycle section with each stage's state, in order.
-  Built: `training/cycle.py` `cycle_facts` answers the six facts from one node and `GET /api/training/cycle` serves them with the waiting offer, `POST /api/training/offers/take` takes it with the caller's own context; tested in `fichero-server/tests/unit/training/test_trained_model_cycle.py` and `test_trained_model_cycle_section.py`. Not built: the round trip (a local model going up to Hugging Face, a model trained there coming back to run here). The screen is source/recipe-designer.md's, Steps 11.1 and 11.2 (the stage page); this step builds the engine only.
+  Built: `training/cycle.py` `cycle_facts` answers the six facts from one node and `GET /api/training/cycle` serves them with the waiting offer, `POST /api/training/offers/take` takes it with the caller's own context; tested in `fichero-server/tests/unit/training/test_trained_model_cycle.py` and `test_trained_model_cycle_section.py`. The screen is ui/training-window.md's Model cycle section (`training-window.stage.model-cycle-section`); its first home in the app is the trained model's Inspector (`ModelCycleSection`), tested in `fichero/Tests/Unit/general/Models/TrainedModelCycleTests.swift`. Not built: the round trip (a local model going up to Hugging Face, a model trained there coming back to run here); the section on the Training window's stage pane, which is not built.
 - `compute.tune.adapter-always-returns` — **[OK]** (#5240; built: the trainer always writes the adapter and the merged model only with `--merged`, `lora_recipe.result_package` lists both choices; tested in `fichero-server/tests/unit/training/test_hf_jobs_target.py`. The vision card asks for the merged model because the MLX conversion needs it. Not built: needs a decision — landing an adapter-only vision model with no MLX conversion) a `train-lora` job always returns the adapter. A
   merged model is returned only when asked for, because it is as large as the base. *Test:*
   result package contents for both choices.
@@ -876,7 +876,7 @@ needs them.
 - `compute.run.where` — **[GAP]** (#5240) the target chooser where a workflow is run; `compute.run.where.<id>`
 - `compute.jobs.list` — **[GAP]** (#5240) `compute.job.row.<id>`, `compute.job.<id>.state`
 - `compute.job.<id>.cancel`, `.resend-failed`, `.show-output`, `.undo`
-- `compute.tune.start` — **[PARTIAL]** (#5240) `compute.tune.recipe`, `compute.tune.base-model` Built: `start_sheet.start` takes the recipe, base model and place; tested in `fichero-server/tests/unit/training/test_training_start_sheet.py`. Not built: a route that starts the run; `GET /api/training/start-sheet?place=` returns the run's choices and starts nothing.
+- `compute.tune.start` — **[PARTIAL]** (#5240) `compute.tune.recipe`, `compute.tune.base-model` Built: `start_sheet.start` takes the recipe, base model and place; tested in `fichero-server/tests/unit/training/test_training_start_sheet.py`. Not built: a route that starts the run from the sheet's three choices; `start_sheet.start` has no caller yet.
 - `compute.publish.start` — **[GAP]** (#5240) `compute.publish.visibility.<private|gated|public>`
 
 ## Build order (written 2026-11-07 for milestone 5, HF: the fine-tune half; Jobs, Engines and Publishing are placed in later stages when their milestone is cut)
@@ -912,7 +912,7 @@ Built: a vision LoRA on Hugging Face Jobs (`hf_vision_lora_train.py`, rank and e
 
 #### Step 1.4 — the model comes back as a card, scored on the project's own pages, never the default until chosen, adopted by the recipe as one visible cycle (#5240, #4947, #5337, #5941)
 - Behaviours: `compute.tune.model-comes-back-as-a-card`, `compute.tune.scored-against-your-own-pages`, `compute.tune.not-default-until-chosen`, `compute.tune.adopted-by-the-recipe`, `compute.tune.loop-is-one-visible-cycle`
-- Tests: fichero-server/tests/unit/training/test_models_live_in_the_project.py, fichero-server/tests/unit/training/test_evaluation_job.py, fichero-server/tests/unit/training/test_adopt_past_the_noise_band_5700.py, test_trained_model_cycle.py, test_trained_model_cycle_section.py
+- Tests: fichero-server/tests/unit/training/test_models_live_in_the_project.py, fichero-server/tests/unit/training/test_evaluation_job.py, fichero-server/tests/unit/training/test_adopt_past_the_noise_band_5700.py, test_trained_model_cycle.py, test_trained_model_cycle_section.py, fichero/Tests/Unit/general/Models/TrainedModelCycleTests.swift
 - Depends on: 1.2
 - Size: M
 
@@ -920,11 +920,20 @@ Built: landing as a card in the project (`training/landing.py`, `training/mlx_la
 
 - test: `test_trained_model_cycle.py` in fichero-server/tests/unit/training/ (the card's two scores; defaults untouched; the offer past the band; the version bump on taking)
 
-**What the person sees (Step 1.4).** The cycle's screen is ui/training-window.md's Model cycle section (`training-window.stage.model-cycle-section`, its Step 2.3, with the opener, the empty, loading and error states and the acceptance line); this step builds the engine only.
+**What the person sees (Step 1.4).** The cycle's screen is ui/training-window.md's Model cycle section (`training-window.stage.model-cycle-section`, its Step 2.3). This step builds it in the one place a trained model already has a pane, the model's Inspector; the Training window's stage pane takes the same section when that window is built.
+
+- **Where it opens.** Select a trained model in a project's Models node (the sidebar): the Inspector shows it, and Model Cycle is its third section.
+- **What it shows.** Six lines from one answer (`GET /api/training/cycle`): Teacher, Training Set, Trained On, Cost, Error per Step (the error with its range, then the base's), Switch. When a model is offered: the offer's words, the two-row table (the step's current reader, the trained one) and Take It. Then Fine-tune….
+- **Controls.** Take It (`training-window.cycle.take`; help: "Use this model for the step; the recipe's version goes up by one, and you can undo it") sends `POST /api/training/offers/take` and reads the cycle again. Fine-tune… opens the start sheet (Step 1.5).
+- **Empty.** A fact the card does not hold reads "Not recorded"; a model never scored reads "Not evaluated yet"; with no offer, Switch reads "Not offered" and no table or Take It is drawn. A project with no trained model has no Models node, so no section: the Training window's "No trained model yet" is that window's.
+- **Loading.** A spinner in the section until the one answer arrives; Take It is disabled while a take is under way.
+- **Error.** The engine's words (or the HTTP status) under the section, beside the last answer and the time it was read; the last answer is kept.
+- **Tested by.** `TrainedModelCycleTests.swift`: `theModelCycleSectionShowsTheSixFactsAndTakingBumpsTheVersion` (the six lines, the offer, the take, the empty offer after it), `aFailedReadKeepsTheLastAnswer` (error); the loading state has no test (the spinner is one branch of the section, drawn by the Inspector's previews).
+- **Acceptance.** In a project with a trained reader that beat the person's chosen reader past the noise band, selecting the model shows the six lines and the offer with its table; Take It makes it the step's reader, the recipe's version is one higher, the section then reads Not offered, and Undo brings the offer back.
 
 #### Step 1.5 — the start sheet, the private dataset, the bake-off's reads as training lines (#5440, #5894)
 - Behaviours: `compute.tune.start-sheet`, `compute.tune.training-data-goes-only-to-a-private-dataset`, `compute.tune.bakeoff-reads-become-training-lines`, `compute.tune.start`
-- Tests: fichero-server/tests/unit/training/test_bakeoff_dataset_5894.py, fichero-server/tests/unit/training/test_line_pairs.py, test_training_start_sheet.py
+- Tests: fichero-server/tests/unit/training/test_bakeoff_dataset_5894.py, fichero-server/tests/unit/training/test_line_pairs.py, test_training_start_sheet.py, fichero/Tests/Unit/general/Models/TrainedModelCycleTests.swift
 - Depends on: 1.4
 - Size: M
 
@@ -932,7 +941,16 @@ Built: `training/bakeoff_lines.py` `push_private_dataset` (the staged lines to a
 
 - test: `test_training_start_sheet.py` in fichero-server/tests/unit/training/ (the places with figures; the refusal; the private push; the bake-off lines as a set)
 
-**What the person sees (Step 1.5).** The screen is ui/training-window.md's (milestone training-window #371); this step builds the engine only.
+**What the person sees (Step 1.5).** The start sheet, opened from a model's node (`compute.tune.start-sheet`); the Training window's Fine-tune… (`training-window.actions.distil-fine-tune-evaluate`) is the same item when that window is built.
+
+- **Where it opens.** Fine-tune… (`training-window.action.fine-tune`; help: "Train this stage's model on your corrections") in Project › Train for the model selected in the Models node, in a model row's context menu, and in the model Inspector's Model Cycle section. It opens a sheet over the project's window.
+- **What it shows.** Recipe, Base Model and Training Set (pages and lines) from the model's node, then Where It Can Train: this Mac, Hugging Face and the cluster, each with Time and Cost from one answer (`GET /api/training/start-sheet`), and, for a place the app's places do not allow, a lock and the engine's reason.
+- **Controls.** Done closes it. Nothing on the sheet starts a run (not built).
+- **Empty.** A place the project never trained at reads "Not measured yet" for Time and Cost, never a figure. Fine-tune… is disabled, with the reason under it in the menu, when no model is selected or the model's card names no base.
+- **Loading.** A spinner until the one answer arrives.
+- **Error.** The engine's words (or the HTTP status) at the top of the sheet, over the last answer when there is one.
+- **Tested by.** `TrainedModelCycleTests.swift`: `fineTuneOpensTheStartSheet` (the opener, the query, the places, the empty figures, the refusal), `fineTuneReasons` (disabled reasons, a model with no base asks the engine nothing). The loading and error states of the sheet have no test.
+- **Acceptance.** With a trained reader selected, Project › Train › Fine-tune… opens a sheet naming its base and set and listing this Mac, Hugging Face and the cluster; Hugging Face shows the time and cost of the project's last training there; with the cluster not among the app's places, its row says why.
 
 ### Stage 2 — publish a trained model, and find it on another Mac (written 2026-11-19; the model loop's last stage, `compute/distillation.md` Stage 2)
 
