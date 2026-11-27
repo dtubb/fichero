@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 from fichero_server.models import DocType
 import pytest
-from .helpers import _add, _doc, _filed, _link, _node, _order, _person, _run, _segment, _two_folders, EIGHT  # noqa: F401
+from .organize_fixtures import _add, _doc, _filed, _link, _node, _order, _person, _run, _segment, _two_folders, EIGHT  # noqa: F401
 
 
 def test_segment_links_roll_up_to_their_pages(db):
