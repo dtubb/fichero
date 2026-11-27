@@ -449,35 +449,35 @@ file, then function.
 
 ### A. Links, sets and orders in the engine
 
-- `canvas-organize.link.archival-types` — **[GAP]** (→ #4639; engine) the library's link vocabulary
+- `canvas-organize.link.archival-types` — **[OK]** (→ #4639; engine) the library's link vocabulary
   gains `joins`, `verso_of`, `encloses`, `copy_of`, `draft_of`, `stacked_on`, `belongs_in` and
   `member_of`, each with its label and inverse label, seeded on open like the others; `joins` is
   symmetric. No existing key changes. Test:
   `test_archival_link_types.py::test_the_eight_types_are_seeded_once`.
-- `canvas-organize.link.document-ends` — **[GAP]** (→ #4639; engine) `typed_link.create` takes a
+- `canvas-organize.link.document-ends` — **[OK]** (→ #4639; engine) `typed_link.create` takes a
   page, file, group, folder or canvas item as either end, refuses an id that is none of those, and
   refuses a type that does not fit its ends (a `joins` between a folder and a page). One audited,
   undoable action. Test:
   `test_links_between_documents.py::test_a_letter_answers_a_letter`.
-- `canvas-organize.link.evidence` — **[GAP]** (→ #4639; engine) a link and a proposal carry evidence
+- `canvas-organize.link.evidence` — **[OK]** (→ #4639; engine) a link and a proposal carry evidence
   rows (who or what, method and version, score, short reason, the segment it points at on each
   end); a link made by hand has one row naming a person; evidence is returned with the link. Test:
   `test_link_evidence.py::test_a_hand_made_link_says_a_person_made_it`.
-- `canvas-organize.set.record` — **[GAP]** (→ #4192; engine) a set is a `CanvasItem` of kind `set`
+- `canvas-organize.set.record` — **[OK]** (→ #4192; engine) a set is a `CanvasItem` of kind `set`
   with a label and a set kind (series, correspondence, case, file, bundle, free, project terms);
   its members are `member_of` links; a thing can be in several sets; adding to a set changes no
   parent and no sort order. Test:
   `test_sets.py::test_a_set_holds_items_from_two_folders_and_moves_none`.
-- `canvas-organize.order.items` — **[GAP]** (→ #5548; engine) a named order over pages and documents is a reading order whose entries point at items (the
+- `canvas-organize.order.items` — **[OK]** (→ #5548; engine) a named order over pages and documents is a reading order whose entries point at items (the
   reading-order records widened, one renumbering rule, no second pair of tables); it belongs to a
   set, group or folder; positions are fractions, so placing one item writes one row;
   it carries a kind, an author and a certainty; several orders can hold the same items. Test:
   `test_item_orders.py::test_moving_one_item_writes_one_row`.
-- `canvas-organize.order.filed-is-kept` — **[GAP]** (→ #5548; engine) no link, set, order, join or
+- `canvas-organize.order.filed-is-kept` — **[OK]** (→ #5548; engine) no link, set, order, join or
   accepted proposal changes an item's folder or its filed position; *As Filed* is answered from the
   library's sort order and is never stored as an order. Test:
   `test_filed_order_is_kept.py::test_organizing_changes_no_parent_and_no_sort_order`.
-- `canvas-organize.link.listed-for-a-scope` — **[GAP]** (→ #4639; engine) one route answers every
+- `canvas-organize.link.listed-for-a-scope` — **[OK]** (→ #4639; engine) one route answers every
   link, set and order whose ends are in a folder scope, with a segment's links rolled up to its
   page and counted, in one bounded, paged call. Test:
   `test_links_for_a_scope.py::test_segment_links_roll_up_to_their_pages`.
