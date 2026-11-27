@@ -484,7 +484,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `body` is plain text and `attachments` are `run.json` (the fields in C) and `log.txt` (the run's Problems log lines,
   `activity.log.problems-first`, redacted). A run that is not failed answers 409 in words. Tests:
   `fichero-server/tests/unit/api/test_bug_report_route_6354.py`.
-- `run.fail.bug-report-contents` [OK] (#6354; `fichero-server/tests/unit/api/test_bug_report_route_6354.py::test_a_failed_run_has_a_report_with_every_named_field`, `::test_the_report_says_where_it_ran_and_the_apps_version_and_build_when_the_caller_names_them`, `::test_an_unexpected_failure_carries_its_traceback_from_the_engine_log`; the app names its version and build in the route's optional body, the Swift caller is `run.fail.report-shows-then-sends`'s) — the report carries: the app version, build and tier, the engine version,
+- `run.fail.bug-report-contents` [PARTIAL] (#6354; built, engine: every field the line names, the place the run ran and the app's version and build when the caller names them in the route's optional body, `fichero-server/tests/unit/api/test_bug_report_route_6354.py`; not built: the app sending its version and build, with `run.fail.report-shows-then-sends`, and its Swift test) — the report carries: the app version, build and tier, the engine version,
   macOS and the Mac model, the failure (kind, words, `exception_type`, `detail`), the redacted traceback of an
   `unexpected` failure (from the engine log, by run id), the workflow's name and the step's, the provider's and model's
   display names, where it ran (`activity.summary.where-and-model`'s words), pages done and total, the run's start and
