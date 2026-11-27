@@ -2732,6 +2732,7 @@ async def _run_workflow_body(
             workflow_name=workflow.name,
             error=failure_message,
             duration_ms=total_duration_ms,
+            failure=run_failure,
             # A failed run still spent what it spent — the Activity line for
             # it says so (2026-09-03).
             **_run_usage_totals().to_activity_metadata(),
@@ -2794,6 +2795,7 @@ async def _run_workflow_body(
             workflow_name=workflow.name,
             error=str(e),
             duration_ms=total_duration_ms,
+            failure=run_failure,
             **_run_usage_totals().to_activity_metadata(),
         )
 

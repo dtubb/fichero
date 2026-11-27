@@ -11,6 +11,7 @@ Provides comprehensive activity logging and real-time streaming:
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import uuid
 from collections import deque
@@ -307,9 +308,13 @@ class ActivityTracker:
         workflow_name: str,
         error: str,
         duration_ms: Optional[float] = None,
+        failure: Optional[dict[str, Any]] = None,
         **metadata,
     ) -> Activity:
-        """Log workflow failed event."""
+        """Log workflow failed event. `failure`: the run's `RunFailure` (`run.fail.failed-stream-event`, #6354), carried in the
+        event's metadata as JSON text, since a served event's metadata values are strings; a client on the stream need not poll."""
+        if failure:
+            metadata["failure"] = json.dumps(failure)
         return self.log(
             type=ActivityType.WORKFLOW_FAILED,
             level=ActivityLevel.ERROR,
