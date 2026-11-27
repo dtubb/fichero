@@ -122,9 +122,9 @@ extension EngineConfig {
         /// iOS paired companion (or first-run setup): a remote host, no local
         /// engine ever (#2465 — never probe localhost).
         case iosCompanion
-        /// macOS Debug: adopt a developer-run engine on :8765. The engine is
-        /// deliberately NOT bundled in Debug (#3042), so this never spawns — if
-        /// nothing is up it fails with the actionable start_fichero_server.sh message.
+        /// macOS Debug: adopt a developer-run engine. The engine is deliberately
+        /// NOT bundled in Debug (#3042); when none answers, the app runs the
+        /// checkout's start_dev_local_engine.sh (#7104, `DevLocalEngineLauncher`).
         case debugExternal
         /// macOS Release: spawn the bundled engine, app-authoritative token
         /// (#2862). The only strategy that spawns and manages a lifecycle.
