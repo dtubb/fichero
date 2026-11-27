@@ -382,7 +382,7 @@ starting a new one.
   that view was never mounted, and the image did not zoom. Without ⌘ a scroll is a scroll. One modifier,
   `View.commandScrollZoom` (`CommandScrollZoom`), for any view that joins. *Not built:* List and Table row size, the Source pane's folder views' zoom button (#26), the pinch lag
   the owner saw on the Canvas. *Tests:* `Views/Components/CommandScrollZoomTests.swift`.
-- `panes.chrome.one-filter-pattern` — **[GAP]** (#4374) (owner 2026-11-13, screenshots of every bar; supersedes the toolbar
+- `panes.chrome.one-filter-pattern` — **[PARTIAL]** (#4374) (owner 2026-11-13, screenshots of every bar; supersedes the toolbar
   prompt's items 13 and 14) every list of items has ONE bottom bar, the same five controls in the same order:
   **+ · 🗑 · Metadata · Sort · Filter**. That is the sidebar, the Items pane in every view (List, Table, Icons,
   Columns, Canvas, Space, Sheet, Cards, Timeline, Calendar, Map) and the Source pane's folder views.
@@ -404,15 +404,22 @@ starting a new one.
   window it opened (neither worked: the header's search did not), and any second filter row ("☰ Filter … ⚙").
   Reader, Segments and the Inspector take the same Filter field and Metadata button where they list things. One
   component for the field and its menu (`PaneFilterField`), one for the Metadata button, so a bar cannot drift.
+  Both are the Items bar's small size in every bar, whatever the host sets (owner 2026-11-27: the sidebar's field read
+  larger than the Items'), and Metadata · Filter always end the bar on the right, Metadata first.
   *Built (Items and the sidebar, 2026-11-13):* `PaneFilterField` / `PaneMetadataButton` (Views/Components); the Items
   bar's + is a menu (New Folder, Import Files…), − is 🗑, the Show kinds and List's entity filter are the Filter's menu,
   Claims/Entities filter through the same field, ⌘F focuses the inline field (the second row is gone), Sort is left
   out on the Map; Export BibTeX (File › Export), the ⚡ bar button and the KG popover are gone from the bar. Sort on the
   Canvas and the Space (2026-11-14, #6575) applies the order, then saves every top-level card at its As Filed slot in
   that order (`CanvasArrangement.rowsBySort`) as ONE `canvas.layout.save` through the actions door (`AuditedAction`, one
-  ⌘Z step, "Arrange by Sort"), whatever Arrange by holds. *Not built:*
+  ⌘Z step, "Arrange by Sort"), whatever Arrange by holds. *Built (Reader, Segments, Inspector, 2026-11-27):* the
+  Reader's find bar, the Segments bar (its facets in the Filter's menu, the old `slider.horizontal.3` button gone) and
+  the Inspector's Notes bar are `PaneMetadataButton` · `PaneFilterField` on the right (Metadata's menu "Nothing to
+  choose yet" there); the Items bar's Metadata button wears the sidebar's style; the Inspector's what-to-show choosers
+  (Info's Choose Attributes, the display-attributes strip, the knowledge graph's Row Detail) wear the Metadata icon,
+  and the knowledge graph's bar puts Row Detail before its Filter. *Not built:*
   the Run Workflow picker sheet itself (still opened by the toolbar and menu; its search is the owner's complaint),
-  Reader, Segments and Inspector fields, a look on screen. `LibraryFilterToggleModel`
+  a text field in the Inspector's entity-kind filters (they stay icon menus), a look on screen. `LibraryFilterToggleModel`
   is unused by the app now (its tests remain). *Tests:* `Views/Library/ItemsBottomBarPatternTests.swift`,
   `Views/Sidebar/SidebarBottomBarPatternTests.swift`, and the updated `LibraryMiniToolbarTests`,
   `LibraryPaneSurfaceGuardTests`, `ToolbarGroupingTests`, `IconGridNarrowPaneTests`; Sort arranging:
