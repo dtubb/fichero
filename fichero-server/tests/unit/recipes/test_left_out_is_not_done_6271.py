@@ -275,3 +275,16 @@ def test_a_page_with_no_lines_and_no_judgement_is_not_done_for_read_a_line_and_i
     no_lines, read = _page(db, 0, 0), _page(db, 3, 3)
     assert is_done(db, card, no_lines) is False
     assert split_done(db, card, [no_lines, read]) == ([no_lines], 1)
+
+
+def test_find_lines_is_done_only_on_a_page_that_has_lines_and_a_page_without_them_stays_to_do(db):
+    """`runner.results.counted-done-only-with-a-result`: the step's result decides, for find-lines as for read-a-line."""
+    from fichero_server.recipes.done import is_done, split_done
+    from tests.unit.recipes.test_unread_lines_not_read_5758 import _page
+
+    card = {"job": "find-lines"}
+    no_lines, with_lines = _page(db, 0, 0), _page(db, 3, 0)
+    assert is_done(db, card, no_lines) is False and is_done(db, card, with_lines) is True
+    assert split_done(db, card, [no_lines, with_lines]) == ([no_lines], 1)
+    # lines found are not lines read: the same page is not done for the step that reads them
+    assert is_done(db, {"job": "read-a-line", "model_override": None}, with_lines) is False
