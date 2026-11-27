@@ -23,6 +23,28 @@ struct DevLocalEngineLauncherTests {
         ))
     }
 
+    @Test("FICHERO_LIBRARY_ALLOWED_ROOTS from the scheme or xcconfig reaches the script")
+    func allowedRootsAreForwarded() {
+        let launch = DevLocalEngineLauncher.launch(
+            liveness: .absent, checkout: checkout, parentPID: 7,
+            environment: ["FICHERO_LIBRARY_ALLOWED_ROOTS": "/Volumes/Archive:/tmp/extra"]
+        )
+        #expect(launch?.environment["FICHERO_LIBRARY_ALLOWED_ROOTS"] == "/Volumes/Archive:/tmp/extra")
+    }
+
+    @Test("allowing a folder writes it to the roots file once")
+    func allowWritesTheFolderOnce() throws {
+        let rootsFile = FileManager.default.temporaryDirectory
+            .appending(path: "fichero-roots-\(UUID().uuidString)/allowed_library_roots")
+        defer { try? FileManager.default.removeItem(at: rootsFile.deletingLastPathComponent()) }
+
+        try DevLocalEngineLauncher.allow(folder: URL(fileURLWithPath: "/Volumes/Archive/Projects"), rootsFile: rootsFile)
+        try DevLocalEngineLauncher.allow(folder: URL(fileURLWithPath: "/Volumes/Archive/Projects"), rootsFile: rootsFile)
+        try DevLocalEngineLauncher.allow(folder: URL(fileURLWithPath: "/Volumes/Other"), rootsFile: rootsFile)
+
+        #expect(try String(contentsOf: rootsFile, encoding: .utf8) == "/Volumes/Archive/Projects\n/Volumes/Other\n")
+    }
+
     @Test("a socket file nobody serves also runs the script")
     func staleSocketSpawns() {
         let launch = DevLocalEngineLauncher.launch(liveness: .stale, checkout: checkout, parentPID: 1, environment: [:])
