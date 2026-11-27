@@ -415,12 +415,31 @@ def _scope_document_ids(db: Database, folder_id: str) -> set[str]:
     return scope
 
 
+def _segment_pages(db: Database, column: str, values, *, live_only: bool = True) -> dict[str, str]:
+    """Segment id -> page id for the segments whose `column` is in `values`: two columns, not whole rows."""
+    if column not in ("id", "document_id"):
+        raise ValueError(f"not a segment lookup column: {column}")
+    table = db._sql_table_name(Segment)
+    db._ensure_table(Segment)
+    ids = sorted(set(values))
+    out: dict[str, str] = {}
+    for start in range(0, len(ids), 500):
+        chunk = ids[start: start + 500]
+        marks = ",".join(f"$v{i}" for i in range(len(chunk)))
+        live = " AND deleted_at IS NULL" if live_only else ""
+        rows = db.execute_fetchall(
+            f"SELECT id, document_id FROM {table} WHERE {column} IN ({marks}){live}",
+            {f"v{i}": v for i, v in enumerate(chunk)})
+        out.update((seg_id, page) for seg_id, page in rows)
+    return out
+
+
 def relations_in_scope(db: Database, folder_id: str, *, limit: int, offset: int) -> ScopeRelationsResponse:
     """Every link, set and order whose ends are in a folder's scope (the folder and what is filed under it),
     paged. A link whose end is a segment is reported against that segment's page."""
     scope = _scope_document_ids(db, folder_id)
     scope_items = {i.id: i for i in db.query_in(CanvasItem, "folder_id", scope)}
-    segment_page = {s.id: s.document_id for s in db.query_in(Segment, "document_id", scope) if s.deleted_at is None}
+    segment_page = _segment_pages(db, "document_id", scope)
     ends = scope | set(scope_items) | set(segment_page)
     seen: dict[str, TypedLink] = {}
     for column in ("from_id", "to_id"):
@@ -436,7 +455,7 @@ def relations_in_scope(db: Database, folder_id: str, *, limit: int, offset: int)
         if kind == "segment" and end_id not in segment_pages
     }
     if outside:
-        found = {s.id: s.document_id for s in db.query_in(Segment, "id", outside)}
+        found = _segment_pages(db, "id", outside, live_only=False)
         segment_pages.update({end_id: found.get(end_id) for end_id in outside})
 
     def resolve(kind: str, end_id: str) -> tuple[str, str, bool]:

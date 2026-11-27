@@ -34,3 +34,21 @@ def test_segment_links_roll_up_to_their_pages(db):
     assert len(page.links) == 1 and page.total == len(got.links)
     with pytest.raises(HTTPException):
         relations_in_scope(db, "nope", limit=10, offset=0)
+
+
+def test_scope_listing_does_not_build_a_segment_model_per_line(db, monkeypatch):
+    from fichero_server.api.routes.document.organize import relations_in_scope
+    from fichero_server.models import Segment
+
+    one, two, a, b = _two_folders(db)
+    s1, s2 = _segment(db, a, 0.1), _segment(db, b, 0.2)
+    _run(db, "typed_link.create", {"from_id": s1.id, "to_id": s2.id, "link_type": "glosses"})
+    real = db.query_in
+
+    def guarded(model, column, values):
+        assert model is not Segment, "the scope listing must select only segment id and page, not whole Segment rows"
+        return real(model, column, values)
+
+    monkeypatch.setattr(db, "query_in", guarded)
+    got = relations_in_scope(db, one.id, limit=100, offset=0)
+    assert [(lk.from_id, lk.to_id, lk.count) for lk in got.links if lk.link_type == "glosses"] == [(a.id, b.id, 1)]

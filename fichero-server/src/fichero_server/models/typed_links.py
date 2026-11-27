@@ -30,6 +30,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -180,7 +181,7 @@ class LinkEvidence(BaseModel):
     """
 
     #: `person`, `recognizer` or `model`.
-    source_kind: str = "person"
+    source_kind: Literal["person", "recognizer", "model", "unknown"] = "person"
     #: The person, the recognizer's name, or the model.
     source: str = Field(default="", max_length=200)
     method_version: str | None = Field(default=None, max_length=100)

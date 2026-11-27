@@ -47,3 +47,12 @@ def test_evidence_text_and_list_are_capped(db):
         _link(db, a, b, "joins", evidence=[{"source_kind": "model", "source": "m", "reason": "x" * 5000}])
     with pytest.raises(Exception):
         _link(db, a, b, "joins", evidence=[{"source_kind": "model", "source": "m"}] * 500)
+
+
+def test_an_unknown_or_cased_source_kind_is_refused(db):
+    import pytest
+
+    a, b = _doc(db, DocType.page, "a"), _doc(db, DocType.page, "b")
+    for kind in ("Person", " person", "human"):
+        with pytest.raises(Exception):
+            _link(db, a, b, "joins", evidence=[{"source_kind": kind, "source": "somebody-else"}])
