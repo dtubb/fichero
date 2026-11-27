@@ -1611,11 +1611,14 @@ unknown page, or a stage with no Try, is 404. Read-only.
 
 - Every link, set and item order whose ends are in a folder's scope (the folder and everything filed under
   it), in one paged call (`limit` up to 1000, `offset`). A link whose end is a segment is reported against
-  that segment's page, with `count` and `rolled_up`. `404` for no such folder.
+  that segment's page, with `count` and `rolled_up`. `limit` and `offset` page links, sets and orders alike;
+  `total`, `sets_total` and `orders_total` count each. A set carries `member_count` and its first 20
+  `member_ids`. `404` for no such folder.
 
 `GET /api/organize/folders/{folder_id}/filed-order`
 
-- As Filed: the ids filed directly in the folder, in the library's own order. Read, never stored.
+- As Filed: the ids filed directly in the folder, in the library's own order. Read, never stored. Paged
+  (`limit` up to 1000, `offset`): `{folder_id, ids, total}`.
 
 `POST /api/organize/sets`
 
@@ -1624,7 +1627,7 @@ unknown page, or a stage with no Try, is 404. Read-only.
 
 `PATCH /api/organize/sets/{set_id}`
 
-- Renames a set (`label`).
+- Renames a set; the body is `{"label": ...}`, at most 200 characters.
 
 `DELETE /api/organize/sets/{set_id}`
 
@@ -1633,11 +1636,17 @@ unknown page, or a stage with no Try, is 404. Read-only.
 `POST /api/organize/orders`
 
 - Makes a named order over pages and documents, owned by a set, group or folder. `422` for the name
-  "As Filed", which is the library's own order.
+  "As Filed", which is the library's own order. A name is at most 200 characters, a kind 64, and a
+  certainty is between 0 and 1.
+
+`GET /api/organize/orders/{order_id}/entries`
+
+- An item order's entries (`id`, `item_id`, `position`, `version`) in its own order, paged (`limit` up to
+  1000, `offset`), with `total`. `GET /api/reading-orders/{order_id}/entries` answers `422` for an item order.
 
 `POST /api/organize/orders/{order_id}/place`
 
-- Puts one item in the order (`item_id`), after `after_entry_id` or at the end, writing one row. `404` for an
+- Puts one item in the order, writing one row. The body is `{"item_id", "after_entry_id", "at_end"}`. `404` for an
   unknown item, `422` for an item that is not a page, file or group.
 
 `DELETE /api/organize/orders/entries/{entry_id}`
