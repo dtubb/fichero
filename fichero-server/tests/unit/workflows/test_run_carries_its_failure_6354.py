@@ -137,3 +137,77 @@ async def test_only_an_empty_failure_clears_other_empty_values_are_written_as_th
     await store.update_workflow_run(run_id, status="running", run_usage={}, progress_timeline={})
     raw = store.db.execute_fetchone("SELECT run_usage, progress_timeline, failure FROM workflowrunrecords WHERE id = ?", [run_id])
     assert raw[0] == "{}" and raw[1] == "{}" and raw[2] is None
+
+
+# --- driven through the real background runner ------------------------------------------------------------------------------
+
+
+class _AppThatFails:
+    """A compiled app whose stream reports `page_errors` failed pages through the runner's own event callback, then raises `exc`
+    the way a provider failure leaves a node."""
+
+    def __init__(self, exc: BaseException, page_errors: int = 0) -> None:
+        self.exc, self.page_errors, self.emit = exc, page_errors, None
+
+    async def astream_events(self, _initial_state, *_args, **_kwargs):
+        yield {"event": "on_chain_start", "name": "node-1", "data": {}}
+        for index in range(self.page_errors):
+            await self.emit("file_error", {"node_id": "node-1", "file_path": f"/pages/{index}.png", "page_id": f"p{index}",
+                                           "error": "provider returned 401"})
+        raise self.exc
+
+
+async def _drive(monkeypatch, db, thread_id: str, app: _AppThatFails, tracker=None) -> None:
+    """Run a two-step workflow whose first step is `app`, through `_run_workflow_in_background`. `tracker`: a recording stand-in;
+    without one the run is written to the project's own activity store, where the routes read it."""
+    from types import SimpleNamespace
+
+    from fichero_server.api.routes.workflow_execution.schemas import ExecuteWorkflowRequest
+    from fichero_server.models import Document, Workflow
+    from tests.unit.workflows.test_run_step_failure_legibility import _FakeCheckpointer
+
+    db.save(Document(name=f"{thread_id}.png", path=f"/tmp/{thread_id}.png"))
+    runner._set_workflow_state(thread_id, {"events": runner.WorkflowEventHub()})
+
+    def _compiled(*_a, **kwargs):
+        app.emit = kwargs["event_callback"]
+        return app, _FakeCheckpointer()
+
+    workflow = Workflow(id="wf-fail", name="Dies", format="nodes", provider="openrouter",
+                        nodes=[{"id": "node-1", "tool": "transcribe", "label": "node-1"},
+                               {"id": "node-2", "tool": "transcribe", "label": "node-2"}],
+                        edges=[{"source": "node-1", "target": "node-2"}])
+    with monkeypatch.context() as patched:  # undone when the run ends: the routes a test calls next use the real ones
+        if tracker is not None:
+            patched.setattr(runner, "get_activity_tracker", lambda _p: tracker)
+        patched.setattr(runner, "build_graph", lambda *_a, **_k: SimpleNamespace(
+            get_graph=lambda: SimpleNamespace(draw_mermaid=lambda: "graph TD")))
+        patched.setattr(runner, "create_compiled_app", _compiled)
+        patched.setattr("fichero_server.db.manager.db_manager.get_database", lambda _library_path: db)
+        patched.setattr("fichero_server.db.manager.db_manager.close_current_thread", lambda: None)
+        await runner._run_workflow_in_background(thread_id, workflow, ExecuteWorkflowRequest(workflow_id="wf-fail", inputs={}), db)
+
+
+@pytest.mark.asyncio
+async def test_three_failing_calls_leave_one_failure(monkeypatch):
+    """`run.fail.one-failure-per-attempt`: three pages fail inside the run and then the run ends failed. No page's failure writes a
+    `failure`; the run's end writes it, once."""
+    import tempfile
+
+    from fichero_server.db import Database
+    from tests.unit.workflows.test_run_step_failure_legibility import _RecordingActivityTracker
+
+    tracker = _RecordingActivityTracker()
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Database(Path(tmp) / "fichero.duckdb")
+        try:
+            await _drive(monkeypatch, db, "run-three", _AppThatFails(RuntimeError("provider returned 401"), page_errors=3), tracker)
+            replay = list(runner._get_workflow_state("run-three")["events"]._buffer)
+        finally:
+            db.close()
+    page_errors = [e for e in replay if getattr(e, "event", None) == "file_error"]
+    assert len(page_errors) == 3 and all("failure" not in e.data for e in page_errors)
+    with_a_failure = [u for u in tracker.store.updates if u.get("failure")]
+    assert len(with_a_failure) == 1 and with_a_failure[0]["status"] == "failed"
+    assert with_a_failure[0]["failure"]["kind"] == "key-refused"
+
