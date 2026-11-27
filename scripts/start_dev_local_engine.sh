@@ -1,8 +1,11 @@
 #!/bin/zsh
 # Start (or restart) the dev engine the "Fichero (Dev Local)" Xcode scheme dials, from THIS checkout.
-# The scheme runs the app only; Debug never spawns an engine. UDS only, on the container socket.
+# The Dev Local app runs this itself when nothing answers on the socket at launch (#7104), passing
+# FICHERO_PARENT_PID so the engine exits with the app; by hand it is the same restart. UDS only, on the
+# container socket.
 #
-#   scripts/start_dev_local_engine.sh            # restart on the current checkout's code
+#   scripts/start_dev_local_engine.sh                 # restart on the current checkout's code
+#   scripts/start_dev_local_engine.sh --print-python  # print the Python it would use, start nothing
 #   curl -s --unix-socket "$SOCK" http://localhost/api/health
 #
 # Base state is a scratch folder (~/Fichero Dev Test/state), never the real libraries. Allowed project
@@ -11,8 +14,21 @@
 set -u
 ROOT=${0:A:h:h}
 SOCK="$HOME/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock"
-PY="${FICHERO_PYTHON_BIN:-$ROOT/fichero-server/.venv/bin/python}"
 LOG="$HOME/code/fichero-worktrees/.devlogs/dev_engine.log"; mkdir -p "${LOG:h}"
+# Python, the first that runs: FICHERO_PYTHON_BIN, this checkout's venv, then the gate venv beside this
+# checkout or beside the main one a worktree belongs to (on the M4, /Volumes/Fichero Dev Disk/fichero-gate).
+MAIN=$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+PY=""
+for candidate in "${FICHERO_PYTHON_BIN:-}" "$ROOT/fichero-server/.venv/bin/python" \
+    "$ROOT/../fichero-gate/venv/bin/python" "${MAIN:+${MAIN:h}/../fichero-gate/venv/bin/python}"; do
+  [ -n "$candidate" ] && "$candidate" -c '' 2>/dev/null && { PY=$candidate; break; }
+done
+if [ -z "$PY" ]; then
+  print -r -- "start_dev_local_engine.sh: no working Python (tried FICHERO_PYTHON_BIN, fichero-server/.venv," \
+    "../fichero-gate/venv). Set FICHERO_PYTHON_BIN to the engine venv's python." | tee "$LOG" >&2
+  exit 1
+fi
+[ "${1:-}" = "--print-python" ] && { print -r -- "$PY"; exit 0; }
 old=$(pgrep -f "uvicorn fichero_server.api.uds_transport:app --uds $SOCK" | head -1)  # this socket only, not other lanes' engines
 if [ -n "$old" ]; then
   kill "$old"; for i in {1..15}; do kill -0 "$old" 2>/dev/null || break; sleep 1; done

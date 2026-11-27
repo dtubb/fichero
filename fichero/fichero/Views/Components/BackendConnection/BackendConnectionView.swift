@@ -118,6 +118,12 @@ struct BackendConnectionView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("backend.connection.ownEngineSentence")
         }
+        if let notice = backendService.devEngineNotice {
+            Text(notice)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("backend.connection.devEngineNotice")
+        }
         if let notice = backendService.staleEngineNotice {
             Text(notice)
                 .font(.caption)
