@@ -252,8 +252,9 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   a place the person accepted at Start (`ai.where.fallback-free-and-asked`). Built: the plan's `use-instead`; the read-a-page
   override honoured (#6269's model-choice half). *Test:* `fichero-server/tests/unit/recipes/test_fallback_free_and_asked.py::test_ai_where_fallback_free_and_asked_offers_a_free_place_and_applies_it_only_on_the_press`, `::test_a_paid_or_unpriced_place_is_never_offered`.
 - `runner.cli-mcp.same-words` — **[PARTIAL]** (#6354, #6350) the CLI and MCP print the run's `failure` words, fix and
-  actions; a refusal or a pause carries its typed shape intact. Built for a failed workflow run and a cloud refusal; not for a
-  paused recipe run's cause or a remote job. *Test:* `fichero-cli/tests/test_cli_run_failure_words_6354.py`,
+  actions; a refusal or a pause carries its typed shape intact. Built for a failed workflow run, a cloud refusal, a job row
+  paused for a cause (its way on is Continue) and a failed remote job (`fichero activity jobs`, the MCP jobs answer); not for a
+  paused recipe run's cause, which waits on the recipe parking on its paused step (`runner.pause.one-path`). *Test:* `fichero-cli/tests/test_cli_run_failure_words_6354.py`,
   `fichero-server/tests/unit/mcp/test_mcp_run_failure_6354.py`.
 
 ### B. Inputs, models and empty results (the recipe's half, owned by `recipes-run.md` §13)
