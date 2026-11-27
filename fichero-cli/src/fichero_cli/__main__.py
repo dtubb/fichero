@@ -2239,12 +2239,47 @@ def _render_search_results(data: Any) -> str:
     return "\n".join(lines)
 
 
-@app.command()
+activity_app = typer.Typer(help="Show recent workflow activity, the jobs, and a failed run's bug report.")
+app.add_typer(activity_app, name="activity")
+
+
+@activity_app.callback(invoke_without_command=True)
 def activity(
     ctx: typer.Context, limit: int = typer.Option(50, "--limit")
 ) -> None:
     """Show recent workflow activity."""
-    _invoke(ctx, lambda c: c.recent_activity(limit=limit))
+    if ctx.invoked_subcommand is None:
+        _invoke(ctx, lambda c: c.recent_activity(limit=limit))
+
+
+@activity_app.command("jobs")
+def activity_jobs(ctx: typer.Context) -> None:
+    """List the jobs. Each one that failed, or paused for a cause, also says why, the fix and the commands."""
+    try:
+        with _client(ctx) as client:
+            listed = client.background_jobs()
+    except FicheroError as exc:
+        _report_fichero_error(ctx, exc)
+    typer.echo(render(listed, as_json=ctx.obj["json"]))
+    for job in listed.get("jobs") or []:
+        if job.get("state") in ("failed", "paused") and (failure := run_failure.of(job)):
+            typer.secho(f"{job.get('id')}: {run_failure.words(failure, str(job.get('id')))}", fg=typer.colors.RED, err=True)
+
+
+@activity_app.command("bug-report")
+def activity_bug_report(
+    ctx: typer.Context,
+    job_id: str = typer.Argument(..., help="The failed run's id."),
+    out: Path = typer.Option(..., "--out", help="The file the report is written to, as JSON."),
+) -> None:
+    """Write a failed run's bug report (title, body, attachments) to a file on this computer. Nothing is sent anywhere."""
+    try:
+        with _client(ctx) as client:
+            report = client.job_bug_report(job_id)
+    except FicheroError as exc:
+        _report_fichero_error(ctx, exc)
+    out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    typer.echo(f"Wrote the bug report to {out}")
 
 
 # -- docs ------------------------------------------------------------------
@@ -4252,7 +4287,7 @@ def workflow_status(
     ctx: typer.Context,
     thread_id: str = typer.Argument(..., help="Thread ID to inspect."),
 ) -> None:
-    """Show the current status of a workflow execution thread. A run that failed also says why, the fix and the commands."""
+    """Show the current status of a workflow execution thread. A run that failed also says why, the fix and the commands, and exits 1."""
     try:
         with _client(ctx) as client:
             status = client.execution_status(thread_id)
@@ -4261,6 +4296,7 @@ def workflow_status(
     typer.echo(render(status, as_json=ctx.obj["json"]))
     if failure := run_failure.of(status):
         typer.secho(run_failure.words(failure, thread_id), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=run_failure.EXIT_CODE)
 
 
 @workflow_app.command("stop")

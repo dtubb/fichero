@@ -32,7 +32,7 @@ def _line(action: dict[str, Any], failure: dict[str, Any], run_id: str) -> str |
     if kind == "choose-model":
         return "run it with another model: fichero workflow run <workflow> <documents> --model <provider>/<model>"
     if kind == "report-bug":
-        return f"send a bug report: fichero activity-api post-job-bug-report {run_id}"
+        return f"save a bug report to send: fichero activity bug-report {run_id} --out <file>"
     if kind == "reconnect":
         return "reconnect the folder in the app, then run it again"
     return None
