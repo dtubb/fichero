@@ -132,10 +132,10 @@ extension EmbeddedBackendService {
 
     #if os(macOS)
     /// `debugExternal`: the engine is deliberately NOT bundled in Debug (the
-    /// embed phase is Release-only, #3042), so we NEVER spawn — adopt a
-    /// developer-run engine on :8765. If nothing is up, fail with the actionable
-    /// start_fichero_server.sh message; the window renders the diagnosis + Retry and the
-    /// app never terminates.
+    /// embed phase is Release-only, #3042). Adopt a developer-run engine; when
+    /// none answers on the socket, run the checkout's start_dev_local_engine.sh
+    /// first (#7104). If it still does not come up, fail with the diagnosis; the
+    /// window renders it + Retry and the app never terminates.
     private func adoptDebugExternalEngine() async throws {
         expectedLaunchNonce = nil
         // Log the ACTUAL transport the app will dial — a hardcoded ":8765" here
@@ -151,6 +151,7 @@ extension EmbeddedBackendService {
         logger.info(
             "DEBUG mode: adopting external engine over \(dialTarget, privacy: .public) (engine not bundled in Debug)"
         )
+        try await startDevLocalEngineIfNoneAnswers()  // #7104
         try requireServedSocket(transportMode: EngineConfig.transportMode)  // #4400
         do {
             try await waitForBackend(timeout: debugExternalReadinessTimeout)

@@ -60,7 +60,7 @@ registration in `api/main.py`, and `scripts/release-all.sh` with its helpers.
 
   | Scheme | Configuration | Tier | Sandbox | Engine | Optimised |
   |---|---|---|---|---|---|
-  | Fichero (Dev Local) | Debug | dev | no | external | no |
+  | Fichero (Dev Local) | Debug | dev | no | external (the app starts it when none answers, #7104) | no |
   | Fichero (Dev Embedded) | Dev Embedded | dev | yes | embedded | no (`-Onone`) |
   | Fichero (Alpha Embedded) | Alpha Embedded | alpha | yes | embedded | yes |
   | Fichero (Beta Embedded) | Beta Embedded | beta | yes | embedded | yes |
