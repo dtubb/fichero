@@ -52,8 +52,9 @@ def test_a_trained_step_reads_back_one_cycle_in_order_and_the_offer_is_taken(db,
     assert before["facts"]["cost"] is None and before["facts"]["score"] is None  # nothing measured, nothing invented
     assert before["facts"]["switch"] == "not offered" and before["offer"] is None
 
-    offer = cycle.offer_for_step(library, step_id="read", trained={"model": reader, "cer": 0.05},
-                                 current={"model": "kraken-mccatmus", "cer": 0.08}, pages=20, band=0.01)
+    offer = cycle.write_offer(library, step_id="read", trained={"model": reader, "cer": 0.05},
+                              current={"model": "kraken-mccatmus", "cer": 0.08}, pages=20, band=0.01,
+                              policy="diplomatic", words="better by 3.0 points")
     after = client.get("/api/training/cycle", params={"model": reader}).json()
     assert after["facts"]["switch"] == "offered" and after["offer"] == offer
     assert read_project_setup(library)["recipe"]["version"] == 1  # offered is not taken
@@ -73,8 +74,8 @@ def test_a_model_the_project_did_not_train_has_no_cycle(client):
 def test_a_step_gone_from_the_recipe_is_no_offer_not_a_crash(db, notebook, client):
     library = Path(db.path).parent
     write_project_setup(library, {"purposes": ["transcribe"]}, {"version": 1, "steps": [{"id": "read", "job": "read-a-line"}]})
-    cycle.offer_for_step(library, step_id="gone", trained={"model": "m", "cer": 0.05},
-                         current={"model": "b", "cer": 0.08}, pages=20, band=0.01)
+    cycle.write_offer(library, step_id="gone", trained={"model": "m", "cer": 0.05}, current={"model": "b", "cer": 0.08},
+                      pages=20, band=0.01, policy="diplomatic", words="better by 3.0 points")
     r = client.post("/api/training/offers/take", json={"step_id": "gone", "model": "m"})
     assert r.status_code == 404
 

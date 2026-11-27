@@ -3,19 +3,26 @@
 `compute.tune.not-default-until-chosen`, `compute.tune.adopted-by-the-recipe`, `compute.tune.loop-is-one-visible-cycle`).
 
 A score is the error per step (the CER on the project's held-out pages) with its range (the project's noise band either
-side). Landing writes no default. A model that beats the step's current card past the band is written as an offer beside
-the recipe; the recipe's version moves only when `take_offer` is called, which is the person's act.
+side). Landing writes no default. `evaluation.adopt_trained` is the one rule for a trained reader: past the band it sets
+the reader on the step, or, where the person's own choice stands, writes an offer beside the recipe (`write_offer`). Both
+that and `take_offer` (the person's act, which alone moves the recipe's version) save through `set_trained_on_step`.
 """
 from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from datetime import datetime, timezone
+from typing import TYPE_CHECKING, Any
 
 from fichero_server.core.atomic_json import card_lock, write_json_atomic
 
+if TYPE_CHECKING:
+    from fichero_server.actions.registry import ActionContext
+    from fichero_server.db import Database
+
 OFFERS = "offers.yaml"
-FACTS = ("teacher", "set", "place", "cost", "score", "switch")
+#: What the override says made it when the person took an offer: their choice, which no evaluation replaces.
+TAKEN_BY = "person"
 
 
 class NoSuchOffer(LookupError):
@@ -64,55 +71,69 @@ def _offers_path(package: str | Path) -> Path:
 
 
 def pending_offers(package: str | Path) -> list[dict[str, Any]]:
+    """The offers still open: its step is in the recipe and does not read with the offered model. Taking one is the
+    recipe changing, so an undone take is an open offer again, and an offer whose step left the recipe is not listed."""
     import yaml
 
+    from fichero_server.recipes.project import read_project_setup
+
     path = _offers_path(package)
-    return list(yaml.safe_load(path.read_text(encoding="utf-8")) or []) if path.is_file() else []
+    if not path.is_file():
+        return []
+    recipe = read_project_setup(package).get("recipe") or {}
+    reads_with = {s["id"]: s.get("model") for s in recipe.get("steps") or []}
+    return [o for o in yaml.safe_load(path.read_text(encoding="utf-8")) or []
+            if o["step"] in reads_with and reads_with[o["step"]] != {"trained": o["model"]}]
 
 
-def _write_offers(package: str | Path, offers: list[dict[str, Any]]) -> None:
+def write_offer(package: str | Path, *, step_id: str, trained: dict[str, Any], current: dict[str, Any], pages: int,
+                band: float, policy: str, words: str) -> dict[str, Any]:
+    """Write `trained` as an offered card for the step, with the A/B table against `current`; the recipe is not
+    touched. Called once the gate said better (`evaluation.adopt_trained`). Offers no longer open are dropped."""
     from fichero_server.recipes.project import _write_yaml
 
-    _write_yaml(_offers_path(package), offers)
-
-
-def offer_for_step(package: str | Path, *, step_id: str, trained: dict[str, Any], current: dict[str, Any], pages: int,
-                   band: float) -> dict[str, Any] | None:
-    """Offer `trained` as a new card for the step when it beats `current` past the band (`training.gate`); None, and
-    nothing written, when it does not. The recipe itself is not touched."""
-    from fichero_server.training import gate
-
-    verdict = gate.verdict(trained["cer"], current["cer"], band=band, pages=pages)
-    if verdict["verdict"] != gate.BETTER:
-        return None
-    offer = {"step": step_id, "model": trained["model"], "words": verdict["words"], "noise_band": band, "pages": pages,
+    offer = {"step": step_id, "model": trained["model"], "words": words, "noise_band": band, "pages": pages,
+             "policy": policy,
              "table": [{"model": current["model"], "role": "current", "error_per_step": current["cer"]},
                        {"model": trained["model"], "role": "trained", "error_per_step": trained["cer"]}]}
     with card_lock(_offers_path(package)):
         kept = [o for o in pending_offers(package) if (o["step"], o["model"]) != (step_id, trained["model"])]
-        _write_offers(package, [*kept, offer])
+        _write_yaml(_offers_path(package), [*kept, offer])
     return offer
 
 
-def take_offer(db: Any, *, step_id: str, model: str, ctx: Any) -> dict[str, Any]:
-    """The person takes the offer: the step's card becomes the trained model and the recipe's version goes up by one,
-    saved through `project.save_setup` with the caller's `ctx` (authorised, audited, undoable). The offer is spent."""
+def set_trained_on_step(db: Database, recipe: dict[str, Any], step: dict[str, Any], model: str, *, cer: float,
+                        policy: str, because: str, by: str, ctx: ActionContext) -> None:
+    """The one writer of a trained reader on a recipe step: the step's model, and the project override that says who
+    set it (`by`), its error and why, replacing the step's earlier project override; saved through
+    `project.save_setup` (audited, undoable)."""
     from fichero_server.actions.registry import registry
+
+    recipe["overrides"] = [o for o in recipe.get("overrides") or []
+                           if (o.get("step"), o.get("scope"), o.get("folder_id")) != (step["id"], "project", None)]
+    recipe["overrides"].append({"step": step["id"], "scope": "project", "folder_id": None,
+                                "model": {"trained": model}, "card": model, "runs_on": "this-mac", "cer": cer,
+                                "policy": policy, "because": because, "by": by,
+                                "at": datetime.now(timezone.utc).isoformat()})
+    step["model"] = {"trained": model}
+    registry.invoke(db, "project.save_setup", {"recipe": recipe}, ctx)
+
+
+def take_offer(db: Database, *, step_id: str, model: str, ctx: ActionContext) -> dict[str, Any]:
+    """The person takes the offer: the step's card becomes the trained model and the recipe's version goes up by one,
+    saved with the caller's `ctx`. The offer is then no longer open (`pending_offers`)."""
     from fichero_server.recipes.project import read_project_setup
 
     library = Path(db.path).parent
-    with card_lock(_offers_path(library)):
-        offers = pending_offers(library)
-        if not any((o["step"], o["model"]) == (step_id, model) for o in offers):
-            raise NoSuchOffer(f"no offer of {model} is waiting for step {step_id}")
-        recipe = read_project_setup(library)["recipe"]
-        step = next((s for s in recipe["steps"] if s["id"] == step_id), None)
-        if step is None:
-            raise NoSuchOffer(f"step {step_id} is not in the recipe any more")
-        step["model"] = {"trained": model}
-        recipe["version"] = int(recipe.get("version") or 1) + 1
-        registry.invoke(db, "project.save_setup", {"recipe": recipe}, ctx)
-        _write_offers(library, [o for o in offers if (o["step"], o["model"]) != (step_id, model)])
+    offer = next((o for o in pending_offers(library) if (o["step"], o["model"]) == (step_id, model)), None)
+    if offer is None:
+        raise NoSuchOffer(f"no offer of {model} is waiting for step {step_id}")
+    recipe = read_project_setup(library)["recipe"]
+    step = next(s for s in recipe["steps"] if s["id"] == step_id)
+    recipe["version"] = int(recipe.get("version") or 1) + 1
+    set_trained_on_step(db, recipe, step, model, cer=offer["table"][1]["error_per_step"], policy=offer["policy"],
+                        because=f"offered after training on your corrections, taken by you: {offer['words']}",
+                        by=TAKEN_BY, ctx=ctx)
     return {"step": step_id, "model": model, "version": recipe["version"]}
 
 
@@ -124,7 +145,7 @@ def cycle_facts(node: dict[str, Any], *, offer: dict[str, Any] | None) -> dict[s
             "switch": "offered" if offer else "not offered"}
 
 
-def cycle_section(db: Any, model: str) -> dict[str, Any] | None:
+def cycle_section(db: Database, model: str) -> dict[str, Any] | None:
     """The stage page's cycle for one trained model: its six facts and the offer waiting for it, or None when this
     project did not train it."""
     from fichero_server.training import model_nodes

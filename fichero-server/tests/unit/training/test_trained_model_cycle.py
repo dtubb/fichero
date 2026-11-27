@@ -76,29 +76,52 @@ def test_landing_changes_no_default(tmp_path):
     assert (package / "recipe" / "recipe.yaml").read_bytes() == before
 
 
-def _offer(package: Path, trained_cer: float, current_cer: float):
-    return cycle.offer_for_step(package, step_id="read", trained={"model": "kraken-trained-new", "cer": trained_cer},
-                                current={"model": BASE, "cer": current_cer}, pages=20, band=0.01)
+CHOSEN = {"step": "read", "scope": "project", "folder_id": None, "model": {"zenodo": "10.5281/zenodo.13788177"},
+          "card": "kraken:zenodo/10.5281/zenodo.13788177@unpinned", "because": "chosen by you"}
+NEW = "kraken-trained-new000000000"
 
 
-def test_a_model_past_the_band_is_offered_with_the_table_and_the_version_waits(tmp_path):
-    package = tmp_path / "p"
-    write_project_setup(package, {"purposes": ["transcribe"]}, dict(RECIPE))
-    offer = _offer(package, 0.05, 0.08)
-    assert offer["table"] == [{"model": BASE, "role": "current", "error_per_step": 0.08},
-                              {"model": "kraken-trained-new", "role": "trained", "error_per_step": 0.05}]
+def _project(db) -> Path:
+    """A project whose read step reads with the reader the person chose."""
+    library = Path(db.path).parent
+    write_project_setup(library, {"purposes": ["transcribe"]}, {**RECIPE, "overrides": [CHOSEN]})
+    write_noise_band(library, 0.01, pages=20, model=BASE)
+    return library
+
+
+def _evaluated(db, trained_cer: float, current_cer: float) -> dict:
+    """The evaluation's one adoption rule, over a trained reader and the person's reader measured on 20 pages."""
+    from fichero_server.recipes.cards import kraken_reader_for
+    from fichero_server.training.evaluation import adopt_trained
+
+    def row(model: str, role: str, cer: float) -> dict:
+        return {"model": model, "reader": "kraken", "role": role, "measured": True, "pages_read": 20,
+                "pages_total": 20, "scores": {"diplomatic": {"cer": cer}}}
+
+    return adopt_trained(db, {"ranked_by": "diplomatic", "models": [
+        row(NEW, "trained", trained_cer), row(kraken_reader_for(CHOSEN["model"]), "out of the box", current_cer)]})
+
+
+def test_a_model_past_the_band_is_offered_with_the_table_and_the_version_waits(db):
+    from fichero_server.recipes.cards import kraken_reader_for
+
+    library = _project(db)
+    assert _evaluated(db, 0.05, 0.08)["offered"] == NEW
+    [offer] = cycle.pending_offers(library)
+    assert offer["step"] == "read" and offer["model"] == NEW
+    assert offer["table"] == [{"model": kraken_reader_for(CHOSEN["model"]), "role": "current", "error_per_step": 0.08},
+                              {"model": NEW, "role": "trained", "error_per_step": 0.05}]
     assert "better by 3.0 points" in offer["words"]
-    recipe = read_project_setup(package)["recipe"]
+    recipe = read_project_setup(library)["recipe"]
     assert recipe["version"] == 1 and recipe["steps"][0]["model"] == RECIPE["steps"][0]["model"]
-    assert cycle.pending_offers(package) == [offer]
+    assert recipe["overrides"] == [CHOSEN]
 
 
-def test_a_model_inside_the_band_or_worse_is_not_offered(tmp_path):
-    package = tmp_path / "p"
-    write_project_setup(package, {"purposes": ["transcribe"]}, dict(RECIPE))
-    assert _offer(package, 0.075, 0.08) is None
-    assert _offer(package, 0.09, 0.08) is None
-    assert cycle.pending_offers(package) == []
+def test_a_model_inside_the_band_or_worse_is_not_offered(db):
+    library = _project(db)
+    assert "offered" not in _evaluated(db, 0.075, 0.08)
+    assert "offered" not in _evaluated(db, 0.09, 0.08)
+    assert cycle.pending_offers(library) == []
 
 
 def _ctx(library):
@@ -108,18 +131,38 @@ def _ctx(library):
 
 
 def test_taking_the_offer_sets_the_card_and_bumps_the_version_once(db):
-    library = Path(db.path).parent
-    write_project_setup(library, {"purposes": ["transcribe"]}, dict(RECIPE))
-    write_noise_band(library, 0.01, pages=20, model=BASE)
-    _offer(library, 0.05, 0.08)
-    taken = cycle.take_offer(db, step_id="read", model="kraken-trained-new", ctx=_ctx(library))
+    library = _project(db)
+    _evaluated(db, 0.05, 0.08)
+    taken = cycle.take_offer(db, step_id="read", model=NEW, ctx=_ctx(library))
     assert taken["version"] == 2
     recipe = read_project_setup(library)["recipe"]
-    assert recipe["version"] == 2 and recipe["steps"][0]["model"] == {"trained": "kraken-trained-new"}
+    assert recipe["version"] == 2 and recipe["steps"][0]["model"] == {"trained": NEW}
     assert cycle.pending_offers(library) == []
     with pytest.raises(cycle.NoSuchOffer):
-        cycle.take_offer(db, step_id="read", model="kraken-trained-new", ctx=_ctx(library))
+        cycle.take_offer(db, step_id="read", model=NEW, ctx=_ctx(library))
     assert read_project_setup(library)["recipe"]["version"] == 2
+
+
+def test_a_taken_offer_is_the_persons_choice_in_the_recipes_one_override(db):
+    """The override `adopt_trained` reads to tell a person's reader from one the evaluation set: taking the offer
+    replaces the earlier choice with one row, by the person, so a later evaluation offers and never swaps."""
+    library = _project(db)
+    _evaluated(db, 0.05, 0.08)
+    cycle.take_offer(db, step_id="read", model=NEW, ctx=_ctx(library))
+    [override] = read_project_setup(library)["recipe"]["overrides"]
+    assert override["model"] == {"trained": NEW} and override["by"] == "person" and override["cer"] == 0.05
+    assert override["policy"] == "diplomatic" and "better by 3.0 points" in override["because"]
+
+
+def test_an_undone_take_is_an_open_offer_again_and_a_step_gone_closes_it(db):
+    library = _project(db)
+    _evaluated(db, 0.05, 0.08)
+    [offer] = cycle.pending_offers(library)
+    cycle.take_offer(db, step_id="read", model=NEW, ctx=_ctx(library))
+    write_project_setup(library, {"purposes": ["transcribe"]}, {**RECIPE, "overrides": [CHOSEN]})  # what Undo restores
+    assert cycle.pending_offers(library) == [offer]
+    write_project_setup(library, {"purposes": ["transcribe"]}, {"version": 1, "steps": [{"id": "other", "job": "read-a-line"}]})
+    assert cycle.pending_offers(library) == []
 
 
 def test_the_cycle_is_six_facts_from_one_answer():

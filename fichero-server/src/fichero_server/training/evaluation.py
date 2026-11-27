@@ -846,31 +846,30 @@ def adopt_trained(db: Any, result: dict[str, Any]) -> dict[str, Any] | None:
             f"({policy}, {trained['pages_read']} held-out pages)")
     from fichero_server.training import gate
 
-    if gate.verdict(cer, base["scores"][policy]["cer"], band=band, pages=trained["pages_read"])["verdict"] != gate.BETTER:
+    verdict = gate.verdict(cer, base["scores"][policy]["cer"], band=band, pages=trained["pages_read"])
+    if verdict["verdict"] != gate.BETTER:
         return {"adopted": None, "gain": round(gain, 6), "noise_band": band,
                 "why": (f"{said}: not adopted, the gain {gain:+.4f} is within the project's noise band ({band})"
                         if gain > 0 else f"{said}: not adopted, {base['model']} reads these pages as well or better")}
     if step is None:
         return {"adopted": None, "gain": round(gain, 6), "noise_band": band,
                 "why": f"{said}: beyond the noise band, but this project's recipe has no read-a-line step"}
+    from fichero_server.training import cycle
+
     if chosen is not None:
+        cycle.write_offer(library, step_id=step["id"], trained={"model": trained["model"], "cer": cer},
+                          current={"model": base["model"], "cer": base["scores"][policy]["cer"]},
+                          pages=trained["pages_read"], band=band, policy=policy, words=verdict["words"])
         return {"adopted": None, "offered": trained["model"], "step": step["id"], "gain": round(gain, 6),
                 "noise_band": band,
                 "why": (f"{said}: beyond the project's noise band ({band}), offered; the reader you chose stays "
                         "until you choose this one")}
-    from fichero_server.actions.registry import ActionContext, registry
+    from fichero_server.actions.registry import ActionContext
 
     because = f"trained on your corrections: {said}, beyond the project's noise band ({band})"
-    recipe["overrides"] = [o for o in recipe.get("overrides") or []
-                           if (o.get("step"), o.get("scope"), o.get("folder_id")) != (step["id"], "project", None)]
-    recipe["overrides"].append({"step": step["id"], "scope": "project", "folder_id": None,
-                                "model": {"trained": trained["model"]}, "card": trained["model"],
-                                "runs_on": "this-mac", "cer": cer, "policy": policy, "because": because,
-                                "by": ADOPTED_BY,
-                                "at": datetime.now(timezone.utc).isoformat()})
-    step["model"] = {"trained": trained["model"]}
-    ctx = ActionContext(actor="evaluation", library_path=str(library), is_bootstrap=True)
-    registry.invoke(db, "project.save_setup", {"recipe": recipe}, ctx)
+    cycle.set_trained_on_step(db, recipe, step, trained["model"], cer=cer, policy=policy, because=because,
+                              by=ADOPTED_BY,
+                              ctx=ActionContext(actor="evaluation", library_path=str(library), is_bootstrap=True))
     return {"adopted": trained["model"], "step": step["id"], "gain": round(gain, 6), "noise_band": band,
             "why": because}
 
