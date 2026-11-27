@@ -539,7 +539,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
 
 ### J. CLI and MCP (carried from the former failure-alerts spec, 2026-11-18)
 
-- `run.fail.cli-says-the-fix` [PARTIAL] (#6354; built: `fichero workflow run --wait` and `fichero workflow status` print a failed run's words, `Fix:` and each action as its command, the bug report first for a bug in Fichero, no traceback, exit 1 from `run --wait`; the commands are the generated ones, `fichero activity-api retry-job`, `fichero activity-api post-job-bug-report` and `fichero providers set-api-key`; not built: `fichero activity jobs` saying it (the generated `fichero activity-api get-jobs` prints `failure` in its JSON), the `bug-report <id> --out <file>` command as named, and exit 1 from `workflow status`) — `fichero workflow run --wait`, `fichero workflow status` and
+- `run.fail.cli-says-the-fix` [OK] (#6354; `fichero-cli/tests/test_cli_run_failure_words_6354.py`; the retry and key commands are the generated ones, `fichero activity-api retry-job` and `fichero providers set-api-key`) — `fichero workflow run --wait`, `fichero workflow status` and
   `fichero activity jobs` print a failed run's `words`, then `Fix: <fix>`, then each action as the command that does it
   (`fichero workflow retry <id>`, `fichero ai providers set-key <provider>` or the regen's name, `fichero activity
   bug-report <id> --out <file>`); exit 1 for a failure, 3 for a cloud refusal as built; an `unexpected` failure says
