@@ -7,7 +7,7 @@ the training set's counts, the price per hour, the last log lines, and the reade
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
@@ -396,49 +396,141 @@ async def trained_model_inspector(
     return TrainedModelInspector(**node)
 
 
-@router.get("/start-sheet", summary="The start sheet: every place a training run could go, or the run a chosen place gives")
-async def training_start_sheet(recipe: str = Query(...), base_model: str = Query(...), pages: int = Query(0, ge=0),
-                               lines: int = Query(0, ge=0), place: str | None = Query(None)) -> dict[str, Any]:
-    """`compute.tune.start-sheet`: this Mac, Hugging Face and the cluster, each with its cost and time (null where
-    nothing was measured) and whether the app's places allow it. With `place`, the run's three choices (recipe, base
-    model, place), or 409 with the refusal in words. Nothing is started."""
+class StartSheetPlace(BaseModel):
+    """One place a training run could go, with what this project's newest finished training there took."""
+
+    place: Literal["this-mac", "huggingface", "acenet"]
+    label: str = Field(description="The person's word for the place.")
+    cost_usd: float | None = Field(None, description="Measured: the running phase at the hardware's price. Null: never trained there, or no price by the hour.")
+    minutes: float | None = Field(None, description="Measured: from preparing the set to the model landed. Null: never trained there.")
+    allowed: bool = Field(description="Whether the app's places allow pages to go there.")
+    refusal: str | None = Field(None, description="Why not, in words, when not allowed.")
+
+
+class StartSheetSet(BaseModel):
+    pages: int
+    lines: int
+
+
+class StartSheet(BaseModel):
+    """`compute.tune.start-sheet`: the recipe, the base model, the set's size and every place the run could go."""
+
+    recipe: str
+    base_model: str
+    set: StartSheetSet
+    places: list[StartSheetPlace]
+
+
+@router.get("/start-sheet", response_model=StartSheet, summary="The start sheet: every place a training run could go")
+async def training_start_sheet(
+    recipe: str = Query(..., min_length=1, max_length=200),
+    base_model: str = Query(..., min_length=1, max_length=200),
+    pages: int = Query(0, ge=0),
+    lines: int = Query(0, ge=0),
+    db: Database = Depends(get_library_database),
+) -> StartSheet:
+    """This Mac, Hugging Face and the cluster, each with the time and cost of this project's newest finished training
+    there (null where it never trained there) and whether the app's places allow it, with the refusal in words when
+    not. Nothing is started."""
     from fichero_server.training import start_sheet
 
-    sheet = start_sheet.build(recipe=recipe, base_model=base_model, pages=pages, lines=lines, figures={})
-    if place is None:
-        return sheet
-    try:
-        return start_sheet.start(sheet, place=place)
-    except start_sheet.PlaceRefused as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return StartSheet(**start_sheet.build(recipe=recipe, base_model=base_model, pages=pages, lines=lines,
+                                          figures=start_sheet.measured_figures(db)))
 
 
-@router.get("/cycle", summary="A trained model's cycle: teacher, set, place, cost, score and the switch")
-async def trained_model_cycle(model: str = Query(...), db: Database = Depends(get_library_database)) -> dict[str, Any]:
-    """`compute.tune.loop-is-one-visible-cycle`: the six facts from the model's node and the offer waiting for it."""
+class CycleScoreOf(BaseModel):
+    """One model's error per step on the project's held-out pages, with its range (the noise band either side)."""
+
+    model: str
+    error_per_step: float
+    range: list[float] = Field(min_length=2, max_length=2)
+
+
+class CycleScore(BaseModel):
+    """The landed model's score beside its base's (`compute.tune.scored-against-your-own-pages`)."""
+
+    policy: str
+    reader: str
+    error_per_step: float
+    range: list[float] = Field(min_length=2, max_length=2)
+    base: CycleScoreOf
+
+
+class CycleFacts(BaseModel):
+    """The cycle's six facts, in order. Null where the card holds no such fact."""
+
+    teacher: str | None = None
+    set: dict[str, Any] | None = Field(None, description="The training set's counts, as the card wrote them.")
+    place: str | None = None
+    cost: float | None = None
+    score: CycleScore | None = None
+    switch: Literal["offered", "not offered"]
+
+
+class OfferedModelRow(BaseModel):
+    model: str
+    role: Literal["current", "trained"]
+    error_per_step: float
+
+
+class ModelOffer(BaseModel):
+    """A trained model that beat the step's reader past the noise band, offered with the A/B table."""
+
+    step: str
+    model: str
+    words: str
+    noise_band: float
+    pages: int
+    policy: str
+    table: list[OfferedModelRow]
+
+
+class TrainedModelCycle(BaseModel):
+    model: str
+    facts: CycleFacts
+    offer: ModelOffer | None = None
+
+
+@router.get("/cycle", response_model=TrainedModelCycle,
+            summary="A trained model's cycle: teacher, set, place, cost, score and the switch")
+async def trained_model_cycle(
+    model: str = Query(..., min_length=1, max_length=200,
+                       description="The model id: kraken-trained-<job> or fichero-trained/<name>."),
+    db: Database = Depends(get_library_database),
+) -> TrainedModelCycle:
+    """`compute.tune.loop-is-one-visible-cycle`: the six facts from the model's node and the offer waiting for it. 404
+    for a model this project did not train."""
     from fichero_server.training import cycle
 
     section = cycle.cycle_section(db, model)
     if section is None:
         raise HTTPException(status_code=404, detail=f"{model} is not a model trained in this project")
-    return section
+    return TrainedModelCycle(**section)
 
 
 class TakeOfferParams(BaseModel):
-    step_id: str
+    step_id: str = Field(min_length=1, max_length=200, description="The recipe step the model was offered for.")
+    model: str = Field(min_length=1, max_length=200, description="The offered model's id.")
+
+
+class OfferTaken(BaseModel):
+    step: str
     model: str
+    version: int = Field(description="The recipe's version after the take.")
 
 
-@router.post("/offers/take", summary="Take an offered model: the recipe step's card changes and its version goes up by one")
+@router.post("/offers/take", response_model=OfferTaken,
+             summary="Take an offered model: the recipe step's card changes and its version goes up by one")
 async def take_trained_model_offer(
     params: TakeOfferParams,
     db: Database = Depends(get_library_database_for_write),
     ctx: ActionContext = Depends(action_context),
-) -> dict[str, Any]:
+) -> OfferTaken:
+    """404 when no such offer is open (taken already, or its step left the recipe)."""
     from fichero_server.training import cycle
 
     try:
-        return cycle.take_offer(db, step_id=params.step_id, model=params.model, ctx=ctx)
+        return OfferTaken(**cycle.take_offer(db, step_id=params.step_id, model=params.model, ctx=ctx))
     except cycle.NoSuchOffer as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

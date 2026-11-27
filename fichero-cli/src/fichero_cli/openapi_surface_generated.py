@@ -19067,7 +19067,7 @@ def register_generated_openapi_commands(
     @target_app.command("trained-model-cycle")
     def training_trained_model_cycle_get(
         ctx: typer.Context,
-        model: str = typer.Option(..., '--model', help='Model.'),
+        model: str = typer.Option(..., '--model', help='The model id: kraken-trained-<job> or fichero-trained/<name>.'),
     ) -> None:
         """A trained model's cycle: teacher, set, place, cost, score and the switch (GET /api/training/cycle)."""
         def op_call(client: FicheroClient) -> Any:
@@ -19255,8 +19255,8 @@ def register_generated_openapi_commands(
     @target_app.command("take-trained-model-offer")
     def training_take_trained_model_offer_post(
         ctx: typer.Context,
-        model: str = typer.Option(..., '--model', help='Model.'),
-        step_id: str = typer.Option(..., '--step-id', help='Step Id.'),
+        model: str = typer.Option(..., '--model', help="The offered model's id."),
+        step_id: str = typer.Option(..., '--step-id', help='The recipe step the model was offered for.'),
     ) -> None:
         """Take an offered model: the recipe step's card changes and its version goes up by one (POST /api/training/offers/take)."""
         def op_call(client: FicheroClient) -> Any:
@@ -19266,8 +19266,8 @@ def register_generated_openapi_commands(
                 "model": model,
                 "step_id": step_id,
             }, {
-                "model": {'type': 'string', 'title': 'Model', 'x-cli-required': True},
-                "step_id": {'type': 'string', 'title': 'Step Id', 'x-cli-required': True},
+                "model": {'type': 'string', 'maxLength': 200, 'minLength': 1, 'title': 'Model', 'description': "The offered model's id.", 'x-cli-required': True},
+                "step_id": {'type': 'string', 'maxLength': 200, 'minLength': 1, 'title': 'Step Id', 'description': 'The recipe step the model was offered for.', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -19432,24 +19432,22 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
-    @target_app.command("the-start-sheet-every-place-a-run-could-go-or-the-run-a-chosen-place-gives", hidden=True)
+    @target_app.command("the-start-sheet-every-place-a-run-could-go", hidden=True)
     @target_app.command("start-sheet")
     def training_start_sheet_get(
         ctx: typer.Context,
         base_model: str = typer.Option(..., '--base-model', help='Base Model.'),
         lines: Optional[int] = typer.Option(None, '--lines', help='Lines.'),
         pages: Optional[int] = typer.Option(None, '--pages', help='Pages.'),
-        place: Optional[str] = typer.Option(None, '--place', help='Place.'),
         recipe: str = typer.Option(..., '--recipe', help='Recipe.'),
     ) -> None:
-        """The start sheet: every place a training run could go, or the run a chosen place gives (GET /api/training/start-sheet)."""
+        """The start sheet: every place a training run could go (GET /api/training/start-sheet)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = "/api/training/start-sheet"
             params = {
                 "base_model": base_model,
                 "lines": lines,
                 "pages": pages,
-                "place": place,
                 "recipe": recipe,
             }
             return client.request("GET", endpoint_path, params=params)

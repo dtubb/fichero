@@ -68,6 +68,31 @@ def test_a_place_not_on_the_sheet_is_refused():
         start_sheet.start(_sheet(), place="mars")
 
 
+def _finished(place: str, price: float | None, *, minutes: tuple[int, int, int]) -> tuple[str, str]:
+    """A finished training job's row as `execution.jobs.finished_details` returns it: preparing at 10:00, then running,
+    fetching and done so many minutes later."""
+    start, fetch, done = minutes
+    history = [{"phase": "waiting", "at": "2026-11-01T09:00:00+00:00"}, {"phase": "preparing", "at": "2026-11-01T10:00:00+00:00"},
+               {"phase": "running", "at": f"2026-11-01T10:{start:02d}:00+00:00"},
+               {"phase": "fetching", "at": f"2026-11-01T10:{fetch:02d}:00+00:00"},
+               {"phase": "done", "at": f"2026-11-01T10:{done:02d}:00+00:00"}]
+    return f"training:{place}", json.dumps({"yes": {"to": place}, "price_per_hour_usd": price, "history": history})
+
+
+def test_a_places_figures_are_the_projects_newest_finished_training_there(monkeypatch):
+    from fichero_server.execution import jobs
+
+    rows = [_finished("huggingface-jobs", 1.2, minutes=(5, 35, 40)), _finished("huggingface-jobs", 9.0, minutes=(1, 2, 3)),
+            _finished("acenet", None, minutes=(10, 50, 55))]
+    monkeypatch.setattr(jobs, "finished_details", lambda db, kind, limit: rows if kind == "train-a-model" else [])
+    figures = start_sheet.measured_figures(object())
+    assert figures == {"huggingface": {"minutes": 40.0, "cost_usd": 0.6},  # 30 minutes running at $1.20 an hour
+                       "acenet": {"minutes": 55.0, "cost_usd": None}}  # no price by the hour: no cost, not $0
+    sheet = start_sheet.build(recipe="r", base_model="b", pages=1, lines=1, figures=figures)
+    assert [(p["place"], p["minutes"], p["cost_usd"]) for p in sheet["places"]] == [
+        ("this-mac", None, None), ("huggingface", 40.0, 0.6), ("acenet", 55.0, None)]
+
+
 def test_a_staged_line_without_a_check_level_is_refused_not_written_blank(tmp_path):
     lines, pages = _lines_and_pages(tmp_path)
     staged = bl.stage_dataset(bl.winning_lines(lines, winner="mlx:m"), pages, tmp_path / "stage", person_keys=set())

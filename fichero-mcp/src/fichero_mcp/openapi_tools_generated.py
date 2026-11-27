@@ -9054,9 +9054,9 @@ def fichero_topics_get(
 
 def fichero_training_trained_model_cycle(
     *,
-    model: Annotated[str, Field(description='Model')],
+    model: Annotated[str, Field(description='The model id: kraken-trained-<job> or fichero-trained/<name>.')],
 ) -> Any:
-    "A trained model's cycle: teacher, set, place, cost, score and the switch\n\n`compute.tune.loop-is-one-visible-cycle`: the six facts from the model's node and the offer waiting for it.\n\nRoute: GET /api/training/cycle (toolset `training`; reads)."
+    "A trained model's cycle: teacher, set, place, cost, score and the switch\n\n`compute.tune.loop-is-one-visible-cycle`: the six facts from the model's node and the offer waiting for it. 404\nfor a model this project did not train.\n\nRoute: GET /api/training/cycle (toolset `training`; reads)."
     return _rt.call("GET", "/api/training/cycle", params={"model": model})
 
 
@@ -9138,10 +9138,10 @@ def fichero_training_make_trained_model_global(
 
 def fichero_training_take_trained_model_offer(
     *,
-    model: Annotated[str, Field(description='Model.')],
-    step_id: Annotated[str, Field(description='Step Id.')],
+    model: Annotated[str, Field(description="The offered model's id.")],
+    step_id: Annotated[str, Field(description='The recipe step the model was offered for.')],
 ) -> Any:
-    "Take an offered model: the recipe step's card changes and its version goes up by one\n\nRoute: POST /api/training/offers/take (toolset `training`; changes data, as the agent account when one exists)."
+    "Take an offered model: the recipe step's card changes and its version goes up by one\n\n404 when no such offer is open (taken already, or its step left the recipe).\n\nRoute: POST /api/training/offers/take (toolset `training`; changes data, as the agent account when one exists)."
     return _rt.call("POST", "/api/training/offers/take", json=_rt.body({"model": model, "step_id": step_id}))
 
 
@@ -9224,11 +9224,10 @@ def fichero_training_start_sheet(
     base_model: Annotated[str, Field(description='Base Model')],
     lines: Annotated[Optional[int], Field(description='Lines')] = None,
     pages: Annotated[Optional[int], Field(description='Pages')] = None,
-    place: Annotated[Optional[str], Field(description='Place')] = None,
     recipe: Annotated[str, Field(description='Recipe')],
 ) -> Any:
-    "The start sheet: every place a training run could go, or the run a chosen place gives\n\n`compute.tune.start-sheet`: this Mac, Hugging Face and the cluster, each with its cost and time (null where\nnothing was measured) and whether the app's places allow it. With `place`, the run's three choices (recipe, base\nmodel, place), or 409 with the refusal in words. Nothing is started.\n\nRoute: GET /api/training/start-sheet (toolset `training`; reads)."
-    return _rt.call("GET", "/api/training/start-sheet", params={"base_model": base_model, "lines": lines, "pages": pages, "place": place, "recipe": recipe})
+    "The start sheet: every place a training run could go\n\nThis Mac, Hugging Face and the cluster, each with the time and cost of this project's newest finished training\nthere (null where it never trained there) and whether the app's places allow it, with the refusal in words when\nnot. Nothing is started.\n\nRoute: GET /api/training/start-sheet (toolset `training`; reads)."
+    return _rt.call("GET", "/api/training/start-sheet", params={"base_model": base_model, "lines": lines, "pages": pages, "recipe": recipe})
 
 
 def fichero_training_start_vision_lora(

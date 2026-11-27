@@ -13028,7 +13028,7 @@
           }
         ],
         "request_model": null,
-        "response_model": null
+        "response_model": "TrainedModelCycle"
       },
       {
         "method": "GET",
@@ -13118,7 +13118,7 @@
         "path_params": [],
         "query_params": [],
         "request_model": "TakeOfferParams",
-        "response_model": null
+        "response_model": "OfferTaken"
       },
       {
         "method": "POST",
@@ -13216,7 +13216,7 @@
         "method": "GET",
         "path": "/training/start-sheet",
         "operation_id": "training_start_sheet_api_training_start_sheet_get",
-        "summary": "The start sheet: every place a training run could go, or the run a chosen place gives",
+        "summary": "The start sheet: every place a training run could go",
         "path_params": [],
         "query_params": [
           {
@@ -13235,18 +13235,13 @@
             "type": "integer"
           },
           {
-            "name": "place",
-            "required": false,
-            "type": "string"
-          },
-          {
             "name": "recipe",
             "required": true,
             "type": "string"
           }
         ],
         "request_model": null,
-        "response_model": null
+        "response_model": "StartSheet"
       },
       {
         "method": "POST",

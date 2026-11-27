@@ -80,11 +80,34 @@ def test_a_step_gone_from_the_recipe_is_no_offer_not_a_crash(db, notebook, clien
     assert r.status_code == 404
 
 
-def test_the_start_sheet_is_served_and_a_refused_place_is_refused(client, monkeypatch):
-    sheet = client.get("/api/training/start-sheet", params={"recipe": "r", "base_model": "b", "pages": 3, "lines": 40}).json()
-    assert [p["place"] for p in sheet["places"]] == ["this-mac", "huggingface", "acenet"]
-    assert sheet["set"] == {"pages": 3, "lines": 40}
+def test_the_start_sheet_is_served_with_measured_figures_and_says_a_refused_place(client, monkeypatch):
+    import json
+
+    from fichero_server.execution import jobs
+    from fichero_server.recipes import places
+
+    done = json.dumps({"yes": {"to": "huggingface-jobs"}, "price_per_hour_usd": 1.2, "history": [
+        {"phase": "preparing", "at": "2026-11-01T10:00:00+00:00"}, {"phase": "running", "at": "2026-11-01T10:05:00+00:00"},
+        {"phase": "fetching", "at": "2026-11-01T10:35:00+00:00"}, {"phase": "done", "at": "2026-11-01T10:40:00+00:00"}]})
+    monkeypatch.setattr(jobs, "finished_details", lambda db, kind, limit: [("training:x", done)])
+    monkeypatch.setattr(places, "get_places", lambda: ["this-mac", "huggingface"])
     query = {"recipe": "r", "base_model": "b", "pages": 3, "lines": 40}
-    ok = client.get("/api/training/start-sheet", params={**query, "place": "huggingface"})
-    assert ok.status_code == 200 and ok.json() == {"recipe": "r", "base_model": "b", "place": "huggingface"}
-    assert client.get("/api/training/start-sheet", params={**query, "place": "mars"}).status_code == 409
+    sheet = client.get("/api/training/start-sheet", params=query).json()
+    assert [p["place"] for p in sheet["places"]] == ["this-mac", "huggingface", "acenet"]
+    assert sheet["set"] == {"pages": 3, "lines": 40} and sheet["recipe"] == "r" and sheet["base_model"] == "b"
+    mac, hf, cluster = sheet["places"]
+    assert (hf["minutes"], hf["cost_usd"], hf["allowed"], hf["refusal"]) == (40.0, 0.6, True, None)
+    assert mac["minutes"] is None and mac["cost_usd"] is None  # never trained there: no figure, not a guess
+    assert cluster["allowed"] is False and "so no pages are sent there" in cluster["refusal"]
+
+
+def test_the_three_routes_answer_in_named_shapes_and_refuse_input_out_of_bounds(client):
+    """An untyped answer reaches the app's generated client as a blob; an unbounded id is an unbounded request."""
+    from fichero_server.api.main import app
+
+    paths = app.openapi()["paths"]
+    for path, method in (("/api/training/start-sheet", "get"), ("/api/training/cycle", "get"), ("/api/training/offers/take", "post")):
+        schema = paths[path][method]["responses"]["200"]["content"]["application/json"]["schema"]
+        assert "$ref" in schema, f"{path} answers an untyped object: {schema}"
+    assert client.post("/api/training/offers/take", json={"step_id": "", "model": "m"}).status_code == 422
+    assert client.post("/api/training/offers/take", json={"step_id": "read", "model": "m" * 300}).status_code == 422
