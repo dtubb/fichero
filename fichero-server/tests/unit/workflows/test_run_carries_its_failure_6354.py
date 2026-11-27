@@ -211,3 +211,69 @@ async def test_three_failing_calls_leave_one_failure(monkeypatch):
     assert len(with_a_failure) == 1 and with_a_failure[0]["status"] == "failed"
     assert with_a_failure[0]["failure"]["kind"] == "key-refused"
 
+
+def _raises_each_kind() -> list[tuple[str, BaseException]]:
+    from fichero_server.execution.throttle import MemoryShortError
+    from fichero_server.llm import AppleUnavailableError, EgressRefusedError, StructuredCallEmptyError
+    from fichero_server.llm.local_inference import LocalModelNotInstalledError
+    from fichero_server.llm.refusal import CloudRefusal, CloudRefusalFix
+    from fichero_server.llm.spend import CloudSpendRefusedError
+
+    cap = CloudSpendRefusedError("the cap refused the call")
+    cap.refusal = CloudRefusal(kind="cap-run", scope="project", words="This run reached its spend cap.",
+                               fixes=[CloudRefusalFix(kind="over-cap-once")])
+    images = EgressRefusedError("refused")
+    images.refusal = CloudRefusal(kind="images", scope="project", words="This project keeps its pages on this Mac.",
+                                  fixes=[CloudRefusalFix(kind="allow-project")])
+    return [
+        ("no-credit", cb.provider_stopped_error("openrouter", "quota")),
+        ("key-refused", cb.provider_stopped_error("openrouter", "key")),
+        ("rate-limited", cb.provider_stopped_error("openrouter", "rate-limit")),
+        ("cap-refused", cap),
+        ("images-refused", images),
+        ("model-error", StructuredCallEmptyError("the model answered nothing")),
+        ("model-missing", LocalModelNotInstalledError("the model is not here")),
+        ("runtime-unavailable", AppleUnavailableError("not on this Mac")),
+        ("memory", MemoryShortError("not enough memory")),
+        ("network", RuntimeError("connection reset by peer")),
+        ("files-unavailable", RuntimeError("the file is stored in iCloud and not downloaded locally")),
+        ("unexpected", RuntimeError("boom")),
+    ]
+
+
+def test_a_stub_provider_raising_each_kind_leaves_the_row_the_status_route_and_the_jobs_list_agreeing(client, db, tmp_path,
+                                                                                                     monkeypatch):
+    """`run.fail.run-carries-its-failure`, end to end: a run whose provider raises each kind of the table ends failed with that
+    kind on its row, and the status route and the jobs list serve the row's failure, field for field."""
+    import asyncio
+    import os
+
+    # the routes answer only for a project in a folder the engine may open; the test's own folder is named as one
+    monkeypatch.setenv("FICHERO_LIBRARY_ALLOWED_ROOTS", os.pathsep.join(
+        [os.environ.get("FICHERO_LIBRARY_ALLOWED_ROOTS", ""), str(tmp_path)]).strip(os.pathsep))
+    from uuid import uuid4
+
+    from fichero_server.workflows.activity import get_activity_tracker
+    from fichero_server.workflows.checkpointer import AsyncDuckDBCheckpointer
+
+    async def _end_failed(thread_id: str, exc: BaseException) -> dict:
+        await _drive(monkeypatch, db, thread_id, _AppThatFails(exc))
+        # the status route answers for a thread with a checkpoint; the stub app wrote none
+        await AsyncDuckDBCheckpointer.from_db_path(db.path).aput(
+            {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}},
+            {"id": str(uuid4()), "type": "checkpoint", "channel_values": {"workflow_id": "wf-fail"},
+             "channel_versions": {}, "versions_seen": {}}, {"source": "t", "step": 1, "writes": {}}, {})
+        run = await get_activity_tracker(str(db.path)).store.get_workflow_run(thread_id)
+        return {"status": run.status, "failure": run.failure}
+
+    for kind, exc in _raises_each_kind():
+        thread_id = f"run-{kind}"
+        row = asyncio.run(_end_failed(thread_id, exc))
+        assert row["status"] == "failed" and row["failure"]["kind"] == kind, (kind, row)
+        status = client.get(f"/api/workflow-execution/threads/{thread_id}/status")
+        assert status.status_code == 200, status.text
+        assert status.json()["status"] == "failed" and status.json()["failure"] == row["failure"], kind
+        listed = client.get("/api/activity/jobs")
+        assert listed.status_code == 200, listed.text
+        job = next(j for j in listed.json()["jobs"] if j["id"] == thread_id)
+        assert job["state"] == "failed" and job["failure"] == row["failure"], kind
