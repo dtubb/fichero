@@ -4,7 +4,6 @@ Spec: docs/contributor_manual/specs/ui/canvas-organize.md, section A.
 """
 from __future__ import annotations
 
-import asyncio
 
 import pytest
 from fastapi import HTTPException
@@ -61,12 +60,12 @@ def test_a_set_holds_items_from_two_folders_and_moves_none(db):
     other = _run(db, "set.create", {"folder_id": two.id, "label": "Also", "set_kind": "free"})
     _add(db, a, other["set_id"])  # a thing can be in several sets
     assert _filed(db, a.id, b.id) == before
-    members = {l.from_id for l in db.query(TypedLink, to_id=item.id, link_type="member_of")}
+    members = {lk.from_id for lk in db.query(TypedLink, to_id=item.id, link_type="member_of")}
     assert members == {a.id, b.id}
     assert _run(db, "set.rename", {"set_id": item.id, "label": "Renamed"})["label"] == "Renamed"
     assert _run(db, "set.delete", {"set_id": item.id})["deleted"] is True
     assert db.get(CanvasItem, item.id) is None
-    assert all(l.deleted_at for l in db.query(TypedLink, to_id=item.id))
+    assert all(lk.deleted_at for lk in db.query(TypedLink, to_id=item.id))
     assert _filed(db, a.id, b.id) == before
 
 
@@ -180,10 +179,10 @@ def test_segment_links_roll_up_to_their_pages(db):
     _run(db, "item_order.place", {"order_id": order, "item_id": a.id, "at_end": True})
 
     got = relations_in_scope(db, one.id, limit=100, offset=0)
-    glosses = [l for l in got.links if l.link_type == "glosses"]
+    glosses = [lk for lk in got.links if lk.link_type == "glosses"]
     assert len(glosses) == 1
     assert (glosses[0].from_id, glosses[0].to_id, glosses[0].count, glosses[0].rolled_up) == (a.id, inside.id, 2, True)
-    assert any(l.link_type == "answers" and l.to_id == outside.id and l.count == 1 for l in got.links)
+    assert any(lk.link_type == "answers" and lk.to_id == outside.id and lk.count == 1 for lk in got.links)
     assert [(x.id, x.label, x.set_kind, x.member_ids) for x in got.sets] == [(s, "s", "free", [a.id])]
     assert [(o.id, o.entry_count) for o in got.orders] == [(order, 1)]
     page = relations_in_scope(db, one.id, limit=1, offset=0)
