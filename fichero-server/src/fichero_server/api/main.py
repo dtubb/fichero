@@ -199,6 +199,9 @@ class LibraryAccessDeniedError(HTTPException):
 #: another person's library.
 LIBRARY_OUTSIDE_ALLOWED_LOCATIONS = "library_outside_allowed_locations"
 LIBRARY_NOT_A_PACKAGE = "library_not_a_package"
+#: A dev engine refusing a project in the owner's real library folders because its FICHERO_LIBRARY_ALLOWED_ROOTS does
+#: not list them (#6588, #7104): a folder grant cannot lift it, so the app offers to allow the folder instead.
+LIBRARY_OUTSIDE_DEV_ROOTS = "library_outside_dev_roots"
 
 
 def _rejected_library_path_payload(path: str) -> dict[str, str]:
@@ -206,6 +209,11 @@ def _rejected_library_path_payload(path: str) -> dict[str, str]:
     authentication, so it names no library of this host: a caller who sent a path this engine does not serve is told to ask the
     host for its libraries once signed in (`GET /api/authz/libraries`, filtered to what the credential may open;
     `sharing.guest-addresses-the-hosts-library`, #5965)."""
+    from fichero_server.security.real_data_guard import library_refusal
+
+    refused = library_refusal(path)
+    if refused:
+        return {"detail": refused, "code": LIBRARY_OUTSIDE_DEV_ROOTS}
     detail = _rejected_library_path_detail(path)
     if Path(path).expanduser().suffix == ".fichero":
         detail += " If this device is connected to another Mac, ask that Mac for its libraries after signing in."
@@ -1403,7 +1411,7 @@ async def _handle_library_not_found(
 @app.exception_handler(RealLibraryRefused)
 async def _handle_real_library_refused(_request: Request, exc: RealLibraryRefused):
     """A dev engine never opens the owner's real projects (#6588): 403, in words, nothing opened."""
-    return JSONResponse({"detail": str(exc)}, status_code=403)
+    return JSONResponse({"detail": str(exc), "code": LIBRARY_OUTSIDE_DEV_ROOTS}, status_code=403)
 
 
 @app.exception_handler(ConversionRefusal)
@@ -1785,7 +1793,7 @@ def _get_library_database_for_access(
         # #5136: a missing library is refused, never created.
         raise HTTPException(status_code=404, detail=str(e)) from e
     except RealLibraryRefused as e:
-        raise HTTPException(status_code=403, detail=str(e)) from e
+        raise LibraryAccessDeniedError({"detail": str(e), "code": LIBRARY_OUTSIDE_DEV_ROOTS}) from e
     except Exception as e:
         logger.error(f"Failed to get database for {x_fichero_library_path}: {e}")
         raise HTTPException(

@@ -39,6 +39,9 @@ enum AccessError: LocalizedError, Equatable {
     /// The engine's code for a library package outside every location it may open (#5198) -- the one
     /// denial a folder grant fixes. Distinct from `library_access_denied` (another person's library).
     static let outsideAllowedLocations = "library_outside_allowed_locations"
+    /// A dev engine's code for a project in the owner's real library folders its allowed roots do not list (#6588,
+    /// #7104): a folder grant cannot lift it; allowing the folder and restarting the dev engine does.
+    static let outsideDevRoots = "library_outside_dev_roots"
 
     /// The single next-step the UI should offer for this failure.
     enum Recovery: Equatable {
