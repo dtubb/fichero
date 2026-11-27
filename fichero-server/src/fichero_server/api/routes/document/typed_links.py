@@ -21,7 +21,7 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
 from fichero_server.api.auth import action_context
@@ -145,9 +145,9 @@ class TypedLinkCreateParams(BaseModel):
     certainty: Optional[float] = None
     #: Capped: it goes into the audit chain, which nothing can purge. A short
     #: reason for the link, never a quotation from the source.
-    note: Optional[str] = None
+    note: Optional[str] = Field(default=None, max_length=500)
     #: Who or what says so. Left out, the engine writes one row naming whoever made the call.
-    evidence: Optional[list[LinkEvidence]] = None
+    evidence: Optional[list[LinkEvidence]] = Field(default=None, max_length=50)
 
 
 def _invert_link_create(before, after, ctx: ActionContext):
@@ -202,9 +202,12 @@ def _action_link_create(db: Database, params: TypedLinkCreateParams, ctx: Action
     to_class = end_class(db, params.to_kind, params.to_id)
     assert_type_fits_ends(resolved, from_class, to_class)
     provenance = provenance_kind_from_ctx(ctx)
-    evidence = params.evidence or [
-        LinkEvidence(source_kind=_EVIDENCE_SOURCE.get(provenance.value, "unknown"), source=ctx.actor or "")
-    ]
+    # The engine always records the real caller first; a supplied row never names another person.
+    evidence = [LinkEvidence(source_kind=_EVIDENCE_SOURCE.get(provenance.value, "unknown"), source=ctx.actor or "")]
+    for row in params.evidence or []:
+        if row.source_kind == "person":
+            row = row.model_copy(update={"source": ctx.actor or ""})
+        evidence.append(row)
 
     link = TypedLink(
         from_kind=params.from_kind,
@@ -454,8 +457,8 @@ class TypedLinkWrite(BaseModel):
     from_kind: str = LinkEndKind.segment.value
     to_kind: str = LinkEndKind.segment.value
     certainty: Optional[float] = None
-    note: Optional[str] = None
-    evidence: Optional[list[LinkEvidence]] = None
+    note: Optional[str] = Field(default=None, max_length=500)
+    evidence: Optional[list[LinkEvidence]] = Field(default=None, max_length=50)
 
 
 @router.post("", response_model=dict)

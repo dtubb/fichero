@@ -11436,11 +11436,11 @@ def register_generated_openapi_commands(
                 "to_kind": to_kind,
             }, {
                 "certainty": {'type': 'number', 'nullable': True, 'title': 'Certainty', 'x-cli-required': False},
-                "evidence": {'items': {'$ref': '#/components/schemas/LinkEvidence'}, 'type': 'array', 'nullable': True, 'title': 'Evidence', 'x-cli-required': False},
+                "evidence": {'items': {'$ref': '#/components/schemas/LinkEvidence'}, 'type': 'array', 'maxItems': 50, 'nullable': True, 'title': 'Evidence', 'x-cli-required': False},
                 "from_id": {'type': 'string', 'title': 'From Id', 'x-cli-required': True},
                 "from_kind": {'type': 'string', 'title': 'From Kind', 'default': 'segment', 'x-cli-required': False},
                 "link_type": {'type': 'string', 'title': 'Link Type', 'x-cli-required': True},
-                "note": {'type': 'string', 'nullable': True, 'title': 'Note', 'x-cli-required': False},
+                "note": {'type': 'string', 'maxLength': 500, 'nullable': True, 'title': 'Note', 'x-cli-required': False},
                 "to_id": {'type': 'string', 'title': 'To Id', 'x-cli-required': True},
                 "to_kind": {'type': 'string', 'title': 'To Kind', 'default': 'segment', 'x-cli-required': False},
             }, required=True)

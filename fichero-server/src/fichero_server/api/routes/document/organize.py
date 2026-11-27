@@ -429,12 +429,18 @@ def relations_in_scope(db: Database, folder_id: str, *, limit: int, offset: int)
                 seen[link.id] = link
 
     segment_pages: dict[str, str | None] = dict(segment_page)
+    outside = {
+        end_id
+        for link in seen.values()
+        for kind, end_id in ((link.from_kind, link.from_id), (link.to_kind, link.to_id))
+        if kind == "segment" and end_id not in segment_pages
+    }
+    if outside:
+        found = {s.id: s.document_id for s in db.query_in(Segment, "id", outside)}
+        segment_pages.update({end_id: found.get(end_id) for end_id in outside})
 
     def resolve(kind: str, end_id: str) -> tuple[str, str, bool]:
         if kind == "segment":
-            if end_id not in segment_pages:
-                row = db.get(Segment, end_id)
-                segment_pages[end_id] = row.document_id if row else None
             page = segment_pages[end_id]
             return ("document", page, True) if page else (kind, end_id, False)
         return kind, end_id, False
@@ -467,12 +473,18 @@ def relations_in_scope(db: Database, folder_id: str, *, limit: int, offset: int)
             member_ids=sorted(members.get(i, [])))
         for i in sorted(set_ids)
     ]
+    order_rows = [
+        o for o in sorted(db.query_in(ReadingOrder, "document_id", scope), key=lambda o: o.id)
+        if o.owner_kind is not None and o.deleted_at is None
+    ]
+    entry_counts: dict[str, int] = {}
+    for entry in db.query_in(ReadingOrderEntry, "order_id", [o.id for o in order_rows]):
+        entry_counts[entry.order_id] = entry_counts.get(entry.order_id, 0) + 1
     orders = [
         OrderRead(
             id=o.id, name=o.name, kind=o.kind, owner_kind=o.owner_kind, owner_id=o.owner_id,
-            entry_count=len(db.query(ReadingOrderEntry, order_id=o.id)))
-        for o in sorted(db.query_in(ReadingOrder, "document_id", scope), key=lambda o: o.id)
-        if o.owner_kind is not None and o.deleted_at is None
+            entry_count=entry_counts.get(o.id, 0))
+        for o in order_rows
     ]
     return ScopeRelationsResponse(
         folder_id=folder_id, links=ordered[offset: offset + limit], total=len(ordered), sets=sets, orders=orders)

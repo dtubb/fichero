@@ -25,6 +25,25 @@ def test_evidence_is_kept_and_returned_with_the_link(db):
                  "reason": "edges fit", "from_segment_id": None, "to_segment_id": None}]
     made = _link(db, a, b, "joins", evidence=evidence)
     link = db.get(TypedLink, made["link_id"])
-    assert [(e.source_kind, e.source, e.score) for e in link.evidence] == [("recognizer", "torn-edge", 0.8)]
+    assert [(e.source_kind, e.source, e.score) for e in link.evidence] == [
+        ("person", "historian", None), ("recognizer", "torn-edge", 0.8)]
     read = asyncio.run(links_of(a.id, include_deleted=False, db=db))
-    assert read.links[0].evidence[0].reason == "edges fit"
+    assert read.links[0].evidence[-1].reason == "edges fit"
+
+
+def test_a_client_cannot_name_another_person_as_the_source(db):
+    a, b = _doc(db, DocType.page, "a"), _doc(db, DocType.page, "b")
+    made = _link(db, a, b, "joins", evidence=[{"source_kind": "person", "source": "somebody-else"}])
+    link = db.get(TypedLink, made["link_id"])
+    assert {(e.source_kind, e.source) for e in link.evidence} == {("person", "historian")}
+    assert link.evidence[0].source == "historian"
+
+
+def test_evidence_text_and_list_are_capped(db):
+    import pytest
+
+    a, b = _doc(db, DocType.page, "a"), _doc(db, DocType.page, "b")
+    with pytest.raises(Exception):
+        _link(db, a, b, "joins", evidence=[{"source_kind": "model", "source": "m", "reason": "x" * 5000}])
+    with pytest.raises(Exception):
+        _link(db, a, b, "joins", evidence=[{"source_kind": "model", "source": "m"}] * 500)

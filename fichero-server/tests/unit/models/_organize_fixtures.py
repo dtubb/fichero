@@ -30,10 +30,6 @@ def _link(db, one, other, link_type, from_kind="document", to_kind="document", *
     ).result
 
 
-def _person() -> ActionContext:
-    return ActionContext(actor="historian", is_bootstrap=True)
-
-
 def _run(db, action, params):
     return registry.invoke(db, action, params, _person()).result
 
