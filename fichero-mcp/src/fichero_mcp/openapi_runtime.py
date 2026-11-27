@@ -90,7 +90,7 @@ def _with_ways_through(detail: Any) -> Any:
 
 _FAILURE_TOOLS = {
     "retry": "call fichero_activity_retry_job with this run's id",
-    "resume": "call fichero_activity_retry_job with this run's id",
+    "resume": "continue it: call fichero_activity_set_job_paused with this run's id and paused=false",
     "choose-model": "call fichero_workflow_run again with provider_override and model_override naming another model",
     "open-settings": "give the provider a new key with fichero_providers_set_api_key, or change it in the app (Settings > AI)",
     "report-bug": "call fichero_activity_post_job_bug_report with this run's id for a report that leaves out what is private",

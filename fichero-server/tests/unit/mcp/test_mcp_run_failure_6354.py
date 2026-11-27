@@ -49,3 +49,31 @@ def test_a_failed_status_answer_reaches_the_caller_with_its_failure_intact_and_a
         assert said["failure"] == FAILURE and "fichero_activity_retry_job" in said["message"]
     else:
         raise AssertionError("the error did not reach the tool")
+
+
+# `runner.cli-mcp.same-words`: a row paused for a cause and a failed remote job reach an MCP caller as the jobs list serves them.
+PAUSED = {"kind": "no-credit", "pauses": True, "words": "OpenRouter has no credit left, so the run is paused.",
+          "fix": "Add credit at OpenRouter, then Continue.",
+          "actions": [{"kind": "resume"}, {"kind": "open-settings", "control": "settings.ai.providers"}]}
+REMOTE = {"kind": "network", "words": "Fichero could not reach Hugging Face, so the run stopped.",
+          "fix": "Check the connection, then run it again.", "actions": [{"kind": "retry"}]}
+
+
+def test_a_paused_row_and_a_failed_remote_job_reach_the_caller_with_their_failures_intact():
+    import httpx
+    from fichero_cli.client import FicheroClient
+
+    jobs = {"paused": False, "jobs": [{"id": "held-1", "kind": "embed-page", "state": "paused", "failure": PAUSED},
+                                      {"id": "remote-7", "kind": "remote-read", "state": "failed", "failure": REMOTE}]}
+    ok = lambda: FicheroClient(base_url="http://engine.test", token="t",  # noqa: E731
+                               transport=httpx.MockTransport(lambda request: httpx.Response(200, json=jobs)))
+    openapi_runtime.configure(ok, ok)
+    listed = openapi_runtime.call("GET", "/api/activity/jobs")["jobs"]
+    assert [j["failure"] for j in listed] == [PAUSED, REMOTE]
+
+
+def test_a_pause_names_the_tool_that_continues_it_not_the_one_that_runs_it_again():
+    message = _with_ways_through({"message": "The run is paused.", "failure": PAUSED})["message"]
+    assert "fichero_activity_set_job_paused" in message and "paused=false" in message
+    assert "fichero_activity_retry_job" not in message
+    assert "fichero_activity_retry_job" in _with_ways_through({"failure": REMOTE})["message"]

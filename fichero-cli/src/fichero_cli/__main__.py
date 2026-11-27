@@ -2263,7 +2263,8 @@ def activity_jobs(ctx: typer.Context) -> None:
     typer.echo(render(listed, as_json=ctx.obj["json"]))
     for job in listed.get("jobs") or []:
         if job.get("state") in ("failed", "paused") and (failure := run_failure.of(job)):
-            typer.secho(f"{job.get('id')}: {run_failure.words(failure, str(job.get('id')))}", fg=typer.colors.RED, err=True)
+            said = run_failure.words(failure, str(job.get("id")), paused=job.get("state") == "paused")
+            typer.secho(f"{job.get('id')}: {said}", fg=typer.colors.RED, err=True)
 
 
 @activity_app.command("bug-report")

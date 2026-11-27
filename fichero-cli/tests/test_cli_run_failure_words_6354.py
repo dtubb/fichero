@@ -131,3 +131,46 @@ def test_activity_bug_report_writes_the_engines_report_to_the_file_named(monkeyp
     report = json.loads(out.read_text())
     assert report["body"] == "the report of run-bug" and [a["name"] for a in report["attachments"]] == ["run.json", "log.txt"]
     assert str(out) in result.stdout
+
+
+# `runner.cli-mcp.same-words`: a row paused for a cause and a failed remote job, as the jobs list serves them.
+PAUSED_ROW = {"id": "held-1", "kind": "embed-page", "state": "paused", "reason": "Paused: Out of credit at OpenRouter",
+                 "failure": {"kind": "no-credit", "pauses": True, "words": "OpenRouter has no credit left, so the run is paused.",
+                             "fix": "Add credit at OpenRouter, then Continue.",
+                             "actions": [{"kind": "resume"}, {"kind": "open-settings", "control": "settings.ai.providers"}]}}
+REMOTE = {"id": "remote-7", "kind": "remote-read", "state": "failed", "reason": "Could not reach Hugging Face",
+          "failure": {"kind": "network", "words": "Fichero could not reach Hugging Face, so the run stopped.",
+                      "fix": "Check the connection and Hugging Face's status, then run it again.", "actions": [{"kind": "retry"}]}}
+
+
+def test_a_paused_rows_cause_is_said_with_continue_as_its_command(monkeypatch):
+    result = _invoke(monkeypatch, {"jobs": [PAUSED_ROW]}, "activity", "jobs")
+    assert result.exit_code == 0, result.output
+    said = result.stderr
+    assert "held-1: OpenRouter has no credit left, so the run is paused." in said
+    assert "Fix: Add credit at OpenRouter, then Continue." in said
+    assert "continue it: fichero activity-api set-job-paused held-1 --no-paused" in said
+    assert "retry-job held-1" not in said, "a paused run is continued, not run again"
+
+
+def test_a_paused_row_whose_failure_names_retry_is_still_continued(monkeypatch):
+    """A job row paused for a cause is listed with its kind's table actions (`jobs.paused_failure`), which name `retry`."""
+    row = {**PAUSED_ROW, "failure": {**PAUSED_ROW["failure"], "actions": [
+        {"kind": "open-settings", "control": "settings.ai.providers"}, {"kind": "choose-model"}, {"kind": "retry"}]}}
+    said = _invoke(monkeypatch, {"jobs": [row]}, "activity", "jobs").stderr
+    assert "continue it: fichero activity-api set-job-paused held-1 --no-paused" in said and "retry-job" not in said
+
+
+def test_a_failed_remote_jobs_words_fix_and_retry_are_said(monkeypatch):
+    result = _invoke(monkeypatch, {"jobs": [REMOTE]}, "activity", "jobs")
+    said = result.stderr
+    assert "remote-7: Fichero could not reach Hugging Face" in said and "Fix: Check the connection" in said
+    assert "fichero activity-api retry-job remote-7" in said
+
+
+def test_the_jobs_json_keeps_each_failure_intact(monkeypatch):
+    import json
+
+    result = _invoke(monkeypatch, {"jobs": [PAUSED_ROW, REMOTE]}, "--json", "activity", "jobs")
+    listed = json.loads(result.stdout)["jobs"]
+    assert [j["failure"] for j in listed] == [PAUSED_ROW["failure"], REMOTE["failure"]]
