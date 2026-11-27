@@ -313,8 +313,5 @@
   "PUT /api/activity/models/run-settings/{runtime}": "the window's model management (#6588): engine first, reached through the generated CLI and MCP; the Models window that calls it is not built yet",
   "POST /api/segments/document/{doc_id}/text-layer": "a PDF page's segments from its text layer (#6664): engine first, reached through the generated CLI; the app's call is not built (segment-editor.pdf.segments-from-the-text-layer is PARTIAL)",
   "POST /api/recipes/candidates/bookmark": "keeping a found card (#5460, #6588): engine first, reached through the generated CLI and MCP; the Models window's bookmark glyph that calls it is not built yet",
-  "DELETE /api/recipes/candidates/bookmark": "keeping a found card (#5460, #6588): engine first, reached through the generated CLI and MCP; the Models window's bookmark glyph that calls it is not built yet",
-  "GET /api/training/cycle": "engine and CLI first (#5941, #5440): the app's model card's cycle section is not built yet",
-  "GET /api/training/start-sheet": "engine and CLI first (#5941, #5440): the app's start sheet is not built yet",
-  "POST /api/training/offers/take": "engine and CLI first (#5941, #5440): the app's Switch button on the model card's offer is not built yet"
+  "DELETE /api/recipes/candidates/bookmark": "keeping a found card (#5460, #6588): engine first, reached through the generated CLI and MCP; the Models window's bookmark glyph that calls it is not built yet"
 }

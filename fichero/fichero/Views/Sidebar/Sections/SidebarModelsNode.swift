@@ -31,9 +31,11 @@ struct SidebarModelsNode: View {
                 // The model's verbs: the same items Project › Train renders (#5652 slice 1).
                 .contextMenu {
                     TrainModelMenuItem(projectId: libraryId)
-                    if let target = TrainedModelMenuTarget.make(modelId: model.id, store: store),
-                       target.livesOnlyHere {
-                        MakeModelGlobalMenuItem(target: target)
+                    if let target = TrainedModelMenuTarget.make(modelId: model.id, store: store) {
+                        FineTuneModelMenuItem(target: target)
+                        if target.livesOnlyHere {
+                            MakeModelGlobalMenuItem(target: target)
+                        }
                     }
                 }
         }

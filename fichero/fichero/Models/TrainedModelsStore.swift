@@ -28,8 +28,19 @@ final class TrainedModelsStore {
     private(set) var makeGlobalNotes: [String: String] = [:]
     /// The models being made available in every project now.
     private(set) var makingGlobal: Set<String> = []
+    /// One model's cycle, worded (`GET /api/training/cycle`), by model id; a read that fails keeps the last one and
+    /// `cycleNotes` says why. These six are written by `TrainedModelsStore+Cycle`.
+    var cycles: [String: ModelCycleFacts] = [:]
+    var cycleNotes: [String: String] = [:]
+    /// The models whose offer is being taken now.
+    var takingOffer: Set<String> = []
+    /// The model whose start sheet is open in this project's window (Fine-tune…), or nil.
+    var startSheetModelId: String?
+    var startSheets: [String: TrainingStartSheetFacts] = [:]
+    var startSheetNotes: [String: String] = [:]
 
-    private let client: FicheroClient
+    /// Read by `TrainedModelsStore+Cycle` too.
+    let client: FicheroClient
 
     /// `models`/`inspected` seed a preview canvas; the app starts empty and loads.
     init(
