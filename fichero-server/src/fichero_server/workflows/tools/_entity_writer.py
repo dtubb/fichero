@@ -2391,10 +2391,13 @@ def save_claim(
     incoming_svo_subject = svo_subject if svo_subject is not None else sc
     incoming_svo_verb = svo_verb if svo_verb is not None else pred_canonical
     incoming_svo_object = svo_object if svo_object is not None else so
-    if object_entity_id is None and incoming_svo_object:
-        object_entity_id = db.entity_ids_by_lowered_name([incoming_svo_object.strip().lower()]).get(
-            incoming_svo_object.strip().lower()
-        )
+
+    def _resolve_object_id() -> Optional[str]:
+        """The caller's object id, else the id of the entity the object's text names now."""
+        if object_entity_id is not None or not incoming_svo_object:
+            return object_entity_id
+        lowered = incoming_svo_object.strip().lower()
+        return db.entity_ids_by_lowered_name([lowered]).get(lowered)
 
     if source_document_id:
         # Page-scoped when the caller knows the page, document-scoped when it
@@ -2447,6 +2450,8 @@ def save_claim(
                     source_char_end=source_char_end,
                 )
                 prior.mention_count += 1
+                if prior.object_entity_id is None:
+                    prior.object_entity_id = _resolve_object_id()
                 db.save(prior)
                 return prior.id
 
@@ -2490,6 +2495,9 @@ def save_claim(
                     # recorded earlier no longer holds. A rejected reading
                     # turning up again settles nothing and clears nothing.
                     clear_conflict(prior)
+                    # Only here does the incoming object equal the row's own.
+                    if prior.object_entity_id is None:
+                        prior.object_entity_id = _resolve_object_id()
                 prior.mention_count += 1
             db.save(prior)
             return prior.id
@@ -2592,7 +2600,7 @@ def save_claim(
         epistemic_status=epistemic_status,
         subject_canonical=sc,
         subject_entity_id=subject_entity_id,
-        object_entity_id=object_entity_id,
+        object_entity_id=_resolve_object_id(),
         predicate_verb=sv,
         predicate_canonical=pred_canonical,
         object_phrase=so,

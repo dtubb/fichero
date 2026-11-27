@@ -69,3 +69,50 @@ def test_neighbourhood_route_follows_the_stored_object_id(client, db):
     r = client.get("/api/kg/graph/neighborhood/e-a")
     assert r.status_code == 200, r.text
     assert {e["target_id"] for e in r.json()["edges"]} == {"e-b2"}
+
+
+def _wrote_to_carla(db):
+    return save_claim(
+        db, "Ana wrote to Carla.", "d", source_page_label="1r", entity_ids=["e-a"], subject_entity_id="e-a",
+        predicate_verb="wrote to", svo_object="Carla", subject_canonical="Ana",
+    )
+
+
+def test_writing_a_statement_again_fills_the_object_id_it_lacked(db):
+    _people(db)
+    first = _wrote_to_carla(db)
+    assert db.get(KnowledgeClaim, first).object_entity_id is None
+    db.save(KnowledgeEntity(id="e-c", canonical_name="Carla", entity_type=EntityType.person))
+    assert _wrote_to_carla(db) == first
+    assert db.get(KnowledgeClaim, first).object_entity_id == "e-c"
+    rows = set(db.conn.execute("SELECT entity_id, role FROM kg_mentions WHERE claim_id = ?", [first]).fetchall())
+    assert rows == {("e-a", "subject"), ("e-c", "object")}
+
+
+def test_writing_a_statement_again_keeps_the_object_id_it_has(db):
+    _people(db)
+    db.save(KnowledgeEntity(id="e-c", canonical_name="Carla", entity_type=EntityType.person))
+    first = _wrote_to_carla(db)
+    stored = db.get(KnowledgeClaim, first)
+    stored.object_entity_id = "e-b2"
+    db.save(stored)
+    assert _wrote_to_carla(db) == first
+    assert db.get(KnowledgeClaim, first).object_entity_id == "e-b2"
+
+
+def test_a_rerun_that_reproduces_an_edit_fills_the_object_id(db):
+    from fichero_server.api.routes.claim.claims import ClaimPatchRequest, patch_claim_impl
+
+    _people(db)
+    first = save_claim(
+        db, "Ana wrote to Karla.", "d", source_page_label="1r", entity_ids=["e-a"], subject_entity_id="e-a",
+        predicate_verb="wrote to", object_phrase="Karla", subject_canonical="Ana",
+    )
+    patch_claim_impl(db, first, ClaimPatchRequest(text="Ana wrote to Carla.", object_phrase="Carla"), actor="ann")
+    db.save(KnowledgeEntity(id="e-c", canonical_name="Carla", entity_type=EntityType.person))
+    again = save_claim(
+        db, "Ana wrote to Carla.", "d", source_page_label="1r", entity_ids=["e-a"], subject_entity_id="e-a",
+        predicate_verb="wrote to", object_phrase="Carla", subject_canonical="Ana",
+    )
+    assert again == first
+    assert db.get(KnowledgeClaim, first).object_entity_id == "e-c"
