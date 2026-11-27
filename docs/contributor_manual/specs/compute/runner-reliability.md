@@ -546,7 +546,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   bug-report <id> --out <file>`); exit 1 for a failure, 3 for a cloud refusal as built; an `unexpected` failure says
   "a bug in Fichero" and the bug-report command first; never a traceback. Tests:
   `fichero-cli/tests/test_cli_run_failure_words_6354.py`.
-- `run.fail.mcp-says-the-fix` [PARTIAL] (#6354; built: a failed run's `failure` reaches the caller intact in the status and jobs answers, and an error `detail` carrying it names the tool for each action, the bug report first for a bug in Fichero; not built: `fichero_workflow_run` with `wait`, which the tool does not have, so no engine error carries `detail.failure` today) — `fichero_workflow_status` and `fichero_activity_jobs` return `failure`
+- `run.fail.mcp-says-the-fix` [OK] (#6354; `fichero-server/tests/unit/mcp/test_mcp_run_failure_6354.py`; the regen's tools are `fichero_activity_retry_job` and `fichero_activity_post_job_bug_report`) — `fichero_workflow_status` and `fichero_activity_jobs` return `failure`
   intact; `fichero_workflow_run` with `wait` returns it on a failed run as `EngineError` with `detail.failure`, the
   message naming the tool for each action (`fichero_workflow_retry`, `fichero_activity_bug_report` from the regen).
   Tests: `fichero-server/tests/unit/mcp/test_mcp_run_failure_6354.py`.
