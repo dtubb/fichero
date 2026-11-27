@@ -1547,11 +1547,11 @@ def _find_cross_source_canonical_claim(
 #: Every scalar (single) entity-id-carrying field a claim has, besides
 #: `entity_ids` itself -- shared with `entity_curation.py::merge_entities_impl`
 #: (#4859) so the two repointing sites can never drift apart on which fields
-#: exist. There is no `object_entity_id`: the object is free text
-#: (`object_phrase`/`svo_object`), never a resolved entity id (checked
-#: against the model, not assumed).
+#: exist. `object_entity_id` is the object's id set at write (#6756);
+#: `object_phrase`/`svo_object` stay the object's text.
 CLAIM_ENTITY_ID_FIELDS: tuple[str, ...] = (
     "subject_entity_id",
+    "object_entity_id",
     "speaker_entity_id",
     "subject_of_inquiry_entity_id",
     "scribe_entity_id",
@@ -2297,6 +2297,7 @@ def save_claim(
     time_precision: Optional[str] = None,
     subject_canonical: Optional[str] = None,
     subject_entity_id: Optional[str] = None,
+    object_entity_id: Optional[str] = None,
     predicate_verb: Optional[str] = None,
     object_phrase: Optional[str] = None,
     # #730 SVO aliases. Callers (extractors) pass these alongside the legacy
@@ -2390,6 +2391,10 @@ def save_claim(
     incoming_svo_subject = svo_subject if svo_subject is not None else sc
     incoming_svo_verb = svo_verb if svo_verb is not None else pred_canonical
     incoming_svo_object = svo_object if svo_object is not None else so
+    if object_entity_id is None and incoming_svo_object:
+        object_entity_id = db.entity_ids_by_lowered_name([incoming_svo_object.strip().lower()]).get(
+            incoming_svo_object.strip().lower()
+        )
 
     if source_document_id:
         # Page-scoped when the caller knows the page, document-scoped when it
@@ -2587,6 +2592,7 @@ def save_claim(
         epistemic_status=epistemic_status,
         subject_canonical=sc,
         subject_entity_id=subject_entity_id,
+        object_entity_id=object_entity_id,
         predicate_verb=sv,
         predicate_canonical=pred_canonical,
         object_phrase=so,

@@ -79668,6 +79668,12 @@
             "title": "Subject Entity Id",
             "description": "Resolved KnowledgeEntity.id when the subject canonical name matches a known entity. Lets the graph view do an O(1) lookup instead of name matching at render time."
           },
+          "object_entity_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Object Entity Id",
+            "description": "KnowledgeEntity.id of the object, set when the statement is written and the object's text is a known name. Null when the object is a literal or no name matched."
+          },
           "predicate_verb": {
             "type": "string",
             "nullable": true,
@@ -98588,6 +98594,12 @@
             "nullable": true,
             "title": "Subject Entity Id",
             "description": "Resolved KnowledgeEntity.id when the subject canonical name matches a known entity. Lets the graph view do an O(1) lookup instead of name matching at render time."
+          },
+          "object_entity_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Object Entity Id",
+            "description": "KnowledgeEntity.id of the object, set when the statement is written and the object's text is a known name. Null when the object is a literal or no name matched."
           },
           "predicate_verb": {
             "type": "string",

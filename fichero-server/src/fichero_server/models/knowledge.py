@@ -1882,6 +1882,14 @@ class KnowledgeClaim(BaseModel):
             "instead of name matching at render time."
         ),
     )
+    object_entity_id: str | None = Field(
+        default=None,
+        description=(
+            "KnowledgeEntity.id of the object, set when the statement is written "
+            "and the object's text is a known name. Null when the object is a "
+            "literal or no name matched."
+        ),
+    )
     predicate_verb: str | None = Field(
         default=None,
         description=(

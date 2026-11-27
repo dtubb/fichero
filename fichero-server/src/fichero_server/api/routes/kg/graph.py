@@ -481,10 +481,10 @@ def neighborhood_impl(
         hop_claims = visible_claims(db, hop_claims, trashed)
         if may_read is not None:  # a claim on a page the caller may not read draws no edge (#6320)
             hop_claims = [c for c in hop_claims if not c.source_document_id or may_read(c.source_document_id)]
-        texts = {((c.metadata or {}).get("object") or "").strip().lower() for c in hop_claims}
-        texts |= {(c.claim_location or "").strip().lower() for c in hop_claims}
+        texts = {(c.claim_location or "").strip().lower() for c in hop_claims}
         name_to_id.update(db.entity_ids_by_lowered_name(sorted(t for t in texts if t)))
         wanted = {eid for c in hop_claims for eid in (c.entity_ids or [])} | set(name_to_id.values())
+        wanted |= {c.object_entity_id for c in hop_claims if c.object_entity_id}
         for ent in db.query_in(KnowledgeEntity, "id", sorted(wanted - by_id.keys())):
             by_id[ent.id] = ent
         for claim in hop_claims:
@@ -494,7 +494,7 @@ def neighborhood_impl(
             meta = claim.metadata or {}
             verb = (meta.get("verb") or "").strip() or "mentions"
             obj_text = (meta.get("object") or "").strip()
-            object_entity_id = name_to_id.get(obj_text.lower()) if obj_text else None
+            object_entity_id = claim.object_entity_id if claim.object_entity_id in by_id else None
 
             for source_id in cl_entities:
                 if source_id not in frontier:

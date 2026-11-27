@@ -52,18 +52,19 @@ class TestBuildGraph:
         assert data[graph.EDGE_PREDICATE] == "signed"
         assert data[graph.EDGE_CLAIM_ID] == "c-1"
 
-    def test_object_resolves_to_entity_when_canonical_match(self):
+    def test_object_is_the_entity_its_stored_id_names(self):
         subj = _ent("e-1", "Juan")
         target = _ent("e-2", "The Deed", etype=EntityType.other)
         cl = _claim(
             claim_id="c-1", doc="doc-1", subject_id="e-1",
             verb="signed", obj="The Deed",
         )
+        cl.object_entity_id = "e-2"
         g = graph.build_graph([subj, target], [cl])
         # Direct entity-to-entity edge.
         assert g.has_edge("e-1", "e-2")
 
-    def test_object_resolves_via_alias(self):
+    def test_object_spelled_as_an_alias_follows_the_stored_id(self):
         subj = _ent("e-1", "Davidson")
         target = KnowledgeEntity(
             id="e-2", canonical_name="The Letter",
@@ -74,6 +75,7 @@ class TestBuildGraph:
             claim_id="c-1", doc="doc-1", subject_id="e-1",
             verb="signed", obj="the missive",
         )
+        cl.object_entity_id = "e-2"
         g = graph.build_graph([subj, target], [cl])
         assert g.has_edge("e-1", "e-2")
 

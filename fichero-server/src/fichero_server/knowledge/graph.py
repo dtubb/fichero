@@ -74,9 +74,9 @@ def build_graph(
     canonical_name + entity_type + aliases for downstream queries.
 
     Edges: KnowledgeClaim — each claim with an SVO predicate becomes
-    one directed edge per linked entity (subject → object-as-entity
-    when the object resolves to a known canonical_name; otherwise
-    just an outgoing edge with the object as edge text). MultiDiGraph
+    one directed edge from its subject (``subject_entity_id``, else each
+    id in ``entity_ids``) to its ``object_entity_id`` when that id is a
+    node; otherwise an edge to a literal node carrying the object text. MultiDiGraph
     so multiple claims about the same pair don't collide.
 
     Claims without verb/object (legacy ``context``-only shape) still
@@ -85,9 +85,6 @@ def build_graph(
     """
     g = nx.MultiDiGraph()
 
-    # Index entities by canonical name + lowered name + alias for
-    # later object-text → entity resolution.
-    name_to_id: dict[str, str] = {}
     for ent in entities:
         g.add_node(
             ent.id,
@@ -97,21 +94,18 @@ def build_graph(
                 NODE_ALIASES: list(ent.aliases or []),
             },
         )
-        name_to_id[ent.canonical_name.lower()] = ent.id
-        for alias in (ent.aliases or []):
-            name_to_id.setdefault(alias.lower(), ent.id)
 
     for claim in claims:
         verb, obj_text = extract_svo(claim)
         predicate = verb or "mentions"
 
-        for subject_id in (claim.entity_ids or []):
+        for subject_id in ([claim.subject_entity_id] if claim.subject_entity_id else (claim.entity_ids or [])):
             if subject_id not in g:
                 # Skip orphaned entity reference — claim says e-1 but
                 # we don't have e-1 in the entities iterable.
                 continue
-            # Try to resolve object to a known entity.
-            object_id = name_to_id.get(obj_text.lower()) if obj_text else None
+            # The object's id was set when the statement was written; its text is never looked up here.
+            object_id = claim.object_entity_id if claim.object_entity_id in g else None
             target = object_id or f"object:{obj_text}" if obj_text else None
             if target and target not in g:
                 # Object is a literal string, not an entity — add a

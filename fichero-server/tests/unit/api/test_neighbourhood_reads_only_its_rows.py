@@ -23,9 +23,9 @@ def _seed(db):
     db.save(KnowledgeClaim(id="c1", text="Ana knew Berta.", source_document_id="d", entity_ids=["e-a", "e-b"]))
     db.save(KnowledgeClaim(id="c2", text="Ana knew Berta again.", source_document_id="d", entity_ids=["e-a", "e-b"]))
     db.save(KnowledgeClaim(id="c3", text="Ana wrote to Carla.", source_document_id="d", entity_ids=["e-a"],
-                           metadata={"verb": "wrote to", "object": "carla"}))
+                           object_entity_id="e-c", metadata={"verb": "wrote to", "object": "carla"}))
     db.save(KnowledgeClaim(id="c4", text="Ana wrote to Berta the elder.", source_document_id="d", entity_ids=["e-a"],
-                           metadata={"verb": "wrote to", "object": "Berta The Elder"}))
+                           object_entity_id="e-b", metadata={"verb": "wrote to", "object": "Berta The Elder"}))
     db.save(KnowledgeClaim(id="c5", text="Berta knew Far.", source_document_id="d", entity_ids=["e-b", "e-far"]))
     db.save(KnowledgeClaim(id="c6", text="Xavier knew Yola.", source_document_id="d", entity_ids=["e-x", "e-y"]))
 
@@ -61,7 +61,7 @@ def test_two_hops_reach_the_next_name_and_never_an_unconnected_one(client, db, m
     assert {n["id"]: n["hop"] for n in body["neighbors"]} == {"e-b": 1, "e-c": 1, "e-far": 2}
 
 
-def test_a_name_resolves_by_canonical_name_or_alias_case_insensitively(client, db, monkeypatch):
+def test_an_edge_ends_at_the_stored_object_id_whatever_the_spelling(client, db, monkeypatch):
     _seed(db)
     _forbid_whole_table_reads(db, monkeypatch)
     by_claim = {e["claim_id"]: e for e in _get(client, "e-a")["edges"]}
