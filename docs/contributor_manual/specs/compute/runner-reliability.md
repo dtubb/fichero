@@ -446,7 +446,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `fichero-server/tests/unit/llm/test_run_failure_kinds_6354.py` (each row of the table from its exception; a 401
   under `httpx` words is `key-refused`; a bare `RuntimeError("boom")` is `unexpected` with `exception_type` `RuntimeError`;
   no answer is ever `unknown`; the words name the provider's display name, never the breaker's internals).
-- `run.fail.run-carries-its-failure` [PARTIAL] (#6354; built: the row, the status route, the jobs list, the stream and a recipe run's failed stage, a retry clearing it; not built: a stub provider raising each kind with the row, the status route and the jobs list compared end to end) — when a run ends `failed` the runner stores `failure` (the
+- `run.fail.run-carries-its-failure` [OK] (#6354; `fichero-server/tests/unit/workflows/test_run_carries_its_failure_6354.py::test_a_stub_provider_raising_each_kind_leaves_the_row_the_status_route_and_the_jobs_list_agreeing`, `::test_a_run_that_was_paused_by_a_person_has_no_failure`, `fichero-server/tests/unit/recipes/test_recipe_run_carries_step_failure_6354.py`) — when a run ends `failed` the runner stores `failure` (the
   `RunFailure`, JSON) on the run row beside `error` (the words stay `error`, so nothing that reads `reason` changes);
   `GET /api/workflow-execution/threads/{id}/status` serves `failure`; `GET /api/activity/jobs` serves it on the failed
   `BackgroundJob` (`failure: RunFailure | None`); a recipe run whose step's run failed carries that run's `failure`
@@ -456,7 +456,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `fichero-server/tests/unit/workflows/test_run_carries_its_failure_6354.py` (a stub provider that raises each kind;
   the row, the status route and the jobs list agree; a paused-by-person run has `failure: null`),
   `fichero-server/tests/unit/recipes/test_recipe_run_carries_step_failure_6354.py`.
-- `run.fail.one-failure-per-attempt` [PARTIAL] (#6354; built: only the run's end writes a failure, a retried run gets a new one with its own `failed_at`; not built: a test that three failing calls leave one failure) — the retry layer's own retries (`llm/retry.py`, `page_retry`) and a
+- `run.fail.one-failure-per-attempt` [OK] (#6354; `fichero-server/tests/unit/workflows/test_run_carries_its_failure_6354.py::test_three_failing_calls_leave_one_failure`, `::test_a_retried_run_is_not_failed_and_a_second_failure_is_a_new_one`) — the retry layer's own retries (`llm/retry.py`, `page_retry`) and a
   page's failure write no `failure`; only the run's end does, once; a run retried through Retry / Read them again that
   fails again gets a new `failure` and a new `failed_at`, so the attempt is told apart by `id@failed_at`
   (`activity.jobs.failed-at`). Tests: `fichero-server/tests/unit/workflows/test_run_carries_its_failure_6354.py`
