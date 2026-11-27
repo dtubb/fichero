@@ -36,9 +36,6 @@ from fichero_server.models.typed_links import TypedLink
 
 router = APIRouter(prefix="/organize")
 
-#: The set kinds that ship; a project may use its own term, so the field is open.
-BUILTIN_SET_KINDS: tuple[str, ...] = ("series", "correspondence", "case", "file", "bundle", "free")
-
 #: What an item order may belong to, and what an item in it may be.
 OrderOwnerKind = Literal["set", "group", "folder"]
 ORDERED_ITEM_TYPES: tuple[str, ...] = ("page", "file", "group")
