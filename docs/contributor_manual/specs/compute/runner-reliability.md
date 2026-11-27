@@ -605,11 +605,11 @@ open question 3). No test cited any of the twelve ids.
   and Resume after the stub recovers reads pages 4 to 10 only and ends `done`);
   `test_recipe_parks_on_a_paused_step_6354.py` (the recipe row
   reads paused with the step's words and takes the step up again on Resume).
-  *Built since:* a 402 or a 401 settles the run `paused` with its `failure`, the done pages kept, and Continue reads the rest
+  *Built:* a 402 or a 401 settles the run `paused` with its `failure`, the done pages kept, and Continue reads the rest
   (`fichero-server/tests/unit/llm/test_pause_or_fail_is_the_tables_6675.py`,
   `fichero-server/tests/unit/llm/test_out_of_credit_pauses_the_run_6354.py`); the recipe run parked on that step says the
   cause and carries the failure (`fichero-server/tests/unit/recipes/test_recipe_parks_on_a_paused_step_6354.py`), and its
-  Continue forgets the pause (`fichero-server/tests/unit/recipes/test_recipe_pause_5933.py`). *Still not built:* the pause
+  Continue forgets the pause (`fichero-server/tests/unit/recipes/test_recipe_pause_5933.py`). *Not built:* the pause
   for `network` (a provider that is down) and `disk-full`, which is not a kind of the table (open question 3).
 - `activity.failure.partial-results-kept` — **[OK]** (#6354; #5937, #5758, #4315) whatever a
   run finished before it failed or paused is kept and shown: the pages read stay read, their
