@@ -420,46 +420,12 @@ def relations_in_scope(db: Database, folder_id: str, *, limit: int, offset: int)
     paged. A link whose end is a segment is reported against that segment's page."""
     scope = _scope_document_ids(db, folder_id)
     scope_items = {i.id: i for i in db.query_in(CanvasItem, "folder_id", scope)}
-    segment_page = db.segment_pages("document_id", scope)
-    ends = scope | set(scope_items) | set(segment_page)
-    seen: dict[str, TypedLink] = {}
-    for column in ("from_id", "to_id"):
-        for link in db.query_in(TypedLink, column, ends):
-            if link.deleted_at is None:
-                seen[link.id] = link
-
-    segment_pages: dict[str, str | None] = dict(segment_page)
-    outside = {
-        end_id
-        for link in seen.values()
-        for kind, end_id in ((link.from_kind, link.from_id), (link.to_kind, link.to_id))
-        if kind == "segment" and end_id not in segment_pages
-    }
-    if outside:
-        found = db.segment_pages("id", outside, live_only=False)
-        segment_pages.update({end_id: found.get(end_id) for end_id in outside})
-
-    def resolve(kind: str, end_id: str) -> tuple[str, str, bool]:
-        if kind == "segment":
-            page = segment_pages[end_id]
-            return ("document", page, True) if page else (kind, end_id, False)
-        return kind, end_id, False
-
-    rolled: dict[tuple, RelationRead] = {}
-    for link in sorted(seen.values(), key=lambda row: row.id):
-        from_kind, from_id, from_rolled = resolve(link.from_kind, link.from_id)
-        to_kind, to_id, to_rolled = resolve(link.to_kind, link.to_id)
-        key = (from_kind, from_id, to_kind, to_id, link.link_type)
-        row = rolled.get(key)
-        if row is None:
-            row = rolled[key] = RelationRead(
-                from_kind=from_kind, from_id=from_id, to_kind=to_kind, to_id=to_id, link_type=link.link_type,
-                count=0, rolled_up=False, link_ids=[])
-        row.count += 1
-        row.rolled_up = row.rolled_up or from_rolled or to_rolled
-        if len(row.link_ids) < _ROLLED_IDS_CAP:
-            row.link_ids.append(link.id)
-    ordered = sorted(rolled.values(), key=lambda r: (r.link_type, r.from_id, r.to_id))
+    rows, total = db.scope_link_rows(folder_id, limit=limit, offset=offset, ids_cap=_ROLLED_IDS_CAP)
+    ordered = [
+        RelationRead(from_kind=fk, from_id=fid, to_kind=tk, to_id=tid, link_type=link_type,
+                     count=n, rolled_up=bool(rolled), link_ids=ids)
+        for fk, fid, tk, tid, link_type, n, rolled, ids in rows
+    ]
 
     members: dict[str, list[str]] = {}
     set_ids = [i for i, item in scope_items.items() if item.kind == CanvasItemKind.set]
@@ -487,7 +453,7 @@ def relations_in_scope(db: Database, folder_id: str, *, limit: int, offset: int)
         for o in order_rows
     ]
     return ScopeRelationsResponse(
-        folder_id=folder_id, links=ordered[offset: offset + limit], total=len(ordered), sets=sets, orders=orders)
+        folder_id=folder_id, links=ordered, total=total, sets=sets, orders=orders)
 
 
 # ---------------------------------------------------------------------------

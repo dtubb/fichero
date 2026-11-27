@@ -4042,29 +4042,67 @@ class Database(DatabaseEmbeddingMixin):
             if (hydrated := self._hydrate_row(model, columns, row)) is not None
         ]
 
-    def segment_pages(self, column: str, values, *, live_only: bool = True) -> dict[str, str]:
-        """Segment id -> page id for the segments whose `column` (``id`` or ``document_id``) is in `values`.
+    def scope_link_rows(self, folder_id: str, *, limit: int, offset: int, ids_cap: int = 20) -> tuple[list[tuple], int]:
+        """A folder scope's links rolled up and paged in ONE statement: ``(rows, total)``.
 
-        Two columns, not whole rows: a scope listing needs only which page a line is on.
+        The scope is the folder and everything filed under it; a link counts when either end is a scope
+        document, a canvas item filed in the scope, or a live segment of a scope page. A segment end is
+        reported against its page. A row is ``(from_kind, from_id, to_kind, to_id, link_type, count,
+        rolled_up, link_ids)``, ``link_ids`` the first ``ids_cap`` by id. Only the page of rows is read.
         """
-        if column not in ("id", "document_id"):
-            raise ValueError(f"not a segment lookup column: {column}")
-        from fichero_server.models import Segment
+        from fichero_server.models import Document, Segment
+        from fichero_server.models.canvas import CanvasItem
+        from fichero_server.models.typed_links import TypedLink
 
-        table = self._sql_table_name(Segment)
-        self._ensure_table(Segment)
-        ids = sorted(set(values))
-        out: dict[str, str] = {}
-        live = " AND deleted_at IS NULL" if live_only else ""
-        for start in range(0, len(ids), 500):
-            chunk = ids[start : start + 500]
-            marks = ",".join(f"$v{i}" for i in range(len(chunk)))
-            rows = self.execute_fetchall(
-                f"SELECT id, document_id FROM {table} WHERE {column} IN ({marks}){live}",
-                {f"v{i}": v for i, v in enumerate(chunk)},
+        docs, segs, items, links = (
+            self._sql_table_name(m) for m in (Document, Segment, CanvasItem, TypedLink))
+        for model in (Document, Segment, CanvasItem, TypedLink):
+            self._ensure_table(model)
+
+        def end(side: str) -> str:
+            return (
+                f"CASE WHEN l.{side}_kind = 'segment' AND {side[0]}s.document_id IS NOT NULL THEN 'document' "
+                f"ELSE l.{side}_kind END AS {side[0]}k, "
+                f"CASE WHEN l.{side}_kind = 'segment' AND {side[0]}s.document_id IS NOT NULL "
+                f"THEN {side[0]}s.document_id ELSE l.{side}_id END AS {side[0]}id, "
+                f"(l.{side}_kind = 'segment' AND {side[0]}s.document_id IS NOT NULL) AS {side[0]}r"
             )
-            out.update((seg_id, page) for seg_id, page in rows)
-        return out
+
+        sql = f"""
+        WITH RECURSIVE scope(id) AS (
+            SELECT id FROM {docs} WHERE id = $folder
+            UNION
+            SELECT d.id FROM {docs} d JOIN scope s ON d.parent_id = s.id
+        ),
+        ends(id) AS (
+            SELECT id FROM scope
+            UNION SELECT id FROM {items} WHERE folder_id IN (SELECT id FROM scope)
+            UNION SELECT id FROM {segs} WHERE document_id IN (SELECT id FROM scope) AND deleted_at IS NULL
+        ),
+        rl AS (
+            SELECT l.id, l.link_type, {end("from")}, {end("to")}
+            FROM {links} l
+            LEFT JOIN {segs} fs ON l.from_kind = 'segment' AND fs.id = l.from_id
+            LEFT JOIN {segs} ts ON l.to_kind = 'segment' AND ts.id = l.to_id
+            WHERE l.deleted_at IS NULL
+              AND (l.from_id IN (SELECT id FROM ends) OR l.to_id IN (SELECT id FROM ends))
+        ),
+        g AS (
+            SELECT fk, fid, tk, tid, link_type, count(*) AS n, bool_or(fr OR tr) AS rolled,
+                   list(id ORDER BY id)[1:$cap] AS ids
+            FROM rl GROUP BY fk, fid, tk, tid, link_type
+        )
+        SELECT t.total, p.* FROM (SELECT count(*) AS total FROM g) t
+        LEFT JOIN (SELECT * FROM g ORDER BY link_type, fid, tid, fk, tk LIMIT $limit OFFSET $offset) p ON TRUE
+        ORDER BY p.link_type, p.fid, p.tid, p.fk, p.tk
+        """
+        got = self.execute_fetchall(
+            sql, {"folder": folder_id, "cap": ids_cap, "limit": limit, "offset": offset})
+        total = got[0][0]
+        return [
+            (fk, fid, tk, tid, link_type, n, rolled, list(ids))
+            for _, fk, fid, tk, tid, link_type, n, rolled, ids in got if fk is not None
+        ], total
 
     def query_in(self, model: Type[T], column: str, values) -> list[T]:
         """Query rows where `column` matches any of `values` (SQL ``IN``).

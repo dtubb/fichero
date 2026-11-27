@@ -52,3 +52,29 @@ def test_scope_listing_does_not_build_a_segment_model_per_line(db, monkeypatch):
     monkeypatch.setattr(db, "query_in", guarded)
     got = relations_in_scope(db, one.id, limit=100, offset=0)
     assert [(lk.from_id, lk.to_id, lk.count) for lk in got.links if lk.link_type == "glosses"] == [(a.id, b.id, 1)]
+
+
+def test_a_folder_of_two_thousand_segments_costs_a_bounded_number_of_queries(db):
+    from fichero_server.api.routes.document.organize import relations_in_scope
+
+    one, two, a, b = _two_folders(db)
+    inside = [_segment(db, a, i / 4000) for i in range(2000)]
+    far = _segment(db, b, 0.5)
+    for seg in inside[:50]:
+        _run(db, "typed_link.create", {"from_id": seg.id, "to_id": far.id, "link_type": "glosses"})
+    counted = []
+    real = db._execute
+
+    def counting(sql, *args, **kwargs):
+        counted.append(sql)
+        return real(sql, *args, **kwargs)
+
+    db._execute = counting
+    try:
+        got = relations_in_scope(db, one.id, limit=10, offset=0)
+    finally:
+        del db._execute
+    assert [(lk.from_id, lk.to_id, lk.count) for lk in got.links] == [(a.id, b.id, 50)]
+    assert got.total == 1
+    assert len(counted) <= 8, f"{len(counted)} queries for a 2,000 segment folder"
+    assert relations_in_scope(db, one.id, limit=10, offset=5).total == 1
