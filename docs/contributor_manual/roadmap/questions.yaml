@@ -230,3 +230,13 @@ spec_questions:
   - spec: docs/contributor_manual/specs/ui/research-agent.md
     open: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     topics: "the Plan pane in the main window too; where the chat sits; general web search off by default; browser sign-ins; sandbox levels; caps; keyed sources; the person's own adds; unstated licences; one milestone or three"
+  - spec: docs/contributor_manual/specs/ui/affordances-and-commands.md
+    open: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    topics: "where the Reader's density icons go; outline row density; keys to move a row; a Segment menu or Edit > Segments; greyed or absent; a command palette (recommended not now); late run failures as alerts; 3+ states as a pop-up; the canvas density group; Previous/Next in Order; an unpinned pane's path; drops on a path component; one name for deleting an order"
+    issues: "#7121-#7161 (A1-A41), milestone affordances-and-commands"
+  - spec: docs/contributor_manual/reviews/2026-11-28-view-choosers.md
+    open: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    topics: "one page view per window, linked across panes; a chip never changes what counts; translation and flow chips; the input reading of a step run on segments (#7112); what a fresh page shows; iPhone's one summary chip"
+  - spec: docs/contributor_manual/specs/source/segment-metadata.md
+    open: "see its Questions section"
+    topics: "one Metadata list for rows and shapes; what is on by default; where a segment's name lives; tags and notes; does a region's type decide part-of-the-text"
