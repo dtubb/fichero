@@ -959,19 +959,24 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   on the screen.
 - `source.textedit.no-second-path` — **[GAP]** (#5001) every change made from the text is one of the existing
   segment, reading and reading-order actions; the text surface defines none of its own.
-- `source.segments-pane.exists` — **[GAP]** (#4942; approved 2026-09-27) a Segments pane kind lists the segments
+- `source.segments-pane.exists` — **[PARTIAL]** (#4942; approved 2026-09-27) a Segments pane kind lists the segments
   of the page (or source) in scope beside the Preview, never inside it, as rows of kind, reading and
   place in the order; a row opens to its children, with a path back up.
-- `source.segments-pane.selection-shared` — **[GAP]** (#4942) picking rows in the Segments pane makes them the
+  *Correction* (read on disk 2026-11-28; the tag said not built): the pane exists, `fichero/fichero/Views/Segments/SegmentsPaneView.swift`, with rows that open to their children and a path back up. *Tests:* `fichero/Tests/Unit/general/Models/SegmentsPaneTests.swift`, `fichero/Tests/Unit/general/Views/SegmentsPaneHostingTests.swift`. Not checked on screen in this review.
+- `source.segments-pane.selection-shared` — **[PARTIAL]** (#4942) picking rows in the Segments pane makes them the
   focused Source view's selection on that page, the same selection the Order list and the Reader
   write, so the boxes light up and the Inspector follows.
-- `source.segments-pane.reorders` — **[GAP]** (#4942; Q5) the Segments pane reorders by drag-and-drop and by
+  *Correction* (read on disk 2026-11-28): a row picked in the pane goes into the window's shared selection (`InspectorPath.select` into `sharedRegionSelection`, `fichero/fichero/Views/Segments/SegmentsPaneView.swift`). No test of this line by name was found; tagged in part for that reason.
+- `source.segments-pane.reorders` — **[PARTIAL]** (#4942; Q5) the Segments pane reorders by drag-and-drop and by
   ⌥⌘↑ / ⌥⌘↓ / ⌥⌘⇞ / ⌥⌘⇟ through the same reading-order store and verbs as the Inspector's Order list,
   each change undoable with ⌘Z.
-- `source.segments-pane.views` — **[GAP]** (#4942) the Segments pane shows its segments as a list, a strip or a
+  *Correction* (read on disk 2026-11-28): the pane's list is `ReadingOrderList`, which reorders by drag and by the keys. *Tests:* `fichero/Tests/Unit/general/Views/ReadingOrderListKeysTests.swift`. The drag is not tested against a real drop.
+- `source.segments-pane.views` — **[PARTIAL]** (#4942) the Segments pane shows its segments as a list, a strip or a
   grid of their pictures with their readings.
-- `source.segments-pane.gathers` — **[GAP]** (#4942) the Segments pane shows a gathered set that is not one
+  *Correction* (read on disk 2026-11-28): List, Strip and Grid exist (`SegmentsPane.Lens`, `fichero/fichero/Views/Segments/SegmentsPictureGrid.swift`). *Tests:* `fichero/Tests/Unit/general/Models/SegmentsPaneTests.swift`. The lens is not saved; what each row shows is `segment-metadata.md`.
+- `source.segments-pane.gathers` — **[PARTIAL]** (#4942) the Segments pane shows a gathered set that is not one
   page's: every segment in one hand, every instance of a sign, marks of one character.
+  *Correction* (read on disk 2026-11-28): a gathered set is drawn by `fichero/fichero/Views/Segments/SegmentsGatheredList.swift`. *Tests:* `fichero/Tests/Unit/general/Models/SegmentsGatherTests.swift`. Which gathers exist beyond the proposed matches was not traced.
 - `source.segments-pane.same-actions` — **[GAP]** (#4942) every change the Segments pane makes is an existing
   audited action (the same the Source view's editor and the Order list make); it defines none of its own.
 - `source.segments-pane.follows-the-working-pass` — **[PARTIAL]** (#5465, #5467) the Segments pane lists the
@@ -983,7 +988,7 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   (`testPreviewTheSegmentsListAndTheReaderNameTheSamePassOnAPageWithTwoPasses`,
   `testAPassChangeEventMovesThatPagesSegmentsListToTheNewWorkingPassInPlace`). PARTIAL until seen on
   screen: a Detect Segments run finishing on an open page.
-- `source.editor.library-lists-segments` — **[GAP]** (#4941) the Library can list segments as rows, so
+- `source.editor.library-lists-segments` — **[PARTIAL]** (#4941) the Library can list segments as rows, so
   project-wide questions about segments are ordinary Library searches.
   **Genuinely absent on BOTH sides, and the engine side blocks the app side** (read on disk
   2026-09-27).
@@ -1023,6 +1028,7 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
     the cost this endpoint exists to avoid. The route's docstring says so rather than appearing to
     list everything.
   Still `[GAP]`: the search leg and the Library's own `.segments` case are owed.
+  *Correction* (read on disk 2026-11-28): this line's own note says the engine step is built and pinned (`fichero-server/tests/unit/api/test_scoped_segment_listing.py`); the Library's rows are not. Built in part, so the tag is in part.
 - `source.editor.one-overlay` — **[PARTIAL]** (#4941) one component draws and edits segments in the Source view; no
   second overlay renderer exists in the app.
   **One SOURCE of geometry as of 2026-09-27, and two RENDERERS — which the behaviour as written
@@ -1505,6 +1511,7 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   `TestAllOrNothing.test_one_stale_line_refuses_the_whole_edit`). Redo goes through the inverse
   row's OWN invert, because the generic replay freshens only a top-level `expected_version` and a
   bulk edit's versions live inside `updates[]` — the redo test failed until that was set.
+  *Correction* for `source.editor.set-kind` (read on disk 2026-11-28; the note above says no menu item calls the verb): `SegmentEdit.set` sends one `segment.update_many` (`fichero/fichero/Models/SegmentEdit.swift`) and is called from the segment attribute menu (`fichero/fichero/Views/Components/SegmentAttributeMenu.swift`) in the menu bar, the row menu and the canvas menu: Kind ▸, Mark as Text and Not Part of the Text. *Tests:* `fichero/Tests/Unit/general/Models/SegmentEditTests.swift`.
 - `source.editor.set-direction` — **[PARTIAL]** (#4941) the selection's direction can be set, and a line reversed.
   **The plan is built (2026-09-27), the verb is not.** `SegmentEditCommand.plan` turns an
   attribute and a `SegmentSelection` into the `segment.update` requests to send, and refuses
@@ -1524,6 +1531,7 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   `TestAllOrNothing.test_one_stale_line_refuses_the_whole_edit`). Redo goes through the inverse
   row's OWN invert, because the generic replay freshens only a top-level `expected_version` and a
   bulk edit's versions live inside `updates[]` — the redo test failed until that was set.
+  *Correction* for `source.editor.set-direction` (read on disk 2026-11-28; the note above says no menu item calls the verb): `SegmentEdit.set` sends one `segment.update_many` (`fichero/fichero/Models/SegmentEdit.swift`) and is called from the segment attribute menu (`fichero/fichero/Views/Components/SegmentAttributeMenu.swift`) in the menu bar, the row menu and the canvas menu: Direction ▸; no verb that reverses a line was found. *Tests:* `fichero/Tests/Unit/general/Models/SegmentEditTests.swift`.
 - `source.editor.set-language-script` — **[PARTIAL]** (#4941) the selection's language and script can be set.
   **The plan is built (2026-09-27), the verb is not.** `SegmentEditCommand.plan` turns an
   attribute and a `SegmentSelection` into the `segment.update` requests to send, and refuses
@@ -1543,7 +1551,9 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   `TestAllOrNothing.test_one_stale_line_refuses_the_whole_edit`). Redo goes through the inverse
   row's OWN invert, because the generic replay freshens only a top-level `expected_version` and a
   bulk edit's versions live inside `updates[]` — the redo test failed until that was set.
-- `source.editor.set-hand-campaign` — **[GAP]** (#4941) the selection's hand and campaign can be set.
+  *Correction* for `source.editor.set-language-script` (read on disk 2026-11-28; the note above says no menu item calls the verb): `SegmentEdit.set` sends one `segment.update_many` (`fichero/fichero/Models/SegmentEdit.swift`) and is called from the segment attribute menu (`fichero/fichero/Views/Components/SegmentAttributeMenu.swift`) in the menu bar, the row menu and the canvas menu: the Inspector's form; the menu's Language… and Script… items are never offered, as no caller passes the code prompt. *Tests:* `fichero/Tests/Unit/general/Models/SegmentEditTests.swift`.
+- `source.editor.set-hand-campaign` — **[PARTIAL]** (#4941) the selection's hand and campaign can be set.
+  *Correction* (read on disk 2026-11-28): the hand half is built: Hand ▸ in the segment menus (`fichero/fichero/Views/Components/Menus/HandMenu.swift`, one audited assignment) and the Inspector's Hands section. *Tests:* `fichero/Tests/Unit/general/Models/HandAssignmentTests.swift`. No campaign verb was found in the Swift sources (`git grep -il campaign -- fichero/fichero` finds no file).
 - `source.editor.reorder` — **[PARTIAL]** (#4941) a named reading order can be edited by dragging in a list or
   clicking segments in turn.
   **The list half has its translation (2026-09-27); the on-page half does not.** A drag in a
@@ -1669,8 +1679,9 @@ trial's baseline update; readings load once; then a quiet-machine measurement of
 - `source.perf.may-say-the-target-is-wrong` — **[GAP]** (#4940) the trial may conclude that the ruled
   target is the wrong gate and say so with its measurements; it may not pass by lowering the
   target.
-- `source.editor.voiceover` — **[GAP]** (#4941) each visible segment is an accessibility element with kind,
+- `source.editor.voiceover` — **[PARTIAL]** (#4941) each visible segment is an accessibility element with kind,
   reading and order.
+  *Correction* (read on disk 2026-11-28): each drawn box is an accessibility element on the Mac (`SegmentBoxAccessibility.element`, `fichero/fichero/Views/Preview/ImageViewer/Regions/ShapeDrawing.swift`); its label is the kind only, with no reading and no order.
 - `source.editor.one-input-seam` — **[GAP]** (#4941) pointer, touch and Pencil feed one input path; the same
   editor runs on Mac, iPad and iPhone.
 

@@ -407,7 +407,7 @@ starting a new one.
 - `panes.chrome.command-scroll-zooms-rows-and-folder-views` — **[GAP]** (#6672; app) split from
   `panes.chrome.command-scroll-zooms` (manager 2026-11-27 retag); what that line left: List and Table row size on a ⌘
   scroll, the Source pane's folder views' zoom button (#26), the pinch lag the owner saw on the Canvas. Not built.
-- `panes.chrome.one-filter-pattern` — **[GAP]** (#4374) (owner 2026-11-13, screenshots of every bar; supersedes the toolbar
+- `panes.chrome.one-filter-pattern` — **[PARTIAL]** (#4374) (owner 2026-11-13, screenshots of every bar; supersedes the toolbar
   prompt's items 13 and 14) every list of items has ONE bottom bar, the same five controls in the same order:
   **+ · 🗑 · Metadata · Sort · Filter**. That is the sidebar, the Items pane in every view (List, Table, Icons,
   Columns, Canvas, Space, Sheet, Cards, Timeline, Calendar, Map) and the Source pane's folder views.
@@ -442,6 +442,7 @@ starting a new one.
   `Views/Sidebar/SidebarBottomBarPatternTests.swift`, and the updated `LibraryMiniToolbarTests`,
   `LibraryPaneSurfaceGuardTests`, `ToolbarGroupingTests`, `IconGridNarrowPaneTests`; Sort arranging:
   `Views/Library/CanvasSortArrangeTests.swift`.
+  *Correction* (read on disk 2026-11-28; owner 2026-11-28): built for Items and the sidebar, as the note above says, so the tag is in part. `PaneMetadataButton` has one caller, the sidebar. The Segments pane's bar (`fichero/fichero/Views/Segments/SegmentsFilterBar.swift`) uses neither shared part and has no Metadata; its "Show in Rows" choice is in the pane head. The Source bar's "What to show" menu and Filter (`fichero/fichero/Views/Reader/ReaderToolbar.swift`) are its own, the Filter a placeholder. The move is specified in `../source/segment-metadata.md`.
 - `panes.chrome.items-head-has-no-kind-menu` — **[PARTIAL]** (#4880) (owner 2026-11-13, a screenshot) the Items pane head has no
   Documents / Claims / Entities menu: what the Items list shows is not a top-level choice of its head. Claims and
   Entities are reached through their own rows in the sidebar (the project's Entities and Claims,
