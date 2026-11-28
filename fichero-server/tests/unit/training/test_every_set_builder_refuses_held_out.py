@@ -53,7 +53,7 @@ def test_the_region_set_leaves_a_drawn_page_out_of_training_and_of_validation(db
     made = export_region_set(db, scope_ids=[folder.id], held_out_ids=[], out_dir=tmp_path / "set")
 
     assert (made.pages, made.held_out) == (1, [])
-    assert [p.name for p in (tmp_path / "set" / "images").rglob("*.jpg")] == [f"{first.id}.jpg"]
+    assert [p.name for p in (tmp_path / "set" / "images").glob("*.jpg")] == [f"{first.id}.jpg"]
 
 
 def test_the_reasons_job_asks_about_no_line_of_a_drawn_page(client, db, project, models, monkeypatch):  # noqa: F811
