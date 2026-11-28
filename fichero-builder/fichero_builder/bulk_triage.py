@@ -115,7 +115,9 @@ Classes and the evidence each needs (one JSON object per line, nothing else on t
   line covers only part, answer residue instead, with what is left as the title:
   {{"issue": N, "class": "spec-ok", "spec_id": "<the line's id>", "ask": "<exact words from the issue>", "line": "<exact words from that line>", "covers": "whole"}}
 - obsolete: a dated ruling in a spec retired what it asks: {{"issue": N, "class": "obsolete", "file": "<repo path of the spec>", "quote": "<exact text from that file, with its date YYYY-MM-DD>"}}
-- residue: part was done and part remains; the remaining part as a new title: {{"issue": N, "class": "residue", "title": "<what is left>"}}
+- residue: part was done and part remains. Show the done part (a sha on origin/{branch}, or a repo file that does it) and say
+  what is done; the new title names EVERYTHING the issue still asks that is not shown done (drop nothing you cannot show done):
+  {{"issue": N, "class": "residue", "title": "<what is left>", "done": "<what is done>", "sha": "<sha>"}} (or "file": "<repo path>" in place of "sha")
 - keep: still wanted, nothing to change: {{"issue": N, "class": "keep"}}
 - question: you cannot tell: {{"issue": N, "class": "question", "why": "<one line>"}}
 
@@ -166,7 +168,7 @@ def ask_worker(root, prompt: str, model: str) -> tuple[str, float]:
     return str(o.get("result", "")), float(o.get("total_cost_usd") or 0.0)
 
 
-def judge(root, gh: str = "gh", batches: int = 1, ask=None) -> dict:
+def judge(root, gh: str = "gh", batches: int = 1, ask=None, newest: bool = False) -> dict:
     """The next `batches` x BATCH issues the code could not close (keep by milestone, question, residue) read by a worker; its
     verified decisions replace theirs in the plan. Each batch is a `judged` row with its cost; the projection is for every one left."""
     rules = tomllib.loads((Path(root) / "harness.toml").read_text())
@@ -175,6 +177,7 @@ def judge(root, gh: str = "gh", batches: int = 1, ask=None) -> dict:
     ask = ask or (lambda prompt: ask_worker(root, prompt, model))
     p = json.loads(plan_path().read_text())
     todo = [d for d in p["decisions"] if not d.get("judged") and d["class"] in JUDGED and not d["evidence"].startswith("labelled needs-your-test")]
+    todo.sort(key=lambda d: d["issue"], reverse=newest)  # manager 2026-11-28: newest first, where fixed and duplicate are likelier
     costs = []
     by = {d["issue"]: k for k, d in enumerate(p["decisions"])}
     for b in range(batches):
@@ -252,10 +255,19 @@ def verify(root, i: dict, o: dict | None, branch: str, exists=None) -> dict:
             return q("the worker said obsolete, but its quote is not a dated line of a spec under docs/")
         return {**base, "class": "obsolete", "evidence": f"{o['file']}: \"{quote[:200]}\"", "action": "close"}
     if c == "residue":
+        done = " ".join(str(o.get("done", "")).split())[:200]
+        sha, path = str(o.get("sha", "")), str(o.get("file", ""))
+        git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True)  # noqa: E731
+        if sha:
+            shown = len(sha) >= 10 and git("merge-base", "--is-ancestor", sha, f"origin/{branch}").returncode == 0
+        else:
+            shown = bool(path) and ".." not in Path(path).parts and (Path(repo) / path).is_file()
+        if len(done) < 10 or not shown:
+            return q("the worker said a residue but showed no done part: a sha on the land branch or a repo file, and what it does")
         title = " ".join(str(o.get("title", "")).split())[:200]
         if len(title) < 10 or title == i["title"]:
             return q("the worker said a residue but gave no new title")
-        return {**base, "class": "residue", "evidence": "part done; retitled to what is left", "action": "retitle", "new_title": title}
+        return {**base, "class": "residue", "evidence": f"done: {done} ({sha[:10] if sha else path}); left: {title}", "action": "retitle", "new_title": title}
     if c == "keep":
         return {**base, "class": "keep", "evidence": "the worker read it: still wanted", "action": "keep"}
     return q(str(o.get("why") or f"class {c!r}")[:200])
@@ -351,7 +363,7 @@ def apply(root, gh: str = "gh", ask=None, seed: int = 0) -> dict:
         undo_line = f"Batch {bid}; undo with `builder triage-bulk undo {bid}`."
         if d["action"] == "retitle":  # a residue: kept, retitled to what is left, never closed
             _gh(gh, root, "issue", "edit", str(d["issue"]), "--title", d["new_title"])
-            _gh(gh, root, "issue", "comment", str(d["issue"]), "--body", f"Retitled by the backlog triage (residue): part was done; this is what is left. It was: {d['title']}\n\n{undo_line}")
+            _gh(gh, root, "issue", "comment", str(d["issue"]), "--body", f"Retitled by the backlog triage (residue): {d['evidence']}.\nIt was: {d['title']}\n\n{undo_line}")
             journal.append("triage-bulk", what="retitled", batch=bid, issue=d["issue"], cls=d["class"], was=d["title"], title=d["new_title"])
         else:
             _gh(gh, root, "issue", "close", str(d["issue"]), "--reason", GH_REASON[d["class"]], "--comment",
@@ -385,7 +397,7 @@ def main(a) -> int:
             r = plan(a.root, a.gh)
             print(f"{r['open']} open; would close {r['closes']}: " + ", ".join(f"{k} {v}" for k, v in r["counts"].items()) + f"  (plan: {plan_path()})")
         elif a.what == "judge":
-            print(json.dumps(judge(a.root, a.gh, batches=a.batches)))
+            print(json.dumps(judge(a.root, a.gh, batches=a.batches, newest=a.newest)))
         elif a.what == "apply":
             r = apply(a.root, a.gh)
             print(json.dumps(r))
