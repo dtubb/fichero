@@ -80,6 +80,17 @@ final class PaneHeadCollapsesTests: XCTestCase {
                                  "the tools sit right of the menu's island, outside its glass")
     }
 
+    /// The owner, 2026-11-28: the head's buttons were not all one height, some a little taller; all one, and shorter.
+    func testEveryCapsuleIsTheOneShortHeight() async throws {
+        let probe = Probe()
+        let wide = host(width: 900, probe: probe)
+        defer { wide.window?.contentView = nil }
+        let menuFrame = try await frame(PaneHeadMetrics.menuIslandIdentifier, in: probe, under: wide)
+        let menuIsland = try XCTUnwrap(menuFrame)
+        XCTAssertEqual(menuIsland.height, PaneHeadMetrics.capsuleHeight, accuracy: 0.5)
+        XCTAssertLessThanOrEqual(PaneHeadMetrics.capsuleHeight, 26, "a little shorter than the old ~28pt capsules")
+    }
+
     /// The frame the head reported for this part (in the hosting view's space); waits for SwiftUI's layout
     /// unless told not to.
     private func frame(_ part: String, in probe: Probe, under root: NSView, waiting: Bool = true) async throws -> CGRect? {

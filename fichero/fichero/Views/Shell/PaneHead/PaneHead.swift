@@ -136,6 +136,7 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
                 Spacer(minLength: PaneHeadMetrics.capsuleSpacing)
                 controlsCapsule
             }
+            .controlSize(.small)
             // The same list as the + (`panes.chrome.one-pane-menu`): right-click anywhere on the head row.
             .contextMenu {
                 PaneMenuEntries(
@@ -544,7 +545,9 @@ extension PaneHead {
     private func capsule<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
             .padding(.horizontal, PaneHeadMetrics.capsulePadding)
-            .padding(.vertical, PaneHeadMetrics.capsuleVerticalPadding)
+            // One height for every capsule, whatever its buttons (owner 2026-11-28: some sat a little taller, and all
+            // should be a bit shorter).
+            .frame(height: PaneHeadMetrics.capsuleHeight)
             .glassEffect(.regular, in: Capsule())
     }
 }
@@ -563,7 +566,8 @@ enum PaneHeadMetrics {
     static let rowSpacing: CGFloat = 6
     static let capsuleSpacing: CGFloat = 8
     static let capsulePadding: CGFloat = 8
-    static let capsuleVerticalPadding: CGFloat = 3
+    /// Every head capsule's one height (the menu, the navigation, the tools), small controls inside it.
+    static let capsuleHeight: CGFloat = 24
     static let dividerHeight: CGFloat = 14
     /// The overflow "…" menu's accessibility identifier (#5213).
     static let overflowIdentifier = "PaneHeadOverflow"
