@@ -26,4 +26,11 @@ struct OneFilterFieldEverywhereTests {
         #expect(!reader.contains("ToolbarSymbols.findField"), "the search loupe is back in the Reader's bar")
         #expect(!reader.contains("ToolbarSymbols.clearField"), "a second clear button beside the field's own")
     }
+
+    @Test func theSegmentsBarIsTheSharedFieldWithItsFacetsInTheFieldsMenu() throws {
+        let bar = try AppSource.text("Views/Segments/SegmentsFilterBar.swift")
+        #expect(bar.contains("PaneFilterField(text: $filter.query, accessibilityID: \"segments.filter.field\") { facets }"))
+        #expect(!bar.contains("TextField("), "the Segments bar has a field of its own again")
+        #expect(!bar.contains("slider.horizontal.3"), "a second filter menu beside the field's own")
+    }
 }

@@ -8,20 +8,15 @@ struct SegmentsFilterBar: View {
     let options: SegmentsFilter.Options
     /// How many rows match, and how many the page holds at the levels listed; nil while no filter is on.
     let count: (matched: Int, total: Int)?
-    @FocusState private var fieldFocused: Bool
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "line.3.horizontal.decrease")
-                .foregroundStyle(filter.isActive ? Color.accentColor : .secondary)
-                .accessibilityHidden(true)
-            TextField("Filter", text: $filter.query)
-                .textFieldStyle(.plain)
-                .focused($fieldFocused)
-                .accessibilityIdentifier("segments.filter.field")
+            // The app's one filter field (#7102): the facets are its menu, as every pane's filter toggles are.
+            PaneFilterField(text: $filter.query, accessibilityID: "segments.filter.field") { facets }
                 #if os(macOS)
                 .onExitCommand { filter = SegmentsFilter() }
                 #endif
+                .help("Filter by words or kind; the menu filters by kind, reading, language, script or direction")
             if let count {
                 Text(SegmentsFilter.countLine(matched: count.matched, of: count.total))
                     .font(.caption)
@@ -29,46 +24,36 @@ struct SegmentsFilterBar: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("segments.filter.count")
             }
-            facetMenu
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
     }
 
-    private var facetMenu: some View {
-        Menu {
-            Section("Kind") {
-                ForEach(options.kinds, id: \.self) { kind in
-                    Toggle(kind.capitalized, isOn: member(kind, of: \.kinds))
-                }
+    @ViewBuilder
+    private var facets: some View {
+        Section("Kind") {
+            ForEach(options.kinds, id: \.self) { kind in
+                Toggle(kind.capitalized, isOn: member(kind, of: \.kinds))
             }
-            Section("Reading") {
-                Picker("Reading", selection: $filter.reading) {
-                    Text("Any").tag(SegmentsFilter.Reading?.none)
-                    ForEach(SegmentsFilter.Reading.allCases) { reading in
-                        Text(reading.title).tag(Optional(reading))
-                    }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-                Toggle("Flagged", isOn: $filter.flaggedOnly)
-                Toggle("Low Confidence", isOn: $filter.doubtfulOnly)
-            }
-            valueSection("Language", options.languages, \.languages)
-            valueSection("Script", options.scripts, \.scripts)
-            valueSection("Direction", options.directions, \.directions)
-            Divider()
-            Button("Clear Filter") { filter = SegmentsFilter() }
-                .disabled(!filter.isActive)
-        } label: {
-            Image(systemName: "slider.horizontal.3")
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Filter by kind, reading, language, script or direction")
-        .accessibilityLabel("Filter Options")
-        .accessibilityIdentifier("segments.filter.menu")
+        Section("Reading") {
+            Picker("Reading", selection: $filter.reading) {
+                Text("Any").tag(SegmentsFilter.Reading?.none)
+                ForEach(SegmentsFilter.Reading.allCases) { reading in
+                    Text(reading.title).tag(Optional(reading))
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            Toggle("Flagged", isOn: $filter.flaggedOnly)
+            Toggle("Low Confidence", isOn: $filter.doubtfulOnly)
+        }
+        valueSection("Language", options.languages, \.languages)
+        valueSection("Script", options.scripts, \.scripts)
+        valueSection("Direction", options.directions, \.directions)
+        Divider()
+        Button("Clear Filter") { filter = SegmentsFilter() }
+            .disabled(!filter.isActive)
     }
 
     @ViewBuilder
