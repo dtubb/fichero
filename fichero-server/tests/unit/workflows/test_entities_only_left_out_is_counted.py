@@ -3,7 +3,6 @@
 
 WHY: 997 pages were "left out: no text" in one names run. Each was a WARNING in the log and an entry in the step's summary; the
 run's row said only that it was done."""
-
 from __future__ import annotations
 
 import tempfile

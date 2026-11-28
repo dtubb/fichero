@@ -139,9 +139,6 @@ async def test_only_an_empty_failure_clears_other_empty_values_are_written_as_th
     assert raw[0] == "{}" and raw[1] == "{}" and raw[2] is None
 
 
-# --- driven through the real background runner ------------------------------------------------------------------------------
-
-
 class _AppThatFails:
     """A compiled app whose stream reports `page_errors` failed pages through the runner's own event callback, then raises `exc`
     the way a provider failure leaves a node."""
