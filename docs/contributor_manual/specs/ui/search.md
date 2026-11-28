@@ -1,4 +1,4 @@
-# Search — Design Spec (#TBD)
+# Search — Design Spec (#4604)
 
 > Milestone: search-correct-and-fast (the 2026-11-20 review's fixes, #6780-#6794 and #6867, in this spec's Build order); the older issues sit in milestone `search`
 > Manual: TBD — the user manual's Library section needs "Searching your library": one field,
@@ -16,6 +16,10 @@
 > Tags: **[OK]** built and tested · **[PARTIAL]** built, unproven or partly wired ·
 > **[GAP]** intended, never built (needs an issue) · **[BROKEN]** regression, code
 > contradicts the intent (needs an issue).
+>
+> **Reviewed 2026-11-28** (owner: "a Fable spec and review"): every line checked against the code and its test; the
+> owner's questions are first, the findings table and the sources follow the behaviours, sections K to R are new,
+> and Stage 3 of the Build order holds them. In-app search only; the agent's research search is `ui/research.md`.
 >
 > **Path and folder**: `ui/search.md`, alongside `library-view-modes.md`, `reader-view.md`,
 > `panes-workspaces.md`, `modes-to-panes.md` — search is a Library-surface feature (its own
@@ -44,6 +48,167 @@
 > - **The ratified ruling this spec assumes throughout**: there is no top-level Knowledge Graph
 >   browser (`modes-to-panes.md`'s "KG graph/map = Library view modes" ruling) — search results,
 >   like KG views, are Library view modes, not a separate surface with its own navigation model.
+
+## Questions for the owner (review of 2026-11-28)
+
+Each has a recommendation. The lines written from a recommendation are marked "(question N)"; if the answer differs, those
+lines change with it. The five older questions (start of a word, a name with other words, Ask's answer, undated pages, the
+system's small model) stand under "Open questions" further down.
+
+### 1. Filter bars: one for each pane, or one for everything? (owner, 2026-11-28)
+
+**What exists today.** Eight filter fields, built four ways (read 2026-11-28; file and line in finding 14):
+
+| Pane | Where | What typing narrows | Shows it is filtered | Kept |
+|---|---|---|---|---|
+| Sidebar | bottom bar, shared field | row names; a match keeps its subtree; the selected row stays | no | lost on relaunch |
+| Items (documents) | bottom bar, shared field | name, the first 4,000 characters of each page's text, status | no ("No Matches" when empty) | lost on relaunch |
+| Items (Entities, Claims) | the same field | name and type; statement text and type | no | cleared on switching kind |
+| Reader | bottom bar, its own field | nothing: it is Find in document ("3 of 12", previous, next) | n/a | no |
+| Segments | its own bar | label and seven facets (kind, reading, flagged, confidence, language, script, direction) | yes: tint and "N of M" | reset per document |
+| Inspector, Notes | its own field, a loupe | notes, tags, claim id | no | no |
+| Inspector, Names and Graph | no field | kinds, by a menu | no | kept for the app |
+| Activity | bottom bar, shared field | a small word grammar (step, model, state, date, file, kind) | no | kept per pane |
+
+So they are different from one another: two icons (filter glyph, loupe), three meanings of typing (narrow by name, narrow
+by text, find and step), one of eight that says it is on, three ways of keeping state. `panes.chrome.one-filter-pattern`
+and `panes.bar.one-filter-and-options-component` (`ui/panes-workspaces.md`, owner 2026-11-13) already ask for one
+component; the Reader, Segments and Inspector have not adopted it.
+
+**Option A: one pattern, a filter for each pane, one global search (recommended; the manager's recommendation holds
+against the code).**
+
+```
+┌ toolbar ───────────────────────────────────────── [🔍 Search this project ▾] ┐   one search: everything, ranked
+├ Sidebar ──────┬ Items ──────────────────┬ Reader ───────────────┬ Inspector ─┤
+│ ▸ Box 1       │ p. 12   deed            │ …the said Juan de…    │ Names      │
+│ ▸ Box 2       │ p. 13   deed            │                       │ Juan de A. │
+│               │                         │                       │            │
+├───────────────┼─────────────────────────┼───────────────────────┼────────────┤
+│ + 🗑 [⊜▾ box ]│ + 🗑 ▤ ⇅ [⊜▾ deed  2/40]│ ▤ [⊜▾ Juan      3/12] │ [⊜▾ person]│   same field, same place;
+└───────────────┴─────────────────────────┴───────────────────────┴────────────┘   each narrows its own pane
+```
+
+- A pane's Filter narrows only what that pane lists, at once, with no ranking and no engine search. The search field
+  searches everything in its scope, ranks, and shows why each row was found.
+- The field looks and works alike in every pane (`PaneFilterField`): the filter glyph with its menu, the text, a clear
+  button. A word in a menu means one thing everywhere (Flagged, Kind, Language, Has Names).
+- A filtered pane says so: the glyph is filled and tinted and the bar reads "2 of 40" (what the Segments bar does
+  today). An empty result says "No Matches" with Clear Filter (what Items does today).
+- Following the selection: the Items list already shows the sidebar's folder, so its filter narrows that folder. The
+  filter's text stays when the folder changes (as Finder's and Xcode's do); the Reader's find text stays across pages
+  of one document and clears on another document.
+- From a filter to search: the filter's menu ends with "Search This Folder for 'deed'", which hands the text and the
+  pane's folder to the search field. That is how a scope goes from a pane to the one search.
+- The Inspector gets a field only on a tab that lists more than a screenful (Notes, Names, Statements).
+- Cost: mostly adoption. Items, the sidebar and Activity use the shared field; Reader, Segments and Inspector Notes
+  move to it.
+
+**Option B: one filter for the whole window.**
+
+```
+┌ toolbar ────────────── [⊜ deed  kind:page  flagged ✕] ── [🔍 Search ▾] ┐   one filter narrows every pane
+├ Sidebar ──────┬ Items ──────────────────┬ Reader ───────────────┬ Insp. ┤
+│ ▸ Box 1 (2)   │ p. 12   deed            │ …the said deed of…    │ …     │   folders with no match dim or hide,
+│   Box 2 (0)   │ p. 13   deed            │                       │       │   rows narrow, the text lights
+└───────────────┴─────────────────────────┴───────────────────────┴───────┘   no bottom fields
+```
+
+- One place to look, and a filter visibly holds across panes.
+- Against it: a word rarely means the same in a tree of folders, a list of pages and a page of text ("flagged" is a
+  page's mark in Items and a segment's in the Reader); the sidebar loses rows while a person is working in the Reader;
+  it sits beside the search field as a second field with a different result; and it undoes the 2026-11-13 rulings and
+  the bars built from them.
+
+**Option C: the search field is also the filter.**
+
+```
+┌ toolbar ─────────────────────────────────────── [🔍 deed            ✕ ▾] ┐
+│                                   ┌──────────────────────────────────────┤
+│                                   │ Filter this list by name: "deed"     │   typing offers both; Return searches,
+│                                   │ Search this folder for "deed"        │   the first row filters the focused pane
+│                                   │ Search this project for "deed"       │
+└───────────────────────────────────┴──────────────────────────────────────┘
+```
+
+- One field in the window, as Finder does. No bottom fields at all.
+- Against it: only the focused pane can be filtered, so two panes cannot each hold a filter; the field is far from the
+  list it narrows; a filter and a search cannot be on together (search this project, then narrow the hits by name);
+  and the bottom bars lose the place the toggles live.
+
+**Recommendation: A.** It is what the 2026-11-13 rulings describe, and three of eight fields already do it. What A adds
+to those rulings is in section L below: the filtered mark, what typing matches, where the state is kept, what a
+selection change does, and the hand-off to search.
+
+### 2. Which key is the search field's, and which is a pane filter's?
+
+Today the only ⌘F focuses the Items filter, and no key reaches the search field; `search.always-visible` (owner
+2026-11-19) and `ui/menus-and-commands.md` say ⌘F is search, and `panes.chrome.one-filter-pattern` says ⌘F is the Items
+filter. **Recommendation:** ⌘F is always the search field. ⌥⌘F, which is Find in Page today, becomes "filter or find in
+the focused pane": the Reader's find, the Items filter, the sidebar filter, by where the focus is. Escape in either
+clears it, then leaves it.
+
+### 3. Where do saved searches live in the sidebar?
+
+Today a saved search is a row in its project's one list, filed wherever it was made, moved into folders like any row
+(the order confirmed 2026-07-21 removed the Saved Searches header: `agent-work/status/SIDEBAR_STATUS.md@fee4cca781^`).
+Options: (a) as today, a smart folder is a row the person files anywhere, with its own icon and a count; (b) a Saved
+Searches group at the foot of each project; (c) not in the sidebar, only under the search field's menu.
+**Recommendation: (a)**, and the search field's menu lists the last ten searches (Recent Searches) so a search worth
+repeating need not be saved. The Ground Truth folders (`truth.sidebar.smart-folders-per-kind`) are a seeded group of
+the same rows.
+
+### 4. How is a date, tag or attribute filter built?
+
+Options: (a) words typed in the one field, each becoming a removable token (`date:1935..1940`, `tag:deed`, `kind:page`,
+`lang:es`, `flagged`, `notary:"Juan de A."`), with the field's menu inserting the same tokens so nobody has to remember
+them; (b) rows of pop-ups under the field (Finder's "Kind is … / Date is …" rows); (c) plain language only, through
+Ask, with what it understood shown. **Recommendation: (a) as the one grammar** for the search field, a pane filter and
+a saved search; Ask compiles to the same tokens, so "Searched: …" is the tokens and can be edited (the older note asks
+that "the compiled query is always visible and editable": `agent-work/design/search-fabel-review.md@772a64cbb2^`). Rows
+of pop-ups (b) only in the sheet that edits a saved search, later.
+
+### 5. What does a page found by meaning alone look like?
+
+Today such a row has no reason chip, a figure that is the raw cosine, and a snippet with no word lit; three rows can
+read 100%. Options: (a) a second band, Related, under Matches, each row with a "Related" chip, its closest passage as
+the snippet, no figure; (b) one list with a strength mark (dots or a bar, as the older note asked: "a DEVONthink-style
+graphic, not a percentage number", `agent-work/design/search-fabel-review.md@772a64cbb2^`); (c) as today.
+**Recommendation: (a)**, with the raw score kept in Why this result. It is `search.adopt.two-bands`; a graphic for
+strength inside a band can follow if the bands prove too coarse.
+
+### 6. Should the Items filter read the pages' text?
+
+Today it does: name, the first 4,000 characters of each page, and status, so a row can match on a word the row does not
+show, and a word after the first 4,000 characters is not found. `panes.bar.filter-field-like-xcode` says the typed text
+"filters by name". **Recommendation:** the filter matches what a row shows (name, tags, the shown attributes); words in
+the text are the search field's with This Folder, which ranks and shows the passage.
+
+### 7. What does choosing another folder do to a search that is showing?
+
+Today nothing: the results stay and the sidebar shows another folder selected (clicking the same folder again, changing
+project, Escape and emptying the field do end it). **Recommendation:** with This Folder the search runs again in the
+new folder; with a wider scope the search ends and the folder shows; Back returns to the results.
+
+### 8. Is Everywhere offered before a search across projects exists?
+
+Today it is offered and sends the same call as This Project (built by the manager ruling of 2026-11-20). The older note
+said to "omit it rather than showing a disabled control". **Recommendation:** hide it until
+`search.all-libraries-fanout` is built.
+
+### 9. Excluding a document: one switch or two?
+
+Today Exclude from Search stops embedding and hides the page from the two indexes, its vectors stay on disk, four other
+legs still return it, and Exclude from Processing does nothing to search (#4580 asks that it should).
+**Recommendation:** two switches, one direction: Exclude from Processing implies excluded from search; Exclude from
+Search alone is for a processed page a person does not want found. Either removes the page's vectors.
+
+### 10. The routes nobody calls: wire them or delete them?
+
+`/api/search/stream`, the four `/api/search/explain` routes and the two semantic graph routes have no caller in the app.
+**Recommendation:** the stream route gets the permission filter and the parser and becomes
+`search.adopt.keyword-now-meaning-when-ready`; the explain routes go, and Why this result reads what the result already
+carries; the two semantic graph routes are folded into the statement search of Step 1.10.
 
 ## Intent (the design)
 
@@ -78,7 +243,7 @@ get the user to the exact passage or region that matched, not just the containin
   only while the field is presented, not a separate always-visible control. Pinned:
   `ToolbarSearchRoutingTests` (`testToolbarSearchRoutesToATransientSearchWithNoSavedSearch`,
   `testRepeatedSearchesRouteIdenticallyPerQuery`, `testBlankQueryProducesNoRoute`,
-  `testWhitespacePaddedQueryStillRoutesWithTrimmedQuery`).
+  `testWhitespacePaddedQueryStillRoutesWithTrimmedQuery`). *Correction 2026-11-28:* those tests hold the routing of a submitted search, which is still true; on the Mac Ask and Keyword are now rows of the field's own menu, not `.searchScopes` (`fichero/Tests/Unit/general/Views/Shell/OneToolbarSearchItemTests.swift`). Test: `fichero/Tests/Unit/general/Views/Shell/ToolbarSearchRoutingTests.swift`.
 - `search.method-lives-in-options-menu` — **[OK]** Hybrid/Semantic/Full-Text is a separate
   control from Ask/Keyword, living in the results bar's Options menu, not a third scope
   crowding the search field itself. Pinned: `SearchScopeAndOptionsMenuTests`
@@ -89,7 +254,7 @@ get the user to the exact passage or region that matched, not just the containin
 - `search.smart-routing-question-vs-keywords` — **[OK]** a question compiles through an LLM into
   a structured query rather than running as a literal keyword match; a failed compilation
   surfaces its error, never silently falling back. Pinned: `test_routes_search.py`'s
-  `TestQueryCompilation` and `ToolbarSearchRoutingTests.testCompilationFailureDetailRemainsReadable`.
+  `TestQueryCompilation` and `ToolbarSearchRoutingTests.testCompilationFailureDetailRemainsReadable`. *Correction 2026-11-28:* "never silently falling back" is as the test's name says: on a failed compilation the words as typed are searched and the failure is reported beside the results. Tests: `fichero-server/tests/unit/api/test_routes_search.py`, `fichero/Tests/Unit/general/Views/Shell/ToolbarSearchRoutingTests.swift`.
 - `search.query-syntax-prefixes` — **[PARTIAL]** (#4604) `person:`/`place:`/`organization:`/
   `entity:`/`date:` prefix parsing exists (`search/query_parser.py`, cited in the historical-
   text-normalization spec's own grounding); whether ALL five prefixes from #4604's own list are
@@ -679,6 +844,115 @@ research data stays in the project, and the project's own index is the only one.
 4. Undated pages in a date search: left out and counted (proposed), or shown last?
 5. Is the system's small embedding model worth a measured trial for iPad and 8 GB Macs?
 
+## Review of 2026-11-28: findings
+
+> Every line above was checked against the code (file and line) and against the test it cites. Read, not run: the
+> engine's test files did not start in the reviewer's sandbox (each ran past 80 s with no output), so "pinned" below
+> means the test exists and names the behaviour, and the query parser alone was run directly. No acceptance text was
+> reworded; a wrong line carries a "*Correction 2026-11-28:*" note and, where the evidence moved it, a new tag.
+
+| # | Kind | Line or place | Finding | Evidence | What was done |
+|---|---|---|---|---|---|
+| 1 | wrong tag | `search.always-visible`, `search.scope-menu` | Tagged GAP here while `shell.search.always-visible-with-scope` (`ui/panes-workspaces.md`) is OK for the same field and menu | `SearchScope.swift:7`; `SearchScopeTests.swift`; `InspectorPaneWidthTests.swift` | Both PARTIAL, with what is left |
+| 2 | wrong tag | `search.keyboard.command-f-finds` | No key reaches the search field; the only ⌘F is the Items filter | `LibraryView+Body.swift:212` | BROKEN; question 2 |
+| 3 | contradiction | ⌘F in three specs | This spec and `ui/menus-and-commands.md` say ⌘F is search; `panes.chrome.one-filter-pattern` says it is the Items filter | the three files | Question 2 |
+| 4 | wrong tag | `search.graph.names-lead-to-their-pages`, `search.ask.uses-the-chosen-text-model`, `search.results.total-is-true` | BROKEN though built in whole or part, pinned, issues closed (an earlier commit restored BROKEN after an unreadable tag) | the three test files exist | PARTIAL, each with what is left |
+| 5 | wrong tag | `search.passage-chunking-kg-fusion-ranking` | "GAP, unverified": passages are built | `test_embedding_passages.py` | PARTIAL |
+| 6 | citation | four OK lines | Cited a test class by name only, so `check_spec_citations` failed on them | lines for breadcrumb scope, four legs, leg visibility, rows in every view | Paths added |
+| 7 | citation | `search.method-lives-in-options-menu` | Cites `testScopeOffersExactlyTwoChoices`, which no longer exists | `SearchScopeAndOptionsMenuTests.swift` | Correction |
+| 8 | stale text | `search.scope.two-of-five`, `search.scope.narrows-before-ranking` | Say Page and Document scopes are not built; the app offers them and sends the node id | `SearchScopeTests.swift` (`engineFolderIds`) | Corrections |
+| 9 | test proves less than the line | `search.graph.scope-keeps-its-kind` | One condition, for `entities:` only; its test is skipped where the search model is not installed | `core.py:1263`; `test_routes_search.py:686` | Correction; `search.syntax.every-scope-keeps-its-kind` |
+| 10 | test proves less than the line | five cases in `test_routes_search.py` | Skipped without the model (lines 660, 686, 706, 1482, 1508); one asserts only inside an `if` (1504); the parser's unknown-prefix case passes on an `or` | the file | Named on the lines they hold |
+| 11 | wrong statement | `search.store.one-fused-list` | "The graph joins … only when Semantic + Graph is chosen": a second graph step runs for every type | `core.py:1263` | Correction |
+| 12 | wrong statement | Record: saved searches "all route through the action registry" | Only the save route does; update, delete, duplicate and reorder write no audit row | `core.py:1929`, `core.py:2014` | Correction; `search.saved.every-change-is-audited` |
+| 13 | uncovered, security | `POST /api/search/stream`, `GET /documents/{id}/related` | No per-document permission filter; the stream route also skips the parser | `core.py:1569` | `search.acl.every-search-route-filters`; needs its own issue |
+| 14 | uncovered | the eight filter fields | Four implementations, three meanings of typing, one that shows it is on (table in question 1) | `PaneFilterField.swift`; `SidebarBottomToolbar.swift:58`; `LibraryView+MiniToolbar.swift:107`; `ReadingPaneView+Tabs.swift:279`; `SegmentsFilterBar.swift:6`; `DocumentInspectorAnnotationsTab.swift:72`; `ActivityPaneView+Chrome.swift:211` | Question 1; section L |
+| 15 | uncovered | scope in the added legs | Name, graph, artifact and interpretation pages ignore folder, date, type and offset | `core.py:1196`, `core.py:1263` | `search.scope.every-leg-obeys-it` |
+| 16 | uncovered | excluded pages | Four legs, the recent list and the graph route still return them; vectors stay | `documents.py:3347` | `search.excluded.no-leg-returns-it`; question 9 |
+| 17 | uncovered | sort | The asked order is re-ordered by name match and score; the app sorts loaded rows only | `core.py:1322`; `LibraryView+FilterAndBatch.swift:176` | `search.results.sort-is-the-whole-result` |
+| 18 | uncovered | the parser | No word boundary, case-sensitive prefixes, minus-phrase required | run 2026-11-28; `query_parser.py:123` | `search.syntax.prefix-is-a-whole-word` |
+| 19 | uncovered | filters | No tag, star, flag, language or attribute; unknown keys dropped without a word | `db/__init__.py:7287`; `core.py:882` | Section K |
+| 20 | uncovered | a failed leg | A failed word, artifact or interpretation leg is only logged; vectors of another model raise an uncaught error | `db/__init__.py:7777`, `:8200` | `search.failure.a-failed-leg-is-named` |
+| 21 | uncovered | results in Table, Icons, Columns | No reason or snippet outside List; a meaning-only row has no chip | `LibraryViewComponents.swift:259`; `LibraryView+IconMode.swift:196` | Section O |
+| 22 | uncovered | nothing found | Suggestions are returned and decoded, never shown; the empty text names groups that are gone | `SearchResponse.swift:17`; `LibraryEmptyReason.swift:87` | `search.results.empty-says-what-next` |
+| 23 | uncovered | keys | No arrow from the field into the results | read of `ToolbarSearchField.swift` | `search.results.arrow-keys-from-the-field` |
+| 24 | uncovered | leaving a search | Choosing another folder leaves the results up | `ContentView+RootLayout.swift:413` | Question 7 |
+| 25 | uncovered | CLI | `--in-doc` does nothing; floor 0.3 against 0.55; six flags missing | `__main__.py:2112`; `client.py:1921` | `search.doors.cli-says-what-the-route-says` |
+| 26 | uncovered | the agent's search | `search.query` offers the folder only and skips the parser | `core.py:2764` | `search.doors.the-agents-search-is-the-same-search` |
+| 27 | uncovered | MCP | Generated from the API description, so `fichero_search` carries every field; the `search` and `knowledge-graph` toolsets are off by default and only the two aliases are always present | `fichero-mcp/src/fichero_mcp/server.py:54` | Noted; the invariant is `search.doors.same-result-through-every-door` |
+| 28 | dead | routes and app code with no caller | Stream, four explain routes, two semantic graph routes; six app symbols | `explain.py:286`; `EntityService+KnowledgeGraph.swift:265` | `search.doors.routes-nobody-calls-are-wired-or-gone`; question 10 |
+| 29 | uncovered, built | default scope in Settings; a failed search is a 500 | Built and tested, no line | `SearchScopeTests.swift`; `test_routes_search.py` | Two OK lines |
+| 30 | no line | #6897, #6898, #6914 | Three open speed issues no spec cites | the issues | Section R |
+| 31 | not in the plan | `search.name-and-statement-hits-are-their-own-rows` | In no step of the Build order (`check_spec_build_order_shape` warned) | the guard | Step 3.7 |
+| 32 | contradiction | `read.filter-never-hides-selection` (`ui/sidebar-crud.md`) | Tagged GAP; the sidebar filter exempts selected rows and a test file is named for it | `SidebarView+Helpers.swift:289`; `SidebarFilterSelectionTests.swift` | Reported; that spec's lane re-tags |
+| 33 | contradiction | `kg.search.one-field` (`kg/kg-confidence-and-provenance.md`) and `search.graph.own-route` | Both describe `GET /api/kg/search`; they agree on the facts and neither names the other | the two lines | Cross-referenced in section P |
+| 34 | gap for a historian | dates | No date can be typed or picked in the app; `dates:` reads letters in artifacts | section D | `search.filter.by-written-date`, Steps 1.10 and 1.11 |
+| 35 | gap for a historian | a tier line | `/api/kg/*` is beta tier, so on a release-tier engine the graph's own routes are absent while `/api/search` still returns names and statements | `fichero-server/src/fichero_server/api/feature_tiers_generated.py:174` | Already said on `search.graph.own-route`; the name and statement legs inside `/api/search` are not gated |
+| 36 | stale | Record | The related-documents route moved from line 1642 to 2334 | `documents.py:2334` | Corrected in place |
+
+## Sources read for this review
+
+- **This spec's 84 lines**, the code they name and the tests they cite.
+- **Old notes, from git history** (deleted by the clean-up of 2026-11-28; cited as path@commit, read with `git show`):
+  - `agent-work/design/search-fabel-review.md@772a64cbb2^` (2026-07-25): saving is explicit; results are Library rows;
+    location scope apart from kind; one Settings choice for the default scope; smart folders "like Finder smart
+    folders"; "the compiled query is always visible and editable"; relevance "as a DEVONthink-style graphic, not a
+    percentage number"; for a search across projects, "naive merge will systematically favour whichever library is
+    smallest". Taken: questions 3, 4, 5, 8; `search.all-libraries.rows-say-their-library`.
+  - `agent-work/plans/SEARCH_PLAN_2026-08-19.md@b6e91e7476^`: one switch or two for exclusion (question 9); a visible
+    running state; the open conflict between a bottom bar everywhere (2026-08-11) and the field top right (#4604),
+    settled since by the 2026-11-13 and 2026-11-19 lines.
+  - `agent-work/plans/search-s2-implementation-plan.md@b6e91e7476^`: a failed search is "an inline banner in the
+    results header — never an empty grid". Taken: `search.failure.in-words-with-try-again`.
+  - `agent-work/proposals/2026-05-31-reality-check-search.md@56e03f75b2^`: the explain routes had no screen then, and
+    have none now (finding 28).
+  - `agent-work/status/SIDEBAR_STATUS.md@fee4cca781^`: the order of 2026-07-21, one list with no Saved Searches header
+    (question 3). `agent-work/design/sidebar-netnewswire-fabel-review.md@b8ea792d24^`: a filter never hides the
+    selection. `agent-work/reviews/2026-08-09-sidebar-toolbars-review.md@6328192648^`: the ⌥⌘F collision (question 2).
+- **Design notes kept**: `docs/contributor_manual/design/carried-from-working-notes.md`, "Search".
+- **Issues**: the manager's list of 2026-11-28 (all states) and the milestones `search`, `search-correct-and-fast`.
+- **Code**: the app's search and filter views and stores, the engine's search routes and `Database.search`, the MCP
+  server and the CLI, each cited where a line states a fact.
+
+## Where the other search and filter lines live
+
+This spec owns the search field, what a search returns and saved searches. These lines in other specs are part of the
+same subject and stay where they are; a change to one is made there.
+
+| What a person does | Lines | Spec |
+|---|---|---|
+| Sees the field and its scope menu | `shell.search.always-visible-with-scope`, `shell.search.field-stays-visible-ui-test` | `ui/panes-workspaces.md` |
+| Uses a pane's bottom bar and Filter | `panes.chrome.one-filter-pattern`, `panes.bar.one-filter-and-options-component`, `panes.bar.filter-field-like-xcode` | `ui/panes-workspaces.md` |
+| Filters the sidebar | `read.filter-never-hides-selection`, `sidebar.filter-menu.shows-toggles`, `sidebar.bar.filter-field-like-xcode`, `sidebar.bar.filter-menu-toggles-what-the-sidebar-shows`, `sidebar.bar.toggles-are-per-window` | `ui/sidebar-crud.md` |
+| Filters segments | `source.editor.segments-list-has-a-filter-bar` | `source/segment-editor-crud.md` |
+| Filters the names and statements tables | `kg.tables.filter.text`, `.entity-type`, `.claim-type`, `.combines-with-search`, `.empty-state`, `.pushdown` | `kg/kg-tables.md` |
+| Filters and sorts the catalogue table | `catalogue.table.sort-and-filter-on-the-server` | `ui/catalogue-table.md` |
+| Filters Activity | `activity.pane.bottom-bar-like-every-pane` | `ui/activity-pane.md` |
+| Sees hits in each view | `library.search.spatial-modes-share-one-projection`, `library.search.columns-show-hits-not-browse-root`, `library.input.type-select`, `explore.set.search-scopes-every-view` | `ui/library-view-modes.md`, `explore/explore.md` |
+| Sees hits lit in the Reader; finds in a page | `reader.highlight.search-hits-all-lit`, `reader.passage-channel.has-a-second-producer` | `ui/reader-view.md` |
+| Searches names and statements | `kg.search.one-field`, `kg.search.filters-are-the-lens`, `kg.search.what-connects-two-names`, `kg.query.filter-runs-in-the-database` | `kg/kg-confidence-and-provenance.md`, `kg/kg-store-and-query.md` |
+| Sees names and statements as results; Ask | `kg.render.search-results-group-by-kind`, `kg.render.find-a-name-from-anywhere`, `kg.render.ask-names-what-it-does` | `kg/kg-rendering.md` |
+| Matches old spellings, accents, dates | `histnorm.fuzzy-search`, `histnorm.accent-insensitive-search`, `histnorm.dual-field-model-not-built`, `histnorm.dates.search-and-sort` | `source/historical-text-normalization.md` |
+| Searches on iPad and iPhone | `ios.search.one-field` | `ui/iphone-ipad.md` |
+| Keeps saved searches: seeded folders, moving between projects, a workflow's input | `truth.sidebar.smart-folders-per-kind`, `transfer.search.scope-cut`, `nodeconfig.fields.search.saved-search` | `source/ground-truth.md`, `source/moving-between-projects.md`, `ui/workflow-node-config.md` |
+| Groups and maps results by meaning | `explore.meaning.group-search-results`, `explore.meaning.search-results-first`, `explore.meaning.search-within-the-map` | `explore/meaning.md` |
+| Searches the published site | `site.search-in-browser`, `iiif.serve.search` | `export/public-site.md`, `source/iiif.md` |
+
+## Issues and milestones (proposed to the manager)
+
+- **Milestones.** Stage 1 stays `search-correct-and-fast`; Stage 2 stays `search`. Proposed for Stage 3:
+  `search-narrowing-and-doors` (Steps 3.1 to 3.11). The pane-filter step (3.6) could instead sit in `panes-workspaces`
+  with `panes.bar.one-filter-and-options-component`, which it completes.
+- **Closes when its step lands:** #6781 (Steps 1.2 and 3.2), #4580 and #1791's search half (3.2), #6897 and #6898 and
+  #6914 (3.11), #3309's sort half (3.4), #1789 (3.9), #4114 (1.12 and 3.10), #4110 (2.9), #6729 (2.1 and 3.5),
+  #5028 (2.4), #5744 (2.2).
+- **Folded here, no longer needing a line of their own:** #2571's search part (Step 3.3), #1782 and #4119 (Step 1.7),
+  #4118 (Steps 2.4 and 3.7), #4236 (Step 1.2; left open until seen on the owner's project).
+- **Belong to other specs, named in the table above:** #4374, #4856, #6526, #7102, #5280, #3370, #1473, #5507 (pane
+  bars); #4099, #5293 (sidebar filter); #4745, #4768 (graph tables); #6770 (graph search); #5035, #5036, #3091
+  (explore).
+- **To file:** one issue for `search.acl.every-search-route-filters` (finding 13), which cites #4604 until then.
+
 ## Build order
 
 Stage 1 is the search review's ranked fixes (section 5 of the 2026-11-20 review), in rank order; a fix
@@ -831,7 +1105,7 @@ line here still cites. Engine tests sit under `fichero-server/tests/`, Swift tes
 
 ## Behavior counts
 
-84 behaviors (recounted 2026-11-28): **15 OK, 28 PARTIAL, 27 GAP, 14 BROKEN.**
+84 behaviors (recounted 2026-11-28, after the re-tags): **15 OK, 33 PARTIAL, 24 GAP, 12 BROKEN.**
 
 ## Redirect, not folded here
 
@@ -893,6 +1167,9 @@ finding was posted as GitHub-comment evidence with "Left OPEN; not closing mysel
 - **2026-10-04 (#5315):** a failed full-text index build is never only a log line: it shows as a
   failed job in Activity and in the project's health, each with Retry
   (`search.index-build-failure-is-a-failed-job`).
+- **2026-11-28 (manager):** a scope word restricts the results to its kind; `entities:X` returns names only and the
+  graph step does not run under it (`search.graph.scope-keeps-its-kind`). Whether that holds for every scope word is
+  `search.syntax.every-scope-keeps-its-kind`.
 
 ## Future (ideas, not scheduled)
 - (#4167, closed as not planned) Index documents, entities and notes into system Spotlight via App Intents and CoreSpotlight with deep links; depends on view URLs (#4171). What is taken from the system's index instead is in section K.
