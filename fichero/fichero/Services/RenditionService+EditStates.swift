@@ -24,11 +24,19 @@ extension DocumentRendition {
     /// Marks an id as an edit STATE rather than a stored rendition row.
     static let editStatePrefix = "edit:"
 
-    /// `edit:<role>:<documentId>` — document-scoped on purpose: the content
+    /// `edit:<role>:<documentId>[:<version>]` — document-scoped on purpose: the content
     /// cache is keyed by rendition id alone, so a constant sentinel would
-    /// serve one document's edited pixels for another's.
-    static func editStateId(role: String, documentId: String) -> String {
-        "\(editStatePrefix)\(role):\(documentId)"
+    /// serve one document's edited pixels for another's. The edited state also
+    /// carries the chain's version (its `updated_at`, the key the engine's
+    /// thumbnail and display are cut by), so every edit is a new id and no
+    /// cached bytes of an earlier chain can stand in for it (owner bug 2026-11-28).
+    static func editStateId(role: String, documentId: String, version: String? = nil) -> String {
+        "\(editStatePrefix)\(role):\(documentId)" + (version.map { ":\($0)" } ?? "")
+    }
+
+    /// The chain's version as an id part: its `updated_at` in seconds; nil for a chain that has none.
+    static func chainVersion(_ updatedAt: Date?) -> String? {
+        updatedAt.map { String($0.timeIntervalSince1970) }
     }
 
     /// The role encoded in an edit-state id; nil for a real rendition row.
@@ -53,7 +61,8 @@ extension DocumentRendition {
     static func editStates(
         documentId: String,
         operationKinds: [String],
-        existingCount: Int
+        existingCount: Int,
+        version: String? = nil
     ) -> [DocumentRendition] {
         guard !operationKinds.isEmpty else { return [] }
         var states: [DocumentRendition] = []
@@ -75,7 +84,7 @@ extension DocumentRendition {
         }
         states.append(
             DocumentRendition(
-                id: editStateId(role: editedRole, documentId: documentId),
+                id: editStateId(role: editedRole, documentId: documentId, version: version),
                 documentId: documentId,
                 role: editedRole,
                 path: "",
@@ -125,11 +134,12 @@ extension RenditionService {
         to items: [DocumentRendition],
         documentId: String
     ) async -> [DocumentRendition] {
-        let kinds = await savedOperationKinds(documentId: documentId)
+        let (kinds, version) = await savedOperations(documentId: documentId)
         let states = DocumentRendition.editStates(
             documentId: documentId,
             operationKinds: kinds,
-            existingCount: items.count
+            existingCount: items.count,
+            version: version
         )
         guard !states.isEmpty else { return items }
         // Original first, then whatever the engine staged, then Edited last:
@@ -140,15 +150,16 @@ extension RenditionService {
         return original + items + edited
     }
 
-    /// The `op` names in the document's saved edit chain, in order.
-    private func savedOperationKinds(documentId: String) async -> [String] {
+    /// The `op` names in the document's saved edit chain, in order, and the chain's version.
+    private func savedOperations(documentId: String) async -> ([String], String?) {
         do {
             let response = try await client.api
                 .getEditChainApiImagesDocumentIdEditsGet(path: .init(documentId: documentId))
                 .ok.body.json
             // The same decode the editor uses — one bridge from the free-form
             // op payload to typed ops, not a second hand-rolled one.
-            return try ImageEditingService.chain(from: response).operations.map(\.opKind)
+            let chain = try ImageEditingService.chain(from: response)
+            return (chain.operations.map(\.opKind), DocumentRendition.chainVersion(chain.updatedAt))
         } catch {
             // A document with no chain is the common case and the endpoint
             // answers it with an empty chain, so anything thrown here is a
@@ -156,7 +167,7 @@ extension RenditionService {
             logger.error(
                 "Edit chain unavailable for \(documentId); flipping original↔edited is off: \(String(describing: error))"
             )
-            return []
+            return ([], nil)
         }
     }
 

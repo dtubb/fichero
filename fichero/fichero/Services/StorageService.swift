@@ -23,6 +23,11 @@ class StorageService {
     private let client: FicheroClient
     private let configuredBaseURL: URL?
 
+    /// The library's rendition caches, cleared with this one's (owner bug 2026-11-28): the Preview shows a rendition
+    /// before it asks this service for the display image, so a caller that cleared only these caches (the Source
+    /// pane's Enhance, the window's Undo) refreshed the thumbnail and left the Preview on the pre-edit picture.
+    @ObservationIgnored weak var renditionService: RenditionService?
+
     /// In-memory cache keyed by `docId`. Prevents the "Loading thumbnail
     /// for document: X" storms the user was seeing — `.task` re-fires on
     /// every grid view identity reset (e.g., when filteredDocuments
@@ -400,6 +405,7 @@ class StorageService {
         thumbnailCacheOrder.removeAll { $0 == docId }
         displayPlatformImageCacheOrder.removeAll { $0 == docId }
         imageCacheEpoch[docId] = (imageCacheEpoch[docId] ?? 0) + 1
+        renditionService?.invalidate(documentId: docId)
     }
 
     /// Clear every in-memory byte/image cache, used when the app switches engine hosts.
