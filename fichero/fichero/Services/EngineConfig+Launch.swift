@@ -222,12 +222,25 @@ extension EngineConfig {
         // writable in the sandbox, (b) is short, and (c) is shared with the
         // sandbox-inherited engine subprocess — so a short name there stays well
         // under the limit. The engine gets the exact absolute path via env.
-        let dir = NSTemporaryDirectory() as NSString
-        let path = dir.appendingPathComponent("fichero.sock")
+        let path = udsSocketPath(
+            sandboxed: ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil,
+            temporaryDirectory: NSTemporaryDirectory(), home: NSHomeDirectory(), bundleId: Bundle.main.bundleIdentifier
+        )
         // Fail loud rather than silently binding a truncated path: if even this is
         // over the limit (pathological container prefix), that's a real bug.
         assert(path.utf8.count <= 104, "UDS socket path exceeds sun_path limit: \(path)")
         return path
+    }
+
+    /// The socket in the app's container `tmp`, sandboxed or not. Sandboxed, that IS `NSTemporaryDirectory()`.
+    /// Unsandboxed (the Dev Local Debug build), `NSTemporaryDirectory()` is the user's `/var/folders/…/T/`, which no
+    /// engine binds: the dev engine binds the container path (`start_dev_local_engine.sh`), and the app reached it only
+    /// through a hand-made symlink (2026-11-28). Pure so both cases are tested.
+    nonisolated static func udsSocketPath(sandboxed: Bool, temporaryDirectory: String, home: String, bundleId: String?) -> String {
+        guard !sandboxed, let bundleId, !bundleId.isEmpty else {
+            return (temporaryDirectory as NSString).appendingPathComponent("fichero.sock")
+        }
+        return (home as NSString).appendingPathComponent("Library/Containers/\(bundleId)/Data/tmp/fichero.sock")
     }
 
     /// Pure strategy → transport mapping, dependency-injected so all five cases
