@@ -248,6 +248,11 @@ class JobBlocked(JobDeferred):
         self.blocked_by = blocked_by
 
 
+class JobPaused(Exception):
+    """Raised by a job's run that must not go on until a person says so: the row ends `paused` with `str(exc)` as its
+    words, no lane picks it, and the row's Continue lets it go (`activity.run.failed-is-never-requeued-by-itself`)."""
+
+
 class JobOutOfReach(Exception):
     """Raised by a remote job's run when this engine cannot reach the place its work runs (it cannot
     read the token for it) while that work may still be running there (#5449,
@@ -666,6 +671,9 @@ PAUSING = "Pausing at its next step"
 #: A recipe run off the lane while its pause holds (`recipes/runner.py`): parked on its paused step run, or between steps.
 PAUSED_WITH_RUN = "Paused with its run"
 PAUSED_BETWEEN_STEPS = "Paused between steps"
+#: A recipe parked on a step's run whose row is gone: held until the person's Continue, which runs that step again
+#: (`activity.run.failed-is-never-requeued-by-itself`).
+STEP_RUN_GONE = "Its step's run is gone. Continue to run that step again"
 #: What the open gives every row the quit (or a crash) left unfinished: paused, for the person to continue
 #: (`activity.launch.nothing-starts-one-alert`, owner 2026-11-13).
 QUIT_REASON = "Stopped when Fichero quit"
@@ -2929,6 +2937,13 @@ def resume(db: "Database") -> None:
         f"WHERE state IN ('waiting', 'running') AND reason IN (?, ?, ?){not_live}",
         [PAUSING, PAUSED_REASON, PAUSING, PAUSED_WITH_RUN, PAUSED_BETWEEN_STEPS, *live],
     )
+    # A recipe parked on a step's run whose row is gone (deleted, or swept above) says so: Continue runs that step again.
+    for job_id, detail in db.execute_fetchall(
+        "SELECT id, detail FROM jobs WHERE state = 'paused' AND reason = ? AND detail IS NOT NULL", [PAUSED_WITH_RUN]
+    ):
+        child = (json.loads(detail).get("awaiting") or {}).get("child")
+        if child and db.execute_fetchone("SELECT 1 FROM jobs WHERE id = ?", [child]) is None:
+            db.execute("UPDATE jobs SET reason = ? WHERE id = ?", [STEP_RUN_GONE, job_id])
     # Nothing starts by itself after a quit (owner 2026-11-13, `activity.launch.nothing-starts-one-alert`): every row the
     # quit or a crash left unfinished, running or still queued, is PAUSED and says so; the launch alert lists them
     # (`stopped_at_quit`) and only the person's Continue lets them go (`continue_after_quit`). A job on Hugging Face or a
@@ -6074,6 +6089,8 @@ class _Scheduler:
         except JobDeferred as exc:
             state, reason, error = "waiting", str(exc), exc
             blocked_by = getattr(exc, "blocked_by", None)  # blocked on something: never picked until it ends
+        except JobPaused as exc:  # held for the person: paused, never failed, never back to waiting
+            state, reason, error = "paused", str(exc), None
         except JobOutOfReach as exc:
             state, reason, error = "running", str(exc), exc
         except Exception as exc:  # noqa: BLE001 -- recorded on the row, and handed to whoever waits

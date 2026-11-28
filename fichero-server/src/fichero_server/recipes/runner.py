@@ -454,6 +454,19 @@ def _adopt_step_run(thread_id: str, parent: str) -> tuple[str, str, str | None]:
     return thread_id, ("done" if status == "completed" else "failed"), (None if status == "completed" else outcome_why(status, error))
 
 
+def _hold_if_step_run_is_gone(db: Any, thread_id: str) -> None:
+    """The run this recipe parked on has no job row and no state of its own (it was deleted): the recipe is held, paused, for
+    the person's Continue, which runs that step again (`pause_recipe`). Read as a failed step, the recipe went on to its next
+    steps by itself (`activity.run.failed-is-never-requeued-by-itself`, #6584). A run whose row alone was cleared is adopted."""
+    from fichero_server.execution.runner import _get_workflow_state
+
+    try:
+        jobs._job_row(db, thread_id)
+    except KeyError:
+        if _get_workflow_state(thread_id) is None:
+            raise jobs.JobPaused(jobs.STEP_RUN_GONE) from None
+
+
 def _park(db: Any, job_id: str, detail: dict[str, Any], card: dict[str, Any], thread_id: str) -> None:
     """Park the recipe on a paused step run: remember the run, go back to waiting (off the lane), come back soon to look again."""
     detail["awaiting"] = {"card": card.get("id"), "child": thread_id}
@@ -1034,7 +1047,8 @@ logger = logging.getLogger(__name__)
 
 
 #: What the queue raises through a step on purpose (stop, come back later, out of reach, a pause): never swallowed as an error.
-_RUN_CONTROL = (jobs.JobCancelled, jobs.JobDeferred, jobs.JobOutOfReach, ParkedOnStepRun, WorkflowPaused, WorkflowCancelled)
+_RUN_CONTROL = (jobs.JobCancelled, jobs.JobDeferred, jobs.JobPaused, jobs.JobOutOfReach, ParkedOnStepRun, WorkflowPaused,
+                WorkflowCancelled)
 
 
 def _title_of(card: dict[str, Any]) -> str:
@@ -1390,7 +1404,8 @@ def _run(db: Any, job_id: str) -> dict[str, Any]:
         _hold_the_run_cap(db, job_id)
         return _run_the_plan(db, job_id)
     except (RunEnded, *_RUN_CONTROL) as exc:
-        deferred = isinstance(exc, (jobs.JobDeferred, ParkedOnStepRun, WorkflowPaused))  # it comes back: its run cap stays
+        # it comes back: its run cap stays
+        deferred = isinstance(exc, (jobs.JobDeferred, jobs.JobPaused, ParkedOnStepRun, WorkflowPaused))
         raise
     except Exception as exc:  # noqa: BLE001 -- a slip in the run's own plan ends it in plain words, its work kept (#6298)
         from fichero_server.llm import failure
@@ -1927,13 +1942,15 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
             continue
         if early is None:  # a step already running beside the one before it is not held back: it is running
             _wait_out_a_pause(db, job_id)  # Pause between steps holds the next step until Resume or Stop (#5933)
+        waiting_on = detail.get("awaiting") or {}
+        adopt = waiting_on.get("child") if waiting_on.get("card") == card.get("id") else None
+        if adopt:
+            _hold_if_step_run_is_gone(db, adopt)
         # Running on this batch: its state is its own until this batch's job ends, not an earlier batch's job's.
         before, before_child = step["state"], step.get("child_id")
         step.update(state="running", child_id=None)
         jobs.save_detail(db, job_id, json.dumps(detail), reason=jobs.STOPPING if _stop_asked(job_id) else
                          f"Running step {named}: {_folders_words(detail)}")
-        waiting_on = detail.get("awaiting") or {}
-        adopt = waiting_on.get("child") if waiting_on.get("card") == card.get("id") else None
         done_notes.pop(job_id, None)
         if card.get("job") in PAGE_NOTED_JOBS:
             # Each page the step finishes is noted on the run's detail as it finishes (`done.page_finished`), saved at once.
