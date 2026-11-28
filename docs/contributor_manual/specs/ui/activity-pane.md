@@ -2911,10 +2911,10 @@ and node, not by job); a retry action for failed pages.
   (`fichero-server/tests/unit/db/test_stale_vectors_marked_5360.py`). The entity Inspector response carries it as `stale_reason`
   (`fichero-server/tests/unit/api/test_routes_entity_inspector.py`). Still a gap: the Mac Inspector does not show
   "out of date" yet, and other derived rows (claims, mentions) have no marker.
-- `activity.derived.coalesced` — **[PARTIAL]** (#5360) many corrections to one page
+- `activity.derived.coalesced` — **[OK]** (#5360) many corrections to one page
   make one recompute job after a short quiet period. Built: one waiting job per kind and page
   (`fichero-server/tests/unit/jobs/test_job_queue.py`); the page's re-embed waits QUIET_SECONDS and each correction pushes it later
-  (`fichero-server/tests/unit/jobs/test_reembed_waits_for_a_quiet_period_5360.py`). Still a gap: the names re-read job does not wait yet.
+  (`fichero-server/tests/unit/jobs/test_reembed_waits_for_a_quiet_period_5360.py`). Built 2026-11-28: the names re-read job (`read-names-again`) waits for the same quiet period and is pushed later by each correction (`page_text_cache.queue_reread_names`; the same file, `test_the_names_reread_waits_for_the_same_quiet_period_and_is_pushed_later_too`; 2 passed on the worker Mac, with `fichero-server/tests/unit/jobs/test_job_queue.py` 15 passed).
 - `activity.derived.person-work-kept` — **[PARTIAL]** (#5361) a recompute withdraws
   only untouched machine rows; a row a person curated is kept and flagged with old and new excerpt.
   Built: the purge removes only draft rows nobody checked, linked or annotated (and keeps an entity
