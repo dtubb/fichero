@@ -185,12 +185,12 @@ class LinkEvidence(BaseModel):
     #: The person, the recognizer's name, or the model.
     source: str = Field(default="", max_length=200)
     method_version: str | None = Field(default=None, max_length=100)
-    score: float | None = None
+    score: float | None = Field(default=None, ge=0, le=1)
     #: A SHORT reason, never source text: it lands in the audit chain.
     reason: str | None = Field(default=None, max_length=500)
     #: Where on each end the evidence points (a torn edge, a hole, a line of text).
-    from_segment_id: str | None = None
-    to_segment_id: str | None = None
+    from_segment_id: str | None = Field(default=None, max_length=64)
+    to_segment_id: str | None = Field(default=None, max_length=64)
 
 
 class LibraryLinkType(BaseModel):

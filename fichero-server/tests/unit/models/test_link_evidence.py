@@ -47,6 +47,12 @@ def test_evidence_text_and_list_are_capped(db):
         _link(db, a, b, "joins", evidence=[{"source_kind": "model", "source": "m", "reason": "x" * 5000}])
     with pytest.raises(Exception):
         _link(db, a, b, "joins", evidence=[{"source_kind": "model", "source": "m"}] * 500)
+    from pydantic import ValidationError
+
+    for field, value in (("from_segment_id", "s" * 5000), ("to_segment_id", "s" * 5000),
+                         ("score", 1.5), ("score", -0.1)):
+        with pytest.raises(ValidationError):
+            _link(db, a, b, "joins", evidence=[{"source_kind": "model", "source": "m", field: value}])
 
 
 def test_an_unknown_or_cased_source_kind_is_refused(db):
