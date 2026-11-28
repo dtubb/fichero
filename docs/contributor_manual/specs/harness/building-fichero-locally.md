@@ -3069,6 +3069,12 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   phase's `planned` milestones are listed as notes. The ETA's groups are its phases once it reads. PyYAML is an optional
   dependency (`roadmap`), imported lazily; without it the verb refuses with a `roadmap` row. Tests:
   `fichero-builder/tests/test_roadmap.py`.
+- `local.loop.from-roadmap` [OK] (owner 2026-11-28, master plan section 10 step 3) — with `[loop].from_roadmap = true` the loop,
+  at every tick, takes the lanes it ticks from the current phase of `roadmap.yaml` (the first, not `beside`, whose milestones
+  have open issues on GitHub, worked out at most every 30 min): that phase's `lane_ids`, the lanes `[loop].only` names by hand,
+  and `owner-bugs`; and caps its working sessions at the phase's `lanes` plus the one spec lane. Each change of phase is a
+  `loop`/`phase` row. A roadmap that cannot be read, or a GitHub that does not answer, keeps `[loop].only` as written, with
+  one `roadmap-unread` row a spell; the flag off, nothing changes. Tests: `fichero-builder/tests/test_roadmap.py`.
 - `local.roadmap.questions` [OK] — `builder roadmap questions [--all] [--json]` lists `roadmap/questions.yaml`'s questions with no
   answer (with `--all`, every one), each with its group, recommendation and milestone. Tests: `fichero-builder/tests/test_roadmap.py`.
 - `builder-console.roadmap.eta` [OK] (owner 2026-11-28, master plan section 10 step 1) (`eta.py`) — for each milestone, each

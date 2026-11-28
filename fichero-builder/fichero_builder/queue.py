@@ -2927,6 +2927,7 @@ def apply_train(res: train.Result, spec: list) -> None:
 
 
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
+    workers_n = min(workers_n, LANES_CAP[0]) if LANES_CAP[0] else workers_n  # local.loop.from-roadmap: the phase's lane count
     busy = False
     DISK_HELD.clear()
     PARKED.clear()
@@ -3056,6 +3057,43 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
     return n
 
 
+SPEC_LANES = 1  # owner 2026-11-28: 6 writing lanes and 1 spec lane; a phase's `lanes` counts the writing ones
+ROADMAP_S = 1800  # the current phase is worked out from GitHub's open counts at most this often
+PHASE: dict = {}  # local.loop.from-roadmap: {at, id, lanes, lane_ids, why}
+LANES_CAP: list = [0]  # the phase's workers cap (0 = none: workers_n as started)
+
+
+def from_roadmap(root, cfg: dict, now: float | None = None, open_counts=None) -> None:
+    """local.loop.from-roadmap: with [loop].from_roadmap, the lanes ticked are the current phase's `lane_ids`, the hand-named
+    [loop].only lanes and `owner-bugs`; the workers are capped at the phase's `lanes` plus the spec lane. A roadmap that cannot be
+    read, or a GitHub that does not answer, keeps [loop].only as it is, with one row a spell."""
+    from fichero_builder import roadmap
+    now = time.time() if now is None else now
+    if not cfg.get("from_roadmap"):
+        LANES_CAP[0] = 0
+        PHASE.clear()
+        return
+    if not PHASE or now - PHASE.get("at", 0) >= ROADMAP_S:
+        try:
+            counts = (open_counts or roadmap.open_counts)(root)
+            if counts is None:
+                raise roadmap.Missing("GitHub did not answer the milestones' open counts")
+            p = roadmap.current(roadmap.load(root), counts.get)
+            PHASE.clear()
+            PHASE.update(at=now, id=p["id"] if p else "", lanes=int(p.get("lanes") or 0) if p else 0,
+                         lane_ids=tuple(p.get("lane_ids") or ()) if p else (), why="")
+            journal.append("loop", state="phase", phase=PHASE["id"], lanes=PHASE["lanes"], lane_ids=list(PHASE["lane_ids"]))
+        except roadmap.Missing as e:
+            if PHASE.get("why") != str(e):
+                journal.append("loop", state="roadmap-unread", detail=str(e)[:300])
+            PHASE.update(at=now, why=str(e))
+    if not PHASE.get("id"):
+        LANES_CAP[0] = 0
+        return
+    ONLY[0] = tuple(dict.fromkeys((*PHASE["lane_ids"], *cfg.get("only", ()), "owner-bugs")))
+    LANES_CAP[0] = PHASE["lanes"] + SPEC_LANES if PHASE["lanes"] else 0
+
+
 def reload_rules(root) -> None:
     """#6589: `[loop]` of harness.toml, read at every tick: a new lane in `only` needs no restart. An unreadable file keeps what was set."""
     f = Path(root) / "harness.toml"
@@ -3064,6 +3102,7 @@ def reload_rules(root) -> None:
     except (OSError, tomllib.TOMLDecodeError):
         return
     apply_loop_cfg(cfg)
+    from_roadmap(root, cfg)
     try:
         TRAIN[0] = train.load(tomllib.loads(f.read_text()))
     except (ValueError, tomllib.TOMLDecodeError) as e:  # the running loop keeps the last good [train] and says so
