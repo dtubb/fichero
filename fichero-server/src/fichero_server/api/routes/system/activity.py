@@ -1618,6 +1618,9 @@ async def get_job_log(
         lines.append(JobLogLine(timestamp=entry.get("at"), level=str(entry.get("level") or "info"),
                                 message=str(entry["message"]), job_id=row, detail="developer"))
 
+    for row, cause in job_queue.paused_causes(db, list(rows)):  # the raw text behind a paused row's words (decision 27)
+        lines.append(JobLogLine(timestamp=None, level="warning", message=cause, job_id=row, detail="developer"))
+
     def order(line: JobLogLine) -> tuple[int, datetime]:
         # A line with no time (what a row waits for now) is the newest.
         if line.timestamp is None:

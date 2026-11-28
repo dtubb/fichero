@@ -601,6 +601,24 @@ def note_call_log(message: str, *, level: str = "info") -> None:
     db.execute("UPDATE jobs SET detail = ? WHERE id = ?", [json.dumps(detail), job_id])
 
 
+def paused_causes(db: "Database", job_ids: list[str]) -> list[tuple[str, str]]:
+    """The raw text of what paused each of these rows, as (row id, "<error type>: <error text>"): what `_with_error_detail`
+    kept when the row ended paused. The row's own words stay the person's (`activity.log.raw-always-rendered`)."""
+    if not job_ids:
+        return []
+    _ensure(db)
+    rows = db.execute_fetchall(
+        f"SELECT id, detail FROM jobs WHERE id IN ({', '.join('?' for _ in job_ids)}) AND state = 'paused' AND detail LIKE ?",
+        [*job_ids, '%"error"%'],
+    )
+    out = []
+    for job_id, detail in rows:
+        kept = json.loads(detail)
+        if isinstance(kept, dict) and kept.get("error"):
+            out.append((job_id, f"{kept.get('error_type') or 'Error'}: {kept['error']}"))
+    return out
+
+
 def logged_lines(
     db: "Database", job_ids: list[str]
 ) -> list[tuple[str, dict[str, Any]]]:
