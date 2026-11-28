@@ -86,6 +86,9 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
     /// Whether the head shows its Focus (full-screen) button (#7103). False where the pane's own controls already
     /// hold one: the Source head on a page, whose button opens the page reader.
     var showsFocusButton = true
+    /// Whether the pane's controls have anything to show now: a head whose controls show only when there is something
+    /// (the Segments counts) passes false when there is nothing, so no empty island is drawn (owner 2026-11-28).
+    var showsControls = true
 
     @State private var showsTools = false
     /// Split actions arrive from the pane's own environment, so EVERY
@@ -477,7 +480,7 @@ extension PaneHead {
     /// at the right. AnyView per rung is load-bearing (the #4331 rule, as the crumb ladder).
     @ViewBuilder
     private var controlsCapsule: some View {
-        if Controls.self != EmptyView.self || hasChrome {
+        if hasControls || hasChrome {
             ViewThatFits(in: .horizontal) {
                 AnyView(HStack(spacing: PaneHeadMetrics.capsuleSpacing) {
                     toolsIsland
@@ -488,12 +491,14 @@ extension PaneHead {
         }
     }
 
+    private var hasControls: Bool { Controls.self != EmptyView.self && showsControls }
+
     private var hasChrome: Bool { hasFocusButton || Tools.self != EmptyView.self }
 
     /// The pane's own controls in their island; none when the pane has no controls.
     @ViewBuilder
     private var toolsIsland: some View {
-        if Controls.self != EmptyView.self {
+        if hasControls {
             capsule { inRowControls }
         }
     }
