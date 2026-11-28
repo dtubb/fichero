@@ -1702,3 +1702,254 @@ async def flows_onto_page(
                for order, last, relation in kept],
         withheld=len(found) - len(kept),
     )
+
+
+# ---------------------------------------------------------------------------
+# Flow continuations (#7109): listed, re-pointed and ended.
+# `source.editor.orders.flows-listed-changed-and-removed`
+# ---------------------------------------------------------------------------
+
+
+def _live_flow(db: Database, order_id: str) -> ReadingOrder:
+    order = _live_order(db, order_id)
+    if order.kind != ReadingOrderKind.flow.value:
+        raise HTTPException(status_code=409, detail=f"“{order.name}” is not a flow")
+    return order
+
+
+def _continuing_entry(db: Database, order: ReadingOrder, entry_id: str) -> tuple[ReadingOrderEntry, Segment, Segment]:
+    """`entry_id` of the flow, the top-level entry before it, and both segments -- or a refusal in words when
+    the entry is not the second end of a crossing between two pages."""
+    entry = db.get(ReadingOrderEntry, entry_id)
+    if entry is None or entry.order_id != order.id:
+        raise HTTPException(status_code=404, detail=f"“{order.name}” has no entry {entry_id}")
+    level = entries_in_sequence(db, order.id)
+    at = next((i for i, row in enumerate(level) if row.id == entry.id), None)
+    previous = db.get(Segment, level[at - 1].segment_id) if at else None
+    here = db.get(Segment, entry.segment_id)
+    if previous is None or here is None or previous.document_id == here.document_id:
+        raise HTTPException(status_code=409, detail="this entry does not continue from another page")
+    return entry, previous, here
+
+
+class FlowUpdateParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: str
+    #: The continuation's second entry: it keeps its place and takes `segment_id`.
+    entry_id: str
+    segment_id: str
+
+
+def _invert_flow_update(before, after, ctx: ActionContext):
+    if not before or not before.get("segment_id"):
+        return None
+    return ("reading_order.flow_update", {
+        "order_id": before["order_id"], "entry_id": before["entry_id"], "segment_id": before["segment_id"],
+    })
+
+
+@action(
+    "reading_order.flow_update",
+    FlowUpdateParams,
+    domains=["reading_order"],
+    undoable=True,
+    invert=_invert_flow_update,
+)
+def _action_flow_update(db: Database, params: FlowUpdateParams, ctx: ActionContext):
+    """Point a continuation's second entry at another segment of the page it arrives on."""
+    order = _live_flow(db, params.order_id)
+    entry, previous, current = _continuing_entry(db, order, params.entry_id)
+    target = db.get(Segment, params.segment_id)
+    if target is None or target.deleted_at is not None:
+        raise HTTPException(status_code=404, detail=f"Segment not found: {params.segment_id}")
+    if any(row.segment_id == target.id for row in db.query(ReadingOrderEntry, order_id=order.id)):
+        raise HTTPException(status_code=409, detail=f"“{order.name}” already holds that segment")
+    if target.document_id == previous.document_id:
+        raise HTTPException(
+            status_code=422,
+            detail="a flow continues onto another page; that segment is on the page it comes from",
+        )
+    entry.segment_id = target.id
+    db.save(entry)
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[order.id],
+        before={"order_id": order.id, "entry_id": entry.id, "segment_id": current.id},
+        after={"order_id": order.id, "entry_id": entry.id, "segment_id": target.id},
+        emit_type="reading_order.changed",
+        pass_ids=[order.pass_id],
+        document_ids=sorted({order.document_id, previous.document_id, current.document_id, target.document_id}),
+    )
+    return {"order_id": order.id, "entry_id": entry.id, "segment_id": target.id}, spec
+
+
+class FlowRemoveParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: str
+    #: A continuation's second entry: it and every entry after it leave the flow.
+    entry_id: str
+
+
+class FlowRestoreParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: str
+    entries: list[dict]
+
+
+def _invert_flow_remove(before, after, ctx: ActionContext):
+    if not before or not before.get("entries"):
+        return None
+    return ("reading_order.flow_restore", {"order_id": before["order_id"], "entries": before["entries"]})
+
+
+@action(
+    "reading_order.flow_remove",
+    FlowRemoveParams,
+    domains=["reading_order"],
+    undoable=True,
+    invert=_invert_flow_remove,
+)
+def _action_flow_remove(db: Database, params: FlowRemoveParams, ctx: ActionContext):
+    """End the flow before one entry: the entry, every later one and what is nested under them leave it.
+    The segments are untouched."""
+    order = _live_flow(db, params.order_id)
+    entry, previous, current = _continuing_entry(db, order, params.entry_id)
+    level = entries_in_sequence(db, order.id)
+    going = [row.id for row in level[next(i for i, row in enumerate(level) if row.id == entry.id):]]
+    every = db.query(ReadingOrderEntry, order_id=order.id)
+    doomed = set(going)
+    grew = True
+    while grew:                       # entries nested under a leaving entry leave with it
+        grew = False
+        for row in every:
+            if row.parent_entry_id in doomed and row.id not in doomed:
+                doomed.add(row.id)
+                grew = True
+    taken = [row for row in every if row.id in doomed]
+    snapshot = [{field: getattr(row, field) for field in ENTRY_FIELDS} for row in taken]
+    pages = {order.document_id, previous.document_id}
+    for row in taken:
+        segment = db.get(Segment, row.segment_id)
+        if segment is not None:
+            pages.add(segment.document_id)
+        db.delete(row)
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[order.id],
+        before={"order_id": order.id, "entries": snapshot},
+        after={"order_id": order.id, "removed": len(snapshot)},
+        emit_type="reading_order.changed",
+        pass_ids=[order.pass_id],
+        document_ids=sorted(pages),
+    )
+    return {"order_id": order.id, "removed": len(snapshot)}, spec
+
+
+@action(
+    "reading_order.flow_restore",
+    FlowRestoreParams,
+    domains=["reading_order"],
+    undoable=False,
+)
+def _action_flow_restore(db: Database, params: FlowRestoreParams, ctx: ActionContext):
+    """Write back the entries a `flow_remove` took, where they were."""
+    order = _live_order(db, params.order_id)
+    restore_segment_entries(db, params.entries)
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[order.id],
+        before={"order_id": order.id},
+        after={"order_id": order.id, "restored": len(params.entries)},
+        emit_type="reading_order.changed",
+        pass_ids=[order.pass_id],
+        document_ids=[order.document_id],
+    )
+    return {"order_id": order.id, "restored": len(params.entries)}, spec
+
+
+class FlowContinuation(BaseModel):
+    """One crossing of a flow from a segment on one page to the next entry's segment on another."""
+
+    order_id: str
+    order_name: str
+    #: "outgoing": the first segment is on the page asked about; "incoming": the second is.
+    direction: str
+    #: The second entry: what `flow_update` and `flow_remove` take.
+    entry_id: str
+    from_segment_id: str
+    to_segment_id: str
+    from_page_id: str
+    to_page_id: str
+    from_page_name: str
+    to_page_name: str
+    #: The segment's kind and its number among its page's segments of that kind in page order: "Region 3".
+    from_label: str
+    to_label: str
+
+
+class FlowContinuationsResponse(BaseModel):
+    document_id: str
+    continuations: list[FlowContinuation]
+    #: Continuations whose other page this caller may not read, left out and counted.
+    withheld: int = 0
+
+
+def _segment_label(db: Database, segment: Segment, cache: dict[str, list[Segment]]) -> str:
+    if segment.document_id not in cache:
+        cache[segment.document_id] = sorted(
+            (row for row in db.query(Segment, document_id=segment.document_id) if row.deleted_at is None),
+            key=_segment_order_key,
+        )
+    same_kind = [row for row in cache[segment.document_id] if row.kind == segment.kind]
+    number = next((i for i, row in enumerate(same_kind, 1) if row.id == segment.id), 0)
+    return f"{segment.kind.capitalize()} {number}"
+
+
+@router.get("/flows/document/{document_id}", response_model=FlowContinuationsResponse)
+async def flow_continuations(
+    document_id: str,
+    request: Request,
+    x_fichero_library_path: str | None = Depends(optional_library_path),
+    db: Database = Depends(get_library_database),
+) -> FlowContinuationsResponse:
+    """`GET /api/reading-orders/flows/document/{document_id}` -- the crossings of live flows that leave this
+    page or arrive on it."""
+    from fichero_server.api.main import readable_documents
+    from fichero_server.models import Document
+
+    page = db.get(Document, document_id)
+    if page is None or page.deleted_at is not None:
+        raise HTTPException(status_code=404, detail=f"Document not found: {document_id}")
+    mine = {row.id for row in db.query(Segment, document_id=document_id) if row.deleted_at is None}
+    order_ids = sorted({row.order_id for row in db.query_in(ReadingOrderEntry, "segment_id", sorted(mine))})
+    found: list[tuple[FlowContinuation, str]] = []
+    labels: dict[str, list[Segment]] = {}
+    for order in db.query_in(ReadingOrder, "id", order_ids):
+        if order.deleted_at is not None or order.kind != ReadingOrderKind.flow.value:
+            continue
+        level = entries_in_sequence(db, order.id)
+        segments = {row.id: db.get(Segment, row.segment_id) for row in level}
+        for before, after in zip(level, level[1:]):
+            first, second = segments[before.id], segments[after.id]
+            if first is None or second is None or first.document_id == second.document_id:
+                continue
+            if document_id not in (first.document_id, second.document_id):
+                continue
+            first_page, second_page = db.get(Document, first.document_id), db.get(Document, second.document_id)
+            found.append((FlowContinuation(
+                order_id=order.id, order_name=order.name,
+                direction="outgoing" if first.document_id == document_id else "incoming",
+                entry_id=after.id, from_segment_id=first.id, to_segment_id=second.id,
+                from_page_id=first.document_id, to_page_id=second.document_id,
+                from_page_name=first_page.name if first_page else "", to_page_name=second_page.name if second_page else "",
+                from_label=_segment_label(db, first, labels), to_label=_segment_label(db, second, labels),
+            ), second.document_id if first.document_id == document_id else first.document_id))
+    readable = set(readable_documents(request, x_fichero_library_path, sorted({other for _c, other in found})))
+    kept = [row for row, other in found if other in readable]
+    kept.sort(key=lambda row: (row.direction != "outgoing", row.order_name, row.entry_id))
+    return FlowContinuationsResponse(document_id=document_id, continuations=kept, withheld=len(found) - len(kept))
