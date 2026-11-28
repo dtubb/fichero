@@ -197,12 +197,7 @@ struct PaneMenuEntries: View {
         case .pane:
             Menu(item.title) {
                 if let kindSwitcher {
-                    ForEach(PaneSpec.Kind.selectableKinds, id: \.rawValue) { kind in
-                        Button { kindSwitcher.switchKind(kind) } label: {
-                            // The current kind ticked, as the menu's other choices are.
-                            Label(kind.title, systemImage: kind == kindSwitcher.currentKind ? "checkmark" : kind.icon)
-                        }
-                    }
+                    ForEach(PaneSpec.Kind.selectableKinds, id: \.rawValue) { kind in paneKindRow(kind, kindSwitcher) }
                 }
             }
         case .viewAs:
@@ -299,6 +294,22 @@ enum PaneMenuItem: CaseIterable, Hashable {
 }
 
 extension PaneMenuEntries {
+    /// One kind under Pane ▸ (the current one ticked): a submenu of its views where it has views the menu can set
+    /// (owner 2026-11-28: Pane ▸ Items ▸ List), else the kind itself.
+    @ViewBuilder
+    fileprivate func paneKindRow(_ kind: PaneSpec.Kind, _ switcher: PaneKindSwitcher) -> some View {
+        let label = Label(kind.title, systemImage: kind == switcher.currentKind ? "checkmark" : kind.icon)
+        if let switchView = switcher.switchView, !kind.viewChoices.isEmpty {
+            Menu {
+                ForEach(kind.viewChoices) { view in
+                    Button { switchView(kind, view.id) } label: { Label(view.title, systemImage: view.icon) }
+                }
+            } label: { label }
+        } else {
+            Button { switcher.switchKind(kind) } label: { label }
+        }
+    }
+
     @ViewBuilder
     fileprivate func paneOption(_ option: PaneOption) -> some View {
         switch option {
