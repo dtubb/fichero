@@ -33,8 +33,8 @@ final class TranscriptionFontWiringShapeTests: XCTestCase {
 
     func testThePaneMenuOffersFontOnlyOnTranscriptionPanes() throws {
         // Font is a Pane Option only where the pane offers it (#6741: Pane Options ▸ Font ▸).
-        XCTAssertEqual(PaneMenuEntries.paneOptions(offersFont: true, show: nil, offersOrder: false), [.font])
-        XCTAssertEqual(PaneMenuEntries.paneOptions(offersFont: false, show: nil, offersOrder: false), [])
+        XCTAssertEqual(PaneMenuEntries.paneOptions(offersFont: true, offersOrder: false), [.font])
+        XCTAssertEqual(PaneMenuEntries.paneOptions(offersFont: false, offersOrder: false), [])
         XCTAssertTrue(try AppSource.code("Views/Reader/Page/ReadingPaneView.swift").contains(".environment(\\.offersTranscriptionFont, true)"))
         XCTAssertTrue(try AppSource.code("Views/Shell/ContentView/Layout/ContentView+PreviewPaneHead.swift")
             .contains(".environment(\\.offersTranscriptionFont, true)"))

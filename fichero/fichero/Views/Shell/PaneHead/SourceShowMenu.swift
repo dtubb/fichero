@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The page's display switches, as the mounted canvas (an image or a PDF page) publishes them to the pane head
-/// (`PreviewPaneChrome.showSwitches`). Nil switch: the canvas has no such layer, so the menu leaves it out.
+/// The page's display switches, as the mounted canvas (an image or a PDF page) hands them to its bottom bar. Nil
+/// switch: the canvas has no such layer, so the menu leaves it out.
 struct SourceShowSwitches {
     var image: Binding<Bool>?
     var annotations: Binding<Bool>?
@@ -20,8 +20,8 @@ struct SourceShowSwitches {
     var hasSwitches: Bool { wordBoxes != nil || annotations != nil || image != nil }
 }
 
-/// Pane Options ▸ Show ▸ in a Source pane's menu (`panes.head.one-menu-button`, #6741): the ONE owner of the page's
-/// display switches -- the image on or off, and the layers over it. It was the quiet bar's What to show menu.
+/// The Source bar's Metadata (owner 2026-11-28: what a page shows is Metadata): the ONE owner of the page's display
+/// switches -- the image on or off, and the layers over it.
 struct SourceShowMenuItems: View {
     let switches: SourceShowSwitches
 

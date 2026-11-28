@@ -3,18 +3,16 @@ import SwiftUI
 import Testing
 
 /// `panes.head.one-menu-button` (#6741): Pane Options ▸ holds only what the pane's kind has -- Font ▸ for a Reader,
-/// Show ▸ (the page's overlays) for Source, Order ▸ for Layout Order -- in that order.
+/// Order ▸ for Layout Order. Source's overlays are the bottom bar's Metadata (owner 2026-11-28: "Metadata is where you
+/// choose what to show").
 @MainActor
 struct PaneOptionsTests {
-    private let some = SourceShowSwitches(image: .constant(true))
-
-    @Test("Source's overlays are Pane Options ▸ Show ▸; a Reader's Font is Font ▸; a pane with neither has none")
+    @Test("a Reader's Font is Font ▸; Layout Order's picker is Order ▸; a pane with neither has none")
     func optionsFollowTheKind() {
-        #expect(PaneMenuEntries.paneOptions(offersFont: false, show: some, offersOrder: false) == [.show])
-        #expect(PaneMenuEntries.paneOptions(offersFont: true, show: nil, offersOrder: false) == [.font])
-        #expect(PaneMenuEntries.paneOptions(offersFont: false, show: nil, offersOrder: false).isEmpty)
-        // The Layout Order pane's order picker is Order ▸ (#6741).
-        #expect(PaneMenuEntries.paneOptions(offersFont: false, show: nil, offersOrder: true) == [.order])
+        #expect(PaneMenuEntries.paneOptions(offersFont: true, offersOrder: false) == [.font])
+        #expect(PaneMenuEntries.paneOptions(offersFont: false, offersOrder: true) == [.order])
+        #expect(PaneMenuEntries.paneOptions(offersFont: false, offersOrder: false).isEmpty)
+        #expect(PaneMenuEntries.paneOptions(offersFont: true, offersOrder: true) == [.font, .order])
     }
 
     /// The list's picker and the head's Order ▸ share one state, so a New Order… chosen from the pane menu opens the
@@ -27,13 +25,8 @@ struct PaneOptionsTests {
         #expect(model.naming == .named)
     }
 
-    @Test("the options keep one order: Font, Show, Order")
-    func optionsKeepOneOrder() {
-        #expect(PaneMenuEntries.paneOptions(offersFont: true, show: some, offersOrder: true) == [.font, .show, .order])
-    }
-
-    /// #6010: a page still loading publishes no switches; Show ▸ is still there, saying so, never a menu that vanishes.
-    @Test("Show ▸ says when there is nothing to display yet")
+    /// #6010: a page still loading has no switches; the bar's Metadata is still there, saying so.
+    @Test("the Source bar's Metadata says when there is nothing to display yet")
     func nothingToDisplayYet() {
         #expect(!SourceShowSwitches().hasSwitches)
         #expect(SourceShowSwitches(image: .constant(true)).hasSwitches)

@@ -26,9 +26,6 @@ extension PDFPageWithToolbar {
         paneChrome.renditionNames = []
         paneChrome.renditionIndex = 0
         paneChrome.selectRendition = nil
-        paneChrome.showSwitches = SourceShowSwitches(
-            annotations: $annotationsEnabled, wordBoxes: $ocrBoxesEnabled, regions: $regionsEnabled, lines: $linesEnabled
-        )
         // Edit Segments reaches a PDF page too: select a segment, reshape its outline and baseline.
         #if os(macOS)
         paneChrome.canEditSegments = true

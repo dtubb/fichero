@@ -48,7 +48,7 @@ struct PaneMenuOrderTests {
     @Test("Font sits under Pane Options, never at the menu's top level")
     func fontIsAPaneOption() {
         #expect(!PaneMenuItem.allCases.map(\.title).contains("Font"))
-        #expect(PaneMenuEntries.paneOptions(offersFont: true, show: nil, offersOrder: false) == [.font])
+        #expect(PaneMenuEntries.paneOptions(offersFont: true, offersOrder: false) == [.font])
     }
 
     @Test("Focus on Pane acts on the pane it is chosen in, and Leave Focus on that same pane")

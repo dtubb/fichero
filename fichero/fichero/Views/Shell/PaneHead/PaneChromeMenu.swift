@@ -88,18 +88,16 @@ struct PaneMenuEntries: View {
     @Environment(\.paneKindSwitcher) private var kindSwitcher
     @Environment(\.paneLeafId) private var leafId
     @Environment(WindowState.self) private var windowState: WindowState?
-    /// The Source canvas's display switches, for Show ▸; only the Source pane's head has this seam in its environment.
-    @Environment(PreviewPaneChrome.self) private var previewChrome: PreviewPaneChrome?
     @Environment(\.paneOrderOptions) private var orderOptions
     @Environment(\.paneFocusAction) private var focusAction
 
     /// What Pane Options ▸ may hold, in its one order (`panes.head.one-menu-button`).
-    enum PaneOption: Equatable { case font, show, order }
+    enum PaneOption: Equatable { case font, order }
 
-    /// Only what this pane's kind has: Font ▸ for a pane of transcription text, Show ▸ for a Source page's overlays,
-    /// Order ▸ for Layout Order. Pure, so each kind's options are tested without a head.
-    static func paneOptions(offersFont: Bool, show: SourceShowSwitches?, offersOrder: Bool) -> [PaneOption] {
-        (offersFont ? [.font] : []) + (show != nil ? [.show] : []) + (offersOrder ? [.order] : [])
+    /// Only what this pane's kind has: Font ▸ for a pane of transcription text, Order ▸ for Layout Order. What a page
+    /// shows is the bottom bar's Metadata (owner 2026-11-28). Pure, so each kind's options are tested without a head.
+    static func paneOptions(offersFont: Bool, offersOrder: Bool) -> [PaneOption] {
+        (offersFont ? [.font] : []) + (offersOrder ? [.order] : [])
     }
 
     /// The menu button's glyph: the current view's icon, else the pane's kind icon, else a generic pane glyph.
@@ -138,8 +136,7 @@ struct PaneMenuEntries: View {
     }
 
     private var options: [PaneOption] {
-        Self.paneOptions(offersFont: offersFont && fontStore != nil, show: previewChrome?.showSwitches,
-                         offersOrder: orderOptions != nil)
+        Self.paneOptions(offersFont: offersFont && fontStore != nil, offersOrder: orderOptions != nil)
     }
 
     private var has: Has {
@@ -295,10 +292,6 @@ extension PaneMenuEntries {
                         }
                     }
                 }
-            }
-        case .show:
-            if let switches = previewChrome?.showSwitches {
-                Menu("Show") { SourceShowMenuItems(switches: switches) }
             }
         case .order:
             if let orderOptions { Menu("Order") { orderOptions } }
