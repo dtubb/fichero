@@ -835,6 +835,54 @@ Nothing of Stages 6 and 7 is for the Monday build. The order inside each is engi
 
 Steps 8.1 to 8.7 are in `kg-confidence-and-provenance.md` Stage 8 (numbers kept, #5536, #5545, #6386, #6795).
 
+### Stage 9 — Language: the original and its translation (#7162)
+
+Engine first. The setting, the setup question and the Step's place in the recipe are Step 4.1
+of `../source/models-chains-and-projects.md`; the second paragraph is Step 5.1 of
+`kg-paragraph-realisation.md`.
+
+#### Step 9.1 — A statement and a name form keep the language of their segment (#7162, #6771)
+- Behaviours: `kg.lang.statement-keeps-its-language`, `kg.lang.name-form-keeps-its-language`
+- Tests: to write: `test_statement_language_is_its_segments.py`, `test_name_form_language_is_its_mentions.py` in fichero-server/tests/unit/kg/
+- Depends on: 1.5
+- Size: M
+
+#### Step 9.2 — The translation record on the statement; the English fields migrated; the original guarded (#7162)
+- Behaviours: `kg.lang.translation-is-a-field-on-the-statement`, `kg.lang.original-is-never-replaced`
+- Tests: to write: `test_statement_translation_record.py`, `test_translation_never_reaches_the_original.py` in fichero-server/tests/unit/kg/
+- Depends on: 9.1
+- Size: M
+
+#### Step 9.3 — The `translate-statements` Step writes it; an edited original makes it stale (#7162)
+- Behaviours: `kg.lang.translated-by-a-recipe-step`, `kg.lang.edited-original-makes-it-stale`
+- Tests: to write: `test_translate_statements_step.py` in fichero-server/tests/unit/recipes/, `test_translation_goes_stale_on_edit.py` in fichero-server/tests/unit/kg/
+- Depends on: 9.2
+- Size: M
+
+#### Step 9.4 — A person corrects a translation; corrected pairs are training rows (#7162, #5536)
+- Behaviours: `kg.lang.correction-is-ground-truth`
+- Tests: to write: `test_corrected_translation_is_a_training_row.py` in fichero-server/tests/unit/kg/
+- Depends on: 9.3
+- Size: S
+
+#### Step 9.5 — Names in a translated statement; a target-language form is a name form (#7162)
+- Behaviours: `kg.lang.name-is-not-machine-translated`
+- Tests: to write: `test_name_in_translated_statement_keeps_its_form.py` in fichero-server/tests/unit/kg/
+- Depends on: 9.2
+- Size: S
+
+#### Step 9.6 — Both shown together: the routes, the Inspector rows, the tables (#7162)
+- Behaviours: `kg.lang.shown-together`
+- Tests: to write: `test_claim_routes_return_original_and_translation.py` in fichero-server/tests/unit/api/, `StatementRowShowsBothTests` in fichero/Tests/Unit/general/
+- Depends on: 9.3
+- Size: M
+
+#### Step 9.7 — The exports carry both, the translation as derived (#7162)
+- Behaviours: `kg.lang.exported-both`
+- Tests: to write: `test_export_carries_original_and_translation.py` in fichero-server/tests/unit/kg/
+- Depends on: 9.2
+- Size: S
+
 ## Test matrix (legs this surface touches)
 
 | Leg | This surface? | Pins | File |
@@ -946,6 +994,22 @@ other way changes the lines named.
 7. The per-document entities artifact is migrated once into proposals, then retired with the app
    store that reads it (`kg.one.entities-artifact-retired`). The export spec being written on `spec/export-catalogue` points here
   for the canonical-names design.
+
+## Issues to file (milestone kg-entities-and-statements; parent #7162)
+
+None is filed: this step had no access to the tracker. Each row is one build step.
+
+| New | Step | Title | Behaviours |
+|---|---|---|---|
+| NEW-1 | 9.1 | A statement and a name form take their language from the segment they rest on, never one detector value per page | `kg.lang.statement-keeps-its-language`, `kg.lang.name-form-keeps-its-language` |
+| NEW-2 | 9.2 | A statement holds its translations as records (target, parts, producer, date, state); the English display fields are migrated into them | `kg.lang.translation-is-a-field-on-the-statement`, `kg.lang.original-is-never-replaced` |
+| NEW-3 | 9.3 | The `translate-statements` Step writes the record once per target and re-runs only stale and missing entries | `kg.lang.translated-by-a-recipe-step`, `kg.lang.edited-original-makes-it-stale` |
+| NEW-4 | 9.4 | A person corrects a translation in place; corrected pairs are training rows and examples for the Step | `kg.lang.correction-is-ground-truth` |
+| NEW-5 | 9.5 | A name is not machine-translated: a target-language form comes from an authority label or a person, a transliteration only across scripts | `kg.lang.name-is-not-machine-translated` |
+| NEW-6 | 9.6 | The claim routes, the Inspector's statement rows and the Entities and Claims tables show the original and the translation together | `kg.lang.shown-together` |
+| NEW-7 | 9.7 | The RDF, JSON-LD and CSV exports carry the original and the translation, the translation as derived with its agent and time | `kg.lang.exported-both` |
+| NEW-8 | 4.1 of `../source/models-chains-and-projects.md` | A project and a folder hold a translation language; setup asks it once; the assembled recipe gains the Step | `source.project.translation-language`, `source.onboard.translation-language-is-asked`, `source.recipe.translate-statements-step` |
+| NEW-9 | 5.1 of `kg-paragraph-realisation.md` (its NEW-14) | The readable route returns a second paragraph in the translation language, clause for clause with the first | `kg.para.two-paragraphs` |
 
 ## Future (ideas, not scheduled)
 
