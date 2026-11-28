@@ -40,8 +40,8 @@ struct ReaderFindBar: View {
             .help("Next match")
             .accessibilityLabel("Next match")
         }
-        // The bar's Metadata menu: the transcription font, which left the pane menu's Pane Options (#7103).
-        PaneMetadataButton { TranscriptionFontMenu() }
+        // The font is Pane Options ▸ Font in the pane menu (owner 2026-11-28), not here.
+        PaneMetadataButton { Text("Nothing to choose yet") }
         PaneFilterField(
             text: Binding(
                 get: { searchState.query },

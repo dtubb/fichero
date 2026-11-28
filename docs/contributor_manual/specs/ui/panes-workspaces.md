@@ -774,16 +774,20 @@ the browse→read flow down the centre.
   are submenus of kinds that add the chosen kind in one step; View As ▸ lists the pane's views after Pane ▸; Pane Options ▸
   holds the Reader's Font; a pane's own controls (the Source pane's zoom, full screen, renditions, Pass) sit in an island of
   their own beside the menu's island. *Built 2026-11-27:* (#7103) the button at the far left with icon, name and chevron; the
-  left view chooser removed (what is shown, #6458, is the button's tooltip and VoiceOver value); Pane Options ▸ removed, Font ▸
-  in the Source bar's What to Show and the Reader bar's Metadata menu (`TranscriptionFontMenu`); Pin Pane and Close Pane with
-  icons; a Focus button on every head (`PaneFocusButton`). Not seen in the running app. *Not built:* the ruled home of Font ▸;
-  a visible name of what is shown on the head (#6458). *Tests:*
+  left view chooser removed (what is shown, #6458, is the button's tooltip and VoiceOver value); Pin Pane and Close Pane with
+  icons; a Focus button on every head (`PaneFocusButton`). #7103 also took Pane Options ▸ out and put Font ▸ in the bars;
+  the owner's later ruling (2026-11-28) keeps Pane Options ▸, holding Font ▸ (`TranscriptionFontMenu`) and Order ▸.
+  *Built (#6741, 2026-11-28):* Pane Options ▸ Show ▸ holds Source's overlays (`PreviewPaneChrome.showSwitches`,
+  `SourceShowMenuItems`); what a page shows is ruled back to the bottom bar's Metadata (manager ruling 2026-11-29). Not seen in
+  the running app. *Not built:* Order ▸ (Layout Order) under Pane Options; a visible name of what is shown on the head
+  (#6458). *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneFocusButtonTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift::viewAsInTheMenu`,
   `fichero/Tests/Unit/general/Models/PaneSplitAddsKindTests.swift::splitAddsTheChosenKind`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuEntriesShapeTests.swift::testNoPinButtonNoSecondPinTitleNoOneStepSplit`,
-  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`.
+  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`,
+  `fichero/Tests/Unit/general/Views/Shell/PaneOptionsTests.swift`.
   *Not built 2026-11-28 (view choosers review):* no pane head holds an order picker: it is at the top of the order list in the Segments pane and in two Inspector sections (`ReadingOrderPicker`, mounted by `ReadingOrderList`), each with its own shown order; Order ▸ under Pane Options is not built. Section I proposes the bottom bar for it (`panes.choosers.chips-in-the-bottom-bar`), and this entry stands as written until question 10 of the review is answered.
   No test proves the menu's order.
 - `panes.head.kind-switcher-everywhere` — **[PARTIAL]** (#4706; Reader fixed d8621ecc3, pinned by
@@ -1306,8 +1310,8 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   menu. *Built (#6741):* Show as ▸ (as View As ▸), Split Right ▸ / Below ▸ as submenus of kinds, and Pin in the menu
   with the head's pin button removed (`panes.head.one-menu-button`). *Built 2026-11-27:* (#7103) the menu button is the head's far left, with the pane's
   icon, name and chevron (`PaneKindSelector` draws `PaneChromeMenu`; `PaneMenuContext`); the view chooser at the left is
-  removed, its views being View As ▸; Pin Pane and Close Pane are plain labelled entries with icons. Not seen in the
-  running app. *Not built:* What to Show ▸ in the menu, Link…, and a Preview showing a page
+  removed, its views being View As ▸; Pin Pane and Close Pane are plain labelled entries with icons. *Built (#6741, 2026-11-28):*
+  What to Show ▸ in the menu, as Pane Options ▸ Show ▸. Not seen in the running app. *Not built:* Link…, and a Preview showing a page
   focused from the menu opening the page reader as ⌃⌘R does (it shows the pane alone). *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`.

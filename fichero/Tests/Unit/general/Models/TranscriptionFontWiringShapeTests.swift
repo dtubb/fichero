@@ -31,16 +31,17 @@ final class TranscriptionFontWiringShapeTests: XCTestCase {
             .contains("family: overlay.transcriptionFamily"))
     }
 
-    /// #7103: Pane Options left the pane menu; the Font choice it held stays reachable from the bars' options menus.
-    func testTheFontChoiceIsInTheBarsOptionsMenusNotThePaneMenu() throws {
+    /// Pane Options ▸ Font in the pane menu (owner 2026-11-28, over #7103's removal), on the transcription panes only.
+    func testThePaneMenuOffersFontOnlyOnTranscriptionPanes() throws {
         let menu = try AppSource.code("Views/Shell/PaneHead/PaneChromeMenu.swift")
-        XCTAssertFalse(menu.contains("Menu(\"Pane Options\")"), "Pane Options is back in the pane menu")
-        XCTAssertFalse(menu.contains("Menu(\"Font\")"))
+        XCTAssertTrue(menu.contains("Menu(\"Pane Options\")"))
+        XCTAssertTrue(menu.contains("TranscriptionFontMenu()"))
         XCTAssertTrue(try AppSource.code("Views/Reader/TranscriptionFontMenu.swift").contains("Menu(\"Font\")"))
-        XCTAssertTrue(try AppSource.code("Views/Reader/ReaderToolbar.swift").contains("TranscriptionFontMenu()"),
-                      "the Source bar's What to Show menu lost the Font choice")
-        XCTAssertTrue(try AppSource.code("Views/Reader/Page/ReadingPaneView+Tabs.swift")
-            .contains("PaneMetadataButton { TranscriptionFontMenu() }"), "the Reader's bar lost the Font choice")
+        XCTAssertTrue(try AppSource.code("Views/Reader/Page/ReadingPaneView.swift").contains(".environment(\\.offersTranscriptionFont, true)"))
+        XCTAssertTrue(try AppSource.code("Views/Shell/ContentView/Layout/ContentView+PreviewPaneHead.swift")
+            .contains(".environment(\\.offersTranscriptionFont, true)"))
+        XCTAssertFalse(try AppSource.code("Views/Reader/ReaderToolbar.swift").contains("TranscriptionFontMenu()"),
+                       "the Font choice is in Pane Options, not a second copy in the bar")
     }
 
     func testTheScriptIsTheFirstOfTheSavedAnswers() {
