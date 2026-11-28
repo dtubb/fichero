@@ -211,11 +211,9 @@ struct ReaderToolbar: View {
             Spacer()
         }, trailing: {
             pinButton
-            // The library-bottom grammar, right to left (Daniel, 2026-08-31):
-            // Filter at the FAR right, the metadata glyph immediately left of
-            // it — both plain bar buttons, outside any pill.
+            // The metadata glyph, a plain bar button outside any pill. The placeholder Filter menu that sat at
+            // the far right ("No filters yet") is gone until the page has filters (#7101).
             whatToShowMenu
-            filterMenu
         })
     }
 
@@ -298,26 +296,6 @@ struct ReaderToolbar: View {
         .accessibilityLabel("What to show")
         .accessibilityIdentifier("previewWhatToShow")
         .disabled(!whatToShowHasSwitches)
-    }
-
-    /// Filter, placeholder (2026-08-31): the glyph and the far-right seat are
-    /// the ruling; WHAT it filters is the next lane's. An empty menu with a
-    /// disabled row is the honest shape — a control that silently does
-    /// nothing would be worse than one that says so.
-    private var filterMenu: some View {
-        Menu {
-            Button("No filters yet") {}
-                .disabled(true)
-        } label: {
-            Image(systemName: ToolbarSymbols.filter)
-                .foregroundStyle(.secondary)
-                .readerIconTarget()
-        }
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Filter what this page displays")
-        .accessibilityLabel("Filter")
-        .accessibilityIdentifier("previewFilterMenu")
     }
 
     @ViewBuilder

@@ -33,3 +33,12 @@ struct SourceThumbnailFallbackTests {
         #expect(head.contains("paneChrome.canEditSegments = true"))
     }
 }
+
+/// #7101: the Source bar has no Filter button that filters nothing.
+struct SourceBarHasNoPlaceholderFilterTests {
+    @Test func thePlaceholderFilterMenuIsGone() throws {
+        let bar = try AppSource.text("Views/Reader/ReaderToolbar.swift")
+        #expect(!bar.contains("No filters yet"))
+        #expect(!bar.contains("previewFilterMenu"))
+    }
+}
