@@ -252,7 +252,6 @@ def fichero_health() -> Any:
 
 
 _EXECUTE = _BY_ROUTE[("POST", "/api/workflow-execution/execute")].fn
-#: A run in one of these states is still going; any other state is where it stopped.
 
 
 def fichero_workflow_run(*, wait: bool = False, wait_seconds: float = 600.0, **arguments: Any) -> Any:
