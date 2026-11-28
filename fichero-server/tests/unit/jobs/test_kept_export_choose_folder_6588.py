@@ -151,3 +151,22 @@ def test_the_paused_rows_log_keeps_the_raw_text_of_its_cause(client, db, page, t
         ("warning", "developer", job_id)], [line["message"] for line in everything]
     persons = client.get(f"/api/activity/jobs/{job_id}/log").json()["lines"]
     assert raw not in [line["message"] for line in persons], "the person's log keeps the row's words only"
+
+
+@pytest.mark.parametrize("detail", ['{"error": "the folder is', "null", '["error"]'])
+def test_a_paused_row_whose_kept_detail_cannot_be_read_adds_no_line_and_does_not_fail_the_log(db, detail):
+    """The log's one reader tolerates a detail that is not a JSON object: before, the paused cause was parsed unguarded and
+    the log route answered 500."""
+    good = jobs.enqueue(db, "t-log-good", "a")
+    bad = jobs.enqueue(db, "t-log-bad", "b")
+    kept = json.dumps({"error": "No such folder", "error_type": "FileNotFoundError",
+                       "log": [{"at": "2026-11-28T10:00:00+00:00", "level": "info", "message": "wrote 1 file"}]})
+    db.execute("UPDATE jobs SET state = 'paused', detail = ? WHERE id = ?", [kept, good])
+    db.execute("UPDATE jobs SET state = 'paused', detail = ? WHERE id = ?", [detail, bad])
+
+    lines = jobs.logged_lines(db, [good, bad])
+
+    assert [(row, entry.get("at"), entry["level"], entry["message"]) for row, entry in lines] == [
+        (good, "2026-11-28T10:00:00+00:00", "info", "wrote 1 file"),
+        (good, None, "warning", "FileNotFoundError: No such folder"),
+    ]

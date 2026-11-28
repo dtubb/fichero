@@ -1614,12 +1614,11 @@ async def get_job_log(
                 # A node with no row of its own (the builder's routing) is the run's line.
                 job_id=row if (row := job_queue.step_id(thread, event.node_id or "")) in rows else thread))
 
-    for row, entry in job_queue.logged_lines(db, list(rows)):  # what a row's work kept (a server's output)
+    # What a row's work kept (a server's output) and, for a paused row, the raw text behind its words (decision 27): a
+    # database read, off the loop.
+    for row, entry in await asyncio.to_thread(job_queue.logged_lines, db, list(rows)):
         lines.append(JobLogLine(timestamp=entry.get("at"), level=str(entry.get("level") or "info"),
                                 message=str(entry["message"]), job_id=row, detail="developer"))
-
-    for row, cause in job_queue.paused_causes(db, list(rows)):  # the raw text behind a paused row's words (decision 27)
-        lines.append(JobLogLine(timestamp=None, level="warning", message=cause, job_id=row, detail="developer"))
 
     def order(line: JobLogLine) -> tuple[int, datetime]:
         # A line with no time (what a row waits for now) is the newest.

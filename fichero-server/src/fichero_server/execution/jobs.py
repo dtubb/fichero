@@ -601,46 +601,37 @@ def note_call_log(message: str, *, level: str = "info") -> None:
     db.execute("UPDATE jobs SET detail = ? WHERE id = ?", [json.dumps(detail), job_id])
 
 
-def paused_causes(db: "Database", job_ids: list[str]) -> list[tuple[str, str]]:
-    """The raw text of what paused each of these rows, as (row id, "<error type>: <error text>"): what `_with_error_detail`
-    kept when the row ended paused. The row's own words stay the person's (`activity.log.raw-always-rendered`)."""
-    if not job_ids:
-        return []
-    _ensure(db)
-    rows = db.execute_fetchall(
-        f"SELECT id, detail FROM jobs WHERE id IN ({', '.join('?' for _ in job_ids)}) AND state = 'paused' AND detail LIKE ?",
-        [*job_ids, '%"error"%'],
-    )
-    out = []
-    for job_id, detail in rows:
-        kept = json.loads(detail)
-        if isinstance(kept, dict) and kept.get("error"):
-            out.append((job_id, f"{kept.get('error_type') or 'Error'}: {kept['error']}"))
-    return out
-
-
 def logged_lines(
     db: "Database", job_ids: list[str]
 ) -> list[tuple[str, dict[str, Any]]]:
-    """The lines `note_call_log` kept on these rows, as (row id, {"at", "level", "message"})."""
+    """A row's own log, as (row id, {"at", "level", "message"}): the lines `note_call_log` kept, then, for a paused row, the
+    raw text of what paused it ("<error type>: <error text>", what `_with_error_detail` kept) as a warning with no time
+    (`activity.log.raw-always-rendered`). A detail that is not a JSON object adds no line."""
     if not job_ids:
         return []
     _ensure(db)
     rows = db.execute_fetchall(
-        f"SELECT id, detail FROM jobs WHERE id IN ({', '.join('?' for _ in job_ids)}) AND detail LIKE ?",
-        [*job_ids, '%"log"%'],
+        f"SELECT id, state, detail FROM jobs WHERE id IN ({', '.join('?' for _ in job_ids)}) "
+        "AND (detail LIKE ? OR (state = 'paused' AND detail LIKE ?))",
+        [*job_ids, '%"log"%', '%"error"%'],
     )
-    out = []
-    for job_id, detail in rows:
+    out: list[tuple[str, dict[str, Any]]] = []
+    for job_id, state, detail in rows:
         try:
-            entries = json.loads(detail).get("log") or []
-        except (TypeError, ValueError, AttributeError):
+            kept = json.loads(detail)
+        except (TypeError, ValueError):
             continue
+        if not isinstance(kept, dict):
+            continue
+        entries = kept.get("log")
         out.extend(
             (job_id, entry)
-            for entry in entries
+            for entry in (entries if isinstance(entries, list) else [])
             if isinstance(entry, dict) and entry.get("message")
         )
+        if state == "paused" and kept.get("error"):
+            out.append((job_id, {"at": None, "level": "warning",
+                                 "message": f"{kept.get('error_type') or 'Error'}: {kept['error']}"}))
     return out
 
 
@@ -685,6 +676,15 @@ def _cancel_run(db: "Database", job_id: str) -> str:
     return _job_row(db, job_id)[1]
 
 
+PAUSING = "Pausing at its next step"
+#: A recipe run off the lane while its pause holds (`recipes/runner.py`): parked on its paused step run, or between steps.
+PAUSED_WITH_RUN = "Paused with its run"
+PAUSED_BETWEEN_STEPS = "Paused between steps"
+#: A recipe parked on a step's run whose row is gone: held until the person's Continue, which runs that step again
+#: (`activity.run.failed-is-never-requeued-by-itself`).
+STEP_RUN_GONE = "Its step's run is gone. Continue to run that step again"
+
+
 def step_run_is_gone(db: "Database", run_id: str) -> bool:
     """The run a recipe parked on has no job row and no state of its own: nothing is left to adopt. The open (`resume`) and
     the lane's retake (`recipes.runner._hold_if_step_run_is_gone`) both ask here. A run whose row alone was cleared is not gone."""
@@ -695,15 +695,6 @@ def step_run_is_gone(db: "Database", run_id: str) -> bool:
     return _get_workflow_state(run_id) is None
 
 
-
-
-PAUSING = "Pausing at its next step"
-#: A recipe run off the lane while its pause holds (`recipes/runner.py`): parked on its paused step run, or between steps.
-PAUSED_WITH_RUN = "Paused with its run"
-PAUSED_BETWEEN_STEPS = "Paused between steps"
-#: A recipe parked on a step's run whose row is gone: held until the person's Continue, which runs that step again
-#: (`activity.run.failed-is-never-requeued-by-itself`).
-STEP_RUN_GONE = "Its step's run is gone. Continue to run that step again"
 #: What the open gives every row the quit (or a crash) left unfinished: paused, for the person to continue
 #: (`activity.launch.nothing-starts-one-alert`, owner 2026-11-13).
 QUIT_REASON = "Stopped when Fichero quit"
