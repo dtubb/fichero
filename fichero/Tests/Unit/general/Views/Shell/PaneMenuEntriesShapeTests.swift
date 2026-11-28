@@ -30,5 +30,9 @@ final class PaneMenuEntriesShapeTests: XCTestCase {
         XCTAssertFalse(menu.contains("\"Unpin Pane\""), "a checked toggle needs no second title")
         XCTAssertFalse(menu.contains("\"Split Vertical\""), "the one-step duplicate entry is replaced by the submenu")
         XCTAssertFalse(menu.contains("\"Split Horizontal\""))
+        // #7103: a menu Toggle or a destructive button drew no icon; one pane menu per head, at its far left.
+        XCTAssertFalse(menu.contains("Toggle(isOn: isPinned)"))
+        XCTAssertFalse(menu.contains("role: .destructive"))
+        XCTAssertEqual(head.components(separatedBy: "PaneChromeMenu(").count - 1, 1, "a second pane menu on the head")
     }
 }

@@ -1,3 +1,4 @@
+import FicheroAPIClient
 import SwiftUI
 
 /// Font ▸: the library's transcription font family (#5438), Automatic or one of the bundled families, with a check on
@@ -23,4 +24,11 @@ struct TranscriptionFontMenu: View {
             .accessibilityIdentifier("transcriptionFontMenu")
         }
     }
+}
+
+#Preview("Font menu, in a bar's options menu") {
+    Menu("Options") { TranscriptionFontMenu() }
+        .environment(TranscriptionFontStore(client: FicheroClient(libraryPath: nil)))
+        .padding()
+        .frame(width: 240)
 }

@@ -28,3 +28,13 @@ struct PaneFocusButton: View {
         }
     }
 }
+
+#Preview("Pane Focus button, in the row and titled") {
+    VStack(alignment: .leading) {
+        PaneFocusButton()
+        PaneFocusButton(titled: true)
+    }
+    .environment(\.paneLeafId, UUID())
+    .environment(WindowState(libraryId: UUID()))
+    .padding()
+}

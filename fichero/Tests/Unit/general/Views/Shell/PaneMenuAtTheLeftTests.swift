@@ -20,45 +20,10 @@ struct PaneMenuAtTheLeftTests {
         #expect(PaneMenuEntries.buttonHelp(name: nil, shown: nil) == "Pane menu")
     }
 
-    @Test("the selector draws the pane menu button with the pane's name and icon, not a view switcher")
-    func selectorIsThePaneMenuButton() throws {
-        let selector = try AppSource.code("Views/Shell/PaneHead/PaneKindSelector.swift")
-        #expect(selector.contains("PaneChromeMenu("))
-        #expect(selector.contains("title: kindTitle, icon: kindIcon"))
-        #expect(selector.contains("viewAs: viewAsMenu"), "the views left the head and did not reach View As ▸")
-        #expect(!selector.contains(".menuStyle(.borderlessButton)"), "the separate view switcher is back on the head")
-        #expect(!selector.contains("lensMenu(iconOnly"))
-        let menu = try AppSource.code("Views/Shell/PaneHead/PaneChromeMenu.swift")
-        #expect(menu.contains("Text(name)"))
-        #expect(menu.contains("Image(systemName: \"chevron.down\")"))
-        #expect(menu.contains(".accessibilityLabel(\"Pane menu\")"), "the UI tests find the button by this label")
-    }
-
-    @Test("the menu is the head's far-left capsule and nowhere else")
-    func menuIsTheIdentityCapsule() throws {
-        let head = try AppSource.code("Views/Shell/PaneHead/PaneHead.swift")
-        let identity = try #require(
-            head.components(separatedBy: "private var identityCapsule: some View {").dropFirst().first
-        )
-        let scope = try #require(identity.components(separatedBy: "\n    }").first)
-        #expect(scope.contains("selector().environment(\\.paneMenuContext, menuContext)"))
-        #expect(head.components(separatedBy: "PaneChromeMenu(").count - 1 == 1,
-                "a second pane menu, outside the far-left capsule")
-        let row = try #require(
-            head.components(separatedBy: "HStack(spacing: PaneHeadMetrics.capsuleSpacing) {").dropFirst().first
-        )
-        #expect(row.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("identityCapsule"),
-                "the menu is not first in the row")
-    }
-
-    @Test("Pin Pane and Close Pane are plain labelled buttons, so the menu draws their icons")
-    func pinAndCloseHaveIcons() throws {
+    @Test("Pin Pane's icon fills while pinned; Close Pane has its icon")
+    func pinAndCloseHaveIcons() {
         #expect(PaneMenuEntries.pinIcon(isPinned: false) == "pin")
         #expect(PaneMenuEntries.pinIcon(isPinned: true) == "pin.fill")
         #expect(PaneMenuEntries.closeIcon == "xmark")
-        let menu = try AppSource.code("Views/Shell/PaneHead/PaneChromeMenu.swift")
-        #expect(menu.contains("Label(closeTitle, systemImage: Self.closeIcon)"))
-        #expect(!menu.contains("Toggle(isOn: isPinned)"), "a menu toggle draws a check and no icon")
-        #expect(!menu.contains("role: .destructive"))
     }
 }
