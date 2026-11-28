@@ -73,9 +73,11 @@ LAUNCH_MILESTONES = {
     "will_finish": "applicationWillFinishLaunching — engine connect starts",
     "connect": "connect() entry — main actor reached",
     "first_on_appear": "LibraryWindow first onAppear",
+    "sidebar_rows": "sidebar first rows",
 }
-#: ms. The first window within 3 s of process start; `connect()` on the main actor within 1 s of willFinishLaunching.
-LAUNCH_BUDGETS_MS = {"first_on_appear_ms": 3000, "connect_after_will_finish_ms": 1000}
+#: ms. The first window within 3 s of process start; `connect()` on the main actor within 1 s of willFinishLaunching; the sidebar's
+#: first rows (saved or from the engine) within 4 s of process start, so no engine wait stands before an interactive sidebar.
+LAUNCH_BUDGETS_MS = {"first_on_appear_ms": 3000, "connect_after_will_finish_ms": 1000, "sidebar_first_rows_ms": 4000}
 
 
 def launch_budgets(lines) -> dict:
@@ -96,9 +98,16 @@ def launch_budgets(lines) -> dict:
     figures = {}
     if not missing:
         figures = {"first_on_appear_ms": at[LAUNCH_MILESTONES["first_on_appear"]],
-                   "connect_after_will_finish_ms": round(at[LAUNCH_MILESTONES["connect"]] - at[LAUNCH_MILESTONES["will_finish"]], 3)}
+                   "connect_after_will_finish_ms": round(at[LAUNCH_MILESTONES["connect"]] - at[LAUNCH_MILESTONES["will_finish"]], 3),
+                   "sidebar_first_rows_ms": at[LAUNCH_MILESTONES["sidebar_rows"]]}
     over = [f"{name} {value} > {LAUNCH_BUDGETS_MS[name]}" for name, value in figures.items() if value > LAUNCH_BUDGETS_MS[name]]
     return {"ok": not missing and not over, "figures": figures, "over": over, "missing": missing}
+
+
+def launch_model_loads(engine_lines) -> dict:
+    """A scratch launch with no user action loads no model: every `model-lane: loaded` line in its engine log is over."""
+    over = [f"model loaded at launch: {m.group(1)}" for m in map(_LOADED.search, engine_lines) if m]
+    return {"ok": not over, "over": over}
 
 
 def _kv(rest: str) -> dict:
