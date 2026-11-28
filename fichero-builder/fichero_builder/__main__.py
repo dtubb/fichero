@@ -252,6 +252,8 @@ def main(argv=None) -> int:
     ln.add_argument("--gh", default="gh"), ln.add_argument("--state")
     od = sub.add_parser("order", help="the owner's build order (JSON {order, parked}) as one commit on branch build-order, queued as a tiny batch the loop lands")
     od.add_argument("--file", required=True), od.add_argument("--root", default=str(Path.cwd())), od.add_argument("--state")
+    jr = sub.add_parser("journal", help="the journal: `rotate` moves rows older than a week to archive/journal-YYYY-MM.jsonl (open alerts and the last of each kind stay)")
+    jr.add_argument("action", choices=["rotate"]), jr.add_argument("--dry-run", action="store_true"), jr.add_argument("--state")
     au = sub.add_parser("auto", help="the day's auto decisions (the manager's audit): every `auto` journal row by rule, with head, file and why")
     au.add_argument("--day", default="", help="YYYY-MM-DD (default: today)"), au.add_argument("--state")
     au.add_argument("--root", default=str(Path(__file__).resolve().parents[2]), help="the checkout whose specs say what is folded")
@@ -590,6 +592,18 @@ def main(argv=None) -> int:
 
         journal.STATE = Path(a.state) if a.state else journal.STATE
         return order.main(a)
+    if a.cmd == "journal":
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        plan = journal.rotate(dry_run=a.dry_run)
+        verb = "would move" if a.dry_run else "moved"
+        print(f"{verb} {len(plan['move'])} row(s) dated before {plan['cut'] or '-'}; {len(plan['keep'])} stay hot")
+        for r, why in plan["kept_old"]:
+            print(f"  stays ({why}): {r.get('ts', '')} {r.get('event')} {r.get('id') or r.get('state') or ''}")
+        print(f"alerts_before (alert rows archived, all rotations): {plan['alerts_before']}")
+        if a.dry_run:
+            print("dry run: nothing written" + ("" if any(journal.archive_dir().glob("journal-full-*.jsonl")) else
+                                                 "; the first rotation copies the whole journal to archive/journal-full-<date>.jsonl first"))
+        return 0
     if a.cmd == "auto":
         import collections
         import time as _t
@@ -607,9 +621,10 @@ def main(argv=None) -> int:
                 print(f"  {r.get('ts', '')[11:19]} {str(r.get('head', ''))[:9]} {r.get('file', '')}: {r.get('detail', '')}")
         from fichero_builder import landed
         open_ = landed.unfolded_proposals(a.root, journal.read())
-        print(f"\nspec-ok proposals not folded yet (any day): {len(open_)}")
+        print(f"\nspec-ok proposals not folded yet (the hot week): {len(open_)}")
         for r in open_:
-            print(f"  {r.get('lane') or '?'} {str(r.get('sha', ''))[:9]} {r['file']}: `{r['id']}` [OK]" + (f" Tests: {', '.join(r.get('tests') or [])}" if r.get("tests") else ""))
+            print(f"  {r.get('lane') or '?'} {str(r.get('sha', ''))[:9]} {r['file']}: `{r['id']}` [OK]" + (f" Tests: {', '.join(r.get('tests') or [])}" if r.get("tests") else "")
+                  + (" (stale: older than a week, archived at the next rotation)" if r.get("stale") else ""))
         return 0
     if a.cmd == "sweep-scratch":
         from fichero_builder import scratch

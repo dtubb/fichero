@@ -1083,6 +1083,14 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
   `fichero-builder/tests/test_gh_watch.py` (from 2026-11-25's Tests run 45676804358, Security run 45667437823 and Xcode Cloud
   build 3).
 
+- `local.loop.journal-hot-week` [OK] (manager 2026-11-28: a 102 MB journal kept the console loading) — `journal.jsonl` holds a
+  week: once a day the loop moves the rows dated before today minus seven days to `archive/journal-YYYY-MM.jsonl` (by month),
+  but only after a first rotation by hand (`builder journal rotate`, read first with `--dry-run`), which copies the whole file to
+  `archive/journal-full-<date>.jsonl` and keeps it. Open alerts and the newest row of each last-of-kind lookup (the last nightly
+  published, the last build with a dmg, the last loop tick) stay hot whatever their age; a `rotated` row carries the count of
+  alert rows archived, so an alert id is never made again. The readers of a month or a `--since` (hosted CI's month and seen
+  jobs, `rung-stats`, a continuation's landed steps) read the archive too; an unfolded spec proposal older than a week is
+  reported stale. Tests: `fichero-builder/tests/test_journal_rotate.py`.
 - `local.loop.follows-landed-code` [OK] (#6589; built 2026-11-25) — the loop never runs older code than the rules it pins. On
   2026-11-25 a landing added a `[check]` key; the loop re-pinned the new rules, and its own older checkout refused every check
   from 16:41 to 18:05 as "unknown keys" (alerts 1902-1909) until a person updated it. Every two minutes the loop compares its

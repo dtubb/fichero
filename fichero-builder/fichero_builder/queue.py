@@ -1353,7 +1353,7 @@ def repeated_brief(lane_id: str, step: str, text: str) -> str:
 def continuation(lane_id: str, step: str, left: str) -> str:
     """What a continuation of `step` is told beyond the repeated brief: each step the lane landed since `step` was first sent (its
     landed head: sha, subject and files), then what is left."""
-    rows = journal.read()
+    rows = journal.read_since(time.strftime("%Y-%m-%d", time.localtime(time.time() - 30 * 86400)))  # a step sent before the hot week
     start = next((r["ts"] for r in rows if r.get("event") == "queue" and r.get("lane") == lane_id and r.get("step") == step and r.get("state") == "sent"), "")
     lane = next((x for x in load() if x["id"] == lane_id), {})
     lines = [f"## Continues {step}", "", "Landed since it began:"]
@@ -1660,7 +1660,7 @@ def close_alerts(lane_id: str, step: str, why: str) -> list[str]:
 def alert(lane_id: str, step: str, why: str, evidence: str, actions: list[str], issues: list[int] | None = None) -> str:
     """One `alert` row: what failed in a line, where its evidence is, what the manager may answer (dev-workflows.run.loop-alerts).
     `issues` is for an alert with no queue step behind it (a review's owner question): `ask-owner` puts it on those issues."""
-    n = sum(1 for r in journal.read() if r.get("event") == "alert") + 1
+    n = journal.alert_count(journal.read()) + 1  # archived alerts count too: an id is never made again after a rotation
     aid = f"{lane_id.lstrip('-') or 'harness'}-{step}-{n}"  # the console refuses an id that starts with "-": a lane named "-" made Dismiss do nothing
     extra = {"issues": issues} if issues else {}
     journal.append("alert", id=aid, lane=lane_id, step=step, what=(why.strip().splitlines() or [""])[0][:300], evidence=evidence, actions=actions, **extra)
@@ -2227,6 +2227,27 @@ def daily_when_due(procs: Procs, chains: dict | None) -> None:
 
 UV_PRUNE = "uv-prune.last"  # when the worker's uv cache was last pruned (epoch seconds)
 UV_PRUNE_S = 7 * 24 * 3600
+
+
+def rotate_when_due() -> None:
+    """The journal rotation once a day (manager 2026-11-28), from the loop, only after a first rotation by hand (its
+    archive/journal-full-*.jsonl copy): the manager reads `builder journal rotate --dry-run` before any row moves."""
+    marker = journal.STATE / "rotated.day"
+    today = time.strftime("%Y-%m-%d")
+    if not (journal.archive_dir().is_dir() and any(journal.archive_dir().glob("journal-full-*.jsonl"))):
+        return
+    try:
+        if marker.read_text().strip() == today:
+            return
+    except OSError:
+        pass
+    marker.write_text(today + "\n")
+    try:
+        plan = journal.rotate(today)
+    except (OSError, ValueError) as e:
+        journal.append("loop", state="rotate-failed", detail=str(e)[-300:])
+        return
+    journal.append("loop", state="rotated", detail=f"{len(plan['move'])} row(s) before {plan['cut']} archived; {len(plan['kept_old'])} old row(s) kept hot")
 
 
 def uv_prune_when_due(procs: Procs, chains: dict | None) -> None:
@@ -2951,6 +2972,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
             journal.append("loop", state="watchdog-error", detail=traceback.format_exc()[-1500:])
     reconcile_when_due(procs, chains)
     uv_prune_when_due(procs, chains)
+    rotate_when_due()
     worker_cli_when_due(procs, chains)
     deps_when_due(procs, chains)
     gh_watch_when_due(procs, chains)

@@ -44,6 +44,100 @@ def read() -> list[dict]:
     return [json.loads(line) for line in p.read_text().splitlines() if line.strip()] if p.exists() else []
 
 
+HOT_DAYS = 7  # manager 2026-11-28: a week of rows in journal.jsonl, older days in archive/journal-YYYY-MM.jsonl
+# the newest row of each of these stays hot whatever its age: what a reader looks up as "the last one"
+LAST_OF_KIND = (("nightly published", lambda r: r.get("event") == "nightly" and r.get("state") == "published"),
+                ("build with a dmg", lambda r: r.get("event") == "build" and r.get("ok") and r.get("dmg")),
+                ("loop tick", lambda r: r.get("event") == "loop" and r.get("state") == "tick"))
+
+
+def archive_dir() -> Path:
+    return STATE / "archive"
+
+
+def alert_count(rows: list[dict]) -> int:
+    """Every alert row ever written: the archived ones (the last `rotated` row's alerts_before) and the hot ones. Alert ids end in
+    this + 1, so a rotation never makes an id again."""
+    before = next((int(r.get("alerts_before", 0)) for r in reversed(rows) if r.get("event") == "rotated"), 0)
+    return before + sum(1 for r in rows if r.get("event") == "alert")
+
+
+def read_since(since: str) -> list[dict]:
+    """Rows dated `since` (YYYY-MM-DD...) or later, from the archive months that cover it and the hot file, by time."""
+    rows = []
+    for f in sorted(archive_dir().glob("journal-[0-9][0-9][0-9][0-9]-[0-9][0-9].jsonl")) if archive_dir().is_dir() else ():
+        if f.stem.removeprefix("journal-") >= since[:7]:
+            rows += [json.loads(ln) for ln in f.read_text().splitlines() if ln.strip()]
+    rows += read()
+    return sorted((r for r in rows if str(r.get("ts", "")) >= since), key=lambda r: r.get("ts", ""))
+
+
+def plan_rotation(rows: list[dict], today: str) -> dict:
+    """What a rotation on `today` (YYYY-MM-DD) moves and keeps: rows dated before today - HOT_DAYS move, except open alerts (no ok
+    answer) and the newest row of each LAST_OF_KIND; alerts_before is the running count of alert rows archived."""
+    cut = time.strftime("%Y-%m-%d", time.localtime(time.mktime(time.strptime(today, "%Y-%m-%d")) - HOT_DAYS * 86400))
+    answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
+    last = {next((i for i in range(len(rows) - 1, -1, -1) if pred(rows[i])), -1): name for name, pred in LAST_OF_KIND}
+    move, keep, why = [], [], {}
+    for i, r in enumerate(rows):
+        ts = str(r.get("ts", ""))
+        old = len(ts) >= 10 and ts[:10] < cut and r.get("event") != "rotated"
+        if old and r.get("event") == "alert" and r.get("id") not in answered:
+            why[i] = "open alert"
+        elif old and i in last:
+            why[i] = f"the last {last[i]}"
+        (move if old and i not in why else keep).append(r)
+    before = next((int(r.get("alerts_before", 0)) for r in reversed(rows) if r.get("event") == "rotated"), 0)
+    return {"cut": cut, "move": move, "keep": keep, "kept_old": [(rows[i], w) for i, w in sorted(why.items())],
+            "alerts_before": before + sum(1 for r in move if r.get("event") == "alert")}
+
+
+def rotate(today: str = "", dry_run: bool = False) -> dict:
+    """Move the journal's rows older than HOT_DAYS days to archive/journal-YYYY-MM.jsonl (by each row's month) and rewrite the hot
+    file with the rest and one `rotated` row. The first rotation copies the whole file to archive/journal-full-<date>.jsonl first,
+    and keeps it. The hot file is replaced at once (a temp file, then os.replace); a line appended meanwhile is carried over."""
+    today = today or time.strftime("%Y-%m-%d")
+    p = path()
+    if not p.exists():
+        return {"cut": "", "move": [], "keep": [], "kept_old": [], "alerts_before": 0}
+    with Lock("journal-rotate"):
+        size = p.stat().st_size
+        with p.open("rb") as f:
+            data = f.read(size)
+        rows = [json.loads(ln) for ln in data.splitlines() if ln.strip()]
+        plan = plan_rotation(rows, today)
+        if dry_run or not plan["move"]:
+            return plan
+        arch = archive_dir()
+        arch.mkdir(parents=True, exist_ok=True)
+        if not any(arch.glob("journal-full-*.jsonl")):
+            import shutil
+            shutil.copy2(p, arch / f"journal-full-{today}.jsonl")
+        by_month: dict = {}
+        for r in plan["move"]:
+            by_month.setdefault(str(r["ts"])[:7], []).append(r)
+        for mon, rs in by_month.items():
+            with (arch / f"journal-{mon}.jsonl").open("a") as f:
+                f.writelines(json.dumps(r, sort_keys=True) + "\n" for r in rs)
+        mark = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": "rotated", "alerts_before": plan["alerts_before"],
+                "moved": len(plan["move"]), "kept": len(plan["keep"]), "before": plan["cut"]}
+        tmp = p.with_suffix(".jsonl.rotating")
+        with tmp.open("w") as f:
+            f.writelines(json.dumps(r, sort_keys=True) + "\n" for r in plan["keep"])
+            f.write(json.dumps(mark, sort_keys=True) + "\n")
+        with p.open("rb") as old:
+            old.seek(size)
+            tail = old.read()  # appended since the read: carried over
+            with tmp.open("ab") as f:
+                f.write(tail)
+            os.replace(tmp, p)
+            late = old.read()  # appended to the old file in the instant before the replace
+        if late:
+            with p.open("ab") as f:
+                f.write(late)
+        return plan
+
+
 def open_intents() -> list[dict]:
     """Intent lines with no matching done line: side effects to reconcile against the world on resume."""
     key = lambda e: (e["task"], e["what"], e.get("ref", ""))  # noqa: E731

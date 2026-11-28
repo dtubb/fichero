@@ -142,7 +142,7 @@ def sweep(sh, repo_dir: str, ref: str, grace_h: float, removed: str, live: set[s
         saved = sh(f"mkdir -p {q(removed)} && cd {q(wt)} && {git} add -A && {git} diff --cached --binary HEAD > {q(patch)} && test -f {q(patch)}")
         if saved.returncode:
             why = (saved.stderr or "").strip()[-200:] or f"exit {saved.returncode}"
-            n = sum(1 for x in journal.read() if x.get("event") == "alert") + 1  # the queue's alert row shape (dev-workflows.run.loop-alerts)
+            n = journal.alert_count(journal.read()) + 1  # the queue's alert row shape (dev-workflows.run.loop-alerts); archived ones count
             journal.append("alert", id=f"land-sweep-{n}", lane="land", step="sweep", what=f"{wt} kept: its patch could not be written ({why})"[:300],
                            evidence=wt, actions=[])
             out.append(f"{wt}: kept, no patch ({why})")
@@ -245,8 +245,11 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str) -> list[str
 
 
 
-def unfolded_proposals(root, rows: list[dict]) -> list[dict]:
-    """The `spec-ok-proposed` rows whose spec line in `root` still has an open tag: the flips no batch has folded in yet."""
+def unfolded_proposals(root, rows: list[dict], today: str = "") -> list[dict]:
+    """The `spec-ok-proposed` rows whose spec line in `root` still has an open tag: the flips no batch has folded in yet. One older
+    than journal.HOT_DAYS days carries `stale` (manager 2026-11-28: it is archived with its week; no archive read)."""
+    today = today or time.strftime("%Y-%m-%d")
+    cut = time.strftime("%Y-%m-%d", time.localtime(time.mktime(time.strptime(today, "%Y-%m-%d")) - journal.HOT_DAYS * 86400))
     out, seen = [], set()
     for r in rows:
         if r.get("event") != "spec-ok-proposed" or (r.get("file"), r.get("id")) in seen:
@@ -255,7 +258,7 @@ def unfolded_proposals(root, rows: list[dict]) -> list[dict]:
         f = Path(root) / str(r.get("file", ""))
         m = re.search(r"(?m)^- `" + re.escape(str(r.get("id", ""))) + r"` (\[[A-Z]+\])", f.read_text()) if f.is_file() else None
         if m and m.group(1) in OPEN_TAGS:
-            out.append(r)
+            out.append({**r, "stale": str(r.get("ts", ""))[:10] < cut})
     return out
 
 def mark_specs_ok(root, commits: list[dict], write: bool = True) -> list[dict]:

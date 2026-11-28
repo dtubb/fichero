@@ -97,7 +97,7 @@ def main_flow(a) -> int:
         print(f"harness.toml [flow]: unknown keys {unknown}")
         return 2
     over = False
-    for name, val, limit, ok in flow(journal.read(), a.since, targets):
+    for name, val, limit, ok in flow(journal.read_since(a.since) if a.since else journal.read(), a.since, targets):
         over = over or not ok
         print(f"{name:46} {'no data' if val is None else val:>8} (target {limit:g})  {'ok' if ok else 'over'}")
     rows = journal.read()
@@ -115,7 +115,7 @@ def main_flow(a) -> int:
 def main(a) -> int:
     if getattr(a, "flow", False):
         return main_flow(a)
-    out = stats(journal.read(), a.since)
+    out = stats(journal.read_since(a.since) if a.since else journal.read(), a.since)
     for k, v in sorted(out.items(), key=lambda kv: -kv[1]["total_min"]):
         print(f"{k:20} n={v['n']:4} mean={v['mean']:7} p90={v['p90']:7} max={v['max']:7} total={v['total_min']} min")
     return 0

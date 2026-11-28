@@ -117,7 +117,8 @@ def billed(job: dict, cfg: Cfg) -> float:
 
 def record(jobs: list[dict], sha: str, cfg: Cfg, seen: set | None = None) -> None:
     """One `ci` row `job` per completed job the builder started (by id, once): its billed minutes, or an Xcode Cloud build's hours."""
-    have = seen if seen is not None else {r.get("job") for r in journal.read() if r.get("event") == "ci" and r.get("state") == "job"}
+    have = seen if seen is not None else {r.get("job") for r in journal.read_since(time.strftime("%Y-%m-%d", time.localtime(time.time() - 31 * 86400)))
+                                          if r.get("event") == "ci" and r.get("state") == "job"}
     for j in jobs:
         if j.get("id") in have or j.get("status") != "completed":
             continue
@@ -137,7 +138,7 @@ def month(rows: list[dict], now: float | None = None) -> dict:
 def daily(cfg: Cfg, alert: Callable[[str], None], now: float | None = None) -> dict:
     """One `ci` row `month` a day with the month's sums, and one alert per cap per month at 80% of it. Returns the sums."""
     now = time.time() if now is None else now
-    rows = journal.read()
+    rows = journal.read_since(time.strftime("%Y-%m-01", time.localtime(now)))  # the whole month, archived days too
     used = month(rows, now)
     day, mon = time.strftime("%Y-%m-%d", time.localtime(now)), time.strftime("%Y-%m", time.localtime(now))
     if not any(r.get("event") == "ci" and r.get("state") == "month" and r.get("day") == day for r in rows):
@@ -151,7 +152,7 @@ def daily(cfg: Cfg, alert: Callable[[str], None], now: float | None = None) -> d
 
 
 def at_cap(cfg: Cfg, now: float | None = None) -> str:
-    used = month(journal.read(), now)
+    used = month(journal.read_since(time.strftime("%Y-%m-01", time.localtime(time.time() if now is None else now))), now)
     if cfg.actions_minutes_month > 0 and used["actions"] >= cfg.actions_minutes_month:
         return f"at the Actions cap ({used['actions']:g} of {cfg.actions_minutes_month:g} minutes this month)"
     if cfg.xcode_cloud_hours_month > 0 and used["xcode"] >= cfg.xcode_cloud_hours_month:
