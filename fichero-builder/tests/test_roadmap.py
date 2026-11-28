@@ -56,3 +56,39 @@ def test_with_no_pyyaml_the_verbs_refuse_with_a_row_not_a_traceback(tmp_path, mo
     monkeypatch.setattr("sys.argv", ["builder", "roadmap", "questions", "--root", str(REPO), "--state", str(tmp_path)])
     assert cli.main() == 2 and "REFUSED: PyYAML is not installed" in capsys.readouterr().out
     assert [r["ok"] for r in journal.read() if r.get("event") == "roadmap"] == [False]
+
+
+def test_from_roadmap_takes_the_current_phases_lanes_keeps_hand_named_ones_and_caps_the_workers(tmp_path, monkeypatch):
+    """local.loop.from-roadmap: the current phase's lane ids, [loop].only's hand-named lanes and owner-bugs; its lanes plus the spec lane."""
+    from fichero_builder import queue
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    for k, v in (("PHASE", {}), ("LANES_CAP", [0]), ("ONLY", [()])):
+        monkeypatch.setattr(queue, k, v)
+    (tmp_path / roadmap.ROADMAP).parent.mkdir(parents=True)
+    (tmp_path / roadmap.ROADMAP).write_text("phases:\n  - {id: p1, exit: x, lanes: 6, lane_ids: [seg-draw, activity], milestones: [a]}\n"
+                                            "  - {id: p2, exit: y, lanes: 4, lane_ids: [recipes], milestones: [b]}\n")
+    counts = {"a": 2, "b": 5}
+    calls = []
+    oc = lambda root: calls.append(1) or dict(counts)  # noqa: E731
+    cfg = {"from_roadmap": True, "only": ["hand-lane"]}
+    queue.from_roadmap(tmp_path, cfg, now=1000.0, open_counts=oc)
+    assert queue.ONLY[0] == ("seg-draw", "activity", "hand-lane", "owner-bugs") and queue.LANES_CAP[0] == 7
+    counts["a"] = 0
+    queue.from_roadmap(tmp_path, cfg, now=1000.0 + queue.ROADMAP_S - 1, open_counts=oc)
+    assert len(calls) == 1 and queue.ONLY[0][0] == "seg-draw", "GitHub is asked at most every ROADMAP_S"
+    queue.from_roadmap(tmp_path, cfg, now=1000.0 + queue.ROADMAP_S, open_counts=oc)
+    assert queue.ONLY[0] == ("recipes", "hand-lane", "owner-bugs") and queue.LANES_CAP[0] == 5, "phase 1 has no open issues: phase 2"
+    assert [r["phase"] for r in journal.read() if r.get("state") == "phase"] == ["p1", "p2"]
+    queue.from_roadmap(tmp_path, {"only": ["hand-lane"]}, now=99999.0, open_counts=oc)
+    assert queue.LANES_CAP[0] == 0, "the flag off: no cap, [loop].only as written"
+
+
+def test_from_roadmap_with_no_answer_keeps_loop_only_with_one_row(tmp_path, monkeypatch):
+    from fichero_builder import queue
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    for k, v in (("PHASE", {}), ("LANES_CAP", [0]), ("ONLY", [("hand-lane",)])):
+        monkeypatch.setattr(queue, k, v)
+    for n in range(3):
+        queue.from_roadmap(tmp_path, {"from_roadmap": True, "only": ["hand-lane"]}, now=n * queue.ROADMAP_S, open_counts=lambda root: None)
+    assert queue.ONLY[0] == ("hand-lane",) and queue.LANES_CAP[0] == 0
+    assert len([r for r in journal.read() if r.get("state") == "roadmap-unread"]) == 1

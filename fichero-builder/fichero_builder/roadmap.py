@@ -88,6 +88,15 @@ def current(d: dict, open_of) -> dict | None:
     return next((p for p in d["phases"] if not p.get("beside") and any((open_of(m) or 0) > 0 for m in p.get("milestones") or ())), None)
 
 
+def open_counts(root, gh: str = "gh") -> dict[str, int] | None:
+    """Each milestone's open issues on GitHub (one call); None when gh cannot answer."""
+    r = subprocess.run([gh, "api", "repos/{owner}/{repo}/milestones?state=all&per_page=100", "--paginate", "--jq", ".[] | [.title, .open_issues] | @tsv"],
+                       capture_output=True, text=True, timeout=120, cwd=str(root))
+    if r.returncode != 0:
+        return None
+    return {t: int(n) for t, _, n in (ln.rpartition("\t") for ln in r.stdout.splitlines()) if n.isdigit()}
+
+
 def questions(root, unanswered_only: bool = True) -> list[dict]:
     d = _yaml(Path(root) / QUESTIONS)
     qs = (d or {}).get("questions") or []
