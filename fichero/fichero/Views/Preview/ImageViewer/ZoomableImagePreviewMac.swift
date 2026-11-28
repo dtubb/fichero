@@ -223,6 +223,7 @@ struct ZoomableImagePreview: View {
     /// The Source bar's filter (#7102), the Segments pane's rule, and what it leaves on this page; nil while it is off.
     @State var sourceFilter = SegmentsFilter()
     @State var sourceFilterResult: SegmentsFilter.Result?
+    @State var sourceFilterOptions = SegmentsFilter.Options()
     /// THIS pane's region selection (#5020): never another pane's. The window's focus points at it
     /// once the pane is used (`WindowState.focusedRegionSelection`).
     @State var regionSelection = RegionSelection()

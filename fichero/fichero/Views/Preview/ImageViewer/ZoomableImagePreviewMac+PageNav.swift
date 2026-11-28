@@ -72,8 +72,10 @@ extension ZoomableImagePreview {
         return SegmentStore.shared(for: segmentService).workingSegments(documentId: documentId)
     }
 
-    /// Work out what the bar's filter leaves on this page; nil while it is off.
+    /// Work out the values the filter's menu offers and what the filter leaves on this page (nil while it is off):
+    /// here, when the filter or the page's segments change, never per redraw of the bar (a zoom step redraws it).
     func refreshSourceFilter() {
+        sourceFilterOptions = SegmentsFilter.options(in: sourceFilterSegments)
         guard sourceFilter.isActive, let documentId, let segmentService else { return sourceFilterResult = nil }
         let flags = FlaggedLineStore.shared(for: segmentService).flagsByDocument[documentId]
         sourceFilterResult = sourceFilter.apply(to: sourceFilterSegments, flagged: Set((flags ?? [:]).keys))

@@ -40,6 +40,7 @@ struct OneFilterFieldEverywhereTests {
         #expect(!bar.contains("TextField("))
         let source = try AppSource.text("Views/Preview/ImageViewer/ZoomableImagePreviewMac+Overlays.swift")
         #expect(source.contains("segmentsFilter: $sourceFilter"))
+        #expect(!source.contains("SegmentsFilter.options(in:"), "the filter's options are worked out on every bar redraw")
         let boxes = try AppSource.text("Views/Preview/ImageViewer/Regions/Zoomable/ZoomableImagePreviewMac+Regions.swift")
         #expect(boxes.contains("SegmentsFilter.draws(segmentId: $0.box.segmentId, shown: filterShown)"))
 
