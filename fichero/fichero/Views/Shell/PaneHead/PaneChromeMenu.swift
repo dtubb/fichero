@@ -67,7 +67,8 @@ struct PaneChromeMenu: View {
 }
 
 /// The pane menu's rows, shared by the head's button and its right-click so both list the same entries in the
-/// same order (`panes.chrome.one-pane-menu`): Pane ▸, View As ▸, Pane Options ▸, Split Right ▸, Split Below ▸, Focus on Pane, Pin, Close.
+/// same order (`panes.chrome.one-pane-menu`): Pane ▸, View As ▸, Pane Options ▸, Split Right ▸, Split Below ▸, Focus on Pane,
+/// Pin Pane, Link…, Close Pane (`PaneMenuItem`).
 struct PaneMenuEntries: View {
     /// View As ▸, the pane's own views (`PaneViewChooser`); nil for a head without a view chooser.
     var viewAs: AnyView?
@@ -102,59 +103,156 @@ struct PaneMenuEntries: View {
         leaf != nil && leaf == focused ? "Leave Focus" : "Focus on Pane"
     }
 
+    /// What this pane has of the menu's entries; what it lacks is shown disabled.
+    struct Has: Equatable {
+        var kindSwitcher = false, viewAs = false, paneOptions = false, split = false
+        var focus = false, pin = false, link = false, close = false
+    }
+
+    struct Row: Equatable {
+        let item: PaneMenuItem
+        let enabled: Bool
+    }
+
+    /// Link… waits on `panes.link.from-the-pane-menu` (#5436): no pane can be linked yet, so it is shown, disabled.
+    static let linkingIsBuilt = false
+
+    /// Every entry, in the one order, enabled where this pane has it (`panes.chrome.one-pane-menu`: a kind that lacks an
+    /// entry shows it disabled, never a different menu). Pure, so the order is tested for every pane.
+    static func rows(_ has: Has) -> [Row] {
+        PaneMenuItem.allCases.map { item in
+            Row(item: item, enabled: has[keyPath: item.needs] && (item != .link || linkingIsBuilt))
+        }
+    }
+
+    /// The pane in Focus once this pane's Focus entry is chosen: this pane, or none when it was the one in Focus.
+    static func focusing(leaf: UUID?, focused: UUID?) -> UUID? {
+        leaf == focused ? nil : leaf
+    }
+
+    private var options: [PaneOption] {
+        Self.paneOptions(offersFont: offersFont && fontStore != nil, show: previewChrome?.showSwitches,
+                         offersOrder: orderOptions != nil)
+    }
+
+    private var has: Has {
+        Has(kindSwitcher: kindSwitcher != nil, viewAs: viewAs != nil, paneOptions: !options.isEmpty,
+            split: splitActions != nil, focus: leafId != nil && windowState != nil, pin: isPinned != nil,
+            link: leafId != nil, close: onClose != nil && closeTitle != nil)
+    }
+
     var body: some View {
-        if let kindSwitcher {
-            Menu("Pane") {
-                ForEach(PaneSpec.Kind.selectableKinds, id: \.rawValue) { kind in
-                    Button { kindSwitcher.switchKind(kind) } label: {
-                        // The current kind ticked, as the menu's other choices are.
-                        Label(kind.title, systemImage: kind == kindSwitcher.currentKind ? "checkmark" : kind.icon)
+        ForEach(Self.rows(has), id: \.item) { row in
+            if row.item == .splitRight || row.item == .close { Divider() }
+            entry(row.item).disabled(!row.enabled)
+        }
+    }
+
+    /// One entry, live when this pane has it; its title alone (and disabled, by `body`) when it does not.
+    @ViewBuilder
+    private func entry(_ item: PaneMenuItem) -> some View {
+        if item.control == .submenu { submenu(item) } else { action(item) }
+    }
+
+    @ViewBuilder
+    private func submenu(_ item: PaneMenuItem) -> some View {
+        switch item {
+        case .pane:
+            Menu(item.title) {
+                if let kindSwitcher {
+                    ForEach(PaneSpec.Kind.selectableKinds, id: \.rawValue) { kind in
+                        Button { kindSwitcher.switchKind(kind) } label: {
+                            // The current kind ticked, as the menu's other choices are.
+                            Label(kind.title, systemImage: kind == kindSwitcher.currentKind ? "checkmark" : kind.icon)
+                        }
                     }
                 }
             }
-        }
-        if let viewAs { viewAs }
-        let options = Self.paneOptions(offersFont: offersFont && fontStore != nil, show: previewChrome?.showSwitches,
-                                       offersOrder: orderOptions != nil)
-        if !options.isEmpty {
-            // Pane Options ▸: only what this kind has (`panes.head.one-menu-button`).
-            Menu("Pane Options") {
-                ForEach(options, id: \.self) { option in paneOption(option) }
-            }
-        }
-        if kindSwitcher != nil || viewAs != nil || !options.isEmpty { Divider() }
-        if let actions = splitActions {
+        case .viewAs:
+            if let viewAs { viewAs } else { Menu(item.title) {} }
+        case .paneOptions:
+            // Only what this kind has (`panes.head.one-menu-button`).
+            Menu(item.title) { ForEach(options, id: \.self) { option in paneOption(option) } }
+        case .splitRight, .splitBelow:
             // Each a submenu of kinds: splitting ADDS that pane beside or below in one step (`panes.head.one-menu-button`).
-            Menu("Split Right") {
-                ForEach(PaneSpec.Kind.selectableKinds, id: \.rawValue) { kind in
-                    Button { actions.onSplitRight(kind) } label: { Label(kind.title, systemImage: kind.icon) }
+            Menu(item.title) {
+                if let actions = splitActions {
+                    ForEach(PaneSpec.Kind.selectableKinds, id: \.rawValue) { kind in
+                        Button {
+                            if item == .splitRight { actions.onSplitRight(kind) } else { actions.onSplitBelow(kind) }
+                        } label: { Label(kind.title, systemImage: kind.icon) }
+                    }
                 }
             }
-            Menu("Split Below") {
-                ForEach(PaneSpec.Kind.selectableKinds, id: \.rawValue) { kind in
-                    Button { actions.onSplitBelow(kind) } label: { Label(kind.title, systemImage: kind.icon) }
-                }
-            }
+        default:
+            EmptyView()
         }
-        if let leafId, let windowState {
+    }
+
+    @ViewBuilder
+    private func action(_ item: PaneMenuItem) -> some View {
+        switch item {
+        case .focus:
             // ⌃⌘R from the keyboard; here for the pane it is chosen on (`panes.focus.any-pane-fills-the-screen`).
             Button {
-                windowState.focusedPaneLeaf = windowState.focusedPaneLeaf == leafId ? nil : leafId
+                windowState?.focusedPaneLeaf = Self.focusing(leaf: leafId, focused: windowState?.focusedPaneLeaf)
             } label: {
-                Label(Self.focusTitle(leaf: leafId, focused: windowState.focusedPaneLeaf), systemImage: "viewfinder")
+                Label(Self.focusTitle(leaf: leafId, focused: windowState?.focusedPaneLeaf), systemImage: "viewfinder")
             }
-        }
-        if let isPinned {
+        case .pin:
             // Checked while pinned (`panes.head.one-menu-button`); the head has no pin button of its own.
-            Toggle(isOn: isPinned) {
-                Label("Pin Pane", systemImage: "pin")
-            }
+            Toggle(isOn: isPinned ?? .constant(false)) { Label(item.title, systemImage: "pin") }
+        case .link:
+            Button {} label: { Label(item.title, systemImage: "link") }
+                .help("Linking panes is not built yet (panes.link.from-the-pane-menu)")
+        case .close:
+            Button(role: .destructive) { onClose?() } label: { Label(closeTitle ?? item.title, systemImage: "xmark") }
+        default:
+            EmptyView()
         }
-        if let onClose, let closeTitle {
-            Divider()
-            Button(role: .destructive, action: onClose) {
-                Label(closeTitle, systemImage: "xmark")
-            }
+    }
+}
+
+/// The pane menu's entries, in the one order every pane's menu has (`panes.head.one-menu-button`, #6741).
+enum PaneMenuItem: CaseIterable, Hashable {
+    case pane, viewAs, paneOptions, splitRight, splitBelow, focus, pin, link, close
+
+    enum Control: Equatable { case submenu, button, toggle }
+
+    var title: String {
+        switch self {
+        case .pane: "Pane"
+        case .viewAs: "View As"
+        case .paneOptions: "Pane Options"
+        case .splitRight: "Split Right"
+        case .splitBelow: "Split Below"
+        case .focus: "Focus on Pane"
+        case .pin: "Pin Pane"
+        case .link: "Link…"
+        case .close: "Close Pane"
+        }
+    }
+
+    /// What a pane must have for the entry to be live.
+    var needs: KeyPath<PaneMenuEntries.Has, Bool> {
+        switch self {
+        case .pane: \.kindSwitcher
+        case .viewAs: \.viewAs
+        case .paneOptions: \.paneOptions
+        case .splitRight, .splitBelow: \.split
+        case .focus: \.focus
+        case .pin: \.pin
+        case .link: \.link
+        case .close: \.close
+        }
+    }
+
+    /// How the entry is drawn: Pin Pane is a checked toggle (`panes.head.one-menu-button`).
+    var control: Control {
+        switch self {
+        case .pane, .viewAs, .paneOptions, .splitRight, .splitBelow: .submenu
+        case .focus, .link, .close: .button
+        case .pin: .toggle
         }
     }
 }
