@@ -39,4 +39,13 @@ struct PaneKindViewsTests {
         #expect(pending[other] == "grid", "another pane's request is left for it")
         #expect(PaneViewRequest.take(&pending, for: nil) == nil)
     }
+
+    /// The owner, 2026-11-28: Split Right ▸ and Split Below ▸ split straight into a kind and its view; the view goes to
+    /// the pane the split added, found among that kind's panes.
+    @Test("the pane a split added is the one leaf that was not there before")
+    func theSplitsNewPane() {
+        let old = UUID(), new = UUID()
+        #expect(PaneViewRequest.newLeaf(before: [old], after: [old, new]) == new)
+        #expect(PaneViewRequest.newLeaf(before: [old], after: [old]) == nil, "nothing was added")
+    }
 }

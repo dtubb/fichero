@@ -126,9 +126,8 @@ class WindowState {
 
     /// The Preview's mode (`PreviewWorkMode`): Read, Segments or Image. Segments IS `isEditingSegments`; each is set from
     /// the other, so the head's three-way control and the older Edit Segments entries never disagree.
-    /// A view the pane menu asked a pane to show (Pane ▸ <kind> ▸ <view>, Split ▸ …), by pane leaf, until that pane
-    /// takes it (`PaneViewRequest`): the pane's own chooser keeps its view where it always has.
-    var pendingPaneViews: [UUID: String] = [:]
+    /// The pane menu's asks: a view for a pane, or for the pane a split adds, until it is taken (`PaneViewRequests`).
+    var paneViewRequests = PaneViewRequests()
 
     var previewMode: PreviewWorkMode = .read {
         didSet {
@@ -385,20 +384,5 @@ class WindowState {
 
     init(libraryId: UUID) {
         self.libraryId = libraryId
-    }
-
-    /// Get the library reference from LibraryManager
-    var library: LibraryManager.LibraryReference? {
-        LibraryManager.shared.getLibrary(id: libraryId)
-    }
-
-    /// Get the APIClient for this window's library
-    var apiClient: APIClient? {
-        library?.apiClient
-    }
-
-    /// Get the document for this window's library
-    var document: FicheroDocument? {
-        library?.document
     }
 }

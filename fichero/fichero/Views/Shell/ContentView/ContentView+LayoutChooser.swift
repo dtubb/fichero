@@ -332,7 +332,16 @@ extension ContentView {
             windowState.previewMode = mode
         } else {
             // The Reader, Segments, Activity, Chat: the pane takes it through its own chooser (`PaneViewRequest`).
-            windowState.pendingPaneViews[id] = view
+            windowState.paneViewRequests.byLeaf[id] = view
         }
+    }
+
+    /// Split Right ▸ Reader ▸ Lines (owner 2026-11-28): the view asked for goes to the pane the split just added.
+    func showSplitView(of kind: PaneKind?, before: [UUID]) {
+        guard let asked = windowState.paneViewRequests.split else { return }
+        windowState.paneViewRequests.split = nil
+        guard let kind, let added = PaneViewRequest.newLeaf(before: before, after: activePaneList.leafIDs(of: kind))
+        else { return }
+        showPaneView(asked.view, of: asked.kind, in: added)
     }
 }
