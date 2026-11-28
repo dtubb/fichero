@@ -128,12 +128,13 @@ private struct DocumentInspectorImageEditsTab: View {
     @Environment(StorageService.self) private var storageService
     @State private var model = ImageEditorModel()
 
-    @Environment(DocumentStore.self) private var documentStore
+    /// Optional: the inspector column does not inherit the window's environment (#4703).
+    @Environment(DocumentStore.self) private var documentStore: DocumentStore?
     @State private var showThroughFailure: String?
 
     var body: some View {
         VStack(spacing: 0) {
-            if ShowThroughOnly.isMarked(document) {
+            if let documentStore, ShowThroughOnly.isMarked(document) {
                 ShowThroughPageRow(
                     page: document, documents: documentStore.currentDocuments, store: documentStore, failure: $showThroughFailure)
                     .padding(10)
