@@ -64,9 +64,9 @@ final class PaneHeadCollapsesTests: XCTestCase {
     }
 
     /// `panes.head.one-menu-button` (#6741): a pane's own tools (the Source pane's zoom) sit in an island of their
-    /// own beside the pane menu's island, not inside the menu's glass. What breaks without this: the tools and the
-    /// menu share one capsule again, so the menu's island holds the tools' frame.
-    func testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland() async throws {
+    /// own, apart from the pane menu's island, not inside the menu's glass; the menu is at the head's left (owner
+    /// 2026-11-28). What breaks without this: the tools and the menu share one capsule again.
+    func testAWideHeadPutsItsToolsInAnIslandApartFromTheMenusIsland() async throws {
         let probe = Probe()
         let wide = host(width: 900, probe: probe)
         defer { wide.window?.contentView = nil }
@@ -75,13 +75,13 @@ final class PaneHeadCollapsesTests: XCTestCase {
         let tools = try XCTUnwrap(toolsFrame)
         let menuFrame = try await frame(PaneHeadMetrics.menuIslandIdentifier, in: probe, under: wide)
         let menuIsland = try XCTUnwrap(menuFrame, "the pane menu has an island")
-        XCTAssertLessThanOrEqual(tools.maxX + PaneHeadMetrics.capsuleSpacing, menuIsland.minX + 0.5,
-                                 "the tools sit left of the menu's island, outside its glass")
+        XCTAssertLessThanOrEqual(menuIsland.maxX + PaneHeadMetrics.capsuleSpacing, tools.minX + 0.5,
+                                 "the tools sit right of the menu's island, outside its glass")
     }
 
-    /// `panes.chrome.head-keeps-only-what-moves` (#6741): the head's centre holds the current view's own tools; its
-    /// right holds the one menu. What breaks without this: the tools hug the menu at the right edge again.
-    func testAWideHeadCentresItsToolsAndKeepsTheMenuAloneAtTheRight() async throws {
+    /// `panes.chrome.head-keeps-only-what-moves` (#6741): the head's centre holds the current view's own tools; the
+    /// one menu opens the head at its left (owner 2026-11-28). What breaks without this: the menu drifts back right.
+    func testAWideHeadPutsTheMenuAtTheLeftAndItsToolsInTheCentre() async throws {
         let probe = Probe()
         let wide = host(width: 900, probe: probe)
         defer { wide.window?.contentView = nil }
@@ -89,7 +89,8 @@ final class PaneHeadCollapsesTests: XCTestCase {
         let tools = try XCTUnwrap(toolsFrame)
         let menuFrame = try await frame(PaneHeadMetrics.menuIslandIdentifier, in: probe, under: wide)
         let menuIsland = try XCTUnwrap(menuFrame)
-        XCTAssertGreaterThan(menuIsland.minX - tools.maxX, 100, "the tools sit in the centre, not beside the menu")
+        XCTAssertLessThan(menuIsland.minX, 40, "the pane menu opens the head, at its left (owner 2026-11-28)")
+        XCTAssertGreaterThan(tools.minX - menuIsland.maxX, 100, "the tools sit in the centre, not beside the menu")
         XCTAssertLessThan(abs(tools.midX - 450), 200, "the tools sit near the head's middle")
     }
 

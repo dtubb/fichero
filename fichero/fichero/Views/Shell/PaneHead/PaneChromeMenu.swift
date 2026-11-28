@@ -22,6 +22,9 @@ private struct OffersTranscriptionFontKey: EnvironmentKey {
 extension EnvironmentValues {
     /// The Layout Order pane's order menu, which Pane Options ▸ Order ▸ holds (#6741); nil for every other pane.
     @Entry var paneOrderOptions: AnyView?
+    /// What Focus on Pane does in a pane where it is more than the pane alone: a Source page opens full screen, as
+    /// ⌃⌘R does (owner 2026-11-28: Focus is in the menu only). Nil: the pane alone fills the window.
+    @Entry var paneFocusAction: (() -> Void)?
 
     /// Whether this pane draws transcription text, so its menu offers the Font choice (#5438).
     var offersTranscriptionFont: Bool {
@@ -32,8 +35,9 @@ extension EnvironmentValues {
 
 struct PaneChromeMenu: View {
     var viewAs: AnyView?
-    /// The current view's icon and name (the head's view chooser's); nil: the pane's kind icon.
+    /// The current view's icon, word and full name (the head's view chooser's); nil: the pane's kind icon alone.
     var viewIcon: String?
+    var viewName: String?
     var viewTitle: String?
     var splitActions: SplitAxisActions?
     var isPinned: Binding<Bool>?
@@ -51,8 +55,10 @@ struct PaneChromeMenu: View {
             } label: {
                 // The current view's icon with a chevron, never a + (owner 2026-11-13), so the head still says how the
                 // pane is shown now its view chooser is gone (#6458).
-                HStack(spacing: 2) {
+                HStack(spacing: 3) {
                     Image(systemName: PaneMenuEntries.buttonIcon(view: viewIcon, kind: kindSwitcher?.currentKind))
+                    // A word for what the pane is showing (owner 2026-11-28: "Canvas", "Read").
+                    if let viewName { Text(viewName).font(.callout).lineLimit(1) }
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                 }
                 .foregroundStyle(Color.secondary)
@@ -85,6 +91,7 @@ struct PaneMenuEntries: View {
     /// The Source canvas's display switches, for Show ▸; only the Source pane's head has this seam in its environment.
     @Environment(PreviewPaneChrome.self) private var previewChrome: PreviewPaneChrome?
     @Environment(\.paneOrderOptions) private var orderOptions
+    @Environment(\.paneFocusAction) private var focusAction
 
     /// What Pane Options ▸ may hold, in its one order (`panes.head.one-menu-button`).
     enum PaneOption: Equatable { case font, show, order }
@@ -137,7 +144,7 @@ struct PaneMenuEntries: View {
 
     private var has: Has {
         Has(kindSwitcher: kindSwitcher != nil, viewAs: viewAs != nil, paneOptions: !options.isEmpty,
-            split: splitActions != nil, focus: leafId != nil && windowState != nil, pin: isPinned != nil,
+            split: splitActions != nil, focus: focusAction != nil || (leafId != nil && windowState != nil), pin: isPinned != nil,
             link: leafId != nil, close: onClose != nil && closeTitle != nil)
     }
 
@@ -195,7 +202,11 @@ struct PaneMenuEntries: View {
         case .focus:
             // ⌃⌘R from the keyboard; here for the pane it is chosen on (`panes.focus.any-pane-fills-the-screen`).
             Button {
-                windowState?.focusedPaneLeaf = Self.focusing(leaf: leafId, focused: windowState?.focusedPaneLeaf)
+                if let focusAction {
+                    focusAction()
+                } else {
+                    windowState?.focusedPaneLeaf = Self.focusing(leaf: leafId, focused: windowState?.focusedPaneLeaf)
+                }
             } label: {
                 Label(Self.focusTitle(leaf: leafId, focused: windowState?.focusedPaneLeaf), systemImage: "viewfinder")
             }

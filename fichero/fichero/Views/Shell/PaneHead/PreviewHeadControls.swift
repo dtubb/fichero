@@ -100,6 +100,7 @@ extension PreviewHeadSelectorGroup: PaneViewChooser {
     var viewAsMenu: AnyView { selector.viewAsMenu }
     var currentViewIcon: String { selector.currentViewIcon }
     var currentViewTitle: String { selector.currentViewTitle }
+    var currentViewName: String { selector.currentViewName }
     var navigation: AnyView? { AnyView(self) }
 }
 
@@ -107,8 +108,6 @@ extension PreviewHeadSelectorGroup: PaneViewChooser {
 /// menu.
 struct PreviewHeadLensControls: View {
     let chrome: PreviewPaneChrome
-    /// Opens the shown page or image full screen (`preview.full-screen-page`, #6560); nil hides the button.
-    var onEnterFullScreen: (() -> Void)?
 
     /// Whether the floating magnification cluster (mini-map / zoom pill /
     /// loupe + magnifier toggles) is showing over the canvas.
@@ -118,24 +117,6 @@ struct PreviewHeadLensControls: View {
     /// the Pass are the content's, at the left (`PreviewHeadContentControls`).
     var body: some View {
         zoomControlsToggle
-        fullScreenButton
-    }
-
-    /// The page full screen, as the iPad's viewfinder button opens it: the full-window reader ⌃⌘R opens, ← → for the
-    /// pages, Esc to leave. Mac only: the iPad has its own on the image's bar (`ZoomableImagePreviewIOS`).
-    @ViewBuilder
-    private var fullScreenButton: some View {
-        #if os(macOS)
-        if let onEnterFullScreen {
-            Button(action: onEnterFullScreen) {
-                Image(systemName: "viewfinder")
-            }
-            .paneBarButtonStyle()
-            .help("View Full Screen (⌃⌘R)")
-            .accessibilityLabel("View full screen")
-            .accessibilityIdentifier("previewHeadFullScreen")
-        }
-        #endif
     }
 
     /// The word-boundaries toggle that used to sit here is GONE (Daniel,

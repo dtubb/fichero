@@ -154,7 +154,7 @@ extension ContentView {
                 )
             },
             controls: {
-                PreviewHeadLensControls(chrome: self.previewChrome, onEnterFullScreen: previewFullScreenAction(shown))
+                PreviewHeadLensControls(chrome: self.previewChrome)
             },
             tools: { EmptyView() },
             canSplit: previewPaneCanSplit,
@@ -163,6 +163,8 @@ extension ContentView {
         .environment(\.offersTranscriptionFont, true)
         // The canvas's display switches reach the pane menu's Pane Options ▸ Show ▸ (#6741).
         .environment(previewChrome)
+        // Focus on Pane, in the menu only (owner 2026-11-28), opens the page full screen as ⌃⌘R does.
+        .environment(\.paneFocusAction, previewFullScreenAction(shown))
     }
 
     /// The head's View Full Screen (#6560): the shown page or image in the full-window reader; nil where there is none.

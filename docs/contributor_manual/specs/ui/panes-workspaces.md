@@ -789,6 +789,13 @@ the browse→read flow down the centre.
   `fichero/Tests/Unit/general/Views/Shell/PaneOptionsTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift` (the menu's order the same in every pane, Pin Pane a
   checked toggle, Font under Pane Options, Focus acting on its own pane).
+  *Owner ruling 2026-11-28 (amends where the button sits, above and in `panes.chrome.one-pane-menu`):* the menu opens
+  the head at its LEFT, its button the current view's icon AND a word for it ("Canvas", "Read"); Focus on Pane is in
+  the menu only, no head button (a Source page's Focus opens it full screen, as ⌃⌘R does); every pane with a parent in
+  its path has ↑ to it, not only Source. *Built (2026-11-28):* all three (`PaneHead` left: menu, then navigation or ↑;
+  `PaneViewChooser.currentViewName`; `paneFocusAction`; `PaneHeadUp`). *Tests:*
+  `PaneMenuTests::buttonSaysTheView`, `::upToTheParentInEveryPane`,
+  `PaneHeadCollapsesTests::testAWideHeadPutsTheMenuAtTheLeftAndItsToolsInTheCentre`.
 - `panes.head.kind-switcher-everywhere` — **[PARTIAL]** (#4706; Reader fixed d8621ecc3, pinned by
   `PaneHeadKindSwitcherParityTests`; Chat follows → #4705 increment 6) every pane head
   that renders a leaf kind mounts the kind selector, so ANY pane can become a Library, Source or
