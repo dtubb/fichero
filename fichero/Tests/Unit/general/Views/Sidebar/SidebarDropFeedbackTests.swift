@@ -164,6 +164,18 @@ struct SidebarDropFeedbackTests {
         #expect(handlers.contains("sidebarState.dropErrorMessage = error.localizedDescription"))
     }
 
+    @Test("a saved-search or workflow reorder the engine refuses is shown, never swallowed")
+    func reorderFailureIsShown() throws {
+        let rows = try appSource("Views/Sidebar/Sections/SidebarView+UnifiedRows.swift")
+        for call in ["reorderSavedSearches(ordered)", "reorderWorkflows(ordered)"] {
+            #expect(!rows.contains("try? await library.savedSearchService.\(call)"), Comment(rawValue: call))
+            #expect(!rows.contains("try? await library.workflowService.\(call)"), Comment(rawValue: call))
+            let callSite = try #require(rows.range(of: call))
+            let after = rows[callSite.upperBound...].prefix(200)
+            #expect(after.contains("sidebarState.dropErrorMessage = error.localizedDescription"), Comment(rawValue: call))
+        }
+    }
+
     private func appSource(_ relativePath: String) throws -> String {
         let url = try AppSource.root()
             .appendingPathComponent(relativePath)

@@ -167,7 +167,11 @@ extension SidebarView {
         }
         guard !ordered.isEmpty else { return }
         Task {
-            try? await library.savedSearchService.reorderSavedSearches(ordered)
+            do {
+                try await library.savedSearchService.reorderSavedSearches(ordered)
+            } catch {
+                sidebarState.dropErrorMessage = error.localizedDescription
+            }
             try? await library.savedSearchService.loadSavedSearches()
         }
     }
@@ -179,7 +183,11 @@ extension SidebarView {
         }
         guard !ordered.isEmpty else { return }
         Task {
-            try? await library.workflowService.reorderWorkflows(ordered)
+            do {
+                try await library.workflowService.reorderWorkflows(ordered)
+            } catch {
+                sidebarState.dropErrorMessage = error.localizedDescription
+            }
             await library.workflowStore.loadWorkflows()
         }
     }
