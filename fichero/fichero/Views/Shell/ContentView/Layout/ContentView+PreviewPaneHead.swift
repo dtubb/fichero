@@ -166,8 +166,6 @@ extension ContentView {
             showsFocusButton: previewFullScreenAction(shown) == nil
         )
         .environment(\.offersTranscriptionFont, true)
-        // The canvas's display switches reach the pane menu's Pane Options ▸ Show ▸ (#6741).
-        .environment(previewChrome)
     }
 
     /// The head's View Full Screen (#6560): the shown page or image in the full-window reader; nil where there is none.

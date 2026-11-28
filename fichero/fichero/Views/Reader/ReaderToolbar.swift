@@ -232,11 +232,19 @@ struct ReaderToolbar: View {
         })
     }
 
-    /// The bar's Metadata (`panes.chrome.one-filter-pattern`). The page's display switches moved to the pane menu,
-    /// Pane Options ▸ Show ▸ (`panes.head.one-menu-button`, #6741): this says where they are, never a second copy.
+    /// The bar's Metadata (`panes.chrome.one-filter-pattern`): what this page shows, the image and the overlays over it
+    /// (owner 2026-11-28: "Metadata is where you choose what to show"; `SourceShowMenuItems`, the switches' one owner).
     private var whatToShowMenu: some View {
-        PaneMetadataButton { Text("What this page shows: Pane Options ▸ Show in the pane menu") }
+        let switches = SourceShowSwitches(
+            image: imageEnabled, annotations: annotationsEnabled, wordBoxes: textBoxesEnabled, regions: regionsEnabled,
+            lines: linesEnabled, inlineText: inlineTextEnabled, orderNumbers: orderNumbersEnabled,
+            boundingBoxes: boundingBoxesEnabled, shadeByOrder: shadeByOrderEnabled, regionLegend: regionLegend
+        )
+        return PaneMetadataButton(help: "What this page shows: the image, annotations, word boxes, regions, lines, inline text") {
+            SourceShowMenuItems(switches: switches)
+        }
             .accessibilityIdentifier("previewWhatToShow")
+            .disabled(!switches.hasSwitches)
     }
 
     /// Filter: what to find on the page; the lines that hold it are highlighted on the image (`PageFind`, owner

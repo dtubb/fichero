@@ -88,6 +88,8 @@ extension PaneFilterField where MenuContent == EmptyView {
 /// The one Metadata button of every bottom bar (`panes.chrome.one-filter-pattern`): what each row shows about an item.
 /// Present in every bar; its menu may be empty where a view has nothing to show yet.
 struct PaneMetadataButton<MenuContent: View>: View {
+    /// The tooltip: what this bar's Metadata chooses.
+    var help = "Metadata: what each row shows"
     @ViewBuilder var menu: () -> MenuContent
 
     /// The Metadata icon every bar shows (the Items bar's row-attributes menu already used it).
@@ -103,7 +105,7 @@ struct PaneMetadataButton<MenuContent: View>: View {
         .paneBarButtonStyle()
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Metadata: what each row shows")
+        .help(help)
         .accessibilityLabel("Metadata")
         .controlSize(PaneFilterField<EmptyView>.controlSize)
     }

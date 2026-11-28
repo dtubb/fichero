@@ -36,8 +36,6 @@ final class PreviewPaneChrome {
     /// Which segment verbs the mounted canvas ACTS on while editing segments. The head offers only these
     /// (`SegmentVerbs.offered`): a control that does nothing is not shown.
     var segmentVerbs: SegmentVerbs = .all
-    /// The page's display switches, for the pane menu's Pane Options ▸ Show ▸ (#6741); nil before a canvas publishes.
-    var showSwitches: SourceShowSwitches?
 
     /// Clears everything a departing canvas published, so a pane that swaps
     /// from image to PDF (or to a non-visual document) doesn't keep serving
@@ -49,7 +47,6 @@ final class PreviewPaneChrome {
         selectRendition = nil
         canEditSegments = false
         segmentVerbs = .all
-        showSwitches = nil
     }
 }
 
