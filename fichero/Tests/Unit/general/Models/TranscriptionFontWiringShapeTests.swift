@@ -33,6 +33,9 @@ final class TranscriptionFontWiringShapeTests: XCTestCase {
 
     /// Pane Options ▸ Font in the pane menu (owner 2026-11-28, over #7103's removal), on the transcription panes only.
     func testThePaneMenuOffersFontOnlyOnTranscriptionPanes() throws {
+        // Font is a Pane Option only where the pane offers it (#6741: Pane Options ▸ Font ▸).
+        XCTAssertEqual(PaneMenuEntries.paneOptions(offersFont: true, show: nil, offersOrder: false), [.font])
+        XCTAssertEqual(PaneMenuEntries.paneOptions(offersFont: false, show: nil, offersOrder: false), [])
         let menu = try AppSource.code("Views/Shell/PaneHead/PaneChromeMenu.swift")
         XCTAssertTrue(menu.contains("Menu(\"Pane Options\")"))
         XCTAssertTrue(menu.contains("TranscriptionFontMenu()"))

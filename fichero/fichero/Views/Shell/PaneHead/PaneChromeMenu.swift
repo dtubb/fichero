@@ -259,7 +259,7 @@ struct PaneMenuEntries: View {
 enum PaneMenuItem: CaseIterable, Hashable {
     case pane, viewAs, paneOptions, splitRight, splitBelow, focus, pin, link, close
 
-    enum Control: Equatable { case submenu, button, toggle }
+    enum Control: Equatable { case submenu, button }
 
     var title: String {
         switch self {
@@ -289,12 +289,11 @@ enum PaneMenuItem: CaseIterable, Hashable {
         }
     }
 
-    /// How the entry is drawn: Pin Pane is a checked toggle (`panes.head.one-menu-button`).
+    /// How the entry is drawn.
     var control: Control {
         switch self {
         case .pane, .viewAs, .paneOptions, .splitRight, .splitBelow: .submenu
-        case .focus, .link, .close: .button
-        case .pin: .toggle
+        case .focus, .pin, .link, .close: .button
         }
     }
 }
