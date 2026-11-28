@@ -38,6 +38,14 @@
    leads, search log, source register, Staged and Changes, the same caps and journal, and the same stops that are the
    person's alone.
 
+## Ruled 2026-11-28 (owner; paraphrased)
+
+The entry spec for agentic research is now `ui/research-agent.md`; this file stays the spec of WHAT RUNS and no line
+of it is reworded. That spec adds, around these lines: the Research window where the steps are watched; the source
+registry behind the catalogue adapters and the rules of the one polite fetcher; the grant (read-only or staged-write)
+on an agent's token, for agents inside and outside; a sandbox level for each agent; and the roles that let small
+local models do most steps. Its section "Every earlier line, and where it stands" lists every id of this file.
+
 ## Intent (the design)
 
 **A research pass is a recipe step whose unit is a lead, not a page.** Recipes already have a registry of steps, a
@@ -322,7 +330,7 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   (`media/iiif_fetch.py` `PoliteFetcher`) at the rate it states, writes a search-log row for every query, and returns
   hits in one shape. A register row is made only from a hit an adapter returned and a URL that answered, never from a
   model's memory. *Test (to write):* test_catalogue_adapter_shape.py (a fake adapter; a row with no adapter hit
-  behind it is refused).
+  behind it is refused). **Not built:** by the owner's ruling of 2026-11-28 an adapter's `describe()` is its record in the source registry, and the fetcher also obeys the robots file, one request at a time and a cache (`research.sources.registry-is-the-list`, `research.polite.one-fetcher-every-request`, `ui/research-agent.md`).
 - `research.ops.catalogue.the-project-first-then-iiif-and-web` — **[GAP]** (#2072 → #6989) the first adapters are the
   project's own search, which every search step runs first and whose hits end the lead as found with no import; a
   IIIF collection walk (nested, Presentation 2 and 3); and web search with the log row and the hit shape. *Built:*
@@ -335,7 +343,7 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   its import step. *Test (to write):* test_catalogue_requested.py.
 - `research.ops.catalogue.harvest-protocols` — **[GAP]** (#2072 → #6996) adapters for OAI-PMH, SRU and IIIF Content
   Search and Change Discovery, one module each, each with its terms and rate in `describe()`. *Test (to write):*
-  test_catalogue_protocol_adapters.py (recorded responses; no network in the test).
+  test_catalogue_protocol_adapters.py (recorded responses; no network in the test). **Not built:** SPARQL, EAD, OpenSearch and keyed APIs are beside these (`research.sources.sparql-ead-and-keyed-apis`, `ui/research-agent.md`).
 - `research.ops.register.exports-a-bibliography` — **[GAP]** (#2072 → #6990) the source register exports as BibTeX by
   script, and the dossier's citation check reads that export beside the one the person's reference manager writes; a
   key in neither is red. *Test (to write):* test_register_bibtex_export.py.
@@ -395,7 +403,7 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   grant (`research.per-model-tool-grants`), not in the client's configuration; a tool outside the set answers as if
   it did not exist. *Built:* `fichero_actions_invoke` and the undo tools among about 970 generated tools, with no
   narrowing. *Test (to write):* test_mcp_research_tool_set.py (an agent token lists only the set; a direct route
-  outside it is refused).
+  outside it is refused). **Not built:** by the owner's ruling of 2026-11-28 the set is two lists, read and staged-write, served by a grant, and it gains five web tools (`research.mcp.reads-and-writes-are-two-lists`, `research.browser.agent-tools-over-mcp`, `ui/research-agent.md`).
 - `research.ops.driver.agent-account-and-scoped-token` — **[GAP]** (#2069 → #6992) an agent account is a model's
   account with the editor role on one library, confined to one research folder: it imports only into that folder's
   Staged (`research.plan.staged-imports-wait-for-yes`) and writes nothing outside the folder. Its token is made by
@@ -404,7 +412,7 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   a file in its scratch directory, never in its arguments or the journal; for an outside driver the person pastes it
   into their agent's MCP configuration. *Built:* accounts, sessions and the three roles
   (`api/routes/auth/pairing.py`). *Test (to write):* test_research_agent_token.py (a write outside the folder
-  refuses; a revoked or expired token refuses; the token is in no log line or job row).
+  refuses; a revoked or expired token refuses; the token is in no log line or job row). **Not built:** the token's grant has a mode, read-only or staged-write, and is made and revoked in the Research window (`research.mcp.grant-per-folder`, `ui/research-agent.md`, owner 2026-11-28).
 - `research.ops.driver.one-driver-per-lead` — **[GAP]** (#2069 → #6992) a lead has at most one driver at a time. Taking
   a lead writes a lease (the lead, the driver, the account, since when, last heard from); a second take, from inside
   or outside, refuses and names the holder. Every tool call under the lease renews it; ten minutes of silence, a
@@ -421,7 +429,7 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   read: tokens, cost and the done state, written to the job's row. A harness that cannot answer (2), (5) or (6)
   cannot take a step, and the refusal says which. Which harness runs a kind of work is chosen where its model is, in
   Models and Compute, and nowhere in Research. *Test (to write):* test_research_harness_adapter.py (a fake adapter
-  unsupported for the policy hook refuses; the dry run's generated files name one MCP server and no other tool).
+  unsupported for the policy hook refuses; the dry run's generated files name one MCP server and no other tool). **Not built:** a step also runs at a named sandbox level with four probes at its start (`research.sandbox.three-levels`, `ui/research-agent.md`, owner 2026-11-28).
 - `research.ops.driver.fichero-loop-and-claude-code-inside` — **[GAP]** (#2069 → #7000) two adapters ship first.
   **Fichero's own loop** is the chat tool loop run detached as the job (`research.runs-are-activity-jobs`), with the
   research tool set in place of the chat's allowlist. **Claude Code** is started by the engine as a child of the job
@@ -446,7 +454,7 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   agent with no skill is held to them all the same. *Built:* the MCP, `fichero_actions_invoke` and the undo tools
   with the actor from the session. Not built: the tool set, the step verbs, the lease, the Activity row. *Test (to
   write):* test_research_outside_driver.py (a scripted MCP client works one lead from take to finish; skipping
-  "begin" refuses the writes).
+  "begin" refuses the writes). The owner's ruling of 2026-11-28 on outside agents is `research.mcp.external-clients` (`ui/research-agent.md`).
 - `research.ops.driver.outside-reads-only-what-may-leave` — **[GAP]** (#5368 → #6992) an outside driver's own model is
   not behind Fichero's egress gate, so the gate is applied to what it is served: an agent token for a library that is
   local only is refused page text and page pictures by the research tools unless the person, making the token,
