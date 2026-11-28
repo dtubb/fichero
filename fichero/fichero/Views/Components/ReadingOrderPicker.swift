@@ -16,8 +16,6 @@ struct ReadingOrderPicker: View {
     @Environment(WindowSteps.self) private var windowSteps: WindowSteps?
     /// The menu's state, when a pane shares it with its head's Pane Options ▸ Order ▸ (#6741); else the picker's own.
     var model: ReadingOrderPickerModel?
-    /// The order menu is the pane menu's Order ▸: the list shows the order's name as a plain heading.
-    var menuInPaneOptions = false
     @State private var ownModel = ReadingOrderPickerModel()
     /// Why the last step or create did nothing, or what a continuation did; cleared by the next.
     @State var note: String?
@@ -33,15 +31,11 @@ struct ReadingOrderPicker: View {
                 Image(systemName: "list.number").foregroundStyle(.secondary).accessibilityHidden(true)
                 let title = Text(items.sections.title(of: store.orderId) ?? shown.map(ReadingOrderChoice.title) ?? "Order")
                     .font(.headline)
-                Group {
-                    if menuInPaneOptions {
-                        title
-                    } else {
-                        Menu { items } label: { title }
-                    }
-                }
-                .fixedSize()
-                .help(ReadingOrderChoice.help(shown))
+                // The order is chosen here, at the list's head, and from the pane menu's Order ▸ too, one state (owner
+                // 2026-11-28: the list had lost its way to change the order).
+                Menu { items } label: { title }
+                    .fixedSize()
+                    .help(ReadingOrderChoice.help(shown))
                 Spacer(minLength: 4)
                 Button { Task { await step(forward: false) } } label: {
                     Label("Previous in Order", systemImage: "chevron.up")

@@ -782,8 +782,9 @@ the browse→read flow down the centre.
   (`PaneViewChooser.currentViewIcon`, `.navigation`). *Built (#6741, 2026-11-28):* Pane Options ▸ Order ▸ holds the
   Layout Order (Segments) pane's order picker: its orders, New Order…, New Flow…, Continue a Flow Here ▸, Delete This
   Order… (`ReadingOrderMenuItems`), sharing one state with the list's picker (`ReadingOrderPickerModel`), which keeps the
-  dialogs and Previous / Next and names the order shown as a plain heading; the Inspector's Order list keeps its own
-  menu. *Tests:*
+  dialogs and Previous / Next; the Inspector's Order list keeps its own menu. *Owner ruling 2026-11-28, later:* the
+  layout order is chosen at the list's own head as well, its name the menu as before (with it only in Pane Options the
+  Segments list had no visible way to change it); both menus are the one list, one state. *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift::viewAsInTheMenu`,
   `fichero/Tests/Unit/general/Models/PaneSplitAddsKindTests.swift::splitAddsTheChosenKind`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuEntriesShapeTests.swift::testNoPinButtonNoSecondPinTitleNoOneStepSplit`,
