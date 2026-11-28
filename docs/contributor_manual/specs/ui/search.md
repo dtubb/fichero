@@ -1067,6 +1067,25 @@ with more than five behaviours is two steps. Stage 2 holds the older issues of m
 line here still cites. Engine tests sit under `fichero-server/tests/`, Swift tests under
 `fichero/Tests/Unit/general/`.
 
+**Order to build (2026-11-28), smallest first, a dependency before what needs it.** Steps 1.1, 1.5 and 1.6 have landed
+(their issues are closed). What is open, in the order proposed:
+
+1. Step 3.1 (S): the parser and unknown filter keys. Nothing depends on anything; three small engine fixes.
+2. Step 3.2 (M), with what is left of Step 1.2: scope, exclusion and permission in every leg. It holds the one
+   security finding.
+3. Step 1.13 (S): the measured embedding estimate.
+4. Step 2.1 (S), then Step 3.5 (S): ⌘F and the keys of the field (needs question 2).
+5. Step 1.12 (M), then Step 3.10 (M): saved searches (needs question 3).
+6. Step 3.4 (M): the asked order, a named failed leg, an empty result that says what next.
+7. Step 3.3 (M): the CLI, the agent's action, the invariant across doors (needs question 10 for the unused routes).
+8. Steps 1.3, 1.4, then 3.11: speed.
+9. Step 1.7 (M), then Steps 3.7 and 2.2: bands, what a row says in every view, the lit region (needs question 5).
+10. Step 3.6 (M): the panes' filters alike (needs questions 1 and 6).
+11. Step 3.8 (M), then Step 3.9 (M): narrowing in the engine, then tokens in the app (needs question 4).
+12. Steps 1.10 and 1.11: statement search, who, what, where, when.
+13. Steps 1.8 and 1.9: chat's answers, then Ask's answer above the rows.
+14. The rest of Stage 2 (2.3 to 2.11), then Steps 1.14 and 1.15.
+
 ### Stage 1 — The review's fixes: correct, then fast, then honest
 
 #### Step 1.1 — A page's passages end where its text ends (#6780)
@@ -1195,7 +1214,7 @@ line here still cites. Engine tests sit under `fichero-server/tests/`, Swift tes
 - Size: M
 
 #### Step 2.9 — One search across the open libraries (#4110)
-- Behaviours: `search.all-libraries-fanout`
+- Behaviours: `search.all-libraries-fanout`, `search.all-libraries.rows-say-their-library`
 - Tests: `test_all_libraries_fanout.py` in fichero-server/tests/unit/search/ (to write)
 - Size: M
 
@@ -1209,6 +1228,70 @@ line here still cites. Engine tests sit under `fichero-server/tests/`, Swift tes
 - Tests: fichero-server/tests/unit/api/test_routes_search.py
 - Depends on: 2.10
 - Size: S
+
+### Stage 3 — The 2026-11-28 review: every leg honest, the doors alike, narrowing
+
+#### Step 3.1 — The parser reads whole words and the request refuses what it does not know (#4604)
+- Behaviours: `search.syntax.prefix-is-a-whole-word`, `search.filter.unknown-key-is-refused`, `search.syntax.every-scope-keeps-its-kind`
+- Tests: fichero-server/tests/unit/search/test_search_query_parser.py, `test_unknown_filter_key_is_refused.py` in fichero-server/tests/unit/search/ (to write), `test_each_scope_word_keeps_its_kind.py` in fichero-server/tests/unit/search/ (to write)
+- Size: S
+
+#### Step 3.2 — Scope, exclusion and permission hold in every leg and every route (#6781, #4580)
+- Behaviours: `search.scope.every-leg-obeys-it`, `search.excluded.no-leg-returns-it`, `search.acl.every-search-route-filters`
+- Tests: `test_scoped_search_legs_stay_in_scope.py` in fichero-server/tests/unit/search/ (to write), `test_excluded_page_is_in_no_leg.py` in fichero-server/tests/unit/search/ (to write), `test_every_search_route_filters_denied_pages.py` in fichero-server/tests/unit/security/ (to write)
+- Size: M
+
+#### Step 3.3 — The same search through the CLI, the agent's action and MCP; routes nobody calls (#2571)
+- Behaviours: `search.doors.cli-says-what-the-route-says`, `search.doors.the-agents-search-is-the-same-search`, `search.doors.same-result-through-every-door`, `search.doors.routes-nobody-calls-are-wired-or-gone`
+- Tests: `test_cli_search_flags_reach_the_route.py` in fichero-cli/tests/ (to write), `test_search_query_action_matches_the_route.py` in fichero-server/tests/unit/api/ (to write), `test_search_same_through_every_door.py` in fichero-server/tests/integration/ (to write), `test_search_routes_have_a_caller.py` in fichero-server/tests/unit/api/ (to write)
+- Depends on: 3.1
+- Size: M
+
+#### Step 3.4 — The asked order is the order; a failure and an empty result say what happened (#3309, #5315)
+- Behaviours: `search.results.sort-is-the-whole-result`, `search.failure.a-failed-leg-is-named`, `search.failure.in-words-with-try-again`, `search.results.empty-says-what-next`
+- Tests: `test_search_sort_orders_the_whole_result.py` in fichero-server/tests/unit/search/ (to write), `test_a_failed_leg_is_named_in_the_response.py` in fichero-server/tests/unit/search/ (to write), `SearchFailureStateTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write), `SearchEmptyStateTests.swift` in fichero/Tests/Unit/general/Views/Library/ (to write)
+- Size: M
+
+#### Step 3.5 — The field: arrows into the results, what it understood, leaving a search, Everywhere (#6729, #4604)
+- Behaviours: `search.results.arrow-keys-from-the-field`, `search.syntax.the-field-says-what-it-understood`, `search.scope.a-new-folder-reruns-or-ends-it`, `search.scope.everywhere-only-when-it-is`
+- Tests: `SearchKeyboardTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write), `SearchUnderstoodLineTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write), `SearchAndSidebarSelectionTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write), fichero/Tests/Unit/general/Views/Library/SearchScopeTests.swift
+- Depends on: 2.1
+- Size: S
+
+#### Step 3.6 — Every pane's filter alike: what it matches, that it is on, where it is kept (#4374, #7102, #5280)
+- Behaviours: `search.pane-filter.narrows-its-own-pane`, `search.pane-filter.matches-what-the-row-shows`, `search.pane-filter.shows-it-is-filtered`, `search.pane-filter.kept-per-pane`, `search.pane-filter.stays-when-the-selection-changes`
+- Tests: `PaneFilterNarrowsItsOwnPaneTests.swift` in fichero/Tests/Unit/general/Views/Components/ (to write), `PaneFilterFieldTests.swift` in fichero/Tests/Unit/general/Views/Components/ (to write), `PaneFilterStateTests.swift` in fichero/Tests/Unit/general/Views/Components/ (to write), fichero/Tests/Unit/general/Views/Library/LibraryFilterSearchKeyTests.swift
+- Size: M
+
+#### Step 3.7 — A row says how it was found in every view; names and statements are rows that open their sources (#4604, #4119, #6770)
+- Behaviours: `search.results.hit-facts-in-every-view`, `search.results.a-meaning-only-row-says-so`, `search.results.grouped-by-document`, `search.name-and-statement-hits-are-their-own-rows`, `search.kg.a-hit-lists-every-source`
+- Tests: `SearchHitFactsInEveryViewTests.swift` in fichero/Tests/Unit/general/Views/Library/ (to write), fichero/Tests/Unit/general/Models/SearchRowHitsTests.swift, `SearchResultGroupingTests.swift` in fichero/Tests/Unit/general/Views/Library/ (to write), `test_kg_hit_carries_its_pages_and_segments.py` in fichero-server/tests/unit/api/ (to write)
+- Depends on: 1.7
+- Size: M
+
+#### Step 3.8 — The engine narrows by tag, star, flag, kind, language and attribute, before the cut (#4604)
+- Behaviours: `search.filter.by-tag-star-and-flag`, `search.filter.by-kind-and-language`, `search.filter.by-attribute`
+- Tests: `test_search_narrows_by_tag_star_and_flag.py` in fichero-server/tests/unit/search/ (to write), `test_search_narrows_by_kind_and_language.py` in fichero-server/tests/unit/search/ (to write), `test_search_narrows_by_attribute.py` in fichero-server/tests/unit/search/ (to write)
+- Depends on: 3.1, 3.2
+- Size: M
+
+#### Step 3.9 — Narrowing in the app: one grammar of tokens, a date, a name, from a pane's filter to search (#4604, #3309, #1789)
+- Behaviours: `search.filter.tokens-are-one-grammar`, `search.filter.by-written-date`, `search.filter.combined-and-removable`, `search.pane-filter.sends-its-text-to-search`, `search.kg.a-name-narrows-the-items`
+- Tests: `test_filter_tokens_one_grammar.py` in fichero-server/tests/unit/search/ (to write), `FilterTokenGrammarTests.swift` in fichero/Tests/Unit/general/Views/Library/ (to write), `SearchDateTokenTests.swift` in fichero/Tests/Unit/general/Views/Library/ (to write), `SearchFilterTokensTests.swift` in fichero/Tests/Unit/general/Views/Library/ (to write), `PaneFilterSendsToSearchTests.swift` in fichero/Tests/Unit/general/Views/Library/ (to write), `EntityAsFilterTokenTests.swift` in fichero/Tests/Unit/general/Views/Library/ (to write)
+- Depends on: 3.6, 3.8
+- Size: M
+
+#### Step 3.10 — A saved search is audited, filed like a folder, and live (#4114)
+- Behaviours: `search.saved.every-change-is-audited`, `search.saved.sits-where-it-is-filed`, `search.saved.is-a-live-folder`
+- Tests: fichero-server/tests/unit/api/test_routes_savedsearch_actions.py, fichero/Tests/Unit/general/Models/SidebarSearchTypesTests.swift, `test_saved_search_count_and_validation.py` in fichero-server/tests/unit/api/ (to write)
+- Depends on: 1.12
+- Size: M
+
+#### Step 3.11 — Three open speed issues: pages without vectors, reads per result, typing in the field (#6897, #6898, #6914)
+- Behaviours: `search.scale.pages-without-vectors-are-indexed`, `search.scale.one-read-per-result-page`, `search.field.typing-redraws-the-field-only`
+- Tests: fichero-server/tests/perf/test_search_workload_perf.py, fichero-server/tests/unit/search/test_search_reads_only_the_rows_it_needs.py, `ToolbarSearchTextIsNotRootStateTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write)
+- Depends on: 1.3
+- Size: M
 
 ## Behavior counts
 
