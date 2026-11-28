@@ -18,9 +18,22 @@ extension ContentView {
     /// would claim a scope it does not have.
     /// The window-level annotation bar (Daniel, 2026-08-30): same detail-
     /// column scope as the workflow bar, directly under the toolbar.
+    /// Whether Source shows a page (one document that is not a folder): the only content the Markup tools act on
+    /// (`affordances.toolbar.markup-only-on-a-page`). The same document the Preview head names.
+    var sourceShowsPage: Bool {
+        let shown = CanvasDocumentPolicy.documentForCanvas(
+            selectedDocumentIds: browserSelection,
+            documents: selectedDocuments,
+            detailDocument: detailDocument,
+            inspectorDocument: inspectorDocument
+        ) ?? detailDocument
+        return ToolbarFollowsContent.sourceShowsPage(
+            selectionCount: browserSelection.count, shownIsFolder: shown.map { $0.docType == .folder })
+    }
+
     @ViewBuilder
     var annotationBarInset: some View {
-        if showAnnotationBar {
+        if ToolbarFollowsContent.markupBarShown(chosen: showAnnotationBar, sourceShowsPage: sourceShowsPage) {
             AnnotationBar(
                 showsLabels: showWorkflowBarLabels,
                 onSetLabels: { showWorkflowBarLabels = $0 },

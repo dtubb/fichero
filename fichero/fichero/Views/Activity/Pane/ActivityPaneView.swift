@@ -206,7 +206,13 @@ struct ActivityPaneView: View {
             } else {
                 tableCentre(shown)
             }
-            if !graphsOnly { bottomBar }  // the graphs pane has no rows to filter
+            // The graphs pane, Graph, Visual and the full-size graphs have no rows to filter.
+            if !graphsOnly, ToolbarFollowsContent.activityBarShown(
+                showsHead: showsHead,
+                offersCentreViews: ActivityCentreView.offered(for: prefs.tab).count > 1,
+                graphsFull: graphsFull,
+                centreIsTable: prefs.centreView(for: prefs.tab) == .table
+            ) { bottomBar }
         }
         .accessibilityIdentifier("activity.pane")
         .onChange(of: selection) { _, _ in onSelect(selectedPick) }
