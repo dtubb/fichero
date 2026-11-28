@@ -772,8 +772,10 @@ the browse→read flow down the centre.
   their own beside the menu's island. *Built (#6741, 2026-11-28):* Pane Options ▸ Show ▸ holds Source's overlays (the
   image, annotations, word boxes, regions, lines, inline text, bounding box, order numbers, the region colours), which
   the image or PDF canvas publishes to the head (`PreviewPaneChrome.showSwitches`, `SourceShowMenuItems`); the quiet
-  bar's What to show menu is gone, its Metadata saying where they went. *Not built:* Order ▸ (Layout Order)
-  under Pane Options; removing the head's left view chooser, which today also names what is shown (#6458). *Tests:*
+  bar's What to show menu is gone, its Metadata saying where they went. *Built (#6741, #6458, 2026-11-28):* the head's
+  left view chooser is gone; a chooser hands the head only its navigation (Source's ↑ ‹ 1/40 › as one island), and the
+  menu button wears the current view's icon with a chevron, the view named in full in its tooltip
+  (`PaneViewChooser.currentViewIcon`, `.navigation`). *Not built:* Order ▸ (Layout Order) under Pane Options. *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift::viewAsInTheMenu`,
   `fichero/Tests/Unit/general/Models/PaneSplitAddsKindTests.swift::splitAddsTheChosenKind`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuEntriesShapeTests.swift::testNoPinButtonNoSecondPinTitleNoOneStepSplit`,
@@ -1299,8 +1301,8 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   chooser only); Pane ▸ and Close Pane in the menu replace them, and the two UI tests that clicked the ✕ open the
   menu. *Built (#6741):* Show as ▸ (as View As ▸), Split Right ▸ / Below ▸ as submenus of kinds, and Pin in the menu
   with the head's pin button removed (`panes.head.one-menu-button`). *Built (#6741, 2026-11-28):* What to Show ▸ in the
-  menu, as Pane Options ▸ Show ▸ (`panes.head.one-menu-button`). *Not built:* removing the
-  view chooser at the left, Link…, and a Preview showing a page
+  menu, as Pane Options ▸ Show ▸ (`panes.head.one-menu-button`); the view chooser at the left removed, the button
+  being the current view's icon with a chevron. *Not built:* Link…, and a Preview showing a page
   focused from the menu opening the page reader as ⌃⌘R does (it shows the pane alone). *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`.
 - `panes.chrome.head-keeps-only-what-moves` — **[GAP]** (#5435; ruled by the owner 2026-11-13) with the pane menu on
