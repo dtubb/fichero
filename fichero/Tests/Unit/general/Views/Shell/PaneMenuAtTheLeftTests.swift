@@ -26,4 +26,10 @@ struct PaneMenuAtTheLeftTests {
         #expect(PaneMenuEntries.pinIcon(isPinned: true) == "pin.fill")
         #expect(PaneMenuEntries.closeIcon == "xmark")
     }
+
+    @Test("Pin Pane's state is spoken, since its filled pin is only seen")
+    func pinStateIsSpoken() {
+        #expect(PaneMenuEntries.pinSpoken(isPinned: true) == "Pinned")
+        #expect(PaneMenuEntries.pinSpoken(isPinned: false) == "Not pinned")
+    }
 }

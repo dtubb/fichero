@@ -100,6 +100,8 @@ struct PaneMenuEntries: View {
 
     /// Pin Pane's icon: a pin, filled while the pane is pinned (the entry's state, since it has one title).
     static func pinIcon(isPinned: Bool) -> String { isPinned ? "pin.fill" : "pin" }
+    /// Pin Pane's state as VoiceOver reads it.
+    static func pinSpoken(isPinned: Bool) -> String { isPinned ? "Pinned" : "Not pinned" }
     /// Close Pane's icon.
     static var closeIcon: String { "xmark" }
 
@@ -150,6 +152,8 @@ struct PaneMenuEntries: View {
             Button { isPinned.wrappedValue.toggle() } label: {
                 Label("Pin Pane", systemImage: Self.pinIcon(isPinned: isPinned.wrappedValue))
             }
+            // The filled pin is seen, not spoken: VoiceOver reads the state as the entry's value.
+            .accessibilityValue(Self.pinSpoken(isPinned: isPinned.wrappedValue))
         }
         if let onClose, let closeTitle {
             Divider()
