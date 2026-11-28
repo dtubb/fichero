@@ -282,8 +282,7 @@ extension ReadingPaneView {
         PaneFilterField(
             text: Binding(
                 get: { searchState.query },
-                // Emptied (the field's clear button, or the text deleted): the find ends, its highlights with it.
-                set: { text in if text.isEmpty { searchState.dismiss() } else { searchState.query = text } }
+                set: { searchState.setQuery($0) }
             ),
             prompt: "Find in document",
             accessibilityID: "readerFindField"

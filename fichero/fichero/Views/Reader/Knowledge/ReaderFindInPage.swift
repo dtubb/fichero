@@ -28,6 +28,12 @@ final class ReaderSearchState {
     func next() { currentIndex = Self.wrapped(currentIndex + 1, count: matchCount) }
     func previous() { currentIndex = Self.wrapped(currentIndex - 1, count: matchCount) }
 
+    /// The find field's text as typed: emptied (the field's clear button, or the text deleted), the find ends and
+    /// its highlights go with it.
+    func setQuery(_ text: String) {
+        if text.isEmpty { dismiss() } else { query = text }
+    }
+
     func dismiss() {
         isActive = false
         query = ""
