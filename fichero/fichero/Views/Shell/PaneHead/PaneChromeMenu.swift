@@ -177,9 +177,7 @@ struct PaneMenuEntries: View {
             Menu(item.title) {
                 if let actions = splitActions {
                     ForEach(PaneSpec.Kind.selectableKinds, id: \.rawValue) { kind in
-                        Button {
-                            if item == .splitRight { actions.onSplitRight(kind) } else { actions.onSplitBelow(kind) }
-                        } label: { Label(kind.title, systemImage: kind.icon) }
+                        splitKindRow(kind) { item == .splitRight ? actions.onSplitRight(kind) : actions.onSplitBelow(kind) }
                     }
                 }
             }
@@ -274,6 +272,25 @@ extension PaneMenuEntries {
             } label: { label }
         } else {
             Button { switcher.switchKind(kind) } label: { label }
+        }
+    }
+
+    /// One kind under Split Right ▸ / Split Below ▸: a submenu of its views where it has views, so the split adds that
+    /// pane already in that view (owner 2026-11-28); else the kind itself.
+    @ViewBuilder
+    fileprivate func splitKindRow(_ kind: PaneSpec.Kind, split: @escaping () -> Void) -> some View {
+        let label = Label(kind.title, systemImage: kind.icon)
+        if kind.viewChoices.isEmpty {
+            Button(action: split) { label }
+        } else {
+            Menu {
+                ForEach(kind.viewChoices) { view in
+                    Button {
+                        windowState?.paneViewRequests.split = PaneSplitView(kind: kind, view: view.id)
+                        split()
+                    } label: { Label(view.title, systemImage: view.icon) }
+                }
+            } label: { label }
         }
     }
 

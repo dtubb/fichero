@@ -802,8 +802,9 @@ the browse→read flow down the centre.
   or Source in Segments, in one choice. *Built:* Items (its selectable views, saved on the pane) and Source (Read,
   Segments, Image) (`PaneSpec.Kind.viewChoices`, `PaneKindSwitcher.switchView`); then (the owner's screenshot, the same
   day) every kind with views: the Reader's lenses, Segments' List/Strip/Grid, Activity's tabs, Chat's, each asked of
-  the pane and taken once by it through its own chooser (`WindowState.pendingPaneViews`, `PaneViewRequest`).
-  *Tests:* `PaneKindViewsTests`.
+  the pane and taken once by it through its own chooser (`WindowState.paneViewRequests`, `PaneViewRequest`).
+  Split Right ▸ and Split Below ▸ list the same kinds with their views, so a split adds that pane already in that view
+  (the view goes to the leaf the split added, `PaneViewRequest.newLeaf`). *Tests:* `PaneKindViewsTests`.
 - `panes.head.kind-switcher-everywhere` — **[PARTIAL]** (#4706; Reader fixed d8621ecc3, pinned by
   `PaneHeadKindSwitcherParityTests`; Chat follows → #4705 increment 6) every pane head
   that renders a leaf kind mounts the kind selector, so ANY pane can become a Library, Source or
