@@ -261,3 +261,10 @@ Each failure: an issue, fixed one at a time, its behaviour above re-tagged.
 - (#4219) Retire LibraryReference.deinit's scope stop so the nonisolated hole closes (deinit still present at LibraryManager.swift:481); a cleanup follow-up to the #4216 lock, Future
 - (#2162) iOS connection stack (NWBrowser discovery, QR scan, Keychain token, SPKI-pinned URLSession, optional mTLS/UDS); later with the iPhone/iPad app.
 - (#3778) iOS-initiated pairing (tap discovered Mac, Mac shows number, enter it); blocked on the SPKI pinning question.
+
+## Found by the code audit of the sidebar (2026-11-28)
+
+Behaviours sharing has that no line above states. Each was fixed by the audit.
+
+- `sharing.badge.failed-change-is-shown` — **[OK]** (#6361) a role change or a removal made from the sidebar's sharing badge that fails says so in an alert on the badge's popover, as the share sheet does. Test: fichero/Tests/Unit/general/Sharing/SharingFailureAlertTests.swift.
+- `sharing.roles.owner-cannot-lower-own-role` — **[OK]** (#5928) the engine refuses an owner's request to lower their own role on a project; another owner can lower it. Test: fichero-server/tests/unit/security/test_authz_share_edge_cases.py.
