@@ -763,6 +763,16 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   is the one way to land by hand: it fetches origin, refuses a head that does not fast-forward the land branch and one whose new
   commits cross `[land].boundary`, writes a `hand-land` row either way, and prints the push (`--push` runs it). Built:
   `land_tool.hand_gate`; test `fichero-builder/tests/test_boundary_public.py`.
+- `local.triage.bulk` [OK] (owner 2026-11-28, master plan section 11.1; roadmap step 9) (`bulk_triage.py`) — `builder triage-bulk
+  plan` reads only and sorts every open issue: `fixed` (a commit on the land branch says Fixes/Closes/Resolves #N and no landing
+  left it open; the sha), `duplicate` (the same title, case and punctuation aside, as an older or closed issue; its number),
+  `spec-ok` (every spec line whose own leading parenthesis cites it is `[OK]`; the ids and tags), `residue` (a landing named it
+  and left it open: kept, never closed), `keep` (needs-your-test, or placed by its milestone) and `question`. `apply` closes the
+  next 50, each with a comment naming its class and evidence and a `triage-bulk` row; a tenth (at least one) is first read by
+  a second model (the jailed worker's `claude -p`, `[models].reviewer_fast`; its own shell reads its token), and a class it
+  disputes in that batch is held back whole. `undo BATCH` reopens a batch's closes. The model-judged classes (obsolete by a ruling,
+  a residue's retitle, the move to a phase milestone) are a later step, with its own line. Tests:
+  `fichero-builder/tests/test_bulk_triage.py`.
 - `local.land.boundary-new-commits-only` [OK] (2026-11-28) — the boundary judges the added lines and the messages of only the
   commits in the range that are not yet on origin; a public commit was judged when it landed, and refusing a later landing over
   it fixes nothing (a hand-landed message quoting an owner path refused every train whose range held it). Built:

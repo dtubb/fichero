@@ -255,6 +255,9 @@ def main(argv=None) -> int:
     rm = sub.add_parser("roadmap", help="the roadmap as data: `check` refuses a milestone in no phase, in two, or not in build-order.md or on GitHub, and a phase with no exit; `questions` lists the owner's unanswered questions")
     rm.add_argument("what", choices=("check", "questions")), rm.add_argument("--root", default=str(Path.cwd())), rm.add_argument("--gh", default="gh")
     rm.add_argument("--json", action="store_true"), rm.add_argument("--all", action="store_true", help="questions: answered ones too"), rm.add_argument("--state")
+    tb = sub.add_parser("triage-bulk", help="the backlog triage in bulk: `plan` reads only; `apply` closes the next 50 with evidence, a tenth reviewed by a second model; `undo BATCH` reopens a batch")
+    tb.add_argument("what", choices=("plan", "apply", "undo")), tb.add_argument("batch", nargs="?", default="")
+    tb.add_argument("--root", default=str(Path.cwd())), tb.add_argument("--gh", default="gh"), tb.add_argument("--state")
     et = sub.add_parser("eta", help="when the backlog reaches zero: each milestone's and the whole backlog's 20/50/80%% dates at the trailing 7- and 14-day net close rate (the console's, else read from GitHub)")
     et.add_argument("--json", action="store_true"), et.add_argument("--line", action="store_true", help="the status text's one line only")
     et.add_argument("--root", default=str(Path.cwd())), et.add_argument("--gh", default="gh"), et.add_argument("--state")
@@ -603,6 +606,10 @@ def main(argv=None) -> int:
         from fichero_builder import roadmap
         journal.STATE = Path(a.state) if a.state else journal.STATE
         return roadmap.main(a)
+    if a.cmd == "triage-bulk":
+        from fichero_builder import bulk_triage
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        return bulk_triage.main(a)
     if a.cmd == "eta":
         import time as _t
         import urllib.request
