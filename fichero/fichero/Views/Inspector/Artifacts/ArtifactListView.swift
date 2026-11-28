@@ -51,6 +51,12 @@ struct ArtifactListView: View {
     @Environment(WorkflowStore.self) private var workflowStore: WorkflowStore?
 
     @State private var selectedIDs: Set<String> = []
+    @State private var collapsedGroups: Set<ArtifactKindGroup> = []
+    /// The page's orders and flows, for the Layout and Orders group, and the sheet a click on them opens.
+    @Environment(ReadingOrderService.self) private var readingOrderService: ReadingOrderService?
+    @State private var ordersModel = ManageOrdersModel(orders: [])
+    @State private var ordersStore: ReadingOrderStore?
+    @State private var managingOrders = false
     @State private var artifactsToDelete: [Artifact] = []
     @State private var showingDeleteConfirmation = false
     /// The engine's reason a delete left something in place (#5066), shown rather than dropped.
@@ -60,27 +66,47 @@ struct ArtifactListView: View {
     /// `nil` (or an unresolved id) falls back to a generic "Workflow Run".
     var workflowNameForId: ((String) -> String?)?
 
-    /// Provenance-first grouping (#4319): artifacts group by producing RUN,
-    /// newest run first, ordered by pipeline `sequence` within a run. Legacy
-    /// artifacts without a `runId` collapse into a trailing "Earlier" section
-    /// that keeps the old type-grouped order — never hidden.
-    private var runGroups: [ArtifactRunGroup] {
-        ArtifactRunGrouping.groups(from: store.items)
+    /// Groups by kind (`inspector.artifacts-grouped-by-kind`, #7109): Readings and Transcriptions, Layout and
+    /// Orders, Knowledge, Exports, Other. The run grouping (#4319) stays in `ArtifactRunGrouping` for the Reader's menu.
+    private var kindSections: [ArtifactKindGroup.Section] {
+        ArtifactKindGroup.sections(from: store.items)
+    }
+
+    /// The page's orders and flow continuations, shown under Layout and Orders; a click opens the sheet.
+    private var layoutLines: [String] { ordersModel.outlineLines }
+
+    private var groupsShown: [ArtifactKindGroup] {
+        ArtifactKindGroup.allCases.filter { group in
+            kindSections.contains { $0.group == group } || (group == .layout && !layoutLines.isEmpty)
+        }
     }
 
     var body: some View {
         List(selection: $selectedIDs) {
-            ForEach(runGroups) { group in
-                Section {
-                    ForEach(group.artifacts) { artifact in
+            ForEach(groupsShown) { group in
+                Section(isExpanded: Binding(
+                    get: { !collapsedGroups.contains(group) },
+                    set: { open in if open { collapsedGroups.remove(group) } else { collapsedGroups.insert(group) } }
+                )) {
+                    ForEach(kindSections.first { $0.group == group }?.artifacts ?? []) { artifact in
                         row(for: artifact)
                     }
+                    if group == .layout {
+                        ForEach(layoutLines, id: \.self) { line in
+                            Button(line) { managingOrders = true }.buttonStyle(.plain)
+                        }
+                    }
                 } header: {
-                    groupHeader(for: group)
+                    let count = (kindSections.first { $0.group == group }?.count ?? 0) + (group == .layout ? layoutLines.count : 0)
+                    Text("\(group.rawValue) (\(count))").font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
         .listStyle(.inset)
+        .task(id: inspectedDocument.id) { await loadOrders() }
+        .sheet(isPresented: $managingOrders, onDismiss: { Task { await loadOrders() } }, content: {
+            if let ordersStore { ManageOrdersSheet(documentId: inspectedDocument.id, store: ordersStore) }
+        })
         .overlay {
             if store.items.isEmpty {
                 emptyState
@@ -145,40 +171,20 @@ struct ArtifactListView: View {
         }
     }
 
+    private func loadOrders() async {
+        guard let readingOrderService, inspectedDocument.docType == .page else { return }
+        let ordersStore = ordersStore ?? ReadingOrderStore(transport: readingOrderService)
+        self.ordersStore = ordersStore
+        try? await ordersStore.load(documentId: inspectedDocument.id)
+        ordersModel.orders = ordersStore.orders
+        ordersModel.flows = (try? await readingOrderService.flowContinuations(documentId: inspectedDocument.id))
+            ?? ManageOrdersModel.Flows()
+    }
+
     /// The distinct workflows the listed artifacts were produced by, sorted so
     /// the `.task(id:)` key is stable across re-renders.
     private var artifactWorkflowIds: [String] {
         Array(Set(store.items.compactMap(\.workflowId))).sorted()
-    }
-
-    /// Run-group header: workflow name (where known) + relative run time, or
-    /// "Earlier" for the legacy/ungrouped trailing section (#4319).
-    @ViewBuilder
-    private func groupHeader(for group: ArtifactRunGroup) -> some View {
-        if group.isEarlier {
-            Text("Earlier")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        } else {
-            HStack(spacing: 6) {
-                Image(systemName: "play.circle")
-                Text(groupTitle(for: group))
-                Spacer(minLength: 4)
-                Text(group.latestCreatedAt, format: .relative(presentation: .named))
-                    .foregroundStyle(.tertiary)
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-    }
-
-    private func groupTitle(for group: ArtifactRunGroup) -> String {
-        if let workflowId = group.workflowId,
-           let name = workflowNameForId?(workflowId),
-           !name.isEmpty {
-            return name
-        }
-        return "Workflow Run"
     }
 
     /// Plain-click select. `.modifiers([])` keeps ⌘/⇧ clicks with the List's
