@@ -8,6 +8,8 @@ struct SegmentsFilterBar: View {
     let options: SegmentsFilter.Options
     /// How many rows match, and how many the page holds at the levels listed; nil while no filter is on.
     let count: (matched: Int, total: Int)?
+    /// What a row shows (Show in Rows, Other Readings), the bar's Metadata (#6741); nil: nothing to choose yet.
+    var metadata: AnyView?
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
@@ -22,7 +24,9 @@ struct SegmentsFilterBar: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("segments.filter.count")
             }
-            PaneMetadataButton { Text("Nothing to choose yet") }
+            PaneMetadataButton {
+                if let metadata, !Self.metadataSaysNothing(metadata) { metadata } else { Text("Nothing to choose yet") }
+            }
             PaneFilterField(text: $filter.query, accessibilityID: "segments.filter.field", focus: $fieldFocused) {
                 facetMenu
             }
@@ -32,6 +36,9 @@ struct SegmentsFilterBar: View {
             #endif
         }
     }
+
+    /// Whether the bar's Metadata has no choices and says so.
+    static func metadataSaysNothing(_ metadata: AnyView?) -> Bool { metadata == nil }
 
     /// The Filter's menu: Kind, Reading, Flagged, Low Confidence, Language, Script, Direction.
     @ViewBuilder

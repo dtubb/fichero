@@ -449,12 +449,14 @@ starting a new one.
   the box toggles show (`PageFind`, `PageFindHighlight`). The Inspector's Source section (Content · Info · Outline ·
   Order) draws one bar under each mode: Metadata (but in Content, whose chooser is its Attributes row) · Filter, which
   narrows the Order list by the Segments pane's own `SegmentsFilter` and is inert ("Nothing to filter yet") in
-  Content, Info and Outline. *Not built:*
+  Content, Info and Outline. *Built (Segments, #6741, 2026-11-28):* what a Segments row shows (Show in Rows, Other
+  Readings) is the bottom bar's Metadata, gone from the head's view menu (`SegmentsPaneView.headSelector`,
+  `SegmentsFilterBar.metadata`). *Not built:*
   the Run Workflow picker sheet itself (still opened by the toolbar and menu; its search is the owner's complaint),
   a text field in the Inspector's entity-kind filters (they stay icon menus), the Filter in the Inspector's Content,
   Info and Outline modes, a look on screen. `LibraryFilterToggleModel`
   is unused by the app now (its tests remain). *Tests:* `Views/Library/ItemsBottomBarPatternTests.swift`,
-  `Views/Sidebar/SidebarBottomBarPatternTests.swift`, `Views/Preview/PageFindTests.swift`, and the updated `LibraryMiniToolbarTests`,
+  `Views/Sidebar/SidebarBottomBarPatternTests.swift`, `Views/Preview/PageFindTests.swift`, `Views/Segments/SegmentsRowChoicesTests.swift`, and the updated `LibraryMiniToolbarTests`,
   `LibraryPaneSurfaceGuardTests`, `ToolbarGroupingTests`, `IconGridNarrowPaneTests`; Sort arranging:
   `Views/Library/CanvasSortArrangeTests.swift`.
 - `panes.chrome.items-head-has-no-kind-menu` — **[PARTIAL]** (#4880) (owner 2026-11-13, a screenshot) the Items pane head has no
