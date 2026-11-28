@@ -192,14 +192,24 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
         splitAxisActions.map { $0.hasVertical || $0.hasHorizontal } ?? false
     }
 
-    /// The pane's working selector (view menu). The close X and the kind menu left this side: Close Pane and
-    /// Pane ▸ live in the pane menu at the right (#6741).
+    /// The head's left: moving through what the pane shows, nothing else (`panes.chrome.head-keeps-only-what-moves`).
+    /// The close X, the kind menu and the view chooser left this side for the pane menu at the right (#6741, #6458):
+    /// a view chooser hands the head only its navigation, one island in one stack (a bare tuple got one glass capsule
+    /// per view, an empty one for its divider, owner 2026-11-28).
+    @ViewBuilder
     private var identityCapsule: some View {
-        capsule { selector() }
+        if let chooser = viewChooser {
+            if let navigation = chooser.navigation { capsule { navigation } }
+        } else {
+            capsule { HStack(spacing: 6) { selector() } }
+        }
     }
 
+    /// The head's view chooser, when its selector is one.
+    private var viewChooser: PaneViewChooser? { selector() as? PaneViewChooser }
+
     /// The pane menu's View As ▸: the head's own view chooser's list, when it has one (`panes.head.one-menu-button`).
-    private var viewAsMenu: AnyView? { (selector() as? PaneViewChooser)?.viewAsMenu }
+    private var viewAsMenu: AnyView? { viewChooser?.viewAsMenu }
 
     /// Adaptive (ruling 2026-08-23): the full chain when the pane is wide
     /// enough, ONLY the leaf when it isn't — never a mid-string ellipsis.
@@ -467,6 +477,8 @@ extension PaneHead {
     private var chromeControls: some View {
         PaneChromeMenu(
             viewAs: viewAsMenu,
+            viewIcon: viewChooser?.currentViewIcon,
+            viewTitle: viewChooser?.currentViewTitle,
             splitActions: canSplit ? splitAxisActions : nil,
             isPinned: isPinned,
             closeTitle: showsClose ? (isInSplit ? "Close This Split" : "Close Pane") : nil,

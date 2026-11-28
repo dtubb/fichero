@@ -29,6 +29,9 @@ extension EnvironmentValues {
 
 struct PaneChromeMenu: View {
     var viewAs: AnyView?
+    /// The current view's icon and name (the head's view chooser's); nil: the pane's kind icon.
+    var viewIcon: String?
+    var viewTitle: String?
     var splitActions: SplitAxisActions?
     var isPinned: Binding<Bool>?
     var closeTitle: String?
@@ -43,9 +46,10 @@ struct PaneChromeMenu: View {
                     viewAs: viewAs, splitActions: splitActions, isPinned: isPinned, closeTitle: closeTitle, onClose: onClose
                 )
             } label: {
-                // The pane's own icon with a chevron, never a + (owner 2026-11-13), so the head still says what it shows.
+                // The current view's icon with a chevron, never a + (owner 2026-11-13), so the head still says how the
+                // pane is shown now its view chooser is gone (#6458).
                 HStack(spacing: 2) {
-                    Image(systemName: PaneMenuEntries.buttonIcon(kindSwitcher?.currentKind))
+                    Image(systemName: PaneMenuEntries.buttonIcon(view: viewIcon, kind: kindSwitcher?.currentKind))
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                 }
                 .foregroundStyle(Color.secondary)
@@ -53,7 +57,7 @@ struct PaneChromeMenu: View {
             .paneBarMenuStyle()
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Pane menu")
+            .help(viewTitle.map { "\($0) — pane menu" } ?? "Pane menu")
             .accessibilityLabel("Pane menu")
         }
     }
@@ -86,8 +90,8 @@ struct PaneMenuEntries: View {
         (offersFont ? [.font] : []) + (show != nil ? [.show] : []) + (offersOrder ? [.order] : [])
     }
 
-    /// The menu button's glyph: the pane's kind icon; a generic pane glyph when the kind is not known.
-    static func buttonIcon(_ kind: PaneSpec.Kind?) -> String { kind?.icon ?? "rectangle.split.2x1" }
+    /// The menu button's glyph: the current view's icon, else the pane's kind icon, else a generic pane glyph.
+    static func buttonIcon(view: String?, kind: PaneSpec.Kind?) -> String { view ?? kind?.icon ?? "rectangle.split.2x1" }
 
     /// The Focus entry's title: Focus on Pane, or Leave Focus while this pane is the one in Focus.
     static func focusTitle(leaf: UUID?, focused: UUID?) -> String {

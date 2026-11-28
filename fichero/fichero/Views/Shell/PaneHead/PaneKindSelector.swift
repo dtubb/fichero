@@ -231,10 +231,26 @@ struct PaneKindSelector<Lens: Hashable & Identifiable>: View {
 @MainActor
 protocol PaneViewChooser {
     var viewAsMenu: AnyView { get }
+    /// The current view's icon, which the pane menu's button wears: the head has no view chooser of its own, so the
+    /// button is what says how the pane is shown (#6458, #6741).
+    var currentViewIcon: String { get }
+    /// The current view named in full (what is shown, too), for the menu button's tooltip.
+    var currentViewTitle: String { get }
+    /// What of the chooser stays at the head's left: moving through what the pane shows (`panes.chrome.head-keeps-only-
+    /// what-moves`); nil when it has none.
+    var navigation: AnyView? { get }
+}
+
+extension PaneViewChooser {
+    var navigation: AnyView? { nil }
 }
 
 extension PaneKindSelector: PaneViewChooser {
     var viewAsMenu: AnyView { AnyView(Menu("View As") { lensMenuItems }) }
+    var currentViewIcon: String { lensIcon(lens) }
+    var currentViewTitle: String {
+        titleForms?.tooltip ?? shownLabel.map { "\(lensTitle(lens)) — showing \($0)" } ?? lensTitle(lens)
+    }
 }
 
 /// The selector's own metric, kept out of `PaneHeadMetrics` because it is a

@@ -19,11 +19,18 @@ struct PreviewHeadSelectorGroup: View {
     /// to the spread). Invoking it shows the parent in this pane.
     var onUpToParent: (() -> Void)?
 
+    /// ↑ ‹ 1/40 › as one island (owner 2026-11-28: the arrows were separate large capsules beside the count, with an
+    /// empty divider capsule after the chooser). The view chooser itself left the head (#6458): View As ▸ in the menu.
     var body: some View {
-        selector
+        HStack(spacing: 2) {
+            upToParent
+            pageArrows
+        }
+        .controlSize(.small)
+    }
 
-        Divider().frame(height: PaneHeadMetrics.dividerHeight)
-
+    @ViewBuilder
+    private var upToParent: some View {
         if let onUpToParent {
             // Not a bare chevron.up (Daniel, 2026-09-02): sitting beside the
             // page arrows it read as "rendition up" — an axis it isn't. The
@@ -41,8 +48,6 @@ struct PreviewHeadSelectorGroup: View {
             .accessibilityLabel("Up to the parent image")
             .accessibilityIdentifier("previewHeadUpToParent")
         }
-
-        pageArrows
     }
 
     /// ‹ › page/sibling stepping. Uses the canvas-published nav when there is
@@ -89,6 +94,9 @@ struct PreviewHeadSelectorGroup: View {
 
 extension PreviewHeadSelectorGroup: PaneViewChooser {
     var viewAsMenu: AnyView { selector.viewAsMenu }
+    var currentViewIcon: String { selector.currentViewIcon }
+    var currentViewTitle: String { selector.currentViewTitle }
+    var navigation: AnyView? { AnyView(self) }
 }
 
 /// The head's top-right lenses: the zoom-cluster toggle, and the renditions
