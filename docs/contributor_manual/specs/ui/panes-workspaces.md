@@ -803,8 +803,9 @@ the browse→read flow down the centre.
   or Source in Segments, in one choice. *Built:* Items (its selectable views, saved on the pane) and Source (Read,
   Segments, Image) (`PaneSpec.Kind.viewChoices`, `PaneKindSwitcher.switchView`); then (the owner's screenshot, the same
   day) every kind with views: the Reader's lenses, Segments' List/Strip/Grid, Activity's tabs, Chat's, each asked of
-  the pane and taken once by it through its own chooser (`WindowState.pendingPaneViews`, `PaneViewRequest`).
-  *Tests:* `PaneKindViewsTests`.
+  the pane and taken once by it through its own chooser (`WindowState.paneViewRequests`, `PaneViewRequest`).
+  Split Right ▸ and Split Below ▸ list the same kinds with their views, so a split adds that pane already in that view
+  (the view goes to the leaf the split added, `PaneViewRequest.newLeaf`). *Tests:* `PaneKindViewsTests`.
   *Not built 2026-11-28 (view choosers review):* no pane head holds an order picker: it is at the top of the order list in the Segments pane and in two Inspector sections (`ReadingOrderPicker`, mounted by `ReadingOrderList`), each with its own shown order; Order ▸ under Pane Options is not built. Section I proposes the bottom bar for it (`panes.choosers.chips-in-the-bottom-bar`), and this entry stands as written until question 10 of the review is answered.
   No test proves the menu's order.
 - `panes.head.kind-switcher-everywhere` — **[PARTIAL]** (#4706; Reader fixed d8621ecc3, pinned by
