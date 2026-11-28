@@ -156,7 +156,7 @@ def views(rng: str = "30", today: str = "") -> dict:
         "rungs": query(f"SELECT json_extract_string(raw, '$.rung') rung, count(*) n, round(avg({secs}), 1) mean, round(quantile_cont({secs}, 0.9), 1) p90, "
                        f"round(100.0 * avg(CASE WHEN ok = false THEN 1 ELSE 0 END), 1) red_pct FROM rows "
                        f"WHERE {w} AND event = 'activity' AND state = 'rung' GROUP BY rung ORDER BY sum({secs}) DESC NULLS LAST"),
-        "lanes": query(f"SELECT lane, count(*) FILTER (WHERE event = 'landed' AND step = 'done') landings, round(sum(usd) FILTER (WHERE event = 'cost'), 2) usd, "
+        "lanes": query(f"SELECT lane, count(*) FILTER (WHERE event = 'queue' AND state = 'landed') landings, round(sum(usd) FILTER (WHERE event = 'cost'), 2) usd, "
                        f"count(*) FILTER (WHERE event = 'queue' AND state = 'red') reds FROM rows WHERE {w} AND lane IS NOT NULL AND lane <> '-' "
                        f"GROUP BY lane HAVING landings > 0 OR usd > 0 ORDER BY landings DESC, usd DESC NULLS LAST"),
     }

@@ -110,7 +110,8 @@ def _seventy_days(state):
     start = datetime.date(2026, 9, 20)
     for i in range(70):
         d = (start + datetime.timedelta(days=i)).isoformat()
-        rows += [{"ts": f"{d}T10:00:00", "event": "landed", "lane": "seg", "step": "done", "sha": f"s{i}"},
+        rows += [{"ts": f"{d}T10:00:00", "event": "landed", "step": "done", "sha": f"s{i}"},
+                 {"ts": f"{d}T10:00:01", "event": "queue", "lane": "seg", "step": f"s{i}", "state": "landed"},
                  {"ts": f"{d}T10:05:00", "event": "check", "ok": i % 5 != 0},
                  {"ts": f"{d}T10:06:00", "event": "activity", "state": "rung", "rung": "unit", "seconds": 60 + i, "ok": True},
                  {"ts": f"{d}T10:07:00", "event": "alert", "id": f"a-{i}", "lane": "seg", "what": f"sent {i} h ago with no word; more"}]

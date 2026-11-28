@@ -941,6 +941,30 @@ def worktrees(root, git=_git_text) -> dict:
     return {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "trees": out}
 
 
+_ROADMAP: dict = {}  # builder-console.roadmap.eta: the Roadmap page, worked out in the background at most hourly (gh takes ~40 s)
+_ROADMAP_BUSY = threading.Lock()
+ROADMAP_S = 3600
+
+
+def roadmap_refresh() -> None:
+    """One read of the issues and the page's data; the day's first one also writes an `eta` row (each group's 14-day median date),
+    so the page can show how the estimate moved."""
+    from fichero_builder import eta
+    try:
+        today = time.strftime("%Y-%m-%d")
+        rows = journal.read_cached()
+        v = eta.view(eta.fetch(ROOT), today, rows)
+        if not any(r.get("event") == "eta" and str(r.get("ts", ""))[:10] == today for r in rows):
+            p50 = {g: e["14"]["p50"] for g, e in v["estimates"].items()}
+            journal.append("eta", p50=p50, line=eta.line(v["estimates"]))
+            v["made"].append({"day": today, "p50": p50})
+        _ROADMAP.update(at=time.time(), data=v, error="")
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as e:
+        _ROADMAP.update(at=time.time(), error=str(e)[:300])
+    finally:
+        _ROADMAP_BUSY.release()
+
+
 _LANDING: dict = {}  # a minute's cache of view B
 _LANDING_BUSY = threading.Lock()  # one background landing read at a time
 _TREES: dict = {}  # {"at": time, "data": ...}: a minute's cache; a console action (a Clean up) clears it
@@ -1236,6 +1260,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         _LANDING_BUSY.release()
                 threading.Thread(target=refresh, daemon=True).start()
             return _json(self, 200, _LANDING.get("data") or {"ts": None, "branches": [], "computing": True})
+        if path == "/api/roadmap":  # builder-console.roadmap.eta
+            if (not _ROADMAP or time.time() - _ROADMAP["at"] > ROADMAP_S) and _ROADMAP_BUSY.acquire(blocking=False):
+                threading.Thread(target=roadmap_refresh, daemon=True).start()
+            return _json(self, 200, _ROADMAP.get("data") or {"computing": True, "error": _ROADMAP.get("error", "")})
         if path == "/api/history":  # builder-console.history.all-time-index: the History page, from the index (?range=30|90|all)
             from urllib.parse import parse_qs, urlparse
             from fichero_builder import history

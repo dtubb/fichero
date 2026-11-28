@@ -252,6 +252,9 @@ def main(argv=None) -> int:
     ln.add_argument("--gh", default="gh"), ln.add_argument("--state")
     od = sub.add_parser("order", help="the owner's build order (JSON {order, parked}) as one commit on branch build-order, queued as a tiny batch the loop lands")
     od.add_argument("--file", required=True), od.add_argument("--root", default=str(Path.cwd())), od.add_argument("--state")
+    et = sub.add_parser("eta", help="when the backlog reaches zero: each milestone's and the whole backlog's 20/50/80%% dates at the trailing 7- and 14-day net close rate (the console's, else read from GitHub)")
+    et.add_argument("--json", action="store_true"), et.add_argument("--line", action="store_true", help="the status text's one line only")
+    et.add_argument("--root", default=str(Path.cwd())), et.add_argument("--gh", default="gh"), et.add_argument("--state")
     au = sub.add_parser("auto", help="the day's auto decisions (the manager's audit): every `auto` journal row by rule, with head, file and why")
     au.add_argument("--day", default="", help="YYYY-MM-DD (default: today)"), au.add_argument("--state")
     au.add_argument("--root", default=str(Path(__file__).resolve().parents[2]), help="the checkout whose specs say what is folded")
@@ -590,6 +593,26 @@ def main(argv=None) -> int:
 
         journal.STATE = Path(a.state) if a.state else journal.STATE
         return order.main(a)
+    if a.cmd == "eta":
+        import time as _t
+        import urllib.request
+
+        from fichero_builder import eta
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        try:  # the console's copy, when it runs and has one (worked out hourly); else one gh read here
+            v = json.loads(urllib.request.urlopen("http://127.0.0.1:8766/api/roadmap", timeout=3).read())
+            est = v["estimates"]
+        except (OSError, ValueError, KeyError):
+            est = eta.estimate(eta.fetch(a.root, a.gh), _t.strftime("%Y-%m-%d"))
+        if a.line:
+            print(eta.line(est))
+        elif a.json:
+            print(json.dumps(est, indent=1, sort_keys=True))
+        else:
+            for g, e in sorted(est.items(), key=lambda x: (x[0] != eta.ALL, x[0])):
+                r = e["14"]
+                print(f"{g:32} {e['open']:5} open  " + ("not converging" if r.get("not_converging") else f"{r['p20']} / {r['p50']} / {r['p80'] or 'later'}"))
+        return 0
     if a.cmd == "auto":
         import collections
         import time as _t
