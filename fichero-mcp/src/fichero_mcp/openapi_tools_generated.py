@@ -6679,6 +6679,14 @@ def fichero_reading_orders_list_document(
     return _rt.call("GET", f"/api/reading-orders/document/{document_id}", params={"include_deleted": include_deleted})
 
 
+def fichero_reading_orders_flow_continuations(
+    *,
+    document_id: Annotated[str, Field(description='Document Id')],
+) -> Any:
+    'Flow Continuations\n\n`GET /api/reading-orders/flows/document/{document_id}` -- the crossings of live flows that leave this\npage or arrive on it.\n\nRoute: GET /api/reading-orders/flows/document/{document_id} (toolset `reading-orders`; reads).'
+    return _rt.call("GET", f"/api/reading-orders/flows/document/{document_id}")
+
+
 def fichero_reading_orders_flows_onto_page(
     *,
     document_id: Annotated[str, Field(description='Document Id')],
@@ -10511,6 +10519,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_reading_at_scale_resend_failed_shards", "reading-at-scale", "POST", "/api/reading-at-scale/jobs/{job_id}/resend-failed", fichero_reading_at_scale_resend_failed_shards),
     GeneratedTool("fichero_reading_orders_create", "reading-orders", "POST", "/api/reading-orders", fichero_reading_orders_create),
     GeneratedTool("fichero_reading_orders_list_document", "reading-orders", "GET", "/api/reading-orders/document/{document_id}", fichero_reading_orders_list_document),
+    GeneratedTool("fichero_reading_orders_flow_continuations", "reading-orders", "GET", "/api/reading-orders/flows/document/{document_id}", fichero_reading_orders_flow_continuations),
     GeneratedTool("fichero_reading_orders_flows_onto_page", "reading-orders", "GET", "/api/reading-orders/flows/onto/{document_id}", fichero_reading_orders_flows_onto_page),
     GeneratedTool("fichero_reading_orders_list_entries", "reading-orders", "GET", "/api/reading-orders/{order_id}/entries", fichero_reading_orders_list_entries),
     GeneratedTool("fichero_reading_orders_neighbours", "reading-orders", "GET", "/api/reading-orders/{order_id}/neighbours", fichero_reading_orders_neighbours),
