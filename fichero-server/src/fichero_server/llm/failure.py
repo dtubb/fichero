@@ -180,8 +180,7 @@ def _provider_kind(exc: BaseException | None, text: str, status: int | None) -> 
 
 
 def typed_kind(exc: BaseException | None, text: str = "") -> tuple[str, CloudRefusal | None] | None:
-    """The kind an exception's own TYPE names, with the typed refusal a refusal kind carries; None for an exception with no type
-    of its own (its status and words decide then, in `kind_of`)."""
+    """The kind an exception's own TYPE names, with a refusal kind's typed refusal; None when the type names none (`kind_of`)."""
     from fichero_server.execution.throttle import MemoryShortError
     from fichero_server.llm import (
         AppleUnavailableError, EgressRefusedError, LocalOnlyViolationError, ProviderQuotaError, StructuredCallEmptyError,
@@ -453,8 +452,7 @@ _WORDS: dict[str, Any] = {
 # --- a page's reason, from the same table -----------------------------------------------------------------------------------
 
 #: kind -> the per-page `error_category`, hint and action that kind has had since #732 (`run.fail.kinds-table`): a page's reason
-#: is its kind's row here, so the page and the run never read one failure two ways. A kind with no row says the table's own
-#: words and fix under its kind's name.
+#: is its kind's row here. A kind with no row says the table's own words and fix under its kind's name.
 _PAGE: dict[str, tuple[str, str, str]] = {
     "no-credit": ("quota", "Provider quota or rate limit reached.", "Top up account or switch provider/model."),
     "rate-limited": ("quota", "Provider quota or rate limit reached.", "Top up account or switch provider/model."),

@@ -166,8 +166,7 @@ def partial_words(state: dict[str, Any] | None) -> str | None:
 
 def left_out_words(state: dict[str, Any] | None) -> str | None:
     """"997 pages left out: no text" for a run whose steps left pages out, else None (`runner.results.no-silent-loss`, #4420):
-    counted from each step's `summary.left_out`, one count per reason (the reason's words before its first colon), in the order
-    met. `done_row_words` puts it on the finished run's row."""
+    counted from each step's `summary.left_out`, one count per reason (its words before the first colon), in the order met."""
     counts: dict[str, int] = {}
     for output in ((state or {}).get("outputs") or {}).values() if isinstance(state, dict) else ():
         summary = output.get("summary") if isinstance(output, dict) else None

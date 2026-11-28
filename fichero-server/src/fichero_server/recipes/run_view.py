@@ -374,9 +374,8 @@ async def _step_failure(db: Any, step: dict[str, Any]) -> Optional[dict[str, Any
 
 
 async def parked_failure(db: Any, job_id: str, status: dict[str, Any]) -> Optional[dict[str, Any]]:
-    """The failure of the step run a recipe is parked on, when that run PAUSED for a cause (no credit, a refused key, a rate
-    limit, memory: `llm/failure.PAUSES`), named for its stage; None when the recipe is not parked on a run, or a person paused it
-    (`activity.failure.credit-exhausted-pauses`, #6354)."""
+    """The failure of the step run a recipe is parked on, when that run PAUSED for a cause (`llm/failure.PAUSES`), named for its
+    stage; None when the recipe is not parked on a run, or a person paused it (`activity.failure.credit-exhausted-pauses`, #6354)."""
     from fichero_server.execution import jobs
     from fichero_server.recipes import runner
     from fichero_server.workflows.activity import get_activity_tracker
