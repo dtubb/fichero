@@ -223,8 +223,25 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
             } else {
                 selector().environment(\.paneMenuContext, menuContext)
             }
+            // ↑ in every pane with somewhere to go up to (owner 2026-11-28); the Source head's own selector group
+            // already holds its ↑ beside its page arrows.
+            if !(selector() is PreviewHeadSelectorGroup),
+               let parent = PaneHeadUp.parent(of: crumbs, canNavigate: onCrumb != nil), let onCrumb {
+                upButton(to: parent, onCrumb)
+            }
         }
         .reportsFrame(PaneHeadMetrics.menuIslandIdentifier, to: onPartFrame)
+    }
+
+    private func upButton(to parent: PaneCrumb, _ onCrumb: @escaping (PaneCrumb) -> Void) -> some View {
+        Button { onCrumb(parent) } label: {
+            Image(systemName: "arrow.turn.left.up").font(.callout)
+        }
+        .paneBarButtonStyle()
+        .controlSize(.small)
+        .help("Up to \(parent.title)")
+        .accessibilityLabel("Up to \(parent.title)")
+        .accessibilityIdentifier("paneHeadUp")
     }
 
     /// The pane menu's View As ▸: the head's own view chooser's list, when it has one (`panes.head.one-menu-button`).
@@ -566,5 +583,15 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+/// ↑ in a pane head: the parent of what the pane shows, from its path (owner 2026-11-28: every pane, not only Source).
+enum PaneHeadUp {
+    /// The crumb above the leaf, when the head can navigate and that crumb can be shown; nil at the top.
+    static func parent(of crumbs: [PaneCrumb], canNavigate: Bool) -> PaneCrumb? {
+        guard canNavigate, crumbs.count >= 2 else { return nil }
+        let parent = crumbs[crumbs.count - 2]
+        return parent.isNavigable ? parent : nil
     }
 }
