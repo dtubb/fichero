@@ -21,6 +21,8 @@ struct ReadingOrderPicker: View {
     @State var note: String?
     /// The alert for a failed delete of an order (`affordances.failure.delete-order-alerts`).
     @State private var deleteFailure: FailureAlertPrompt?
+    /// Manage Orders… (`source.editor.orders.managed-in-one-sheet`): from this menu and from Page › Orders.
+    @State private var managing = false
 
     var menu: ReadingOrderPickerModel { model ?? ownModel }
     private var shown: ReadingOrderSummary? { store.orders.first { $0.id == store.orderId } }
@@ -60,6 +62,8 @@ struct ReadingOrderPicker: View {
             menu.continuing = nil
             Task { await continueFlow(candidate) }
         }
+        .sheet(isPresented: $managing) { ManageOrdersSheet(documentId: documentId, store: store) }
+        .onReceive(NotificationCenter.default.publisher(for: .manageOrders)) { _ in managing = true }
         .confirmationDialog("Delete this order and the pass it comes from?",
                             isPresented: Binding(get: { menu.confirmingPassDelete != nil },
                                                  set: { if !$0 { menu.confirmingPassDelete = nil } })) {
@@ -152,6 +156,11 @@ struct ReadingOrderPicker: View {
             note = "No neighbour: \(error.localizedDescription)"
         }
     }
+}
+
+extension Notification.Name {
+    /// Page › Orders › Manage Orders…: the Order list in front opens its sheet.
+    static let manageOrders = Notification.Name("manageOrders")
 }
 
 /// Continue a Flow Here (#5160 residue, `source.segment.flow`; its menu is `ReadingOrderMenuContent`): a flow ending on

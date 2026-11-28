@@ -41,6 +41,8 @@ struct ReadingOrderMenuContent: View {
                 Text(withheld).foregroundStyle(.secondary)
             }
         }
+        Divider()
+        Button("Manage Orders…") { NotificationCenter.default.post(name: .manageOrders, object: nil) }
         if let passId = ReadingOrderChoice.deletablePass(shown) {
             Divider()
             Button("Delete This Order…", role: .destructive) { model.confirmingPassDelete = passId }
