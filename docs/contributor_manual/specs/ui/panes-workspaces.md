@@ -775,7 +775,11 @@ the browse→read flow down the centre.
   bar's What to show menu is gone, its Metadata saying where they went. *Built (#6741, #6458, 2026-11-28):* the head's
   left view chooser is gone; a chooser hands the head only its navigation (Source's ↑ ‹ 1/40 › as one island), and the
   menu button wears the current view's icon with a chevron, the view named in full in its tooltip
-  (`PaneViewChooser.currentViewIcon`, `.navigation`). *Not built:* Order ▸ (Layout Order) under Pane Options. *Tests:*
+  (`PaneViewChooser.currentViewIcon`, `.navigation`). *Built (#6741, 2026-11-28):* Pane Options ▸ Order ▸ holds the
+  Layout Order (Segments) pane's order picker: its orders, New Order…, New Flow…, Continue a Flow Here ▸, Delete This
+  Order… (`ReadingOrderMenuItems`), sharing one state with the list's picker (`ReadingOrderPickerModel`), which keeps the
+  dialogs and Previous / Next and names the order shown as a plain heading; the Inspector's Order list keeps its own
+  menu. *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift::viewAsInTheMenu`,
   `fichero/Tests/Unit/general/Models/PaneSplitAddsKindTests.swift::splitAddsTheChosenKind`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuEntriesShapeTests.swift::testNoPinButtonNoSecondPinTitleNoOneStepSplit`,

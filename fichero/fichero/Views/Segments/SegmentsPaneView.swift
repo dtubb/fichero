@@ -14,6 +14,8 @@ struct SegmentsPaneView: View {
     @Environment(ReadingOrderService.self) private var readingOrderService: ReadingOrderService?
     /// ONE order store for the list, the strip and the grid, so all three show the same order.
     @State private var orders: ReadingOrderStore?
+    /// The order menu, which the head's Pane Options ▸ Order ▸ holds (#6741) and the list's picker serves.
+    @State private var orderMenu = ReadingOrderPickerModel()
     /// The picture views' selected segment (the list keeps its own, as the Order list does).
     @State private var picked: String?
     @State private var lens: SegmentsPane.Lens = .list
@@ -143,7 +145,8 @@ struct SegmentsPaneView: View {
                     nests: true,
                     filter: filtered,
                     rowAccessory: rowFacts,
-                    rowFooter: SegmentsOtherReadingsMenu.lines(otherReadings, raw: otherReadersRaw)
+                    rowFooter: SegmentsOtherReadingsMenu.lines(otherReadings, raw: otherReadersRaw),
+                    orderMenu: orderMenu
                 )
             }
         case .loading:
@@ -208,7 +211,17 @@ struct SegmentsPaneView: View {
         return FlaggedLineStore.shared(for: segmentService).flaggedCount(documentId: document.id)
     }
 
+    /// Pane Options ▸ Order ▸ (`panes.head.one-menu-button`, #6741): the Layout Order pane's order picker.
+    private var orderOptions: AnyView? {
+        guard let document, let orders else { return nil }
+        return AnyView(ReadingOrderMenuItems(documentId: document.id, store: orders, model: orderMenu))
+    }
+
     private var head: some View {
+        AnyView(headRow.environment(\.paneOrderOptions, orderOptions))
+    }
+
+    private var headRow: some View {
         if let gather = windowState?.segmentsGather {
             return AnyView(PaneHead(
                 crumbs: [
