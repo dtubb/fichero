@@ -222,7 +222,7 @@ async def run_ab(db: Any, *, checked: str, held_out_ids: list[str], contenders: 
     for c in contenders:  # a reasoning student is also measured with its reasoning switched off
         if c.arm != "answer" and c.reasoning:
             asked.append(Contender(f"{c.label} (no reasoning)", c.provider, c.model, c.arm, False, c.role))
-    lines, photos, missing = checked_lines(db, scope_ids=held_out_ids, checked=checked)
+    lines, photos, missing = checked_lines(db, scope_ids=held_out_ids, checked=checked, as_the_test=True)
     if not lines:
         raise ValueError(f"no checked lines on the held-out pages ({len(missing)} missing)")
     scores = await measure(lines, photos, asked, ask=ask or default_ask(), language=language)

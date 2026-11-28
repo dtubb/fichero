@@ -25,7 +25,8 @@ def _another_machine_reading(db, segment, text):
     return row
 
 
-def test_a_pick_is_in_the_persons_training_set_and_a_model_reading_is_not(client, db, tmp_path, notebook):  # noqa: F811
+def test_a_pick_is_in_the_persons_training_set_and_a_model_reading_is_not(client, db, tmp_path, notebook, monkeypatch):  # noqa: F811
+    monkeypatch.setattr("fichero_server.training.held_out.SHARE", 10**9)  # the page is not drawn held out (#6969)
     page = _page(db, tmp_path, "SM_NPQ_C09_001", notebook)
     typed, chosen = _lines(db, page)[:2]
     assert client.post(f"/api/segments/{typed.id}/correct", json={"text": "escrita por la persona"}).status_code == 200
@@ -44,9 +45,10 @@ def test_a_pick_is_in_the_persons_training_set_and_a_model_reading_is_not(client
     assert manifest["left_out"]["not_by_a_person"] == len(_lines(db, page)) - 2
 
 
-def test_a_line_in_both_sets_is_counted_once_as_the_persons(client, db, tmp_path, notebook):  # noqa: F811
+def test_a_line_in_both_sets_is_counted_once_as_the_persons(client, db, tmp_path, notebook, monkeypatch):  # noqa: F811
     from fichero_server.training.line_pairs import lines_with_ids
 
+    monkeypatch.setattr("fichero_server.training.held_out.SHARE", 10**9)  # the page is not drawn held out (#6969)
     page = _page(db, tmp_path, "SM_NPQ_C09_001", notebook)
     [first, *_rest] = _lines(db, page)
     assert client.post(f"/api/segments/{first.id}/correct", json={"text": "la persona"}).status_code == 200

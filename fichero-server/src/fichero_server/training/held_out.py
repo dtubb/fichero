@@ -34,9 +34,23 @@ def _path(db: Any) -> Path:
     return Path(db.path).parent / FOLDER / FILE
 
 
+#: The kept draws, by file, modified time and size: a set builder asks `is_held_out` once per page in scope, so the
+#: file is read again only when it changes.
+_KEPT: dict[str, tuple[tuple[int, int], dict[str, Any]]] = {}
+
+
 def _read(db: Any) -> dict[str, Any] | None:
+    """The kept file's content, None when there is none. The dict is shared between callers: copy before changing."""
     path = _path(db)
-    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    stamp = (stat.st_mtime_ns, stat.st_size)
+    kept = _KEPT.get(str(path))
+    if kept is None or kept[0] != stamp:
+        kept = _KEPT[str(path)] = (stamp, json.loads(path.read_text(encoding="utf-8")))
+    return kept[1]
 
 
 def _number(page_id: str, salt: str) -> int:
@@ -91,9 +105,10 @@ def draw_on_correction(db: Any, page_id: str) -> None:
     from fichero_server.core.atomic_json import write_json_atomic
     from fichero_server.training.model_nodes import _nodes
 
-    stored = _read(db) or {"salt": secrets.token_hex(16), "pages": {}}
-    if page_id in stored["pages"]:
+    kept = _read(db) or {"salt": secrets.token_hex(16), "pages": {}}
+    if page_id in kept["pages"]:
         return
+    stored = {"salt": kept["salt"], "pages": dict(kept["pages"])}
     cards = {node["id"]: node["card"] for node in _nodes(db, True)}
     if any(page_id in _held_on(card) for card in cards.values()):
         held = True

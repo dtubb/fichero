@@ -30,9 +30,10 @@ def test_distilling_a_models_lines_is_still_offered_with_its_teacher_5700():
     assert distil and distil[0]["targets"][0]["params"]["teacher"] == "gemini-2.5-pro"
 
 
-def test_the_readiness_count_is_the_set_it_trains_on_5700(client, db, tmp_path):
+def test_the_readiness_count_is_the_set_it_trains_on_5700(client, db, tmp_path, monkeypatch):
     """The offer's corrected-line count (`_corrected_lines`, the bake-off's one rule) is the number of lines the
     person's set holds, so "N of 2,000 corrected lines" is what the reader learns from."""
+    monkeypatch.setattr("fichero_server.training.held_out.SHARE", 10**9)  # the page is not drawn held out (#6969)
     from fichero_server.models import DocType, Document, Segment
     from fichero_server.recipes.train_offers import _corrected_lines
     from fichero_server.training.kraken_set import PERSON, export_training_set

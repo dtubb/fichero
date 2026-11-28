@@ -334,6 +334,7 @@ def build_training_set(db: Any, *, scope_ids: list[str], teacher: str, held_out_
     by side, and the manifest), or only counted when `out_dir` is None. One code path for both, so a
     preview counts exactly what a training job sends."""
     from fichero_server.page_export import ExportRefused, export_page
+    from fichero_server.training.held_out import is_held_out
 
     out = Path(out_dir) if out_dir is not None else None
     if out is not None:
@@ -342,7 +343,7 @@ def build_training_set(db: Any, *, scope_ids: list[str], teacher: str, held_out_
     verdicts = newest_reading_verdicts(db)
     result = TrainingSet(teacher=teacher)
     for page in pages_in_scope(db, scope_ids):
-        if page.id in held:
+        if page.id in held or is_held_out(db, page.id):  # named by the caller, or drawn (`training.held_out`)
             result.held_out.append({"document_id": page.id, "name": page.name})
             continue
         not_person: set[str] = set()
