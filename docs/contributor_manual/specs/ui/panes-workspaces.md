@@ -1348,6 +1348,9 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   since less chrome leaves one component to tune. The path itself stays as `panes.chrome.breadcrumb-only-when-pinned`
   says (owner 2026-11-13): on the Mac only a pinned pane shows it, the window toolbar shows the rest; every pane keeps
   ‹ › ↑.
+  *Owner ruling 2026-11-28:* no ▲▼ rendition steppers in the head; the renditions menu is always there, naming the
+  rendition shown ("Original" when the page has no other), with a tooltip saying what a rendition is
+  (`PreviewHeadLensControls.renditionTitle`; test `PreviewSelectionDefaultsTests::renditionAlwaysNamed`).
   *Not built 2026-11-28 (view choosers review):* the Renditions menu and the Pass menu sit on the head's RIGHT, in the controls island beside the pane menu (`PreviewHeadLensControls`), not on its left, and the Reader's head carries the Pass menu too. Whether a page's rendition choice stays in the head or moves to the bottom bar is question 1 of `docs/contributor_manual/reviews/2026-11-28-view-choosers.md` (`panes.choosers.chips-in-the-bottom-bar`); this entry stands as written until its question 10 is answered.
 - `panes.chrome.breadcrumb-only-when-pinned` — **[OK]** (#5437, macOS; iOS keeps the crumb, it has no toolbar path; pinned by `BreadcrumbOnlyWhenPinnedShapeTests`) the breadcrumb shows only on a
   pinned pane; on an unpinned pane it repeats the window toolbar and is hidden.

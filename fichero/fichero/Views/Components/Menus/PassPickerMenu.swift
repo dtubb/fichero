@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The Pass menu on the Source's and the Reader's heads (#6670, `source.editor.pass-shown-is-picked`): which of
 /// the page's passes (a Kraken run, a model's read, an import) the page shows. Picking one shows its segments at
-/// once without promoting it; promoting stays the way to set the default. Shown only when there is a choice.
+/// once without promoting it; promoting stays the way to set the default. Always shown where the page has a reading
+/// (owner 2026-11-28), greyed "No Reading Yet" where it has none.
 struct PassPickerMenu: View {
     let documentId: String?
 
@@ -12,7 +13,12 @@ struct PassPickerMenu: View {
         if let documentId, let segmentService {
             let store = SegmentStore.shared(for: segmentService)
             let passes = store.passes(documentId: documentId)
-            if PassChoice.offersChoice(passes) {
+            if !PassChoice.showsMenu(passes) {
+                Text("No Reading Yet")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .help("Reading: no pass has read this page yet. Run a recipe's Read step, or import a reading.")
+            } else {
                 let picked = store.pickedPassByDocument[documentId]
                 Menu {
                     ForEach(PassChoice.items(passes: passes, pickedId: picked)) { item in
@@ -38,7 +44,8 @@ struct PassPickerMenu: View {
                 }
                 .paneBarMenuStyle()
                 .fixedSize()
-                .help("Which pass this page shows: a run's segments, without promoting it")
+                .help("Reading: which pass of this page's segments and text is shown -- an import, a Kraken run, a model's"
+                      + " read. Picking one shows it without promoting it.")
                 .accessibilityLabel("Pass shown")
                 .accessibilityIdentifier("paneHeadPassMenu")
             }
