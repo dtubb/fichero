@@ -454,7 +454,7 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   agent with no skill is held to them all the same. *Built:* the MCP, `fichero_actions_invoke` and the undo tools
   with the actor from the session. Not built: the tool set, the step verbs, the lease, the Activity row. *Test (to
   write):* test_research_outside_driver.py (a scripted MCP client works one lead from take to finish; skipping
-  "begin" refuses the writes). The owner's ruling of 2026-11-28 on outside agents is `research.mcp.external-clients` (`ui/research-agent.md`).
+  "begin" refuses the writes). **Not built:** the grant an outside agent works under, by the owner's ruling of 2026-11-28 (`research.mcp.external-clients`, `ui/research-agent.md`).
 - `research.ops.driver.outside-reads-only-what-may-leave` — **[GAP]** (#5368 → #6992) an outside driver's own model is
   not behind Fichero's egress gate, so the gate is applied to what it is served: an agent token for a library that is
   local only is refused page text and page pictures by the research tools unless the person, making the token,
