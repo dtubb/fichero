@@ -737,17 +737,20 @@ the browse→read flow down the centre.
   split collapses by one before the leaf is removed. Pinned:
   `Tests/Unit/general/Models/PaneListTests.swift` ("closing a pane removes ONLY that pane…",
   "…collapses to the survivor — the row does not disappear") + `PaneInstanceIndependenceTests`.
-- `panes.head.one-menu-button` — **[PARTIAL]** (#6741; app; owner 2026-11-19, refined the same day; spec-change: owner) every pane's
-  head has, on its right, one button whose icon is the pane's kind (a photograph for Source, a list for Items, a book for
-  Reader, a numbered list for Layout Order, and so on), and its menu is the same in every pane and in this order: Pane ▸ (the
+- `panes.head.one-menu-button` — **[PARTIAL]** (#6741, #7103; app; owner 2026-11-19, refined the same day, and 2026-11-27; spec-change: owner) every pane's
+  head has, at its far left, one button showing the pane's kind icon (a photograph for Source, a list for Items, a book for
+  Reader, a numbered list for Layout Order, and so on), its name and a chevron, and its menu is the same in every pane and in this order: Pane ▸ (the
   kinds with their icons, a check on the current one); View As ▸ (the kind's own views: Items has Icon, List, Table, Columns,
   Sheet, Cards, Timeline, Calendar, Map, Canvas and Space; Source has Read, List, Table, Icons and Canvas), which replaces the
-  separate Read menu and the view lists inside the kind menu; Pane options ▸ (only what this kind has: Font ▸ for Reader,
-  the overlays under Show ▸ for Source, Order ▸ for Layout Order); Split Right ▸ and Split Below ▸, each a submenu of kinds, so
-  splitting adds that pane beside or below in one step; Focus on Pane; Pin Pane, checked while on; Close Pane. The left side
-  has no close X and no kind menu: only the pane's working tools (back and forward, the order picker and the like), each in its
-  own island. The rule behind it: a pane's tools (zoom, navigation, order picker) live in islands of their own, and the
-  kind-icon menu holds only pane management. The Source pane's zoom keeps its own small island beside the menu button, and
+  separate Read menu and the view lists inside the kind menu; Split Right ▸ and Split Below ▸, each a submenu of kinds, so
+  splitting adds that pane beside or below in one step; Focus on Pane; Pin Pane, with a pin icon that is filled while on; Close
+  Pane, with its icon. There is no Pane Options ▸ (owner 2026-11-27): the Reader's and Source's Font ▸ stays reachable from
+  their bottom bars' options menus until its home is ruled. The left side
+  has no close X, no kind menu and no separate view switcher: the menu button, then only the pane's working tools (back and
+  forward, the order picker and the like), each in its own island. The head's right holds the pane's own controls and its
+  Focus (full-screen) button (`panes.focus.any-pane-fills-the-screen`): the full-screen button lives in the pane, never in the
+  main window's toolbar. The rule behind it: a pane's tools (zoom, navigation, order picker) live in islands of their own, and the
+  kind-icon menu holds only pane management. The Source pane's zoom keeps its own small island at the head's right, and
   Pin moves into the menu. Keyboard shortcuts stay; the kind still shows quietly in the menu's Pane ▸ check, the window title
   and the tooltip. Tests: one menu per pane, same order everywhere; each item acts on its own pane; Split ▸ a kind adds that
   pane; closing, splitting and pinning from the menu match today's buttons; the head has no X and no kind menu; the Pane ▸
@@ -755,14 +758,19 @@ the browse→read flow down the centre.
   *Built (#6741):* Pin Pane is a checked toggle in the menu and the head's pin button is gone; Split Right ▸ and Split Below ▸
   are submenus of kinds that add the chosen kind in one step; View As ▸ lists the pane's views after Pane ▸; Pane Options ▸
   holds the Reader's Font; a pane's own controls (the Source pane's zoom, full screen, renditions, Pass) sit in an island of
-  their own beside the menu's island. *Not built:* Show ▸ (Source's overlays, still Preview's What to show) and Order ▸ (Layout Order)
-  under Pane Options; removing the head's left view chooser, which today also names what is shown (#6458). *Tests:*
+  their own beside the menu's island. *Built 2026-11-27:* (#7103) the button at the far left with icon, name and chevron; the
+  left view chooser removed (what is shown, #6458, is the button's tooltip and VoiceOver label); Pane Options ▸ removed, Font ▸
+  in the Source bar's What to Show and the Reader bar's Metadata menu (`TranscriptionFontMenu`); Pin Pane and Close Pane with
+  icons; a Focus button on every head (`PaneFocusButton`). Not seen in the running app. *Not built:* the ruled home of Font ▸;
+  a visible name of what is shown on the head (#6458). *Tests:*
+  `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`,
+  `fichero/Tests/Unit/general/Views/Shell/PaneFocusButtonTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift::viewAsInTheMenu`,
   `fichero/Tests/Unit/general/Models/PaneSplitAddsKindTests.swift::splitAddsTheChosenKind`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuEntriesShapeTests.swift::testNoPinButtonNoSecondPinTitleNoOneStepSplit`,
   `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`.
-  No test proves the menu's order, Pin Pane being a toggle, or Font sitting under Pane Options.
   *Not built 2026-11-28 (view choosers review):* no pane head holds an order picker: it is at the top of the order list in the Segments pane and in two Inspector sections (`ReadingOrderPicker`, mounted by `ReadingOrderList`), each with its own shown order; Order ▸ under Pane Options is not built. Section I proposes the bottom bar for it (`panes.choosers.chips-in-the-bottom-bar`), and this entry stands as written until question 10 of the review is answered.
+  No test proves the menu's order.
 - `panes.head.kind-switcher-everywhere` — **[PARTIAL]** (#4706; Reader fixed d8621ecc3, pinned by
   `PaneHeadKindSwitcherParityTests`; Chat follows → #4705 increment 6) every pane head
   that renders a leaf kind mounts the kind selector, so ANY pane can become a Library, Source or
@@ -1263,16 +1271,16 @@ the path (`PaneHead.swift:213-243`); only the Reader head has a whole-head conte
 breadcrumb was retired; the code has one again in every head, and the window title and subtitle
 also show the path (`ContentView+RootLayout.swift:311-317`).
 
-- `panes.chrome.one-pane-menu` — **[PARTIAL]** (#5435; ruled by the owner 2026-11-13) every pane head has ONE pane menu,
-  at its right end (as Xcode's Editor Options sits at the right of its jump bar), and right-clicking anywhere on the
-  head opens the same menu. Its button is the pane's current view's icon (⊞ for Icon, ☰ for List, …) with a menu
-  chevron, never a + (owner 2026-11-13), so the head still says how the pane is shown. Its entries, in order: **Show as ▸** (the kind's views, each with its icon,
+- `panes.chrome.one-pane-menu` — **[PARTIAL]** (#5435, #7103; ruled by the owner 2026-11-13, placement and button ruled 2026-11-27) every pane head has ONE pane menu,
+  at its far left (owner 2026-11-27; it sat at the right end), and right-clicking anywhere on the
+  head opens the same menu. Its button is the pane's icon, its name and a menu
+  chevron, never a + (owner 2026-11-13), so the head says what the pane is. Its entries, in order: **Show as ▸** (the kind's views, each with its icon,
   the current one ticked: Icon, List, Table, Columns; Sheet, Cards, Timeline, Calendar, Map; Canvas, Space; for
   Source its lenses Read, Segments, Image and "Show folder as"); **Pane ▸** (the kinds: Items, Source, Reader, …,
   each with its icon, the current one ticked); What to Show ▸ (the layers, `layers-on-the-source.md`); **Split Pane ▸**
   (Right, Below); **Focus on Pane** (⌃⌘R: this pane alone, full screen, `panes.focus-mode`; a page also keeps its
-  one-click viewfinder in the head's centre, being where it is used most); **Pin Pane** (ticked while pinned); Link… /
-  Unlink; **Close Pane**. A kind that lacks an entry
+  one-click viewfinder in the head's centre, being where it is used most); **Pin Pane** (with a pin icon, filled while pinned); Link… /
+  Unlink; **Close Pane** (with its icon). A kind that lacks an entry
   shows it disabled, never a different menu. It replaces, in every head, the ✕ at the left, the kind picker, the
   view picker, the pin button and the bare +. Today the + offers split only (`PaneChromeMenu.swift`), the ✕, kind
   and view pickers sit at the head's left (`PaneHead`, `PaneKindSelector`) and What to show sits in Preview's footer.
@@ -1281,10 +1289,13 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   Focus), Pin, Close (`PaneMenuEntries`). *Built (#6741):* the head's ✕ and kind picker are gone (`PaneHead.identityCapsule` holds the view
   chooser only); Pane ▸ and Close Pane in the menu replace them, and the two UI tests that clicked the ✕ open the
   menu. *Built (#6741):* Show as ▸ (as View As ▸), Split Right ▸ / Below ▸ as submenus of kinds, and Pin in the menu
-  with the head's pin button removed (`panes.head.one-menu-button`). *Not built:* What to Show ▸ in the menu, removing the
-  view chooser at the left, Link…, and a Preview showing a page
+  with the head's pin button removed (`panes.head.one-menu-button`). *Built 2026-11-27:* (#7103) the menu button is the head's far left, with the pane's
+  icon, name and chevron (`PaneKindSelector` draws `PaneChromeMenu`; `PaneMenuContext`); the view chooser at the left is
+  removed, its views being View As ▸; Pin Pane and Close Pane are plain labelled entries with icons. Not seen in the
+  running app. *Not built:* What to Show ▸ in the menu, Link…, and a Preview showing a page
   focused from the menu opening the page reader as ⌃⌘R does (it shows the pane alone). *Tests:*
-  `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`.
+  `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`,
+  `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`.
 - `panes.chrome.head-keeps-only-what-moves` — **[GAP]** (#5435; ruled by the owner 2026-11-13) with the pane menu on
   the right, the head's LEFT is for moving through what the pane shows and nothing else: ‹ › previous and next,
   ↑ up to the parent, the path, and the content's own controls where it has them (a page's rendition choice and page
@@ -1432,7 +1443,7 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
 | Reader | typed text (find in page); Kind; Has a Reading; Flagged; Low Confidence | Neighbouring Pages, Segments, Notes, Readings (`reader.content.options-in-the-bottom-bar`); Names, Statements, Translation (`layers.toggle.one-menu-per-surface`); Reading Order (`reader.order.switchable`) |
 | Segments | the facets of `source.editor.segments-list-has-a-filter-bar` | List, Strip, Grid; Pictures; Other Readings; Reading Order (the same picker) |
 
-- `panes.focus.any-pane-fills-the-screen` — **[PARTIAL]** (#6575; owner 2026-11-13) app, macOS. Every pane (Source, Reader, Segments, Preview, and the canvas and Chat kinds) can go to the window's REAL macOS full screen on its own: a **Focus** button on the pane head (the viewfinder glyph the Preview head's View Full Screen uses today, `preview.full-screen-page`) and **View › Focus on Pane** (⌃⌘R, the chord that today opens the full-window reader; Focus on the Preview IS that reader, so the chord keeps its meaning and gains every other pane). In Focus the window enters full screen (its own Space, the menu bar hidden), the sidebar, the Inspector and every other pane are hidden, the focused pane fills the screen, and a page view (Preview, Source, the Reader's lines) draws on black. The pane keeps its own state: zoom, page, selection, filter. *Built (2026-11-14):* ⌃⌘R and View › Focus on Pane focus any pane kind (`FocusMode.step`): the window shows that pane alone (`PaneList.focusing`), the sidebar and the Inspector hidden, in its real full screen; on a Preview showing a page the chord stays the page reader (`ImmersiveReaderView`, which fills the window and now its full screen); the pane menu's Focus on Pane. *Not built:* a Focus button on every head, the black ground for a page view. *Tests:* `fichero/Tests/Unit/general/Models/PaneFocusTests.swift`, `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`.
+- `panes.focus.any-pane-fills-the-screen` — **[PARTIAL]** (#6575; owner 2026-11-13) app, macOS. Every pane (Source, Reader, Segments, Preview, and the canvas and Chat kinds) can go to the window's REAL macOS full screen on its own: a **Focus** button on the pane head (the viewfinder glyph the Preview head's View Full Screen uses today, `preview.full-screen-page`) and **View › Focus on Pane** (⌃⌘R, the chord that today opens the full-window reader; Focus on the Preview IS that reader, so the chord keeps its meaning and gains every other pane). In Focus the window enters full screen (its own Space, the menu bar hidden), the sidebar, the Inspector and every other pane are hidden, the focused pane fills the screen, and a page view (Preview, Source, the Reader's lines) draws on black. The pane keeps its own state: zoom, page, selection, filter. *Built (2026-11-14):* ⌃⌘R and View › Focus on Pane focus any pane kind (`FocusMode.step`): the window shows that pane alone (`PaneList.focusing`), the sidebar and the Inspector hidden, in its real full screen; on a Preview showing a page the chord stays the page reader (`ImmersiveReaderView`, which fills the window and now its full screen); the pane menu's Focus on Pane. *Built 2026-11-27:* (#7103) a Focus button on every pane head (`PaneFocusButton`; a Source head on a page keeps its one viewfinder, the page reader's). *Not built:* the black ground for a page view. *Tests:* `fichero/Tests/Unit/general/Models/PaneFocusTests.swift`, `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`, `fichero/Tests/Unit/general/Views/Shell/PaneFocusButtonTests.swift`.
 - `panes.focus.esc-restores-exactly` — **[PARTIAL]** (#6575; owner 2026-11-13) app, macOS. Esc, the head's ✕, or View › Focus on Pane again leaves Focus and restores the window exactly: the pane list, the sidebar and the Inspector, every pane's scroll and zoom, and the window's full-screen state as it was: a window that was already in full screen stays in full screen and only the hidden panes return; one that was not leaves full screen. Entering and leaving save nothing to the workspace. *Built (2026-11-14):* Esc, ⌃⌘R again or the menu's Leave Focus put the sidebar's column visibility back as it was (`WindowState.columnsBeforeFocus`), the Inspector back (Focus only masks `effectiveShowInspectorSidebar`), the stored pane list untouched (Focus is a view of it), and leave full screen only if Focus entered it. *Not built:* the head's ✕ in Focus; a check that every pane's scroll and zoom survive (they are the panes' own state, which Focus does not touch). *Tests:* `fichero/Tests/Unit/general/Models/PaneFocusTests.swift`, `fichero/Tests/Unit/general/Models/FocusModeTests.swift`.
 - `panes.sizes-settle` — **[PARTIAL]** (#7065, 2026-11-23, build 2026.11.23) app, macOS. Pane sizes settle: after any layout change (the window resized, a pane or the Inspector shown or hidden, entering or leaving full screen or Focus) every pane, the sidebar and the Inspector reach their widths in one pass and then hold still until the person changes something; no pane grows and shrinks by itself. Whether the Inspector or the sidebar is shown at a width is decided from the window's whole width, never from a width that showing or hiding that column changes. Entering full screen or Focus and leaving again gives each pane the width it had, restored once (`panes.focus.esc-restores-exactly`). Where the open panes cannot all fit (a screen narrower than their minimums, `m2p.window-minimum-ignores-measured-width`), a column is hidden once and stays hidden until the width or the person's choice changes. *Broken:* after View Full Screen in a Preview head with Source, Reader and Inspector open, the three panes kept changing width against each other without stopping: the Inspector's collapse threshold reads a measured width that excludes the Inspector (`ContentView.shellCollapsePolicy`, `handleWindowWidthChange`), so hiding it lifts the width back over the threshold. *Built:* the collapse rule is fed the whole window width (`ContentView.shellCollapseWidth`: the measured width plus the Inspector column's recorded frame width while it is shown), so its answer is the same whether the Inspector is shown or hidden; View Full Screen is not yet shown on the owner's Mac to stop it. *Not built:* `adaptiveWidescreenAvailableWidth` still subtracts the Inspector's minimum from a measured width that already leaves it out; the Focus-mode window and in-flight toggle checks. *Tests:* `ShellCollapseSettleTests.testInspectorCollapseSettlesAtEveryWidth`: for every window width, Inspector width, sidebar state and detail minimum, the Inspector's collapse answer is the same for the reading with the Inspector shown and the one with it hidden.
 - `panes.focus.preview-keeps-its-chrome-and-paging` — **[GAP]** (#6575, #6560; owner 2026-11-13) app, macOS. Focus on a Preview showing a page keeps `ImmersiveReaderView`'s fading chrome and its ← → paging (`preview.full-screen-page`); Focus on any other pane shows that pane's own head as a fading overlay holding only its navigation and Focus's ✕. *Tests:* `PreviewFullScreenTests` (extended, to write: the immersive route under Focus; the overlay head's contents per kind).
