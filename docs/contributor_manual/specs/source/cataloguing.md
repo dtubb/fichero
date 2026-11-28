@@ -47,6 +47,14 @@ writes the entry.
 - **Document metadata** is a free dictionary per document; there are no declared fields, types or
   vocabularies.
 
+## Where imports from research land
+
+An import a research agent stages and a person accepts (`research.result.import-is-staged`, `ui/research-agent.md`)
+arrives in its research folder with what the source's own record stated: the holding institution, the shelfmark, the
+record's address, the licence as a URI and the date it was fetched. These are the first values of the item's fields
+on its prototype (institution, reference code, conditions of access), recorded as stated by the source and so not a
+model's proposal, and its citation is made from them. No behaviour of this spec changes.
+
 ## The design
 
 **Fields live on prototypes.** A prototype (for example `letter`, `sale-record`, `diary-entry`,

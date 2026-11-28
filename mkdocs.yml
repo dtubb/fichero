@@ -563,6 +563,7 @@ nav:
               - Reviewing Names & Statements (draft): contributor_manual/specs/ui/review-names-and-statements.md
               - Reading Markup & Annotations: contributor_manual/specs/ui/reading-markup-annotations.md
               - Research: contributor_manual/specs/ui/research.md
+              - Research Agent (the Research window, online source search, the agent surface, DRAFT): contributor_manual/specs/ui/research-agent.md
               - Research Operations (steps, brief, adapters, drivers, DRAFT): contributor_manual/specs/ui/research-operations.md
               - Search: contributor_manual/specs/ui/search.md
               - Sidebar CRUD: contributor_manual/specs/ui/sidebar-crud.md
