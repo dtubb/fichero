@@ -34,6 +34,7 @@ struct SidebarDropPayloadTests {
 
         // A bare prefix carries no document.
         #expect(!isInternalSidebarItemID("doc:"))
+        #expect(!isInternalSidebarItemID("doc::"), "the prefix and only colons names no document")
         // Things a Finder drag or a text clipping can produce.
         #expect(!isInternalSidebarItemID(""))
         #expect(!isInternalSidebarItemID("file:///Users/x/Scan.pdf"))
