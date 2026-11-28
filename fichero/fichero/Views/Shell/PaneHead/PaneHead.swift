@@ -82,6 +82,9 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
     var canSplit: Bool = true
     /// Other roots to switch to, listed above the path in the crumb menu (#5218: every other open library).
     var switchableRoots: [PaneCrumb] = []
+    /// Whether the pane's controls have anything to show now: a head whose controls show only when there is something
+    /// (the Segments counts) passes false when there is nothing, so no empty island is drawn (owner 2026-11-28).
+    var showsControls = true
 
     @State private var showsTools = false
     /// Split actions arrive from the pane's own environment, so EVERY
@@ -467,17 +470,22 @@ extension PaneHead {
             })
             AnyView(HStack(spacing: PaneHeadMetrics.capsuleSpacing) {
                 Spacer(minLength: 0)
-                if Controls.self != EmptyView.self || Tools.self != EmptyView.self {
+                if hasTools {
                     capsule { overflowMenu { controls(); toolsToggle } }
                 }
             })
         }
     }
 
+    /// Whether the head has tools to put in an island at all.
+    private var hasTools: Bool {
+        (Controls.self != EmptyView.self && showsControls) || Tools.self != EmptyView.self
+    }
+
     /// The current view's own tools (a page's zoom and markup toggle), in their island; none when it has none.
     @ViewBuilder
     private var toolsIsland: some View {
-        if Controls.self != EmptyView.self || Tools.self != EmptyView.self {
+        if hasTools {
             capsule { inRowControls }
         }
     }

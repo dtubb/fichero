@@ -310,7 +310,9 @@ struct SegmentsPaneView: View {
                     .help("Review the matches proposed on this page: accept or reject each")
                 }
             },
-            tools: { EmptyView() }
+            tools: { EmptyView() },
+            // No island when both counts are zero (owner 2026-11-28: an empty island in the head).
+            showsControls: flaggedOnPage > 0 || (proposedMatches > 0 && document != nil)
         )
     }
 }
