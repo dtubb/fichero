@@ -798,8 +798,10 @@ the browse→read flow down the centre.
   `PaneHeadCollapsesTests::testAWideHeadPutsTheMenuAtTheLeftAndItsToolsInTheCentre`.
   *Owner ruling 2026-11-28, later:* under Pane ▸, each kind is a submenu of its views, so a pane becomes Items as a List,
   or Source in Segments, in one choice. *Built:* Items (its selectable views, saved on the pane) and Source (Read,
-  Segments, Image) (`PaneSpec.Kind.viewChoices`, `PaneKindSwitcher.switchView`). *Not built:* the Reader's lenses and the
-  other kinds' views, whose view the menu cannot set yet; they stay one choice. *Tests:* `PaneKindViewsTests`.
+  Segments, Image) (`PaneSpec.Kind.viewChoices`, `PaneKindSwitcher.switchView`); then (the owner's screenshot, the same
+  day) every kind with views: the Reader's lenses, Segments' List/Strip/Grid, Activity's tabs, Chat's, each asked of
+  the pane and taken once by it through its own chooser (`WindowState.pendingPaneViews`, `PaneViewRequest`).
+  *Tests:* `PaneKindViewsTests`.
 - `panes.head.kind-switcher-everywhere` — **[PARTIAL]** (#4706; Reader fixed d8621ecc3, pinned by
   `PaneHeadKindSwitcherParityTests`; Chat follows → #4705 increment 6) every pane head
   that renders a leaf kind mounts the kind selector, so ANY pane can become a Library, Source or
