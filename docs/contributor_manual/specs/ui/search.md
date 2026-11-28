@@ -67,12 +67,12 @@ get the user to the exact passage or region that matched, not just the containin
   clears the field and exits the transient search presentation, the same gesture every other
   transient state in the app answers to, replacing a dedicated "Done" button — verified by
   direct code read (`ContentView+ToolbarSearch.swift`'s `SearchEscapeDismiss` modifier), no
-  dedicated pinning test found for this specific gesture.
-- `search.always-visible` — **[GAP]** (#6729; app; owner 2026-11-19) search is always visible in the main window. The right
+  dedicated pinning test found for this specific gesture. *Correction 2026-11-28:* on the Mac the field is an `NSSearchField` the app puts in the window toolbar, with its own magnifier menu (`fichero/fichero/Views/Library/Search/ToolbarSearchField.swift:14`); the system search item is the iPad's and the iPhone's (`fichero/fichero/Views/Shell/ContentView/ContentView+ToolbarSearch.swift:77`). Tests: `fichero/Tests/Unit/general/Views/Components/ToolbarSearchRegistrationTests.swift`, `fichero/Tests/Unit/general/Views/Shell/ToolbarDuplicateRegistrationGuardTests.swift`.
+- `search.always-visible` — **[PARTIAL]** (#6729; app; owner 2026-11-19) search is always visible in the main window. The right
   inspector has a minimum width that keeps its search field whole, so a narrow inspector never squeezes the field out of
   view; when the inspector is closed or too narrow the same field and menu move to the toolbar, so closing the inspector
   keeps search. Test (UI): narrow the inspector to its minimum and close it; the search field stays visible and focusable
-  with ⌘F.
+  with ⌘F. *Correction 2026-11-28:* re-tagged from GAP; `shell.search.always-visible-with-scope` in `ui/panes-workspaces.md` already records the built half. The field sits in the window toolbar on the Mac, and the inspector's minimum width keeps it whole (`fichero/Tests/Unit/general/Views/Shell/InspectorPaneWidthTests.swift`, `testTheInspectorMinimumKeepsTheSearchFieldWhole`). Not built: ⌘F reaching it, and the UI test. Those two are `search.keyboard.command-f-finds` and `shell.search.field-stays-visible-ui-test`.
 - `search.one-toolbar-button-with-the-kind-menu` **[PARTIAL]** (#5024; built 12c8096f8, OneToolbarSearchItemTests; not yet seen in the app): the toolbar has one search button; its menu holds Ask and Keyword with a checkmark and whatever the second button offered, and the Ask/Keyword bar under the toolbar is gone (this replaces `search.ask-keyword-native-scopes`).
 - `search.ask-keyword-native-scopes` — **[OK]** (superseded by the #5024 ruling: `search.one-toolbar-button-with-the-kind-menu`) Ask/Keyword are native `.searchScopes`, shown
   only while the field is presented, not a separate always-visible control. Pinned:
@@ -82,10 +82,10 @@ get the user to the exact passage or region that matched, not just the containin
 - `search.method-lives-in-options-menu` — **[OK]** Hybrid/Semantic/Full-Text is a separate
   control from Ask/Keyword, living in the results bar's Options menu, not a third scope
   crowding the search field itself. Pinned: `SearchScopeAndOptionsMenuTests`
-  (`testEveryFormerRowControlLivesInTheMenu`, `testScopeOffersExactlyTwoChoices`).
-- `search.keyboard.command-f-finds` — **[PARTIAL]** (#6729) one comment says ⌘F is the search field and
+  (`testEveryFormerRowControlLivesInTheMenu`, `testScopeOffersExactlyTwoChoices`). *Correction 2026-11-28:* `testScopeOffersExactlyTwoChoices` no longer exists (the scope menu has five rows; `testScopeRowsComeFromTheOfferedScopes` stands in its place), and on the Mac the same sections are also the field's own magnifier menu (`fichero/fichero/Views/Library/Search/ToolbarSearchField.swift:84`). Test: `fichero/Tests/Unit/general/Views/Library/SearchScopeAndOptionsMenuTests.swift`.
+- `search.keyboard.command-f-finds` — **[BROKEN]** (#6729) one comment says ⌘F is the search field and
   another that it is the Library's filter bar; by reading, the filter bar wins. The owner's rule
-  (`search.always-visible`) is that ⌘F reaches search.
+  (`search.always-visible`) is that ⌘F reaches search. *Correction 2026-11-28:* re-tagged from PARTIAL after reading the code again: the app's only ⌘F is the Items pane's filter field (`fichero/fichero/Views/Library/LibraryView+Body.swift:212`), and no key reaches the toolbar search field. Three specs disagree: this line and `search.always-visible` (⌘F is search, owner 2026-11-19); `ui/menus-and-commands.md` ("⌘F = Search is the native library search field"); and `panes.chrome.one-filter-pattern` in `ui/panes-workspaces.md` ("⌘F focuses the inline field", built 2026-11-13). The latest owner ruling is this line's. Which key a pane's own filter gets is question 2 at the top. Test to write: `SearchKeyboardTests.swift` in `fichero/Tests/Unit/general/Views/Shell/`.
 - `search.smart-routing-question-vs-keywords` — **[OK]** a question compiles through an LLM into
   a structured query rather than running as a literal keyword match; a failed compilation
   surfaces its error, never silently falling back. Pinned: `test_routes_search.py`'s
@@ -93,7 +93,7 @@ get the user to the exact passage or region that matched, not just the containin
 - `search.query-syntax-prefixes` — **[PARTIAL]** (#4604) `person:`/`place:`/`organization:`/
   `entity:`/`date:` prefix parsing exists (`search/query_parser.py`, cited in the historical-
   text-normalization spec's own grounding); whether ALL five prefixes from #4604's own list are
-  wired end-to-end through the toolbar field was not individually re-verified this pass.
+  wired end-to-end through the toolbar field was not individually re-verified this pass. *Correction 2026-11-28:* verified by reading and by running the parser: the field sends the typed text as it is and the engine parses it (`fichero-server/src/fichero_server/search/query_parser.py:33`): `people:`, `places:`, `organizations:`, `events:`, `dates:`, `keywords:`, `entities:`, `claims:` and their singulars, pinned by `fichero-server/tests/unit/search/test_search_query_parser.py`. What the parser gets wrong is `search.syntax.prefix-is-a-whole-word`; `dates:` is `search.graph.dates-read-the-record`.
 - `search.query-expansion-related-terms` — **[GAP]** (#4604) the ask that searching "gold"
   should offer/search precious-metals-and-related terms via vector neighbors was not found
   built; the semantic leg finds documents ABOUT related concepts, but no query-expansion step
@@ -101,20 +101,20 @@ get the user to the exact passage or region that matched, not just the containin
 
 ### B. Scope: where a search looks
 
-- `search.scope-menu` — **[GAP]** (#6729; app; owner 2026-11-19) search has a scope: This Page, This Document, This Folder,
+- `search.scope-menu` — **[PARTIAL]** (#6729; app; owner 2026-11-19) search has a scope: This Page, This Document, This Folder,
   This Project, Everywhere (all open projects). It is a third section, Search Scope, of the same menu that already holds
   Search Kind (Ask / Keyword) and Search Type (Full Text / Semantic / Semantic + Graph), with a check on the current scope.
   It defaults to the narrowest sensible scope for the current selection, and the field's placeholder shows it (for example
-  "Search this document"). Ties to the search milestone; the always-visible field is its entry point.
+  "Search this document"). Ties to the search milestone; the always-visible field is its entry point. *Correction 2026-11-28:* re-tagged from GAP; `shell.search.always-visible-with-scope` in `ui/panes-workspaces.md` is tagged OK for the same menu, and the two lines disagreed. Built: the five scopes with a check, a node scope only when the window has that node, and the placeholder naming the scope (`fichero/fichero/Views/Library/Search/SearchScope.swift:7`; `fichero/Tests/Unit/general/Views/Library/SearchScopeTests.swift`). Not built: the default is This Project, or This Folder by the Settings choice, not the narrowest sensible scope for the selection; Everywhere sends the same call as This Project. The search across libraries is `search.all-libraries-fanout`.
 - `search.scope.two-of-five` — **[PARTIAL]** (#6729) This Project and This Folder are built
   (`fichero/Tests/Unit/general/Views/Library/SearchScopeAndOptionsMenuTests.swift`); This Page, This
   Document, a selection and Everywhere are not, and wait on `search.scope.narrows-before-ranking` and
-  `search.all-libraries-fanout`.
+  `search.all-libraries-fanout`. *Correction 2026-11-28:* out of date. This Page and This Document are now offered and send the node's id as `folder_id` (`fichero/Tests/Unit/general/Views/Library/SearchScopeTests.swift`, `engineFolderIds`). Still not built: a selection as a scope, and Everywhere. No engine test gives a page's or a document's id as `folder_id`; it is owed in `search.scope.every-leg-obeys-it`.
 - `search.scope-carries-the-breadcrumb` — **[OK]** a search launched from inside a browsed
   folder scopes to that folder's whole breadcrumb trail, not just the leaf, and the Library
   root itself is never part of the scope. Pinned: `SearchScopeAndOptionsMenuTests`
   (`testScopeCarriesTheWholeBreadcrumbTrailNotJustTheLeaf`,
-  `testTheLibraryRootSegmentIsNotPartOfTheContextScope`).
+  `testTheLibraryRootSegmentIsNotPartOfTheContextScope`). Test: `fichero/Tests/Unit/general/Views/Library/SearchScopeAndOptionsMenuTests.swift`.
 - `search.scope.narrows-before-ranking` — **[PARTIAL]** (#4236, → #6781) a search in This Folder ranks
   the whole project, keeps the best 200 passages, and only then drops what is outside the folder. A
   folder of 50 pages that all hold the word returned 30 to 43 of them in a 300-page project, 3 in a
@@ -129,7 +129,7 @@ get the user to the exact passage or region that matched, not just the containin
   and file type into a `where` that both the vector and the full-text leg apply before the candidate
   cut; pinned: `fichero-server/tests/unit/search/test_scoped_search_finds_everything_in_scope.py`. Not
   built: the Page, Document and Selection scopes; the created-date filter (`date_from`, `date_to`) is
-  still applied after the cut, since passage rows carry no created date.
+  still applied after the cut, since passage rows carry no created date. *Correction 2026-11-28:* the scope reaches the two indexes only. Pages added after them (by a name in an extraction artifact, by the graph, by an artifact or an interpretation) are added with no folder, date or type check and no offset (`fichero-server/src/fichero_server/api/routes/search/core.py:1196`), so a This Folder search can list a page outside the folder: `search.scope.every-leg-obeys-it`.
 - `search.all-libraries-fanout` — **[GAP]** (#4110) an engine endpoint fans a search out across open libraries with normalised scores and library_path provenance per result, enabling the All Libraries scope.
 - `search.built-in-library-has-one-name` — **[GAP, DESIGN]** (#4891) seen live 2026-09-19: the
   built-in library is called "Global" in the sidebar and "Local" in breadcrumbs — two names
@@ -159,7 +159,7 @@ get the user to the exact passage or region that matched, not just the containin
   Pinned: `fichero-server/tests/unit/db/test_embedding_passages.py`.
 - `search.store.one-fused-list` — **[OK]** hybrid search ranks each leg alone, keeps a page's best
   passage, and fuses the lists by reciprocal rank (k = 60); the graph joins as a third list only when
-  Semantic + Graph is chosen. Pinned: `fichero-server/tests/unit/search/test_search_scoring.py`.
+  Semantic + Graph is chosen. Pinned: `fichero-server/tests/unit/search/test_search_scoring.py`. *Correction 2026-11-28:* "only when Semantic + Graph is chosen" holds for the fused list. The route has a second graph step that runs for every search type whenever names are searched too (`include` holds `entities`), and adds its pages after the fused list at 0.8 of the name's score (`fichero-server/src/fichero_server/api/routes/search/core.py:1263`); that step is `search.graph.names-lead-to-their-pages`.
 - `search.zero-results-for-visible-text` — **[PARTIAL]** (#4236 still open pending close) a search can return 0 results
   for a term the Inspector is displaying, on screen at the same moment, for the SAME document —
   a confident, wrong, empty answer, not a stale-index absence. The issue itself named three
@@ -265,14 +265,14 @@ get the user to the exact passage or region that matched, not just the containin
   cosine) and the leg-count/weak-flag infrastructure above give a REAL signal to build an honest
   display from — this is not the fake-71%-everywhere state the issue describes. Not built: the
   issue's own "graphical, not a percentage" display requirement — no DEVONthink-style heat
-  bar/dots UI was found; today's UI still likely shows a number where one exists.
-- `search.passage-chunking-kg-fusion-ranking` — **[GAP, unverified]** (#1833) whether page
+  bar/dots UI was found; today's UI still likely shows a number where one exists. *Correction 2026-11-28:* confirmed: a List row and an Icons cell show a relevance figure, the raw cosine for a row found by meaning alone (`fichero/fichero/Views/Library/LibraryViewComponents.swift:259`).
+- `search.passage-chunking-kg-fusion-ranking` — **[PARTIAL]** (#1833) whether page
   content is embedded as passage-level chunks (vs. one vector per whole page, averaging the
   signal) was not confirmed this pass; the per-passage `char_start`/`char_end`/`passage_id`
   fields cited elsewhere in this codebase (search result metadata, `db_embeddings.py`) suggest
   SOME passage-level structure exists, but whether it resolves this issue's specific "a
   page-mean vector competes against a one-line query" complaint needs a closer read than this
-  pass gave it.
+  pass gave it. *Correction 2026-11-28:* re-tagged from GAP, unverified. Read: a page is embedded as passages (`search.store.passages-in-one-table`, `fichero-server/tests/unit/db/test_embedding_passages.py`), which answers the page-mean complaint. Not built: one ranking over passages and the graph.
 - `search.unify-retrieval-as-one-index` — **[PARTIAL, north-star]** (#1824) the four-leg response
   plus leg visibility is real, meaningful movement toward "one queryable index, many lenses" —
   but the issue's own full list (graph + RAG + vector + full-text + hermeneutics + ontology +
@@ -297,7 +297,7 @@ search route is not called by the app.
 - `search.graph.scope-keeps-its-kind` — **[OK]** (manager ruling 2026-11-28) a scope token restricts the results to its
   kind: `entities:X` returns name hits only, so the graph leg, whose pages are content, does not run under it; its pages
   belong to content and unscoped searches. Test:
-  `fichero-server/tests/unit/api/test_routes_search.py::TestEnhancedSearch::test_entities_scope_query_returns_only_entity_hits`.
+  `fichero-server/tests/unit/api/test_routes_search.py::TestEnhancedSearch::test_entities_scope_query_returns_only_entity_hits`. *Correction 2026-11-28:* the code is one condition, for `entities:` alone (`fichero-server/src/fichero_server/api/routes/search/core.py:1263`), and the named test is skipped where the search model is not installed (`fichero-server/tests/unit/api/test_routes_search.py:686`). The other scope words are `search.syntax.every-scope-keeps-its-kind`.
 - `search.graph.scope-with-words-means-both` — **[BROKEN]** (#4604, → #6788) a name prefix with other
   words (`person:"A B" contract`) is not "pages where A B is written that are about a contract": the
   prefix is taken out and the words are searched alone. Measured: a page with no mention of the person
@@ -330,7 +330,7 @@ search route is not called by the app.
   rule: the graph parts and the scope NARROW (which pages and statements may be shown); words and
   meaning RANK inside what is left; when no graph part is given, the graph only helps rank (today's
   Semantic + Graph). A row says each way it was found (word, meaning, name, statement), as it does now.
-- `search.graph.names-lead-to-their-pages` — **[BROKEN]** (#1833, → #6786) the step that follows the
+- `search.graph.names-lead-to-their-pages` — **[PARTIAL]** (#1833, → #6786) the step that follows the
   names nearest a query to the pages of their statements, so a page is found though its text never has
   the word, never runs: it reads the name hits as objects and they are plain records, so each one fails
   and is skipped, with one warning in the log per search
@@ -339,12 +339,12 @@ search route is not called by the app.
   test asserts the page is found by the graph, with no condition.
   Built: the graph leg reads the entity hits as the plain records they are; pinned by
   test_graph_leg_finds_the_page_of_a_named_entity.py. Not built: the older graph-leg case in
-  test_routes_search.py still has an `if via == graph` condition and needs the embedding model.
+  test_routes_search.py still has an `if via == graph` condition and needs the embedding model. *Correction 2026-11-28:* re-tagged from BROKEN: the step runs and is pinned (`fichero-server/tests/unit/search/test_graph_leg_finds_the_page_of_a_named_entity.py`), and the issue of the fix is closed. What is left is the conditional case (`fichero-server/tests/unit/api/test_routes_search.py:1504`).
 - `search.graph.own-route` — **[PARTIAL]** (#2571, → #6788) `GET /api/kg/search` looks for letters in
   every name, statement, note and annotation by reading them all, lower-cased but not folded (an
   accented name is missed unless an alias is plain); it is off below the beta tier and nothing in the
-  app calls it. It becomes the statement search above or goes.
-- `search.name-and-statement-hits-are-their-own-rows` — **[GAP]** (#4604) see `kg/kg-rendering.md`, `kg.render.search-results-group-by-kind`: today a name or statement hit is folded into a document row, only when that document had no text hit (`ContentView.rowHits`), and opening it lights nothing (`openHitDocument`).
+  app calls it. It becomes the statement search above or goes. *Correction 2026-11-28:* the app still calls nothing (`EntityService.searchKnowledgeGraph` has no caller). The CLI (`fichero kg search`) and the MCP tool (`fichero_kg_search`) do call the route, and no engine test covers it.
+- `search.name-and-statement-hits-are-their-own-rows` — **[GAP]** (#4604) see `kg/kg-rendering.md`, `kg.render.search-results-group-by-kind`: today a name or statement hit is folded into a document row, only when that document had no text hit (`ContentView.rowHits`), and opening it lights nothing (`openHitDocument`). *Correction 2026-11-28:* `openHitDocument` has no caller now (`fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:341`); a row is opened by selecting it, which lights that page's passages. In no step of the Build order until this review: Step 3.7.
 
 ### E. Ask, and chat
 
@@ -370,14 +370,14 @@ sources; it is a dev-tier feature, off in a release build, and the search field 
   written-date range of `search.graph.date-range`, shown as a part of the search that can be removed.
   Built: the route sends the written-date range (`date_jdn_from`, `date_jdn_to`). Not built: showing it
   as a part of the search that can be removed (app side).
-- `search.ask.uses-the-chosen-text-model` — **[BROKEN]** (#5368, → #6791) the model that turns the
+- `search.ask.uses-the-chosen-text-model` — **[PARTIAL]** (#5368, → #6791) the model that turns the
   question into a search is looked up among provider rows in the project's database, where there are
   none, so it is always the on-device model whatever Settings says (chat reads the app's default
   correctly). In an engine run from source the on-device bridge is also looked for one folder too high
   and reported missing. Test to write: test_compile_uses_the_app_text_default.py in
   `fichero-server/tests/unit/retrieval/`.
   Built: the compiler reads the app's text default; a source run finds the bridge; pinned by
-  test_compile_uses_the_app_text_default.py.
+  test_compile_uses_the_app_text_default.py. *Correction 2026-11-28:* re-tagged from BROKEN: built in the engine, its issue closed, pinned by `fichero-server/tests/unit/retrieval/test_compile_uses_the_app_text_default.py`. Left: no Swift test shows that the model chosen in Settings is the one Ask names under "Searched:"; test to write: a case in `fichero/Tests/Unit/general/Views/Shell/ToolbarSearchRoutingTests.swift`.
 - `search.ask.answers-with-cited-pages` — **[GAP]** (#1828, → #6789) Ask in the search field gives a
   short answer above the result rows: written from the passages that matched (and the statements on
   those pages), each sentence followed by the page it rests on, which opens at that passage; "not found
@@ -432,17 +432,17 @@ pages got "no mention" five times over, with five sources listed (6.0 s).
   `artifact_hits`), not a document search with metadata bolted on — the exact shape the unified-
   object-search ask (below) wants, for these three object types. Pinned:
   `test_routes_search.py::TestEnhancedSearch`,
-  `TestHonestCounts` (`rendered_total` vs `total_results` do not drift from the body).
+  `TestHonestCounts` (`rendered_total` vs `total_results` do not drift from the body). *Correction 2026-11-28:* the shape is as said; which legs reach the screen is `search.images-artifacts-as-first-class-results`. Test: `fichero-server/tests/unit/api/test_routes_search.py`.
 - `search.leg-visibility-not-fake-confidence` — **[OK]** `legs: dict[str, int]` reports which
   retrievers ran and how much each contributed; `weak_semantic_only` flags a result set with no
   literal or graph evidence, letting the UI say "no literal matches" instead of dressing up a
   fused rank as confidence. Pinned: `test_routes_search.py::TestGraphLeg`,
-  `SearchHonestySummaryTests`, `SearchSourceHonestyTests`.
+  `SearchHonestySummaryTests`, `SearchSourceHonestyTests`. Tests: `fichero-server/tests/unit/api/test_routes_search.py`, `fichero/Tests/Unit/general/Views/Library/SearchHonestySummaryTests.swift`, `fichero/Tests/Unit/general/Views/Library/SearchSourceHonestyTests.swift`.
 - `search.results-render-as-library-nodes` — **[OK]** search hits render as ordinary Library
   rows across every view mode, not a separate results screen with disclosure sections — the
   EPIC's own biggest RESULTS-section ask, built. Pinned: `SearchResultsReachEveryViewModeTests`
   (`testDatasetRenderersScopeTheirQueryToTheSearchHits`); see also
-  `library-view-modes.md`'s own `library.search.*` behaviors above.
+  `library-view-modes.md`'s own `library.search.*` behaviors above. Test: `fichero/Tests/Unit/general/Views/Shell/SearchResultsReachEveryViewModeTests.swift`. *Correction 2026-11-28:* the rows are the same in every view, but what a hit shows is not: List has the reason chips, the figure and the snippet; Icons the figure only; Table and Columns nothing (`search.results.hit-facts-in-every-view`).
 - `search.results.one-row-per-page` — **[OK]** (#4604, → #6784) Full Text returns a page once for
   each passage that matched (hybrid and semantic keep one). Measured: 9 repeats in 22 rows at 50,000
   pages; on real text one page three times in the first three rows. Should: one row a page, carrying its
@@ -450,12 +450,12 @@ pages got "no mention" five times over, with five sources listed (6.0 s).
   `fichero-server/tests/unit/search/`. Built: a Full Text row is one per page, with its best passage and
   `metadata.passages_matched`, the matched passages among the candidates kept; pinned:
   `fichero-server/tests/unit/search/test_fulltext_one_row_per_page.py`.
-- `search.results.total-is-true` — **[BROKEN]** (#4604, → #6784) the total a search reports is the
+- `search.results.total-is-true` — **[PARTIAL]** (#4604, → #6784) the total a search reports is the
   number of candidates kept, which is never more than four times the page size: a word on thousands of
   pages says 200. Should: the true count of matching pages when it is cheap (keyword), else "more than
   N", never a ceiling shown as a count. Test: the same file as above. Built: a Full Text search sets
   `total_is_lower_bound` in its stats when the candidate cut was reached, and `has_more` is then true;
-  pinned in that file. Not built: the true count, and the client showing "more than N".
+  pinned in that file. Not built: the true count, and the client showing "more than N". *Correction 2026-11-28:* re-tagged from BROKEN, since the lower bound is built and pinned. Two more places lose the total: a quoted phrase or a `-word` is applied to the page already cut, and the total becomes that page's length (`fichero-server/src/fichero_server/api/routes/search/core.py:1185`); the permission filter under several users does the same (`fichero-server/src/fichero_server/api/routes/search/core.py:1359`).
 - `search.results-load-as-you-scroll` **[GAP]** (#5028): search results have no 'Load 50 more' button; the next page loads as the end of the list comes into view, with a quiet Loading row, and the header gives the total.
 - `search.adopt.two-bands` — **[GAP]** (#4119, → #6787) adopt: results come in two named bands,
   matches (the words, a name, or a statement were found) and related (found by meaning, above the
@@ -464,7 +464,7 @@ pages got "no mention" five times over, with five sources listed (6.0 s).
   class leg (built, see above); whether IMAGE captions/OCR specifically surface as their own
   typed result (the issue's other named object type) was not confirmed this pass — `artifact_hits`
   may already cover this if an image's OCR text is stored as an artifact, but that mapping
-  wasn't traced end to end.
+  wasn't traced end to end. *Correction 2026-11-28:* traced: the app no longer asks for the artifact leg (`fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:176`), though the code that folds artifact hits into rows remains (`fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:489`).
 - `search.anchor-carries-page-id` — **[GAP]** (#5744, #4604) `SearchAnchor` (`db/__init__.py`) has no `page_id`, so a hit cannot open its page or draw the passage heat map; passage vectors already carry page_id and character offsets. Test: a new test_search_anchor_page_id.py in `fichero-server/tests/unit/search/` (to write).
 - `search.click-result-to-highlighted-region` — **[GAP, the EPIC's own "big missing feature"]**
   (#4604) clicking a result lands in the Reader with the matched PASSAGE highlighted (built, see
@@ -484,14 +484,14 @@ pages got "no mention" five times over, with five sources listed (6.0 s).
   class, audited, sidebar-mounted objects (see `search.*` above) — the foundation this issue
   needs. Not confirmed: drag-into-any-folder behavior, alias support (reusing → #2591's existing
   alias machinery), or the one-click "all mentions of `<entity>`" creation from an entity's
-  context menu.
+  context menu. *Correction 2026-11-28:* read in the app: a saved search is a row in its library's one list; it is moved into a folder, reordered, duplicated, renamed and deleted from the row; and "Save Mentions as Smart Search" on a name makes one (`fichero/fichero/Views/Inspector/Knowledge/Entities/DocumentInspectorEntitiesTab+Menus.swift:89`). Not found: an alias of a saved search. Where saved searches sit is question 3 at the top.
 - `search.saved.rename-keeps-the-query` — **[BROKEN]** (#4114, → #6790) renaming a saved search
   replaces its query with the new name (`SavedSearchService.renameSavedSearch`): a saved search has no
   name of its own. Should: a name and a query, two fields. Test to write: a case in
-  SavedSearchRenameTests.swift under `fichero/Tests/Unit/general/`.
+  SavedSearchRenameTests.swift under `fichero/Tests/Unit/general/`. *Correction 2026-11-28:* the engine's record has no name either: the row's name is the query (`fichero-server/src/fichero_server/models/__init__.py:1833`).
 - `search.saved.keeps-scope-and-filters` — **[GAP]** (#4114, → #6790) a saved search keeps its
   words, type and sort, not its scope or filters (the engine has the field; the app sends none), and it
-  is always run as Ask whatever it was saved as. Should: it runs as it was saved.
+  is always run as Ask whatever it was saved as. Should: it runs as it was saved. *Correction 2026-11-28:* evidence: a click sets the scope to This Project and runs with `compile: true` (`fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:126`, `fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:140`), and the app loads a saved search's filters as empty (`fichero/fichero/Services/SavedSearchService.swift:219`).
 
 ### H. Speed at 5,000 to 50,000 pages
 
@@ -932,13 +932,13 @@ results screen. Pinned: `SearchResultsReachEveryViewModeTests`
 `testTheClientSendsTheHitScopeThrough`, `testSubmittingASearchReleasesAPinnedLibraryScope`).
 
 **Saved searches are a full audited action**, not a bolt-on: `save_search`/`update`/`delete`/
-`reorder`/`duplicate` all route through the action registry with undo/redo. Pinned:
+`reorder`/`duplicate` all route through the action registry with undo/redo. (*Correction 2026-11-28:* the five actions are registered, but only the save route calls the registry; the update, delete, duplicate and reorder routes call the code directly (`fichero-server/src/fichero_server/api/routes/search/core.py:2014`) and write no audit row: `search.saved.every-change-is-audited`.) Pinned:
 `test_routes_savedsearch_actions.py`'s `TestSavedSearchSaveAction` (audit-emit,
 undo-then-redo-recreates), `TestSavedSearchUpdateAction` (undo-then-redo-reapplies). Mounted in
 the sidebar (`SidebarView.swift` references `SavedSearch`).
 
 **A related-documents endpoint exists**: `GET /documents/{doc_id}/related`
-(`api/routes/document/documents.py:1642`), two merged legs (entity co-occurrence + semantic
+(`api/routes/document/documents.py:1642`; at line 2334 on 2026-11-28), two merged legs (entity co-occurrence + semantic
 similarity, `#4120`), each leg degrading independently on failure (logged, never a 500 —
 "relatedness is best-effort context"). A `DocumentInspectorRelatedTab.swift` mounts related
 documents in the Inspector — a different surface than #4606's own ask (column-view surfacing),
