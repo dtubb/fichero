@@ -386,7 +386,7 @@ extension RegionInteractionLayer {
             || handleBrush(event, in: size) || handleExpandAxis(event, at: point, in: size)
             // Before handleDrawShape, which drops the clicked baseline's points on any event it sees outside the Shape tool.
             || handleBoxDraw(event, at: point, in: size)
-            || handleDrawShape(event, in: size) || handleCutMark(event, in: size)
+            || handleDrawShape(event, at: point, in: size) || handleCutMark(event, in: size)
             || handleReshape(event, in: size) || handleLasso(event, at: point, in: size)
     }
 
@@ -541,6 +541,7 @@ extension RegionInteractionLayer {
         } else if isWordSelecting {
             selectWords(inBand: box)
         } else if isAddingRegion, drawsSegments, let onDrawRegionBox {
+            drawingPoints = []  // a box dragged from a polygon's first point: the point was its corner
             onDrawRegionBox(box)
         } else if isAddingRegion {
             marquees?.add(

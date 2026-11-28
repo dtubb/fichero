@@ -580,7 +580,7 @@ def do_check(a, repo: str, branch: str, head: str, ladder: str, partial: tuple |
     check_tool.OWE_WHOLE[0] = bool(getattr(a, "owe_whole", False))  # [train].whole_tests: so are the whole-tests dirs (local.check.red-on-base-changed-tests-only)
     try:
         r = check_tool.ladder_over(repo, since, head, a.pinned, getattr(a, "ids", []), maintainer=maintainer, approve_weakened=approve, approve_red=red_ok,
-                                   approve_pinned_new=pin_new, guard_data=guard_data)
+                                   approve_pinned_new=pin_new, guard_data=guard_data, lane=a.name)
     finally:
         check_tool.REUSE[0] = None
         check_tool.HEAD_GREEN_ONLY[0] = False
@@ -712,7 +712,7 @@ MOVES = 6  # ponytail: a busier landing branch than six moves in one chain is a 
 
 # What a base delta can change, by where it lands: the rungs that must run again for it (manager 2026-11-24 throughput review).
 # A path in none of these classes has no cheap answer, so the whole ladder runs.
-_RERUN = (("guards",), ("build",), ("red-on-base", "guards"))
+_RERUN = (("guards",), ("build",), ("red-on-base", "guards", "unit"))
 
 
 def _delta_class(path: str) -> int:
@@ -798,12 +798,13 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
     try:
         while True:
             with journal.Lock("ladder-pick"):  # pick and claim as one step: two chains never both see the other's slot empty
-                free, clash, shared = None, "", set()
+                free, clash, shared, busy = None, "", set(), []
                 for slot in journal.ladder_slots(SLOTS[0] or n):
                     lk = journal.Lock(slot, wait=False, what=f"the check of {name}")
                     try:
                         lk.__enter__()
                     except BlockingIOError:
+                        busy.append(slot)
                         other = state / f"{slot}.files"
                         try:
                             o = json.loads(other.read_text())
@@ -829,7 +830,7 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
                 break
             if not said and time.time() - t0 > journal.Lock.WARN_S:
                 why = f"its batch shares files with the check of {clash}" if clash else f"all {n} ladder slot(s) are busy"
-                journal.append("lock", state="waiting", name="ladder", holder=clash or "?", what=f"the check of {name}", pid=os.getpid(), detail=why)
+                journal.append("lock", state="waiting", name="ladder", holder=clash or journal.holders(busy) or "?", what=f"the check of {name}", pid=os.getpid(), detail=why)  # the busy slots' lock files say who (owner 2026-11-27: "held by ?")
                 said = True
             sleep(1)
     finally:

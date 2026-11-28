@@ -12,6 +12,10 @@ base_ref = "origin/integration"
 max_commits = 100  # the most commits a lane may be ahead of origin/integration (lane_ready_check.sh reads it; the pinned copy's value judges)
 guard_glob = "scripts/check_*.py"
 guard_timeout_s = 60
+# ci.actions-or-local: rungs a GitHub Actions run of the batch head (tests.yml, pushed to the lane's branch) may supply; no run in
+# actions_timeout_s, or Actions down, and the rung runs on the Macs. Swift, red-on-base, perf and security never come from here.
+actions = ["unit"]
+actions_timeout_s = 1500
 min_guards = 20
 parallel = 4   # owner 2026-11-23 afternoon: the iMac runs two checks at once (two gate dirs, two heavy locks), the M1 Air one
 # Guards the nightly gate runs instead (reasons: pipeline/projects/fichero.toml [ladder.skip]).
@@ -587,7 +591,7 @@ needs-design = "needs-spec"
 # repo root, or FICHERO_PERF_WORKLOAD=<w> for an app scenario in the Dev Local build), corpus (a name in scripts/perf_corpus.json), outputs
 # (the directories the workload writes, which the disk reader subtracts) and budget_s. A workload missing one is refused by name.
 w1 = { side = "engine", corpus = "perf-trial-samples", budget_s = 900, outputs = ["library", "cache", "log"], driver = [
-  "pytest fichero-server/tests/perf/test_document_pipeline_perf.py fichero-server/tests/perf/test_engine_cold_start_perf.py fichero-server/tests/perf/test_recipe_run_100_pages.py"] }
+  "pytest fichero-server/tests/perf/test_document_pipeline_perf.py fichero-server/tests/perf/test_engine_cold_start_perf.py fichero-server/tests/perf/test_engine_launch_budget_perf.py fichero-server/tests/perf/test_recipe_run_100_pages.py"] }
 w2 = { side = "engine", corpus = "perf-trial-page", budget_s = 1800, outputs = ["library", "cache", "log", "models"], driver = [
   "pytest fichero-server/tests/perf/test_dense_page_whole_read_perf.py fichero-server/tests/perf/test_segment_edit_undo_perf.py",
   "python fichero-server/scripts/bench_reading.py --pages 20"] }
@@ -622,3 +626,11 @@ first_done_median_min = 90
 first_done_p90_min = 240
 train_p90_min = 30
 ready_reds = 0
+
+# builder-console.progress.page (owner 2026-11-27): the specs whose [OK] count the console's Progress page charts over time,
+# read from the git history of each file on the land branch. name = path in the repo.
+[console.progress_specs]
+"Segment editor" = "docs/contributor_manual/specs/ui/segment-editor.md"
+"Activity" = "docs/contributor_manual/specs/ui/activity-pane.md"
+"Runner" = "docs/contributor_manual/specs/compute/runner-reliability.md"
+"Models window" = "docs/contributor_manual/specs/ui/models-and-compute-window.md"
