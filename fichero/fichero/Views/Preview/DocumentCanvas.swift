@@ -75,6 +75,24 @@ struct DocumentCanvas: View {
         return "markdown"
     }
 
+    /// What the storage canvas mounts for a page (#7101).
+    enum SourceFrame: Equatable {
+        /// The live Source view (`ZoomableImagePreview`) over the display image or the cached thumbnail;
+        /// `sayingUnavailable` while the thumbnail stands in for an original whose load failed.
+        case live(sayingUnavailable: Bool)
+        /// No pixels and a failed load: the message with Retry.
+        case failed
+        /// No pixels yet.
+        case skeleton
+    }
+
+    /// Any pixels mount the live view, so its toolbar, overlays and Edit Segments work over a thumbnail too.
+    nonisolated static func sourceFrame(hasFullImage: Bool, hasThumbnail: Bool, failed: Bool) -> SourceFrame {
+        if hasFullImage { return .live(sayingUnavailable: false) }
+        if hasThumbnail { return .live(sayingUnavailable: failed) }
+        return failed ? .failed : .skeleton
+    }
+
     var body: some View {
         switch content {
         case .imageStorageDisplay(let docId):
@@ -153,20 +171,25 @@ private struct StorageDisplayImageCanvas: View {
     /// must not land AFTER the current page's image and replace it.
     @State private var loadGeneration = 0
 
+    /// The pixels the live Source view draws: the display image, else the grid's cached thumbnail (#7101).
+    private var shownImage: PlatformImage? {
+        image ?? storageService.cachedThumbnailPixels(for: documentId)
+    }
+
+    private var mounted: DocumentCanvas.SourceFrame {
+        DocumentCanvas.sourceFrame(hasFullImage: image != nil, hasThumbnail: shownImage != nil, failed: loadError != nil)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             interimContent
-            // The reader toolbar mounts inside ZoomableImagePreview only once
-            // the display image exists — every earlier frame (thumbnail,
-            // skeleton, error) had NO bottom bar, so the bar "flipped in" when
-            // the original arrived (Daniel, 2026-08-23). An inert ReaderToolbar
-            // of identical geometry holds the bottom edge until then; the real
-            // one replaces it in place with no jump.
-            if image == nil {
+            // The reader toolbar mounts inside ZoomableImagePreview, which needs pixels: the skeleton and the
+            // no-pixels error had NO bottom bar, so the bar "flipped in" when the image arrived (Daniel,
+            // 2026-08-23). An inert ReaderToolbar of identical geometry holds the bottom edge until then; the
+            // real one replaces it in place with no jump. A cached thumbnail is pixels: the real bar is up (#7101).
+            if shownImage == nil {
                 Divider()
-                // Quiet style, matching the real bar's geometry (Daniel,
-                // 2026-08-29 restructure) — the placeholder must hold the
-                // same bottom edge the live quiet bar occupies.
+                // Quiet style: the placeholder holds the same bottom edge the live quiet bar occupies.
                 ReaderToolbar(
                     style: .quiet,
                     pageNav: nil,
@@ -177,20 +200,24 @@ private struct StorageDisplayImageCanvas: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Cross-fade the branch swap as the loaded image replaces the skeleton.
-        .animation(FrameAnimation.crossfade, value: image == nil)
+        // Cross-fade the branch swap as the first pixels replace the skeleton.
+        .animation(FrameAnimation.crossfade, value: shownImage == nil)
         .task(id: documentId) { await loadImage() }
     }
 
     @ViewBuilder
     private var interimContent: some View {
         ZStack {
-            if image != nil {
+            switch mounted {
+            case .live(let sayingUnavailable):
+                // The whole Source view over whatever pixels are in hand (#7101): with only the thumbnail (#4583:
+                // shown at once, the display image replacing it in place) the toolbar, the overlays, drawn in
+                // the page's own normalized frame, and Edit Segments all work.
                 DocumentCanvas(
                     content: .imageRendered(
-                        image: image,
+                        image: shownImage,
                         documentId: documentId,
-                        renditionId: renderedRenditionId
+                        renditionId: image == nil ? nil : renderedRenditionId
                     ),
                     onNavigateToDocument: onNavigateToDocument,
                     isEditing: isEditing,
@@ -198,59 +225,37 @@ private struct StorageDisplayImageCanvas: View {
                     focusRegion: focusRegion,
                     onContainmentStep: onContainmentStep
                 )
-            } else if let loadError {
-                if let thumbnail = storageService.cachedThumbnail(for: documentId) {
-                    // Degrade to the THUMBNAIL, not a dead pane (user,
-                    // 2026-08-20: "just load the thumbnail, and if you can't
-                    // find the original, flag it briefly — the user can keep
-                    // working"). The failure stays visible as a compact
-                    // banner with the retry, never a full-pane stop.
-                    thumbnail
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        // TOP, not bottom (Daniel, 2026-08-20: "the showing
-                        // thumbnails replaces the bottom bar — that's not
-                        // good"): the pane's mini toolbar owns the bottom
-                        // edge, and the capsule was sitting on top of it.
-                        .overlay(alignment: .top) {
-                            HStack(spacing: 8) {
-                                Image(systemName: "exclamationmark.triangle")
-                                Text("Showing thumbnail — original unavailable")
-                                    .font(.caption)
-                                Button("Retry") { retryOriginal() }
-                                    .controlSize(.small)
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(.regularMaterial, in: Capsule())
-                            .padding(.top, 10)
-                            .help(loadError.localizedDescription)
+                // Degrade to the THUMBNAIL, not a dead pane (user, 2026-08-20: "just load the thumbnail, and if you
+                // can't find the original, flag it briefly — the user can keep working"): a compact banner with the
+                // retry, at the TOP, because the pane's mini toolbar owns the bottom edge.
+                .overlay(alignment: .top) {
+                    if sayingUnavailable, let loadError {
+                        HStack(spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle")
+                            Text("Showing thumbnail — original unavailable")
+                                .font(.caption)
+                            Button("Retry") { retryOriginal() }
+                                .controlSize(.small)
                         }
-                } else {
-                    // No fallback pixels at all: surface the failure with a
-                    // message + Retry instead of a mute icon (#3210).
-                    ContentUnavailableView {
-                        Label("Couldn't load image", systemImage: "photo")
-                    } description: {
-                        Text(loadError.localizedDescription)
-                    } actions: {
-                        Button("Retry") { retryOriginal() }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(.top, 10)
+                        .help(loadError.localizedDescription)
                     }
                 }
-            } else if let thumbnail = storageService.cachedThumbnail(for: documentId) {
-                // #4583 (Daniel: "I click on one image and it takes a moment
-                // to load in"): the grid already fetched this document's
-                // thumbnail — show it at fit IMMEDIATELY and let the
-                // display-quality image replace it in place. No blank beat.
-                thumbnail
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                // ★ EVERY FRAME PERFECT (#3616): a sized skeleton filling the
-                // reserved pane instead of a bare spinner, so the image/PDF page
-                // cross-fades in (below) with no blank frame or pop.
+            case .failed:
+                // No fallback pixels at all: surface the failure with a
+                // message + Retry instead of a mute icon (#3210).
+                ContentUnavailableView {
+                    Label("Couldn't load image", systemImage: "photo")
+                } description: {
+                    Text(loadError?.localizedDescription ?? "")
+                } actions: {
+                    Button("Retry") { retryOriginal() }
+                }
+            case .skeleton:
+                // ★ EVERY FRAME PERFECT (#3616): a sized skeleton, not a bare spinner, so the page cross-fades in.
                 SkeletonPlaceholder()
             }
         }

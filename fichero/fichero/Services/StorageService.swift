@@ -87,6 +87,23 @@ class StorageService {
     /// Cached thumbnail for `docId`, if present. Exposed for tests (#719).
     func cachedThumbnail(for docId: String) -> Image? { thumbnailCache[docId] }
 
+    /// The cached thumbnail's pixels, made once per cached thumbnail, for a canvas that draws a platform image (#7101).
+    @ObservationIgnored private var thumbnailPixels: [String: PlatformImage] = [:]
+
+    /// The cached thumbnail as a platform image; nil without a cached thumbnail.
+    func cachedThumbnailPixels(for docId: String) -> PlatformImage? {
+        guard let thumbnail = thumbnailCache[docId] else { return nil }
+        if let made = thumbnailPixels[docId] { return made }
+        guard let cgImage = ImageRenderer(content: thumbnail).cgImage else { return nil }
+        #if os(macOS)
+        let made = PlatformImage(cgImage: cgImage, size: .zero)
+        #else
+        let made = PlatformImage(cgImage: cgImage)
+        #endif
+        thumbnailPixels[docId] = made
+        return made
+    }
+
     /// Number of cached display platform images. Exposed for tests (#2469).
     var displayPlatformImageCacheCount: Int { displayPlatformImageCache.count }
 
@@ -160,9 +177,11 @@ class StorageService {
             thumbnailCacheOrder.append(docId)
         }
         thumbnailCache[docId] = image
+        thumbnailPixels.removeValue(forKey: docId)
         while thumbnailCacheOrder.count > Self.thumbnailCacheLimit {
             let oldest = thumbnailCacheOrder.removeFirst()
             thumbnailCache.removeValue(forKey: oldest)
+            thumbnailPixels.removeValue(forKey: oldest)
         }
     }
 
@@ -376,6 +395,7 @@ class StorageService {
     /// thumbnail has changed (e.g., after a rebuild/reindex).
     func invalidateImageCache(for docId: String) {
         thumbnailCache.removeValue(forKey: docId)
+        thumbnailPixels.removeValue(forKey: docId)
         displayCache.removeValue(forKey: docId)
         displayBytes.removeValue(forKey: docId)
         displayBytesOrder.removeAll { $0 == docId }
@@ -392,6 +412,7 @@ class StorageService {
         // switch must not leave a stale picture on screen either.
         imageGeneration += 1
         thumbnailCache.removeAll()
+        thumbnailPixels.removeAll()
         displayCache.removeAll()
         displayBytes.removeAll()
         displayBytesOrder.removeAll()

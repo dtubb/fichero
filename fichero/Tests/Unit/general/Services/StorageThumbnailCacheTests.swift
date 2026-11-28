@@ -68,4 +68,36 @@ struct StorageThumbnailCacheTests {
         #expect(service.cachedThumbnail(for: "doc-b") != nil)
         #expect(service.thumbnailCacheCount == 1)
     }
+
+    /// A thumbnail of known pixels: 8 x 6, one colour.
+    private func pixelThumbnail() throws -> Image {
+        let context = try #require(CGContext(
+            data: nil, width: 8, height: 6, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 8, height: 6))
+        return Image(decorative: try #require(context.makeImage()), scale: 1.0)
+    }
+
+    @Test("a cached thumbnail answers as a platform image of the same shape, the same one each time (#7101)")
+    func cachedThumbnailAnswersAsPixels() throws {
+        let service = makeService()
+        #expect(service.cachedThumbnailPixels(for: "doc-a") == nil)
+        service.cacheThumbnail(try pixelThumbnail(), for: "doc-a")
+        let pixels = try #require(service.cachedThumbnailPixels(for: "doc-a"))
+        #expect(pixels.size.width / pixels.size.height == 8.0 / 6.0)
+        #expect(service.cachedThumbnailPixels(for: "doc-a") === pixels)
+    }
+
+    @Test("the thumbnail's pixels go when the thumbnail goes, and follow a replaced thumbnail (#7101)")
+    func thumbnailPixelsFollowTheCache() throws {
+        let service = makeService()
+        service.cacheThumbnail(try pixelThumbnail(), for: "doc-a")
+        let first = try #require(service.cachedThumbnailPixels(for: "doc-a"))
+        service.cacheThumbnail(try pixelThumbnail(), for: "doc-a")
+        #expect(service.cachedThumbnailPixels(for: "doc-a") !== first)
+        service.invalidateImageCache(for: "doc-a")
+        #expect(service.cachedThumbnailPixels(for: "doc-a") == nil)
+    }
 }
