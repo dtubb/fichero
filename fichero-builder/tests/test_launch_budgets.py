@@ -86,12 +86,11 @@ def test_a_model_load_in_a_launch_with_no_user_action_is_over():
     assert perf_log_readers.launch_model_loads(["unrelated"])["ok"] is True
 
 
-def test_the_script_reads_an_engine_log_and_exits_1_on_a_model_load(tmp_path):
-    script = [sys.executable, str(ROOT / "scripts/perf_launch_check.py")]
-    app, engine = tmp_path / "app.log", tmp_path / "engine.log"
-    app.write_text("\n".join(timeline(2400.0, 350.0, 900.0)))
+def test_the_engine_script_exits_1_on_a_model_load(tmp_path):
+    script = [sys.executable, str(ROOT / "scripts/perf_launch_engine_check.py")]
+    engine = tmp_path / "engine.log"
     engine.write_text("INFO model-lane: loaded e5-large in 4.2 s (load 1, 1.5 GB)")
-    red = subprocess.run([*script, str(app), str(engine)], capture_output=True, text=True)
+    red = subprocess.run([*script, str(engine)], capture_output=True, text=True)
     assert red.returncode == 1 and "model loaded at launch: e5-large" in red.stdout
     engine.write_text("nothing")
-    assert subprocess.run([*script, str(app), str(engine)], capture_output=True, text=True).returncode == 0
+    assert subprocess.run([*script, str(engine)], capture_output=True, text=True).returncode == 0
