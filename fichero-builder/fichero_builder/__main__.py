@@ -255,6 +255,9 @@ def main(argv=None) -> int:
     et = sub.add_parser("eta", help="when the backlog reaches zero: each milestone's and the whole backlog's 20/50/80%% dates at the trailing 7- and 14-day net close rate (the console's, else read from GitHub)")
     et.add_argument("--json", action="store_true"), et.add_argument("--line", action="store_true", help="the status text's one line only")
     et.add_argument("--root", default=str(Path.cwd())), et.add_argument("--gh", default="gh"), et.add_argument("--state")
+    hl = sub.add_parser("land-by-hand", help="before any hand push: fetch origin, refuse a head that does not fast-forward the land branch or whose new commits cross the boundary; prints the push (--push runs it)")
+    hl.add_argument("head"), hl.add_argument("--repo", default=str(Path.cwd()), help="the engine checkout to push from")
+    hl.add_argument("--root", default=str(Path.cwd()), help="where harness.toml is"), hl.add_argument("--push", action="store_true"), hl.add_argument("--state")
     au = sub.add_parser("auto", help="the day's auto decisions (the manager's audit): every `auto` journal row by rule, with head, file and why")
     au.add_argument("--day", default="", help="YYYY-MM-DD (default: today)"), au.add_argument("--state")
     au.add_argument("--root", default=str(Path(__file__).resolve().parents[2]), help="the checkout whose specs say what is folded")
@@ -613,6 +616,16 @@ def main(argv=None) -> int:
                 r = e["14"]
                 print(f"{g:32} {e['open']:5} open  " + ("not converging" if r.get("not_converging") else f"{r['p20']} / {r['p50']} / {r['p80'] or 'later'}"))
         return 0
+    if a.cmd == "land-by-hand":
+        import subprocess as _sp
+
+        from fichero_builder import land_tool
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        ok, said, argv = land_tool.hand_gate(a.repo, a.head, a.root)
+        print(said if not ok else ("pushing: " if a.push else "READY: ") + said)
+        if ok and a.push:
+            return _sp.run(argv).returncode
+        return 0 if ok else 1
     if a.cmd == "auto":
         import collections
         import time as _t

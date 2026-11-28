@@ -299,6 +299,38 @@ def boundary(root, base: str, head: str, patterns: list[str], cap: int = 30) -> 
     return hits[:cap] + ([f"... and {len(hits) - cap} more"] if len(hits) > cap else [])
 
 
+def hand_gate(repo, head: str, rules_root) -> tuple[bool, str, list[str]]:
+    """`builder land-by-hand` (2026-11-28: a hand landing ran no boundary, and its message's owner path went public): before a hand
+    push, origin is fetched, the head must fast-forward origin's land branch, and its new commits must pass the boundary. Every
+    answer is a `hand-land` journal row; the result is the push line (`--push` runs it)."""
+    import tomllib
+    from pathlib import Path
+
+    from fichero_builder import journal
+
+    land_cfg = tomllib.loads((Path(rules_root) / "harness.toml").read_text()).get("land", {})
+    branch = land_cfg.get("branch", "")
+    if not branch:
+        return False, "REFUSED: harness.toml [land].branch is not set", []
+    try:
+        _git(repo, "fetch", "-q", "origin", branch)
+        base = _git(repo, "rev-parse", "--verify", f"refs/remotes/origin/{branch}").strip()
+        head = _git(repo, "rev-parse", "--verify", f"{head}^{{commit}}").strip()
+    except RuntimeError as e:
+        journal.append("hand-land", head=head, ok=False, refused="ref", detail=str(e)[:300])
+        return False, f"REFUSED: {e}", []
+    if subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", base, head]).returncode != 0:
+        journal.append("hand-land", head=head, ok=False, refused="not-fast-forward", detail=f"origin/{branch} {base[:10]} is not under it")
+        return False, f"REFUSED: {head[:10]} does not fast-forward origin/{branch} ({base[:10]}): rebase it first", []
+    if hits := boundary(repo, base, head, list(land_cfg.get("boundary", DEFAULT_BOUNDARY))):
+        journal.append("hand-land", head=head, ok=False, refused="boundary", detail=hits)
+        return False, "REFUSED (boundary):\n  " + "\n  ".join(hits) + "\n  rewrite those commits before they go public", []
+    n = len(_git(repo, "rev-list", f"{base}..{head}").split())
+    journal.append("hand-land", head=head, ok=True, base=base, commits=n)
+    argv = ["git", "-C", str(repo), "push", "origin", f"{head}:refs/heads/{branch}"]
+    return True, " ".join(argv), argv
+
+
 def gate(repo, head: str, pinned, verdicts, log) -> tuple[bool, str]:
     """`builder land` after a green check row for `head`: the rules file, the READY verdict and the boundary, no second ladder
     (the caller has found the row of exactly branch..head, which IS the ladder's result; a second run doubled the pytest load). Every refusal is a row in
