@@ -109,7 +109,9 @@ JUDGE_PROMPT = """You triage GitHub issues of this repository (the working direc
 does not verify makes the issue a question, so never guess.
 
 Classes and the evidence each needs (one JSON object per line, nothing else on the line):
-- fixed: a commit on origin/{branch} whose message names the issue number: {{"issue": N, "class": "fixed", "sha": "<full or 10+ char sha>"}}
+- fixed: EVERY ask of the issue is done. List each ask (exact words from the issue) with what shows it done: a sha on
+  origin/{branch} or a repo file. If any ask is not shown done, answer residue instead:
+  {{"issue": N, "class": "fixed", "asks": [{{"ask": "<exact words from the issue>", "sha": "<sha>"}}, {{"ask": "<…>", "file": "<repo path>"}}]}}
 - duplicate: another issue says the same: {{"issue": N, "class": "duplicate", "of": M}}
 - spec-ok: a spec behaviour line, tagged [OK], covers the WHOLE issue. Quote the issue's ask and the line's words that answer it; if the
   line covers only part, answer residue instead, with what is left as the title:
@@ -214,14 +216,27 @@ def verify(root, i: dict, o: dict | None, branch: str, exists=None) -> dict:
     c = o.get("class")
     rules = tomllib.loads((Path(root) / "harness.toml").read_text())
     repo = rules["check"]["engine_repo"]
-    if c == "fixed":
-        sha = str(o.get("sha", ""))
-        git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True)  # noqa: E731
-        if len(sha) < 10 or git("merge-base", "--is-ancestor", sha, f"origin/{branch}").returncode != 0:
-            return q(f"the worker said fixed by {sha[:12] or 'no sha'}, which is not on origin/{branch}")
-        if not re.search(rf"#{n}\b", git("log", "-1", "--format=%B", sha).stdout):
-            return q(f"{sha[:10]} is on the branch but its message does not name #{n}")
-        return {**base, "class": "fixed", "evidence": f"{sha[:10]} on the land branch names #{n}", "action": "close"}
+    git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True)  # noqa: E731
+
+    def shown(x: dict) -> str:
+        """A sha on the land branch or a file in the engine repo: its short name, or "" when neither holds."""
+        sha, path = str(x.get("sha", "")), str(x.get("file", ""))
+        if sha:
+            return sha[:10] if len(sha) >= 10 and git("merge-base", "--is-ancestor", sha, f"origin/{branch}").returncode == 0 else ""
+        return path if path and ".." not in Path(path).parts and (Path(repo) / path).is_file() else ""
+    if c == "fixed":  # review 2026-11-28 (#7105): a commit naming the issue is not every ask done
+        asks, said = o.get("asks"), " ".join(f"{i['title']} {i.get('body') or ''}".split())
+        if not isinstance(asks, list) or not asks:
+            return q("the worker said fixed but listed no asks, each with what shows it done")
+        ev = []
+        for x in asks:
+            ask = " ".join(str((x or {}).get("ask", "")).split()) if isinstance(x, dict) else ""
+            if len(ask) < 10 or ask not in said:
+                return q(f"the worker's ask {ask[:60]!r} is not the issue's own words")
+            if not (by := shown(x)):
+                return q(f"nothing on the land branch or in the repo shows {ask[:60]!r} done")
+            ev.append(f"\"{ask[:80]}\" ({by})")
+        return {**base, "class": "fixed", "evidence": "every ask shown done: " + "; ".join(ev), "action": "close"}
     if c == "duplicate":
         m = o.get("of")
         if not isinstance(m, int) or m == n or m > n:
@@ -256,18 +271,13 @@ def verify(root, i: dict, o: dict | None, branch: str, exists=None) -> dict:
         return {**base, "class": "obsolete", "evidence": f"{o['file']}: \"{quote[:200]}\"", "action": "close"}
     if c == "residue":
         done = " ".join(str(o.get("done", "")).split())[:200]
-        sha, path = str(o.get("sha", "")), str(o.get("file", ""))
-        git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True)  # noqa: E731
-        if sha:
-            shown = len(sha) >= 10 and git("merge-base", "--is-ancestor", sha, f"origin/{branch}").returncode == 0
-        else:
-            shown = bool(path) and ".." not in Path(path).parts and (Path(repo) / path).is_file()
-        if len(done) < 10 or not shown:
+        by = shown(o)
+        if len(done) < 10 or not by:
             return q("the worker said a residue but showed no done part: a sha on the land branch or a repo file, and what it does")
         title = " ".join(str(o.get("title", "")).split())[:200]
         if len(title) < 10 or title == i["title"]:
             return q("the worker said a residue but gave no new title")
-        return {**base, "class": "residue", "evidence": f"done: {done} ({sha[:10] if sha else path}); left: {title}", "action": "retitle", "new_title": title}
+        return {**base, "class": "residue", "evidence": f"done: {done} ({by}); left: {title}", "action": "retitle", "new_title": title}
     if c == "keep":
         return {**base, "class": "keep", "evidence": "the worker read it: still wanted", "action": "keep"}
     return q(str(o.get("why") or f"class {c!r}")[:200])
