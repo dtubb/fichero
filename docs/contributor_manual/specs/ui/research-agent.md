@@ -414,6 +414,12 @@ sandbox profiles, virtual machines and containers is the same choice as question
 | A Mac with Fichero Harness | separate user | the engine's fetcher, through the MCP | the Harness's roles |
 | A cluster | separate user per worker, engine reached over the network as an account with a grant | the engine's fetcher on the person's Mac, so the person's address and rate stay one | the cluster's |
 
+Why the sandboxed build stops at "tools only": a sandboxed app may start a bundled helper, but the helper inherits
+the app's sandbox with its static rights and may declare no entitlement of its own
+(`agent-work/superpowers/specs/2026-07-13-mac-app-store-sandbox-research.md@836cfbfcbc`, section "The subprocess
+question, in depth"). A harness started there would hold what the engine holds, the network included, so it is not
+a fence around an agent; and a harness the person installed is not bundled, so it cannot be started at all.
+
 ## Which steps a small local model can do
 
 | Work | Who does it | Why |
@@ -676,7 +682,17 @@ Added to the views as they are built; `<x>` is the row's id.
   `agent-work/status/agent-chat-survey.md@fee4cca781` (the tool loop, four rounds; no stream),
   `agent-work/proposals/2026-05-31-reality-check-researcher.md@56e03f75b2` and
   `agent-work/proposals/researcher-audit-codex.md@56e03f75b2` (what #1157 asked and what was never built: an agent
-  that drives the search, an approve and reject queue, per-project archives; `local_search` named and unbuilt).
+  that drives the search, an approve and reject queue, per-project archives; `local_search` named and unbuilt),
+  `agent-work/proposals/2026-05-27-mindpalace-researcher-wireframes.md@56e03f75b2` (where the three fixed columns of
+  chat, browser and tasks came from, and its two open questions: a web view or a reader of fetched text, and
+  whether the project's chat is the app's one conversation),
+  `agent-work/superpowers/specs/2026-07-13-mac-app-store-sandbox-research.md@836cfbfcbc` (a helper of a sandboxed
+  app inherits the app's sandbox; used in "Where it runs"). Skimmed (summary and per-issue verdicts), nothing taken:
+  `agent-work/proposals/2026-05-30-milestone-audit-researcher.md@56e03f75b2`,
+  `agent-work/proposals/2026-05-30-milestone-audit-mcp.md@56e03f75b2`,
+  `agent-work/proposals/2026-05-31-reality-check-mcp.md@56e03f75b2` and
+  `agent-work/proposals/2026-05-31-reality-check-source-archives.md@56e03f75b2` (issue triage of May 2026, since
+  overtaken by the issues listed below).
 - **Design notes kept:** `docs/contributor_manual/design/carried-from-working-notes.md` holds nothing on research.
 - **Specs:** `ui/research.md`, `ui/research-operations.md`, `ui/windows-models-recipes-training.md`,
   `ui/activity-pane.md`, `ui/modes-to-panes.md`, `ui/panes-workspaces.md`, `transport/ios-sign-in.md`,
