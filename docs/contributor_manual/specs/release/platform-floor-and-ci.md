@@ -433,3 +433,224 @@ ends at Tahoe. The client app reaches the same Macs for 8 steps and no second de
   to the tree until the owner answers question 6 with yes; the client app is the Intel product. Acceptance:
   `universal_build` stays `false` and the lock has one resolution. Test: `test_engine_bundle_is_arm64_only.py` under
   `fichero-server/tests/unit/scripts/` (not yet written).
+
+## 5. GitHub Actions
+
+**Which images build us.** The project is in Xcode 27's format (`LastUpgradeCheck = 2700`) and its iOS target is
+27.0, so it needs Xcode 27. Both reports the owner had are confirmed from actions/runner-images:
+
+| Label | Is | Xcode on it | Builds us |
+|---|---|---|---|
+| `xcode-27`, `xcode-27-xlarge` | macOS 27.0.1, arm64 only; generally available since 2026-10-15 (G1, G2, G4). There is no `macos-27` label: the image is named for its Xcode | 27.0, 27.1 (default), 27.2; iOS 27.0, 27.1 and 27.2 simulators only | **yes, the only one** |
+| `macos-26`, `macos-latest` | macOS 26.7.2, arm64; generally available since 2026-02-26 (G1, G3, G5) | 26.0.1 to 26.6; no Xcode 27 | no; it can run what another job built |
+| `macos-26-intel` | macOS 26, x86_64 (G1, G5) | 26.x | no; runs an x86_64 build |
+| `macos-15` | macOS 15 Sequoia, arm64 (G1) | 16.x and 26.0 to 26.3 | no; runs a build on Sequoia |
+| `macos-15-intel` | macOS 15.7.9, x86_64 (G1, G3) | 16.x and 26.0 to 26.3 | no; runs an x86_64 build on Sequoia |
+
+The standard runners are free and unlimited for a public repository: arm64 macOS has 3 cores (M1), 7 GB of memory and
+14 GB of disk; Intel macOS has 4 cores and 14 GB of memory (G6). A job may run 6 hours; 5 macOS jobs run at once on
+the Free plan; the cache holds 10 GB a repository and drops entries unused for 7 days (G7). The `-xlarge` runners are
+not in the free table. Each image logs a user in at boot with the screen unlocked, never sleeps the display, and has
+UI automation enabled without a password (G8), which is the GUI session an XCUITest needs.
+
+**What `tests.yml` and `[check].actions` do today** (`harness/github-ci.md` has the rules):
+
+- The Python tiers run on Linux in twelve shards, the `macos_only` tests on `macos-26`, the contract tier and the
+  builder's suite on Linux; every job is report-only except on a `train/` branch, where job `train-gate` is the one
+  check the builder reads.
+- The `swift` job runs on `macos-26`, looks for `/Applications/Xcode_27*.app`, and that image has none (G3): by the
+  workflow's own text it prints "Swift NOT RUN" and skips every step. **No Swift has run on Actions.** One line
+  changes that (`hosted.swift-job-on-xcode-27`).
+- `harness.toml` has `[check] actions = ["unit"]` and `actions_timeout_s = 1500` (lines 17 and 18): the builder may take
+  the engine's unit tier from the Actions run of a lane's head. It does not in this repository: no file sets
+  `[check].always_tests`, so the `unit` rung is off, and there is no `[ci]` table, so the train and nightly checks of
+  `local.ci.*` are off too. The comment above line 17 rules Swift out of `[check].actions` altogether.
+- Missing, then: a Swift job that runs; the iOS Simulator build; any run on Sequoia or Intel; Swift results that
+  spare a Mac; the UI tests; and a first real run read through `gh` (`ci.builder-reads-actions` says none has been).
+
+**Which of our checks can run there.**
+
+| Check | On Actions | Notes |
+|---|---|---|
+| Engine pytest, unit and contract tiers | yes, today, on Linux | `ci.python-tiers` |
+| Engine `macos_only` tests | yes, today on `macos-26`; add `macos-15` | the cheapest real Sequoia coverage there is |
+| Guards (`scripts/check_*.py`) | the `check_spec_*` ones today; the rest are file scans and would run on Linux | the builder's `guards` rung stays on the Macs against the pinned copy (`ci.builder-reads-actions`) |
+| Swift build-for-testing, scheme Dev Local | yes, on `xcode-27` | 7 GB of memory is the risk: the Macs' own notes say Swift builds swapped 14 GB on the Pro and 16 GB hit the gate's ceiling (`harness.toml` lines 76 and 462). Step 1.1 measures it |
+| Swift unit tests (`FicheroTests`, about 9,100 cases, run inside Fichero.app) | yes, on `xcode-27`, signing off | the same risk |
+| iOS Simulator build | yes, on `xcode-27` | iOS 27 simulators only |
+| Launch and smoke of a built app | yes: on `xcode-27`, and on `macos-15`, `macos-26` and the two Intel images from an artifact | no Xcode needed to launch |
+| XCUITests (34 Mac cases, 15 iPhone and iPad) | probably: a GUI session exists (G8) | unproven; needs an engine on the runner; report-only (`hosted.ui-tests-report-only`) |
+| The embedded engine's build and start | the start, yes; the build, to be measured | 14 GB of disk and 6 hours are the limits; no promise of a GPU, so no MLX model runs |
+| DMG, notarize, the release smoke, perf, red-on-base | no | signing identities and a quiet real Mac |
+
+### Behaviours: GitHub Actions
+
+- `hosted.swift-job-on-xcode-27` [GAP] (#6600) — job `swift` of `tests.yml` runs on `xcode-27`, selects the newest
+  `/Applications/Xcode_27*.app`, builds scheme `Fichero (Dev Local)` for testing and runs `FicheroTests`, and writes its
+  minutes and peak memory to the job summary. `engine-macos` stays where it is. Acceptance: the first run on
+  `integration` is read, and this bullet then records its minutes, its peak memory and whether the build fit in 7 GB;
+  if it did not, the bullet says so and the job stays report-only until question 7 is asked again with that number.
+  Test: `test_github_ci_files.py` under `fichero-server/tests/unit/scripts/`, the Swift job's shape case with the new
+  label (not yet written).
+- `hosted.floor-probe-job` [GAP] (#6600) — a job `floor-probe`, started by hand with the floor and the platform as
+  inputs, runs the command of `floor.probe-compile-counts-the-gap` on `xcode-27` and puts the count and the list in the
+  job summary; it never fails the workflow. Acceptance: one run for macOS 15.0 is read and its list replaces the
+  table of section 2. Test: the same shape-test file, a case for the job and its inputs (not yet written).
+- `hosted.engine-macos-on-sequoia` [GAP] (#6600) — `engine-macos` runs on `macos-15` as well as `macos-26`, one job
+  each, named for its macOS. Acceptance: the `macos_only` tests have a result on Sequoia, or the job says NOT RUN with
+  uv's reason as it does today. Test: the same file, the `engine-macos` matrix case (not yet written).
+- `hosted.launch-on-sequoia` [GAP] (#6600) — the `swift` job uploads the built Fichero.app (ad-hoc signed) as an
+  artifact; a job `launch` downloads it on `macos-15`, `macos-26` and `xcode-27`, starts it, and is green when the
+  process is alive after 30 seconds, has a window, and left no crash report. Before the floor is 15 the `macos-15` leg
+  is expected red and is report-only; after Step 2.5 it is part of `train-gate`. Acceptance: the three legs each have
+  a result named for their macOS. Test: `test_launch_smoke.py` (the script's verdict over a fake process and a planted
+  crash report) and the shape-test case for the job (not yet written).
+- `hosted.engine-bundle-job` [GAP] (#6600) — a job `engine-bundle`, started by hand, by the nightly's dispatch and on
+  a release tag, runs `scripts/preflight-embedded-engine.sh --rebuild` on `xcode-27`, records its minutes and the
+  bundle's size, runs the check of `floor.engine-bundle-is-15`, and uploads the bundle with its SHA-256 and a build
+  provenance attestation. Report-only. Acceptance: one run is read and this bullet records minutes and size, or that
+  the runner's disk or memory could not hold it (then the bundle is built on a Mac and uploaded by the release lane
+  instead, and Step 7.2 reads it from there). Test: the shape-test case for the job (not yet written).
+- `hosted.embedded-engine-starts` [GAP] (#6600) — a job downloads that bundle on `macos-15` and on `xcode-27`, starts
+  the engine with a scratch base path, and is green when `/api/health` answers within 120 seconds and the engine
+  stops on request. No model is loaded. Acceptance: both legs have a result. Test: `test_engine_start_smoke.py`
+  (the script against a stub server) (not yet written).
+- `hosted.client-launches-on-intel` [GAP] (#6600) — once the client configuration exists, a job builds scheme
+  `Fichero (Client)` on `xcode-27`, runs the check of `thin.universal-binary`, and the `launch` job starts it on
+  `macos-15-intel`, `macos-26-intel`, `macos-15` and `xcode-27`, green on the connect window. Acceptance: four legs,
+  each named for its macOS and architecture. Test: the shape-test case for the job (not yet written).
+- `hosted.ios-simulator-build` [GAP] (#6600) — a job builds scheme `Fichero (Dev Local)` for
+  `generic/platform=iOS Simulator` on `xcode-27`; the nightly dispatch runs it and the Swift unit tests in place of the
+  `ios-sim` and `tests` entries of `[check.daily_builds]`, which stay as the fallback when Actions has no run.
+  Acceptance: the daily-builds row names "from GitHub run" or the Mac it fell back to. Test:
+  `test_daily_builds_from_actions.py` under `fichero-builder/tests/` (not yet written).
+- `hosted.swift-rungs-from-train-gate` [GAP] (#6589) — with `[ci].train = "required"`, a train whose `train-gate` is
+  green with the `swift` job run (not skipped) at the candidate's sha does not run its local `build` and Swift-test
+  rungs; with no finished run inside `[ci].wait_min`, a skipped `swift` job on a train that touches `fichero/`, or the
+  cap reached, they run on `[check].build_remote` as today (`local.ci.caps-and-fallback`). This is the change that
+  frees the iMac; it needs the comment of `harness.toml` line 16 and the last row of the table in
+  `ci.actions-or-local` reworded in the same step, a spec change the owner rules by approving this spec. Acceptance
+  (a fake `gh`): a green `swift` job skips the two local rungs and the row says `from GitHub run <id>`; a red one is
+  the train's red with the job's failing lines; no run falls back. Test: `test_ci_train.py` under
+  `fichero-builder/tests/`, three cases (not yet written).
+- `hosted.ui-tests-report-only` [GAP] (#6600) — a job, on the nightly dispatch only, starts an engine from the uv
+  environment on the runner, runs test plan `fichero-ui-mac` on `xcode-27`, and uploads the result bundle and
+  screenshots. It is never in `train-gate`. "Timed out enabling automation mode" is reported as NOT RUN, not red
+  (`harness.runner-gui`). Acceptance: after 20 nightly runs this bullet records how many agreed with the Mac's run of
+  the same sha; only then may a step propose moving the UI plan. Test: the shape-test case that the job is not
+  needed by `train-gate` (not yet written).
+- `hosted.no-old-ios-anywhere` [GAP] (#6600) — no hosted system runs our app on an iOS older than 27: the only image
+  with Xcode 27 has iOS 27 simulators only (G2), the images with older simulators have an Xcode that cannot open the
+  project (G3), and an Xcode Cloud workflow's destinations follow its Xcode (A7). So a lowered iOS floor is tested on
+  a real device at that iOS, by hand, and the release sign-off names the device and iOS. Test:
+  `test_release_signoff_names_ios_floor_device.py` (not yet written).
+
+## 6. Xcode Cloud
+
+**In the tree today.** `fichero/ci_scripts/ci_post_clone.sh` refuses any scheme whose name has "Embedded" or
+"App Store" and trusts the packages' plugins and macros; `fichero/ci_scripts/ci_pre_xcodebuild.sh` removes one keychain
+entitlement for the test build (`ci.xcode-cloud-swift-only`). There is no `xcshareddata/xcodecloud` folder:
+`find . -path '*xcodecloud*'` finds nothing, and `fichero/fichero.xcodeproj/xcshareddata/` holds only `xcschemes` and
+`FicheroEngineEmbedInputs.xcfilelist`. What the owner began on the M4 is not in this tree, so it was not read; Xcode
+Cloud keeps workflows in App Store Connect, and nothing under `xcshareddata` is needed for the plan below. The
+harness side of TestFlight from Xcode Cloud is built and off (`local.ci.testflight-from-xcode-cloud`,
+`local.ci.caps-and-fallback`).
+
+**What Apple documents.**
+
+- Three scripts, by name, in `ci_scripts` beside the project: `ci_post_clone.sh`, `ci_pre_xcodebuild.sh`,
+  `ci_post_xcodebuild.sh`. A script cannot use `sudo`. "Files you create with a custom build script aren't available
+  to other custom build scripts", and Xcode Cloud deletes them (A5).
+- The build machine has macOS's and Xcode's tools (Apple names Python: it is Xcode's 3.9, which
+  `scripts/preflight-embedded-engine.sh` lines 7 to 9 already found too old) and Homebrew, and a script may install with
+  it and fetch from the network; Apple's own example runs `pod install` in the post-clone script (A6).
+- Actions are Build, Test, Analyze and Archive. An archive's Deployment Preparation is None, TestFlight (Internal
+  Testing Only), or TestFlight and App Store (A7). Developer ID is not among them, so the DMG and its notarization
+  cannot come from Xcode Cloud.
+- Derived data is kept between builds unless the workflow is set to Clean; a build for external TestFlight testers
+  must be clean (A8). The workflow picks its Xcode and macOS from the versions Apple offers (A8).
+- 25 compute hours a month come with the developer membership; 100 hours are US$49.99 a month (A9). Usage is the sum of
+  the actions' time, not the wall clock.
+- An action is cancelled at 120 minutes. This is Xcode Cloud's own error text as developers quote it (A10); the
+  reference pages do not state it.
+
+**What a Dev Embedded build would need there.** A post-clone script that installs Python 3.12 and uv with Homebrew;
+then the project's own `Embed Fichero Server` phase runs `scripts/preflight-embedded-engine.sh`, which makes the
+Briefcase app, installs every locked wheel (torch among them), then Kraken, then MLX, and compiles the Foundation
+Models helper. No reader weights are fetched at build time (the install scripts name no model download); the two
+spaCy models come as wheels. It needs no `sudo`. So it can be written. Its time on Xcode Cloud is not measured; on
+the Pro the whole DMG takes over 2 hours by the owner's report, and the limit is 120 minutes.
+
+**Does 25 hours cover it.**
+
+| Use | Each | A month | Fits 25 h |
+|---|---|---|---|
+| Dev Embedded from source, nightly | 1.5 to 2 h, if it finishes inside the limit | 45 to 60 h | no |
+| Dev Embedded from source, on release tags (weekly) | the same | 6 to 10 h | yes, with little left, and one slow build is a cancelled one |
+| Swift build and test on every pull request and push (`ci.xcode-cloud-swift-only`'s table) | 15 to 25 min by that spec's estimate | 60 to 100 runs use all of it | only by starving TestFlight |
+| TestFlight: iPhone and iPad archive, and the Mac archive with a prebuilt engine, on release tags | about 30 min each, to be measured | 4 to 5 h for a weekly release | **yes** |
+
+### Behaviours: Xcode Cloud
+
+- `hosted.xcode-cloud-is-for-testflight` [GAP] (#6600) — Xcode Cloud has exactly two workflows, both started by a
+  release tag or branch of `[ci].testflight_refs` and by nothing else: `TestFlight iOS` (archive `Fichero (Dev Local)`
+  for iOS, TestFlight and App Store) and `TestFlight Mac` (archive `Fichero (App Store)` for macOS, TestFlight and
+  App Store). No test, pull-request or integration workflow runs there: those are on Actions, free. The post-clone
+  script lets `Fichero (App Store)` through only with a prebuilt engine (next bullet) and still refuses every
+  `Embedded` scheme, naming it. This replaces the workflow table of `ci.xcode-cloud-swift-only`, a spec change the
+  owner rules by approving this spec; the edit goes in the same step. The workflows themselves are the owner's
+  clicks in App Store Connect. Acceptance: the scripts' test below; the owner's two workflows produce one TestFlight
+  build each from one tag. Test: `test_github_ci_files.py`, the Xcode Cloud scripts case extended (not yet written).
+- `hosted.xcode-cloud-takes-a-prebuilt-engine` [GAP] (#6600) — for `Fichero (App Store)`, `ci_post_clone.sh` downloads
+  the engine bundle that `hosted.engine-bundle-job` (or the release lane) published for that same commit, checks its
+  SHA-256 and its provenance attestation, and unpacks it where the embed phase looks
+  (`fichero-server/build/fichero_server/macos/app/`); the preflight, told the engine is prebuilt, checks only that
+  the bundle's version stamp is the commit's and builds nothing. A missing bundle, a wrong hash or stamp, or a failed
+  attestation stops the archive with that reason. No Python starts in a script. Whether a file the post-clone script
+  puts in the checkout is still there for the build (A5 reads as if not; A6's `pod install` needs it to be) is the
+  first thing the first run proves, and this bullet records the answer. Acceptance: the Mac archive holds an engine
+  whose stamp is the tag's commit. Test: `test_xcode_cloud_prebuilt_engine.py` (the script against a local file
+  server: good, missing, wrong hash, wrong stamp) (not yet written).
+- `hosted.app-store-archive-has-no-sparkle` [PARTIAL] (#7106, #5730) — the App Store archive has no Sparkle inside.
+  Built: the `Remove Sparkle (App Store)` phase and its guard (`config.mas-has-no-sparkle`). Not built: on Xcode
+  Cloud, `ci_post_xcodebuild.sh` looks in the archive after an archive action and fails the build when
+  `Sparkle.framework` or an `SUFeedURL` key is there. Test: `test_xcode_cloud_archive_has_no_sparkle.py` (not yet
+  written).
+- `hosted.xcode-cloud-budget` [PARTIAL] (#6589) — Xcode Cloud's month stays under 20 of its 25 hours. Built: the cap
+  `[ci].xcode_cloud_hours_month`, the sum per month, the alert at 80% and the fallback to the local archive
+  (`local.ci.caps-and-fallback`). Not built: the cap set (it is unset, so train and nightly CI are refused), and a
+  first measured archive of each workflow recorded here in minutes. Acceptance: `harness.toml` sets the cap to 20 and
+  `[ci].xcode_cloud_on` to `["release"]`. Test: `test_ci_settings_match_the_plan.py` under `fichero-builder/tests/`
+  (not yet written).
+
+## 7. How the Mac app is tested: one plan
+
+| What | GitHub Actions | Xcode Cloud | The owner's Macs |
+|---|---|---|---|
+| Swift build, scheme Dev Local | **here**: `xcode-27`, every train and integration push | not here | fallback when Actions has no run in `[ci].wait_min` |
+| Swift unit tests and the tests that run inside the app (`FicheroTests`, hosted in Fichero.app) | **here**, same job | not here | fallback, as above |
+| iOS Simulator build, iPhone and iPad unit plans | **here**: `xcode-27`, nightly | not here | fallback |
+| XCUITests, Mac (plan `fichero-ui-mac`) | report-only, nightly, until 20 runs are compared | not here | **here**: an unlocked GUI session, a real engine |
+| XCUITests, iPhone and iPad simulators | later, after the Mac plan's comparison | not here | **here** |
+| Launch and smoke of the built app | **here**: `xcode-27`, `macos-26`, `macos-15`; the client also on the two Intel images | not here | the notarized DMG's smoke, before publishing |
+| The embedded engine's start | report-only: the bundle started on `macos-15` and `xcode-27`, health only | not here | **here**: plan `fichero-embedded`, and the DMG smoke with a model |
+| Engine bundle build | report-only, to be measured | not from source | **here** until the hosted one is measured |
+| TestFlight upload, iPhone, iPad and Mac | not here (it would put signing keys in GitHub) | **here**, on release tags | fallback: the local archive |
+| DMG, Developer ID signing, notarization, Sparkle feed | not here | cannot (A7) | **here** |
+| Perf, red-on-base, the pass on real Sequoia hardware | not here | not here | **here** |
+
+The limits that shape it:
+
+| | GitHub Actions (standard, public repository) | Xcode Cloud | The owner's Macs |
+|---|---|---|---|
+| Cost | free, unlimited (G6) | 25 h a month free (A9) | the owner's machines and time |
+| Time | 6 h a job; 5 macOS jobs at once (G7) | 120 min an action (A10) | none |
+| Machine | 3 cores, 7 GB, 14 GB disk; a virtual machine | Apple's; not stated | 16 to 24 GB; real GPUs |
+| GUI session | yes by the image's set-up (G8); unproven for our UI plan | Apple runs UI tests; not used here | yes, when unlocked |
+| macOS | 27, 26, 15, arm64 and Intel | the versions Apple offers with Xcode 27 | what is installed |
+| Secrets | none needed for the plan | Apple holds the signing | the keychain |
+
+What this takes off the iMac and the Air: every Swift build and unit-test rung of a train
+(`hosted.swift-rungs-from-train-gate`), the two daily builds (`hosted.ios-simulator-build`), and the engine's unit
+tier where `[check].actions` is on. What stays: the UI plans, the embedded plan, perf, the release. What is new and
+on no Mac at all: every run on Sequoia and on Intel.
