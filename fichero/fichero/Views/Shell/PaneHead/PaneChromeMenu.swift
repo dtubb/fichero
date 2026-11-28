@@ -20,6 +20,9 @@ private struct OffersTranscriptionFontKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
+    /// The Layout Order pane's order menu, which Pane Options ▸ Order ▸ holds (#6741); nil for every other pane.
+    @Entry var paneOrderOptions: AnyView?
+
     /// Whether this pane draws transcription text, so its menu offers the Font choice (#5438).
     var offersTranscriptionFont: Bool {
         get { self[OffersTranscriptionFontKey.self] }
@@ -101,6 +104,7 @@ struct PaneMenuEntries: View {
     @Environment(WindowState.self) private var windowState: WindowState?
     /// The Source canvas's display switches, for Show ▸; only the Source pane's head has this seam in its environment.
     @Environment(PreviewPaneChrome.self) private var previewChrome: PreviewPaneChrome?
+    @Environment(\.paneOrderOptions) private var orderOptions
 
     /// What Pane Options ▸ may hold, in its one order (`panes.head.one-menu-button`).
     enum PaneOption: Equatable { case font, show, order }
@@ -148,7 +152,7 @@ struct PaneMenuEntries: View {
         }
         if let viewAs { viewAs }
         let options = Self.paneOptions(offersFont: offersFont && fontStore != nil, show: previewChrome?.showSwitches,
-                                       offersOrder: false)
+                                       offersOrder: orderOptions != nil)
         if !options.isEmpty {
             // Pane Options ▸: only what this kind has (`panes.head.one-menu-button`).
             Menu("Pane Options") {
@@ -207,7 +211,7 @@ extension PaneMenuEntries {
                 Menu("Show") { SourceShowMenuItems(switches: switches) }
             }
         case .order:
-            EmptyView()
+            if let orderOptions { Menu("Order") { orderOptions } }
         }
     }
 }

@@ -778,8 +778,10 @@ the browse→read flow down the centre.
   icons; a Focus button on every head (`PaneFocusButton`). #7103 also took Pane Options ▸ out and put Font ▸ in the bars;
   the owner's later ruling (2026-11-28) keeps Pane Options ▸, holding Font ▸ (`TranscriptionFontMenu`) and Order ▸.
   *Built (#6741, 2026-11-28):* Pane Options ▸ Show ▸ holds Source's overlays (`PreviewPaneChrome.showSwitches`,
-  `SourceShowMenuItems`); what a page shows is ruled back to the bottom bar's Metadata (manager ruling 2026-11-29). Not seen in
-  the running app. *Not built:* Order ▸ (Layout Order) under Pane Options; a visible name of what is shown on the head
+  `SourceShowMenuItems`); what a page shows is ruled back to the bottom bar's Metadata (manager ruling 2026-11-29). *Built (#6741, 2026-11-28):* Pane Options ▸ Order ▸ holds the
+  Layout Order (Segments) pane's order picker: its orders, New Order…, New Flow…, Continue a Flow Here ▸, Delete This
+  Order… (`ReadingOrderMenuItems`), sharing one state with the list's picker (`ReadingOrderPickerModel`); the Inspector's
+  Order list keeps its own menu. Not seen in the running app. *Not built:* a visible name of what is shown on the head
   (#6458). *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneFocusButtonTests.swift`,
