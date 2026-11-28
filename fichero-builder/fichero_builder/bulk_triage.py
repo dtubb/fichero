@@ -132,8 +132,11 @@ The issues:
 
 def judge_batch(root, issues: list[dict], branch: str, ask, exists=None) -> tuple[list[dict], float]:
     """One worker over up to 50 issues: its proposals, each verified here; (decisions, the run's cost in USD)."""
-    lines = "\n\n".join(f"#{i['number']} [{i.get('milestone') or 'no milestone'}] {i['title']}\n{(i.get('body') or '')[:800]}" for i in issues)
-    out, usd = ask(JUDGE_PROMPT.format(branch=branch, issues=lines))
+    # manager 2026-11-28: the whole body (the judge cannot list asks it never saw); one over BODY_MAX is a question, never judged
+    big = {i["number"] for i in issues if len(i.get("body") or "") > BODY_MAX}
+    sent = [i for i in issues if i["number"] not in big]
+    lines = "\n\n".join(f"#{i['number']} [{i.get('milestone') or 'no milestone'}] {i['title']}\n{i.get('body') or ''}" for i in sent)
+    out, usd = ask(JUDGE_PROMPT.format(branch=branch, issues=lines)) if sent else ("", 0.0)
     said = {}
     for ln in out.splitlines():
         ln = ln.strip()
@@ -144,10 +147,13 @@ def judge_batch(root, issues: list[dict], branch: str, ask, exists=None) -> tupl
                 continue
             if isinstance(o, dict) and isinstance(o.get("issue"), int):
                 said[o["issue"]] = o
-    return [verify(root, i, said.get(i["number"]), branch, exists) for i in issues], usd
+    too_big = lambda i: {"issue": i["number"], "title": i["title"], "judged": True, "class": "question", "action": "keep",  # noqa: E731
+                         "evidence": f"its body is {len(i['body'])} characters, over {BODY_MAX}: read by hand"}
+    return [too_big(i) if i["number"] in big else verify(root, i, said.get(i["number"]), branch, exists) for i in issues], usd
 
 
 TITLE_MAX = 120
+BODY_MAX = 20000  # the issue body the judge and the review read whole; a longer one is a question
 JUDGED = ("keep", "question", "residue", "spec-ok")  # the code's classes a worker reads again (needs-your-test keeps are the owner's)
 
 
@@ -236,10 +242,10 @@ def verify(root, i: dict, o: dict | None, branch: str, exists=None) -> dict:
         for x in asks:
             ask = " ".join(str((x or {}).get("ask", "")).split()) if isinstance(x, dict) else ""
             if len(ask) < 10 or ask not in said:
-                return q(f"the worker's ask {ask[:60]!r} is not the issue's own words")
+                return q(f"the worker's ask {ask!r} is not the issue's own words")
             if not (by := shown(x)):
-                return q(f"nothing on the land branch or in the repo shows {ask[:60]!r} done")
-            ev.append(f"\"{ask[:80]}\" ({by})")
+                return q(f"nothing on the land branch or in the repo shows {ask!r} done")
+            ev.append(f"\"{ask}\" ({by})")  # never cut: review 2026-11-28 (#5975) read a cut ask as unshown
         return {**base, "class": "fixed", "evidence": "every ask shown done: " + "; ".join(ev), "action": "close"}
     if c == "duplicate":
         m = o.get("of")
@@ -265,16 +271,16 @@ def verify(root, i: dict, o: dict | None, branch: str, exists=None) -> dict:
             return q("the worker's quote of the issue's ask is not in the issue")
         if len(said) < 15 or said not in flat(found[0][1]):
             return q(f"the worker's quote of {sid} is not in that line")
-        return {**base, "class": "spec-ok", "evidence": f"spec line {sid} [OK] covers the whole issue: the issue asks \"{ask[:120]}\"; the line says \"{said[:120]}\"",
+        return {**base, "class": "spec-ok", "evidence": f"spec line {sid} [OK] covers the whole issue: the issue asks \"{ask}\"; the line says \"{said}\"",
                 "action": "close"}
     if c == "obsolete":
         f, quote = Path(root) / str(o.get("file", "")), str(o.get("quote", "")).strip()
         inside = f.resolve().is_relative_to(Path(root).resolve() / "docs") if o.get("file") else False
         if not (inside and f.is_file() and len(quote) >= 20 and re.search(r"\b20\d\d-\d\d-\d\d\b", quote) and quote in f.read_text()):
             return q("the worker said obsolete, but its quote is not a dated line of a spec under docs/")
-        return {**base, "class": "obsolete", "evidence": f"{o['file']}: \"{quote[:200]}\"", "action": "close"}
+        return {**base, "class": "obsolete", "evidence": f"{o['file']}: \"{quote}\"", "action": "close"}
     if c == "residue":
-        done = " ".join(str(o.get("done", "")).split())[:200]
+        done = " ".join(str(o.get("done", "")).split())
         by = shown(o)
         if len(done) < 10 or not by:
             return q("the worker said a residue but showed no done part: a sha on the land branch or a repo file, and what it does")
@@ -286,7 +292,7 @@ def verify(root, i: dict, o: dict | None, branch: str, exists=None) -> dict:
         return {**base, "class": "residue", "evidence": f"done: {done} ({by}); left: {left or title}", "action": "retitle", "new_title": title}
     if c == "keep":
         return {**base, "class": "keep", "evidence": "the worker read it: still wanted", "action": "keep"}
-    return q(str(o.get("why") or f"class {c!r}")[:200])
+    return q(str(o.get("why") or f"class {c!r}"))
 
 
 def plan_path() -> Path:
@@ -342,13 +348,14 @@ def review(root, sample: list[dict], gh: str, ask=None, model: str = "") -> dict
     ask = ask or (lambda p: ask_model(root, p, model))
     out = {}
     for d in sample:
-        body = json.loads(_gh(gh, root, "issue", "view", str(d["issue"]), "--json", "body")).get("body", "")[:3000]
+        body = json.loads(_gh(gh, root, "issue", "view", str(d["issue"]), "--json", "body")).get("body", "")
+        body = body if len(body) <= BODY_MAX else body[:BODY_MAX] + f"\n(body cut at {BODY_MAX})"  # a code-plan close's body; judged ones fit
         act = f"RETITLE GitHub issue #{d['issue']} to \"{d.get('new_title', '')}\" (a residue: part done)" if d["action"] == "retitle" else f"CLOSE GitHub issue #{d['issue']} as `{d['class']}`"
         ans = ask(f"An issue triage proposes to {act}.\nEvidence: {d['evidence']}\n"
                   f"Title: {d['title']}\nBody:\n{body}\n\nDoes the evidence justify that change? Answer on the first "
                   f"line with exactly AGREE or DISAGREE, then one line saying why.")
         first = (ans.strip().splitlines() or [""])[0].strip().upper()
-        out[d["issue"]] = (first.startswith("AGREE"), " ".join(ans.strip().splitlines()[1:2])[:300])
+        out[d["issue"]] = (first.startswith("AGREE"), " ".join(" ".join(ans.strip().splitlines()[1:]).split()))  # the whole reason, every line
     return out
 
 

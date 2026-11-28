@@ -102,6 +102,8 @@ def test_a_workers_proposals_stand_only_on_evidence_the_code_finds(tmp_path, mon
     both = [{"ask": "make the page show only its own lines", "sha": sha}, {"ask": "add a menu toggle", "file": "a"}]
     r = v(10, {"class": "fixed", "asks": both})
     assert r["action"] == "close" and sha[:10] in r["evidence"] and "menu toggle" in r["evidence"]
+    whole_ask = "Please make the page show only its own lines, and add a menu toggle."
+    assert whole_ask in v(10, {"class": "fixed", "asks": [{"ask": whole_ask, "sha": sha}]})["evidence"], "review 2026-11-28 (#5975): never cut an ask"
     assert v(10, {"class": "fixed", "sha": sha})["class"] == "question", "review 2026-11-28 (#7105): a sha alone is not every ask done"
     assert v(10, {"class": "fixed", "asks": [both[0], {"ask": "add a menu toggle", "sha": "0" * 40}]})["class"] == "question"
     assert v(10, {"class": "fixed", "asks": [{"ask": "words the issue never says", "sha": sha}]})["class"] == "question"
@@ -195,3 +197,51 @@ def test_a_held_issue_is_applied_again_only_once_the_judge_has_read_it(tmp_path,
     for _ in range(3):
         bt.apply(tmp_path, ask=lambda q: asked.append(q) or "DISAGREE\nno")
     assert asked == [], "2026-11-28: a held batch is never reviewed again on each apply"
+
+
+def test_no_model_text_is_ever_cut_on_its_way_to_github_or_the_journal(tmp_path, monkeypatch):
+    """Manager 2026-11-28, after the third cut bug (a title at 200, then asks at 80): a 500-character ask, done part, left list,
+    quote and review reason pass whole through verify, the plan, the apply comment and the rows; a long title is refused, not cut."""
+    from fichero_builder import triage
+    sha = _repo(tmp_path)
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    long = lambda w: (w + " ") * (500 // (len(w) + 1)) + "end"  # noqa: E731
+    ask, done, left = long("ask"), long("done"), long("left")
+    quote = "Modes are gone (owner 2026-09-18: nodes, not modes). " + long("q")
+    (tmp_path / "docs" / "s.md").write_text(f"- `x.y` [OK] (#1) — {long('line')}.\n{quote}\n")
+    monkeypatch.setattr(triage, "spec_files", lambda root: [tmp_path / "docs" / "s.md"])
+    i = {"number": 10, "title": "A title", "body": f"Please: {ask}. And {long('line')}"}
+    v = lambda o: bt.verify(tmp_path, i, o, "integration", exists=lambda m: True)  # noqa: E731
+    fx = v({"class": "fixed", "asks": [{"ask": ask, "sha": sha}]})
+    rs = v({"class": "residue", "title": "What is left, in short", "left": left, "done": done, "sha": sha})
+    ob = v({"class": "obsolete", "file": "docs/s.md", "quote": quote})
+    so = v({"class": "spec-ok", "spec_id": "x.y", "ask": ask, "line": long("line"), "covers": "whole"})
+    assert ask in fx["evidence"] and done in rs["evidence"] and left in rs["evidence"] and quote in ob["evidence"] and ask in so["evidence"]
+    assert ask in v({"class": "fixed", "asks": [{"ask": ask, "sha": "0" * 40}]})["evidence"], "a question's reason too"
+    why = long("because")
+    assert v({"class": "question", "why": why})["evidence"] == why
+    t500 = v({"class": "residue", "title": long("t"), "left": left, "done": done, "sha": sha})
+    assert t500["class"] == "question" and "characters" in t500["evidence"], "a long title is refused, never cut"
+    bt.plan_path().write_text(json.dumps({"decisions": [fx, rs, ob]}))
+    calls = []
+    monkeypatch.setattr(bt, "_gh", lambda gh, root, *a: calls.append(a) or '{"body": "b"}')
+    reason = long("reason")
+    out = bt.apply(tmp_path, ask=lambda q: f"AGREE\n{reason}\nand a third line")
+    assert out["closed"] == 3
+    text = "\n".join(str(x) for a in calls for x in a)
+    assert ask in text and done in text and left in text and quote in text, "the comments carry them whole"
+    rows = journal.read()
+    assert any(r.get("why") == f"{reason} and a third line" for r in rows if r.get("what") == "reviewed"), "the review's reason, whole"
+
+
+def test_the_judge_reads_each_issue_body_whole_and_one_over_the_limit_is_a_question(tmp_path):
+    """Manager 2026-11-28: the body went to the judge cut at 800, so it could not list asks past that (#6311, #1646)."""
+    _repo(tmp_path)
+    tail = "and the last ask, far down the body"
+    seen = []
+    issues = [{"number": 1, "title": "t", "body": "x " * 2000 + tail}, {"number": 2, "title": "u", "body": "y" * (bt.BODY_MAX + 1)}]
+    out, usd = bt.judge_batch(tmp_path, issues, "integration", lambda p: seen.append(p) or ("", 0.5))
+    assert tail in seen[0] and "y" * 100 not in seen[0], "the whole body is sent; the one over the limit is not sent at all"
+    d = {x["issue"]: x for x in out}
+    assert d[2]["class"] == "question" and str(bt.BODY_MAX) in d[2]["evidence"] and d[1]["class"] == "question"
+    assert bt.judge_batch(tmp_path, issues[1:], "integration", lambda p: seen.append(p) or ("", 9.0))[1] == 0.0, "no call when none fits"
