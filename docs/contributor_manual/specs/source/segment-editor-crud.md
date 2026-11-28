@@ -136,6 +136,122 @@ A person selects regions or lines anywhere, the Preview, the Inspector, the Segm
   *Correction* (read on disk 2026-11-28): four kinds have an icon, drawn in the region's hue on the outline row (`SegmentHierarchy.Level.symbolName`, `fichero/fichero/Models/SegmentHierarchy.swift`; `fichero/fichero/Views/Components/ReadingOrder/SegmentOutlineRow.swift`). *Tests:* `fichero/Tests/Unit/general/Models/SegmentKindSymbolTests.swift`. Not built: the one table this line names, the other kinds, the second mark, the Reader, Inspector and Preview uses. The full icon table is `segment-metadata.md`.
 - `source.editor.segment-row-shows-its-facts-as-icons` — **[PARTIAL]** (#6482; owner 2026-11-11: icons in the segment list for language, direction, script and Unicode, and where an inherited value comes from. Code before: rows showed only the kind's symbol in the nested Order list (`SegmentHierarchy.Level.symbolName`); direction laid text out and was never shown; the Inspector's `InspectorLanguage` rows give value, origin and basis as text, from the engine's `resolve_script`, `resolve_language`, `resolve_direction` with `LanguageResolution.level`. Built 2026-11-11, the first slice: `SegmentRowFactsView` after a row's words in the Segments list: the count, a direction arrow, language and script capsules dimmed when inherited with a tooltip naming where from ("from its region"), and the reading's state (a person glyph; a caution glyph with the confidence below 0.8; "no reading"); made once per list by `SegmentRowFacts.all`; a "Show in Rows" submenu in the pane's view menu picks which, saved per window (`@SceneStorage("segments.rowFacts")`); `ReadingOrderList` only takes a `rowAccessory` closure. Not built: Unicode facts, the tooltip naming the parent by its number. Seen in its preview, not yet in the running app.) every segment row (`source.editor.segment-row-is-the-same-in-every-lens`) carries small icons for what is known of the segment: kind; script (ISO 15924 code); language (BCP 47 tag); direction and line progression; the Unicode facts of its shown reading (the scripts its characters are in, characters outside the declared script, private-use or MUFI characters, the normalisation form); certainty and damage marks; whether its text is tied, doubtful or untied (`source.editor.content-shows-its-tie-to-the-lines`); ground truth (`source.reading.ground-truth-is-a-reading`). An inherited value is drawn dimmed and its tooltip names where it came from ("Latin · from the page", "right to left · from region 2"); a value set on the segment itself is drawn full. The icons come from one engine answer per page, not one call per row. Acceptance: a word in a Latin region of a Spanish page shows "la" dimmed with the tooltip naming the region. *Test:* `fichero/Tests/Unit/general/Models/SegmentsFilterTests.swift` (the first slice: `allMatchesEach`, `shownRoundTrips`, `factWords`); the icons from the engine answer are not yet tested. *First slice (owner 2026-11-11: as much as the list can show, words, characters and reading direction among it):* from what the page's segments already carry, no new call: the kind's icon; the counts (a region its lines, a line its words, a word its characters, each of its shown reading or its children); the direction as an arrow (→ ← ↓ ↑), dimmed when inherited from a parent (`SegmentStore.direction(of:)`); the language and script codes as small capsules, dimmed when inherited from a parent segment; the reading state: no reading, a person's reading (the person glyph), a machine's reading below its confidence floor (a caution glyph with the confidence), the teacher-line flag as today. A **Show in Rows** submenu of the pane's view menu switches each fact on or off for the window, all on by default except the codes. Each fact's tooltip says it in words ("7 words · 38 characters", "right to left, from region 2"). One model (`SegmentRowFacts`) computes them for every lens. *Correction* (read on disk 2026-11-28; owner 2026-11-28): every fact is on by default, the codes included (`SegmentRowFacts.Shown.decode` reads the saved "all" as every case; `fichero/Tests/Unit/general/Models/SegmentsFilterTests.swift::shownRoundTrips`), where this line says "all on by default except the codes". The Show in Rows submenu is drawn in three menus of the pane head, and one choice is saved for the window, so two Segments panes in a window share it. The owner's direction of 2026-11-28 moves the choice to the bottom bar's Metadata button, kept per pane, and widens the list of fields: `segment-metadata.md` (`source.metadata.menu-shows-and-hides-each-field`, the icon table). Not shown on a row today: the type, a confidence of 0.8 or more, part of the text or not, who made the segment, its dates, a hand, tags and notes.
 
+### Layout and Reading: the model, the screens, the owner's questions, issues to file (2026-11-28, #6670)
+
+Written 2026-11-28 from the owner's ruling of that day, for the `source.editor.shown.*` lines above. Read on disk with
+`git grep` and the files named; no code index was reachable. The head's content controls and the always-shown
+renditions and readings menus are on the owner's polish branch and not on this tree; the lines above say which tree
+each fact is from. Nothing here is built.
+
+**The model.** A page has layouts and readings.
+
+| Thing | What it is | In the engine today |
+|---|---|---|
+| Layout | geometry: regions, lines, baselines and their order, from a segmentation run, an import or a person | a `SegmentPass` and its segments |
+| Line reading | text on one layout's lines | the readings on that pass's segments from one artifact, run or person; no row of its own |
+| Page reading | text with no geometry: a model's page transcription, a translation | a `transcription` or `translation` artifact, or the page's own content |
+| Rendition | an image of the page; a layout is measured on one | a `Rendition` row |
+| Promoted (the best) | the default for everyone, read by exports and the next steps | the working pass (`pass.choose_working`); per line, the reading that counts; nothing for a page's reading as a whole |
+| Shown | what one window draws for one page | `SegmentStore.pickedPassByDocument`: a pass id per page for the whole library; no shown reading |
+
+Three facts about an entry are kept apart and all three show: **when** it was made (the list's order), whether the
+**last step run** made it (Latest), and whether it is the page's **best** (bold; what is promoted).
+
+**What this changes in earlier text.** The view choosers review of 2026-11-28 gave the reading no chooser (its
+section 3.3: the reading shown is always the one that counts) and proposed the choosers in the bottom bar (its
+question 1). The owner's ruling of the same day gives the reading a menu and puts both menus in the Source head. The
+`panes.choosers.*` lines are not reworded here; question 10 below asks which stands where.
+
+**What the person sees.**
+
+- **Where it opens.** The Source head, after the page count: the renditions menu where the page has more than the
+  original, then Layout ▾, then Reading ▾. The Segments view's list heading and Metadata, and the Reader's head,
+  name the same shown reading and layout.
+- **Empty.** A page with no layout shows "No Layout Yet" and one with no reading "No Reading Yet", greyed, each with
+  a tooltip saying what the thing is and which step makes one. "On these lines" with no entry reads "No reading on
+  these lines yet".
+- **Loading.** While the listing loads the two titles show the last names known for the page, else "Layout" and
+  "Reading", and the menus open with "Loading…"; the page keeps drawing what it drew.
+- **Error.** When the listing cannot be read the menus say "Layouts and readings unavailable" with the engine's
+  words in the tooltip, and the page shows what is promoted. A refusal from Promote… or Align to Layout… is shown
+  as the engine worded it, and nothing on screen changes.
+- **Acceptance.** With Kraken's reading promoted, picking Claude's reading in the Source head changes the words in
+  the Source text, the Segments rows and the Reader, each of the three places says "Claude transcription · not
+  promoted" and "Promoted: Kraken lines", and Promote… then ⌘Z leaves the page as it was.
+
+```
+Source head      ‹ ›  9/110   [Enhanced ▾] [Kraken lines ▾] [Claude transcription ▾]            [▣ ▾]
+
+Layout ▾                                        Reading ▾
+  PAGE XML import                                 On these lines
+    Import · page_0009.xml · Nov 28, 09:20        ✓ Claude transcription          Latest
+  ✓ Kraken lines (bold)                               Read · claude · cloud · Nov 28, 09:05
+    Find Lines · blla · this Mac · Nov 28, 09:00    Kraken read (bold)
+  ─────────────                                       Read · kraken · this Mac · Nov 28, 09:01
+  Promote…                                        Page text
+                                                    Gemini page transcription
+                                                      Transcribe · gemini · cloud · Nov 27, 16:40
+                                                  ─────────────
+                                                  Align to Layout…
+                                                  Promote…
+
+Segments heading   Reading: Claude transcription · not promoted     Promoted: Kraken read   [Promote…]
+```
+
+**Questions for the owner.** Each has a recommendation; the lines above are written to the recommendation and
+change with the answer.
+
+1. **Is "best" the same thing as "promoted"?** The ruling speaks of the page's chosen default (best, bold) and of
+   promoting. *Recommended: yes, one thing.* The bold entry is the promoted one, Promote… is the only way to move
+   it, and the engine's `is_best` is that one fact. Two marks that differ (a best that is not what exports read)
+   would be a third state to explain.
+2. **Where is the shown choice kept?** *Recommended: in the app, per window and page,* lasting while the window is
+   open and saved with a workspace; the engine keeps only what is promoted and takes the shown pair as parameters
+   on each read. The other way, the engine keeping a shown choice per page, makes two windows and two people follow
+   each other, which is today's fault.
+3. **What does a line show when the shown reading has no text for it?** *Recommended: no text, with a faint "not
+   in this reading" mark.* Showing the promoted text there would mix two readings on one page with no way to tell
+   them apart.
+4. **Do renditions stay a third choice, or fold into Layout?** *Recommended: they stay,* shown only where a page has
+   more than the original, and the interim always-shown menu goes. One image carries many layouts, and the lines
+   are drawn on whichever image is shown, so folding would list every layout once per image.
+5. **Do the Reader and Segments carry the two menus, or only the label?** *Recommended: the Reader's head mounts the
+   same two menus* (it has the Pass menu today) *and the Segments view names the shown pair in its heading with
+   Promote…,* gaining the menus only if question 10 moves them to the bottom bar.
+6. **Picking another layout: what happens to the reading shown?** *Recommended: the page shows that layout's best
+   reading, else its newest, and the Reading title changes with it.* A line reading belongs to one layout and
+   cannot be drawn on another without Align to Layout….
+7. **Does an import count for Latest?** The ruling says the last step run. *Recommended: yes, the last step run or
+   import,* so a file imported after the last run is not at the top without the tag.
+8. **Align to Layout… when the counts differ.** Today the alignment needs the same number of lines of text as lines
+   on the page and declines otherwise. *Recommended: keep the refusal, in words with both counts, and never a
+   partial fit;* and the aligned reading is never promoted by the alignment.
+9. **What does Promote… mean for a page reading?** No action promotes a page's reading as a whole today.
+   *Recommended: a page has one promoted layout and one promoted reading, and the reading may be a page reading;*
+   exports and the next steps then read the page text, and the lines keep their own readings unpromoted. Promoting a
+   line reading requires its layout to be the promoted one.
+10. **Head or bottom bar?** *Recommended: the Source head now, as ruled 2026-11-28;* if the view choosers review's
+    question 1 is answered for the bottom bar, the same one component moves there and no second one is made.
+
+**Issues to file.** The worker holds no tracker access; the pipeline files one issue per build-order step (1.33 to
+1.40). Beyond those:
+
+| # | Title | Kind | Behaviour or note |
+|---|---|---|---|
+| 1 | Layout ▾ and Reading ▾ replace the Pass menu; one shown reading per page per window (umbrella) | feature | every `source.editor.shown.*` line; milestone `segment-editor`; blocked on questions 1, 2 and 9 |
+| 2 | Picking a reading changes the segments drawn and not the text shown | bug | `source.editor.shown.one-shown-layout-and-reading-per-page-per-window`; the owner's report of 2026-11-28 on #6670 |
+| 3 | No surface says which reading, layout, rendition or flow is shown, or what is promoted | bug | `source.editor.shown.every-surface-says-what-is-shown-and-promoted` |
+| 4 | The picked pass is one value for the whole library, so a second window follows it | bug | `source.editor.shown.one-shown-layout-and-reading-per-page-per-window`; the view choosers review, 2.3 |
+| 5 | Engine: no route lists a page's layouts and readings, and a line reading has no identity | engine | `source.editor.shown.layouts-and-readings-are-listed` |
+| 6 | Engine: the page text and segments routes cannot answer with a named reading | engine | `source.editor.shown.reads-take-the-shown-reading` |
+| 7 | Engine: no action promotes one reading for a whole page | engine | `source.editor.shown.best-is-set-as-one-action`; question 9 |
+| 8 | Engine: the transcript alignment is a route with no undo that picks the transcript itself, and no screen calls it | engine, app | `source.editor.shown.page-reading-aligns-onto-a-layout` |
+| 9 | The Pass menu titles an entry by maker and date, not by its artifact | bug | `source.editor.shown.layout-and-reading-menus` |
+| 10 | The always-shown renditions menu is empty on most pages | app | `source.editor.shown.renditions-stay-their-own-menu-shown-where-there-is-a-choice`; question 4 |
+| 11 | A page reading has nowhere to be read in the Source view | app | `source.editor.shown.page-text-has-a-panel` |
+| 12 | The user manual has no section on renditions, layouts and readings | docs | `source.editor.shown.manual-says-layouts-readings-renditions` |
+| 13 | Comment on the view choosers umbrella: the reading now has a chooser, and it is in the head | note | question 10; `panes.choosers.chips-in-the-bottom-bar` |
+
 ### Engine facts not yet shown (audit 2026-11-11, #6551)
 
 - `source.editor.facts-say-where-they-come-from` — **[GAP]** (#6551, #4938; Code: `Segment.language_meta`, `script_meta` and `direction_meta` carry source, status and level, and the cascade names the segment that answered (`LanguageResolution.segment_id`, 1911fa5d6); the list row only dims an inherited value) every place that shows a segment's language, script or direction says where it came from in words on hover ("set by a person on region 2", "detected from the letters", "from the page"), from the engine's own record, never re-derived in the app. *Test:* `SegmentFactSourcesTests.swift` (not yet written).
