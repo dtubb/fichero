@@ -161,8 +161,8 @@ extension ContentView {
             switchableRoots: PaneCrumb.otherLibraries(than: windowState.libraryId)
         )
         .environment(\.offersTranscriptionFont, true)
-        // Focus on Pane, in the menu only (owner 2026-11-28), opens the page full screen as ⌃⌘R does.
-        .environment(\.paneFocusAction, previewFullScreenAction(shown))
+        // Full Screen, in the menu only (owner 2026-11-28), opens the page full screen as ⌃⌘R does.
+        .environment(\.paneFullScreenAction, previewFullScreenAction(shown))
     }
 
     /// The head's View Full Screen (#6560): the shown page or image in the full-window reader; nil where there is none.
