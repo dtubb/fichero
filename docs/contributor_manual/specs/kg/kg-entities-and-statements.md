@@ -91,6 +91,9 @@ native graph, timeline and map views.
   with a date and a place as values where the page gives them, and who made it.
 - **Proposal**: a name, statement, merge or link a model or rule made; it stays a proposal until
   a person decides. **Decision**: verified, rejected, or merged, by a person, remembered.
+- **Original**: a name's form or a statement's subject, verb and object in the language the page
+  writes them. It is the record. **Translation**: the same in the project's or collection's
+  target, derived from the original, with its producer and date (section K).
 - **Lens**: a scoped review list (a folder's people; a folder's places; one name's statements).
 
 ## Behaviors
@@ -411,6 +414,7 @@ values alone; never a batch rewrite of a person's work.
 | A name (person, place, organisation, event): preferred form, forms as written, type, state, maker | `KnowledgeEntity` (`names`, `curation_state`, `attribution_chain`) | the per-document `entities` artifact (`workflows/tools/entities.py`, `importers/manifest_import.py`) read by the app's `ArtifactEntityStore` for list rows and table cells; the folder's `catalogue_access_points` attribute (superseded by `catalogue_people`, `catalogue_places`, `catalogue_institutions`, typed by the graph at promote); the catalogue tool's people and places tables (`_build_data_from_claims`); `aliases` beside `names` | artifact names become page-scoped entities through `upsert_entity`, then the artifact and the app store go; access points become proposals (section D); the catalogue tables read `document_entity_ids`; `aliases` derived from `names` |
 | A name's tie to a page: which stretch of which line | the mention: `source_supports` entry with its `source_anchor` on the segment (#5488) | `source_document_ids` on the entity; the alias scan's `entity_ids` on every claim; `pages_with_names` reading `source_document_ids` for the done-check | `source_document_ids` derived from the mentions (kept as a column only as a cache the engine fills); `entity_ids` recomputed as the names whose mention lies in the claim's span; the done-check reads mentions by run |
 | A statement: subject, verb, object, line, maker | `KnowledgeClaim` (`subject_entity_id`, the role ids, `source_segment_id`, span) | the dated rows with the date as subject; the `claim_text_en` glosses; the parser's English "is" rows | dates become values (section C); glosses stay display-only; English rows pruned by the standing rule |
+| A statement's or a name form's translation | `translations` on the statement and on the name form (section K) | `predicate_verb_en`, `object_phrase_en`, `claim_text_en` (English only, no producer, no date); `translation_chain` (tags, no text) | each English display value becomes one `translation:en` entry whose producer is the statement's own extraction entry in `attribution_chain` and whose date is the statement's; then the three fields and `translation_chain` are derived from `translations` until dropped |
 | A date | on the page (`document_date`) or on the statement (`date_values`, `time_start`) | the `dates` artifact (`workflows/tools/date_extract.py`); `catalogue_dates`, `catalogue_date_start`, `catalogue_date_end`, `catalogue_date_normalised` on the folder | the artifact derived or retired (#5597); the folder's date attributes derived from its pages' and statements' dates by `folder.promote_catalogue`, a person's value kept |
 | A place's coordinates and gazetteer identity | the location entity's `place_values` (`EvidentialPlace`) and its authority link | `claim_location`, `claim_geo`, `place_values` on claims; the geocode cache in `media/geo.py` | claims point at the place entity; their place fields derived; the cache stays a cache |
 | Who made a row | `attribution_chain` on entity and claim | `created_by`, `provider`, `model` columns; the draft marked only by the claim's provider | the columns derived from the chain; the draft's entry carries provider and model (#4869) |
@@ -471,6 +475,121 @@ The owner asked (2026-11-07) how Fichero should find names, relations, coreferen
 ### J. Teaching the names, statements and linking models (#5536, #5545, #6385, #6386)
 
 Moved on 2026-11-21 to `kg-confidence-and-provenance.md` section K (the `kg.teach.*` behaviours, ids kept) and its Stage 8.
+
+### K. Language: the original is the record, the translation stands beside it (#7162)
+
+Owner direction, 2026-11-28 (Rulings). Three rules. (1) A name and a statement keep the language
+they were read in, per statement and per segment; a document may hold several. (2) A project has
+a translation language, chosen in onboarding, changeable later, settable per collection
+(`source.project.translation-language`, `source.onboard.translation-language-is-asked` in
+`../source/models-chains-and-projects.md`). (3) Wherever a statement or a name is shown, the
+original and its translation are shown together; the original is the record, the translation is
+derived from it, says who or what made it and when, can be corrected, and never takes the
+original's place.
+
+The **target** below is one value of the reading-level list (`source.recipe.into-what-is-a-multi-select`):
+a language as `translation:<tag>` (BCP 47), or a level of the same language such as `modernised`
+(open question 3). A statement's translation is a field on the statement, not a reading: a
+reading belongs to a segment, and a statement is three spans and its links. The segment's own
+translation reading, where one exists, is a different record, reached through the mention
+(`kg.one.mention-links-segments-and-translations`).
+
+The translation record, one per statement (or name form) and target:
+
+| Field | Holds |
+|---|---|
+| `target` | `translation:<tag>` or a level name |
+| `subject`, `verb`, `object`, `text` | the translated parts and the composed sentence; a part with no translation is null |
+| `producer` | `kind` (`tool`, `model`, `person`), the Tool's name, the model and its prompt version, the recipe Step and run |
+| `made_at` | when it was produced |
+| `of` | a hash of the original's subject, verb and object as they stood |
+| `state` | `machine`, `corrected` or `stale` |
+| `corrected_by`, `corrected_at`, `was` | the person, the time, and the machine text the correction replaced |
+
+- `kg.lang.statement-keeps-its-language` — **[PARTIAL]** (#7162, #6771) every statement carries the
+  language its words were read in, one value per statement, taken from the resolved language of
+  the segment it rests on (the cascade, app to line), never one value for the document; a
+  statement whose segment has no known language holds none, never a default. Built: the fields
+  (`KnowledgeClaim.source_language`, `source_languages`); extraction writes one detector value
+  per page excerpt to every statement of that page (`extractors.py`, `detected_language`). Not
+  built: the segment's resolved language is not asked; a page the detector cannot name is
+  counted as English when the display form is filled (`source_is_english`;
+  `kg.statements.no-invented-english`, #6771). Test (to write):
+  `test_statement_language_is_its_segments.py` in fichero-server/tests/unit/kg/.
+- `kg.lang.name-form-keeps-its-language` — **[PARTIAL]** (#7162, #1688) every form of a name keeps
+  the language and script it was written in (`kg.one.names-not-aliases`). Built: `EntityName`
+  holds `language` and `script` per form. Not built: extraction fills them from the mention's
+  segment; a form with no known language holds none. Test (to write):
+  `test_name_form_language_is_its_mentions.py` in fichero-server/tests/unit/kg/.
+- `kg.lang.translation-is-a-field-on-the-statement` — **[GAP]** (#7162) a statement holds a list
+  `translations` of the record above, at most one current entry per target; a name form holds
+  the same list. No other table, artifact or app store holds a statement's translation
+  (section G). Acceptance: a statement saved with a translation returns it from the claim
+  routes with every field of the record; a second write for the same target replaces the entry
+  and keeps the old one in the audit. Test (to write): `test_statement_translation_record.py`.
+- `kg.lang.original-is-never-replaced` — **[PARTIAL]** (#7162) no write path puts translated
+  words into `predicate_verb`, `object_phrase`, `text` or a name's preferred form, and grounding,
+  anchoring, duplicate detection, merge proposals and the search of record read the original
+  only. Built: the English display fields are outside grounding and dedup
+  (`fichero-server/tests/unit/workflows/test_svo_english_display.py`). Not built: the same guard
+  over `translations`. Test (to write): `test_translation_never_reaches_the_original.py`.
+- `kg.lang.translated-by-a-recipe-step` — **[GAP]** (#7162) in a recipe, the Step with job
+  `translate-statements` (new in the job registry: takes statements, gives statement
+  translations) follows `find-statements` and runs the Tool `text_translate` with the Step's
+  model, once per target the project or collection asks; it writes through one writer, which
+  stamps producer, time and `of`. The `find-statements` Tool may return the translation in the
+  same model call when a target is set (today's `verb_en`, `object_en`, generalised to the
+  target), through the same writer. It skips a statement whose language is the target's, and
+  one with no known language is translated only when the Step says so. Never twice
+  (`kg.names.never-twice`): the same `of`, target, model and prompt version is not run again.
+  Acceptance: on a fixture of Spanish statements with target `translation:en` every statement
+  gains one record whose producer names the Step, Tool, model and prompt version; a second run
+  makes no model call. Test (to write): `test_translate_statements_step.py` in
+  fichero-server/tests/unit/recipes/.
+- `kg.lang.edited-original-makes-it-stale` — **[GAP]** (#7162) when a statement's subject, verb
+  or object changes (an edit, a merge that changes the subject's name), every translation whose
+  `of` no longer matches becomes `stale`: still shown, marked stale. The Step's next run
+  translates stale and missing entries only. A `corrected` entry that went stale is kept and
+  never overwritten by a machine; the new machine translation is offered beside it for the
+  person to take or dismiss. A changed target leaves the old target's entries in place.
+  Test (to write): `test_translation_goes_stale_on_edit.py`.
+- `kg.lang.correction-is-ground-truth` — **[GAP]** (#7162, #5536) a person edits a translation in
+  place; the entry becomes `corrected` with who and when, the machine text kept in `was`, one
+  audited, undoable action (`kg.lens.decision-audited-undoable-teaches`). Corrected pairs
+  (original, language, target, corrected text) are rows of the training set of
+  `kg-confidence-and-provenance.md` section K: the translating bake-off scores candidates
+  against them, and the Step gives the project's corrected pairs for the same target to the
+  model as examples. A machine entry is never a training row. Test (to write):
+  `test_corrected_translation_is_a_training_row.py`.
+- `kg.lang.shown-together` — **[GAP]** (#7162) every surface that shows a statement or a name
+  shows the original and the current translation for the scope's target together, the original
+  first and marked as the record, the translation marked with its target, and its producer,
+  date and state one hover or one row away: the Inspector's statement rows
+  (`kg.entity.statements.row-shows-svo`), the entity views, the Entities and Claims tables (a
+  translation column beside the original, never in its place), the paragraph (`kg.para.two-paragraphs`)
+  and the exports (`kg.lang.exported-both`). With no target set, or a statement already in the
+  target's language, the original stands alone and no empty slot is drawn. Today no file under
+  `fichero/` outside the generated client names the English display fields (`git grep`,
+  2026-11-28). Tests (to write): `test_claim_routes_return_original_and_translation.py`;
+  `StatementRowShowsBothTests` in the app's unit tests.
+- `kg.lang.name-is-not-machine-translated` — **[GAP]** (#7162; open question 2) a name's preferred
+  form stays as the pages write it. A form in the target language is one more `names` entry
+  with its language and its source, taken from a confirmed authority link's label
+  (`kg.attr.links-proposed-per-type`) or typed by a person; a transliteration, made only when
+  the target's script differs, is its own entry with its script and its scheme. Inside a
+  translated statement a name keeps its original form unless such an entry exists. Test (to
+  write): `test_name_in_translated_statement_keeps_its_form.py`.
+- `kg.lang.exported-both` — **[GAP]** (#7162; `kg.prov.exported-as-prov`) the RDF and JSON-LD
+  exports write the original and the translation as language-tagged literals, the translation
+  as derived from the original with its agent and time in PROV-O terms; the CSV exports carry
+  original, language, translation, target, producer and date as columns. A stale translation
+  is exported marked stale or left out, by the export's option, never as current.
+  Test (to write): `test_export_carries_original_and_translation.py`.
+
+Requests to other specs (nothing edited there): `kg-entity-inspector.md` and `kg-tables.md` take
+`kg.lang.shown-together` for their rows and columns; `../export/open-standards-profile.md` takes
+`kg.lang.exported-both`; `kg-confidence-and-provenance.md` section K takes the corrected pairs
+as a training-set row kind.
 
 ## Build order
 
@@ -700,6 +819,22 @@ None. Every question this spec raised was answered on 2026-10-29; the answers ar
 applied to the behaviours they name.
 
 ## Rulings
+
+**Owner, 2026-11-28** (#7162; relayed, in this spec's words):
+- Every name and every statement (subject, verb, object) keeps the language it was read in, per
+  statement or segment; a document may be in several languages (`kg.lang.statement-keeps-its-language`,
+  `kg.lang.name-form-keeps-its-language`).
+- Each project has a translation language, chosen in onboarding, changeable later and settable
+  per collection: the original beside a modernised form of the same language, beside English,
+  or beside any other language (`source.project.translation-language`).
+- The original and the translated statement are always shown together, in the Inspector, the
+  entity views, the entity and statement tables, the paragraph and the export profile. The
+  original is the record; the translation is derived, carries its producer (a tool or a model)
+  and its date, can be corrected, and never replaces the original (`kg.lang.shown-together`,
+  `kg.lang.original-is-never-replaced`, `kg.lang.correction-is-ground-truth`).
+- This supersedes ruling 4 of 2026-09-18 in `kg-readable-representation.md` ("source language
+  only, for now") and that spec's "never translate a claim" line; what replaces them is said
+  there and in section K.
 
 **Owner, 2026-10-29** (relayed; decided):
 - Names may come from the tagger where it is good enough, from the chosen model, or from a person.
