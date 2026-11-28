@@ -1050,17 +1050,27 @@ def _passage_sentence(
     return text, clauses, segments
 
 
-def _apart_unsure(agg: "Aggregation", group_claims: list[KnowledgeClaim]) -> list[list[KnowledgeClaim]]:
-    """The statements of one group as the sentences that say them: the statements of a unit (`_units`) that is
-    `one_source_unsure` are a sentence of their own, after the rest, so a hedge never lands on a plain object."""
-    if agg.count == 1:
-        return [group_claims]
-    units = [members for _, members in _units(group_claims, agg.language)]
-    apart = [members for members in units if _doubt(members) == "one_source_unsure"]
-    if not apart or len(apart) == len(units):
-        return [group_claims]
-    moved = {c.id for members in apart for c in members}
-    return [[c for c in group_claims if c.id not in moved], *apart]
+# the most units one sentence joins
+MAX_RUN = 4
+
+
+def _runs(claims: list[KnowledgeClaim], order: dict[str, int]) -> list[tuple[int, list[KnowledgeClaim]]]:
+    """The statements of `claims` as (place in `order`, statements) per unit: statements with the same subject
+    identity (`_subject_identity_key`), verb, language, object and said date are one unit, wherever they
+    stand, at the place of its earliest statement."""
+    units: dict[tuple, list[KnowledgeClaim]] = {}
+    for claim in sorted(claims, key=lambda c: order[c.id]):
+        language = _claim_language(claim)
+        key = (_subject_identity_key(claim), _normalize(_claim_verb(claim) or ""), language, _claim_object(claim),
+               (_claim_date(claim, language) or {}).get("text"))
+        units.setdefault(key, []).append(claim)
+    return [(order[members[0].id], members) for members in units.values()]
+
+
+def _run_key(members: list[KnowledgeClaim]) -> tuple:
+    """What two neighbouring units share to be one sentence: subject identity, verb, language and doubt."""
+    first = members[0]
+    return (_subject_identity_key(first), _normalize(_claim_verb(first) or ""), _claim_language(first), _doubt(members))
 
 
 def _is_withdrawn(claim: KnowledgeClaim) -> bool:
@@ -1092,10 +1102,10 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
     (`source_languages[0]`; ``None`` when a claim carries none), never translated
     (ruling 4).
 
-    Aggregation (stage 3, #4839/#4649) is now wired in: after ordering, claims are
-    grouped by `aggregate_claims` -- same subject IDENTITY (entity id when known,
-    never mere name-text), same verb, same language -- and each GROUP becomes one
-    sentence. `claim_ids` on a merged sentence lists every contributing claim, in the
+    Aggregation (stage 3, #4839/#4649): after ordering, the statements are units (`_runs`),
+    and units next to each other with the same subject IDENTITY (entity id when known,
+    never mere name-text), verb, language and doubt (`_run_key`) are one sentence,
+    `MAX_RUN` units at most (#6841). `claim_ids` on a merged sentence lists every contributing claim, in the
     order they were merged, so a click can still reach each one; no object is ever
     dropped (`_render_group_sentence`) or reworded (each is the claim's own extracted
     phrase); a merged sentence never claims an order or a causal link between its
@@ -1153,10 +1163,16 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
         ((min(order[c.id] for c in pair), 0), list(pair), kind)
         for kind, found in (("dispute", pairs), ("passage", halves)) for pair in found
     ]
-    for agg in aggregate_claims([c for c in claims if c.id not in paired]):
-        parts = _apart_unsure(agg, [by_id[cid] for cid in agg.claim_ids])
-        units += [((order[agg.claim_ids[0]], n), part, "group") for n, part in enumerate(parts)]
-    for _, group_claims, kind in sorted(units, key=lambda u: u[0]):
+    units += [((at, 0), members, "group") for at, members in _runs([c for c in claims if c.id not in paired], order)]
+    # only units next to each other in this order join, `MAX_RUN` at most; a pair's sentence ends a run
+    said: list[tuple[list[KnowledgeClaim], str, int, tuple | None]] = []  # statements, kind, units, run key
+    for _, members, kind in sorted(units, key=lambda u: u[0]):
+        key = _run_key(members) if kind == "group" else None
+        if said and key is not None and said[-1][3] == key and said[-1][2] < MAX_RUN:
+            said[-1] = (said[-1][0] + members, kind, said[-1][2] + 1, key)
+        else:
+            said.append((list(members), kind, 1, key))
+    for group_claims, kind, _, _ in said:
         language = _claim_language(group_claims[0])
         claim_ids = [c.id for c in group_claims]
         if kind == "dispute":
