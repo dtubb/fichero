@@ -199,6 +199,65 @@ def test_module_absent_until_the_app_is_ready(late: str) -> None:
     assert out.splitlines()[-1] == "ABSENT", f"{late} was imported before the app was ready (#7105)"
 
 
+# The model runtimes: the embedder (fastembed on onnxruntime), the local readers (MLX, Kraken, torch, ultralytics) and
+# NLP (spaCy, transformers). Each loads when a step, a search or a chat first needs it (#7105).
+MODEL_MODULES = [
+    "fastembed",
+    "onnxruntime",
+    "mlx",
+    "mlx_lm",
+    "mlx_vlm",
+    "kraken",
+    "torch",
+    "spacy",
+    "transformers",
+    "sentence_transformers",
+    "ultralytics",
+]
+
+
+def test_no_model_runtime_is_imported_by_launch_library_open_or_the_warm_up() -> None:
+    """`engine.launch.no-model-before-first-use` (#7105): after the lifespan starts, health answers, the app database
+    is open, a library is created and opened, the readiness signal is given and the idle warm-up has finished, no model
+    runtime is in `sys.modules`. One subprocess reports the modules present at each point."""
+    out = _run(
+        f"""
+        import asyncio, os, sys
+        from pathlib import Path
+        os.environ["FICHERO_WARM_IDLE_S"] = "0.01"
+        import httpx
+        from fichero_server.api import main
+        from fichero_server.db.manager import db_manager
+
+        def present():
+            return ",".join(sorted(m for m in {MODEL_MODULES!r} if m in sys.modules)) or "none"
+
+        async def go():
+            print("import:" + present())
+            transport = httpx.ASGITransport(app=main.app)
+            async with main.lifespan(main.app), httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                assert (await client.get("/api/health")).status_code == 200
+                await main.app.state.app_db_ready.wait()
+                print("health:" + present())
+                library = Path(os.environ["FICHERO_BASE_PATH"]) / "Probe.fichero"
+                await asyncio.to_thread(db_manager.get_database, library, create=True)
+                print("library:" + present())
+                main._mark_first_registry_200(main.app)
+                for _ in range(2400):  # up to 120 s
+                    if "fichero_server.workflows.runtime" in sys.modules:
+                        break
+                    await asyncio.sleep(0.05)
+                print("warm:" + ("unfinished" if "fichero_server.workflows.runtime" not in sys.modules else present()))
+
+        asyncio.run(go())
+        """
+    )
+    points = dict(line.split(":", 1) for line in out.splitlines() if line.split(":", 1)[0] in ("import", "health", "library", "warm"))
+    assert points == {"import": "none", "health": "none", "library": "none", "warm": "none"}, (
+        f"a model runtime was imported before anything used it: {points} (#7105)"
+    )
+
+
 def test_a_quit_before_the_warm_up_imports_no_langgraph() -> None:
     """#7105: with the tool stack no longer loaded before the lifespan yields, the shutdown's pause of live runs must not
     import the checkpointer (langgraph) when no run is live; that import ran into the 10 s quit deadline."""
