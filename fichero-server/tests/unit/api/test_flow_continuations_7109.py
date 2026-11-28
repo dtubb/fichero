@@ -86,7 +86,7 @@ class TestList:
         assert _listed(client, p1.id)["continuations"] == []
 
     def test_a_continuation_onto_a_page_the_caller_may_not_read_is_withheld_and_counted(
-        self, multiuser_client, app_db, users, db,
+        self, multiuser_client, app_db, users, db,  # noqa: F811
     ):
         client, login, library_path = multiuser_client
         _grant_role(app_db, users.editor, library_path, "viewer")
