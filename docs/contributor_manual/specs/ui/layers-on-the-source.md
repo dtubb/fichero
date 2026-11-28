@@ -182,6 +182,7 @@ a box and how sure it is stay as its stroke (`layers.state.drawn`), not its colo
   another text in its place. Today Preview's inline text is the OCR box text only
   (`OCRGeometryOverlay.swift:117`) and never a translation; per-pane storage already exists
   (`layers.toggle.remembered-per-pane`).
+  *Not built 2026-11-28 (view choosers review):* a translation is chosen today in two other places with two states: the Reader's lens menu, Showing ▸ Translation, per pane and by kind with no language (`ReaderArtifactLensContent`), and the full-screen reader's menu, per window and by language (`ImmersiveReaderView`); neither reaches the Preview's inline text. Section I of `panes-workspaces.md` proposes the choice as part of the window's page view, a pane holding its own through Show Separately (`panes.choosers.one-page-view-per-window`); this entry's per-pane rule stands until question 2 of the review is answered.
 - `layers.translation.lines-mode-shows-several` — **[GAP]** (#5414) the Reader's lines mode can show
   more than one text under each line's image (for example the transcription, then the
   translation), each labelled by its kind and language, in the order chosen in its menu.
