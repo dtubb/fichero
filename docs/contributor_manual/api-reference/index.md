@@ -1618,8 +1618,8 @@ unknown page, or a stage with no Try, is 404. Read-only.
   id on one are left out of the page and counted in `withheld` (#5135/#5180). That filter runs after
   paging, so a page can come back short of `limit`; `total`, `sets_total`, `orders_total`, a set's
   `member_count`, an order's `entry_count` and a rolled-up `count` are taken before it and still count what
-  is left out. An end that is not a document, a segment or a canvas item (a note, a claim, an entity) is
-  not withheld.
+  is left out. A note end is withheld when its page or folder is denied, and a claim or entity end when it
+  rests only on denied pages (#6320).
 
 `GET /api/organize/folders/{folder_id}/filed-order`
 
