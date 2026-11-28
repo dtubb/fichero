@@ -377,6 +377,7 @@ class Procs:
     last_output: Callable[[dict], str] = lambda lane: ""  # lane -> its pane's and its run log's last lines, saved as session-<lane>-<seq>.log
     session_live: Callable[[dict], Optional[bool]] = lambda lane: True  # lane -> a session at work on its step: a window that runs more than a shell (local.run.sent-needs-a-live-session)
     live_windows: Callable[[dict], list] = lambda lane: []  # #6850: lane -> ids of its tmux windows that run more than an idle shell; the loop never ends one
+    end_start: Callable[[object], None] = lambda h: None  # a given-up start's own process group (its index build, its run) is killed
     drop_index: Callable[[str], None] = lambda tree: None  # a removed tree's path -> its jcodemunch index in the worker's home is deleted
     uv_prune: Callable[[], tuple] | None = None  # () -> (rc, output): the worker's uv cache pruned; None = off
     worker_cli: Callable[[], None] | None = None  # local.run.worker-cli-current: the worker's claude synced, its models probed; None = off
@@ -1028,7 +1029,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 journal.append("queue", lane=lane["id"], step=s["step"], state="sent-no-session", tail=tail,
                                detail="the window runs no session: the step is queued again from its tree")
                 procs.stop(lane)
-                handles.pop(lane["id"], None)
+                procs.end_start(handles.pop(lane["id"], None))  # 2026-11-28: seven given-up starts' index builds ran on, at load 120
                 lane["feed"] = ""
                 if refused := _refusal(tail):  # a start the run refuses (a config gap) is never three rounds of 'gone'
                     return _refused_block(block, s, refused, tail)
@@ -4049,6 +4050,16 @@ def real_procs(root) -> Procs:
         r = subprocess.run([j.sudo, "-n", "-H", "-u", j.user, "sh", "-c", script], capture_output=True, text=True)
         return r.returncode, (r.stdout + r.stderr)[-500:]
 
+    def end_start(h):
+        """The start's process group (sudo leads it, so the jail user kills what it owns there: check_tool._kill_group)."""
+        if h is None or not hasattr(h, "pid") or h.poll() is not None:
+            return
+        try:
+            check_tool._kill_group(h, jail.load(root))
+            h.wait(timeout=10)
+        except (OSError, subprocess.SubprocessError) as e:
+            journal.append("queue", lane="-", step="-", state="warning", detail=f"a given-up start's process group {h.pid} was not ended: {e}"[:300])
+
     def drop_index(tree):  # the worker's jcodemunch index of a removed tree: ~/.code-index/local-<tree name>-<8 hex> and its .db
         base = shlex.quote(f"local-{Path(tree).name}-") + "????????"
         rc, out = as_worker(f'rm -rf "$HOME"/.code-index/{base} "$HOME"/.code-index/{base}.db')
@@ -4100,7 +4111,7 @@ def real_procs(root) -> Procs:
                  head_of=lambda lane: lane_head(lane["worktree"]),
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
                  live_windows=lambda lane: live_windows(jail.load(root), lane), session_live=lambda lane: session_live(jail.load(root), lane),
-                 landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, push_part2=push_part2, end_of=end_of, stop=stop, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
+                 landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",
                  workroot=str(rules.get("jail", {}).get("workroot", "")), blob=blob, root=str(root), jail_gh=bool(rules.get("jail", {}).get("gh")),

@@ -2641,3 +2641,28 @@ def test_a_sent_step_whose_start_is_still_building_its_index_is_never_stopped_un
     for _ in range(2):
         queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
     assert steps()["1.1"]["state"] == "queued" and "m1" in fake.stops, "past the slow cap a window that never came is no session"
+
+
+def test_a_given_up_start_has_its_own_process_group_ended(state, monkeypatch):
+    """2026-11-28: seven given-up starts' index builds ran on at load 120; a start the loop gives up now has its group ended."""
+    fake, handles = _quiet_sent(state, lambda lane: False, monkeypatch)
+    ended = []
+    fake.procs.end_start = ended.append
+    h = type("P", (), {"poll": lambda self: 0})()  # its start process ended: no slow start, so the misses count
+    handles["m1"] = h
+    for _ in range(2):
+        queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    assert steps()["1.1"]["state"] == "queued" and ended == [h] and "m1" not in handles
+
+
+def test_ending_a_start_kills_every_process_in_its_group():
+    import subprocess
+    import time
+
+    from fichero_builder import check_tool
+    p = subprocess.Popen(["sh", "-c", "sleep 60 & sleep 60; wait"], start_new_session=True)
+    time.sleep(0.3)
+    check_tool._kill_group(p, None)
+    p.wait(timeout=10)
+    time.sleep(0.2)
+    assert subprocess.run(["pgrep", "-g", str(p.pid)], capture_output=True).returncode == 1, "nothing of the group is left"
