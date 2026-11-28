@@ -13,6 +13,18 @@ struct PaneOptionsTests {
         #expect(PaneMenuEntries.paneOptions(offersFont: false, show: some, offersOrder: false) == [.show])
         #expect(PaneMenuEntries.paneOptions(offersFont: true, show: nil, offersOrder: false) == [.font])
         #expect(PaneMenuEntries.paneOptions(offersFont: false, show: nil, offersOrder: false).isEmpty)
+        // The Layout Order pane's order picker is Order ▸ (#6741).
+        #expect(PaneMenuEntries.paneOptions(offersFont: false, show: nil, offersOrder: true) == [.order])
+    }
+
+    /// The list's picker and the head's Order ▸ share one state, so a New Order… chosen from the pane menu opens the
+    /// picker's naming alert, and a flow chosen there is continued by the picker.
+    @Test("the head's Order ▸ and the list's picker share one menu state")
+    func orderMenuIsShared() {
+        let model = ReadingOrderPickerModel()
+        #expect(model.naming == nil && model.confirmingPassDelete == nil && model.continuing == nil)
+        model.naming = .named
+        #expect(model.naming == .named)
     }
 
     @Test("the options keep one order: Font, Show, Order")

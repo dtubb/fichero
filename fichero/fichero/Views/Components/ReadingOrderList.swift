@@ -31,6 +31,8 @@ struct ReadingOrderList: View {
     var rowAccessory: ((String) -> AnyView)?
     /// What a row shows under its words: the Segments pane's other readings (#6492); nil shows nothing more.
     var rowFooter: ((String) -> AnyView)?
+    /// The order menu's state when the pane's head holds it (Pane Options ▸ Order ▸, #6741); nil: the picker's own menu.
+    var orderMenu: ReadingOrderPickerModel?
 
     @Environment(ReadingOrderService.self) var service: ReadingOrderService?
     @Environment(SegmentService.self) var segmentService: SegmentService?
@@ -45,7 +47,7 @@ struct ReadingOrderList: View {
         store: ReadingOrderStore? = nil, onOpen: ((String) -> Void)? = nil, opens: ((String) -> Bool)? = nil,
         rowLabel: ((String, Int) -> String)? = nil, onSelected: (([String]) -> Void)? = nil, nests: Bool = false,
         filter: SegmentsFilter.Result? = nil, rowAccessory: ((String) -> AnyView)? = nil,
-        rowFooter: ((String) -> AnyView)? = nil
+        rowFooter: ((String) -> AnyView)? = nil, orderMenu: ReadingOrderPickerModel? = nil
     ) {
         self.documentId = documentId
         self.parentSegmentId = parentSegmentId
@@ -58,6 +60,7 @@ struct ReadingOrderList: View {
         self.filter = filter
         self.rowAccessory = rowAccessory
         self.rowFooter = rowFooter
+        self.orderMenu = orderMenu
         // A store handed in (a preview's) is used as is; otherwise the library's service makes one.
         _store = State(initialValue: store)
     }
@@ -85,7 +88,8 @@ struct ReadingOrderList: View {
         VStack(spacing: 0) {
             if let store, !store.orders.isEmpty, !(hidesWhenEmpty && store.shown.isEmpty) {
                 // Which order, new orders and flows, Previous / Next (#5160).
-                ReadingOrderPicker(documentId: documentId, store: store, selection: Binding(get: { selection }, set: { selection = $0 }))
+                ReadingOrderPicker(documentId: documentId, store: store, selection: Binding(get: { selection }, set: { selection = $0 }),
+                                   model: orderMenu, menuInPaneOptions: orderMenu != nil)
                 Divider()
             }
             if let store, !store.shown.isEmpty {
@@ -380,15 +384,6 @@ extension ReadingOrderList {
 
     func segment(_ segmentId: String) -> Segment? {
         segmentService.flatMap { SegmentStore.shared(for: $0).segments(documentId: documentId).first { $0.id == segmentId } }
-    }
-
-    static func keyName(_ key: KeyEquivalent) -> String {
-        switch key {
-        case .upArrow: "↑"
-        case .downArrow: "↓"
-        case .pageUp: "⇞"
-        default: "⇟"
-        }
     }
 }
 

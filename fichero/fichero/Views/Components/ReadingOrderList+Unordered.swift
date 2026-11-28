@@ -2,6 +2,16 @@ import SwiftUI
 
 /// The page-with-no-named-order state of `ReadingOrderList`: its head, the as-written rows and Create Named Order.
 extension ReadingOrderList {
+    /// A move key's glyph, for the key row's help.
+    static func keyName(_ key: KeyEquivalent) -> String {
+        switch key {
+        case .upArrow: "↑"
+        case .downArrow: "↓"
+        case .pageUp: "⇞"
+        default: "⇟"
+        }
+    }
+
     /// The order's name, at the top of the list in every state (#6482).
     var layoutOrderHead: some View {
         // The order's name sits at the top, like the renditions: always there, even with no named order, so it is
