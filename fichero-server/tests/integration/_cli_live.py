@@ -63,21 +63,19 @@ def _root_conftest():
 
 
 def _reclaim_contents(path: Path) -> None:
-    """tests/conftest.py's reclaim_tmp_path_contents.
+    """tests/conftest.py's reclaim_tmp_path_contents, found by file path.
 
-    The workdir is a ``tmp_path_factory`` NUMBERED dir, so removing it outright
-    frees its number for reuse (the e767147e5 stale path-keyed-cache incident) —
+    Same trap and same lookup technique as perf/conftest.py: the workdir is a
+    ``tmp_path_factory`` NUMBERED dir, so removing it outright frees its
+    number for reuse (the e767147e5 stale path-keyed-cache incident) —
     contents are emptied and the dir itself stays.
     """
     _root_conftest().reclaim_tmp_path_contents(path)
 
 
 def seed_without_fetching_a_model(library: Path) -> dict:
-    """Seed `library`. Each name and statement the seed saves is embedded in this process; where the pinned search model
-    is not cached, fastembed's load makes `tmp/` in the embedding cache, which is a link to the real one, and the
-    real-state guard fails the test (#5530). There the seed embeds with the conftest's word-hash stand-in (the body of
-    its `hashed_text_embedder` fixture, which a module-scoped fixture cannot request). With the model cached, the seed
-    loads it as before."""
+    """Seed `library`. Where the pinned search model is not cached, loading it writes into the real embedding cache and the
+    real-state guard fails the test (#5530): there the seed embeds with the conftest's word-hash stand-in instead."""
     from tests.integration._seedlib import seed
 
     if embedding_model_cached():

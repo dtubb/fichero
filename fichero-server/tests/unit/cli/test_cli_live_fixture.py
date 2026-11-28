@@ -19,10 +19,8 @@ def test_fill_path_uses_seeded_ids_and_fallback():
 
 
 def test_seeding_on_a_mac_without_the_search_model_never_asks_for_it(tmp_path, monkeypatch):
-    """The seed saves names and statements, and each save embeds. Where the pinned model is not cached, fastembed's load
-    makes `tmp/` in the embedding cache, which is linked to the real one: the real-state guard failed the first test of
-    every module that uses `cli_live_engine`. The seed runs with the word-hash stand-in there, and the loader is the
-    engine's own again afterwards."""
+    """Where the pinned model is not cached, the seed embeds with the word-hash stand-in and never asks for the model
+    (loading it writes into the real embedding cache); the loader is the engine's own again afterwards."""
     from fichero_server.db import embed_process
     from tests._real_state_guard import drain
     from tests.integration import _cli_live
