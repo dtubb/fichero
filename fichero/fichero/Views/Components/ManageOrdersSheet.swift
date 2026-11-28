@@ -218,3 +218,10 @@ struct ManageOrdersSheet: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Manage Orders") {
+    ManageOrdersSheet(documentId: "page-1", store: ReadingOrderStore(transport: PreviewOrderTransport()))
+        .frame(width: 520, height: 420)
+}
+#endif

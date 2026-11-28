@@ -59,8 +59,11 @@ struct ManageOrdersModel: Equatable {
         let documentId: String
         let orderIds: [String]
 
-        // swiftlint:disable:next nesting
-        enum CodingKeys: String, CodingKey { case documentId = "document_id", orderIds = "order_ids" }
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: AnyKey.self)
+            try container.encode(documentId, forKey: AnyKey("document_id"))
+            try container.encode(orderIds, forKey: AnyKey("order_ids"))
+        }
     }
 
     // MARK: Rows
@@ -135,4 +138,12 @@ struct ManageOrdersModel: Equatable {
         ids.insert(contentsOf: moving, at: destination - before)
         return Reorder(documentId: documentId, orderIds: ids)
     }
+}
+
+private struct AnyKey: CodingKey {
+    let stringValue: String
+    var intValue: Int? { nil }
+    init(_ value: String) { stringValue = value }
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { return nil }
 }

@@ -39,3 +39,18 @@ struct OrdersAndFlowsOutlineView: View {
         model.flows = (try? await service.flowContinuations(documentId: documentId)) ?? ManageOrdersModel.Flows()
     }
 }
+
+#if DEBUG
+#Preview("Orders and Flows rows") {
+    let model = ManageOrdersModel(orders: [
+        ReadingOrderSummary(id: "o1", name: "as-written", kind: "as-written"),
+        ReadingOrderSummary(id: "o2", name: "Commentary order", kind: "imposed")
+    ])
+    return VStack(alignment: .leading, spacing: 2) {
+        Text("Orders and Flows").font(.headline)
+        ForEach(model.outlineLines, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+    }
+    .padding(8)
+    .frame(width: 320)
+}
+#endif

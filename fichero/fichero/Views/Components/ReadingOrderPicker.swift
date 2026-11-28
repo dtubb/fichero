@@ -63,7 +63,7 @@ struct ReadingOrderPicker: View {
             menu.continuing = nil
             Task { await continueFlow(candidate) }
         }
-        .sheet(isPresented: $managing) { ManageOrdersSheet(documentId: documentId, store: store) }
+        .background(Color.clear.sheet(isPresented: $managing) { ManageOrdersSheet(documentId: documentId, store: store) })
         .onReceive(NotificationCenter.default.publisher(for: .manageOrders)) { _ in managing = true }
         .confirmationDialog("Delete this order and the pass it comes from?",
                             isPresented: Binding(get: { menu.confirmingPassDelete != nil },
