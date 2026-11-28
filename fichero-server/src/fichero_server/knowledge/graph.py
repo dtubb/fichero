@@ -99,13 +99,15 @@ def build_graph(
         verb, obj_text = extract_svo(claim)
         predicate = verb or "mentions"
 
-        for subject_id in ([claim.subject_entity_id] if claim.subject_entity_id else (claim.entity_ids or [])):
+        claim_subject_id = getattr(claim, "subject_entity_id", None)
+        claim_object_id = getattr(claim, "object_entity_id", None)
+        for subject_id in ([claim_subject_id] if claim_subject_id else (claim.entity_ids or [])):
             if subject_id not in g:
                 # Skip orphaned entity reference — claim says e-1 but
                 # we don't have e-1 in the entities iterable.
                 continue
             # The object's id was set when the statement was written; its text is never looked up here.
-            object_id = claim.object_entity_id if claim.object_entity_id in g else None
+            object_id = claim_object_id if claim_object_id in g else None
             target = object_id or f"object:{obj_text}" if obj_text else None
             if target and target not in g:
                 # Object is a literal string, not an entity — add a
