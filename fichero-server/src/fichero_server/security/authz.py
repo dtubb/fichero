@@ -297,16 +297,22 @@ def require_app_owner(user: Any) -> ResolvedUser:
 
 
 def set_role(*, actor: Any, library: str | Path | None, user: str, role: str):
-    """Owner-only role grant/update helper used by the registry action."""
+    """Owner-only role grant/update helper used by the registry action.
+
+    An owner cannot lower their OWN role, for the reason `remove_role` gives:
+    the sole owner would leave the library with no owner. A second owner can.
+    """
     role = role.strip().lower()
     if role not in VALID_ROLES:
         raise ValueError(f"invalid library role: {role}")
 
-    require_owner(actor, library)
+    resolved_actor = require_owner(actor, library)
     library_path = normalize_library_path(library)
     target_user = resolve_user(user)
     if target_user is None or library_path is None:
         raise ValueError("unknown user or library")
+    if target_user.id == resolved_actor.id and role != ROLE_OWNER:
+        raise AuthorizationError("cannot lower your own library role", required="owner")
     return get_app_db().set_library_role(
         user_id=target_user.id,
         library_path=library_path,

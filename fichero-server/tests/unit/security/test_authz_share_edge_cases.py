@@ -95,3 +95,25 @@ def test_sharing_owner_with_self_keeps_owner(db, app_db, users, seeded):
     body = ShareRequest(user=users.owner.id, role="owner")
     share_library_object(body, _request(users.owner), db, ctx, seeded.library_path)
     assert app_db.get_library_role(users.owner.id, seeded.normalized).role == authz.ROLE_OWNER
+
+
+@pytest.mark.parametrize("role", ["viewer", "editor"])
+def test_an_owner_cannot_lower_their_own_role(db, app_db, users, seeded, role):
+    # `remove_role` refuses an owner's own row so a library keeps an owner. A
+    # role change is the same door: the owner picking their own name in the
+    # Share sheet (role menu: viewer by default) left the library with none,
+    # and every later `acl.set` refused.
+    ctx = ActionContext(actor=users.owner.id, library_path=seeded.normalized)
+    body = ShareRequest(user=users.owner.id, role=role)
+    with pytest.raises(Exception) as refused:
+        share_library_object(body, _request(users.owner), db, ctx, seeded.library_path)
+    assert "your own" in str(getattr(refused.value, "detail", refused.value))
+    assert app_db.get_library_role(users.owner.id, seeded.normalized).role == authz.ROLE_OWNER
+
+
+def test_a_second_owner_can_lower_the_first(db, app_db, users, seeded):
+    # The guard is on one's own row only: with two owners, either can lower the other.
+    _share(db, users, seeded, role="owner")
+    authz.set_role(actor=users.alice.id, library=seeded.library_path, user=users.owner.id, role="viewer")
+    assert app_db.get_library_role(users.owner.id, seeded.normalized).role == authz.ROLE_VIEWER
+    assert app_db.get_library_role(users.alice.id, seeded.normalized).role == authz.ROLE_OWNER
