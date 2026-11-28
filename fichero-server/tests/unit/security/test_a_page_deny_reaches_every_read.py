@@ -361,20 +361,19 @@ def test_every_listing_of_documents_leaves_out_a_denied_one(denied_and_allowed, 
     assert names(f"/api/documents/{folder.id}/children") == ({"open child"}, 1)
 
 
-def test_the_organize_listings_leave_out_a_denied_page(denied_and_allowed, multiuser_client, app_db, users, db):
+def test_the_organize_listings_leave_out_a_denied_page(denied_and_allowed, db):
     """A folder's filed order, its scope's links and sets, and an item order's entries listed the id of a page the
     caller is denied, with its place in the folder and its links (canvas-organize Stage 1). Each now leaves it out
     and counts it in `withheld` (#5135/#5180)."""
     from tests.unit.models._organize_fixtures import _add, _link, _order, _run
 
-    client, headers, _denied, _allowed = denied_and_allowed
+    client, headers, secret, _allowed = denied_and_allowed
     folder = Document(name="letters", doc_type=DocType.folder)
     db.save(folder)
-    secret = Document(name="secret page", doc_type=DocType.page, parent_id=folder.id, sort_order=0)
+    secret.parent_id, secret.sort_order = folder.id, 0      # the page the fixture denies, filed in the folder
     shown = Document(name="open page", doc_type=DocType.page, parent_id=folder.id, sort_order=1)
     also = Document(name="open page 2", doc_type=DocType.page, parent_id=folder.id, sort_order=2)
     db.save(secret), db.save(shown), db.save(also)
-    _override(app_db, users.editor, multiuser_client[2], secret.id, "deny")
     _link(db, secret, shown, "joins")
     _link(db, shown, also, "joins")
     made = _run(db, "set.create", {"folder_id": folder.id, "label": "Letters", "set_kind": "free"})
