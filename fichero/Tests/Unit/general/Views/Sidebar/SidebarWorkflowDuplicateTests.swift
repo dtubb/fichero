@@ -29,6 +29,15 @@ final class SidebarWorkflowDuplicateTests: XCTestCase {
         XCTAssertTrue(row.contains("sidebarState.dropErrorMessage = error.localizedDescription"))
     }
 
+    /// A failed Exclude or Include from a row's menu is shown, as a failed Duplicate is.
+    func testExcludeFailureIsShown() throws {
+        let row = try appSource("Views/Sidebar/ItemRow/SidebarItemRow+Presentation.swift")
+        let verbs = try XCTUnwrap(row.range(of: "target.setExcluded = {"))
+        let end = try XCTUnwrap(row.range(of: "target.bookmark = {", range: verbs.upperBound..<row.endIndex))
+        let closure = String(row[verbs.upperBound..<end.lowerBound])
+        XCTAssertTrue(closure.contains("sidebarState.dropErrorMessage = error.localizedDescription"), closure)
+    }
+
     private func appSource(_ relativePath: String) throws -> String {
         let url = try AppSource.root()
             .appendingPathComponent(relativePath)

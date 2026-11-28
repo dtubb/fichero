@@ -231,6 +231,7 @@ extension SidebarItemRow {
                         sidebarRowLogger.error(
                             "exclude toggle for \(doc.id, privacy: .public) failed: \(error.localizedDescription)"
                         )
+                        sidebarState.dropErrorMessage = error.localizedDescription
                     }
                 }
             }
