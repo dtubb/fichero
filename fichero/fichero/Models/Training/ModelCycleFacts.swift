@@ -61,22 +61,40 @@ struct ModelCycleFacts: Equatable {
         }
     }
 
-    /// "8 pages, 210 lines", from the counts the card wrote.
+    /// "8 pages, 210 lines" or "1 page, 1 line", from the counts the card wrote: one localized sentence, each noun
+    /// agreeing with its count by Foundation's inflection.
     static func setSize(_ set: [String: Any]?) -> String {
         guard let pages = set?["pages"] as? Int, let lines = set?["lines"] as? Int else { return notRecorded }
-        return "\(pages) pages, \(lines) lines"
+        let said = AttributedString(
+            localized: "^[\(pages) page](inflect: true), ^[\(lines) line](inflect: true)",
+            comment: "The size of a training set: its pages, then its lines")
+        return String(said.characters)
     }
 
     /// The error per step with its range, then the base's beside it: "5.0% (4.0% to 6.0%); kraken-mccatmus 8.0%".
+    /// One localized sentence for each shape of score, its figures as arguments.
     static func score(_ score: [String: Any]?) -> String {
         guard let score, let error = score["error_per_step"] as? Double else { return ModelNodeFacts.notEvaluated }
-        var said = ModelNodeFacts.percent(error)
-        if let range = score["range"] as? [Double], range.count == 2 {
-            said += " (\(ModelNodeFacts.percent(range[0])) to \(ModelNodeFacts.percent(range[1])))"
+        let said = ModelNodeFacts.percent(error)
+        let range = (score["range"] as? [Double]).flatMap { ends in
+            ends.count == 2 ? ends.map { ModelNodeFacts.percent($0) } : nil
         }
-        if let base = score["base"] as? [String: Any], let model = base["model"] as? String {
-            said += "; \(model) \(ModelNodeFacts.percent(base["error_per_step"] as? Double))"
+        let base = (score["base"] as? [String: Any]).flatMap { base in
+            (base["model"] as? String).map { ($0, ModelNodeFacts.percent(base["error_per_step"] as? Double)) }
         }
-        return said
+        switch (range, base) {
+        case let (range?, base?):
+            return String(
+                localized: "\(said) (\(range[0]) to \(range[1])); \(base.0) \(base.1)",
+                comment: "Error per step, its range, then the base model's name and its error per step")
+        case let (range?, nil):
+            return String(localized: "\(said) (\(range[0]) to \(range[1]))", comment: "Error per step, then its range")
+        case let (nil, base?):
+            return String(
+                localized: "\(said); \(base.0) \(base.1)",
+                comment: "Error per step, then the base model's name and its error per step")
+        case (nil, nil):
+            return said
+        }
     }
 }

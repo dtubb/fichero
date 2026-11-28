@@ -83,6 +83,25 @@ struct TrainedModelCycleTests {
         ))
     }
 
+    /// WHY: a set of one page read "1 pages", and the score line was joined from pieces no translation could reorder.
+    @Test("the set size agrees in number, and the score line is one sentence for each shape of score")
+    func theSetSizeAgreesInNumberAndTheScoreIsOneSentence() {
+        #expect(ModelCycleFacts.setSize(["pages": 1, "lines": 1]) == "1 page, 1 line")
+        #expect(ModelCycleFacts.setSize(["pages": 8, "lines": 210]) == "8 pages, 210 lines")
+        #expect(ModelCycleFacts.setSize(["pages": 8]) == ModelCycleFacts.notRecorded)
+
+        let percent = ModelNodeFacts.percent
+        let base: [String: Any] = ["model": "kraken-mccatmus", "error_per_step": 0.08]
+        #expect(ModelCycleFacts.score(["error_per_step": 0.05]) == percent(0.05))
+        #expect(ModelCycleFacts.score(["error_per_step": 0.05, "range": [0.04, 0.06]])
+            == "\(percent(0.05)) (\(percent(0.04)) to \(percent(0.06)))")
+        #expect(ModelCycleFacts.score(["error_per_step": 0.05, "base": base])
+            == "\(percent(0.05)); kraken-mccatmus \(percent(0.08))")
+        #expect(ModelCycleFacts.score(["error_per_step": 0.05, "range": [0.04, 0.06], "base": base])
+            == "\(percent(0.05)) (\(percent(0.04)) to \(percent(0.06))); kraken-mccatmus \(percent(0.08))")
+        #expect(ModelCycleFacts.score(nil) == ModelNodeFacts.notEvaluated)
+    }
+
     /// WHY: the loop was six facts in six places and an offer nobody could take from the app; the section shows them
     /// from one answer, and Take It is the one act that moves the recipe.
     @Test("the Model Cycle section shows the six facts and the offer, and Take It sends the step and the model")
