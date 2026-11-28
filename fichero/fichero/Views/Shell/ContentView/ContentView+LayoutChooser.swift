@@ -323,13 +323,16 @@ extension ContentView {
 
 extension ContentView {
     /// Pane ▸ Items ▸ List (owner 2026-11-28): after the kind switch, the chosen view -- Items' layout saved on this
-    /// pane, Source's mode on the window, as their own choosers set them.
+    /// pane, Source's mode on the window, any other kind's asked of the pane, as their own choosers set them.
     func showPaneView(_ view: String, of kind: PaneSpec.Kind, in id: UUID) {
         if kind == .library {
             activePaneList = activePaneList.changingLeafLibraryLayout(id, to: view)
             paneListDidChange()
         } else if kind == .preview, let mode = PreviewWorkMode(rawValue: view) {
             windowState.previewMode = mode
+        } else {
+            // The Reader, Segments, Activity, Chat: the pane takes it through its own chooser (`PaneViewRequest`).
+            windowState.pendingPaneViews[id] = view
         }
     }
 }
