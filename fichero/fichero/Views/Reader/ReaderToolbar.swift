@@ -150,6 +150,10 @@ struct ReaderToolbar: View {
     /// gradient (`source.editor.hierarchy.legend`, #5426). Empty: no legend.
     var regionLegend: [Int] = []
 
+    /// The quiet bar's Filter text (`panes.chrome.one-filter-pattern`): what to find on the page image; its matches are
+    /// highlighted there (`PageFind`). Nil where the surface has nothing to find in, and the field is then inert.
+    var filterText: Binding<String>?
+
     // ─── Loupe (image + PDF; nil ⇒ greyed) ───
     var loupeEnabled: Binding<Bool>?
     var loupeLocked: Binding<Bool>?
@@ -211,11 +215,10 @@ struct ReaderToolbar: View {
             Spacer()
         }, trailing: {
             pinButton
-            // The library-bottom grammar, right to left (Daniel, 2026-08-31):
-            // Filter at the FAR right, the metadata glyph immediately left of
-            // it — both plain bar buttons, outside any pill.
+            // Metadata · Filter at the far right, the shared controls of every bar (`panes.chrome.one-filter-pattern`,
+            // owner 2026-11-27: the Source view's were bigger and had no field).
             whatToShowMenu
-            filterMenu
+            filterField
         })
     }
 
@@ -237,7 +240,7 @@ struct ReaderToolbar: View {
     }
 
     private var whatToShowMenu: some View {
-        Menu {
+        PaneMetadataButton {
             if !whatToShowHasSwitches { Text("Nothing to display yet") }
             if let imageEnabled {
                 Toggle("Show Image", isOn: imageEnabled)
@@ -287,37 +290,22 @@ struct ReaderToolbar: View {
                     }
                 }
             }
-        } label: {
-            Image(systemName: "switch.2")
-                .foregroundStyle(.secondary)
-                .readerIconTarget()
         }
-        .menuIndicator(.hidden)
-        .fixedSize()
         .help("Choose what this page displays — the image, annotations, word boxes, regions, inline text")
         .accessibilityLabel("What to show")
         .accessibilityIdentifier("previewWhatToShow")
         .disabled(!whatToShowHasSwitches)
     }
 
-    /// Filter, placeholder (2026-08-31): the glyph and the far-right seat are
-    /// the ruling; WHAT it filters is the next lane's. An empty menu with a
-    /// disabled row is the honest shape — a control that silently does
-    /// nothing would be worse than one that says so.
-    private var filterMenu: some View {
-        Menu {
-            Button("No filters yet") {}
-                .disabled(true)
-        } label: {
-            Image(systemName: ToolbarSymbols.filter)
-                .foregroundStyle(.secondary)
-                .readerIconTarget()
+    /// Filter: what to find on the page; the lines that hold it are highlighted on the image (`PageFind`, owner
+    /// 2026-11-27: "the filter is the find in document"). Inert where the surface gives no text to bind.
+    private var filterField: some View {
+        PaneFilterField(text: filterText ?? .constant(""), accessibilityID: "previewFilterField") {
+            Text(filterText == nil ? "Nothing to filter yet" : "The lines that match are highlighted on the page")
         }
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Filter what this page displays")
-        .accessibilityLabel("Filter")
-        .accessibilityIdentifier("previewFilterMenu")
+        .frame(minWidth: 90, maxWidth: 200)
+        .disabled(filterText == nil)
+        .help("Find on this page: the matching lines are highlighted")
     }
 
     @ViewBuilder
