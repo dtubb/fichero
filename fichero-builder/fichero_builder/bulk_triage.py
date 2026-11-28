@@ -110,7 +110,8 @@ does not verify makes the issue a question, so never guess.
 
 Classes and the evidence each needs (one JSON object per line, nothing else on the line):
 - fixed: EVERY ask of the issue is done. List each ask (exact words from the issue) with what shows it done: a sha on
-  origin/{branch} or a repo file. If any ask is not shown done, answer residue instead:
+  origin/{branch} or a repo file. An ask is a behaviour the issue requests, never its account of the problem; the sha's change
+  must do that behaviour (read it with git show). If any ask is not shown done, answer residue instead:
   {{"issue": N, "class": "fixed", "asks": [{{"ask": "<exact words from the issue>", "sha": "<sha>"}}, {{"ask": "<…>", "file": "<repo path>"}}]}}
 - duplicate: another issue says the same: {{"issue": N, "class": "duplicate", "of": M}}
 - spec-ok: a spec behaviour line, tagged [OK], covers the WHOLE issue. Quote the issue's ask and the line's words that answer it; if the
@@ -193,8 +194,9 @@ def judge(root, gh: str = "gh", batches: int = 1, ask=None, newest: bool = False
         for i in issues:
             i["milestone"] = (i.get("milestone") or {}).get("title") or ""
         decided, usd = judge_batch(root, issues, branch, ask, exists=lambda m: bool(_gh(gh, root, "issue", "view", str(m), "--json", "number").strip()))
+        when = time.strftime("%Y-%m-%dT%H:%M:%S")  # journal's ts format: a held row older than this is an earlier decision
         for d in decided:
-            p["decisions"][by[d["issue"]]] = d
+            p["decisions"][by[d["issue"]]] = {**d, "judged": when}
         costs.append(usd)
         counts = {c: sum(1 for d in decided if d["class"] == c) for c in ("fixed", "duplicate", "spec-ok", "obsolete", "residue", "keep", "question")}
         journal.append("triage-bulk", what="judged", issues=[d["issue"] for d in chunk], usd=round(usd, 4), model=model, counts=counts)
@@ -353,9 +355,11 @@ def review(root, sample: list[dict], gh: str, ask=None, model: str = "") -> dict
 def apply(root, gh: str = "gh", ask=None, seed: int = 0) -> dict:
     """The next BATCH closes of the plan: a sample reviewed, a disputed class held back as questions, the rest closed with a comment."""
     p = json.loads(plan_path().read_text())
-    judged = {d["issue"] for d in p["decisions"] if d.get("judged")}  # a held issue the judge has read again is a new decision
+    # 2026-11-28: a held issue is taken again only when the judge read it AFTER it was held (a new decision); `judged: True` (an
+    # older plan) is never newer. Before, a judged issue was retaken on every apply and its batch reviewed again each time.
+    judged = {d["issue"]: d["judged"] for d in p["decisions"] if isinstance(d.get("judged"), str)}
     done = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and (r.get("what") in ("closed", "retitled")
-            or (r.get("what") == "held" and r["issue"] not in judged))}
+            or (r.get("what") == "held" and not judged.get(r["issue"], "") > str(r.get("ts", ""))))}
     batch = [d for d in p["decisions"] if d["action"] in ("close", "retitle") and d["issue"] not in done][:BATCH]
     if not batch:
         return {"batch": "", "closed": 0, "held": 0}
