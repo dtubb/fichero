@@ -134,14 +134,22 @@ def ask_model(root, prompt: str, model: str) -> str:
     f = Path(j.mkdtemp("triage-review-")) / "prompt.txt"
     f.write_text(prompt)
     f.chmod(0o644)
-    claude = start_tool.find_claude(j.workroot) or "claude"
-    token = start_tool.token_file(j.workroot)
+    claude, token = worker_claude(j.workroot), start_tool.token_file(j.workroot)
     sh = (f'export CLAUDE_CODE_OAUTH_TOKEN="$(cat {shlex.quote(str(token))})"; ' if token else "") + \
          f"exec {shlex.quote(claude)} -p --model {shlex.quote(model)} < {shlex.quote(str(f))}"
     r = subprocess.run(j.argv(["/bin/sh", "-c", sh], cwd="/tmp"), capture_output=True, text=True, timeout=300)
     if r.returncode != 0:
         raise RuntimeError(f"the review model failed: {(r.stderr or r.stdout).strip()[-200:]}")
     return r.stdout
+
+
+def worker_claude(workroot) -> str:
+    """The worker's own claude, <workroot>/bin/claude (the copy the loop keeps at the manager's version). 2026-11-28: `find_claude`
+    took the manager's ~/.local/bin/claude from PATH, which the jailed user cannot run ("Permission denied")."""
+    c = Path(workroot) / "bin" / "claude"
+    if not c.is_file():
+        raise RuntimeError(f"the worker has no claude at {c}")
+    return str(c)
 
 
 def review(root, sample: list[dict], gh: str, ask=None, model: str = "") -> dict[int, tuple[bool, str]]:
