@@ -85,7 +85,7 @@ struct SegmentsPaneView: View {
                 let result = filtered
                 SegmentsFilterBar(
                     filter: $filter, options: SegmentsFilter.options(in: segments),
-                    count: result.map { ($0.matched.count, segments.count) }
+                    count: result.map { ($0.matched.count, segments.count) }, metadata: rowChoices
                 )
             }
         }
@@ -237,18 +237,25 @@ struct SegmentsPaneView: View {
         return AnyView(pageHead)
     }
 
-    private var kindSelector: some View {
+    private var kindSelector: some View { Self.headSelector(lens: $lens) }
+
+    /// The head's view chooser: the pane's views only. What a row shows is the bottom bar's Metadata (#6741).
+    static func headSelector(lens: Binding<SegmentsPane.Lens>) -> PaneKindSelector<SegmentsPane.Lens> {
         PaneKindSelector(
             kindTitle: PaneSpec.Kind.segments.title, kindIcon: PaneSpec.Kind.segments.icon,
             currentKind: .segments, lenses: SegmentsPane.Lens.allCases,
             lensTitle: { (lens: SegmentsPane.Lens) in lens.title },
             lensIcon: { (lens: SegmentsPane.Lens) in lens.icon },
-            extraLensMenu: { AnyView(Group { showInRowsMenu; SegmentsOtherReadingsMenu(readings: otherReadings, raw: $otherReadersRaw) }) },
-            lens: $lens
+            lens: lens
         )
     }
 
-    /// The pane's view menu picks which facts a row shows (#6482), saved per window.
+    /// The bottom bar's Metadata (`panes.chrome.one-filter-pattern`): which facts a row shows (#6482), saved per
+    /// window, and the other readers' readings under each line. They were in the head's view menu (#6741).
+    private var rowChoices: AnyView {
+        AnyView(Group { showInRowsMenu; SegmentsOtherReadingsMenu(readings: otherReadings, raw: $otherReadersRaw) })
+    }
+
     private var showInRowsMenu: some View {
         Menu("Show in Rows") {
             ForEach(SegmentRowFacts.Shown.allCases) { fact in
