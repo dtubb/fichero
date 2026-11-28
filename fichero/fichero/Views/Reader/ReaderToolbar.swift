@@ -149,6 +149,11 @@ struct ReaderToolbar: View {
     /// The page's region hues, in region reading order: the menu's legend, each region's swatch with its
     /// gradient (`source.editor.hierarchy.legend`, #5426). Empty: no legend.
     var regionLegend: [Int] = []
+    /// The page's segment filter (#7102): the Segments pane's bar, the app's one filter field, in this bar. nil
+    /// where the canvas has no segments to filter; then the bar has no field.
+    var segmentsFilter: Binding<SegmentsFilter>?
+    var segmentsFilterOptions = SegmentsFilter.Options()
+    var segmentsFilterCount: (matched: Int, total: Int)?
 
     // ─── Loupe (image + PDF; nil ⇒ greyed) ───
     var loupeEnabled: Binding<Bool>?
@@ -206,6 +211,10 @@ struct ReaderToolbar: View {
     private var quietBody: some View {
         MiniToolbar(content: {
             chromeSection
+            if let segmentsFilter {
+                SegmentsFilterBar(filter: segmentsFilter, options: segmentsFilterOptions, count: segmentsFilterCount)
+                    .frame(maxWidth: 360)
+            }
             Spacer(minLength: 0)
             pageLayoutSection
             Spacer()

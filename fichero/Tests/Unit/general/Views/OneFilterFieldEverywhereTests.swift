@@ -33,4 +33,30 @@ struct OneFilterFieldEverywhereTests {
         #expect(!bar.contains("TextField("), "the Segments bar has a field of its own again")
         #expect(!bar.contains("slider.horizontal.3"), "a second filter menu beside the field's own")
     }
+
+    @Test func theSourceBarMountsTheSameFieldAndThePageDrawsOnlyWhatTheFilterLeaves() throws {
+        let bar = try AppSource.text("Views/Reader/ReaderToolbar.swift")
+        #expect(bar.contains("SegmentsFilterBar(filter: segmentsFilter"))
+        #expect(!bar.contains("TextField("))
+        let source = try AppSource.text("Views/Preview/ImageViewer/ZoomableImagePreviewMac+Overlays.swift")
+        #expect(source.contains("segmentsFilter: $sourceFilter"))
+        let boxes = try AppSource.text("Views/Preview/ImageViewer/Regions/Zoomable/ZoomableImagePreviewMac+Regions.swift")
+        #expect(boxes.contains("SegmentsFilter.draws(segmentId: $0.box.segmentId, shown: filterShown)"))
+
+        #expect(SegmentsFilter.draws(segmentId: "l1", shown: nil))
+        #expect(SegmentsFilter.draws(segmentId: nil, shown: nil))
+        #expect(SegmentsFilter.draws(segmentId: "l1", shown: ["l1", "r1"]))
+        #expect(!SegmentsFilter.draws(segmentId: "l2", shown: ["l1", "r1"]))
+        #expect(!SegmentsFilter.draws(segmentId: nil, shown: ["l1"]))
+    }
+
+    @Test func noPaneKeepsAFilterFieldOfItsOwn() throws {
+        for host in ["Views/Sidebar/Sections/SidebarBottomToolbar.swift", "Views/Library/LibraryView+MiniToolbar.swift",
+                     "Views/Reader/ReaderToolbar.swift", "Views/Reader/Page/ReadingPaneView+Tabs.swift",
+                     "Views/Segments/SegmentsFilterBar.swift"] {
+            let text = try AppSource.text(host)
+            #expect(!text.contains("TextField("), "\(host) draws a text field of its own")
+            #expect(text.contains("PaneFilterField(") || text.contains("SegmentsFilterBar("), "\(host) lost the shared field")
+        }
+    }
 }

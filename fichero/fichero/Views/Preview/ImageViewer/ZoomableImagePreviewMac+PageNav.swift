@@ -65,4 +65,19 @@ extension ZoomableImagePreview {
         )
     }
 }
+extension ZoomableImagePreview {
+    /// The page's segments the bar's filter reads: the working pass's, as the Segments pane lists them.
+    var sourceFilterSegments: [Segment] {
+        guard let documentId, let segmentService else { return [] }
+        return SegmentStore.shared(for: segmentService).workingSegments(documentId: documentId)
+    }
+
+    /// Work out what the bar's filter leaves on this page; nil while it is off.
+    func refreshSourceFilter() {
+        guard sourceFilter.isActive, let documentId, let segmentService else { return sourceFilterResult = nil }
+        let flags = FlaggedLineStore.shared(for: segmentService).flagsByDocument[documentId]
+        sourceFilterResult = sourceFilter.apply(to: sourceFilterSegments, flagged: Set((flags ?? [:]).keys))
+    }
+}
+
 #endif

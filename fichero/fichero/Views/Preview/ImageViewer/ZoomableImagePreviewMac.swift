@@ -220,6 +220,9 @@ struct ZoomableImagePreview: View {
     /// The page's segments' boxes in the shown rendition's pixels (#6420), for the rendition named by `id`.
     @State var renditionBoxes: (id: String, answer: SegmentBoxesOnRendition)?
     @State var mappedGeometryCache: OCRGeometry?
+    /// The Source bar's filter (#7102), the Segments pane's rule, and what it leaves on this page; nil while it is off.
+    @State var sourceFilter = SegmentsFilter()
+    @State var sourceFilterResult: SegmentsFilter.Result?
     /// THIS pane's region selection (#5020): never another pane's. The window's focus points at it
     /// once the pane is used (`WindowState.focusedRegionSelection`).
     @State var regionSelection = RegionSelection()
@@ -502,6 +505,11 @@ extension ZoomableImagePreview {
     private var keyboardLayer: some View {
         observationLayer
             // Esc dismisses the loupe (Daniel, 2026-08-29).
+            // The Source bar's filter (#7102): what it leaves is worked out when it or the page's segments change,
+            // never per draw; a new page starts unfiltered, as the Segments pane does.
+            .onChange(of: sourceFilter) { _, _ in refreshSourceFilter() }
+            .onChange(of: ocrGeometry) { _, _ in refreshSourceFilter() }
+            .onChange(of: documentId) { _, _ in sourceFilter = SegmentsFilter() }
             .onKeyPress(.escape, phases: .down) { _ in
                 guard loupeEnabled else { return .ignored }
                 loupeEnabled = false
