@@ -489,6 +489,11 @@ A project's settings:
 - **Its defaults** (the recipe's profile, as overridden): languages, scripts, period, direction,
   where the line sits, guideline and level of normalisation, fonts, metadata fields, the views
   that open first.
+- **Its translation language** (owner direction 2026-11-28, #7162): what the names and statements
+  of the knowledge graph are also shown in, beside the original: a language, or a level of the
+  material's own language such as modernised. Chosen in setup, changed in the Inspector, and set
+  on a folder for a collection that differs (`source.project.translation-language`). What it
+  does to a statement is `kg/kg-entities-and-statements.md`, section K.
 - **Its rules**: whether pages may leave this machine (`source.project.stays-local`); what counts
   as the record, strict or relaxed (a new project is strict); rights defaults
   (`rights-and-access.md`).
@@ -3652,6 +3657,30 @@ Setup
   stages: Normalise offers as written, abbreviations expanded, normalised spelling and modernised;
   Translate's target is any language, found by the language search. *Test:* pytest, the two stages and
   their questions; pure Swift, Translate's target field is the language search.
+- `source.project.translation-language` — **[GAP]** (#7162; owner direction 2026-11-28) a project holds a translation language at
+  the project rung of the cascade, and a folder may hold its own; a statement's target is the value resolved for the
+  folder its page is in. The value is one of the reading-level values (`source.recipe.into-what-is-a-multi-select`): a
+  language as `translation:<tag>`, or a level of the material's language such as `modernised`; none is a value, and then
+  originals are shown alone. It is shown and edited in the Inspector when the library or a folder is selected, with where
+  the value came from. Changing it starts no run and deletes nothing: translations made for the old value stay on their
+  statements, and the plan says how many statements have no current translation for the new one and offers the Step. Not
+  built: no project or folder setting of this name exists; the nearest thing is the Translate stage's `translate_into`
+  answer (`recipes/stages.py`), which reaches the reading run only. *Tests (to write):*
+  `test_translation_language_resolves_through_the_cascade_7162.py` in fichero-server/tests/unit/recipes/; pure Swift, the
+  Inspector row and its source label.
+- `source.onboard.translation-language-is-asked` — **[GAP]** (#7162) setup asks it once, on What you want to do, when Names or
+  Statements is ticked: "Also show names and statements in", with None, one "Modernised" choice per language of the
+  material, and any language through the language search. It is the same saved value the Translate stage's "Into which
+  language?" writes (`translate_into`), so ticking both asks once and a project cannot hold two by accident (open question
+  19). Nothing is pre-filled: an unanswered question is None. *Tests (to write):*
+  `test_translation_language_is_asked_once_7162.py`; pure Swift, the question shows under Statements and not without it.
+- `source.recipe.translate-statements-step` — **[GAP]** (#7162; `kg.lang.translated-by-a-recipe-step`) the job registry gains
+  `translate-statements` (takes statements, gives statement translations; needs a model; a language job and a rewriting
+  job for the egress rule). The assembled recipe holds one Step of that job after `find-statements` whenever statements
+  are on and the resolved translation language is not None; its Tool is `text_translate`; it belongs to the Statements
+  stage, not Translate. A page is done for the Step when every statement on it has a current translation for the
+  target. A folder with its own translation language runs the Step with its own target and no second recipe. *Test (to
+  write):* `test_translate_statements_step_is_assembled_7162.py`.
 - `source.onboard.stages.page-trains` — **[PARTIAL]** (#5668) **Built 2026-10-11 (app), not yet seen:** the stage page shows the engine's train offers for its own jobs (`RecipeTrainOffersFields(onlyJobs:)`, `RecipeSetupStore.trainOffers(forJobs:)`); pinned by `SetupStagesTests`. each stage page offers training or fine-tuning
   for its step (Kraken, spaCy, Core ML, MLX LoRA) where the step can be trained. *Test:* pure Swift, a
   trainable stage's page offers it and another's does not. **Superseded by `source.recipe.train-offered-once-ready` (#5804):** there is no Train step and no per-stage "Train your own" block; Set Up ends at Ready, which shows the offers only once there are some.
@@ -4850,6 +4879,11 @@ To be filled at approval. The legs this slice will need, so the gap is visible:
 
 ## Rulings
 
+- **2026-11-28 (#7162), owner direction, in this spec's words:** each project has a translation language, chosen in
+  onboarding, changeable later and settable per collection; it may be a modernised form of the material's own language,
+  English, or any other language. Names and statements are shown in the original and in it, together; the original is
+  the record. Behaviours: `source.project.translation-language`, `source.onboard.translation-language-is-asked`,
+  `source.recipe.translate-statements-step`; the statement side is `kg/kg-entities-and-statements.md`, section K.
 - **2026-10-04 (#5444, refines #5217):** in a recipe, a page's text is tied to its lines
   automatically wherever the alignment scores above a match threshold. A line whose alignment is
   doubtful is still given its best stretch, but it is flagged for review and stays out of the
@@ -5022,6 +5056,16 @@ Part B of #6443 (the builder's audit is part A, in the issue's comment). Engine 
 
 Amended 2026-11-08 21:12 (the owner's one go during the spec pause; the builder's comment on #6443, section "level readings (Normalise) and promotion", code read `workflows/tools/llm_base.py`, `api/routes/document/content_representations.py`, `models/readings.py`): the step also covers LEVEL READINGS, the four bullets below. The landed bullets above are untouched; what they say of a page reader's text now holds for a level reading made on a whole page, and the enumeration test gains the level rows. Still no new route: the per-segment run exists (`write_readings` through the `segment_target` path of `llm_base`), the tie is the existing check run, `reading.choose` and `representation.revise` are existing actions.
 
+### Stage 4 — The translation language of a project and a collection (owner 2026-11-28)
+
+#### Step 4.1 — the setting in the cascade, the setup question, the Step in the assembled recipe (#7162)
+- Behaviours: `source.project.translation-language`, `source.onboard.translation-language-is-asked`, `source.recipe.translate-statements-step`
+- Tests: test_translation_language_resolves_through_the_cascade_7162.py (not yet written), test_translation_language_is_asked_once_7162.py (not yet written), test_translate_statements_step_is_assembled_7162.py (not yet written)
+- Depends on: none
+- Size: M
+
+Engine first: the setting and its resolution, the question on the stage list, the job in the registry and its place in the assembled recipe. The Step's own work (the record it writes, stale entries, corrections) is Steps 9.1 to 9.3 of `kg/kg-entities-and-statements.md`. The app's Inspector row and setup question follow in the same step only if it stays under 25 files; otherwise they are cut as Step 4.2 before building.
+
 ## Open questions (with recommendations)
 
 Ruled 2026-10-01 (former questions 1-4):
@@ -5116,6 +5160,13 @@ Ruled 2026-10-01 (former questions 1-4):
     (Latin: Caroline minuscule, Gothic textualis, Gothic cursiva, Secretary, Humanistic, Italic,
     Kurrent, Copperplate; others as their own lists grow), each with the Hugging Face tags it maps to;
     anything typed is kept as typed, and Not sure is an answer.
+
+19. **One translation language for readings and for statements, or two** (#7162, 2026-11-28). Open. The Translate stage
+    already asks "Into which language?" for a page's reading; the owner's direction adds a translation language for names
+    and statements. *Recommend:* one saved value, asked once, read by both Steps
+    (`source.onboard.translation-language-is-asked`); a project that wants its readings in one language and its statements
+    in another sets the second on the Step. The other questions this direction raises are in
+    `kg/kg-entities-and-statements.md`, "Open questions for the owner".
 
 **Not asked** (already decided by rulings): purpose first; purpose decides layers; offer, never
 hide; the recipe's contents; deterministic rules; the flagship and generated paths; the bake-off;
