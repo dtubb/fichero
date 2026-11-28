@@ -291,3 +291,145 @@ Fallbacks for the iOS-only ones: `navigationSubtitle` left out before 26 (the li
 **The cost of the Mac floor, in steps:** 9 (Stage 1's probe, then Stage 2 and Stage 3 of the build order), of which
 the code changes are 4 small ones (17 places in 9 files, and the helper). The risk is not the count: it is what only
 shows when running on Sequoia.
+
+## 3. The client app (Intel and Apple silicon, no engine)
+
+A second Mac product: the same app with no engine inside it, which opens a library that another Mac (or a server)
+is serving, as the iPhone and iPad app does. It is the build for Intel Macs, and for any Mac whose owner wants the
+models to run somewhere else.
+
+What exists already, and is reused unchanged:
+
+- The app decides once how it gets its engine: `EngineProvisioningStrategy` in
+  `fichero/fichero/Services/EngineConfig+Launch.swift` has `configuredRemote` ("connect to it, never spawn a local
+  engine") beside `releaseEmbedded`, and `MacLaunchConnectionMode.remoteConnectionChooser` shows the connect window
+  when Option is held at launch.
+- Finding a host: `fichero/fichero/Services/Connectivity/BonjourDiscoveryService.swift` and `NearbyHosts.swift` on
+  the local network; a typed address or a `.ts.net` name otherwise
+  (`fichero/fichero/Views/Settings/Sharing/Pairing/MacRemoteClientPairingSection.swift`).
+- Signing in: a pairing code or link with Multi-user off, an account with it on; a `.local` host is pinned by its
+  key, a `.ts.net` host is trusted by its public certificate (`transport/ios-sign-in.md`,
+  `transport/multiuser-always-on.md`, `source/sharing-two-macs.md`). Every device is its own revocable session.
+- Transport: HTTPS through `FicheroAPIClient` (`TransportMode.https`); the Unix socket is only for an engine on the
+  same Mac.
+- The engine side needs nothing new: a Mac with Sharing on is already a host.
+
+What is new is small and is mostly subtraction: a configuration that embeds nothing and builds both architectures, a
+first launch that goes straight to the connect window, and the Mac-only features that assume an engine on this Mac
+turned off by one rule instead of by accident.
+
+**The universal build.** The app's own code and the client package are Swift with no architecture-specific source;
+the package's dependencies (swift-openapi, swift-nio, async-http-client) and Sparkle 2.9.6 are built from source or
+shipped for both architectures. `EXCLUDED_ARCHS = x86_64` is set on the project's configurations today because the
+engine is arm64 only. Not measured: an x86_64 compile of the app (Step 4.2 is that compile).
+
+**What it can do with no engine of its own.** Everything the engine's API serves: browse, search, read, edit, mark,
+run recipes and models (on the host), chat, export through the engine. What it cannot, because it assumed a local
+engine or a shared disk: import by path (the host cannot read this Mac's disk, so files are sent, as the phone
+sends a capture), Reveal in Finder and open-the-original for files that live on the host, a synced or watched
+folder, creating or moving a library, the local runtimes and model downloads of this Mac, Apple Intelligence on
+this Mac, starting, stopping or reading the log of an engine, and the local CLI and MCP socket.
+
+### What the person sees
+
+- **Where it opens.** The client is its own app in the Dock. With no host saved, its first window is the connect
+  window: the Macs found nearby as rows, "Connect by address…", and the sign-in step the chosen host asks for. With a
+  host saved, it opens that library's window and the connect window is in the app menu as "Connect to Another Mac…".
+- **Empty.** No Mac found nearby: the list says "No Macs found on this network" with one line on how to turn Sharing
+  on at the host, and the address field stays.
+- **Loading.** While it is reaching the host or signing in, the window says "Connecting to <host>…" with Cancel, and
+  gives up in the 20 seconds `multiuser.signing-in-is-bounded` rules.
+- **Error.** The host is unreachable, refuses the sign-in, or runs an engine this client cannot talk to: one alert
+  on the window that names which of the three, with Try Again and Choose Another Mac (never a strip across the
+  window, #7077).
+- **A feature that needs an engine on this Mac.** Its menu item or button is present and disabled, with the help
+  text "Runs on the Mac that holds the library"; it is never missing and never an error after the click.
+- Acceptance: a UI test starts the client with no saved host and an engine listening on the test's port, sees the
+  connect window first, connects by address, and lands in the library window; with the engine stopped it sees the
+  one alert.
+
+### Behaviours: the client app
+
+- `thin.is-a-configuration` [GAP] (#5730) — the client is a build configuration `Client` of the one `Fichero` target
+  and a scheme `Fichero (Client)`, not a second target. It defines `FICHERO_CLIENT`, does not exclude `x86_64`, is
+  sandboxed with network client and no network server, and the `Embed Fichero Server` phase stages and copies nothing
+  for it. Acceptance: a guard reads the project and fails when the configuration embeds the engine, excludes an
+  architecture, or another configuration defines `FICHERO_CLIENT`. Test: `test_check_client_configuration.py` under
+  `fichero-server/tests/unit/scripts/` for a guard `check_client_configuration.py` (not yet written). The project file
+  is edited as text, as `config.mas-is-a-configuration` was, in that step and not before.
+- `thin.is-its-own-app` [GAP] (#5730) — the client has its own bundle identifier, product name and update feed, so
+  it installs beside the full app and neither is ever offered the other's update (question 5). Acceptance: the
+  guard above checks the identifier differs from the full app's and that the client's `SUFeedURL` is not the full
+  app's. Test: the same file, its own case (not yet written).
+- `thin.never-starts-an-engine` [GAP] (#5730) — in a client build the provisioning strategy is `configuredRemote`
+  with a host saved and the connect window without one; `releaseEmbedded` and `debugExternal` are unreachable, and
+  no code path spawns a process or probes localhost. Acceptance: the pure decision returns only those two for every
+  input when `FICHERO_CLIENT` is set. Test: `ClientProvisioningTests.swift` under `fichero/Tests/Unit/general/`
+  (not yet written).
+- `thin.first-window-is-connect` [GAP] (#5730) — as "What the person sees": the connect window without Option, the
+  nearby list, the address field, the host's own sign-in. Acceptance: the UI test of that section. Test:
+  `ClientConnectUITests.swift` under `fichero/Tests/UI/mac/` (not yet written).
+- `thin.local-engine-features-are-off-by-one-rule` [GAP] (#5730) — one table names every feature that assumes an
+  engine on this Mac (the list above is its first draft; the step that builds it reads each of the 52 uses of
+  `EmbeddedBackendService` and the `#if os(macOS)` blocks that reach the local disk), and every such control asks
+  that table. Acceptance: with `FICHERO_CLIENT`, each control in the table is disabled with the help text, and a
+  source test finds no use of the engine-process service outside the table's gate. Test:
+  `ClientCapabilityTableTests.swift` (not yet written).
+- `thin.import-sends-the-file` [GAP] (#5730) — dropping or choosing a file in the client uploads it to the host, with
+  progress and the host's refusal shown as the import's own error; it never sends a path. Acceptance: an import of
+  one image from the client appears in the host's library, and the request carries the bytes. Test:
+  `test_client_import_uploads.py` (engine route) and `ClientImportTests.swift` (not yet written). Whether the upload
+  route the phone's capture uses takes every importable type is read in that step; if not, the route comes first.
+- `thin.refuses-an-engine-it-cannot-talk-to` [PARTIAL] (#5730) — a client whose API contract the host's engine does
+  not accept says so in the connect error, with both versions. Built: the contract check
+  (`ContractCompatibility.swift` in the client package). Not built: the alert's words in the client. Test:
+  `ClientContractAlertTests.swift` (not yet written).
+- `thin.universal-binary` [GAP] (#5730) — the built client's executable and every framework inside it carry both
+  `x86_64` and `arm64`. Acceptance: a check over the built app runs `lipo -archs` on each Mach-O file and fails,
+  naming the file, when one lacks either. Test: `test_check_universal_app.py` (a fixture app with one thin
+  framework is refused) (not yet written); the run is `hosted.client-launches-on-intel`.
+- `thin.release-is-a-dmg` [GAP] (#5730) — the release lane builds, signs, notarizes and smokes the client DMG beside
+  the full one and writes its own feed; the smoke is the launch to the connect window. Acceptance: the release run's
+  report has a `client` part with its own result. Test: `test_release_run.py` (a client stage case) (not yet
+  written). The Mac App Store is not asked for here.
+
+**The cost of the client, in steps:** 8 (Stage 4), the largest being the capability table (M). It depends on Stage 2
+(the floor), because an Intel Mac is on Sequoia or Tahoe.
+
+## 4. Intel standalone, cloud models only (costed, not planned)
+
+An x86_64 engine with no local readers. The engine's stack on Intel, from the lock (L1) and PyPI (P1 to P3):
+
+| Package (locked) | Intel macOS wheel at the locked version | Last version with one |
+|---|---|---|
+| `mlx` 0.32.3 | none; arm64 only, and the documentation says Apple silicon | never had one |
+| `torch` 2.14.0, `torchvision` 0.29.0 | none | torch 2.2.2 (March 2024); Intel builds ended with 2.3 (P3) |
+| Kraken 7.1.1 | pure Python, but needs torch 2.9 or newer | none usable: its torch has no Intel wheel |
+| `onnxruntime` 1.29.0 (under `fastembed`) | none | not pinned down; 1.24.2 already had none |
+| `kreuzberg` 4.10.4 | none | no 4.x release has one; 3.x is pure Python |
+| `lancedb` 0.41.0, `pylance` 14.0.3 | none | lancedb 0.25.3 (November 2025); pylance in its 0.x line |
+| `cryptography` 50.0.2 | none | 48.0.1 (universal2, June 2026) |
+| `zeroconf` 0.154.0 | none; builds from its source distribution | — |
+| `duckdb`, `spacy`, `PyMuPDF`, `opencv-python-headless` (15.0), `pypdfium2`, `pyarrow`, `scipy` | yes | — |
+
+So 8 locked packages have no Intel wheel, and the embedded Python and Briefcase themselves support x86_64 and
+universal builds (P4). The smallest form that could work:
+
+- no MLX, no torch, no Kraken, no local embeddings (`fastembed`), so no local reader, no local recognition, and
+  search by meaning only through a cloud embedding model;
+- `kreuzberg` replaced or dropped, so PDF text comes from PyMuPDF and pdfium alone;
+- the vector store pinned a year back (`lancedb` 0.25.3) or built from source with a Rust toolchain at every build;
+- `cryptography` held at 48.0.1 for as long as Intel is supported, whatever is fixed after it;
+- a second resolution of the lock for `platform_machine == 'x86_64'`, a second bundle, a second DMG and feed, and
+  every release tested three times.
+
+Estimate: 3 stages, about 14 steps (a dependency profile and its lock; the engine's start with every local feature
+reporting "not on this Mac"; the bundle, signing, release and smoke), and then a standing cost at each dependency
+update. The audience is the four Intel Macs on Tahoe's list and the Sequoia row of section 1, on an OS line that
+ends at Tahoe. The client app reaches the same Macs for 8 steps and no second dependency set, so the recommendation
+(question 6) is not to build this.
+
+- `intel.standalone-is-not-built-without-a-ruling` [GAP] (#5730) — no x86_64 engine, lock profile or bundle is added
+  to the tree until the owner answers question 6 with yes; the client app is the Intel product. Acceptance:
+  `universal_build` stays `false` and the lock has one resolution. Test: `test_engine_bundle_is_arm64_only.py` under
+  `fichero-server/tests/unit/scripts/` (not yet written).
