@@ -102,7 +102,10 @@ final class PaneHeadCollapsesTests: XCTestCase {
         let menuFrame = try await frame(PaneHeadMetrics.menuIslandIdentifier, in: probe, under: wide)
         let menuIsland = try XCTUnwrap(menuFrame)
         XCTAssertEqual(menuIsland.height, PaneHeadMetrics.capsuleHeight, accuracy: 0.5)
-        XCTAssertLessThanOrEqual(PaneHeadMetrics.capsuleHeight, 26, "a little shorter than the old ~28pt capsules")
+        XCTAssertLessThanOrEqual(PaneHeadMetrics.capsuleHeight, 22, "shorter again: room above the buttons (owner 2026-11-28)")
+        // The row sits below the head's top edge with space above it, inside the head's one fixed height.
+        XCTAssertGreaterThanOrEqual(PaneHeadMetrics.rowTopInset, 6)
+        XCTAssertLessThanOrEqual(PaneHeadMetrics.rowTopInset + PaneHeadMetrics.capsuleHeight, PaneHeadMetrics.barHeight)
     }
 
     /// The frame the head reported for this part (in the hosting view's space); waits for SwiftUI's layout

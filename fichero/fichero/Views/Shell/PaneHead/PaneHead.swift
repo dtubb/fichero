@@ -154,6 +154,7 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
                     .frame(height: PaneHeadMetrics.toolsRowHeight, alignment: .leading)
             }
         }
+        .padding(.top, PaneHeadMetrics.rowTopInset)
         .padding(.leading, PaneHeadMetrics.inset)
         // Extra trailing room (Daniel, 2026-08-23): the "+" must not sit
         // over a scroll bar when the pane has one.
@@ -569,7 +570,9 @@ enum PaneHeadMetrics {
     static let capsuleSpacing: CGFloat = 8
     static let capsulePadding: CGFloat = 8
     /// Every head capsule's one height (the menu, the navigation, the tools), small controls inside it.
-    static let capsuleHeight: CGFloat = 24
+    static let capsuleHeight: CGFloat = 22
+    /// Space above the head's row, so its buttons do not sit on the pane's top edge (owner 2026-11-28).
+    static let rowTopInset: CGFloat = 6
     static let dividerHeight: CGFloat = 14
     /// The overflow "…" menu's accessibility identifier (#5213).
     static let overflowIdentifier = "PaneHeadOverflow"
