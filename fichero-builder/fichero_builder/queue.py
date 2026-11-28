@@ -3064,8 +3064,9 @@ LANES_CAP: list = [0]  # the phase's workers cap (0 = none: workers_n as started
 
 
 def from_roadmap(root, cfg: dict, now: float | None = None, open_counts=None) -> None:
-    """local.loop.from-roadmap: with [loop].from_roadmap, the lanes ticked are the current phase's `lane_ids`, the hand-named
-    [loop].only lanes and `owner-bugs`; the workers are capped at the phase's `lanes` plus the spec lane. A roadmap that cannot be
+    """local.loop.from-roadmap: with [loop].from_roadmap, the lanes ticked are the current phase's `lane_ids`, its milestones' own
+    lanes (local.loop.feed-by-phase: the feed takes only its milestones), the rotating slot's lane, the hand-named [loop].only lanes
+    and `owner-bugs`; the workers are capped at the phase's `lanes` plus the spec lane. A roadmap that cannot be
     read, or a GitHub that does not answer, keeps [loop].only as it is, with one row a spell."""
     from fichero_builder import roadmap
     now = time.time() if now is None else now
@@ -3078,11 +3079,15 @@ def from_roadmap(root, cfg: dict, now: float | None = None, open_counts=None) ->
             counts = (open_counts or roadmap.open_counts)(root)
             if counts is None:
                 raise roadmap.Missing("GitHub did not answer the milestones' open counts")
-            p = roadmap.current(roadmap.load(root), counts.get)
+            was = PHASE.get("id")
             PHASE.clear()
+            d = roadmap.load(root)
+            p = roadmap.current(d, counts.get)
             PHASE.update(at=now, id=p["id"] if p else "", lanes=int(p.get("lanes") or 0) if p else 0,
-                         lane_ids=tuple(p.get("lane_ids") or ()) if p else (), why="")
-            journal.append("loop", state="phase", phase=PHASE["id"], lanes=PHASE["lanes"], lane_ids=list(PHASE["lane_ids"]))
+                         lane_ids=tuple(p.get("lane_ids") or ()) if p else (), milestones=tuple(p.get("milestones") or ()) if p else (),
+                         rotate=tuple(d.get("rotate") or ()), why="")
+            if PHASE["id"] != was:  # one row a change of phase
+                journal.append("loop", state="phase", phase=PHASE["id"], lanes=PHASE["lanes"], lane_ids=list(PHASE["lane_ids"]))
         except roadmap.Missing as e:
             if PHASE.get("why") != str(e):
                 journal.append("loop", state="roadmap-unread", detail=str(e)[:300])
@@ -3090,8 +3095,44 @@ def from_roadmap(root, cfg: dict, now: float | None = None, open_counts=None) ->
     if not PHASE.get("id"):
         LANES_CAP[0] = 0
         return
-    ONLY[0] = tuple(dict.fromkeys((*PHASE["lane_ids"], *cfg.get("only", ()), "owner-bugs")))
+    # the phase's milestones' own lanes too (feed names a milestone's lane by its slug), and the one rotating slot
+    turn = rotation(PHASE.get("rotate", ()), load())
+    ONLY[0] = tuple(dict.fromkeys((*PHASE["lane_ids"], *(slug(m) for m in PHASE.get("milestones", ())), *((turn,) if turn else ()),
+                                   *cfg.get("only", ()), "owner-bugs")))
     LANES_CAP[0] = PHASE["lanes"] + SPEC_LANES if PHASE["lanes"] else 0
+
+
+def _landed_n(lane: dict) -> int:
+    return sum(1 for s in lane.get("steps", ()) if s["state"] == "landed")
+
+
+def _has_work(lane: dict | None) -> bool:
+    return bool(lane) and lane["cursor"] < len(lane["steps"]) and lane["steps"][lane["cursor"]]["state"] not in ("blocked", "parked") and not lane.get("hold")
+
+
+def rotation(order: tuple, lanes: list[dict]) -> str:
+    """Owner 2026-11-28: one slot of the phase rotates through `roadmap.yaml`'s `rotate:` lanes (KG, canvas-organize, read-any-hand), so
+    none is forgotten. A lane keeps the slot until it lands a step, runs out of steps, or blocks; then the next one with work takes it.
+    The turn is kept in `<state>/rotation.json`; '' when none has work."""
+    if not order:
+        return ""
+    by = {x["id"]: x for x in lanes}
+    f = journal.STATE / "rotation.json"
+    try:
+        cur = json.loads(f.read_text())
+    except (OSError, ValueError):
+        cur = {}
+    lane = by.get(cur.get("lane", ""))
+    if cur.get("lane") in order and _has_work(lane) and _landed_n(lane) == cur.get("landed", -1):
+        return cur["lane"]
+    start = (order.index(cur["lane"]) + 1) if cur.get("lane") in order else 0
+    for k in range(len(order)):
+        nxt = order[(start + k) % len(order)]
+        if _has_work(by.get(nxt)):
+            f.write_text(json.dumps({"lane": nxt, "landed": _landed_n(by[nxt])}))
+            journal.append("loop", state="rotation", lane=nxt, detail=f"the rotating slot goes to {nxt}" + (f" after {cur['lane']}" if cur.get("lane") else ""))
+            return nxt
+    return ""
 
 
 def reload_rules(root) -> None:
@@ -4330,6 +4371,8 @@ def next_in_order(root, taken: set, gh: str = "gh") -> tuple | None:
     rules = tomllib.loads((root / "harness.toml").read_text())
     for title, spec in triage.build_order(root)[0]:
         lane = slug(title)
+        if PHASE.get("id") and title not in PHASE.get("milestones", ()):  # local.loop.feed-by-phase: only the current phase's milestones
+            continue
         if lane in taken or lane in _SKIPPED or not spec:
             continue
         if owner := external_owner(spec, title):  # a session of its own works this spec: a lane here would duplicate it
