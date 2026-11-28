@@ -22,6 +22,8 @@ struct ReadingOrderPicker: View {
     @State var flowsOnto = ReadingOrderChoice.FlowsOnto()
     /// The pass a "Delete This Order…" asks to delete, while its confirmation shows.
     @State private var confirmingPassDelete: String?
+    /// Manage Orders… (`source.editor.orders.managed-in-one-sheet`): from this menu and from Page › Orders.
+    @State private var managing = false
 
     private var shown: ReadingOrderSummary? { store.orders.first { $0.id == store.orderId } }
 
@@ -50,6 +52,8 @@ struct ReadingOrderPicker: View {
                     Button("New Order…") { name = ""; naming = .named }
                     Button("New Flow…") { name = ""; naming = .flow }
                     continueFlowMenu
+                    Divider()
+                    Button("Manage Orders…") { managing = true }
                     if let passId = ReadingOrderChoice.deletablePass(shown) {
                         Divider()
                         Button("Delete This Order…", role: .destructive) { confirmingPassDelete = passId }
@@ -76,6 +80,8 @@ struct ReadingOrderPicker: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .task(id: documentId) { await loadFlowsOnto() }
+        .sheet(isPresented: $managing) { ManageOrdersSheet(documentId: documentId, store: store) }
+        .onReceive(NotificationCenter.default.publisher(for: .manageOrders)) { _ in managing = true }
         .confirmationDialog("Delete this order and the pass it comes from?",
                             isPresented: Binding(get: { confirmingPassDelete != nil }, set: { if !$0 { confirmingPassDelete = nil } })) {
             Button("Delete", role: .destructive) {
@@ -174,6 +180,11 @@ struct ReadingOrderPicker: View {
             note = "No neighbour: \(error.localizedDescription)"
         }
     }
+}
+
+extension Notification.Name {
+    /// Page › Orders › Manage Orders…: the Order list in front opens its sheet.
+    static let manageOrders = Notification.Name("manageOrders")
 }
 
 /// Continue a Flow Here (#5160 residue, `source.segment.flow`): a flow ending on an earlier page of this
