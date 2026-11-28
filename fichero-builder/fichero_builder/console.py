@@ -953,7 +953,12 @@ def roadmap_refresh() -> None:
     try:
         today = time.strftime("%Y-%m-%d")
         rows = journal.read_cached()
-        v = eta.view(eta.fetch(ROOT), today, rows)
+        try:  # builder-console.roadmap.eta: each phase too, once roadmap.yaml can be read
+            from fichero_builder import roadmap
+            groups = roadmap.groups(roadmap.load(ROOT))
+        except roadmap.Missing:
+            groups = {}
+        v = eta.view(eta.fetch(ROOT), today, rows, groups)
         if not any(r.get("event") == "eta" and str(r.get("ts", ""))[:10] == today for r in rows):
             p50 = {g: e["14"]["p50"] for g, e in v["estimates"].items()}
             journal.append("eta", p50=p50, line=eta.line(v["estimates"]))

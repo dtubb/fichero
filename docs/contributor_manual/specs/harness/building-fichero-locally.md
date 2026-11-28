@@ -3062,6 +3062,15 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `POST /api/action` with the page's token and a loopback Host, onto the verb allow-list, one `console` row each. The new
   routes `/api/lane/<id>`, `/api/runs`, `/api/work` are GET only. Test: fichero-builder/tests/test_status_page.py (extend
   with the three routes).
+- `local.roadmap.check` [OK] (owner 2026-11-28, master plan section 10 step 2) (`roadmap.py`) — `specs/roadmap.yaml`, beside
+  build-order.md, names the phases (id, title, ends, release, lanes, exit, lane_ids, milestones, `planned` milestones not yet
+  made, document) and the public themes. `builder roadmap check` refuses a phase with no id or no exit, a phase id twice, a
+  build-order "In order" milestone in no phase or in two, and a phase's milestone not in build-order.md or not on GitHub; a
+  phase's `planned` milestones are listed as notes. The ETA's groups are its phases once it reads. PyYAML is an optional
+  dependency (`roadmap`), imported lazily; without it the verb refuses with a `roadmap` row. Tests:
+  `fichero-builder/tests/test_roadmap.py`.
+- `local.roadmap.questions` [OK] — `builder roadmap questions [--all] [--json]` lists `roadmap/questions.yaml`'s questions with no
+  answer (with `--all`, every one), each with its group, recommendation and milestone. Tests: `fichero-builder/tests/test_roadmap.py`.
 - `builder-console.roadmap.eta` [OK] (owner 2026-11-28, master plan section 10 step 1) (`eta.py`) — for each milestone, each
   roadmap phase and the whole backlog: the open issues divided by the net close rate (closed minus opened a day) over the trailing
   7 and 14 days, the rate bootstrapped by resampling those days, shown as the 20th, 50th and 80th percentile dates, never one
