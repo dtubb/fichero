@@ -833,8 +833,14 @@ the right; the same pane in a main window keeps the table and drops Time, Cost a
   night:* a paused row's line ("Paused: <row>: <why>") is the person's, a warning, so Problems shows it (engine,
   `test_the_paused_rows_log_says_why_it_is_paused`); an empty log says "Nothing written" only for a row not started, "No
   problems in this row's log." under Problems, and "The engine wrote no lines for this row." for one that ran
-  (`ActivityLogFilter.emptyWords`). *Not yet:* the raw text of the pause's cause in the log. *Test:* the existing
-  `ActivityLogFilter` tests extended (`emptyWords`).
+  (`ActivityLogFilter.emptyWords`). *Built 2026-11-28:* the raw text of the pause's cause is a line of the row's log
+  ("<error type>: <error text>", a warning among the developer's lines, so Everything shows it; engine,
+  `test_the_paused_rows_log_keeps_the_raw_text_of_its_cause`). *Not yet:* a test of the acceptance's first half, a page
+  that ran six steps showing its lines for each (the one page test is a single failed call's row,
+  `test_activity_details_log__a_run_with_a_failed_page_says_so_newest_last`). *Test:*
+  `fichero/Tests/Unit/general/Models/ActivityLogFilterTests.swift` (`emptyWords`),
+  `fichero-server/tests/unit/jobs/test_kept_export_choose_folder_6588.py`,
+  `fichero-server/tests/unit/jobs/test_activity_details_5561.py`.
 - `activity.pane.done-is-green` — **[OK]** (#6588; decision 26; `activity.pane.one-glyph-per-state`) the done glyph is
   `checkmark.circle.fill` in green; partial the check in green with its dot; failed the red X; everything else secondary. The
   table's state cell and the Inspector's versions draw the one `Glyph.tint`.
