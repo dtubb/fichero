@@ -271,8 +271,8 @@ struct PreviewMarkupSelectionVerbGuardTests {
     }
 }
 
-/// The quiet bar's what-to-show menu (2026-08-31) is the ONE owner of the
-/// page's display switches. Four entries, exact wording, and the annotation
+/// The page's display switches have ONE owner, Pane Options ▸ Show ▸ in the pane menu (#6741; the quiet bar's
+/// what-to-show menu of 2026-08-31 before it). Four entries, exact wording, and the annotation
 /// switch on by default — Daniel's container had the key stuck at 0, so every
 /// mark the markup row drew saved correctly and rendered invisible.
 struct PreviewWhatToShowMenuGuardTests {
@@ -283,7 +283,7 @@ struct PreviewWhatToShowMenuGuardTests {
     func fiveSwitchesByName() throws {
         let toolbar = try String(
             contentsOf: AppSource.root().appendingPathComponent(
-                "Views/Reader/ReaderToolbar.swift"
+                "Views/Shell/PaneHead/SourceShowMenu.swift"
             ), encoding: .utf8
         )
         for title in [

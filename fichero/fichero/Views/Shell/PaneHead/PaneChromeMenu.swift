@@ -74,6 +74,17 @@ struct PaneMenuEntries: View {
     @Environment(\.paneKindSwitcher) private var kindSwitcher
     @Environment(\.paneLeafId) private var leafId
     @Environment(WindowState.self) private var windowState: WindowState?
+    /// The Source canvas's display switches, for Show ▸; only the Source pane's head has this seam in its environment.
+    @Environment(PreviewPaneChrome.self) private var previewChrome: PreviewPaneChrome?
+
+    /// What Pane Options ▸ may hold, in its one order (`panes.head.one-menu-button`).
+    enum PaneOption: Equatable { case font, show, order }
+
+    /// Only what this pane's kind has: Font ▸ for a pane of transcription text, Show ▸ for a Source page's overlays,
+    /// Order ▸ for Layout Order. Pure, so each kind's options are tested without a head.
+    static func paneOptions(offersFont: Bool, show: SourceShowSwitches?, offersOrder: Bool) -> [PaneOption] {
+        (offersFont ? [.font] : []) + (show != nil ? [.show] : []) + (offersOrder ? [.order] : [])
+    }
 
     /// The menu button's glyph: the pane's kind icon; a generic pane glyph when the kind is not known.
     static func buttonIcon(_ kind: PaneSpec.Kind?) -> String { kind?.icon ?? "rectangle.split.2x1" }
@@ -95,22 +106,15 @@ struct PaneMenuEntries: View {
             }
         }
         if let viewAs { viewAs }
-        if offersFont, let fontStore {
-            // Pane Options ▸: only what this kind has (`panes.head.one-menu-button`); a Reader's Font today.
+        let options = Self.paneOptions(offersFont: offersFont && fontStore != nil, show: previewChrome?.showSwitches,
+                                       offersOrder: false)
+        if !options.isEmpty {
+            // Pane Options ▸: only what this kind has (`panes.head.one-menu-button`).
             Menu("Pane Options") {
-                Menu("Font") {
-                    Button("Automatic") { Task { await fontStore.choose(nil, steps: windowSteps) } }
-                    ForEach(BundledFonts.shared.familyNames, id: \.self) { name in
-                        Button {
-                            Task { await fontStore.choose(name, steps: windowSteps) }
-                        } label: {
-                            if fontStore.family == name { Label(name, systemImage: "checkmark") } else { Text(name) }
-                        }
-                    }
-                }
+                ForEach(options, id: \.self) { option in paneOption(option) }
             }
         }
-        if kindSwitcher != nil || viewAs != nil || (offersFont && fontStore != nil) { Divider() }
+        if kindSwitcher != nil || viewAs != nil || !options.isEmpty { Divider() }
         if let actions = splitActions {
             // Each a submenu of kinds: splitting ADDS that pane beside or below in one step (`panes.head.one-menu-button`).
             Menu("Split Right") {
@@ -143,6 +147,33 @@ struct PaneMenuEntries: View {
             Button(role: .destructive, action: onClose) {
                 Label(closeTitle, systemImage: "xmark")
             }
+        }
+    }
+}
+
+extension PaneMenuEntries {
+    @ViewBuilder
+    fileprivate func paneOption(_ option: PaneOption) -> some View {
+        switch option {
+        case .font:
+            if let fontStore {
+                Menu("Font") {
+                    Button("Automatic") { Task { await fontStore.choose(nil, steps: windowSteps) } }
+                    ForEach(BundledFonts.shared.familyNames, id: \.self) { name in
+                        Button {
+                            Task { await fontStore.choose(name, steps: windowSteps) }
+                        } label: {
+                            if fontStore.family == name { Label(name, systemImage: "checkmark") } else { Text(name) }
+                        }
+                    }
+                }
+            }
+        case .show:
+            if let switches = previewChrome?.showSwitches {
+                Menu("Show") { SourceShowMenuItems(switches: switches) }
+            }
+        case .order:
+            EmptyView()
         }
     }
 }

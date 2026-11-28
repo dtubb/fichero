@@ -222,79 +222,11 @@ struct ReaderToolbar: View {
         })
     }
 
-    /// What-to-show (Daniel, 2026-08-31): the library bottom bar's METADATA
-    /// glyph — `switch.2`, the same one `LibraryRowAttributesButton` uses —
-    /// not an eye, so "choose what this surface displays" reads the same in
-    /// both windows. Four display switches, nothing else: the ⓘ entry went
-    /// because the inspector has its own affordances.
-    /// Whether the What to show menu has anything to switch: false on the placeholder bar of a page still loading (or whose
-    /// original failed to load), which holds the bar's geometry with the glyph in place, greyed
-    /// (`source.preview.what-to-show-always-there`, #6010).
-    nonisolated static func whatToShowHasSwitches(hasTextBoxes: Bool, hasAnnotations: Bool, hasImage: Bool) -> Bool {
-        hasTextBoxes || hasAnnotations || hasImage
-    }
-
-    private var whatToShowHasSwitches: Bool {
-        Self.whatToShowHasSwitches(hasTextBoxes: textBoxesEnabled != nil, hasAnnotations: annotationsEnabled != nil,
-                                   hasImage: imageEnabled != nil)
-    }
-
+    /// The bar's Metadata (`panes.chrome.one-filter-pattern`). The page's display switches moved to the pane menu,
+    /// Pane Options ▸ Show ▸ (`panes.head.one-menu-button`, #6741): this says where they are, never a second copy.
     private var whatToShowMenu: some View {
-        PaneMetadataButton {
-            if !whatToShowHasSwitches { Text("Nothing to display yet") }
-            if let imageEnabled {
-                Toggle("Show Image", isOn: imageEnabled)
-                    .help("Off, only the overlays are drawn -- boxes, lines and marks on a blank page")
-                    .accessibilityIdentifier("previewShowImage")
-                Divider()
-            }
-            if let annotationsEnabled {
-                Toggle("Show Annotations", isOn: annotationsEnabled)
-            }
-            if let textBoxesEnabled {
-                Toggle("Show Word Bounding Boxes", isOn: textBoxesEnabled)
-            }
-            if let regionsEnabled {
-                Toggle("Show Regions", isOn: regionsEnabled)
-            }
-            if let linesEnabled {
-                Toggle("Show Lines", isOn: linesEnabled)
-                    .accessibilityIdentifier("previewShowLines")
-            }
-            if let inlineTextEnabled {
-                Toggle("Show Text Inline", isOn: inlineTextEnabled)
-            }
-            if let boundingBoxesEnabled {
-                Toggle("Show Bounding Box", isOn: boundingBoxesEnabled)
-                    .accessibilityIdentifier("previewShowBoundingBoxes")
-            }
-            if textBoxesEnabled != nil || regionsEnabled != nil { TextReadoutToggles() }
-            if let orderNumbersEnabled {
-                Toggle("Show Order Numbers", isOn: orderNumbersEnabled)
-                    .accessibilityIdentifier("previewShowOrderNumbers")
-            }
-            if !regionLegend.isEmpty {
-                Divider()
-                // The legend (#5426): each region's hue, its gradient from first line to last.
-                Section("Region Colours") {
-                    ForEach(Array(regionLegend.enumerated()), id: \.offset) { position, hue in
-                        Label {
-                            Text("Region \(position + 1)")
-                        } icon: {
-                            SelectionStyle.regionLegendSwatch(hue: hue)
-                        }
-                    }
-                    if let shadeByOrderEnabled {
-                        Toggle("Shade by Reading Order", isOn: shadeByOrderEnabled)
-                            .accessibilityIdentifier("previewShadeByOrder")
-                    }
-                }
-            }
-        }
-        .help("Choose what this page displays — the image, annotations, word boxes, regions, inline text")
-        .accessibilityLabel("What to show")
-        .accessibilityIdentifier("previewWhatToShow")
-        .disabled(!whatToShowHasSwitches)
+        PaneMetadataButton { Text("What this page shows: Pane Options ▸ Show in the pane menu") }
+            .accessibilityIdentifier("previewWhatToShow")
     }
 
     /// Filter: what to find on the page; the lines that hold it are highlighted on the image (`PageFind`, owner
