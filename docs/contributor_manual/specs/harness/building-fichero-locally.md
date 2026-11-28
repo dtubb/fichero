@@ -766,7 +766,8 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
 - `local.triage.judged` [OK] (#7120; manager 2026-11-28) — `builder triage-bulk judge [--batches N]`: the issues the code could not
   close (keep by milestone, question, residue; never needs-your-test) are read 50 at a time by one worker (`claude -p` as the
   jailed user in the engine repo, read-only tools, `[models].reviewer_fast`), which proposes a class with evidence; the code
-  verifies it (fixed: the sha is on the land branch and its message names the issue; duplicate: an older issue that exists;
+  verifies it (fixed: every ask of the issue, in its own words, shown done by a sha on the land branch or a repo file
+  (review 2026-11-28, #7105); duplicate: an older issue that exists;
   spec-ok: one `[OK]` line of that id that covers the WHOLE issue, the worker quoting the issue's ask and the line's answer, both
   found verbatim, else it is a residue or a question (manager 2026-11-28); residue: the done part shown (a sha on the land
   branch or a repo file) and named, the new title naming everything not shown done (review 2026-11-28); `--newest` reads

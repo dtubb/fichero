@@ -99,9 +99,12 @@ def test_a_workers_proposals_stand_only_on_evidence_the_code_finds(tmp_path, mon
     monkeypatch.setattr(triage, "spec_files", lambda root: [tmp_path / "docs" / "s.md"])
     i = lambda n, t="An issue title here": {"number": n, "title": t, "body": "Please make the page show only its own lines, and add a menu toggle."}  # noqa: E731
     v = lambda n, o: bt.verify(tmp_path, i(n), o, "integration", exists=lambda m: m < 100)  # noqa: E731
-    assert v(10, {"class": "fixed", "sha": sha})["action"] == "close"
-    assert v(11, {"class": "fixed", "sha": sha})["class"] == "question", "its message names #10, not #11"
-    assert v(12, {"class": "fixed", "sha": "0" * 40})["class"] == "question"
+    both = [{"ask": "make the page show only its own lines", "sha": sha}, {"ask": "add a menu toggle", "file": "a"}]
+    r = v(10, {"class": "fixed", "asks": both})
+    assert r["action"] == "close" and sha[:10] in r["evidence"] and "menu toggle" in r["evidence"]
+    assert v(10, {"class": "fixed", "sha": sha})["class"] == "question", "review 2026-11-28 (#7105): a sha alone is not every ask done"
+    assert v(10, {"class": "fixed", "asks": [both[0], {"ask": "add a menu toggle", "sha": "0" * 40}]})["class"] == "question"
+    assert v(10, {"class": "fixed", "asks": [{"ask": "words the issue never says", "sha": sha}]})["class"] == "question"
     assert v(20, {"class": "duplicate", "of": 5})["action"] == "close"
     assert v(20, {"class": "duplicate", "of": 30})["class"] == v(200, {"class": "duplicate", "of": 150})["class"] == "question", "newer, or missing"
     whole = {"class": "spec-ok", "spec_id": "x.y", "ask": "make the page show only its own lines", "line": "[OK] (#1) — it.", "covers": "whole"}
