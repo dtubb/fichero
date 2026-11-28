@@ -110,6 +110,7 @@ struct NodeClassPicker: View {
 
     @State private var selectedKey: String?
     @State private var isAssigning = false
+    @State private var assignFailure: FailureAlertPrompt?
     @Environment(DocumentService.self) private var documentService
     @State private var service = WorkspacePickerService()
 
@@ -159,6 +160,7 @@ struct NodeClassPicker: View {
             .buttonStyle(.plain)
             .help("Assign a node class to this workspace item")
             .task { selectedKey = item.nodeClass }
+            .failureAlert($assignFailure)
         }
     }
 
@@ -175,7 +177,8 @@ struct NodeClassPicker: View {
             selectedKey = key
             onAssign(key)
         } catch {
-            // Leave the previous selection in place on failure.
+            // The previous selection stays in place; the alert says why.
+            assignFailure = .failed("The node class could not be set", object: item.targetId, error: error)
         }
     }
 }

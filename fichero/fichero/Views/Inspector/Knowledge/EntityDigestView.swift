@@ -16,6 +16,7 @@ struct EntityDigestView: View {
     @State private var loadError: String?
     @State private var entitiesToDelete: [Components.Schemas.KnowledgeEntity] = []
     @State private var showingDeleteConfirmation = false
+    @State private var searchFailure: FailureAlertPrompt?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -44,6 +45,7 @@ struct EntityDigestView: View {
         .onChange(of: searchText) { _, _ in
             Task { await searchEntities() }
         }
+        .failureAlert($searchFailure)
         .alert("Delete Entities?", isPresented: $showingDeleteConfirmation) {
             Button("Cancel", role: .cancel) {
                 entitiesToDelete = []
@@ -186,7 +188,8 @@ struct EntityDigestView: View {
             selectedEntityIds = selectedEntityIds.intersection(validIds)
             selectedEntityId = selectedEntityIds.first
         } catch {
-            // keep current entities
+            // The list shown stays as it was; the alert says why the search did not run.
+            searchFailure = .failed("The search could not run", object: "\"\(searchText)\"", error: error)
         }
     }
 

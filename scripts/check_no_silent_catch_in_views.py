@@ -36,12 +36,6 @@ def silent_lines(text: str) -> list[int]:
             out.append(text.count("\n", 0, m.start()) + 1)
     return out
 KNOWN = {
-    "Views/Components/NodeClassPicker.swift": 1,
-    "Views/Inspector/Knowledge/EntityDigestView.swift": 1,
-    "Views/Library/LibraryOutlineModel.swift": 1,
-    "Views/Library/Notes/NoteListView.swift": 1,
-    "Views/Library/ViewModes/Graph/Ontology/Entity/EntityDetailView+Claims.swift": 1,
-    "Views/Workflow/Canvas/WorkflowDiagramPreview.swift": 1,
 }
 
 
