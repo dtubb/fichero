@@ -759,6 +759,10 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   an empty `check_paths` adds one `pinned-paths` NOT RUN row to every ladder (nothing is pinned), and an empty `pytest_config` runs
   pytest with its own config search (pinned names still stop a batch changing it). Never a green, never a crash. Built:
   `fichero-builder/tests/test_client_unjailed.py` (the empty-keys section).
+- `local.land.boundary-new-commits-only` [OK] (2026-11-28) — the boundary judges the added lines and the messages of only the
+  commits in the range that are not yet on origin; a public commit was judged when it landed, and refusing a later landing over
+  it fixes nothing (a hand-landed message quoting an owner path refused every train whose range held it). Built:
+  `land_tool.boundary`; test `fichero-builder/tests/test_boundary_public.py`.
 - `builder.client.land-boundary-default` [OK] (#6589) — the land boundary's patterns come only from `[land].boundary`; left out, they are
   today's four (an owner's home path, an Anthropic key, a GitHub token, a private key block: `land_tool.DEFAULT_BOUNDARY`, tested equal to
   Fichero's file); declared empty is refused, so the boundary is never off. Built: `fichero-builder/tests/test_client_unjailed.py`.

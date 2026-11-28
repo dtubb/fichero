@@ -293,7 +293,7 @@ def boundary(root, base: str, head: str, patterns: list[str], cap: int = 30) -> 
             f = ln[6:] if ln.startswith("+++ b/") else ln[4:]
         elif in_hunk and ln.startswith("+"):
             hits += [f"{cur} {f}: pattern {i}" for i, r in enumerate(rx) if r.search(ln)]
-    for sha in _git(root, "rev-list", f"{base}..{head}").split():
+    for sha in _git(root, "rev-list", f"{base}..{head}", "--not", "--remotes=origin").split():  # 2026-11-28: a public commit's message too
         msg = _git(root, "log", "-n1", "--format=%B", sha)
         hits += [f"{sha[:10]} message: pattern {i}" for ln in msg.splitlines() for i, r in enumerate(rx) if r.search(ln)]
     return hits[:cap] + ([f"... and {len(hits) - cap} more"] if len(hits) > cap else [])
