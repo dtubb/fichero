@@ -799,6 +799,10 @@ the browse→read flow down the centre.
   `PaneMenuTests::upToTheParentInEveryPane`. The ruling's other parts (a word for the view on the menu button, Focus
   in the menu only) give way to #7103's far-left button with the pane's name and the per-head Focus button (manager
   ruling 2026-11-29).
+  *Owner ruling 2026-11-28, later:* the menu has Focus on Pane (the pane alone in the window), Full Screen (a Source page
+  full screen as ⌃⌘R does; another pane focused and the window full screen), Pin Pane and Close Pane; Link… is Follow
+  Focus ▸, a submenu saying what it will do, not built yet. *Built:* all of it (`PaneMenuItem`). *Tests:*
+  `PaneMenuOrderTests`.
   *Owner ruling 2026-11-28, later:* under Pane ▸, each kind is a submenu of its views, so a pane becomes Items as a List,
   or Source in Segments, in one choice. *Built:* Items (its selectable views, saved on the pane) and Source (Read,
   Segments, Image) (`PaneSpec.Kind.viewChoices`, `PaneKindSwitcher.switchView`); then (the owner's screenshot, the same

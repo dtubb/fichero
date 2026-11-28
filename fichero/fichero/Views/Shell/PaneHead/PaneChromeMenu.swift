@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// The pane head's SPLIT control (Daniel, 2026-08-23: the "+" that lets us
 /// "split it vertical, horizontal").
@@ -22,6 +25,9 @@ private struct OffersTranscriptionFontKey: EnvironmentKey {
 extension EnvironmentValues {
     /// The Layout Order pane's order menu, which Pane Options ▸ Order ▸ holds (#6741); nil for every other pane.
     @Entry var paneOrderOptions: AnyView?
+    /// What Full Screen does in a pane with a full-screen view of its own: a Source page opens full screen, as ⌃⌘R
+    /// does. Nil: the pane is focused and the window goes full screen.
+    @Entry var paneFullScreenAction: (() -> Void)?
 
     /// Whether this pane draws transcription text, so its menu offers the Font choice (#5438).
     var offersTranscriptionFont: Bool {
@@ -90,7 +96,7 @@ struct PaneChromeMenu: View {
 
 /// The pane menu's rows, shared by the head's button and its right-click so both list the same entries in the
 /// same order (`panes.chrome.one-pane-menu`): Pane ▸, View As ▸, Pane Options ▸, Split Right ▸, Split Below ▸, Focus on Pane,
-/// Pin Pane, Link…, Close Pane (`PaneMenuItem`).
+/// Full Screen, Pin Pane, Follow Focus ▸, Close Pane (`PaneMenuItem`).
 struct PaneMenuEntries: View {
     /// View As ▸, the pane's own views (`PaneViewChooser`); nil for a head without a view chooser.
     var viewAs: AnyView?
@@ -104,6 +110,7 @@ struct PaneMenuEntries: View {
     @Environment(\.paneLeafId) private var leafId
     @Environment(WindowState.self) private var windowState: WindowState?
     @Environment(\.paneOrderOptions) private var orderOptions
+    @Environment(\.paneFullScreenAction) private var fullScreenAction
 
     /// What Pane Options ▸ may hold, in its one order (`panes.head.one-menu-button`).
     enum PaneOption: Equatable { case font, order }
@@ -141,7 +148,7 @@ struct PaneMenuEntries: View {
     /// What this pane has of the menu's entries; what it lacks is shown disabled.
     struct Has: Equatable {
         var kindSwitcher = false, viewAs = false, paneOptions = false, split = false
-        var focus = false, pin = false, link = false, close = false
+        var focus = false, fullScreen = false, pin = false, link = false, close = false
     }
 
     struct Row: Equatable {
@@ -171,7 +178,8 @@ struct PaneMenuEntries: View {
 
     private var has: Has {
         Has(kindSwitcher: kindSwitcher != nil, viewAs: viewAs != nil, paneOptions: !options.isEmpty,
-            split: splitActions != nil, focus: leafId != nil && windowState != nil, pin: isPinned != nil,
+            split: splitActions != nil, focus: leafId != nil && windowState != nil,
+            fullScreen: fullScreenAction != nil || (leafId != nil && windowState != nil), pin: isPinned != nil,
             link: leafId != nil, close: onClose != nil && closeTitle != nil)
     }
 
@@ -211,6 +219,14 @@ struct PaneMenuEntries: View {
                     }
                 }
             }
+        case .link:
+            // Follow Focus (owner 2026-11-28: a submenu, so it is clear): link this pane to another so it follows that
+            // pane's selection and place. Not built yet (`panes.link.from-the-pane-menu`), so it says what it will do.
+            Menu(item.title) {
+                Text("Follow another pane: show what it selects, where it is")
+                Text("Not built yet")
+            }
+            .help("Follow Focus: this pane follows another pane's selection (not built yet)")
         default:
             EmptyView()
         }
@@ -224,8 +240,23 @@ struct PaneMenuEntries: View {
             Button {
                 windowState?.focusedPaneLeaf = Self.focusing(leaf: leafId, focused: windowState?.focusedPaneLeaf)
             } label: {
-                Label(Self.focusTitle(leaf: leafId, focused: windowState?.focusedPaneLeaf), systemImage: "viewfinder")
+                Label(Self.focusTitle(leaf: leafId, focused: windowState?.focusedPaneLeaf), systemImage: "rectangle.inset.filled")
             }
+            .help("This pane alone in the window; choose again to bring the others back")
+        case .fullScreen:
+            Button {
+                if let fullScreenAction {
+                    fullScreenAction()
+                } else {
+                    windowState?.focusedPaneLeaf = leafId
+                    #if os(macOS)
+                    NSApp.keyWindow?.toggleFullScreen(nil)
+                    #endif
+                }
+            } label: {
+                Label(item.title, systemImage: "arrow.up.left.and.arrow.down.right")
+            }
+            .help("This pane full screen (a Source page opens as ⌃⌘R does)")
         case .pin:
             // A plain button with a label so the menu draws its icon (#7103): a pin, filled while the pane is pinned.
             // One title; the head has no pin button of its own. The state is the entry's value for VoiceOver.
@@ -234,9 +265,6 @@ struct PaneMenuEntries: View {
                 Label(item.title, systemImage: Self.pinIcon(isPinned: pinned))
             }
             .accessibilityValue(Self.pinSpoken(isPinned: pinned))
-        case .link:
-            Button {} label: { Label(item.title, systemImage: "link") }
-                .help("Linking panes is not built yet (panes.link.from-the-pane-menu)")
         case .close:
             Button { onClose?() } label: { Label(closeTitle ?? item.title, systemImage: Self.closeIcon) }
         default:
@@ -247,7 +275,7 @@ struct PaneMenuEntries: View {
 
 /// The pane menu's entries, in the one order every pane's menu has (`panes.head.one-menu-button`, #6741).
 enum PaneMenuItem: CaseIterable, Hashable {
-    case pane, viewAs, paneOptions, splitRight, splitBelow, focus, pin, link, close
+    case pane, viewAs, paneOptions, splitRight, splitBelow, focus, fullScreen, pin, link, close
 
     enum Control: Equatable { case submenu, button }
 
@@ -259,8 +287,9 @@ enum PaneMenuItem: CaseIterable, Hashable {
         case .splitRight: "Split Right"
         case .splitBelow: "Split Below"
         case .focus: "Focus on Pane"
+        case .fullScreen: "Full Screen"
         case .pin: "Pin Pane"
-        case .link: "Link…"
+        case .link: "Follow Focus"
         case .close: "Close Pane"
         }
     }
@@ -273,6 +302,7 @@ enum PaneMenuItem: CaseIterable, Hashable {
         case .paneOptions: \.paneOptions
         case .splitRight, .splitBelow: \.split
         case .focus: \.focus
+        case .fullScreen: \.fullScreen
         case .pin: \.pin
         case .link: \.link
         case .close: \.close
@@ -282,8 +312,8 @@ enum PaneMenuItem: CaseIterable, Hashable {
     /// How the entry is drawn.
     var control: Control {
         switch self {
-        case .pane, .viewAs, .paneOptions, .splitRight, .splitBelow: .submenu
-        case .focus, .pin, .link, .close: .button
+        case .pane, .viewAs, .paneOptions, .splitRight, .splitBelow, .link: .submenu
+        case .focus, .fullScreen, .pin, .close: .button
         }
     }
 }
