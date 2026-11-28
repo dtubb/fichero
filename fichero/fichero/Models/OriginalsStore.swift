@@ -27,7 +27,9 @@ final class OriginalsStore {
     private(set) var refusal: String?
     /// How the engine is given access to the chosen folder before it looks (a security-scoped grant); a test's
     /// stand-in replaces it.
-    var grant: (URL) async throws -> Void = { try await FolderAccessManager.shared.saveBookmarkIfDirectory($0) }
+    var grant: (URL) async throws -> Void = {
+        try await FolderAccessManager.shared.saveBookmarkIfDirectory($0, pickedInLocateOriginals: true)
+    }
     /// Locate Originals is open (File › Locate Originals…, an item's menu, the Items pane's notice).
     var isChoosing = false
     /// The last relink in one sentence, "Relinked 214. Still missing: 2." (#5535, #6733).
