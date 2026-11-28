@@ -69,6 +69,8 @@ NOT_ON_A_PAGE = {
     "provider_id": "a model provider", "server_id": "an MCP server", "external_id": "another app's item",
     "hand_id": "a hand; its attributions are filtered (test_a_hand_lists_only_what_the_caller_may_read)",
     "sign_id": "a sign; its instances are filtered (test_a_signs_instances_leave_out_a_denied_page)",
+    "anchor_id": "a KG comment's node; a node on a page the caller may not read lists no comments "
+                 "(test_kg_comments.py::test_a_denied_page_hides_the_comments_on_its_source_segment_and_entity)",
     # Query-only ids that name no library record, or filter a list the caller already may read.
     "actor_id": "an agent", "agent_id": "an agent", "allograph_id": "an allograph",
     "linked_entity_id": "a KG entity", "linked_claim_id": "a KG claim",
