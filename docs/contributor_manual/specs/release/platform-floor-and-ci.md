@@ -288,7 +288,7 @@ Fallbacks for the iOS-only ones: `navigationSubtitle` left out before 26 (the li
   the guard asks for the chosen floor. Test: `test_platform_floor_to_spec.py` (the iOS cases) and
   `ToolbarFloorTests.swift` (the iOS branch) (not yet written).
 
-**The cost of the Mac floor, in steps:** 9 (Stage 1's probe, then Stage 2 and Stage 3 of the build order), of which
+**The cost of the Mac floor, in steps:** 10 (Stage 1's probe, then Stage 2 and Stage 3 of the build order), of which
 the code changes are 4 small ones (17 places in 9 files, and the helper). The risk is not the count: it is what only
 shows when running on Sequoia.
 
@@ -461,7 +461,7 @@ UI automation enabled without a password (G8), which is the GUI session an XCUIT
 - The `swift` job runs on `macos-26`, looks for `/Applications/Xcode_27*.app`, and that image has none (G3): by the
   workflow's own text it prints "Swift NOT RUN" and skips every step. **No Swift has run on Actions.** One line
   changes that (`hosted.swift-job-on-xcode-27`).
-- `harness.toml` has `[check] actions = ["unit"]` and `actions_timeout_s = 1500` (lines 17 and 18): the builder may take
+- In `harness.toml`, `[check] actions = ["unit"]` and `actions_timeout_s = 1500` (lines 17 and 18) let the builder take
   the engine's unit tier from the Actions run of a lane's head. It does not in this repository: no file sets
   `[check].always_tests`, so the `unit` rung is off, and there is no `[ci]` table, so the train and nightly checks of
   `local.ci.*` are off too. The comment above line 17 rules Swift out of `[check].actions` altogether.
@@ -603,8 +603,8 @@ the Pro the whole DMG takes over 2 hours by the owner's report, and the limit is
   build each from one tag. Test: `test_github_ci_files.py`, the Xcode Cloud scripts case extended (not yet written).
 - `hosted.xcode-cloud-takes-a-prebuilt-engine` [GAP] (#6600) — for `Fichero (App Store)`, `ci_post_clone.sh` downloads
   the engine bundle that `hosted.engine-bundle-job` (or the release lane) published for that same commit, checks its
-  SHA-256 and its provenance attestation, and unpacks it where the embed phase looks
-  (`fichero-server/build/fichero_server/macos/app/`); the preflight, told the engine is prebuilt, checks only that
+  SHA-256 and its provenance attestation, and unpacks it where the embed phase looks (the Briefcase staging folder
+  that `scripts/preflight-embedded-engine.sh` line 17 names); the preflight, told the engine is prebuilt, checks only that
   the bundle's version stamp is the commit's and builds nothing. A missing bundle, a wrong hash or stamp, or a failed
   attestation stops the archive with that reason. No Python starts in a script. Whether a file the post-clone script
   puts in the checkout is still there for the build (A5 reads as if not; A6's `pod install` needs it to be) is the
@@ -843,7 +843,7 @@ The cost of each recommendation, in steps:
 
 | Recommendation | Steps | Where |
 |---|---|---|
-| Mac floor at macOS 15 | 10 (3 measure, 5 code and target, 4 prove, less the 2 shared with CI) | Steps 1.2, 2.1 to 2.5, 3.1 to 3.4 |
+| Mac floor at macOS 15 | 10 (1 to measure, 5 for the code and the target, 4 to prove it) | Steps 1.2, 2.1 to 2.5, 3.1 to 3.4 |
 | The client app, universal | 8 | Stage 4 |
 | iOS floor at 26 (recommended) | 2 | Stage 5 |
 | iOS floor at 18 instead | 4: Stage 5, and two more for the iOS-only fallbacks and a second look to keep | Stage 5 |
@@ -887,13 +887,15 @@ For `ClientConnectUITests.swift`; the nearby list and the address field already 
 `MacRemoteClientPairingSection.swift`, and the step that builds the client window gives them these ids if they have
 none:
 
-- `client.connect.window`: the connect window
-- `client.connect.nearby.row.<host>`: one Mac found nearby
-- `client.connect.address`: the address field
-- `client.connect.button`: Connect
-- `client.connect.empty`: the "No Macs found on this network" line
-- `client.connect.progress`: the "Connecting to…" line
-- `client.connect.error`: the one alert
+| Id | Is |
+|---|---|
+| `client.connect.window` | the connect window |
+| `client.connect.nearby.row.<host>` | one Mac found nearby |
+| `client.connect.address` | the address field |
+| `client.connect.button` | Connect |
+| `client.connect.empty` | the "No Macs found on this network" line |
+| `client.connect.progress` | the "Connecting to…" line |
+| `client.connect.error` | the one alert |
 
 ## UX completeness
 
