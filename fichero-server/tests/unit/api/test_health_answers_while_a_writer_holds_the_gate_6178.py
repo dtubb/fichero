@@ -45,7 +45,7 @@ def test_health_with_a_library_answers_while_a_writer_holds_the_gate(client, tes
 
 @pytest.mark.timing
 @pytest.mark.slow
-def test_health_answers_within_a_second_all_through_a_ten_second_writer(client, test_package):
+def test_health_answers_within_the_ping_deadline_all_through_a_ten_second_writer(client, test_package):
     """The measured answer `engine.run-account-reads-off-the-loop` owed (#6176): a writer holds the gate for 10 s (the
     review saw 17 s), health is asked once a second, and every answer comes back in under 2 s, the app's deadline for a
     ping (`EngineReadinessProbe.healthTimeout`). The control: a gated read
