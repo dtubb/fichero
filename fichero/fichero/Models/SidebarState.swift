@@ -184,6 +184,15 @@ class SidebarState {
         creatingFolderInlineId = nil
     }
 
+    /// Close the New Folder dialog after a create attempt. The dialog's
+    /// fields are cleared; a failure message the attempt set is kept, since
+    /// the "Folder Creation Failed" alert is shown while it is set.
+    func finishFolderCreationAttempt() {
+        let failure = newFolderErrorMessage
+        resetFolderCreationState()
+        newFolderErrorMessage = failure
+    }
+
     // MARK: - Private Persistence Methods
 
     private func saveExpandedItems() {

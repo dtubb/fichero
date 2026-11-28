@@ -167,6 +167,45 @@ final class SidebarStateTests: XCTestCase {
         XCTAssertEqual(state.dropFailureCount, 0)
     }
 
+    // MARK: - finishFolderCreationAttempt()
+
+    /// The New Folder dialog's Create button awaits the create and then
+    /// closes the dialog. A create that failed has set the message the
+    /// "Folder Creation Failed" alert shows; closing must not clear it.
+    func testAFailedFolderCreateKeepsItsMessageWhenTheDialogCloses() {
+        let state = SidebarState(windowId: freshWindowId())
+        state.showingNewFolderDialog = true
+        state.newFolderParentId = "p"
+        state.newFolderName = "X"
+        state.newFolderErrorMessage = "A folder named X already exists"
+
+        state.finishFolderCreationAttempt()
+
+        XCTAssertEqual(state.newFolderErrorMessage, "A folder named X already exists")
+        XCTAssertFalse(state.showingNewFolderDialog)
+        XCTAssertNil(state.newFolderParentId)
+        XCTAssertEqual(state.newFolderName, "")
+    }
+
+    func testASuccessfulFolderCreateLeavesNoMessage() {
+        let state = SidebarState(windowId: freshWindowId())
+        state.showingNewFolderDialog = true
+        state.newFolderName = "X"
+
+        state.finishFolderCreationAttempt()
+
+        XCTAssertNil(state.newFolderErrorMessage)
+        XCTAssertFalse(state.showingNewFolderDialog)
+    }
+
+    /// The dialog's Create button is the one caller that follows a create.
+    func testTheCreateButtonClosesTheDialogThroughTheKeepingCall() throws {
+        let source = try AppSource.text("Views/Sidebar/Sections/SidebarViewExtensions.swift")
+        let create = try XCTUnwrap(source.range(of: "await createFolder(folderName)"))
+        let after = source[create.upperBound...].prefix(120)
+        XCTAssertTrue(after.contains("finishFolderCreationAttempt()"), String(after))
+    }
+
     // MARK: - resetFolderCreationState()
 
     func testResetFolderCreationLeavesUnrelatedAlone() {
