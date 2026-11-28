@@ -57,68 +57,9 @@ bolted on. Every result states honestly how it was found (literal match, semanti
 graph inference) and never dresses up a weak guess as a confident answer. A result's job is to
 get the user to the exact passage or region that matched, not just the containing document.
 
-## Grounding: what exists today (verified against HEAD, 2026-09-19)
-
-**The field and its scopes are built as the app's ONE native toolbar search** —
-`ContentView+ToolbarSearch.swift`'s own comment states the history directly: "The hand-rolled
-magnifier+TextField lozenge (#4604) is gone... use the default one." The SYSTEM toolbar search
-item (`.searchable` + `.searchToolbarBehavior(.minimize)` on iOS) carries the field, collapsing
-to a magnifier and expanding on click (Mail-style); Ask/Keyword survive as native
-`.searchScopes`, shown only while the field is presented; the Hybrid/Semantic/Full-Text
-retrieval METHOD lives in the results bar's own Options menu, a separate control from the
-Ask/Keyword scope. This is the single `.searchable` registration in the window, guarded against
-the app's own duplicate-identifier crash class by `ToolbarDuplicateRegistrationGuardTests`.
-
-**The engine's search response is genuinely a four-leg, honesty-first contract**
-(`api/routes/search/core.py`'s `enhanced_search`, `SearchResponse`): `results` (documents),
-`entity_hits`, `claim_hits` (the exact `SearchClaimHit` type this spec's own brief named,
-carrying `provenance_kind`), and `artifact_hits` — four peer legs, not a document search with
-sidebars. `legs: dict[str, int]` reports which retrievers ran and how many hits each contributed
-("semantic": n, "fulltext": n, "kg": n); `weak_semantic_only` flags when the only evidence is a
-weak cosine neighbor with no literal or graph support, specifically so the UI can say "no
-literal matches; showing closest pages" instead of dressing a fused rank up as confidence;
-`compiled_query`/`compilation_error` return what an LLM-assisted query compilation actually
-produced (or why it failed), never hidden — the AI-as-instrument north star applied to search
-itself. `rendered_total` vs `total_results` are two deliberately different fields (documented in
-the model itself, #4403/#4113) so a UI header can answer "how many things am I looking at?"
-without conflating it with pre-pagination counts.
-
-**Search hits become ordinary Library rows** — `LibraryView`, `LibraryToolbarState`, and
-`DocumentStore` all treat a "transient search" as the active row set (`documents` under a
-transient search IS the hit set, per `LibraryView+Insets.swift`'s own comment), not a separate
-results screen. Pinned: `SearchResultsReachEveryViewModeTests`
-(`testDatasetRenderersScopeTheirQueryToTheSearchHits`,
-`testAnEmptyHitScopeMatchesNothingRatherThanEverything`,
-`testTheClientSendsTheHitScopeThrough`, `testSubmittingASearchReleasesAPinnedLibraryScope`).
-
-**Saved searches are a full audited action**, not a bolt-on: `save_search`/`update`/`delete`/
-`reorder`/`duplicate` all route through the action registry with undo/redo. Pinned:
-`test_routes_savedsearch_actions.py`'s `TestSavedSearchSaveAction` (audit-emit,
-undo-then-redo-recreates), `TestSavedSearchUpdateAction` (undo-then-redo-reapplies). Mounted in
-the sidebar (`SidebarView.swift` references `SavedSearch`).
-
-**A related-documents endpoint exists**: `GET /documents/{doc_id}/related`
-(`api/routes/document/documents.py:1642`), two merged legs (entity co-occurrence + semantic
-similarity, `#4120`), each leg degrading independently on failure (logged, never a 500 —
-"relatedness is best-effort context"). A `DocumentInspectorRelatedTab.swift` mounts related
-documents in the Inspector — a different surface than #4606's own ask (column-view surfacing),
-but the underlying capability and an app surface for it both exist.
-
-**Embedding-failure honesty (#4395) is substantially fixed, not merely claimed**: `Database.
-embed()`'s exception handler (`db/__init__.py:~4774-4788`) now returns an `EmbedOutcome` object
-(`embedded`, `reason`, `document_id`, `error`) instead of a bare bool — the object's own comment
-cites #4395 directly: "the bool alone cannot distinguish 'this document has no embeddable text'
-... from 'the embedding model could not be loaded'... The outcome now carries its reason so a
-caller can count and report causes." The import summary reads `last_embed_outcome` and reports
-an `embedded` count (`ingest.py:~843,882`). **Not independently re-verified this pass**: whether
-an infrastructure-level failure (the model itself unavailable) actually STOPS the import loudly,
-versus continuing to embed-and-count silently document-by-document — the issue's second ask
-("fail loudly on infrastructure failure, don't treat it as partial success") needs a closer
-read of the calling loop before it can be called fully resolved.
-
 ## Behaviors
 
-### A. The field, scopes, and method
+### A. The field, its menu and its keys
 
 - `search.native-toolbar-field` — **[OK]** the app's ONE search field is the system toolbar
   search item, not a hand-rolled control; the old lozenge (the EPIC's own diagnosis) is gone.
@@ -132,11 +73,7 @@ read of the calling loop before it can be called fully resolved.
   view; when the inspector is closed or too narrow the same field and menu move to the toolbar, so closing the inspector
   keeps search. Test (UI): narrow the inspector to its minimum and close it; the search field stays visible and focusable
   with ⌘F.
-- `search.scope-menu` — **[GAP]** (#6729; app; owner 2026-11-19) search has a scope: This Page, This Document, This Folder,
-  This Project, Everywhere (all open projects). It is a third section, Search Scope, of the same menu that already holds
-  Search Kind (Ask / Keyword) and Search Type (Full Text / Semantic / Semantic + Graph), with a check on the current scope.
-  It defaults to the narrowest sensible scope for the current selection, and the field's placeholder shows it (for example
-  "Search this document"). Ties to the search milestone; the always-visible field is its entry point.
+- `search.one-toolbar-button-with-the-kind-menu` **[PARTIAL]** (#5024; built 12c8096f8, OneToolbarSearchItemTests; not yet seen in the app): the toolbar has one search button; its menu holds Ask and Keyword with a checkmark and whatever the second button offered, and the Ask/Keyword bar under the toolbar is gone (this replaces `search.ask-keyword-native-scopes`).
 - `search.ask-keyword-native-scopes` — **[OK]** (superseded by the #5024 ruling: `search.one-toolbar-button-with-the-kind-menu`) Ask/Keyword are native `.searchScopes`, shown
   only while the field is presented, not a separate always-visible control. Pinned:
   `ToolbarSearchRoutingTests` (`testToolbarSearchRoutesToATransientSearchWithNoSavedSearch`,
@@ -146,26 +83,83 @@ read of the calling loop before it can be called fully resolved.
   control from Ask/Keyword, living in the results bar's Options menu, not a third scope
   crowding the search field itself. Pinned: `SearchScopeAndOptionsMenuTests`
   (`testEveryFormerRowControlLivesInTheMenu`, `testScopeOffersExactlyTwoChoices`).
-- `search.scope-carries-the-breadcrumb` — **[OK]** a search launched from inside a browsed
-  folder scopes to that folder's whole breadcrumb trail, not just the leaf, and the Library
-  root itself is never part of the scope. Pinned: `SearchScopeAndOptionsMenuTests`
-  (`testScopeCarriesTheWholeBreadcrumbTrailNotJustTheLeaf`,
-  `testTheLibraryRootSegmentIsNotPartOfTheContextScope`).
-- `search.query-syntax-prefixes` — **[PARTIAL]** (#4604) `person:`/`place:`/`organization:`/
-  `entity:`/`date:` prefix parsing exists (`search/query_parser.py`, cited in the historical-
-  text-normalization spec's own grounding); whether ALL five prefixes from #4604's own list are
-  wired end-to-end through the toolbar field was not individually re-verified this pass.
+- `search.keyboard.command-f-finds` — **[PARTIAL]** (#6729) one comment says ⌘F is the search field and
+  another that it is the Library's filter bar; by reading, the filter bar wins. The owner's rule
+  (`search.always-visible`) is that ⌘F reaches search.
 - `search.smart-routing-question-vs-keywords` — **[OK]** a question compiles through an LLM into
   a structured query rather than running as a literal keyword match; a failed compilation
   surfaces its error, never silently falling back. Pinned: `test_routes_search.py`'s
   `TestQueryCompilation` and `ToolbarSearchRoutingTests.testCompilationFailureDetailRemainsReadable`.
+- `search.query-syntax-prefixes` — **[PARTIAL]** (#4604) `person:`/`place:`/`organization:`/
+  `entity:`/`date:` prefix parsing exists (`search/query_parser.py`, cited in the historical-
+  text-normalization spec's own grounding); whether ALL five prefixes from #4604's own list are
+  wired end-to-end through the toolbar field was not individually re-verified this pass.
 - `search.query-expansion-related-terms` — **[GAP]** (#4604) the ask that searching "gold"
   should offer/search precious-metals-and-related terms via vector neighbors was not found
   built; the semantic leg finds documents ABOUT related concepts, but no query-expansion step
   rewrites or offers alternate terms before searching.
 
-### B. Retrieval, ranking, and honesty
+### B. Scope: where a search looks
 
+- `search.scope-menu` — **[GAP]** (#6729; app; owner 2026-11-19) search has a scope: This Page, This Document, This Folder,
+  This Project, Everywhere (all open projects). It is a third section, Search Scope, of the same menu that already holds
+  Search Kind (Ask / Keyword) and Search Type (Full Text / Semantic / Semantic + Graph), with a check on the current scope.
+  It defaults to the narrowest sensible scope for the current selection, and the field's placeholder shows it (for example
+  "Search this document"). Ties to the search milestone; the always-visible field is its entry point.
+- `search.scope.two-of-five` — **[PARTIAL]** (#6729) This Project and This Folder are built
+  (`fichero/Tests/Unit/general/Views/Library/SearchScopeAndOptionsMenuTests.swift`); This Page, This
+  Document, a selection and Everywhere are not, and wait on `search.scope.narrows-before-ranking` and
+  `search.all-libraries-fanout`.
+- `search.scope-carries-the-breadcrumb` — **[OK]** a search launched from inside a browsed
+  folder scopes to that folder's whole breadcrumb trail, not just the leaf, and the Library
+  root itself is never part of the scope. Pinned: `SearchScopeAndOptionsMenuTests`
+  (`testScopeCarriesTheWholeBreadcrumbTrailNotJustTheLeaf`,
+  `testTheLibraryRootSegmentIsNotPartOfTheContextScope`).
+- `search.scope.narrows-before-ranking` — **[PARTIAL]** (#4236, → #6781) a search in This Folder ranks
+  the whole project, keeps the best 200 passages, and only then drops what is outside the folder. A
+  folder of 50 pages that all hold the word returned 30 to 43 of them in a 300-page project, 3 in a
+  20,000-page one, and none at 5,000 and 50,000 pages: the header says 0 results for a word the folder is
+  full of. Date and type filters are applied the same way. Should: the scope (folder and its subfolders,
+  one document, one page, a selection, a date range) is given to both indexes as a filter, so a scoped
+  search searches only the scope and its count is the scope's count. This is also the engine half of the
+  Page, Document and Selection scopes of `search.scope-menu`. Test to write:
+  test_scoped_search_finds_everything_in_scope.py in `fichero-server/tests/unit/search/`.
+  Built: `Database._search_scope` turns the
+  folder and everything under it, the written-date range (`date_jdn_from`, `date_jdn_to`) and the doc
+  and file type into a `where` that both the vector and the full-text leg apply before the candidate
+  cut; pinned: `fichero-server/tests/unit/search/test_scoped_search_finds_everything_in_scope.py`. Not
+  built: the Page, Document and Selection scopes; the created-date filter (`date_from`, `date_to`) is
+  still applied after the cut, since passage rows carry no created date.
+- `search.all-libraries-fanout` — **[GAP]** (#4110) an engine endpoint fans a search out across open libraries with normalised scores and library_path provenance per result, enabling the All Libraries scope.
+- `search.built-in-library-has-one-name` — **[GAP, DESIGN]** (#4891) seen live 2026-09-19: the
+  built-in library is called "Global" in the sidebar and "Local" in breadcrumbs — two names
+  for the same thing. Placed in THIS spec rather than `panes-workspaces.md` (owned by a
+  different lane on this same findings pass) because `search.scope-carries-the-breadcrumb`
+  above is this spec's own behavior that displays the inconsistent name today; the sidebar-row
+  naming itself may also need a matching fix in that other spec, cross-referenced, not
+  restated. **Candidate names, none recommended** — the maintainer decides: "Home" (short,
+  familiar from other apps, but implies a single default rather than a specific library kind);
+  "This Mac" / "On My Mac" (Apple's own convention for the local, non-iCloud store — precise,
+  but wordy in a breadcrumb); "Built-In" (accurate and neutral, but sounds like a settings
+  category, not a place); "Default" (matches how the code already treats it internally, but
+  reads as "the one nothing else overrode," not a place with things in it); "Global" (already
+  used in the sidebar today — keeping it and fixing only the breadcrumb's "Local" would be the
+  smallest change, at the cost of not addressing whichever name the maintainer actually
+  dislikes).
+
+### C. What search is made of: the store, matching and ranking
+
+- `search.store.passages-in-one-table` — **[OK]** a page's text is cut into passages of up to 512
+  characters with 80 of overlap, each with its page and character offsets
+  (`fichero-server/src/fichero_server/db/embeddings.py`, `split_text_passages`); each passage is one row,
+  text and a 1,024-number vector normalised to length 1, in one table in the project's own `vectors`
+  folder. Full text is an index on that same text column (lower-cased, Latin accents folded, no stemming,
+  no stop words; `fichero-server/src/fichero_server/db/__init__.py`, `_ensure_text_search_index`); meaning
+  is a scan of every vector (no approximate index). Names and statements have their own two vector tables.
+  Pinned: `fichero-server/tests/unit/db/test_embedding_passages.py`.
+- `search.store.one-fused-list` — **[OK]** hybrid search ranks each leg alone, keeps a page's best
+  passage, and fuses the lists by reciprocal rank (k = 60); the graph joins as a third list only when
+  Semantic + Graph is chosen. Pinned: `fichero-server/tests/unit/search/test_search_scoring.py`.
 - `search.zero-results-for-visible-text` — **[PARTIAL]** (#4236 still open pending close) a search can return 0 results
   for a term the Inspector is displaying, on screen at the same moment, for the SAME document —
   a confident, wrong, empty answer, not a stale-index absence. The issue itself named three
@@ -224,275 +218,6 @@ read of the calling loop before it can be called fully resolved.
   the pre-existing 71 route tests, all passing. **PARTIAL, not OK, because #4236 stays open**:
   needs an engine restart to pick up the fix, and the maintainer has not yet confirmed it against
   his own library — built and tested, not yet seen working.
-- `search.four-leg-response` — **[OK]** `SearchResponse` carries documents, entities, claims,
-  and artifacts as four peer legs (`entity_hits`, `claim_hits: list[SearchClaimHit]`,
-  `artifact_hits`), not a document search with metadata bolted on — the exact shape the unified-
-  object-search ask (below) wants, for these three object types. Pinned:
-  `test_routes_search.py::TestEnhancedSearch`,
-  `TestHonestCounts` (`rendered_total` vs `total_results` do not drift from the body).
-- `search.leg-visibility-not-fake-confidence` — **[OK]** `legs: dict[str, int]` reports which
-  retrievers ran and how much each contributed; `weak_semantic_only` flags a result set with no
-  literal or graph evidence, letting the UI say "no literal matches" instead of dressing up a
-  fused rank as confidence. Pinned: `test_routes_search.py::TestGraphLeg`,
-  `SearchHonestySummaryTests`, `SearchSourceHonestyTests`.
-- `search.images-artifacts-as-first-class-results` — **[PARTIAL]** (#4118) artifacts are a first-
-  class leg (built, see above); whether IMAGE captions/OCR specifically surface as their own
-  typed result (the issue's other named object type) was not confirmed this pass — `artifact_hits`
-  may already cover this if an image's OCR text is stored as an artifact, but that mapping
-  wasn't traced end to end.
-- `search.real-relevance-signal-exists` — **[PARTIAL]** (#4119) `best_semantic_similarity` (raw
-  cosine) and the leg-count/weak-flag infrastructure above give a REAL signal to build an honest
-  display from — this is not the fake-71%-everywhere state the issue describes. Not built: the
-  issue's own "graphical, not a percentage" display requirement — no DEVONthink-style heat
-  bar/dots UI was found; today's UI still likely shows a number where one exists.
-- `search.exact-match-boost` — **[PARTIAL, unverified against the original repro]** (#1782) hybrid
-  RRF fusion across semantic + fulltext exists (cited in `historical-text-normalization.md`'s own
-  grounding of `_fold_for_search`/BM25); whether it specifically fixes the issue's own repro
-  ("andagueda" surfacing "Andagoya," a different place, as the #1 semantic-only hit) was not
-  re-run this pass — the infrastructure to fix it (leg weighting, `_lexical_evidence_strength`)
-  exists, but the specific regression case is unconfirmed either way.
-- `search.embedding-failure-honesty` — **[PARTIAL]** (#4395) `embed()` returns its `EmbedOutcome`
-  (truthy only when vectors were written) and every call site reads it: "no embeddable text" and
-  "excluded" are skips; "no passages produced" is logged as a malfunction; "embedding failed" (the
-  model cannot load) is an error in the import log, and a re-embed after a correction fails its
-  job so Activity shows it. Pinned by `tests/unit/db/test_embed_outcome_contract.py` and the
-  discarded-result seam. Not built: an import does not stop at the first infrastructure failure;
-  it carries on and counts each document.
-- `search.embedding-model-only-while-needed` — **[OK]** (→ #5283, ruled 2026-10-01) the
-  embedding model (bge-m3, about 1.5 GB of the engine's 1.8 GB, measured 2026-09-30) is loaded
-  when something needs it — an embed or a semantic search — and **released once nothing has
-  used it for a while**, so a session that never embeds or searches never holds it. It is
-  **not loaded at launch**: the post-ready prewarm no longer loads it (the workflow tool-stack
-  warm-up stays). An embed that is running holds it; the release waits for it. The first
-  semantic search after a release pays the load again (seconds), which the ruling accepts.
-  Built as `db.embeddings.leased_embedder` (every embed leases the shared model; a Database
-  keeps only which model) and `release_idle_embedders`, run by a daemon thread while a model is
-  loaded (`FICHERO_EMBEDDER_IDLE_SECONDS`, default 600). Pinned by
-  `fichero-server/tests/unit/db/test_embedding_model_only_while_needed.py` (released means
-  collected; an embed in progress holds it; a Database keeps no reference),
-  `tests/unit/api/test_warm_up_after_ready.py` (launch loads no model) and
-  `tests/unit/api/test_prefetch.py::test_prefetch_loads_no_embedding_model`. Not yet measured on
-  a running engine (the footprint after the idle spell).
-  The idle spell is `FICHERO_EMBEDDER_IDLE_SECONDS` (600 by default); the embedder's own process ends with the release and its memory goes back with it, checked against the real model where it is installed (skipped where it is not): `fichero-server/tests/unit/db/test_idle_embedder_returns_its_memory_6129.py` (#6129).
-- `search.unify-retrieval-as-one-index` — **[PARTIAL, north-star]** (#1824) the four-leg response
-  plus leg visibility is real, meaningful movement toward "one queryable index, many lenses" —
-  but the issue's own full list (graph + RAG + vector + full-text + hermeneutics + ontology +
-  interpretations + chat, as one COMPOSED index) is a much larger unification than four legs in
-  one HTTP response; hermeneutics/ontology/interpretations/chat are not additional legs of this
-  same query today. Recorded as directional progress, not completion.
-- `search.passage-chunking-kg-fusion-ranking` — **[GAP, unverified]** (#1833) whether page
-  content is embedded as passage-level chunks (vs. one vector per whole page, averaging the
-  signal) was not confirmed this pass; the per-passage `char_start`/`char_end`/`passage_id`
-  fields cited elsewhere in this codebase (search result metadata, `db_embeddings.py`) suggest
-  SOME passage-level structure exists, but whether it resolves this issue's specific "a
-  page-mean vector competes against a one-line query" complaint needs a closer read than this
-  pass gave it.
-
-### C. Corpus tools and the north-star EPIC
-
-- `search.corpus-linguistics-tools` — **[GAP]** (#1812) no KWIC concordance, collocation,
-  frequency/n-gram, or keyness tooling exists; a large, standalone feature request, not started.
-- `search.results-render-as-library-nodes` — **[OK]** search hits render as ordinary Library
-  rows across every view mode, not a separate results screen with disclosure sections — the
-  EPIC's own biggest RESULTS-section ask, built. Pinned: `SearchResultsReachEveryViewModeTests`
-  (`testDatasetRenderersScopeTheirQueryToTheSearchHits`); see also
-  `library-view-modes.md`'s own `library.search.*` behaviors above.
-- `search.click-result-to-highlighted-region` — **[GAP, the EPIC's own "big missing feature"]**
-  (#4604) clicking a result lands in the Reader with the matched PASSAGE highlighted (built, see
-  `reader-view.md`'s `reader.passage-channel.has-a-second-producer`) — but the PREVIEW-pane
-  bounding-box highlight and the multi-passage HEAT MAP over a page (the issue's own explicit
-  "big missing feature" framing) were not found built anywhere under `Views/Preview/`. The
-  passage-level channel exists; the page-region/heat-map visualization does not.
-- `search.vector-space-visualization` — **[GAP]** (#878, #4604) no 2D/3D embedding-space view
-  mode exists; #4604 itself calls this a "needs a feasibility spike" item, not a committed
-  build — recorded as GAP, not urgent.
-- `search.smart-folders-as-sidebar-folders` — **[PARTIAL]** (#4114) saved searches ARE first-
-  class, audited, sidebar-mounted objects (see `search.*` above) — the foundation this issue
-  needs. Not confirmed: drag-into-any-folder behavior, alias support (reusing → #2591's existing
-  alias machinery), or the one-click "all mentions of `<entity>`" creation from an entity's
-  context menu.
-- `search.find-related-documents` — **[PARTIAL]** (#4606) the engine endpoint exists
-  (`GET /documents/{doc_id}/related`, two merged legs, degrade-not-500 on either leg failing)
-  and a UI surface exists (`DocumentInspectorRelatedTab.swift`) — but not in the COLUMN VIEW the
-  issue specifically asks for; today's surface is the Inspector, a different location with the
-  same underlying data.
-- `search.reader-graph-view-restored` — **[GAP, unverified]** (#4604's own "RESTORE" line) a
-  reader graph view with subject-verb-object statements laid out is described as "hidden in
-  some reorg" by the issue itself, filed separately — not independently checked this pass
-  whether it has since resurfaced.
-
-### D. Naming (placed here, not `panes-workspaces.md`)
-
-- `search.built-in-library-has-one-name` — **[GAP, DESIGN]** (#4891) seen live 2026-09-19: the
-  built-in library is called "Global" in the sidebar and "Local" in breadcrumbs — two names
-  for the same thing. Placed in THIS spec rather than `panes-workspaces.md` (owned by a
-  different lane on this same findings pass) because `search.scope-carries-the-breadcrumb`
-  above is this spec's own behavior that displays the inconsistent name today; the sidebar-row
-  naming itself may also need a matching fix in that other spec, cross-referenced, not
-  restated. **Candidate names, none recommended** — the maintainer decides: "Home" (short,
-  familiar from other apps, but implies a single default rather than a specific library kind);
-  "This Mac" / "On My Mac" (Apple's own convention for the local, non-iCloud store — precise,
-  but wordy in a breadcrumb); "Built-In" (accurate and neutral, but sounds like a settings
-  category, not a place); "Default" (matches how the code already treats it internally, but
-  reads as "the one nothing else overrode," not a place with things in it); "Global" (already
-  used in the sidebar today — keeping it and fixing only the breadcrumb's "Local" would be the
-  smallest change, at the cost of not addressing whichever name the maintainer actually
-  dislikes).
-
-## Review 2026-11-20: what the code does, measured
-
-> A review of search end to end, against the code and against runs on scratch projects (never a real
-> one). `→ #NEW-Sn` marks an issue the manager is asked to file; each such line also cites the open issue
-> nearest to it. Where a line here and an older line above disagree, this one is the later reading of the
-> code: `search.scope-menu` (two of its five scopes are built), `search.query-syntax-prefixes` (wired, see
-> F), `search.passage-chunking-kg-fusion-ranking` (passages are built, see E), and the Grounding paragraph
-> on embeddings.
->
-> **How it was measured.** (1) Real text: 18 pages of real transcriptions (12 English diary and account
-> pages, 1 early-modern Spanish notarial page with abbreviation markup, 2 Arabic, 2 Hebrew, 1 polytonic
-> Greek), embedded with the shipped model (bge-m3) on a 16 GB M1 laptop; 24 hand-made queries; three
-> statements and two names added by hand for the graph and Ask runs; the on-device text model for Ask.
-> (2) Scale: synthetic pages of about 1,800 characters (about 6 passages each), one name and three
-> statements per page, random unit vectors in place of the model, at 5,000, 20,000 and 50,000 pages on a
-> 24 GB M4 desktop. (3) The 346 search, retrieval, saved-search and embedder unit tests: all pass.
-
-### E. What search is made of (as built)
-
-- `search.store.passages-in-one-table` — **[OK]** a page's text is cut into passages of up to 512
-  characters with 80 of overlap, each with its page and character offsets
-  (`fichero-server/src/fichero_server/db/embeddings.py`, `split_text_passages`); each passage is one row,
-  text and a 1,024-number vector normalised to length 1, in one table in the project's own `vectors`
-  folder. Full text is an index on that same text column (lower-cased, Latin accents folded, no stemming,
-  no stop words; `fichero-server/src/fichero_server/db/__init__.py`, `_ensure_text_search_index`); meaning
-  is a scan of every vector (no approximate index). Names and statements have their own two vector tables.
-  Pinned: `fichero-server/tests/unit/db/test_embedding_passages.py`.
-- `search.store.one-fused-list` — **[OK]** hybrid search ranks each leg alone, keeps a page's best
-  passage, and fuses the lists by reciprocal rank (k = 60); the graph joins as a third list only when
-  Semantic + Graph is chosen. Pinned: `fichero-server/tests/unit/search/test_search_scoring.py`.
-- `search.embedding.never-beside-kraken` — **[OK]** the search model and Kraken are never loaded
-  together: loading either frees the other first, and a search that would need to unload a running Kraken
-  says the search model is busy instead (`fichero-server/src/fichero_server/llm/kraken_runtime.py`,
-  `release_for_the_embedder`). Pinned:
-  `fichero-server/tests/unit/llm/test_kraken_and_embedder_never_resident_together_perf1.py`. The model
-  (about 1.5 GB loaded) runs in its own process and is released after ten idle minutes
-  (`search.embedding-model-only-while-needed`). Measured: the first semantic search after a release took
-  7.5 s on the M1, later ones 0.1 to 0.3 s on 18 pages.
-- `search.scale.passages-end-cleanly` — **[PARTIAL]** (#1833, → #6780) a page whose text ends in a space
-  or a line break is cut into its real passages and then about 70 more, each one character shorter than
-  the last (80, 79, 78 … characters of the page's tail): the cutter steps one character at a time once
-  the remaining text is all inside the overlap. Measured on real diary pages of about 1,000 characters:
-  67 to 73 rows a page where 3 are right; 786 of the 861 rows of the 18-page project were such tails.
-  It costs twenty times the embedding work (40 to 79 s a page on the M1 where the six-passage Spanish page
-  took 6 s), twenty times the disk and scan, repeated rows for one page in full-text results, and tail
-  scraps at the top of semantic results (a three-letter query scored 0.91 against a scrap). Should: a
-  page's passages never number more than its length divided by the step, plus one; the tail is one
-  passage. Test to write: test_passages_of_text_ending_in_whitespace.py in
-  `fichero-server/tests/unit/db/`; and a one-time re-embed of pages whose row count is over the bound.
-  Built: the cutter leaves trailing whitespace out of the length, so a page is cut into the
-  same passages with or without it; pinned:
-  `fichero-server/tests/unit/db/test_passages_of_text_ending_in_whitespace.py`. Rows already written:
-  `Database.tail_passage_scan` counts the pages and tail rows without writing, and
-  `Database.remove_tail_passages(confirm=True)` deletes only those rows, leaving the passages the cutter
-  makes now, so nothing is embedded again; pinned:
-  `fichero-server/tests/unit/db/test_tail_passage_rows_are_found_then_removed.py`. Not built: a route or
-  menu item that runs the scan and offers the removal on an existing project.
-- `search.embedding.estimate-is-measured` — **[BROKEN]** (#4302, → #6792) the time estimate for
-  embedding a project assumes 6 passages a second for bge-m3. Measured on the M1 at the engine's
-  background priority: 0.6 to 1.6 a second (18 Greek passages in 29 s, 6 Spanish in 6 s). The figure should be the machine's own measured rate
-  (kept from its last run), said as an estimate. Test to write: test_embed_estimate_uses_measured_rate.py
-  in `fichero-server/tests/unit/db/`.
-
-### F. Speed and truth at 5,000 to 50,000 pages
-
-Measured, M4 desktop, warm, best of three, model time left out (the query vector is given):
-
-| pages | passage rows | keyword, common word | keyword, rare word | word with no index hit | fuzzy | semantic | hybrid | the vector scan alone | the text index alone | peak memory |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 5,000 | 29,665 | 0.77 s | 0.62 s | 3.8 s | 9.8 s | 0.78 s | 0.95 s | 18 ms | 7 ms | 1.4 GB |
-| 20,000 | 118,609 | 2.6 s | 2.3 s | 17 s | 42 s | 2.6 s | 2.7 s | 54 ms | 9 ms | 3.6 GB |
-| 50,000 | 296,458 | 6.0 s | 5.5 s | 43 s | 111 s | 6.9 s | 7.4 s | 214 ms | 24 ms | 7.7 GB |
-
-The two indexes are fast; nearly all of the time is what is done around them.
-
-- `search.scale.budget` — **[BROKEN]** (#4604, → #6782) at 50,000 pages a keyword search answers in
-  under 0.3 s and a semantic or hybrid one in under 1 s once the model is loaded, and a search adds no
-  more than 300 MB of memory. Measured: 5.5 to 7.4 s, and 7.7 GB. The perf test that should hold this
-  (`fichero-server/tests/perf/test_search_workload_perf.py`) seeds 200 pages with no text, no vectors and
-  no graph, so it cannot see any of it. Test to write: the same file seeds 5,000 pages with passages,
-  given vectors, names and statements, and holds a budget scaled from this one. Ruling P4 (owner
-  2026-11-21): the budget is held on the 8 GB M1.
-- `search.scale.cost-does-not-grow-with-the-graph` — **[PARTIAL]** (#1833, → #6782) every search, of any
-  type, reads every name in the project to widen the query with aliases, then every statement and every
-  name again to mark which hits they touch (`_expand_query_with_entity_aliases`,
-  `enrich_search_results_with_kg`). Measured: reading all statements alone takes 0.46 s, 1.6 s and 4.8 s
-  at the three sizes, and it is done on each search. Should: aliases are looked up by folded name in an
-  index, and statements are fetched for the pages on the result page only. Test to write:
-  test_search_reads_only_the_rows_it_needs.py in `fichero-server/tests/unit/search/` (counts rows read).
-  Built: alias expansion, result enrichment and the entity boost read into models only the entities whose
-  name or alias matches a term and the claims whose source is a result page (or that name a matched
-  entity); pinned: `fichero-server/tests/unit/search/test_search_reads_only_the_rows_it_needs.py`. Not
-  built: the folded-name index (the database still scans the name and source columns on each search).
-- `search.scale.no-whole-table-read` — **[PARTIAL]** (#3321, → #6783) when the text index finds nothing
-  for a word (a typing slip, the start of a word, a word inside a longer token), and for every fuzzy
-  search, the whole passage table, vectors included, is read into memory and scanned. Measured: 43 s and
-  about 3.5 GB more memory at 50,000 pages for one mistyped word; fuzzy 111 s. On a 16 GB laptop that is
-  the engine being killed. Should: the scan never reads vectors, and the cases it serves move into the
-  index (`search.match.same-with-or-without-other-hits`). Test to write:
-  test_zero_hit_query_reads_no_vectors.py in `fichero-server/tests/unit/search/`.
-  Built: the scan a zero-hit word or a fuzzy search falls back to reads the passage text and metadata
-  columns and no vector column; pinned: `fichero-server/tests/unit/search/test_zero_hit_query_reads_no_vectors.py`.
-  Not built: the cases the scan serves are not in the index, so the scan still reads every passage's text.
-- `search.scope.narrows-before-ranking` — **[PARTIAL]** (#4236, → #6781) a search in This Folder ranks
-  the whole project, keeps the best 200 passages, and only then drops what is outside the folder. A
-  folder of 50 pages that all hold the word returned 30 to 43 of them in a 300-page project, 3 in a
-  20,000-page one, and none at 5,000 and 50,000 pages: the header says 0 results for a word the folder is
-  full of. Date and type filters are applied the same way. Should: the scope (folder and its subfolders,
-  one document, one page, a selection, a date range) is given to both indexes as a filter, so a scoped
-  search searches only the scope and its count is the scope's count. This is also the engine half of the
-  Page, Document and Selection scopes of `search.scope-menu`. Test to write:
-  test_scoped_search_finds_everything_in_scope.py in `fichero-server/tests/unit/search/`.
-  Built: `Database._search_scope` turns the
-  folder and everything under it, the written-date range (`date_jdn_from`, `date_jdn_to`) and the doc
-  and file type into a `where` that both the vector and the full-text leg apply before the candidate
-  cut; pinned: `fichero-server/tests/unit/search/test_scoped_search_finds_everything_in_scope.py`. Not
-  built: the Page, Document and Selection scopes; the created-date filter (`date_from`, `date_to`) is
-  still applied after the cut, since passage rows carry no created date.
-- `search.results.one-row-per-page` — **[OK]** (#4604, → #6784) Full Text returns a page once for
-  each passage that matched (hybrid and semantic keep one). Measured: 9 repeats in 22 rows at 50,000
-  pages; on real text one page three times in the first three rows. Should: one row a page, carrying its
-  best passage and how many passages matched. Test to write: test_fulltext_one_row_per_page.py in
-  `fichero-server/tests/unit/search/`. Built: a Full Text row is one per page, with its best passage and
-  `metadata.passages_matched`, the matched passages among the candidates kept; pinned:
-  `fichero-server/tests/unit/search/test_fulltext_one_row_per_page.py`.
-- `search.results.total-is-true` — **[BROKEN]** (#4604, → #6784) the total a search reports is the
-  number of candidates kept, which is never more than four times the page size: a word on thousands of
-  pages says 200. Should: the true count of matching pages when it is cheap (keyword), else "more than
-  N", never a ceiling shown as a count. Test: the same file as above. Built: a Full Text search sets
-  `total_is_lower_bound` in its stats when the candidate cut was reached, and `has_more` is then true;
-  pinned in that file. Not built: the true count, and the client showing "more than N".
-- `search.scale.vector-index-when-large` — **[GAP]** (#1833, → #6793) scanning every vector is right
-  at these sizes (214 ms for 296,458 rows) and exact. Past about 500,000 rows the table gets an
-  approximate index, rebuilt when a tenth of the rows are new, and vectors are kept at half or quarter
-  size (the int8 switch exists and is off). Not needed before the fixes above. Test to write:
-  test_vector_index_built_past_threshold.py in `fichero-server/tests/unit/db/`.
-
-### G. Matching: languages, scripts, old spelling
-
-Measured on the real pages (rank of the right page; 18 pages, default settings):
-
-| query | Full Text | Semantic | Hybrid (default floor) |
-|---|---|---|---|
-| exact phrase, two words, a surname | 1 | 1 to 4 | 1 |
-| paraphrase in the page's language (5 queries) | 1 to 2 | 1 to 2 | 1 to 2 |
-| accented name typed with or without the accent | 1 | 5 | 1 |
-| start of a word (a stem) | 1 (by the slow scan) | 2 | 1 |
-| Spanish word typed without accent; abbreviation as written | 1 | not found; 10 | 1 |
-| Spanish paraphrase, in Spanish | 1 | 1 | 1 |
-| the same idea asked in English | not found | 2 | not found |
-| Arabic, Hebrew word as written; Greek with and without accents | 1 | 2 to 7 | 1 |
-| a question in words | 1 | 1 | 1 |
-| nonsense | none | 7 pages at 0.68 to 0.69 | none |
-
 - `search.match.same-with-or-without-other-hits` — **[BROKEN]** (#3321, → #6783) the start of a word,
   a word inside a longer token (a line in a script written without spaces is one token), and a pointed
   Hebrew or Arabic word typed without points are found only by the slow scan, and the scan runs only
@@ -518,6 +243,12 @@ Measured on the real pages (rank of the right page; 18 pages, default settings):
   Hybrid on the real pages. Not measured: pointed text typed unpointed, right-to-left snippets on
   screen, scripts written without spaces. Pinned in part:
   `fichero-server/tests/unit/search/test_search_fold_unicode.py`.
+- `search.exact-match-boost` — **[PARTIAL, unverified against the original repro]** (#1782) hybrid
+  RRF fusion across semantic + fulltext exists (cited in `historical-text-normalization.md`'s own
+  grounding of `_fold_for_search`/BM25); whether it specifically fixes the issue's own repro
+  ("andagueda" surfacing "Andagoya," a different place, as the #1 semantic-only hit) was not
+  re-run this pass — the infrastructure to fix it (leg weighting, `_lexical_evidence_strength`)
+  exists, but the specific regression case is unconfirmed either way.
 - `search.hybrid.meaning-survives-a-weak-keyword-hit` — **[BROKEN]** (#1782, → #6787) when any page
   matches a query word, hybrid shows only the keyword pages and drops pages found by meaning alone.
   Measured: an English question about a Spanish deed ranked the deed second by meaning (0.85) and hybrid
@@ -530,8 +261,26 @@ Measured on the real pages (rank of the right page; 18 pages, default settings):
   the query, or kept from the last searches), and a hit is shown as found by meaning only when it stands
   above it. The fused score is not shown as a percentage: three rows read 100% in one result. Two words
   instead, as `search.adopt.two-bands`.
+- `search.real-relevance-signal-exists` — **[PARTIAL]** (#4119) `best_semantic_similarity` (raw
+  cosine) and the leg-count/weak-flag infrastructure above give a REAL signal to build an honest
+  display from — this is not the fake-71%-everywhere state the issue describes. Not built: the
+  issue's own "graphical, not a percentage" display requirement — no DEVONthink-style heat
+  bar/dots UI was found; today's UI still likely shows a number where one exists.
+- `search.passage-chunking-kg-fusion-ranking` — **[GAP, unverified]** (#1833) whether page
+  content is embedded as passage-level chunks (vs. one vector per whole page, averaging the
+  signal) was not confirmed this pass; the per-passage `char_start`/`char_end`/`passage_id`
+  fields cited elsewhere in this codebase (search result metadata, `db_embeddings.py`) suggest
+  SOME passage-level structure exists, but whether it resolves this issue's specific "a
+  page-mean vector competes against a one-line query" complaint needs a closer read than this
+  pass gave it.
+- `search.unify-retrieval-as-one-index` — **[PARTIAL, north-star]** (#1824) the four-leg response
+  plus leg visibility is real, meaningful movement toward "one queryable index, many lenses" —
+  but the issue's own full list (graph + RAG + vector + full-text + hermeneutics + ontology +
+  interpretations + chat, as one COMPOSED index) is a much larger unification than four legs in
+  one HTTP response; hermeneutics/ontology/interpretations/chat are not additional legs of this
+  same query today. Recorded as directional progress, not completion.
 
-### H. Searching the graph: who, what, where, when
+### D. Searching the graph: who, what, where, when
 
 What a person can do today (run through the real route, with names and statements added by hand):
 type `people:` (or `person:`), `places:`, `organizations:`, `events:` before a name; pick Semantic +
@@ -545,6 +294,10 @@ search route is not called by the app.
   surname, one for a place typed without its accent. Pinned:
   `fichero-server/tests/unit/search/test_search_reads_the_record.py`,
   `fichero-server/tests/unit/search/test_search_query_parser.py`.
+- `search.graph.scope-keeps-its-kind` — **[OK]** (manager ruling 2026-11-28) a scope token restricts the results to its
+  kind: `entities:X` returns name hits only, so the graph leg, whose pages are content, does not run under it; its pages
+  belong to content and unscoped searches. Test:
+  `fichero-server/tests/unit/api/test_routes_search.py::TestEnhancedSearch::test_entities_scope_query_returns_only_entity_hits`.
 - `search.graph.scope-with-words-means-both` — **[BROKEN]** (#4604, → #6788) a name prefix with other
   words (`person:"A B" contract`) is not "pages where A B is written that are about a contract": the
   prefix is taken out and the words are searched alone. Measured: a page with no mention of the person
@@ -587,16 +340,13 @@ search route is not called by the app.
   Built: the graph leg reads the entity hits as the plain records they are; pinned by
   test_graph_leg_finds_the_page_of_a_named_entity.py. Not built: the older graph-leg case in
   test_routes_search.py still has an `if via == graph` condition and needs the embedding model.
-- `search.graph.scope-keeps-its-kind` — **[OK]** (manager ruling 2026-11-28) a scope token restricts the results to its
-  kind: `entities:X` returns name hits only, so the graph leg, whose pages are content, does not run under it; its pages
-  belong to content and unscoped searches. Test:
-  `fichero-server/tests/unit/api/test_routes_search.py::TestEnhancedSearch::test_entities_scope_query_returns_only_entity_hits`.
 - `search.graph.own-route` — **[PARTIAL]** (#2571, → #6788) `GET /api/kg/search` looks for letters in
   every name, statement, note and annotation by reading them all, lower-cased but not folded (an
   accented name is missed unless an alias is plain); it is off below the beta tier and nothing in the
   app calls it. It becomes the statement search above or goes.
+- `search.name-and-statement-hits-are-their-own-rows` — **[GAP]** (#4604) see `kg/kg-rendering.md`, `kg.render.search-results-group-by-kind`: today a name or statement hit is folded into a document row, only when that document had no text hit (`ContentView.rowHits`), and opening it lights nothing (`openHitDocument`).
 
-### I. Ask
+### E. Ask, and chat
 
 Two different things are called Ask. In the search field, Ask is the same search with the question first
 turned into a search by a model; no answer is written. Chat is where a question gets an answer with
@@ -635,61 +385,7 @@ sources; it is a dev-tier feature, off in a release build, and the search field 
   on this Mac unless the person chose otherwise. The rows under it are the same search. The chat
   behaviours it rests on are `research.chat.*` in `research.md`.
 
-### J. The app, as built
-
-Read from the Swift code, 2026-11-20; not run. One field: the toolbar's search field on the Mac
-(`ToolbarSearchField`), the system search field on iPad and iPhone. Its menu holds Interpretation (Ask,
-Keyword), Search Type (Full Text; Semantic, which sends hybrid and is the default; Semantic + Graph,
-offered once names have been reviewed), and Search Scope (This Project, This Folder). Return runs it;
-Escape clears it. Results replace the Library's rows, 50 at a time with a Load 50 more button; a row
-shows how it was found (exact, entity, claim, graph), a percentage, and a snippet with the words lit;
-the bar above says how many, from which legs, what was really searched, and when nothing matched as
-written. Selecting a row opens the page in the Reader at the passage (by character offsets) and lights
-the same words on the image; there is no region box and no page heat map. Save Search puts the search in
-the sidebar; clicking it runs it again.
-
-- `search.scope.two-of-five` — **[PARTIAL]** (#6729) This Project and This Folder are built
-  (`fichero/Tests/Unit/general/Views/Library/SearchScopeAndOptionsMenuTests.swift`); This Page, This
-  Document, a selection and Everywhere are not, and wait on `search.scope.narrows-before-ranking` and
-  `search.all-libraries-fanout`.
-- `search.saved.rename-keeps-the-query` — **[BROKEN]** (#4114, → #6790) renaming a saved search
-  replaces its query with the new name (`SavedSearchService.renameSavedSearch`): a saved search has no
-  name of its own. Should: a name and a query, two fields. Test to write: a case in
-  SavedSearchRenameTests.swift under `fichero/Tests/Unit/general/`.
-- `search.saved.keeps-scope-and-filters` — **[GAP]** (#4114, → #6790) a saved search keeps its
-  words, type and sort, not its scope or filters (the engine has the field; the app sends none), and it
-  is always run as Ask whatever it was saved as. Should: it runs as it was saved.
-- `search.keyboard.command-f-finds` — **[PARTIAL]** (#6729) one comment says ⌘F is the search field and
-  another that it is the Library's filter bar; by reading, the filter bar wins. The owner's rule
-  (`search.always-visible`) is that ⌘F reaches search.
-
-### K. Set beside the system's own semantic index
-
-What Apple's on-device search does that is public: text given to the system index is embedded on the
-device, in the background, when the machine is idle or on power; a query runs a word index and the
-embedding index together and returns one ranked list; an app asks for ranked results and gets them in
-bands of confidence rather than raw scores; changed items are re-indexed one at a time; the models are
-the system's, shared by every app, so an app holds no model in memory.
-
-- `search.adopt.two-bands` — **[GAP]** (#4119, → #6787) adopt: results come in two named bands,
-  matches (the words, a name, or a statement were found) and related (found by meaning, above the
-  project's floor), with no percentage on a row; the raw score stays in Why this result.
-- `search.adopt.index-when-idle` — **[PARTIAL]** (#5820) already the design: a page is embedded after
-  it is read, a changed page after a quiet spell, at background priority
-  (`fichero-server/tests/unit/jobs/test_reembed_waits_for_a_quiet_period_5360.py`). Adopt the rest: bulk
-  embedding goes faster when the Mac is idle and on power, and waits on battery.
-- `search.adopt.keyword-now-meaning-when-ready` — **[GAP]** (#4302, → #6794) adopt: keyword results
-  are shown at once and the pages found by meaning join when the model has loaded (7.5 s after an idle
-  spell on the M1), instead of the whole search waiting; and a search never unloads a running reader.
-- `search.adopt.system-embedder-as-small-tier` — **[GAP]** (#4302, → #6794) to try, not yet to build:
-  the system's own sentence-embedding model as a second, small choice of search model for iPad, iPhone
-  and 8 GB Macs. It costs no memory of the app's and no download, and it could stay loaded beside
-  Kraken. Against it: it is weaker on old spelling and has one model per script family, where bge-m3
-  has one space for every script. A measurement on the multilingual test pages decides.
-Not adopted: the project's pages are not given to system Spotlight (#4167, closed as not planned);
-research data stays in the project, and the project's own index is the only one.
-
-### L. Chat: asking the project a question (moved from `research.md`, 2026-11-21)
+#### Chat: asking the project a question (moved from `research.md`, 2026-11-21)
 
 > Run through the real chat route on a scratch project of 18 real transcribed pages (never a real
 > project), with the on-device text model and the shipped search model, on a 16 GB M1 laptop; three
@@ -728,6 +424,250 @@ pages got "no mention" five times over, with five sources listed (6.0 s).
   not the page copied out. Held by a small set of questions with known answers over the test pages, run
   against the on-device model when it is present. Test to write: test_chat_answers_known_questions.py
   in `fichero-server/tests/integration/`.
+
+### F. Results: what a hit shows and where it opens
+
+- `search.four-leg-response` — **[OK]** `SearchResponse` carries documents, entities, claims,
+  and artifacts as four peer legs (`entity_hits`, `claim_hits: list[SearchClaimHit]`,
+  `artifact_hits`), not a document search with metadata bolted on — the exact shape the unified-
+  object-search ask (below) wants, for these three object types. Pinned:
+  `test_routes_search.py::TestEnhancedSearch`,
+  `TestHonestCounts` (`rendered_total` vs `total_results` do not drift from the body).
+- `search.leg-visibility-not-fake-confidence` — **[OK]** `legs: dict[str, int]` reports which
+  retrievers ran and how much each contributed; `weak_semantic_only` flags a result set with no
+  literal or graph evidence, letting the UI say "no literal matches" instead of dressing up a
+  fused rank as confidence. Pinned: `test_routes_search.py::TestGraphLeg`,
+  `SearchHonestySummaryTests`, `SearchSourceHonestyTests`.
+- `search.results-render-as-library-nodes` — **[OK]** search hits render as ordinary Library
+  rows across every view mode, not a separate results screen with disclosure sections — the
+  EPIC's own biggest RESULTS-section ask, built. Pinned: `SearchResultsReachEveryViewModeTests`
+  (`testDatasetRenderersScopeTheirQueryToTheSearchHits`); see also
+  `library-view-modes.md`'s own `library.search.*` behaviors above.
+- `search.results.one-row-per-page` — **[OK]** (#4604, → #6784) Full Text returns a page once for
+  each passage that matched (hybrid and semantic keep one). Measured: 9 repeats in 22 rows at 50,000
+  pages; on real text one page three times in the first three rows. Should: one row a page, carrying its
+  best passage and how many passages matched. Test to write: test_fulltext_one_row_per_page.py in
+  `fichero-server/tests/unit/search/`. Built: a Full Text row is one per page, with its best passage and
+  `metadata.passages_matched`, the matched passages among the candidates kept; pinned:
+  `fichero-server/tests/unit/search/test_fulltext_one_row_per_page.py`.
+- `search.results.total-is-true` — **[BROKEN]** (#4604, → #6784) the total a search reports is the
+  number of candidates kept, which is never more than four times the page size: a word on thousands of
+  pages says 200. Should: the true count of matching pages when it is cheap (keyword), else "more than
+  N", never a ceiling shown as a count. Test: the same file as above. Built: a Full Text search sets
+  `total_is_lower_bound` in its stats when the candidate cut was reached, and `has_more` is then true;
+  pinned in that file. Not built: the true count, and the client showing "more than N".
+- `search.results-load-as-you-scroll` **[GAP]** (#5028): search results have no 'Load 50 more' button; the next page loads as the end of the list comes into view, with a quiet Loading row, and the header gives the total.
+- `search.adopt.two-bands` — **[GAP]** (#4119, → #6787) adopt: results come in two named bands,
+  matches (the words, a name, or a statement were found) and related (found by meaning, above the
+  project's floor), with no percentage on a row; the raw score stays in Why this result.
+- `search.images-artifacts-as-first-class-results` — **[PARTIAL]** (#4118) artifacts are a first-
+  class leg (built, see above); whether IMAGE captions/OCR specifically surface as their own
+  typed result (the issue's other named object type) was not confirmed this pass — `artifact_hits`
+  may already cover this if an image's OCR text is stored as an artifact, but that mapping
+  wasn't traced end to end.
+- `search.anchor-carries-page-id` — **[GAP]** (#5744, #4604) `SearchAnchor` (`db/__init__.py`) has no `page_id`, so a hit cannot open its page or draw the passage heat map; passage vectors already carry page_id and character offsets. Test: a new test_search_anchor_page_id.py in `fichero-server/tests/unit/search/` (to write).
+- `search.click-result-to-highlighted-region` — **[GAP, the EPIC's own "big missing feature"]**
+  (#4604) clicking a result lands in the Reader with the matched PASSAGE highlighted (built, see
+  `reader-view.md`'s `reader.passage-channel.has-a-second-producer`) — but the PREVIEW-pane
+  bounding-box highlight and the multi-passage HEAT MAP over a page (the issue's own explicit
+  "big missing feature" framing) were not found built anywhere under `Views/Preview/`. The
+  passage-level channel exists; the page-region/heat-map visualization does not.
+- `search.find-related-documents` — **[PARTIAL]** (#4606) the engine endpoint exists
+  (`GET /documents/{doc_id}/related`, two merged legs, degrade-not-500 on either leg failing)
+  and a UI surface exists (`DocumentInspectorRelatedTab.swift`) — but not in the COLUMN VIEW the
+  issue specifically asks for; today's surface is the Inspector, a different location with the
+  same underlying data.
+
+### G. Saved searches
+
+- `search.smart-folders-as-sidebar-folders` — **[PARTIAL]** (#4114) saved searches ARE first-
+  class, audited, sidebar-mounted objects (see `search.*` above) — the foundation this issue
+  needs. Not confirmed: drag-into-any-folder behavior, alias support (reusing → #2591's existing
+  alias machinery), or the one-click "all mentions of `<entity>`" creation from an entity's
+  context menu.
+- `search.saved.rename-keeps-the-query` — **[BROKEN]** (#4114, → #6790) renaming a saved search
+  replaces its query with the new name (`SavedSearchService.renameSavedSearch`): a saved search has no
+  name of its own. Should: a name and a query, two fields. Test to write: a case in
+  SavedSearchRenameTests.swift under `fichero/Tests/Unit/general/`.
+- `search.saved.keeps-scope-and-filters` — **[GAP]** (#4114, → #6790) a saved search keeps its
+  words, type and sort, not its scope or filters (the engine has the field; the app sends none), and it
+  is always run as Ask whatever it was saved as. Should: it runs as it was saved.
+
+### H. Speed at 5,000 to 50,000 pages
+
+Measured, M4 desktop, warm, best of three, model time left out (the query vector is given):
+
+| pages | passage rows | keyword, common word | keyword, rare word | word with no index hit | fuzzy | semantic | hybrid | the vector scan alone | the text index alone | peak memory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 5,000 | 29,665 | 0.77 s | 0.62 s | 3.8 s | 9.8 s | 0.78 s | 0.95 s | 18 ms | 7 ms | 1.4 GB |
+| 20,000 | 118,609 | 2.6 s | 2.3 s | 17 s | 42 s | 2.6 s | 2.7 s | 54 ms | 9 ms | 3.6 GB |
+| 50,000 | 296,458 | 6.0 s | 5.5 s | 43 s | 111 s | 6.9 s | 7.4 s | 214 ms | 24 ms | 7.7 GB |
+
+The two indexes are fast; nearly all of the time is what is done around them.
+
+- `search.scale.budget` — **[BROKEN]** (#4604, → #6782) at 50,000 pages a keyword search answers in
+  under 0.3 s and a semantic or hybrid one in under 1 s once the model is loaded, and a search adds no
+  more than 300 MB of memory. Measured: 5.5 to 7.4 s, and 7.7 GB. The perf test that should hold this
+  (`fichero-server/tests/perf/test_search_workload_perf.py`) seeds 200 pages with no text, no vectors and
+  no graph, so it cannot see any of it. Test to write: the same file seeds 5,000 pages with passages,
+  given vectors, names and statements, and holds a budget scaled from this one. Ruling P4 (owner
+  2026-11-21): the budget is held on the 8 GB M1.
+- `search.scale.passages-end-cleanly` — **[PARTIAL]** (#1833, → #6780) a page whose text ends in a space
+  or a line break is cut into its real passages and then about 70 more, each one character shorter than
+  the last (80, 79, 78 … characters of the page's tail): the cutter steps one character at a time once
+  the remaining text is all inside the overlap. Measured on real diary pages of about 1,000 characters:
+  67 to 73 rows a page where 3 are right; 786 of the 861 rows of the 18-page project were such tails.
+  It costs twenty times the embedding work (40 to 79 s a page on the M1 where the six-passage Spanish page
+  took 6 s), twenty times the disk and scan, repeated rows for one page in full-text results, and tail
+  scraps at the top of semantic results (a three-letter query scored 0.91 against a scrap). Should: a
+  page's passages never number more than its length divided by the step, plus one; the tail is one
+  passage. Test to write: test_passages_of_text_ending_in_whitespace.py in
+  `fichero-server/tests/unit/db/`; and a one-time re-embed of pages whose row count is over the bound.
+  Built: the cutter leaves trailing whitespace out of the length, so a page is cut into the
+  same passages with or without it; pinned:
+  `fichero-server/tests/unit/db/test_passages_of_text_ending_in_whitespace.py`. Rows already written:
+  `Database.tail_passage_scan` counts the pages and tail rows without writing, and
+  `Database.remove_tail_passages(confirm=True)` deletes only those rows, leaving the passages the cutter
+  makes now, so nothing is embedded again; pinned:
+  `fichero-server/tests/unit/db/test_tail_passage_rows_are_found_then_removed.py`. Not built: a route or
+  menu item that runs the scan and offers the removal on an existing project.
+- `search.scale.cost-does-not-grow-with-the-graph` — **[PARTIAL]** (#1833, → #6782) every search, of any
+  type, reads every name in the project to widen the query with aliases, then every statement and every
+  name again to mark which hits they touch (`_expand_query_with_entity_aliases`,
+  `enrich_search_results_with_kg`). Measured: reading all statements alone takes 0.46 s, 1.6 s and 4.8 s
+  at the three sizes, and it is done on each search. Should: aliases are looked up by folded name in an
+  index, and statements are fetched for the pages on the result page only. Test to write:
+  test_search_reads_only_the_rows_it_needs.py in `fichero-server/tests/unit/search/` (counts rows read).
+  Built: alias expansion, result enrichment and the entity boost read into models only the entities whose
+  name or alias matches a term and the claims whose source is a result page (or that name a matched
+  entity); pinned: `fichero-server/tests/unit/search/test_search_reads_only_the_rows_it_needs.py`. Not
+  built: the folded-name index (the database still scans the name and source columns on each search).
+- `search.scale.no-whole-table-read` — **[PARTIAL]** (#3321, → #6783) when the text index finds nothing
+  for a word (a typing slip, the start of a word, a word inside a longer token), and for every fuzzy
+  search, the whole passage table, vectors included, is read into memory and scanned. Measured: 43 s and
+  about 3.5 GB more memory at 50,000 pages for one mistyped word; fuzzy 111 s. On a 16 GB laptop that is
+  the engine being killed. Should: the scan never reads vectors, and the cases it serves move into the
+  index (`search.match.same-with-or-without-other-hits`). Test to write:
+  test_zero_hit_query_reads_no_vectors.py in `fichero-server/tests/unit/search/`.
+  Built: the scan a zero-hit word or a fuzzy search falls back to reads the passage text and metadata
+  columns and no vector column; pinned: `fichero-server/tests/unit/search/test_zero_hit_query_reads_no_vectors.py`.
+  Not built: the cases the scan serves are not in the index, so the scan still reads every passage's text.
+- `search.scale.vector-index-when-large` — **[GAP]** (#1833, → #6793) scanning every vector is right
+  at these sizes (214 ms for 296,458 rows) and exact. Past about 500,000 rows the table gets an
+  approximate index, rebuilt when a tenth of the rows are new, and vectors are kept at half or quarter
+  size (the int8 switch exists and is off). Not needed before the fixes above. Test to write:
+  test_vector_index_built_past_threshold.py in `fichero-server/tests/unit/db/`.
+- `search.adopt.keyword-now-meaning-when-ready` — **[GAP]** (#4302, → #6794) adopt: keyword results
+  are shown at once and the pages found by meaning join when the model has loaded (7.5 s after an idle
+  spell on the M1), instead of the whole search waiting; and a search never unloads a running reader.
+- `search.index-build-failure-is-a-failed-job` **[GAP]** (#5315): when building a project's full-text index fails, the build shows as a failed job in Activity, with its reason and Retry, and the project's health shows the index as failed with the same Retry; a failure is never only written to the log. (Ruled 2026-10-04.)
+
+### I. The search model (embeddings)
+
+- `search.embedding.chosen-at-project-creation` — **[PARTIAL]** (#6249, APPROVED 2026-10-28 by the maintainer, who found the Search step offers no embedder choice; #6122 built the engine side, tested: `fichero-server/tests/unit/db/test_embedding_chosen_per_project_6122.py`) a project's embedding model is chosen **once, at the Search step of Set Up**, and kept for the project: the Search stage's page ("Make vectors for search", `source.onboard.search-stage-says-what-is-embedded`) carries the one "Search model" menu, bge-m3 preselected and the other model beside it (multilingual-e5-large), each with one line of what it is, read from the engine (`search.embedding.choices-come-from-the-engine`), and a line saying that changing it later means embedding every page again. The choice is written to the project when the stage is saved (`PUT /api/search/embedding`, the audited `search.set_embedding_model`, which refuses a project that already holds vectors: `search.embedding.change-is-a-re-embed-run`); the engine keeps it in the package (`embedding.json`) and every embed and search of that project uses it; `GET /api/search/embedding` says which model the project uses, the models it may choose, and how many vectors it holds (documents, entities and claims: all three are stamped with the model); the Start plan's Search step and the model download use the project's model, not the engine's. **Set Up's first screen (Your project) asks nothing about search**, and a project whose recipe has no Search step is never asked; the engine's default (`FICHERO_EMBED_MODEL`, else bge-m3) applies only to a project that embeds with no choice made (one made before this, or one whose Search step was added later without choosing). `POST /api/library` no longer needs `embedding_model` for the app's path; the field stays for the CLI and for an existing project (which keeps its own choice). *Built, uncompiled (2026-10-28):* the Your project step's menu is gone and `NewProjectStore` sends no `embedding_model`; the Search stage page carries `SetupSearchModelField` (`fichero/fichero/Views/Onboarding/InspectorProjectEmbedding.swift`): while the project holds no vectors a pick is saved at once (`EmbeddingChangeStore.choose`, `PUT /api/search/embedding`), after that the model is said with Change… (the re-embed run's sheet) (`fichero/Tests/Unit/general/Models/EmbeddingChangeStoreTests.swift` theSearchStepSavesThePick; `NewProjectStore` has no `embeddingModel` left to send). *Left:* the engine test that a project with no Search step carries no choice; a real run. **Ruling 2026-10-28** (updates the owner ruling of 2026-10-25, "embedder at creation"): still chosen once and kept, but at the Search step of setup, not on the first screen. Tests to write: a Swift test that the Your project step has no Search model control and the Search stage page has one, and an engine test that a new project with a Search step saved carries the saved model while one without a Search step carries no choice.
+- `search.embedding.choices-come-from-the-engine` — **[PARTIAL]** (#6144) the search models a project may be made with, and the line saying what each is good for, are the engine's: `GET /api/search/embedding/models` lists every supported model, the recommended one first, with its short name and blurb, and needs no project (it answers before one exists), so the menu on Your project and the Change embedding model sheet read the same list; the app keeps a built-in list only as a fallback for an engine it cannot reach (`db.embeddings.embedding_model_choices`, `fichero-server/tests/unit/db/test_embedding_chosen_per_project_6122.py::test_the_models_route_lists_every_supported_model_with_its_blurb_before_any_project_exists`). Owed: the app reading it (Swift, in this change).
+- `search.embedding.change-is-a-re-embed-run` — **[PARTIAL]** (#6122; owner ruling 2026-10-25; engine built and tested: `fichero-server/tests/unit/db/test_changing_the_embedding_model_is_a_re_embed_run_6122.py` and `test_vector_swap_is_crash_safe_6122.py`; the app's action is built 2026-10-25 (Swift, needs compile: builder): the Inspector's project section says which search model the project uses and how many vectors it holds, and 'Change embedding model…' opens a sheet that shows the plan (pages, time estimate, cost, and that search keeps the old vectors until it finishes) before 'Embed every page again' starts the run and says where its progress shows; `EmbeddingChangeStore`, `InspectorProjectEmbedding`, `fichero/Tests/Unit/general/Models/EmbeddingChangeStoreTests.swift`) changing a project's embedding model after it holds vectors is never a silent switch and never mixes vectors. `GET /api/search/embedding/change-plan?model=` says first what it would do: the pages, passages, entities and claims to embed again, a time estimate (said as an estimate), the cost (none: it runs on this Mac) and that search keeps the old vectors until the run finishes. `POST /api/search/embedding/change` with `confirm: true` (the audited action `search.change_embedding_model`) queues the one `reindex` job (its progress, pages embedded of all, shows in Activity), which is `Database.migrate_embedding_space(to_model=...)` (the `search.reindex` action's migration, #4962; the same model is still its in-place rebuild): the new vectors are built in a shadow folder (`vectors-next`) in the new space while search reads the old ones, then swapped in whole under the vector lock as one crash-safe step (`db/vector_swap.py`: a begun-swap marker, the live folder moved to `-old`, the shadow moved in, the project's choice written atomically, the marker removed, and only then `-old` deleted; a failure puts the old vectors and the old model back at once, and a library opened after a crash finishes or undoes the swap before anything reads it), so every open connection sees the new model (the choice is keyed on `embedding.json`'s time). A page whose new vector is already written is never embedded again: a run stopped part-way is carried on from its shadow, and the pages that arrived during the run are caught up after the swap. A run that fails leaves the old vectors and the old model as they were, and says why on its row. `PUT /api/search/embedding` still refuses a project that holds vectors and points to this run.
+- `search.embedding-model-only-while-needed` — **[OK]** (→ #5283, ruled 2026-10-01) the
+  embedding model (bge-m3, about 1.5 GB of the engine's 1.8 GB, measured 2026-09-30) is loaded
+  when something needs it — an embed or a semantic search — and **released once nothing has
+  used it for a while**, so a session that never embeds or searches never holds it. It is
+  **not loaded at launch**: the post-ready prewarm no longer loads it (the workflow tool-stack
+  warm-up stays). An embed that is running holds it; the release waits for it. The first
+  semantic search after a release pays the load again (seconds), which the ruling accepts.
+  Built as `db.embeddings.leased_embedder` (every embed leases the shared model; a Database
+  keeps only which model) and `release_idle_embedders`, run by a daemon thread while a model is
+  loaded (`FICHERO_EMBEDDER_IDLE_SECONDS`, default 600). Pinned by
+  `fichero-server/tests/unit/db/test_embedding_model_only_while_needed.py` (released means
+  collected; an embed in progress holds it; a Database keeps no reference),
+  `tests/unit/api/test_warm_up_after_ready.py` (launch loads no model) and
+  `tests/unit/api/test_prefetch.py::test_prefetch_loads_no_embedding_model`. Not yet measured on
+  a running engine (the footprint after the idle spell).
+  The idle spell is `FICHERO_EMBEDDER_IDLE_SECONDS` (600 by default); the embedder's own process ends with the release and its memory goes back with it, checked against the real model where it is installed (skipped where it is not): `fichero-server/tests/unit/db/test_idle_embedder_returns_its_memory_6129.py` (#6129).
+- `search.embedding.never-beside-kraken` — **[OK]** the search model and Kraken are never loaded
+  together: loading either frees the other first, and a search that would need to unload a running Kraken
+  says the search model is busy instead (`fichero-server/src/fichero_server/llm/kraken_runtime.py`,
+  `release_for_the_embedder`). Pinned:
+  `fichero-server/tests/unit/llm/test_kraken_and_embedder_never_resident_together_perf1.py`. The model
+  (about 1.5 GB loaded) runs in its own process and is released after ten idle minutes
+  (`search.embedding-model-only-while-needed`). Measured: the first semantic search after a release took
+  7.5 s on the M1, later ones 0.1 to 0.3 s on 18 pages.
+- `search.embedding-failure-honesty` — **[PARTIAL]** (#4395) `embed()` returns its `EmbedOutcome`
+  (truthy only when vectors were written) and every call site reads it: "no embeddable text" and
+  "excluded" are skips; "no passages produced" is logged as a malfunction; "embedding failed" (the
+  model cannot load) is an error in the import log, and a re-embed after a correction fails its
+  job so Activity shows it. Pinned by `tests/unit/db/test_embed_outcome_contract.py` and the
+  discarded-result seam. Not built: an import does not stop at the first infrastructure failure;
+  it carries on and counts each document.
+- `search.embedding.estimate-is-measured` — **[BROKEN]** (#4302, → #6792) the time estimate for
+  embedding a project assumes 6 passages a second for bge-m3. Measured on the M1 at the engine's
+  background priority: 0.6 to 1.6 a second (18 Greek passages in 29 s, 6 Spanish in 6 s). The figure should be the machine's own measured rate
+  (kept from its last run), said as an estimate. Test to write: test_embed_estimate_uses_measured_rate.py
+  in `fichero-server/tests/unit/db/`.
+- `search.adopt.index-when-idle` — **[PARTIAL]** (#5820) already the design: a page is embedded after
+  it is read, a changed page after a quiet spell, at background priority
+  (`fichero-server/tests/unit/jobs/test_reembed_waits_for_a_quiet_period_5360.py`). Adopt the rest: bulk
+  embedding goes faster when the Mac is idle and on power, and waits on battery.
+- `search.adopt.system-embedder-as-small-tier` — **[GAP]** (#4302, → #6794) to try, not yet to build:
+  the system's own sentence-embedding model as a second, small choice of search model for iPad, iPhone
+  and 8 GB Macs. It costs no memory of the app's and no download, and it could stay loaded beside
+  Kraken. Against it: it is weaker on old spelling and has one model per script family, where bge-m3
+  has one space for every script. A measurement on the multilingual test pages decides.
+
+### J. Reading tools, and what waits
+
+- `search.corpus-linguistics-tools` — **[GAP]** (#1812) no KWIC concordance, collocation,
+  frequency/n-gram, or keyness tooling exists; a large, standalone feature request, not started.
+- `search.vector-space-visualization` — **[GAP]** (#878, #4604) no 2D/3D embedding-space view
+  mode exists; #4604 itself calls this a "needs a feasibility spike" item, not a committed
+  build — recorded as GAP, not urgent.
+- `search.reader-graph-view-restored` — **[GAP, unverified]** (#4604's own "RESTORE" line) a
+  reader graph view with subject-verb-object statements laid out is described as "hidden in
+  some reorg" by the issue itself, filed separately — not independently checked this pass
+  whether it has since resurfaced.
+- `search.residue-issues-stay-open` — **[PARTIAL]** (#4604, #4236, #4118, #4119, #4114) each is cited by its own entry above; none closes until a real archive search (a regional archive) is seen in the app. Test: `fichero-server/tests/unit/api/test_routes_search.py`.
+
+## Measurements (the 2026-11-20 review)
+
+> A review of search end to end, against the code and against runs on scratch projects (never a real
+> one). `→ #NEW-Sn` marks an issue the manager is asked to file; each such line also cites the open issue
+> nearest to it. Where a line here and an older line above disagree, this one is the later reading of the
+> code: `search.scope-menu` (two of its five scopes are built), `search.query-syntax-prefixes` (wired, see
+> F), `search.passage-chunking-kg-fusion-ranking` (passages are built, see E), and the Grounding paragraph
+> on embeddings.
+>
+> **How it was measured.** (1) Real text: 18 pages of real transcriptions (12 English diary and account
+> pages, 1 early-modern Spanish notarial page with abbreviation markup, 2 Arabic, 2 Hebrew, 1 polytonic
+> Greek), embedded with the shipped model (bge-m3) on a 16 GB M1 laptop; 24 hand-made queries; three
+> statements and two names added by hand for the graph and Ask runs; the on-device text model for Ask.
+> (2) Scale: synthetic pages of about 1,800 characters (about 6 passages each), one name and three
+> statements per page, random unit vectors in place of the model, at 5,000, 20,000 and 50,000 pages on a
+> 24 GB M4 desktop. (3) The 346 search, retrieval, saved-search and embedder unit tests: all pass.
+
+Matching, measured on the real pages (rank of the right page; 18 pages, default settings):
+
+| query | Full Text | Semantic | Hybrid (default floor) |
+|---|---|---|---|
+| exact phrase, two words, a surname | 1 | 1 to 4 | 1 |
+| paraphrase in the page's language (5 queries) | 1 to 2 | 1 to 2 | 1 to 2 |
+| accented name typed with or without the accent | 1 | 5 | 1 |
+| start of a word (a stem) | 1 (by the slow scan) | 2 | 1 |
+| Spanish word typed without accent; abbreviation as written | 1 | not found; 10 | 1 |
+| Spanish paraphrase, in Spanish | 1 | 1 | 1 |
+| the same idea asked in English | not found | 2 | not found |
+| Arabic, Hebrew word as written; Greek with and without accents | 1 | 2 to 7 | 1 |
+| a question in words | 1 | 1 | 1 |
+| nonsense | none | 7 pages at 0.68 to 0.69 | none |
+
+### Set beside the system's own semantic index
+
+What Apple's on-device search does that is public: text given to the system index is embedded on the
+device, in the background, when the machine is idle or on power; a query runs a word index and the
+embedding index together and returns one ranked list; an app asks for ranked results and gets them in
+bands of confidence rather than raw scores; changed items are re-indexed one at a time; the models are
+the system's, shared by every app, so an app holds no model in memory.
+
+Not adopted: the project's pages are not given to system Spotlight (#4167, closed as not planned);
+research data stays in the project, and the project's own index is the only one.
 
 ### Open questions (for the owner)
 
@@ -891,7 +831,7 @@ line here still cites. Engine tests sit under `fichero-server/tests/`, Swift tes
 
 ## Behavior counts
 
-76 behaviors (recounted 2026-11-20): **13 OK, 21 PARTIAL, 25 GAP, 17 BROKEN.**
+84 behaviors (recounted 2026-11-28): **15 OK, 28 PARTIAL, 27 GAP, 14 BROKEN.**
 
 ## Redirect, not folded here
 
@@ -957,20 +897,72 @@ finding was posted as GitHub-comment evidence with "Left OPEN; not closing mysel
 ## Future (ideas, not scheduled)
 - (#4167, closed as not planned) Index documents, entities and notes into system Spotlight via App Intents and CoreSpotlight with deep links; depends on view URLs (#4171). What is taken from the system's index instead is in section K.
 
-## Triaged from the backlog (2026-10-04)
-- `search.all-libraries-fanout` — **[GAP]** (#4110) an engine endpoint fans a search out across open libraries with normalised scores and library_path provenance per result, enabling the All Libraries scope.
-- `search.one-toolbar-button-with-the-kind-menu` **[PARTIAL]** (#5024; built 12c8096f8, OneToolbarSearchItemTests; not yet seen in the app): the toolbar has one search button; its menu holds Ask and Keyword with a checkmark and whatever the second button offered, and the Ask/Keyword bar under the toolbar is gone (this replaces `search.ask-keyword-native-scopes`).
-- `search.results-load-as-you-scroll` **[GAP]** (#5028): search results have no 'Load 50 more' button; the next page loads as the end of the list comes into view, with a quiet Loading row, and the header gives the total.
-- `search.index-build-failure-is-a-failed-job` **[GAP]** (#5315): when building a project's full-text index fails, the build shows as a failed job in Activity, with its reason and Retry, and the project's health shows the index as failed with the same Retry; a failure is never only written to the log. (Ruled 2026-10-04.)
+## Record: the grounding of 2026-09-19 and the app as read on 2026-11-20
 
-## Triaged from the August search plan (2026-10-17)
-Built: KG fusion (#1833), min_score and streaming (#4236, #4604), batch regions. The residue is below.
-- `search.anchor-carries-page-id` — **[GAP]** (#5744, #4604) `SearchAnchor` (`db/__init__.py`) has no `page_id`, so a hit cannot open its page or draw the passage heat map; passage vectors already carry page_id and character offsets. Test: a new test_search_anchor_page_id.py in `fichero-server/tests/unit/search/` (to write).
-- `search.embedding.choices-come-from-the-engine` — **[PARTIAL]** (#6144) the search models a project may be made with, and the line saying what each is good for, are the engine's: `GET /api/search/embedding/models` lists every supported model, the recommended one first, with its short name and blurb, and needs no project (it answers before one exists), so the menu on Your project and the Change embedding model sheet read the same list; the app keeps a built-in list only as a fallback for an engine it cannot reach (`db.embeddings.embedding_model_choices`, `fichero-server/tests/unit/db/test_embedding_chosen_per_project_6122.py::test_the_models_route_lists_every_supported_model_with_its_blurb_before_any_project_exists`). Owed: the app reading it (Swift, in this change).
-- `search.embedding.chosen-at-project-creation` — **[PARTIAL]** (#6249, APPROVED 2026-10-28 by the maintainer, who found the Search step offers no embedder choice; #6122 built the engine side, tested: `fichero-server/tests/unit/db/test_embedding_chosen_per_project_6122.py`) a project's embedding model is chosen **once, at the Search step of Set Up**, and kept for the project: the Search stage's page ("Make vectors for search", `source.onboard.search-stage-says-what-is-embedded`) carries the one "Search model" menu, bge-m3 preselected and the other model beside it (multilingual-e5-large), each with one line of what it is, read from the engine (`search.embedding.choices-come-from-the-engine`), and a line saying that changing it later means embedding every page again. The choice is written to the project when the stage is saved (`PUT /api/search/embedding`, the audited `search.set_embedding_model`, which refuses a project that already holds vectors: `search.embedding.change-is-a-re-embed-run`); the engine keeps it in the package (`embedding.json`) and every embed and search of that project uses it; `GET /api/search/embedding` says which model the project uses, the models it may choose, and how many vectors it holds (documents, entities and claims: all three are stamped with the model); the Start plan's Search step and the model download use the project's model, not the engine's. **Set Up's first screen (Your project) asks nothing about search**, and a project whose recipe has no Search step is never asked; the engine's default (`FICHERO_EMBED_MODEL`, else bge-m3) applies only to a project that embeds with no choice made (one made before this, or one whose Search step was added later without choosing). `POST /api/library` no longer needs `embedding_model` for the app's path; the field stays for the CLI and for an existing project (which keeps its own choice). *Built, uncompiled (2026-10-28):* the Your project step's menu is gone and `NewProjectStore` sends no `embedding_model`; the Search stage page carries `SetupSearchModelField` (`fichero/fichero/Views/Onboarding/InspectorProjectEmbedding.swift`): while the project holds no vectors a pick is saved at once (`EmbeddingChangeStore.choose`, `PUT /api/search/embedding`), after that the model is said with Change… (the re-embed run's sheet) (`fichero/Tests/Unit/general/Models/EmbeddingChangeStoreTests.swift` theSearchStepSavesThePick; `NewProjectStore` has no `embeddingModel` left to send). *Left:* the engine test that a project with no Search step carries no choice; a real run. **Ruling 2026-10-28** (updates the owner ruling of 2026-10-25, "embedder at creation"): still chosen once and kept, but at the Search step of setup, not on the first screen. Tests to write: a Swift test that the Your project step has no Search model control and the Search stage page has one, and an engine test that a new project with a Search step saved carries the saved model while one without a Search step carries no choice.
-- `search.embedding.change-is-a-re-embed-run` — **[PARTIAL]** (#6122; owner ruling 2026-10-25; engine built and tested: `fichero-server/tests/unit/db/test_changing_the_embedding_model_is_a_re_embed_run_6122.py` and `test_vector_swap_is_crash_safe_6122.py`; the app's action is built 2026-10-25 (Swift, needs compile: builder): the Inspector's project section says which search model the project uses and how many vectors it holds, and 'Change embedding model…' opens a sheet that shows the plan (pages, time estimate, cost, and that search keeps the old vectors until it finishes) before 'Embed every page again' starts the run and says where its progress shows; `EmbeddingChangeStore`, `InspectorProjectEmbedding`, `fichero/Tests/Unit/general/Models/EmbeddingChangeStoreTests.swift`) changing a project's embedding model after it holds vectors is never a silent switch and never mixes vectors. `GET /api/search/embedding/change-plan?model=` says first what it would do: the pages, passages, entities and claims to embed again, a time estimate (said as an estimate), the cost (none: it runs on this Mac) and that search keeps the old vectors until the run finishes. `POST /api/search/embedding/change` with `confirm: true` (the audited action `search.change_embedding_model`) queues the one `reindex` job (its progress, pages embedded of all, shows in Activity), which is `Database.migrate_embedding_space(to_model=...)` (the `search.reindex` action's migration, #4962; the same model is still its in-place rebuild): the new vectors are built in a shadow folder (`vectors-next`) in the new space while search reads the old ones, then swapped in whole under the vector lock as one crash-safe step (`db/vector_swap.py`: a begun-swap marker, the live folder moved to `-old`, the shadow moved in, the project's choice written atomically, the marker removed, and only then `-old` deleted; a failure puts the old vectors and the old model back at once, and a library opened after a crash finishes or undoes the swap before anything reads it), so every open connection sees the new model (the choice is keyed on `embedding.json`'s time). A page whose new vector is already written is never embedded again: a run stopped part-way is carried on from its shadow, and the pages that arrived during the run are caught up after the swap. A run that fails leaves the old vectors and the old model as they were, and says why on its row. `PUT /api/search/embedding` still refuses a project that holds vectors and points to this run.
-- `search.residue-issues-stay-open` — **[PARTIAL]** (#4604, #4236, #4118, #4119, #4114) each is cited by its own entry above; none closes until a real archive search (a regional archive) is seen in the app. Test: `fichero-server/tests/unit/api/test_routes_search.py`.
+**The field and its scopes are built as the app's ONE native toolbar search** —
+`ContentView+ToolbarSearch.swift`'s own comment states the history directly: "The hand-rolled
+magnifier+TextField lozenge (#4604) is gone... use the default one." The SYSTEM toolbar search
+item (`.searchable` + `.searchToolbarBehavior(.minimize)` on iOS) carries the field, collapsing
+to a magnifier and expanding on click (Mail-style); Ask/Keyword survive as native
+`.searchScopes`, shown only while the field is presented; the Hybrid/Semantic/Full-Text
+retrieval METHOD lives in the results bar's own Options menu, a separate control from the
+Ask/Keyword scope. This is the single `.searchable` registration in the window, guarded against
+the app's own duplicate-identifier crash class by `ToolbarDuplicateRegistrationGuardTests`.
 
-## Triaged from the render review (2026-11-20)
+**The engine's search response is genuinely a four-leg, honesty-first contract**
+(`api/routes/search/core.py`'s `enhanced_search`, `SearchResponse`): `results` (documents),
+`entity_hits`, `claim_hits` (the exact `SearchClaimHit` type this spec's own brief named,
+carrying `provenance_kind`), and `artifact_hits` — four peer legs, not a document search with
+sidebars. `legs: dict[str, int]` reports which retrievers ran and how many hits each contributed
+("semantic": n, "fulltext": n, "kg": n); `weak_semantic_only` flags when the only evidence is a
+weak cosine neighbor with no literal or graph support, specifically so the UI can say "no
+literal matches; showing closest pages" instead of dressing a fused rank up as confidence;
+`compiled_query`/`compilation_error` return what an LLM-assisted query compilation actually
+produced (or why it failed), never hidden — the AI-as-instrument north star applied to search
+itself. `rendered_total` vs `total_results` are two deliberately different fields (documented in
+the model itself, #4403/#4113) so a UI header can answer "how many things am I looking at?"
+without conflating it with pre-pagination counts.
 
-- `search.name-and-statement-hits-are-their-own-rows` — **[GAP]** (#4604) see `kg/kg-rendering.md`, `kg.render.search-results-group-by-kind`: today a name or statement hit is folded into a document row, only when that document had no text hit (`ContentView.rowHits`), and opening it lights nothing (`openHitDocument`).
+**Search hits become ordinary Library rows** — `LibraryView`, `LibraryToolbarState`, and
+`DocumentStore` all treat a "transient search" as the active row set (`documents` under a
+transient search IS the hit set, per `LibraryView+Insets.swift`'s own comment), not a separate
+results screen. Pinned: `SearchResultsReachEveryViewModeTests`
+(`testDatasetRenderersScopeTheirQueryToTheSearchHits`,
+`testAnEmptyHitScopeMatchesNothingRatherThanEverything`,
+`testTheClientSendsTheHitScopeThrough`, `testSubmittingASearchReleasesAPinnedLibraryScope`).
+
+**Saved searches are a full audited action**, not a bolt-on: `save_search`/`update`/`delete`/
+`reorder`/`duplicate` all route through the action registry with undo/redo. Pinned:
+`test_routes_savedsearch_actions.py`'s `TestSavedSearchSaveAction` (audit-emit,
+undo-then-redo-recreates), `TestSavedSearchUpdateAction` (undo-then-redo-reapplies). Mounted in
+the sidebar (`SidebarView.swift` references `SavedSearch`).
+
+**A related-documents endpoint exists**: `GET /documents/{doc_id}/related`
+(`api/routes/document/documents.py:1642`), two merged legs (entity co-occurrence + semantic
+similarity, `#4120`), each leg degrading independently on failure (logged, never a 500 —
+"relatedness is best-effort context"). A `DocumentInspectorRelatedTab.swift` mounts related
+documents in the Inspector — a different surface than #4606's own ask (column-view surfacing),
+but the underlying capability and an app surface for it both exist.
+
+**Embedding-failure honesty (#4395) is substantially fixed, not merely claimed**: `Database.
+embed()`'s exception handler (`db/__init__.py:~4774-4788`) now returns an `EmbedOutcome` object
+(`embedded`, `reason`, `document_id`, `error`) instead of a bare bool — the object's own comment
+cites #4395 directly: "the bool alone cannot distinguish 'this document has no embeddable text'
+... from 'the embedding model could not be loaded'... The outcome now carries its reason so a
+caller can count and report causes." The import summary reads `last_embed_outcome` and reports
+an `embedded` count (`ingest.py:~843,882`). **Not independently re-verified this pass**: whether
+an infrastructure-level failure (the model itself unavailable) actually STOPS the import loudly,
+versus continuing to embed-and-count silently document-by-document — the issue's second ask
+("fail loudly on infrastructure failure, don't treat it as partial success") needs a closer
+read of the calling loop before it can be called fully resolved.
+
+Read from the Swift code, 2026-11-20; not run. One field: the toolbar's search field on the Mac
+(`ToolbarSearchField`), the system search field on iPad and iPhone. Its menu holds Interpretation (Ask,
+Keyword), Search Type (Full Text; Semantic, which sends hybrid and is the default; Semantic + Graph,
+offered once names have been reviewed), and Search Scope (This Project, This Folder). Return runs it;
+Escape clears it. Results replace the Library's rows, 50 at a time with a Load 50 more button; a row
+shows how it was found (exact, entity, claim, graph), a percentage, and a snippet with the words lit;
+the bar above says how many, from which legs, what was really searched, and when nothing matched as
+written. Selecting a row opens the page in the Reader at the passage (by character offsets) and lights
+the same words on the image; there is no region box and no page heat map. Save Search puts the search in
+the sidebar; clicking it runs it again.
