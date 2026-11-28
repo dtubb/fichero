@@ -17,4 +17,13 @@ struct OneFilterFieldEverywhereTests {
         #expect(!PaneFilterField<EmptyView>.hasMenu)
         #expect(PaneFilterField<Text>.hasMenu)
     }
+
+    @Test func theReaderFindsThroughTheSharedField() throws {
+        let reader = try AppSource.text("Views/Reader/Page/ReadingPaneView+Tabs.swift")
+        #expect(reader.contains("PaneFilterField("))
+        #expect(reader.contains("accessibilityID: \"readerFindField\""))
+        #expect(!reader.contains("TextField("), "the Reader has a field of its own again")
+        #expect(!reader.contains("ToolbarSymbols.findField"), "the search loupe is back in the Reader's bar")
+        #expect(!reader.contains("ToolbarSymbols.clearField"), "a second clear button beside the field's own")
+    }
 }
