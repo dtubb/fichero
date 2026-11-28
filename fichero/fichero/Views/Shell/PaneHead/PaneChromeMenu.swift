@@ -107,6 +107,11 @@ struct PaneMenuEntries: View {
         ([name, shown].compactMap { $0 }.filter { !$0.isEmpty } + ["Pane menu"]).joined(separator: " — ")
     }
 
+    /// Pin Pane's icon: a pin, filled while the pane is pinned (the entry's state, since it has one title).
+    static func pinIcon(isPinned: Bool) -> String { isPinned ? "pin.fill" : "pin" }
+    /// Close Pane's icon.
+    static var closeIcon: String { "xmark" }
+
     /// The Focus entry's title: Focus on Pane, or Leave Focus while this pane is the one in Focus.
     static func focusTitle(leaf: UUID?, focused: UUID?) -> String {
         leaf != nil && leaf == focused ? "Leave Focus" : "Focus on Pane"
@@ -162,15 +167,17 @@ struct PaneMenuEntries: View {
             }
         }
         if let isPinned {
-            // Checked while pinned (`panes.head.one-menu-button`); the head has no pin button of its own.
-            Toggle(isOn: isPinned) {
-                Label("Pin Pane", systemImage: "pin")
+            // A plain button with a label, as Focus on Pane is, so the menu draws its icon (#7103): a pin, filled
+            // while the pane is pinned. One title; the head has no pin button of its own.
+            Button { isPinned.wrappedValue.toggle() } label: {
+                Label("Pin Pane", systemImage: Self.pinIcon(isPinned: isPinned.wrappedValue))
             }
         }
         if let onClose, let closeTitle {
             Divider()
-            Button(role: .destructive, action: onClose) {
-                Label(closeTitle, systemImage: "xmark")
+            // A plain button too, for its icon (#7103).
+            Button(action: onClose) {
+                Label(closeTitle, systemImage: Self.closeIcon)
             }
         }
     }

@@ -191,13 +191,13 @@ struct ReaderHeadShowsWhatItDisplaysTests {
 
     // MARK: - 3. Pin lives in the pane menu (#6741; the head's own pin button is gone)
 
-    @Test("pin is a checked toggle in the pane menu, not a button in the head")
+    @Test("pin is an entry of the pane menu, its icon filled while pinned, not a button in the head")
     func pinIsInThePaneMenu() throws {
         let head = try source(paneHeadPath)
         #expect(!head.contains("pinToggle"))
         #expect(!head.contains("accessibilityIdentifier(\"paneHeadPinToggle\")"))
         let chrome = try source(chromeMenuPath)
-        #expect(chrome.contains("Toggle(isOn: isPinned)"))
+        #expect(chrome.contains("Label(\"Pin Pane\", systemImage: Self.pinIcon(isPinned: isPinned.wrappedValue))"))
     }
 
     @Test("the pane head's + is the pane menu: split, pin and close from one place (2026-10-17)")

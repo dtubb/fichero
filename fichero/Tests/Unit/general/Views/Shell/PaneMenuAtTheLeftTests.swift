@@ -49,4 +49,15 @@ struct PaneMenuAtTheLeftTests {
         #expect(row.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("identityCapsule"),
                 "the menu is not first in the row")
     }
+
+    @Test("Pin Pane and Close Pane are plain labelled buttons, so the menu draws their icons")
+    func pinAndCloseHaveIcons() throws {
+        #expect(PaneMenuEntries.pinIcon(isPinned: false) == "pin")
+        #expect(PaneMenuEntries.pinIcon(isPinned: true) == "pin.fill")
+        #expect(PaneMenuEntries.closeIcon == "xmark")
+        let menu = try AppSource.code("Views/Shell/PaneHead/PaneChromeMenu.swift")
+        #expect(menu.contains("Label(closeTitle, systemImage: Self.closeIcon)"))
+        #expect(!menu.contains("Toggle(isOn: isPinned)"), "a menu toggle draws a check and no icon")
+        #expect(!menu.contains("role: .destructive"))
+    }
 }
