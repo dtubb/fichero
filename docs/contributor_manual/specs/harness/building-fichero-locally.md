@@ -767,13 +767,14 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   close (keep by milestone, question, residue; never needs-your-test) are read 50 at a time by one worker (`claude -p` as the
   jailed user in the engine repo, read-only tools, `[models].reviewer_fast`), which proposes a class with evidence; the code
   verifies it (fixed: the sha is on the land branch and its message names the issue; duplicate: an older issue that exists;
-  spec-ok: one `[OK]` line of that id; obsolete: an exact, dated quote of a spec under docs/; residue: a new title) and anything
+  spec-ok: one `[OK]` line of that id that covers the WHOLE issue, the worker quoting the issue's ask and the line's answer, both
+  found verbatim, else it is a residue or a question (manager 2026-11-28); obsolete: an exact, dated quote of a spec under docs/; residue: a new title) and anything
   else is a question. A residue is retitled and kept, never closed (`undo` restores the title). Each batch is a `judged` row
   with its cost, and the verb prints the projected cost of the rest. Tests: `fichero-builder/tests/test_bulk_triage.py`.
 - `local.triage.bulk` [OK] (owner 2026-11-28, master plan section 11.1; roadmap step 9) (`bulk_triage.py`) — `builder triage-bulk
   plan` reads only and sorts every open issue: `fixed` (a commit on the land branch says Fixes/Closes/Resolves #N and no landing
   left it open; the sha), `duplicate` (the same title, case and punctuation aside, as an older or closed issue; its number),
-  `spec-ok` (every spec line whose own leading parenthesis cites it is `[OK]`; the ids and tags), `residue` (a landing named it
+  `spec-ok` (every spec line whose own leading parenthesis cites it is `[OK]`; a candidate only: it never closes on this alone), `residue` (a landing named it
   and left it open: kept, never closed), `keep` (needs-your-test, or placed by its milestone) and `question`. `apply` closes the
   next 50, each with a comment naming its class and evidence and a `triage-bulk` row; a tenth (at least one) is first read by
   a second model (the jailed worker's `claude -p`, `[models].reviewer_fast`; its own shell reads its token), and a class it
