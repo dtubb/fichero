@@ -795,9 +795,13 @@ the browse→read flow down the centre.
   the head at its LEFT, its button the current view's icon AND a word for it ("Canvas", "Read"); Focus on Pane is in
   the menu only, no head button (a Source page's Focus opens it full screen, as ⌃⌘R does); every pane with a parent in
   its path has ↑ to it, not only Source. *Built (2026-11-28):* all three (`PaneHead` left: menu, then navigation or ↑;
-  `PaneViewChooser.currentViewName`; `paneFocusAction`; `PaneHeadUp`). *Tests:*
+  `PaneViewChooser.currentViewName`; `paneFullScreenAction`; `PaneHeadUp`). *Tests:*
   `PaneMenuTests::buttonSaysTheView`, `::upToTheParentInEveryPane`,
   `PaneHeadCollapsesTests::testAWideHeadPutsTheMenuAtTheLeftAndItsToolsInTheCentre`.
+  *Owner ruling 2026-11-28, later:* the menu has Focus on Pane (the pane alone in the window), Full Screen (a Source page
+  full screen as ⌃⌘R does; another pane focused and the window full screen), Pin Pane and Close Pane; Link… is Follow
+  Focus ▸, a submenu saying what it will do, not built yet. *Built:* all of it (`PaneMenuItem`). *Tests:*
+  `PaneMenuOrderTests`.
   *Owner ruling 2026-11-28, later:* under Pane ▸, each kind is a submenu of its views, so a pane becomes Items as a List,
   or Source in Segments, in one choice. *Built:* Items (its selectable views, saved on the pane) and Source (Read,
   Segments, Image) (`PaneSpec.Kind.viewChoices`, `PaneKindSwitcher.switchView`); then (the owner's screenshot, the same
