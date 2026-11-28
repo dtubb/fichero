@@ -149,14 +149,12 @@ extension ContentView {
                         guard parent.isNavigable, browserSelection.count <= 1 else { return nil }
                         // The same step as clicking the parent's crumb (#5633): one way to go there.
                         return { PaneCrumb.reveal(parent) }
-                    }
+                    },
+                    documentId: browserSelection.count > 1 ? nil : shown?.id
                 )
             },
             controls: {
-                PreviewHeadLensControls(
-                    chrome: self.previewChrome, documentId: browserSelection.count > 1 ? nil : shown?.id,
-                    onEnterFullScreen: previewFullScreenAction(shown)
-                )
+                PreviewHeadLensControls(chrome: self.previewChrome, onEnterFullScreen: previewFullScreenAction(shown))
             },
             tools: { EmptyView() },
             canSplit: previewPaneCanSplit,

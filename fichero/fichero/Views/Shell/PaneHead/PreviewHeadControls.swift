@@ -18,6 +18,8 @@ struct PreviewHeadSelectorGroup: View {
     /// 2026-08-29: a region/page-part needs an obvious one-click way BACK UP
     /// to the spread). Invoking it shows the parent in this pane.
     var onUpToParent: (() -> Void)?
+    /// The page shown, for its Pass menu (#6670); nil hides the menu.
+    var documentId: String?
 
     /// ↑ ‹ 1/40 › as one island (owner 2026-11-28: the arrows were separate large capsules beside the count, with an
     /// empty divider capsule after the chooser). The view chooser itself left the head (#6458): View As ▸ in the menu.
@@ -25,6 +27,8 @@ struct PreviewHeadSelectorGroup: View {
         HStack(spacing: 2) {
             upToParent
             pageArrows
+            // The content's own controls, at the left with the moving (`panes.chrome.head-keeps-only-what-moves`).
+            PreviewHeadContentControls(chrome: chrome, documentId: documentId)
         }
         .controlSize(.small)
     }
@@ -103,8 +107,6 @@ extension PreviewHeadSelectorGroup: PaneViewChooser {
 /// menu.
 struct PreviewHeadLensControls: View {
     let chrome: PreviewPaneChrome
-    /// The page shown, for its Pass menu (#6670); nil hides the menu.
-    var documentId: String?
     /// Opens the shown page or image full screen (`preview.full-screen-page`, #6560); nil hides the button.
     var onEnterFullScreen: (() -> Void)?
 
@@ -112,12 +114,11 @@ struct PreviewHeadLensControls: View {
     /// loupe + magnifier toggles) is showing over the canvas.
     @PaneStorage("imagePreview.zoomControlsVisible") private var zoomControlsVisible = true
 
+    /// A page's own zoom tools, in the head's centre (`panes.chrome.head-keeps-only-what-moves`); the renditions and
+    /// the Pass are the content's, at the left (`PreviewHeadContentControls`).
     var body: some View {
         zoomControlsToggle
         fullScreenButton
-        renditionSteppers
-        renditionsMenu
-        PassPickerMenu(documentId: documentId)
     }
 
     /// The page full screen, as the iPad's viewfinder button opens it: the full-window reader ⌃⌘R opens, ← → for the
@@ -135,6 +136,47 @@ struct PreviewHeadLensControls: View {
             .accessibilityIdentifier("previewHeadFullScreen")
         }
         #endif
+    }
+
+    /// The word-boundaries toggle that used to sit here is GONE (Daniel,
+    /// 2026-08-31: "not needed as bottom metadata has that"). It was also the
+    /// desync: it wrote `imagePreview.ocrBoxesEnabled` AND
+    /// `pdfPreview.ocrBoxesEnabled` while labelling itself "regions", so the
+    /// head and the bottom menu disagreed about which switch was which. One
+    /// owner now — the quiet bar's what-to-show menu — and this seat goes to
+    /// the control the head actually lacked.
+    private var zoomControlsToggle: some View {
+        Button {
+            zoomControlsVisible.toggle()
+        } label: {
+            // ONE icon, both states (Daniel, 2026-09-01). Swapping the glyph
+            // for +/− made the button read as "zoom in" / "zoom out" rather
+            // than "show the zoom controls" — a toggle whose picture changes
+            // is a different button. The loupe-with-a-plus stays put; only the
+            // tint says whether the cluster is on.
+            Image(systemName: "plus.magnifyingglass")
+        }
+        .paneBarButtonStyle()
+        .foregroundStyle(zoomControlsVisible ? Color.accentColor : Color.secondary)
+        // Not ⌘⌥Z: any "z" key equivalent outside the Edit menu trips the
+        // ⌘Z single-owner guard (#4354).
+        .help("Show or Hide Zoom Controls (⌘⌥E)")
+        .keyboardShortcut("e", modifiers: [.command, .option])
+        .accessibilityLabel("Show or hide zoom controls")
+        .accessibilityIdentifier("previewHeadZoomControlsToggle")
+    }
+}
+
+/// The page's own controls at the head's left, with ↑ ‹ 1/40 › (`panes.chrome.head-keeps-only-what-moves`): which
+/// rendition is shown, and the Pass.
+struct PreviewHeadContentControls: View {
+    let chrome: PreviewPaneChrome
+    var documentId: String?
+
+    var body: some View {
+        renditionSteppers
+        renditionsMenu
+        PassPickerMenu(documentId: documentId)
     }
 
     /// ▲▼ rendition stepping RIGHT of the breadcrumb (Daniel, 2026-09-02:
@@ -167,34 +209,6 @@ struct PreviewHeadLensControls: View {
             .accessibilityLabel("Next rendition")
             .accessibilityIdentifier("previewHeadRenditionNext")
         }
-    }
-
-    /// The word-boundaries toggle that used to sit here is GONE (Daniel,
-    /// 2026-08-31: "not needed as bottom metadata has that"). It was also the
-    /// desync: it wrote `imagePreview.ocrBoxesEnabled` AND
-    /// `pdfPreview.ocrBoxesEnabled` while labelling itself "regions", so the
-    /// head and the bottom menu disagreed about which switch was which. One
-    /// owner now — the quiet bar's what-to-show menu — and this seat goes to
-    /// the control the head actually lacked.
-    private var zoomControlsToggle: some View {
-        Button {
-            zoomControlsVisible.toggle()
-        } label: {
-            // ONE icon, both states (Daniel, 2026-09-01). Swapping the glyph
-            // for +/− made the button read as "zoom in" / "zoom out" rather
-            // than "show the zoom controls" — a toggle whose picture changes
-            // is a different button. The loupe-with-a-plus stays put; only the
-            // tint says whether the cluster is on.
-            Image(systemName: "plus.magnifyingglass")
-        }
-        .paneBarButtonStyle()
-        .foregroundStyle(zoomControlsVisible ? Color.accentColor : Color.secondary)
-        // Not ⌘⌥Z: any "z" key equivalent outside the Edit menu trips the
-        // ⌘Z single-owner guard (#4354).
-        .help("Show or Hide Zoom Controls (⌘⌥E)")
-        .keyboardShortcut("e", modifiers: [.command, .option])
-        .accessibilityLabel("Show or hide zoom controls")
-        .accessibilityIdentifier("previewHeadZoomControlsToggle")
     }
 
     /// Renditions as a MENU, the reader's transcript/translation grammar
