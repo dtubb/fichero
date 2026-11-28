@@ -107,6 +107,8 @@ struct PaneSpec: Identifiable, Equatable {
 struct PaneKindSwitcher: Equatable {
     let slotId: String
     let switchKind: @MainActor (PaneSpec.Kind) -> Void
+    /// Switch to a kind AND one of its views (`PaneSpec.Kind.viewChoices`) in one step: Pane ▸ Items ▸ List.
+    var switchView: (@MainActor (PaneSpec.Kind, String) -> Void)?
     /// The pane's kind now: the pane menu's button wears its icon and Pane ▸ ticks it (`panes.chrome.one-pane-menu`).
     var currentKind: PaneSpec.Kind?
 
@@ -184,5 +186,24 @@ extension EnvironmentValues {
     var isSolePane: Bool {
         get { self[IsSolePaneKey.self] }
         set { self[IsSolePaneKey.self] = newValue }
+    }
+}
+
+/// One view of a pane kind, as Pane ▸ <kind> ▸ lists it (owner 2026-11-28).
+struct PaneViewChoice: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let icon: String
+}
+
+extension PaneSpec.Kind {
+    /// The views Pane ▸ <kind> ▸ offers, chosen with the kind in one step: Items' views (saved per pane) and Source's
+    /// modes. Empty for a kind whose view cannot be set from the menu yet: it is one choice under Pane ▸.
+    var viewChoices: [PaneViewChoice] {
+        switch self {
+        case .library: ViewDisplayMode.selectableCases.map { PaneViewChoice(id: $0.rawValue, title: $0.label, icon: $0.icon) }
+        case .preview: PreviewWorkMode.allCases.map { PaneViewChoice(id: $0.rawValue, title: $0.title, icon: $0.icon) }
+        default: []
+        }
     }
 }

@@ -330,6 +330,10 @@ extension ContentView {
                 let switcher = PaneKindSwitcher(
                     slotId: "pane-\(keyPath)-\(kind.rawValue)",
                     switchKind: { specKind in changeKind(id, paneKind(specKind)) },
+                    switchView: { specKind, view in
+                        changeKind(id, paneKind(specKind))
+                        showPaneView(view, of: specKind, in: id)
+                    },
                     currentKind: paneSpecKind(kind)
                 )
                 leaf = AnyView(leaf.environment(\.paneKindSwitcher, switcher))
