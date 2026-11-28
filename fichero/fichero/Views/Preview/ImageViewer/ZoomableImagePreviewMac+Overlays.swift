@@ -177,7 +177,7 @@ extension ZoomableImagePreview {
             regionLegend: RegionColours.legend(of: ocrGeometry?.boxes.compactMap(\.tone) ?? []),
             segmentsFilter: $sourceFilter,
             segmentsFilterOptions: sourceFilterOptions,
-            segmentsFilterCount: sourceFilterResult.map { ($0.matched.count, sourceFilterSegments.count) }
+            segmentsFilterCount: SegmentsFilter.count(of: sourceFilterResult, total: sourceFilterTotal)
         )
     }
 }

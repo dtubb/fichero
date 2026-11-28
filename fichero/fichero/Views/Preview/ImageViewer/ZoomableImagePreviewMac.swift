@@ -224,6 +224,7 @@ struct ZoomableImagePreview: View {
     @State var sourceFilter = SegmentsFilter()
     @State var sourceFilterResult: SegmentsFilter.Result?
     @State var sourceFilterOptions = SegmentsFilter.Options()
+    @State var sourceFilterTotal = 0
     /// THIS pane's region selection (#5020): never another pane's. The window's focus points at it
     /// once the pane is used (`WindowState.focusedRegionSelection`).
     @State var regionSelection = RegionSelection()
@@ -507,7 +508,8 @@ extension ZoomableImagePreview {
     private var sourceFilterLayer: some View {
         observationLayer
             .onChange(of: sourceFilter) { _, _ in refreshSourceFilter() }
-            .onChange(of: ocrGeometry) { _, _ in refreshSourceFilter() }
+            // `initial`: a page whose geometry is already loaded when the view appears fills the menu's values too.
+            .onChange(of: ocrGeometry, initial: true) { _, _ in refreshSourceFilter() }
             .onChange(of: documentId) { _, _ in sourceFilter = SegmentsFilter() }
     }
 

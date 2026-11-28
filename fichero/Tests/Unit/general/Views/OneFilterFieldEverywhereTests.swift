@@ -40,4 +40,13 @@ struct OneFilterFieldEverywhereTests {
         #expect(!SegmentsFilter.draws(segmentId: "l2", shown: ["l1", "r1"]))
         #expect(!SegmentsFilter.draws(segmentId: nil, shown: ["l1"]))
     }
+
+    /// The bar's "N of M" comes from the kept result and the kept total, not from a walk of the page per redraw.
+    @Test func theSourceBarsCountIsReadFromWhatWasKept() throws {
+        #expect(SegmentsFilter.count(of: nil, total: 34) == nil)
+        let kept = SegmentsFilter.Result(matched: ["l1", "l2"], shown: ["l1", "l2", "r1"])
+        let count = try #require(SegmentsFilter.count(of: kept, total: 34))
+        #expect(count.matched == 2)
+        #expect(count.total == 34)
+    }
 }
