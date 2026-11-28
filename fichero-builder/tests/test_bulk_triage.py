@@ -185,5 +185,13 @@ def test_a_held_issue_is_applied_again_only_once_the_judge_has_read_it(tmp_path,
     d = {"issue": 1, "title": "t", "class": "spec-ok", "evidence": "e", "action": "close"}
     bt.plan_path().write_text(json.dumps({"decisions": [d]}))
     assert bt.apply(tmp_path, ask=lambda q: "AGREE\nok")["closed"] == 0, "held, and not read again: left alone"
-    bt.plan_path().write_text(json.dumps({"decisions": [{**d, "judged": True}]}))
-    assert bt.apply(tmp_path, ask=lambda q: "AGREE\nok")["closed"] == 1
+    bt.plan_path().write_text(json.dumps({"decisions": [{**d, "judged": "2000-01-01T00:00:00"}]}))
+    assert bt.apply(tmp_path, ask=lambda q: "AGREE\nok")["closed"] == 0, "judged before it was held: the same decision, never retaken"
+    bt.plan_path().write_text(json.dumps({"decisions": [{**d, "judged": "2999-01-01T00:00:00"}]}))
+    assert bt.apply(tmp_path, ask=lambda q: "AGREE\nok")["closed"] == 1, "judged after it was held: a new decision"
+    journal.append("triage-bulk", what="held", batch="tb-2-2", issue=2, cls="fixed")
+    bt.plan_path().write_text(json.dumps({"decisions": [{**d, "issue": 2, "judged": "2000-01-01T00:00:00"}]}))
+    asked = []
+    for _ in range(3):
+        bt.apply(tmp_path, ask=lambda q: asked.append(q) or "DISAGREE\nno")
+    assert asked == [], "2026-11-28: a held batch is never reviewed again on each apply"
