@@ -52,4 +52,10 @@ enum PassChoice {
     static func offersChoice(_ passes: [SegmentPassValue]) -> Bool {
         passes.filter { !$0.isGeoreferencing }.count > 1
     }
+
+    /// Whether the head shows the readings menu: whenever the page has a reading, one or more (owner 2026-11-28: always
+    /// there, so a person learns what a reading is).
+    static func showsMenu(_ passes: [SegmentPassValue]) -> Bool {
+        passes.contains { !$0.isGeoreferencing }
+    }
 }

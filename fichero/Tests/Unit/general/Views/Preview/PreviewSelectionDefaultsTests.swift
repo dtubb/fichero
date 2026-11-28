@@ -102,14 +102,14 @@ struct PreviewSelectionDefaultsTests {
 
     // MARK: - The rendition axis is visible
 
-    @Test("the head shows ▲▼ rendition steppers when there is something to flip")
-    func renditionSteppersExist() throws {
-        let controls = try appSource("Views/Shell/PaneHead/PreviewHeadControls.swift")
-        #expect(controls.contains("previewHeadRenditionPrevious"))
-        #expect(controls.contains("previewHeadRenditionNext"))
-        // Hidden when there is nothing to flip to — a stepper with one stop
-        // is the menu lying, same rule as the renditions menu.
-        #expect(controls.contains("if chrome.renditionNames.count > 1"))
+    /// The owner, 2026-11-28: no ▲▼ in the head; the renditions menu is always there, so people learn what a rendition
+    /// is, and says which one shows ("Original" when the page has no other).
+    @Test("the head names the rendition shown, always, and has no ▲▼ steppers")
+    func renditionAlwaysNamed() {
+        #expect(PreviewHeadContentControls.renditionTitle(names: [], index: 0) == "Original")
+        #expect(PreviewHeadContentControls.renditionTitle(names: ["Original"], index: 0) == "Original")
+        #expect(PreviewHeadContentControls.renditionTitle(names: ["Original", "Enhanced"], index: 1) == "Enhanced")
+        #expect(PreviewHeadContentControls.renditionTitle(names: ["Original"], index: 3) == "Original", "an index past the end")
     }
 
     @Test("up-to-parent no longer wears the bare up-chevron")

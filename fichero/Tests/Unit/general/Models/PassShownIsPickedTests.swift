@@ -104,5 +104,8 @@ struct PassShownIsPickedTests {
     func onePassNoChoice() {
         #expect(PassChoice.offersChoice(passes))
         #expect(!PassChoice.offersChoice(Array(passes.prefix(1))))
+        // The owner, 2026-11-28: the readings menu is always in the head, a page's one reading named too.
+        #expect(PassChoice.showsMenu(Array(passes.prefix(1))))
+        #expect(!PassChoice.showsMenu([]))
     }
 }

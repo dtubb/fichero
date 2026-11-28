@@ -1347,6 +1347,9 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   page's rendition stepper and menu and its Pass, `PreviewHeadContentControls`); its centre is the pane's own tools
   between two spacers, the tools row's toggle (a page's markup pencil) with them (Source: the zoom toggle and full
   screen); its right is the one menu, alone in its island; right-clicking the head opens the same menu.
+  *Owner ruling 2026-11-28:* no ▲▼ rendition steppers in the head; the renditions menu is always there, naming the
+  rendition shown ("Original" when the page has no other), with a tooltip saying what a rendition is
+  (`PreviewHeadContentControls.renditionTitle`; test `PreviewSelectionDefaultsTests::renditionAlwaysNamed`).
   *Not built:* the Canvas's and the 3D Space's tools in the head's centre (still in the bottom bar and over the view);
   the segment level at the left; retiring the "…" overflow, which today is how a narrow head fits its pane
   (`PaneHeadCollapsesTests`, #5213), so retiring it waits on where a narrow head's tools go; the PDF footer's

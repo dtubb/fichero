@@ -155,76 +155,45 @@ struct PreviewHeadContentControls: View {
     var documentId: String?
 
     var body: some View {
-        renditionSteppers
         renditionsMenu
         PassPickerMenu(documentId: documentId)
     }
 
-    /// ▲▼ rendition stepping RIGHT of the breadcrumb (Daniel, 2026-09-02:
-    /// "left right to left of breadcrumb, renditions to right of breadcrumbs").
-    /// The vertical swipe flips the same axis; these buttons make it VISIBLE —
-    /// a page with one rendition shows nothing, which is why the axis felt
-    /// dead on documents that had nothing to flip to.
-    @ViewBuilder
-    private var renditionSteppers: some View {
-        if chrome.renditionNames.count > 1 {
-            Button {
-                chrome.selectRendition?(chrome.renditionIndex - 1)
-            } label: {
-                Image(systemName: "chevron.up").font(.callout)
-            }
-            .paneBarButtonStyle()
-            .disabled(chrome.renditionIndex <= 0)
-            .help("Previous rendition of this page (swipe up)")
-            .accessibilityLabel("Previous rendition")
-            .accessibilityIdentifier("previewHeadRenditionPrevious")
-
-            Button {
-                chrome.selectRendition?(chrome.renditionIndex + 1)
-            } label: {
-                Image(systemName: "chevron.down").font(.callout)
-            }
-            .paneBarButtonStyle()
-            .disabled(chrome.renditionIndex >= chrome.renditionNames.count - 1)
-            .help("Next rendition of this page (swipe down)")
-            .accessibilityLabel("Next rendition")
-            .accessibilityIdentifier("previewHeadRenditionNext")
-        }
+    /// The rendition shown, named: "Original" for a page with no other (owner 2026-11-28: always there).
+    static func renditionTitle(names: [String], index: Int) -> String {
+        names.indices.contains(index) ? names[index] : (names.first ?? "Original")
     }
 
     /// Renditions as a MENU, the reader's transcript/translation grammar
     /// (Daniel, 2026-08-29) — hidden when the page has at most one rendition.
-    @ViewBuilder
+    /// Always there (owner 2026-11-28), its one entry when the page has no other rendition; no ▲▼ beside it (a swipe
+    /// up or down still flips them).
     private var renditionsMenu: some View {
-        if chrome.renditionNames.count > 1 {
-            Menu {
-                ForEach(Array(chrome.renditionNames.enumerated()), id: \.offset) { index, name in
-                    Button {
-                        chrome.selectRendition?(index)
-                    } label: {
-                        if index == chrome.renditionIndex {
-                            Label(name, systemImage: "checkmark")
-                        } else {
-                            Text(name)
-                        }
+        Menu {
+            if chrome.renditionNames.isEmpty {
+                Text("Original: the page as imported").foregroundStyle(.secondary)
+            }
+            ForEach(Array(chrome.renditionNames.enumerated()), id: \.offset) { index, name in
+                Button {
+                    chrome.selectRendition?(index)
+                } label: {
+                    if index == chrome.renditionIndex {
+                        Label(name, systemImage: "checkmark")
+                    } else {
+                        Text(name)
                     }
                 }
-            } label: {
-                Text(currentRenditionName)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
-            .paneBarMenuStyle()
-            .fixedSize()
-            .help("Which rendition of this page is showing — original, enhanced, deskewed…")
-            .accessibilityLabel("Renditions")
-            .accessibilityIdentifier("previewHeadRenditionsMenu")
+        } label: {
+            Text(Self.renditionTitle(names: chrome.renditionNames, index: chrome.renditionIndex))
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
-    }
-
-    private var currentRenditionName: String {
-        let names = chrome.renditionNames
-        guard names.indices.contains(chrome.renditionIndex) else { return "Rendition" }
-        return names[chrome.renditionIndex]
+        .paneBarMenuStyle()
+        .fixedSize()
+        .help("Rendition: which image of this page is shown -- the original scan, or one made from it (enhanced, "
+              + "deskewed, cropped). Swipe up or down to flip between them.")
+        .accessibilityLabel("Renditions")
+        .accessibilityIdentifier("previewHeadRenditionsMenu")
     }
 }
