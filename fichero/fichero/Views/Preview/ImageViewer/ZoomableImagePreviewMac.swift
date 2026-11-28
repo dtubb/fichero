@@ -215,6 +215,8 @@ struct ZoomableImagePreview: View {
     /// The SOURCE's own setting (#6657, `SourceViewSettings`), else the pane's workspace
     /// (`panePreviewLayers`), else on. The old app-wide key is not read: it kept a stale off.
     @State var imageVisible = true
+    /// What the bar's Filter finds on this page; the matching lines are highlighted (`PageFind`).
+    @State var pageFindQuery = ""
     @Environment(\.panePreviewLayers) var panePreviewLayers
     @State var ocrGeometry: OCRGeometry?
     /// The page's segments' boxes in the shown rendition's pixels (#6420), for the rendition named by `id`.

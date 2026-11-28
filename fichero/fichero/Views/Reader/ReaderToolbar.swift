@@ -155,6 +155,10 @@ struct ReaderToolbar: View {
     var segmentsFilterOptions = SegmentsFilter.Options()
     var segmentsFilterCount: (matched: Int, total: Int)?
 
+    /// The quiet bar's Filter text (`panes.chrome.one-filter-pattern`): what to find on the page image; its matches are
+    /// highlighted there (`PageFind`). Nil where the surface has nothing to find in, and the field is then inert.
+    var filterText: Binding<String>?
+
     // ─── Loupe (image + PDF; nil ⇒ greyed) ───
     var loupeEnabled: Binding<Bool>?
     var loupeLocked: Binding<Bool>?
@@ -220,9 +224,11 @@ struct ReaderToolbar: View {
             Spacer()
         }, trailing: {
             pinButton
-            // The metadata glyph, a plain bar button outside any pill.
-            // the far right holds no Filter button until the page has filters (#7101).
+            // Metadata · Filter at the far right, the shared controls of every bar (`panes.chrome.one-filter-pattern`,
+            // owner 2026-11-27). The Filter is the segments bar in the middle when the page has segments (#7102); the
+            // find-on-page field stands in where it has none.
             whatToShowMenu
+            if segmentsFilter == nil { filterField }
         })
     }
 
@@ -244,7 +250,7 @@ struct ReaderToolbar: View {
     }
 
     private var whatToShowMenu: some View {
-        Menu {
+        PaneMetadataButton {
             if !whatToShowHasSwitches { Text("Nothing to display yet") }
             if let imageEnabled {
                 Toggle("Show Image", isOn: imageEnabled)
@@ -296,17 +302,22 @@ struct ReaderToolbar: View {
                     }
                 }
             }
-        } label: {
-            Image(systemName: "switch.2")
-                .foregroundStyle(.secondary)
-                .readerIconTarget()
         }
-        .menuIndicator(.hidden)
-        .fixedSize()
         .help("Choose what this page displays — the image, annotations, word boxes, regions, inline text")
         .accessibilityLabel("What to show")
         .accessibilityIdentifier("previewWhatToShow")
         .disabled(!whatToShowHasSwitches)
+    }
+
+    /// Filter: what to find on the page; the lines that hold it are highlighted on the image (`PageFind`, owner
+    /// 2026-11-27: "the filter is the find in document"). Inert where the surface gives no text to bind.
+    private var filterField: some View {
+        PaneFilterField(text: filterText ?? .constant(""), accessibilityID: "previewFilterField") {
+            Text(filterText == nil ? "Nothing to filter yet" : "The lines that match are highlighted on the page")
+        }
+        .frame(minWidth: 90, maxWidth: 200)
+        .disabled(filterText == nil)
+        .help("Find on this page: the matching lines are highlighted")
     }
 
     @ViewBuilder
