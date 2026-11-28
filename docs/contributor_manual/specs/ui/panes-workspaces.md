@@ -769,12 +769,16 @@ the browse→read flow down the centre.
   *Built (#6741):* Pin Pane is a checked toggle in the menu and the head's pin button is gone; Split Right ▸ and Split Below ▸
   are submenus of kinds that add the chosen kind in one step; View As ▸ lists the pane's views after Pane ▸; Pane Options ▸
   holds the Reader's Font; a pane's own controls (the Source pane's zoom, full screen, renditions, Pass) sit in an island of
-  their own beside the menu's island. *Not built:* Show ▸ (Source's overlays, still Preview's What to show) and Order ▸ (Layout Order)
+  their own beside the menu's island. *Built (#6741, 2026-11-28):* Pane Options ▸ Show ▸ holds Source's overlays (the
+  image, annotations, word boxes, regions, lines, inline text, bounding box, order numbers, the region colours), which
+  the image or PDF canvas publishes to the head (`PreviewPaneChrome.showSwitches`, `SourceShowMenuItems`); the quiet
+  bar's What to show menu is gone, its Metadata saying where they went. *Not built:* Order ▸ (Layout Order)
   under Pane Options; removing the head's left view chooser, which today also names what is shown (#6458). *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift::viewAsInTheMenu`,
   `fichero/Tests/Unit/general/Models/PaneSplitAddsKindTests.swift::splitAddsTheChosenKind`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuEntriesShapeTests.swift::testNoPinButtonNoSecondPinTitleNoOneStepSplit`,
-  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`.
+  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`,
+  `fichero/Tests/Unit/general/Views/Shell/PaneOptionsTests.swift`.
   No test proves the menu's order, Pin Pane being a toggle, or Font sitting under Pane Options.
 - `panes.head.kind-switcher-everywhere` — **[PARTIAL]** (#4706; Reader fixed d8621ecc3, pinned by
   `PaneHeadKindSwitcherParityTests`; Chat follows → #4705 increment 6) every pane head
@@ -1294,7 +1298,8 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   Focus), Pin, Close (`PaneMenuEntries`). *Built (#6741):* the head's ✕ and kind picker are gone (`PaneHead.identityCapsule` holds the view
   chooser only); Pane ▸ and Close Pane in the menu replace them, and the two UI tests that clicked the ✕ open the
   menu. *Built (#6741):* Show as ▸ (as View As ▸), Split Right ▸ / Below ▸ as submenus of kinds, and Pin in the menu
-  with the head's pin button removed (`panes.head.one-menu-button`). *Not built:* What to Show ▸ in the menu, removing the
+  with the head's pin button removed (`panes.head.one-menu-button`). *Built (#6741, 2026-11-28):* What to Show ▸ in the
+  menu, as Pane Options ▸ Show ▸ (`panes.head.one-menu-button`). *Not built:* removing the
   view chooser at the left, Link…, and a Preview showing a page
   focused from the menu opening the page reader as ⌃⌘R does (it shows the pane alone). *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`.

@@ -23,18 +23,12 @@ struct LoadingToolbarPresenceTests {
     }
 }
 
-/// #6010: the What to show glyph is on every page's bar, regions or not.
+/// #6010: Show ▸ (the page's display switches, Pane Options in the pane menu since #6741) is there on every page,
+/// regions or not; a page still loading says it has nothing to display yet.
 struct WhatToShowAlwaysThereTests {
-    @Test func theGateNeverHidesTheGlyph() throws {
-        let source = try AppSource.text("Views/Reader/ReaderToolbar.swift")
-        let menu = source.range(of: "private var whatToShowMenu: some View {").map { String(source[$0.upperBound...].prefix(400)) } ?? ""
-        #expect(!menu.contains("if textBoxesEnabled != nil"), "the glyph is gated on a display switch again: it goes missing on a page with none")
-        #expect(menu.contains("PaneMetadataButton {"), "the shared Metadata button (panes.chrome.one-filter-pattern)")
-    }
-
     @Test func aPageWithNoRegionsStillHasTheImageSwitch() {
-        #expect(ReaderToolbar.whatToShowHasSwitches(hasTextBoxes: false, hasAnnotations: false, hasImage: true))
-        #expect(!ReaderToolbar.whatToShowHasSwitches(hasTextBoxes: false, hasAnnotations: false, hasImage: false))
+        #expect(SourceShowSwitches(image: .constant(true)).hasSwitches)
+        #expect(!SourceShowSwitches().hasSwitches)
     }
 }
 

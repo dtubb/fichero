@@ -406,7 +406,8 @@ struct ZoomableImagePreview: View {
     private var renditionLayer: some View {
         lifecycleLayer
             .onChange(of: displayedRenditionId) { _, _ in loadRenditionBoxes() }
-            .onChange(of: ocrGeometry) { _, _ in refreshMappedGeometry() }
+            // The geometry arrives after mount: the pane menu's region legend follows it (#6741).
+            .onChange(of: ocrGeometry) { _, _ in refreshMappedGeometry(); publishHeadChrome() }
     }
 
     /// Layer 2: notification + change observation.
@@ -595,6 +596,12 @@ extension ZoomableImagePreview {
         paneChrome.selectRendition = { index in self.flipRendition(to: index) }
         paneChrome.canEditSegments = true
         paneChrome.segmentVerbs = .all
+        paneChrome.showSwitches = SourceShowSwitches(
+            image: imageVisibleBinding, annotations: $annotationsEnabled, wordBoxes: $ocrBoxesEnabled,
+            regions: $regionsEnabled, lines: $linesEnabled, inlineText: $inlineTextEnabled,
+            orderNumbers: $showOrderNumbers, boundingBoxes: $showBoundingBoxes, shadeByOrder: $shadeByOrder,
+            regionLegend: RegionColours.legend(of: ocrGeometry?.boxes.compactMap(\.tone) ?? [])
+        )
     }
 }
 
