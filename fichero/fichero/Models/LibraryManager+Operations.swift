@@ -384,6 +384,11 @@ extension LibraryManager {
         library.stopAccessingSecurityScope()
         // Its steps end in every window; they stay in its history list (`undo.steps-end`, #5658).
         WindowSteps.endSteps(forProject: library.url.path)
+        do {
+            try SavedSidebar.remove(libraryPath: library.url.path, in: DocumentStore.savedSidebarDirectory)
+        } catch {
+            libraryManagerLogger.error("Saved sidebar of a closed library was not removed: \(String(describing: error))")
+        }
 
         openLibraries.remove(at: index)
 

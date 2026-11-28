@@ -563,6 +563,8 @@ class LibraryManager {
 
             // Initialize all services with the library's APIClient
             self.documentStore = documentStore ?? DocumentStore(apiClient: self.apiClient)
+            // The roots saved at the last load, shown before the engine answers (#7105).
+            self.documentStore.showSavedSidebar(libraryPath: url.path)
             self.savedSearchService = SavedSearchService(ficheroClient: self.ficheroClient)
             self.bookmarkService = BookmarkService(ficheroClient: self.ficheroClient)
             self.searchService = searchService ?? SearchService(ficheroClient: self.ficheroClient)

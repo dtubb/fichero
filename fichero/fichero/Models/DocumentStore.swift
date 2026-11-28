@@ -27,6 +27,10 @@ final class DocumentStore {
     static var rootPrefetchDelay: Duration = .seconds(5)
     /// The deferred root warm, so a caller (a test) can await it.
     @ObservationIgnored var rootPrefetch: Task<Void, Never>?
+    /// True while `collections` holds the rows saved at the last launch, not the engine's (`DocumentStore+SavedSidebar`).
+    @ObservationIgnored var showsSavedSidebar = false
+    /// The write of the saved sidebar after a load, so a caller (a test) can await it.
+    @ObservationIgnored var savedSidebarWrite: Task<Void, Never>?
 
     // MARK: - Private Properties
 
@@ -402,6 +406,7 @@ final class DocumentStore {
             childrenCache.removeAll()
             isConnected = true
             logger.info("Loaded \(self.collections.count) root documents")
+            if let libraryPath = api.currentLibraryPath { saveSidebar(libraryPath: libraryPath) }
 
             // Publish change
             publish(.collectionsUpdated(collections))
@@ -427,6 +432,11 @@ final class DocumentStore {
             // Default Workflows while Sources is there (ruled 2026-10-10).
             if selectedCollection == nil, let first = OpeningSelection.collectionToOpen(in: collections) {
                 await selectCollection(first)
+            }
+            // A collection selected from the saved rows asked for its children before the engine answered: ask again.
+            if showsSavedSidebar {
+                showsSavedSidebar = false
+                if let selected = selectedCollection { await loadChildren(of: selected) }
             }
         } catch {
             // Superseded/cancelled load is not a failure — skip logging and the
