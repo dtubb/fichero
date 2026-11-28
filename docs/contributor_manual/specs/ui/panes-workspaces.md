@@ -1359,7 +1359,8 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   *Owner ruling 2026-11-28:* every head capsule is one height, a little shorter (22pt, `PaneHeadMetrics.capsuleHeight`),
   with 6pt clear above the row (`rowTopInset`) inside the head's one 40pt height, small controls inside it. *Owner ruling
   2026-11-28, later:* the view's tools (a page's ⊕ zoom toggle that opens the other buttons) sit at the head's far right,
-  not inset from it (trailing margin 8pt, the head's own); the menu stays at the left (test `PaneHeadCollapsesTests::testEveryCapsuleIsTheOneShortHeight`).
+  not inset from it (trailing margin 8pt, the head's own); the menu stays at the left; a head whose controls show
+  nothing now draws no island for them (`PaneHead.showsControls`; the Segments head with no counts) (test `PaneHeadCollapsesTests::testEveryCapsuleIsTheOneShortHeight`).
   *Not built:* the Canvas's and the 3D Space's tools in the head's centre (still in the bottom bar and over the view);
   the segment level at the left; retiring the "…" overflow, which today is how a narrow head fits its pane
   (`PaneHeadCollapsesTests`, #5213), so retiring it waits on where a narrow head's tools go; the PDF footer's
