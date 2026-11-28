@@ -26,7 +26,7 @@ from fichero_builder import journal
 
 BATCH = 50
 SAMPLE = 0.1
-CLOSING = ("fixed", "duplicate", "spec-ok", "obsolete")
+CLOSING = ("fixed", "duplicate", "obsolete")  # manager 2026-11-28: spec-ok alone never closes; the judge must show the line covers the whole issue
 FIXES = re.compile(r"(?i)\b(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?)\s*:?\s+#(\d+)")
 GH_REASON = {"fixed": "completed", "spec-ok": "completed", "duplicate": "not planned", "obsolete": "not planned"}
 
@@ -95,7 +95,7 @@ def classify(issues: list[dict], closed: list[dict], fixes: dict[int, str], resi
         elif dup is not None and dup != n:
             d = ("duplicate", f"the same title as #{dup}")
         elif tags and all(t == "OK" for _, t in tags):
-            d = ("spec-ok", "spec line(s) " + ", ".join(f"{s} [{t}]" for s, t in tags))
+            d = ("spec-ok", "a candidate, for the judge to read against the whole issue: spec line(s) " + ", ".join(f"{s} [{t}]" for s, t in tags))
         elif i.get("milestone"):
             d = ("keep", f"milestone {i['milestone']}: placed by roadmap.yaml (stage 1 moves nothing)")
         else:
@@ -111,7 +111,9 @@ does not verify makes the issue a question, so never guess.
 Classes and the evidence each needs (one JSON object per line, nothing else on the line):
 - fixed: a commit on origin/{branch} whose message names the issue number: {{"issue": N, "class": "fixed", "sha": "<full or 10+ char sha>"}}
 - duplicate: another issue says the same: {{"issue": N, "class": "duplicate", "of": M}}
-- spec-ok: a spec behaviour line, tagged [OK], is exactly what the issue asks: {{"issue": N, "class": "spec-ok", "spec_id": "<the line's id>"}}
+- spec-ok: a spec behaviour line, tagged [OK], covers the WHOLE issue. Quote the issue's ask and the line's words that answer it; if the
+  line covers only part, answer residue instead, with what is left as the title:
+  {{"issue": N, "class": "spec-ok", "spec_id": "<the line's id>", "ask": "<exact words from the issue>", "line": "<exact words from that line>", "covers": "whole"}}
 - obsolete: a dated ruling in a spec retired what it asks: {{"issue": N, "class": "obsolete", "file": "<repo path of the spec>", "quote": "<exact text from that file, with its date YYYY-MM-DD>"}}
 - residue: part was done and part remains; the remaining part as a new title: {{"issue": N, "class": "residue", "title": "<what is left>"}}
 - keep: still wanted, nothing to change: {{"issue": N, "class": "keep"}}
@@ -139,7 +141,7 @@ def judge_batch(root, issues: list[dict], branch: str, ask, exists=None) -> tupl
     return [verify(root, i, said.get(i["number"]), branch, exists) for i in issues], usd
 
 
-JUDGED = ("keep", "question", "residue")  # the code's classes a worker reads again (needs-your-test keeps are the owner's)
+JUDGED = ("keep", "question", "residue", "spec-ok")  # the code's classes a worker reads again (needs-your-test keeps are the owner's)
 
 
 def ask_worker(root, prompt: str, model: str) -> tuple[str, float]:
@@ -226,10 +228,23 @@ def verify(root, i: dict, o: dict | None, branch: str, exists=None) -> dict:
         return {**base, "class": "duplicate", "evidence": f"the same as #{m}", "action": "close"}
     if c == "spec-ok":
         sid = str(o.get("spec_id", ""))
-        tags = [mm.group(2) for p in triage.spec_files(root) for mm in LINE.finditer(p.read_text()) if mm.group(1) == sid]
-        if tags != ["OK"]:
-            return q(f"spec line {sid!r} is {'missing' if not tags else '/'.join(tags)}, not one [OK] line")
-        return {**base, "class": "spec-ok", "evidence": f"spec line {sid} [OK]", "action": "close"}
+        found = []
+        for sp in triage.spec_files(root):
+            text = sp.read_text()
+            for mm in LINE.finditer(text):
+                if mm.group(1) == sid:
+                    found.append((mm.group(2), text[mm.start():].split("\n- ", 1)[0].split("\n\n", 1)[0]))
+        if [tag for tag, _ in found] != ["OK"]:
+            return q(f"spec line {sid!r} is {'missing' if not found else '/'.join(tag for tag, _ in found)}, not one [OK] line")
+        ask, said, flat = " ".join(str(o.get("ask", "")).split()), " ".join(str(o.get("line", "")).split()), lambda s: " ".join(s.split())  # noqa: E731
+        if o.get("covers") != "whole":
+            return q(f"the worker did not say {sid} covers the whole issue: a residue, or a question")
+        if len(ask) < 15 or ask not in flat(f"{i['title']} {i.get('body') or ''}"):
+            return q("the worker's quote of the issue's ask is not in the issue")
+        if len(said) < 15 or said not in flat(found[0][1]):
+            return q(f"the worker's quote of {sid} is not in that line")
+        return {**base, "class": "spec-ok", "evidence": f"spec line {sid} [OK] covers the whole issue: the issue asks \"{ask[:120]}\"; the line says \"{said[:120]}\"",
+                "action": "close"}
     if c == "obsolete":
         f, quote = Path(root) / str(o.get("file", "")), str(o.get("quote", "")).strip()
         inside = f.resolve().is_relative_to(Path(root).resolve() / "docs") if o.get("file") else False
@@ -312,7 +327,9 @@ def review(root, sample: list[dict], gh: str, ask=None, model: str = "") -> dict
 def apply(root, gh: str = "gh", ask=None, seed: int = 0) -> dict:
     """The next BATCH closes of the plan: a sample reviewed, a disputed class held back as questions, the rest closed with a comment."""
     p = json.loads(plan_path().read_text())
-    done = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") in ("closed", "held", "retitled")}
+    judged = {d["issue"] for d in p["decisions"] if d.get("judged")}  # a held issue the judge has read again is a new decision
+    done = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and (r.get("what") in ("closed", "retitled")
+            or (r.get("what") == "held" and r["issue"] not in judged))}
     batch = [d for d in p["decisions"] if d["action"] in ("close", "retitle") and d["issue"] not in done][:BATCH]
     if not batch:
         return {"batch": "", "closed": 0, "held": 0}

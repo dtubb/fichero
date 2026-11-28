@@ -20,7 +20,7 @@ def test_each_class_needs_its_evidence_and_a_residue_or_an_owner_test_is_never_c
     assert (d[1]["class"], d[1]["action"]) == ("fixed", "close") and "aaaaaaaaaa" in d[1]["evidence"]
     assert d[2]["class"] == "duplicate" and "#99" in d[2]["evidence"], "the closed one with the same title, punctuation and case aside"
     assert d[3]["class"] == d[7]["class"] == "residue" and d[3]["action"] == d[7]["action"] == "keep", "a landing left it open: never closed"
-    assert d[4]["class"] == "spec-ok" and "x.y [OK]" in d[4]["evidence"]
+    assert d[4]["class"] == "spec-ok" and "x.y [OK]" in d[4]["evidence"] and d[4]["action"] == "keep", "spec-ok alone never closes: the judge reads it"
     assert d[5]["class"] == "keep" and d[6]["class"] == "question" and d[8]["class"] == "keep", "a PARTIAL line closes nothing"
 
 
@@ -97,14 +97,19 @@ def test_a_workers_proposals_stand_only_on_evidence_the_code_finds(tmp_path, mon
     from fichero_builder import triage
     sha = _repo(tmp_path)
     monkeypatch.setattr(triage, "spec_files", lambda root: [tmp_path / "docs" / "s.md"])
-    i = lambda n, t="An issue title here": {"number": n, "title": t}  # noqa: E731
+    i = lambda n, t="An issue title here": {"number": n, "title": t, "body": "Please make the page show only its own lines, and add a menu toggle."}  # noqa: E731
     v = lambda n, o: bt.verify(tmp_path, i(n), o, "integration", exists=lambda m: m < 100)  # noqa: E731
     assert v(10, {"class": "fixed", "sha": sha})["action"] == "close"
     assert v(11, {"class": "fixed", "sha": sha})["class"] == "question", "its message names #10, not #11"
     assert v(12, {"class": "fixed", "sha": "0" * 40})["class"] == "question"
     assert v(20, {"class": "duplicate", "of": 5})["action"] == "close"
     assert v(20, {"class": "duplicate", "of": 30})["class"] == v(200, {"class": "duplicate", "of": 150})["class"] == "question", "newer, or missing"
-    assert v(21, {"class": "spec-ok", "spec_id": "x.y"})["action"] == "close" and v(21, {"class": "spec-ok", "spec_id": "z.w"})["class"] == "question"
+    whole = {"class": "spec-ok", "spec_id": "x.y", "ask": "make the page show only its own lines", "line": "[OK] (#1) — it.", "covers": "whole"}
+    assert v(21, {**whole, "line": "`x.y` [OK] (#1) — it."})["action"] == "close"
+    assert v(21, {**whole, "covers": "part"})["class"] == "question", "manager 2026-11-28: only a line covering the WHOLE issue closes it"
+    assert v(21, {**whole, "ask": "a sentence that the issue never says"})["class"] == "question"
+    assert v(21, {**whole, "line": "words this line never says at all"})["class"] == "question"
+    assert v(21, {**whole, "spec_id": "z.w"})["class"] == "question", "a PARTIAL line is not [OK]"
     ok = v(22, {"class": "obsolete", "file": "docs/s.md", "quote": "Modes are gone (owner 2026-09-18: nodes, not modes)"})
     assert ok["action"] == "close" and "2026-09-18" in ok["evidence"]
     assert v(22, {"class": "obsolete", "file": "docs/s.md", "quote": "Modes are gone, no date in this quote"})["class"] == "question"
@@ -156,3 +161,16 @@ def test_the_judging_worker_is_the_jailed_user_in_the_engine_repo_with_read_only
     assert f"exec {tmp_path}/bin/claude " in sh
     assert '"$(cat ' in sh and "--model sonnet" in sh and "Bash(git log:*)" in sh and "Edit" not in sh and "Write" not in sh
     assert seen["cwd"].endswith("repo"), "it reads the engine repo"
+
+
+def test_a_held_issue_is_applied_again_only_once_the_judge_has_read_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    (tmp_path / "harness.toml").write_text("")
+    journal.append("triage-bulk", what="held", batch="tb-1-1", issue=1, cls="spec-ok")
+    calls = []
+    monkeypatch.setattr(bt, "_gh", lambda gh, root, *a: calls.append(a) or '{"body": "b"}')
+    d = {"issue": 1, "title": "t", "class": "spec-ok", "evidence": "e", "action": "close"}
+    bt.plan_path().write_text(json.dumps({"decisions": [d]}))
+    assert bt.apply(tmp_path, ask=lambda q: "AGREE\nok")["closed"] == 0, "held, and not read again: left alone"
+    bt.plan_path().write_text(json.dumps({"decisions": [{**d, "judged": True}]}))
+    assert bt.apply(tmp_path, ask=lambda q: "AGREE\nok")["closed"] == 1
