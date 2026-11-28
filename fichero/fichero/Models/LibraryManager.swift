@@ -581,7 +581,7 @@ class LibraryManager {
             #endif
             self.documentService = DocumentService(ficheroClient: self.ficheroClient)
             self.storageService = storageService ?? StorageService(ficheroClient: self.ficheroClient)
-            self.renditionService = RenditionService(ficheroClient: self.ficheroClient)
+            self.renditionService = RenditionService(ficheroClient: self.ficheroClient, clearedWith: self.storageService)
             self.providerService = providerService ?? ProviderAPIService(ficheroClient: self.ficheroClient)
             self.modelService = modelService ?? ModelService(ficheroClient: self.ficheroClient)
             self.artifactService = ArtifactService(ficheroClient: self.ficheroClient)

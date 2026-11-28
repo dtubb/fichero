@@ -33,10 +33,15 @@ struct PreferredRenditionTests {
     func editedLeadsTheRanking() {
         // Daniel, 2026-09-03: the edited state is a rendition so original and
         // edited are one swipe apart — and a page with edits opens on them.
-        let list = [rendition("original"), rendition("background_removed"), rendition("edited")]
+        let edited = DocumentRendition.editStates(
+            documentId: "doc-1", operationKinds: ["enhance"], existingCount: 2, version: "1"
+        )
+        let list = [rendition("original"), rendition("background_removed")] + edited
         #expect(preferredRenditionIndex(in: list, stickyRole: nil) == 2)
-        // Sticky still wins: a reader parked on background-removed stays there.
-        #expect(preferredRenditionIndex(in: list, stickyRole: "background_removed") == 1)
+        // Owner bug 2026-11-28: the thumbnail is the chain's head, so a sticky kind no longer outranks the edits.
+        #expect(preferredRenditionIndex(in: list, stickyRole: "background_removed") == 2)
+        // On a page with no edits the sticky kind still decides.
+        #expect(preferredRenditionIndex(in: Array(list.prefix(2)), stickyRole: "background_removed") == 1)
     }
 
     @Test("a sticky kind the page lacks falls back to the ranking, then engine order")

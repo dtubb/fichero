@@ -8,6 +8,12 @@ import SwiftUI
 /// see that as I go left and right") — then the quality ranking, then the
 /// engine's order (index 0, primary first). File scope so tests run off-main.
 func preferredRenditionIndex(in renditions: [DocumentRendition], stickyRole: String?) -> Int {
+    // The page's own saved edits come before a sticky kind (owner bug 2026-11-28): the engine's thumbnail and
+    // display are cut from the chain's head, so landing anywhere else showed the page unchanged beside a thumbnail
+    // that showed the edit. The sticky kind still decides on a page with no edits; a flip on this page is one swipe.
+    if let idx = renditions.firstIndex(where: { $0.role == DocumentRendition.editedRole && $0.isEditState }) {
+        return idx
+    }
     // A redraw is never the landing rendition, sticky or not (2026-09-04).
     // The sticky role means "keep showing me this KIND as I step through
     // pages", which is right for background-removed and wrong for an AI
