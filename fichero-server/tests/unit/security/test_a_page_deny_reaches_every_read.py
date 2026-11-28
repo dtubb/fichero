@@ -361,6 +361,44 @@ def test_every_listing_of_documents_leaves_out_a_denied_one(denied_and_allowed, 
     assert names(f"/api/documents/{folder.id}/children") == ({"open child"}, 1)
 
 
+def test_the_organize_listings_leave_out_a_denied_page(denied_and_allowed, multiuser_client, app_db, users, db):
+    """A folder's filed order, its scope's links and sets, and an item order's entries listed the id of a page the
+    caller is denied, with its place in the folder and its links (canvas-organize Stage 1). Each now leaves it out
+    and counts it in `withheld` (#5135/#5180)."""
+    from tests.unit.models._organize_fixtures import _add, _link, _order, _run
+
+    client, headers, _denied, _allowed = denied_and_allowed
+    folder = Document(name="letters", doc_type=DocType.folder)
+    db.save(folder)
+    secret = Document(name="secret page", doc_type=DocType.page, parent_id=folder.id, sort_order=0)
+    shown = Document(name="open page", doc_type=DocType.page, parent_id=folder.id, sort_order=1)
+    also = Document(name="open page 2", doc_type=DocType.page, parent_id=folder.id, sort_order=2)
+    db.save(secret), db.save(shown), db.save(also)
+    _override(app_db, users.editor, multiuser_client[2], secret.id, "deny")
+    _link(db, secret, shown, "joins")
+    _link(db, shown, also, "joins")
+    made = _run(db, "set.create", {"folder_id": folder.id, "label": "Letters", "set_kind": "free"})
+    _add(db, secret, made["set_id"]), _add(db, shown, made["set_id"])
+    order = _order(db, folder)["order_id"]
+    for page in (secret, shown):
+        _run(db, "item_order.place", {"order_id": order, "item_id": page.id, "at_end": True})
+
+    def read(url):
+        response = client.get(url, headers=headers)
+        assert response.status_code == 200, (url, response.text[:300])
+        assert secret.id not in response.text, (url, response.text[:300])
+        return response.json()
+
+    filed = read(f"/api/organize/folders/{folder.id}/filed-order")
+    assert (filed["ids"], filed["total"], filed["withheld"]) == ([shown.id, also.id], 2, 1)
+    scope = read(f"/api/organize/folders/{folder.id}/relations")
+    assert [(r["from_id"], r["to_id"]) for r in scope["links"] if r["link_type"] == "joins"] == [(shown.id, also.id)]
+    assert [s["member_ids"] for s in scope["sets"]] == [[shown.id]]
+    assert scope["withheld"] == 3          # its joins link, its member_of link, and its id among the set's members
+    entries = read(f"/api/organize/orders/{order}/entries")
+    assert ([e["item_id"] for e in entries["entries"]], entries["total"], entries["withheld"]) == ([shown.id], 1, 1)
+
+
 def test_a_training_set_preview_leaves_out_a_denied_page(denied_and_allowed, multiuser_client, app_db, users, db):
     """WHY: `GET /api/training/set` takes LISTS (`scope_ids`, `held_out_ids`), which the read check never
     sees, and a scope folder expands to its pages. Unfiltered, a viewer denied a page got its name and id

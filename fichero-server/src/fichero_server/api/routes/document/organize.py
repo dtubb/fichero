@@ -13,18 +13,23 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
 from fichero_server.api.auth import action_context
-from fichero_server.api.main import get_library_database, get_library_database_for_write
+from fichero_server.api.main import (
+    get_library_database,
+    get_library_database_for_write,
+    optional_library_path,
+    readable_documents,
+)
 from fichero_server.api.routes.document.reading_orders import _live_order, entries_in_sequence
 from fichero_server.api.routes.document.segments import provenance_kind_from_ctx
 from fichero_server.core.naturalsort import in_folder_order
 from fichero_server.core.timeutil import utc_now
 from fichero_server.db import Database
-from fichero_server.models import Document
+from fichero_server.models import Document, Segment
 from fichero_server.models.canvas import CanvasItem, CanvasItemKind
 from fichero_server.models.reading_orders import (
     OrderNeedsRenumbering,
@@ -370,8 +375,10 @@ def filed_order(db: Database, folder_id: str) -> list[str]:
 class FiledOrderResponse(BaseModel):
     folder_id: str
     ids: list[str]
-    #: How many items are filed in the folder, so a client can page.
+    #: How many items filed in the folder the caller may read, so a client can page.
     total: int
+    #: Items filed there that the caller may not read, left out (#5135/#5180).
+    withheld: int
 
 
 class RelationRead(BaseModel):
@@ -418,6 +425,9 @@ class ScopeRelationsResponse(BaseModel):
     sets_total: int
     orders: list[OrderRead]
     orders_total: int
+    #: Links, sets, orders and set member ids on this page left out because an end is on a page the caller may
+    #: not read (#5135/#5180). The `*total` counts are taken before that filter.
+    withheld: int
 
 
 #: Link ids kept on one rolled-up row, and member ids on one set; the count says how many there were.
@@ -449,7 +459,37 @@ def relations_in_scope(db: Database, folder_id: str, *, limit: int, offset: int)
     ]
     return ScopeRelationsResponse(
         folder_id=folder_id, links=links, total=total, sets=sets, sets_total=sets_total,
-        orders=orders, orders_total=orders_total)
+        orders=orders, orders_total=orders_total, withheld=0)
+
+
+def _denied(db: Database, request: Request | None, library_path: str | None, ids) -> set[str]:
+    """Of ``ids``, those on a page the caller may not read (#5135/#5180): a document itself, a segment's page, or a
+    canvas item's folder. An id on no page (a note, a claim, an entity) is not withheld here."""
+    ids = set(ids)
+    page = {row.id: row.id for row in db.query_fields_in(Document, ("id",), "id", ids)}
+    page |= {row.id: row.document_id
+             for row in db.query_fields_in(Segment, ("id", "document_id"), "id", ids - page.keys())}
+    page |= {row.id: row.folder_id
+             for row in db.query_fields_in(CanvasItem, ("id", "folder_id"), "id", ids - page.keys())}
+    readable = set(readable_documents(request, library_path, sorted({p for p in page.values() if p})))
+    return {item_id for item_id, p in page.items() if p and p not in readable}
+
+
+def _withhold(db: Database, request: Request | None, library_path: str | None,
+              found: ScopeRelationsResponse) -> ScopeRelationsResponse:
+    """``found`` without what sits on a page the caller may not read, counted in ``withheld``."""
+    denied = _denied(db, request, library_path, {
+        *(end for r in found.links for end in (r.from_id, r.to_id)),
+        *(s.id for s in found.sets), *(m for s in found.sets for m in s.member_ids),
+        *(o.owner_id for o in found.orders)})
+    links = [r for r in found.links if r.from_id not in denied and r.to_id not in denied]
+    sets = [s.model_copy(update={"member_ids": [m for m in s.member_ids if m not in denied]})
+            for s in found.sets if s.id not in denied]
+    orders = [o for o in found.orders if o.owner_id not in denied]
+    withheld = (len(found.links) - len(links) + len(found.sets) - len(sets) + len(found.orders) - len(orders)
+                + sum(len(s.member_ids) for s in found.sets if s.id not in denied)
+                - sum(len(s.member_ids) for s in sets))
+    return found.model_copy(update={"links": links, "sets": sets, "orders": orders, "withheld": withheld})
 
 
 # ---------------------------------------------------------------------------
@@ -464,26 +504,35 @@ def _invoke(db: Database, name: str, params: dict, ctx: ActionContext) -> dict:
 @router.get("/folders/{folder_id}/relations", response_model=ScopeRelationsResponse)
 async def folder_relations(
     folder_id: str,
+    request: Request,
     limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
+    x_fichero_library_path: str | None = Depends(optional_library_path),
     db: Database = Depends(get_library_database),
 ) -> ScopeRelationsResponse:
-    """`GET /api/organize/folders/{id}/relations` — every link, set and order in a folder's scope, paged."""
-    return relations_in_scope(db, folder_id, limit=limit, offset=offset)
+    """`GET /api/organize/folders/{id}/relations` — every link, set and order in a folder's scope, paged; what sits
+    on a page the caller may not read is left out and counted in `withheld`."""
+    found = relations_in_scope(db, folder_id, limit=limit, offset=offset)
+    return _withhold(db, request, x_fichero_library_path, found)
 
 
 @router.get("/folders/{folder_id}/filed-order", response_model=FiledOrderResponse)
 async def folder_filed_order(
     folder_id: str,
+    request: Request,
     limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
+    x_fichero_library_path: str | None = Depends(optional_library_path),
     db: Database = Depends(get_library_database),
 ) -> FiledOrderResponse:
-    """`GET /api/organize/folders/{id}/filed-order` — As Filed: the library's own order, never stored, paged."""
+    """`GET /api/organize/folders/{id}/filed-order` — As Filed: the library's own order, never stored, paged; an
+    item the caller may not read is left out and counted in `withheld`."""
     if db.get(Document, folder_id) is None:
         raise HTTPException(status_code=404, detail=f"Folder not found: {folder_id}")
     ids = filed_order(db, folder_id)
-    return FiledOrderResponse(folder_id=folder_id, ids=ids[offset:offset + limit], total=len(ids))
+    kept = readable_documents(request, x_fichero_library_path, ids)
+    return FiledOrderResponse(folder_id=folder_id, ids=kept[offset:offset + limit], total=len(kept),
+                              withheld=len(ids) - len(kept))
 
 
 class ItemEntryRead(BaseModel):
@@ -496,26 +545,33 @@ class ItemEntryRead(BaseModel):
 class ItemEntryListResponse(BaseModel):
     order_id: str
     entries: list[ItemEntryRead]
-    #: Every entry in the order, so a client can page.
+    #: Every entry in the order the caller may read, so a client can page.
     total: int
+    #: Entries whose item is on a page the caller may not read, left out (#5135/#5180).
+    withheld: int
 
 
 @router.get("/orders/{order_id}/entries", response_model=ItemEntryListResponse)
 async def item_order_entries(
     order_id: str,
+    request: Request,
     limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
+    x_fichero_library_path: str | None = Depends(optional_library_path),
     db: Database = Depends(get_library_database),
 ) -> ItemEntryListResponse:
-    """`GET /api/organize/orders/{id}/entries` — an item order's entries in its own order, paged."""
+    """`GET /api/organize/orders/{id}/entries` — an item order's entries in its own order, paged; an entry whose
+    item the caller may not read is left out and counted in `withheld`."""
     _item_order(db, order_id)
     # ponytail: sorted in Python over the entries' four fields; an ORDER BY ... LIMIT read pages it in SQL.
     rows = sorted(
         db.query_fields(ReadingOrderEntry, ("id", "item_id", "position", "version"), order_id=order_id),
         key=lambda r: (r.position, r.id))
+    denied = _denied(db, request, x_fichero_library_path, {r.item_id for r in rows})
+    kept = [r for r in rows if r.item_id not in denied]
     return ItemEntryListResponse(
-        order_id=order_id, total=len(rows),
-        entries=[ItemEntryRead(**vars(r)) for r in rows[offset:offset + limit]])
+        order_id=order_id, total=len(kept), withheld=len(rows) - len(kept),
+        entries=[ItemEntryRead(**vars(r)) for r in kept[offset:offset + limit]])
 
 
 class SetCreated(BaseModel):

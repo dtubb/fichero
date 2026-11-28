@@ -106,7 +106,7 @@ def test_an_item_order_lists_its_entries_paged_and_the_segment_route_refuses_it(
     order = _order(db, folder)["order_id"]
     placed = [_run(db, "item_order.place", {"order_id": order, "item_id": p.id, "at_end": True}) for p in pages]
 
-    got = asyncio.run(item_order_entries(order, limit=2, offset=1, db=db))
+    got = asyncio.run(item_order_entries(order, None, limit=2, offset=1, x_fichero_library_path=None, db=db))
     assert got.total == 4
     assert [(e.id, e.item_id) for e in got.entries] == [(placed[i]["entry_id"], pages[i].id) for i in (1, 2)]
     with pytest.raises(HTTPException) as refused:

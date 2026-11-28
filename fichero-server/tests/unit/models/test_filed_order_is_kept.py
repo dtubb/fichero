@@ -51,5 +51,5 @@ def test_the_filed_order_reads_ids_only_and_pages(db, monkeypatch):
     assert filed_order(db, one.id) == expected
     monkeypatch.undo()
 
-    got = asyncio.run(folder_filed_order(one.id, limit=2, offset=1, db=db))
-    assert got.model_dump() == {"folder_id": one.id, "ids": expected[1:3], "total": 6}
+    got = asyncio.run(folder_filed_order(one.id, None, limit=2, offset=1, x_fichero_library_path=None, db=db))
+    assert got.model_dump() == {"folder_id": one.id, "ids": expected[1:3], "total": 6, "withheld": 0}
