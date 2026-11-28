@@ -236,6 +236,8 @@ protocol PaneViewChooser {
     var currentViewIcon: String { get }
     /// The current view named in full (what is shown, too), for the menu button's tooltip.
     var currentViewTitle: String { get }
+    /// The current view in a word ("Canvas", "Read"), which the menu button says (owner 2026-11-28).
+    var currentViewName: String { get }
     /// What of the chooser stays at the head's left: moving through what the pane shows (`panes.chrome.head-keeps-only-
     /// what-moves`); nil when it has none.
     var navigation: AnyView? { get }
@@ -248,6 +250,7 @@ extension PaneViewChooser {
 extension PaneKindSelector: PaneViewChooser {
     var viewAsMenu: AnyView { AnyView(Menu("View As") { lensMenuItems }) }
     var currentViewIcon: String { lensIcon(lens) }
+    var currentViewName: String { titleForms?.short ?? lensTitle(lens) }
     var currentViewTitle: String {
         titleForms?.tooltip ?? shownLabel.map { "\(lensTitle(lens)) — showing \($0)" } ?? lensTitle(lens)
     }

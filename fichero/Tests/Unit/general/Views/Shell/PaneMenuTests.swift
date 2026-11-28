@@ -33,6 +33,28 @@ struct PaneMenuTests {
         }
     }
 
+    /// The owner, 2026-11-28: the pane menu sits at the head's left and says, in a word, what the pane is showing.
+    @Test("the menu button names the current view in a word")
+    func buttonSaysTheView() {
+        for mode in ViewDisplayMode.allCases {
+            #expect(itemsChooser(mode).currentViewName == mode.label)
+        }
+    }
+
+    @Test("any pane with a parent in its path has ↑ to it, not only Source")
+    func upToTheParentInEveryPane() {
+        let library = PaneCrumb(id: "lib", title: "Marshall", icon: "books.vertical")
+        let folder = PaneCrumb(id: "f", title: "1933", icon: "folder")
+        let page = PaneCrumb(id: "p", title: "Hoja 1", icon: "photo")
+        #expect(PaneHeadUp.parent(of: [library, folder], canNavigate: true)?.id == "lib")
+        #expect(PaneHeadUp.parent(of: [library, folder, page], canNavigate: true)?.id == "f")
+        #expect(PaneHeadUp.parent(of: [library], canNavigate: true) == nil, "the top has nowhere to go up to")
+        #expect(PaneHeadUp.parent(of: [library, folder], canNavigate: false) == nil, "a head that cannot navigate")
+        var fixed = library
+        fixed.isNavigable = false
+        #expect(PaneHeadUp.parent(of: [fixed, folder], canNavigate: true) == nil, "a parent that cannot be shown")
+    }
+
     @Test("the head keeps no view chooser at the left: Items hands it nothing, Source only ↑ ‹ 1/40 ›")
     func leftKeepsOnlyWhatMoves() {
         #expect(itemsChooser(ViewDisplayMode.allCases[0]).navigation == nil)

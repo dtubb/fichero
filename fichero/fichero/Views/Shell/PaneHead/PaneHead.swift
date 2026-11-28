@@ -121,10 +121,12 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
     var body: some View {
         BodyCount.tick("PaneHead")
         return VStack(alignment: .leading, spacing: PaneHeadMetrics.rowSpacing) {
+            // Left: the pane menu, then moving through what it shows; centre: the view's tools (owner 2026-11-28: the
+            // menu opens the head, at its left, and says what the pane is showing).
             HStack(spacing: PaneHeadMetrics.capsuleSpacing) {
+                menuIsland { chromeControls }
                 identityCapsule
                 if showsBreadcrumb { breadcrumbCapsule }
-                Spacer(minLength: PaneHeadMetrics.capsuleSpacing)
                 controlsCapsule
             }
             // The same list as the + (`panes.chrome.one-pane-menu`): right-click anywhere on the head row.
@@ -198,11 +200,25 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
     /// per view, an empty one for its divider, owner 2026-11-28).
     @ViewBuilder
     private var identityCapsule: some View {
-        if let chooser = viewChooser {
-            if let navigation = chooser.navigation { capsule { navigation } }
-        } else {
+        if let navigation = viewChooser?.navigation {
+            capsule { navigation }
+        } else if let parent = PaneHeadUp.parent(of: crumbs, canNavigate: onCrumb != nil), let onCrumb {
+            // ↑ in every pane with somewhere to go up to (owner 2026-11-28: a folder shown as a canvas, too).
+            capsule { upButton(to: parent, onCrumb) }
+        } else if viewChooser == nil, Selector.self != EmptyView.self {
             capsule { HStack(spacing: 6) { selector() } }
         }
+    }
+
+    private func upButton(to parent: PaneCrumb, _ onCrumb: @escaping (PaneCrumb) -> Void) -> some View {
+        Button { onCrumb(parent) } label: {
+            Image(systemName: "arrow.turn.left.up").font(.callout)
+        }
+        .paneBarButtonStyle()
+        .controlSize(.small)
+        .help("Up to \(parent.title)")
+        .accessibilityLabel("Up to \(parent.title)")
+        .accessibilityIdentifier("paneHeadUp")
     }
 
     /// The head's view chooser, when its selector is one.
@@ -446,15 +462,13 @@ extension PaneHead {
                 Spacer(minLength: 0)
                 toolsIsland
                 Spacer(minLength: 0)
-                menuIsland { chromeControls }
             })
             AnyView(HStack(spacing: PaneHeadMetrics.capsuleSpacing) {
                 Spacer(minLength: 0)
-                toolsIsland
-                Spacer(minLength: 0)
-                menuIsland { overflowMenu { chromeControls } }
+                if Controls.self != EmptyView.self || Tools.self != EmptyView.self {
+                    capsule { overflowMenu { controls(); toolsToggle } }
+                }
             })
-            AnyView(menuIsland { overflowMenu { controls(); toolsToggle; chromeControls } })
         }
     }
 
@@ -484,6 +498,7 @@ extension PaneHead {
         PaneChromeMenu(
             viewAs: viewAsMenu,
             viewIcon: viewChooser?.currentViewIcon,
+            viewName: viewChooser?.currentViewName,
             viewTitle: viewChooser?.currentViewTitle,
             splitActions: canSplit ? splitAxisActions : nil,
             isPinned: isPinned,
@@ -570,5 +585,15 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+/// ↑ in a pane head: the parent of what the pane shows, from its path (owner 2026-11-28: every pane, not only Source).
+enum PaneHeadUp {
+    /// The crumb above the leaf, when the head can navigate and that crumb can be shown; nil at the top.
+    static func parent(of crumbs: [PaneCrumb], canNavigate: Bool) -> PaneCrumb? {
+        guard canNavigate, crumbs.count >= 2 else { return nil }
+        let parent = crumbs[crumbs.count - 2]
+        return parent.isNavigable ? parent : nil
     }
 }

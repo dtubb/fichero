@@ -790,6 +790,13 @@ the browse→read flow down the centre.
   `fichero/Tests/Unit/general/Views/Shell/PaneOptionsTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift` (the menu's order the same in every pane, Pin Pane a
   checked toggle, Font under Pane Options, Focus acting on its own pane).
+  *Owner ruling 2026-11-28 (amends where the button sits, above and in `panes.chrome.one-pane-menu`):* the menu opens
+  the head at its LEFT, its button the current view's icon AND a word for it ("Canvas", "Read"); Focus on Pane is in
+  the menu only, no head button (a Source page's Focus opens it full screen, as ⌃⌘R does); every pane with a parent in
+  its path has ↑ to it, not only Source. *Built (2026-11-28):* all three (`PaneHead` left: menu, then navigation or ↑;
+  `PaneViewChooser.currentViewName`; `paneFocusAction`; `PaneHeadUp`). *Tests:*
+  `PaneMenuTests::buttonSaysTheView`, `::upToTheParentInEveryPane`,
+  `PaneHeadCollapsesTests::testAWideHeadPutsTheMenuAtTheLeftAndItsToolsInTheCentre`.
   *Not built 2026-11-28 (view choosers review):* no pane head holds an order picker: it is at the top of the order list in the Segments pane and in two Inspector sections (`ReadingOrderPicker`, mounted by `ReadingOrderList`), each with its own shown order; Order ▸ under Pane Options is not built. Section I proposes the bottom bar for it (`panes.choosers.chips-in-the-bottom-bar`), and this entry stands as written until question 10 of the review is answered.
 - `panes.head.kind-switcher-everywhere` — **[PARTIAL]** (#4706; Reader fixed d8621ecc3, pinned by
   `PaneHeadKindSwitcherParityTests`; Chat follows → #4705 increment 6) every pane head
