@@ -26,9 +26,9 @@ from fichero_builder import journal
 
 BATCH = 50
 SAMPLE = 0.1
-CLOSING = ("fixed", "duplicate", "spec-ok")
+CLOSING = ("fixed", "duplicate", "spec-ok", "obsolete")
 FIXES = re.compile(r"(?i)\b(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?)\s*:?\s+#(\d+)")
-GH_REASON = {"fixed": "completed", "spec-ok": "completed", "duplicate": "not planned"}
+GH_REASON = {"fixed": "completed", "spec-ok": "completed", "duplicate": "not planned", "obsolete": "not planned"}
 
 
 def _gh(gh, root, *args) -> str:
@@ -104,6 +104,148 @@ def classify(issues: list[dict], closed: list[dict], fixes: dict[int, str], resi
     return out
 
 
+JUDGE_PROMPT = """You triage GitHub issues of this repository (the working directory is its checkout; read only: Read, Grep, Glob,
+`git log` and `git show`). For EACH issue below, decide one class and give evidence the triage's code will verify. Evidence that
+does not verify makes the issue a question, so never guess.
+
+Classes and the evidence each needs (one JSON object per line, nothing else on the line):
+- fixed: a commit on origin/{branch} whose message names the issue number: {{"issue": N, "class": "fixed", "sha": "<full or 10+ char sha>"}}
+- duplicate: another issue says the same: {{"issue": N, "class": "duplicate", "of": M}}
+- spec-ok: a spec behaviour line, tagged [OK], is exactly what the issue asks: {{"issue": N, "class": "spec-ok", "spec_id": "<the line's id>"}}
+- obsolete: a dated ruling in a spec retired what it asks: {{"issue": N, "class": "obsolete", "file": "<repo path of the spec>", "quote": "<exact text from that file, with its date YYYY-MM-DD>"}}
+- residue: part was done and part remains; the remaining part as a new title: {{"issue": N, "class": "residue", "title": "<what is left>"}}
+- keep: still wanted, nothing to change: {{"issue": N, "class": "keep"}}
+- question: you cannot tell: {{"issue": N, "class": "question", "why": "<one line>"}}
+
+The issues:
+{issues}
+"""
+
+
+def judge_batch(root, issues: list[dict], branch: str, ask, exists=None) -> tuple[list[dict], float]:
+    """One worker over up to 50 issues: its proposals, each verified here; (decisions, the run's cost in USD)."""
+    lines = "\n\n".join(f"#{i['number']} [{i.get('milestone') or 'no milestone'}] {i['title']}\n{(i.get('body') or '')[:800]}" for i in issues)
+    out, usd = ask(JUDGE_PROMPT.format(branch=branch, issues=lines))
+    said = {}
+    for ln in out.splitlines():
+        ln = ln.strip()
+        if ln.startswith("{"):
+            try:
+                o = json.loads(ln)
+            except ValueError:
+                continue
+            if isinstance(o, dict) and isinstance(o.get("issue"), int):
+                said[o["issue"]] = o
+    return [verify(root, i, said.get(i["number"]), branch, exists) for i in issues], usd
+
+
+JUDGED = ("keep", "question", "residue")  # the code's classes a worker reads again (needs-your-test keeps are the owner's)
+
+
+def ask_worker(root, prompt: str, model: str) -> tuple[str, float]:
+    """The judging worker: `claude -p` as the jailed worker in the engine repo, read-only tools; (its answer, its cost in USD)."""
+    from fichero_builder import jail, start_tool
+    j = jail.load(root)
+    if j is None or not j.user:
+        raise RuntimeError("no [jail]: the judging worker runs as the jailed user")
+    repo = tomllib.loads((Path(root) / "harness.toml").read_text())["check"]["engine_repo"]
+    f = Path(j.mkdtemp("triage-judge-")) / "prompt.txt"
+    f.write_text(prompt)
+    f.chmod(0o644)
+    claude, token = worker_claude(j.workroot), start_tool.token_file(j.workroot)
+    tools = "Read,Grep,Glob,Bash(git log:*),Bash(git show:*)"
+    sh = (f'export CLAUDE_CODE_OAUTH_TOKEN="$(cat {shlex.quote(str(token))})"; ' if token else "") + \
+         f"exec {shlex.quote(claude)} -p --model {shlex.quote(model)} --output-format json --max-turns 80 --allowedTools {shlex.quote(tools)} < {shlex.quote(str(f))}"
+    r = subprocess.run(j.argv(["/bin/sh", "-c", sh], cwd=repo), capture_output=True, text=True, timeout=3600)
+    try:
+        o = json.loads(r.stdout)
+    except ValueError as e:
+        raise RuntimeError(f"the judging worker gave no JSON: {(r.stderr or r.stdout).strip()[-200:]}") from e
+    return str(o.get("result", "")), float(o.get("total_cost_usd") or 0.0)
+
+
+def judge(root, gh: str = "gh", batches: int = 1, ask=None) -> dict:
+    """The next `batches` x BATCH issues the code could not close (keep by milestone, question, residue) read by a worker; its
+    verified decisions replace theirs in the plan. Each batch is a `judged` row with its cost; the projection is for every one left."""
+    rules = tomllib.loads((Path(root) / "harness.toml").read_text())
+    branch = rules["land"]["branch"]
+    model = (rules.get("models", {}).get("reviewer_fast") or {}).get("model") or "sonnet"
+    ask = ask or (lambda prompt: ask_worker(root, prompt, model))
+    p = json.loads(plan_path().read_text())
+    todo = [d for d in p["decisions"] if not d.get("judged") and d["class"] in JUDGED and not d["evidence"].startswith("labelled needs-your-test")]
+    costs = []
+    by = {d["issue"]: k for k, d in enumerate(p["decisions"])}
+    for b in range(batches):
+        chunk = todo[b * BATCH:(b + 1) * BATCH]
+        if not chunk:
+            break
+        issues = [{**json.loads(_gh(gh, root, "issue", "view", str(d["issue"]), "--json", "number,title,body,milestone")),
+                   } for d in chunk]
+        for i in issues:
+            i["milestone"] = (i.get("milestone") or {}).get("title") or ""
+        decided, usd = judge_batch(root, issues, branch, ask, exists=lambda m: bool(_gh(gh, root, "issue", "view", str(m), "--json", "number").strip()))
+        for d in decided:
+            p["decisions"][by[d["issue"]]] = d
+        costs.append(usd)
+        counts = {c: sum(1 for d in decided if d["class"] == c) for c in ("fixed", "duplicate", "spec-ok", "obsolete", "residue", "keep", "question")}
+        journal.append("triage-bulk", what="judged", issues=[d["issue"] for d in chunk], usd=round(usd, 4), model=model, counts=counts)
+        plan_path().write_text(json.dumps(p, indent=1))
+    left = max(0, len(todo) - len(costs) * BATCH)
+    per = sum(costs) / len(costs) if costs else 0.0
+    return {"judged": min(len(todo), len(costs) * BATCH), "usd": round(sum(costs), 2), "per_batch_usd": round(per, 2),
+            "left": left, "projected_usd": round(per * math.ceil(left / BATCH), 2), "model": model}
+
+
+def verify(root, i: dict, o: dict | None, branch: str, exists=None) -> dict:
+    """A proposal stands only on evidence the code finds; anything else is a question (with why)."""
+    from fichero_builder import triage
+    n = i["number"]
+    base = {"issue": n, "title": i["title"], "judged": True}
+
+    def q(why):
+        return {**base, "class": "question", "evidence": why, "action": "keep"}
+    if not o:
+        return q("the worker gave no answer for it")
+    c = o.get("class")
+    rules = tomllib.loads((Path(root) / "harness.toml").read_text())
+    repo = rules["check"]["engine_repo"]
+    if c == "fixed":
+        sha = str(o.get("sha", ""))
+        git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True)  # noqa: E731
+        if len(sha) < 10 or git("merge-base", "--is-ancestor", sha, f"origin/{branch}").returncode != 0:
+            return q(f"the worker said fixed by {sha[:12] or 'no sha'}, which is not on origin/{branch}")
+        if not re.search(rf"#{n}\b", git("log", "-1", "--format=%B", sha).stdout):
+            return q(f"{sha[:10]} is on the branch but its message does not name #{n}")
+        return {**base, "class": "fixed", "evidence": f"{sha[:10]} on the land branch names #{n}", "action": "close"}
+    if c == "duplicate":
+        m = o.get("of")
+        if not isinstance(m, int) or m == n or m > n:
+            return q(f"the worker said a duplicate of {m!r}; only an older issue can be the one kept")
+        if exists is not None and not exists(m):
+            return q(f"the worker said a duplicate of #{m}, which does not exist")
+        return {**base, "class": "duplicate", "evidence": f"the same as #{m}", "action": "close"}
+    if c == "spec-ok":
+        sid = str(o.get("spec_id", ""))
+        tags = [mm.group(2) for p in triage.spec_files(root) for mm in LINE.finditer(p.read_text()) if mm.group(1) == sid]
+        if tags != ["OK"]:
+            return q(f"spec line {sid!r} is {'missing' if not tags else '/'.join(tags)}, not one [OK] line")
+        return {**base, "class": "spec-ok", "evidence": f"spec line {sid} [OK]", "action": "close"}
+    if c == "obsolete":
+        f, quote = Path(root) / str(o.get("file", "")), str(o.get("quote", "")).strip()
+        inside = f.resolve().is_relative_to(Path(root).resolve() / "docs") if o.get("file") else False
+        if not (inside and f.is_file() and len(quote) >= 20 and re.search(r"\b20\d\d-\d\d-\d\d\b", quote) and quote in f.read_text()):
+            return q("the worker said obsolete, but its quote is not a dated line of a spec under docs/")
+        return {**base, "class": "obsolete", "evidence": f"{o['file']}: \"{quote[:200]}\"", "action": "close"}
+    if c == "residue":
+        title = " ".join(str(o.get("title", "")).split())[:200]
+        if len(title) < 10 or title == i["title"]:
+            return q("the worker said a residue but gave no new title")
+        return {**base, "class": "residue", "evidence": "part done; retitled to what is left", "action": "retitle", "new_title": title}
+    if c == "keep":
+        return {**base, "class": "keep", "evidence": "the worker read it: still wanted", "action": "keep"}
+    return q(str(o.get("why") or f"class {c!r}")[:200])
+
+
 def plan_path() -> Path:
     return journal.STATE / "triage-plan.json"
 
@@ -158,8 +300,9 @@ def review(root, sample: list[dict], gh: str, ask=None, model: str = "") -> dict
     out = {}
     for d in sample:
         body = json.loads(_gh(gh, root, "issue", "view", str(d["issue"]), "--json", "body")).get("body", "")[:3000]
-        ans = ask(f"An issue triage proposes to CLOSE GitHub issue #{d['issue']} as `{d['class']}`.\nEvidence: {d['evidence']}\n"
-                  f"Title: {d['title']}\nBody:\n{body}\n\nDoes the evidence justify closing it, with nothing left to do? Answer on the first "
+        act = f"RETITLE GitHub issue #{d['issue']} to \"{d.get('new_title', '')}\" (a residue: part done)" if d["action"] == "retitle" else f"CLOSE GitHub issue #{d['issue']} as `{d['class']}`"
+        ans = ask(f"An issue triage proposes to {act}.\nEvidence: {d['evidence']}\n"
+                  f"Title: {d['title']}\nBody:\n{body}\n\nDoes the evidence justify that change? Answer on the first "
                   f"line with exactly AGREE or DISAGREE, then one line saying why.")
         first = (ans.strip().splitlines() or [""])[0].strip().upper()
         out[d["issue"]] = (first.startswith("AGREE"), " ".join(ans.strip().splitlines()[1:2])[:300])
@@ -169,8 +312,8 @@ def review(root, sample: list[dict], gh: str, ask=None, model: str = "") -> dict
 def apply(root, gh: str = "gh", ask=None, seed: int = 0) -> dict:
     """The next BATCH closes of the plan: a sample reviewed, a disputed class held back as questions, the rest closed with a comment."""
     p = json.loads(plan_path().read_text())
-    done = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") in ("closed", "held")}
-    batch = [d for d in p["decisions"] if d["action"] == "close" and d["issue"] not in done][:BATCH]
+    done = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") in ("closed", "held", "retitled")}
+    batch = [d for d in p["decisions"] if d["action"] in ("close", "retitle") and d["issue"] not in done][:BATCH]
     if not batch:
         return {"batch": "", "closed": 0, "held": 0}
     bid = f"tb-{batch[0]['issue']}-{batch[-1]['issue']}"
@@ -188,22 +331,32 @@ def apply(root, gh: str = "gh", ask=None, seed: int = 0) -> dict:
                            detail="the second model disputed this class in this batch: a question, redone by hand")
             held += 1
             continue
-        _gh(gh, root, "issue", "close", str(d["issue"]), "--reason", GH_REASON[d["class"]], "--comment",
-            f"Closed by the backlog triage ({d['class']}): {d['evidence']}.\n\nBatch {bid}; undo with `builder triage-bulk undo {bid}`.")
-        journal.append("triage-bulk", what="closed", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"])
+        undo_line = f"Batch {bid}; undo with `builder triage-bulk undo {bid}`."
+        if d["action"] == "retitle":  # a residue: kept, retitled to what is left, never closed
+            _gh(gh, root, "issue", "edit", str(d["issue"]), "--title", d["new_title"])
+            _gh(gh, root, "issue", "comment", str(d["issue"]), "--body", f"Retitled by the backlog triage (residue): part was done; this is what is left. It was: {d['title']}\n\n{undo_line}")
+            journal.append("triage-bulk", what="retitled", batch=bid, issue=d["issue"], cls=d["class"], was=d["title"], title=d["new_title"])
+        else:
+            _gh(gh, root, "issue", "close", str(d["issue"]), "--reason", GH_REASON[d["class"]], "--comment",
+                f"Closed by the backlog triage ({d['class']}): {d['evidence']}.\n\n{undo_line}")
+            journal.append("triage-bulk", what="closed", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"])
         closed += 1
     return {"batch": bid, "closed": closed, "held": held, "disputed": sorted(disputed), "reviewed": len(sample),
             "agreed": sum(1 for v in verdicts.values() if v[0])}
 
 
 def undo(root, bid: str, gh: str = "gh") -> int:
-    rows = [r for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") == "closed" and r.get("batch") == bid]
+    rows = [r for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") in ("closed", "retitled") and r.get("batch") == bid]
     undone = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") == "reopened" and r.get("batch") == bid}
     n = 0
     for r in rows:
         if r["issue"] in undone:
             continue
-        _gh(gh, root, "issue", "reopen", str(r["issue"]), "--comment", f"Reopened: batch {bid} of the backlog triage was undone.")
+        if r["what"] == "retitled":
+            _gh(gh, root, "issue", "edit", str(r["issue"]), "--title", r["was"])
+            _gh(gh, root, "issue", "comment", str(r["issue"]), "--body", f"Title restored: batch {bid} of the backlog triage was undone.")
+        else:
+            _gh(gh, root, "issue", "reopen", str(r["issue"]), "--comment", f"Reopened: batch {bid} of the backlog triage was undone.")
         journal.append("triage-bulk", what="reopened", batch=bid, issue=r["issue"])
         n += 1
     return n
@@ -214,6 +367,8 @@ def main(a) -> int:
         if a.what == "plan":
             r = plan(a.root, a.gh)
             print(f"{r['open']} open; would close {r['closes']}: " + ", ".join(f"{k} {v}" for k, v in r["counts"].items()) + f"  (plan: {plan_path()})")
+        elif a.what == "judge":
+            print(json.dumps(judge(a.root, a.gh, batches=a.batches)))
         elif a.what == "apply":
             r = apply(a.root, a.gh)
             print(json.dumps(r))

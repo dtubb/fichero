@@ -74,3 +74,85 @@ def test_the_review_runs_as_the_jailed_worker_and_its_own_shell_reads_the_token(
     assert '"$(cat ' in sh and ".claude-token" in sh and "-p --model sonnet <" in sh and seen["cwd"] == "/tmp"
     assert f"exec {tmp_path}/bin/claude " in sh, "the worker's own copy, never the manager's claude from PATH"
     assert (tmp_path / "prompt.txt").read_text() == "the prompt", "the prompt goes by file, never on the command line"
+
+
+def _repo(tmp_path):
+    import subprocess
+    r = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", "-b", "integration", str(r)], check=True)
+    run = lambda *a: subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True, text=True, check=True)  # noqa: E731
+    (r / "a").write_text("x")
+    run("add", "a")
+    run("commit", "-q", "-m", "feat: the thing\n\nFixes #10")
+    sha = run("rev-parse", "HEAD").stdout.strip()
+    run("update-ref", "refs/remotes/origin/integration", sha)
+    (tmp_path / "harness.toml").write_text(f'[check]\nengine_repo = "{r}"\n[land]\nbranch = "integration"\n')
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "s.md").write_text("- `x.y` [OK] (#1) — it.\n- `z.w` [PARTIAL] — half.\nModes are gone (owner 2026-09-18: nodes, not modes).\n")
+    return sha
+
+
+def test_a_workers_proposals_stand_only_on_evidence_the_code_finds(tmp_path, monkeypatch):
+    """local.triage.judged (#7120): every class's evidence is verified; what does not verify is a question."""
+    from fichero_builder import triage
+    sha = _repo(tmp_path)
+    monkeypatch.setattr(triage, "spec_files", lambda root: [tmp_path / "docs" / "s.md"])
+    i = lambda n, t="An issue title here": {"number": n, "title": t}  # noqa: E731
+    v = lambda n, o: bt.verify(tmp_path, i(n), o, "integration", exists=lambda m: m < 100)  # noqa: E731
+    assert v(10, {"class": "fixed", "sha": sha})["action"] == "close"
+    assert v(11, {"class": "fixed", "sha": sha})["class"] == "question", "its message names #10, not #11"
+    assert v(12, {"class": "fixed", "sha": "0" * 40})["class"] == "question"
+    assert v(20, {"class": "duplicate", "of": 5})["action"] == "close"
+    assert v(20, {"class": "duplicate", "of": 30})["class"] == v(200, {"class": "duplicate", "of": 150})["class"] == "question", "newer, or missing"
+    assert v(21, {"class": "spec-ok", "spec_id": "x.y"})["action"] == "close" and v(21, {"class": "spec-ok", "spec_id": "z.w"})["class"] == "question"
+    ok = v(22, {"class": "obsolete", "file": "docs/s.md", "quote": "Modes are gone (owner 2026-09-18: nodes, not modes)"})
+    assert ok["action"] == "close" and "2026-09-18" in ok["evidence"]
+    assert v(22, {"class": "obsolete", "file": "docs/s.md", "quote": "Modes are gone, no date in this quote"})["class"] == "question"
+    assert v(22, {"class": "obsolete", "file": "../harness.toml", "quote": "check engine_repo 2026-01-01 xx"})["class"] == "question", "a spec under docs/ only"
+    r = v(23, {"class": "residue", "title": "Only the export part is left"})
+    assert (r["action"], r["new_title"]) == ("retitle", "Only the export part is left")
+    assert v(24, None)["class"] == "question" and v(25, {"class": "keep"})["action"] == "keep"
+
+
+def test_judge_reads_the_codes_leftovers_in_batches_records_each_cost_and_projects_the_rest(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    _repo(tmp_path)
+    dec = [{"issue": n, "title": f"t{n}", "class": "question", "evidence": "?", "action": "keep"} for n in range(1, 121)]
+    dec.append({"issue": 500, "title": "o", "class": "keep", "evidence": "labelled needs-your-test: on the owner's test list", "action": "keep"})
+    bt.plan_path().write_text(json.dumps({"decisions": dec}))
+    monkeypatch.setattr(bt, "_gh", lambda gh, root, *a: json.dumps({"number": int(a[2]), "title": f"t{a[2]}", "body": "b", "milestone": None}))
+    prompts = []
+
+    def ask(p):
+        prompts.append(p)
+        nums = [int(x) for x in __import__("re").findall(r"^#(\d+) ", p, __import__("re").M)]
+        return "\n".join(json.dumps({"issue": n, "class": "residue", "title": f"What is left of {n}"}) for n in nums), 0.8
+    r = bt.judge(tmp_path, batches=2, ask=ask)
+    assert len(prompts) == 2 and r["judged"] == 100 and r["usd"] == 1.6 and r["left"] == 20 and r["projected_usd"] == 0.8
+    p = json.loads(bt.plan_path().read_text())["decisions"]
+    assert sum(1 for d in p if d.get("judged") and d["action"] == "retitle") == 100 and p[-1]["issue"] == 500 and not p[-1].get("judged")
+    assert [x["usd"] for x in journal.read() if x.get("what") == "judged"] == [0.8, 0.8]
+    calls = []
+    monkeypatch.setattr(bt, "_gh", lambda gh, root, *a: calls.append(a) or '{"body": "b"}')
+    out = bt.apply(tmp_path, ask=lambda q: "AGREE\nok")
+    assert out["closed"] == 50 and any(a[:2] == ("issue", "edit") and "--title" in a for a in calls) and not any(a[:2] == ("issue", "close") for a in calls)
+    assert bt.undo(tmp_path, out["batch"]) == 50 and any(a[-1] == "t1" for a in calls if a[:2] == ("issue", "edit")), "undo restores the old title"
+
+
+def test_the_judging_worker_is_the_jailed_user_in_the_engine_repo_with_read_only_tools_and_its_cost(tmp_path, monkeypatch):
+    import types
+
+    from fichero_builder import jail
+    _repo(tmp_path)
+    seen = {}
+    j = types.SimpleNamespace(user="fichero-worker", workroot=str(tmp_path), mkdtemp=lambda p: str(tmp_path),
+                              argv=lambda argv, cwd=None: seen.update(argv=argv, cwd=cwd) or ["true"])
+    monkeypatch.setattr(jail, "load", lambda root: j)
+    monkeypatch.setattr(bt.subprocess, "run", lambda argv, **k: bt.subprocess.CompletedProcess(argv, 0, json.dumps({"result": "{}", "total_cost_usd": 0.42}), ""))
+    (tmp_path / "bin").mkdir(exist_ok=True)
+    (tmp_path / "bin" / "claude").write_text("")
+    assert bt.ask_worker(tmp_path, "p", "sonnet") == ("{}", 0.42)
+    sh = seen["argv"][-1]
+    assert f"exec {tmp_path}/bin/claude " in sh
+    assert '"$(cat ' in sh and "--model sonnet" in sh and "Bash(git log:*)" in sh and "Edit" not in sh and "Write" not in sh
+    assert seen["cwd"].endswith("repo"), "it reads the engine repo"
