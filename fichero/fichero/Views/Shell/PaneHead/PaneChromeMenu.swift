@@ -30,7 +30,7 @@ struct PaneChromeMenu: View {
     @Environment(\.paneLeafId) private var leafId
 
     /// The pane's name on the button: the head's own, else the slot's kind; nil shows the icon alone.
-    private var name: String? { title ?? kindSwitcher?.currentKind.title }
+    private var name: String? { title ?? kindSwitcher?.currentKind?.title }
 
     var body: some View {
         if viewAs != nil || splitActions != nil || isPinned != nil || onClose != nil || kindSwitcher != nil || leafId != nil {
