@@ -62,6 +62,7 @@ struct ReadingOrderPicker: View {
                     Text(sections.title(of: store.orderId) ?? shown.map(ReadingOrderChoice.title) ?? "Order").font(.headline)
                 }
                 .fixedSize()
+                .accessibilityIdentifier("readingOrderPicker")
                 .help(ReadingOrderChoice.help(shown))
                 Spacer(minLength: 4)
                 Button { Task { await step(forward: false) } } label: {
