@@ -12,7 +12,7 @@ final class PaneMenuEntriesShapeTests: XCTestCase {
         XCTAssertTrue(menu.contains("struct PaneMenuEntries: View"))
         XCTAssertTrue(menu.contains("viewAs: viewAs, splitActions: splitActions"), "the + no longer renders the shared entries")
         XCTAssertTrue(head.contains(".contextMenu {\n                PaneMenuEntries("), "the head lost its right-click menu")
-        XCTAssertTrue(menu.contains("Label(\"Pin Pane\""), "pane menu lost Pin Pane")
+        XCTAssertEqual(PaneMenuItem.pin.title, "Pin Pane", "pane menu lost Pin Pane")
     }
 
     func testCloseIsOnePath() throws {
