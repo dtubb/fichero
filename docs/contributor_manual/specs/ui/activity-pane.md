@@ -2465,14 +2465,14 @@ and node, not by job); a retry action for failed pages.
   are spawned with a fresh context (`spawn_free`) and run their model call. Pinned by
   `test_what_the_request_awaits_keeps_the_mark_and_the_known_spawn_sites_run_free` and
   `test_on_background_loop_is_spawned_free`.
-- `activity.read.get-embeds-its-own-query` — **[PARTIAL]** (#5899) (manager ruling on review 361, 2026-10-19) a GET may embed its OWN
+- `activity.read.get-embeds-its-own-query` — **[OK]** (#5899) (manager ruling on review 361, 2026-10-19) a GET may embed its OWN
   query text, one short vector, and nothing else: `GET /api/kg/claim-search?q=`, `GET /api/kg/entities/semantic?q=` (and
   `/api/search`) answer with a query embedding. The embed is bounded (`QUERY_EMBED_SECONDS`, 5 s): if the embedder is busy
   or cold past the bound the GET answers 503 in words ("The search model is busy …, try again"), never hangs; the late embed
   finishes on its own thread and the next GET finds the model loaded. It never unloads a heavy model; when Kraken is loaded the embedder is not
   loaded beside it, so a search during a Kraken run answers the 503 "the search model is busy". A passage embed (`role="passage"`, the batch
   `_embed_texts`) stays refused. Pinned by `fichero-server/tests/unit/api/test_get_embeds_its_own_query.py` (a answers,
-  b busy answers in words within the bound, c the loaded heavy model is still loaded).
+  b busy answers in words within the bound, c the loaded heavy model is still loaded). Built 2026-11-28: the file ran on the worker Mac: 9 passed (a `test_a_get_answers_claims_and_entities_with_a_query_embedding`, b `test_with_the_embedder_busy_past_the_bound_the_get_answers_in_words_within_it`, c `test_the_loaded_heavy_model_is_untouched_by_a_get_that_embeds`).
 - `activity.read.get-keeps-kraken-and-lane-refused` — **[OK]** Kraken, recognise and `run_on_lane` stay refused in every GET
   (`fichero-server/tests/unit/api/test_no_model_work_in_gets_at_any_depth.py`: a GET reaching Kraken through a helper thread, `::test_a_get_recognising_lines_is_refused_too` for recognising lines, the embedder and the lane refuse inside a GET and not outside).
 - `activity.read.claims-backfill-is-a-lane-job` — **[PARTIAL]** (#5899) a GET never embeds the claims that lack a vector. It
