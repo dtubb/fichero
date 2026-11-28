@@ -1358,7 +1358,9 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   rendition shown ("Original" when the page has no other), with a tooltip saying what a rendition is
   (`PreviewHeadLensControls.renditionTitle`; test `PreviewSelectionDefaultsTests::renditionAlwaysNamed`).
   *Owner ruling 2026-11-28:* every head capsule is one height, a little shorter (22pt, `PaneHeadMetrics.capsuleHeight`),
-  with 6pt clear above the row (`rowTopInset`), small controls inside it (test `PaneHeadCollapsesTests::testEveryCapsuleIsTheOneShortHeight`).
+  with 6pt clear above the row (`rowTopInset`), small controls inside it. *Owner ruling 2026-11-28, later:* the view's tools
+  sit at the head's far right, not inset from it; the pane menu at the left (`PaneHeadCollapsesTests::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`;
+  the one-height rule: `PaneHeadCollapsesTests::testEveryCapsuleIsTheOneShortHeight`).
   *Not built:* the Canvas's and the 3D Space's tools in the head's centre (still in the bottom bar and over the view);
   the segment level at the left; retiring the "…" overflow, which today is how a narrow head fits its pane
   (`PaneHeadCollapsesTests`, #5213), so retiring it waits on where a narrow head's tools go; the PDF footer's
