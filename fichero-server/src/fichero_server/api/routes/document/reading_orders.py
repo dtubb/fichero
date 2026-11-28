@@ -1315,6 +1315,81 @@ def _action_order_restore_default(db: Database, params: ReadingOrderRestoreDefau
     return {"document_id": params.document_id, "default_order_id": params.order_id}, spec
 
 
+def orders_as_listed(db: Database, document_id: str, *, include_deleted: bool = False) -> list[ReadingOrder]:
+    """A page's orders in the order the list route answers them: the placed ones by `list_position`, then
+    the rest with the WORKING pass's own order first (#5450: the Order tab shows the first as-written
+    order listed, and sorted by name and id alone that was any pass's)."""
+    from fichero_server.actions.page_text_cache import _working_pass_id
+
+    rows = [
+        row for row in db.query(ReadingOrder, document_id=document_id)
+        if row.owner_kind is None and (include_deleted or row.deleted_at is None)
+    ]
+    working = _working_pass_id(db, document_id) if rows else None
+    rows.sort(key=lambda row: (
+        row.list_position is None, row.list_position or 0.0,
+        row.kind != AS_WRITTEN, row.pass_id != working, row.name, row.id,
+    ))
+    return rows
+
+
+class ReadingOrderReorderParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str
+    #: The page's live orders, each once, in the order they are to be listed.
+    order_ids: list[str] = Field(min_length=1)
+
+
+def _invert_order_reorder(before, after, ctx: ActionContext):
+    if not before or not before.get("order_ids"):
+        return None
+    return ("reading_order.reorder", {"document_id": before["document_id"], "order_ids": before["order_ids"]})
+
+
+@action(
+    "reading_order.reorder",
+    ReadingOrderReorderParams,
+    domains=["reading_order"],
+    undoable=True,
+    invert=_invert_order_reorder,
+)
+def _action_order_reorder(db: Database, params: ReadingOrderReorderParams, ctx: ActionContext):
+    """Store the orders' own order: `list_position` 1, 2, 3 ... down `order_ids`. All or nothing.
+
+    Its undo is the same action with the sequence listed before, so it is refused in words, as any
+    reorder is, once an order has been made or deleted since."""
+    listed = [row.id for row in orders_as_listed(db, params.document_id)]
+    wanted = params.order_ids
+    twice = sorted({order_id for order_id in wanted if wanted.count(order_id) > 1})
+    strangers = [order_id for order_id in wanted if order_id not in listed]
+    left_out = [order_id for order_id in listed if order_id not in wanted]
+    if twice:
+        raise HTTPException(status_code=422, detail=f"order_ids names an order more than once: {twice}")
+    if strangers:
+        raise HTTPException(status_code=422, detail=f"these are not live orders of this page: {strangers}")
+    if left_out:
+        raise HTTPException(status_code=422, detail=f"order_ids leaves out orders of this page: {left_out}")
+
+    by_id = {row.id: row for row in db.query(ReadingOrder, document_id=params.document_id)}
+    for order_id, position in zip(wanted, renumbered(len(wanted))):
+        row = by_id[order_id]
+        if row.list_position != position:
+            row.list_position = position
+            db.save(row)
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=list(wanted),
+        before={"document_id": params.document_id, "order_ids": listed},
+        after={"document_id": params.document_id, "order_ids": list(wanted)},
+        emit_type="reading_order.changed",
+        pass_ids=sorted({by_id[order_id].pass_id for order_id in wanted}),
+        document_ids=[params.document_id],
+    )
+    return {"document_id": params.document_id, "order_ids": list(wanted)}, spec
+
+
 # ---------------------------------------------------------------------------
 # Reads
 # ---------------------------------------------------------------------------
@@ -1387,21 +1462,13 @@ async def list_document_orders(
     db: Database = Depends(get_library_database),
 ) -> ReadingOrderListResponse:
     """`GET /api/reading-orders/document/{document_id}` — a source's orders."""
-    orders = [
-        _order_read(db, row)
-        for row in db.query(ReadingOrder, document_id=document_id)
-        if row.owner_kind is None and (include_deleted or row.deleted_at is None)
-    ]
-    # The WORKING pass's own order first (#5450): the Order tab shows the first `as-written` order
-    # listed, and sorted by name and id alone that was any pass's -- the tab listed one pass's lines
-    # while Preview and the text showed another's.
     from fichero_server.actions.page_text_cache import _working_pass_id
 
+    rows = orders_as_listed(db, document_id, include_deleted=include_deleted)
+    orders = [_order_read(db, row) for row in rows]
     working = _working_pass_id(db, document_id) if orders else None
-    orders.sort(key=lambda row: (row.kind != AS_WRITTEN, row.pass_id != working, row.name, row.id))
     # ONE default among the live orders: the marked one, else the working pass's own order.
-    live = {row.id for row in db.query(ReadingOrder, document_id=document_id) if row.deleted_at is None}
-    marked = next((row.id for row in orders if row.is_default and row.id in live), None)
+    marked = next((row.id for row in rows if row.is_default and row.deleted_at is None), None)
     if marked is None and working:
         own = as_written_order(db, working)
         marked = own.id if own is not None else None

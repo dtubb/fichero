@@ -87,6 +87,9 @@ class ReadingOrder(BaseModel):
     #: The page's default order, chosen by a person (`reading_order.set_default`, #7109), which unmarks
     #: every other order of the page in the same action. No order marked: the working pass's own order.
     is_default: bool = False
+    #: Its place among the page's orders (`reading_order.reorder`, #7109). None until a person orders
+    #: them: such an order is listed after the placed ones, by the list route's own rule.
+    list_position: float | None = None
     #: Soft delete: an order is never removed, so a reading that cited it can
     #: still say what it read.
     deleted_at: datetime | None = None

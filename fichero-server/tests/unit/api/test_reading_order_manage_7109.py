@@ -215,3 +215,48 @@ class TestSetDefault:
         _invoke(db, "reading_order.restore", order_id=mine)
 
         assert _defaults(client, doc) == [other]
+
+
+class TestReorder:
+    def _three(self, db):
+        doc, pass_row, _rows, written, mine = _two_orders(db)
+        other = _create(db, doc, pass_row, name="other", kind="imposed")["order_id"]
+        return doc, pass_row, written, mine, other
+
+    def test_the_list_answers_the_orders_in_the_order_stored(self, db, client):
+        doc, _pass, written, mine, other = self._three(db)
+        assert [row["id"] for row in _listed(client, doc)] == [written, mine, other]
+
+        _invoke(db, "reading_order.reorder", document_id=doc.id, order_ids=[other, written, mine])
+
+        assert [row["id"] for row in _listed(client, doc)] == [other, written, mine]
+
+    def test_an_order_made_after_a_reorder_is_listed_after_the_placed_ones(self, db, client):
+        doc, pass_row, written, mine, other = self._three(db)
+        _invoke(db, "reading_order.reorder", document_id=doc.id, order_ids=[other, mine, written])
+
+        late = _create(db, doc, pass_row, name="a late one", kind="imposed")["order_id"]
+
+        assert [row["id"] for row in _listed(client, doc)] == [other, mine, written, late]
+
+    def test_its_undo_stores_the_sequence_listed_before(self, db, client):
+        doc, _pass, written, mine, other = self._three(db)
+        done = _invoke(db, "reading_order.reorder", document_id=doc.id, order_ids=[mine, other, written])
+
+        _undo(client, done)
+
+        assert [row["id"] for row in _listed(client, doc)] == [written, mine, other]
+
+    def test_a_list_that_is_not_the_pages_live_orders_each_once_is_refused_in_words(self, db, client):
+        doc, pass_row, written, mine, other = self._three(db)
+        gone = _create(db, doc, pass_row, name="gone", kind="imposed")["order_id"]
+        _invoke(db, "reading_order.delete", order_id=gone)
+
+        left_out = _refused(db, "reading_order.reorder", document_id=doc.id, order_ids=[mine, written])
+        twice = _refused(db, "reading_order.reorder", document_id=doc.id, order_ids=[mine, mine, written, other])
+        not_live = _refused(db, "reading_order.reorder", document_id=doc.id, order_ids=[mine, written, other, gone])
+
+        assert left_out.status_code == 422 and "leaves out" in left_out.detail
+        assert twice.status_code == 422 and "more than once" in twice.detail
+        assert not_live.status_code == 422 and "not live orders of this page" in not_live.detail
+        assert [row["id"] for row in _listed(client, doc)] == [written, mine, other]
