@@ -87,22 +87,12 @@ class StorageService {
     /// Cached thumbnail for `docId`, if present. Exposed for tests (#719).
     func cachedThumbnail(for docId: String) -> Image? { thumbnailCache[docId] }
 
-    /// The cached thumbnail's pixels, made once per cached thumbnail, for a canvas that draws a platform image (#7101).
-    @ObservationIgnored private var thumbnailPixels: [String: PlatformImage] = [:]
+    /// Each cached thumbnail's decoded pixels as a platform image, kept beside its `Image` (#7101) for a canvas
+    /// that draws a platform image. Filled by `cacheThumbnail` from the one off-main decode; never made on read.
+    private var thumbnailPixels: [String: PlatformImage] = [:]
 
-    /// The cached thumbnail as a platform image; nil without a cached thumbnail.
-    func cachedThumbnailPixels(for docId: String) -> PlatformImage? {
-        guard let thumbnail = thumbnailCache[docId] else { return nil }
-        if let made = thumbnailPixels[docId] { return made }
-        guard let cgImage = ImageRenderer(content: thumbnail).cgImage else { return nil }
-        #if os(macOS)
-        let made = PlatformImage(cgImage: cgImage, size: .zero)
-        #else
-        let made = PlatformImage(cgImage: cgImage)
-        #endif
-        thumbnailPixels[docId] = made
-        return made
-    }
+    /// The cached thumbnail as a platform image; nil without one.
+    func cachedThumbnailPixels(for docId: String) -> PlatformImage? { thumbnailPixels[docId] }
 
     /// Number of cached display platform images. Exposed for tests (#2469).
     var displayPlatformImageCacheCount: Int { displayPlatformImageCache.count }
@@ -162,9 +152,14 @@ class StorageService {
             await self.imageFetchGate.acquire()
             defer { self.imageFetchGate.release() }
             let data = try await self.thumbnailData(for: docId)
-            let image = try await Self.decodeImage(from: data)
+            // One off-main decode for both forms: the SwiftUI image the grid draws and the platform image the
+            // Source canvas draws while the display image is not in hand (#7101).
+            let cgImage = try await Self.decodeCGImage(from: data)
+            let image = Image(decorative: cgImage, scale: 1.0)
             // An invalidate while this was in flight means these bytes are old: serve them once, never keep them.
-            if self.imageEpoch(for: docId) == epoch { self.cacheThumbnail(image, for: docId) }
+            if self.imageEpoch(for: docId) == epoch {
+                self.cacheThumbnail(image, for: docId, pixels: Self.platformImage(cgImage))
+            }
             return image
         }
     }
@@ -172,12 +167,13 @@ class StorageService {
     /// Insert a thumbnail into the cache, evicting the oldest entries (FIFO)
     /// once the cache exceeds `thumbnailCacheLimit`. Internal so the eviction
     /// bound can be unit-tested without a live backend. (#719)
-    func cacheThumbnail(_ image: Image, for docId: String) {
+    /// `pixels`: the same decode as a platform image; nil (a caller with none) leaves the thumbnail without pixels.
+    func cacheThumbnail(_ image: Image, for docId: String, pixels: PlatformImage? = nil) {
         if thumbnailCache[docId] == nil {
             thumbnailCacheOrder.append(docId)
         }
         thumbnailCache[docId] = image
-        thumbnailPixels.removeValue(forKey: docId)
+        thumbnailPixels[docId] = pixels
         while thumbnailCacheOrder.count > Self.thumbnailCacheLimit {
             let oldest = thumbnailCacheOrder.removeFirst()
             thumbnailCache.removeValue(forKey: oldest)
@@ -444,6 +440,15 @@ class StorageService {
             }
             return cgImage
         }.value
+    }
+
+    /// A decoded bitmap as the platform's image type, at its pixel size.
+    nonisolated static func platformImage(_ cgImage: CGImage) -> PlatformImage {
+        #if os(macOS)
+        PlatformImage(cgImage: cgImage, size: .zero)
+        #else
+        PlatformImage(cgImage: cgImage)
+        #endif
     }
 
     nonisolated private static func decodeImage(from data: Data) async throws -> Image {
