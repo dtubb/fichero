@@ -158,3 +158,36 @@ def test_a_library_from_before_the_field_gets_its_object_ids_when_it_opens(clien
     third = db_manager.get_database(test_package)
     # the column was already there on this open, so the step did not run again
     assert third.conn.execute("SELECT object_entity_id FROM knowledgeclaims WHERE id = 'c-alias'").fetchone() == (None,)
+
+
+def _object_only_statement(db):
+    """A statement that holds e-b only as its object: e-b is not in `entity_ids`."""
+    _people(db)
+    db.save(KnowledgeClaim(id="c-obj", text="Ana wrote to Berta.", entity_ids=["e-a"], subject_entity_id="e-a", object_entity_id="e-b"))
+
+
+def _delete_entity(db, entity_id, *, cascade):
+    import fichero_server.api.routes.entity.entities  # noqa: F401  (registers entity.delete)
+    from fichero_server.actions.registry import ActionContext, registry
+
+    registry.invoke(
+        db, "entity.delete", {"entity_id": entity_id, "cascade_claims": cascade},
+        ActionContext(actor="human", library_path="/lib/test.fichero"),
+    )
+
+
+def test_deleting_an_entity_clears_it_as_a_statements_object(db):
+    _object_only_statement(db)
+    _delete_entity(db, "e-b", cascade=False)
+    after = db.get(KnowledgeClaim, "c-obj")
+    assert after.object_entity_id is None
+    assert after.subject_entity_id == "e-a"
+    rows = set(db.conn.execute("SELECT entity_id, role FROM kg_mentions WHERE claim_id = 'c-obj'").fetchall())
+    assert rows == {("e-a", "subject")}
+
+
+def test_a_cascade_delete_removes_the_statement_that_holds_the_entity_as_its_object(db):
+    _object_only_statement(db)
+    _delete_entity(db, "e-b", cascade=True)
+    assert db.get(KnowledgeClaim, "c-obj") is None
+    assert db.conn.execute("SELECT count(*) FROM kg_mentions WHERE entity_id = 'e-b'").fetchone()[0] == 0
