@@ -248,6 +248,11 @@ class JobBlocked(JobDeferred):
         self.blocked_by = blocked_by
 
 
+class JobPaused(Exception):
+    """Raised by a job's run that must not go on until a person says so: the row ends `paused` with `str(exc)` as its
+    words, no lane picks it, and the row's Continue lets it go (`activity.run.failed-is-never-requeued-by-itself`)."""
+
+
 class JobOutOfReach(Exception):
     """Raised by a remote job's run when this engine cannot reach the place its work runs (it cannot
     read the token for it) while that work may still be running there (#5449,
@@ -599,25 +604,34 @@ def note_call_log(message: str, *, level: str = "info") -> None:
 def logged_lines(
     db: "Database", job_ids: list[str]
 ) -> list[tuple[str, dict[str, Any]]]:
-    """The lines `note_call_log` kept on these rows, as (row id, {"at", "level", "message"})."""
+    """A row's own log, as (row id, {"at", "level", "message"}): the lines `note_call_log` kept, then, for a paused row, the
+    raw text of what paused it ("<error type>: <error text>", what `_with_error_detail` kept) as a warning with no time
+    (`activity.log.raw-always-rendered`). A detail that is not a JSON object adds no line."""
     if not job_ids:
         return []
     _ensure(db)
     rows = db.execute_fetchall(
-        f"SELECT id, detail FROM jobs WHERE id IN ({', '.join('?' for _ in job_ids)}) AND detail LIKE ?",
-        [*job_ids, '%"log"%'],
+        f"SELECT id, state, detail FROM jobs WHERE id IN ({', '.join('?' for _ in job_ids)}) "
+        "AND (detail LIKE ? OR (state = 'paused' AND detail LIKE ?))",
+        [*job_ids, '%"log"%', '%"error"%'],
     )
-    out = []
-    for job_id, detail in rows:
+    out: list[tuple[str, dict[str, Any]]] = []
+    for job_id, state, detail in rows:
         try:
-            entries = json.loads(detail).get("log") or []
-        except (TypeError, ValueError, AttributeError):
+            kept = json.loads(detail)
+        except (TypeError, ValueError):
             continue
+        if not isinstance(kept, dict):
+            continue
+        entries = kept.get("log")
         out.extend(
             (job_id, entry)
-            for entry in entries
+            for entry in (entries if isinstance(entries, list) else [])
             if isinstance(entry, dict) and entry.get("message")
         )
+        if state == "paused" and kept.get("error"):
+            out.append((job_id, {"at": None, "level": "warning",
+                                 "message": f"{kept.get('error_type') or 'Error'}: {kept['error']}"}))
     return out
 
 
@@ -666,6 +680,21 @@ PAUSING = "Pausing at its next step"
 #: A recipe run off the lane while its pause holds (`recipes/runner.py`): parked on its paused step run, or between steps.
 PAUSED_WITH_RUN = "Paused with its run"
 PAUSED_BETWEEN_STEPS = "Paused between steps"
+#: A recipe parked on a step's run whose row is gone: held until the person's Continue, which runs that step again
+#: (`activity.run.failed-is-never-requeued-by-itself`).
+STEP_RUN_GONE = "Its step's run is gone. Continue to run that step again"
+
+
+def step_run_is_gone(db: "Database", run_id: str) -> bool:
+    """The run a recipe parked on has no job row and no state of its own: nothing is left to adopt. The open (`resume`) and
+    the lane's retake (`recipes.runner._hold_if_step_run_is_gone`) both ask here. A run whose row alone was cleared is not gone."""
+    from fichero_server.execution.runner import _get_workflow_state  # noqa: PLC0415
+
+    if db.execute_fetchone("SELECT 1 FROM jobs WHERE id = ?", [run_id]) is not None:
+        return False
+    return _get_workflow_state(run_id) is None
+
+
 #: What the open gives every row the quit (or a crash) left unfinished: paused, for the person to continue
 #: (`activity.launch.nothing-starts-one-alert`, owner 2026-11-13).
 QUIT_REASON = "Stopped when Fichero quit"
@@ -2929,6 +2958,16 @@ def resume(db: "Database") -> None:
         f"WHERE state IN ('waiting', 'running') AND reason IN (?, ?, ?){not_live}",
         [PAUSING, PAUSED_REASON, PAUSING, PAUSED_WITH_RUN, PAUSED_BETWEEN_STEPS, *live],
     )
+    # A recipe parked on a step's run that is gone (deleted, or swept above) says so: Continue runs that step again. One
+    # read finds the parked rows whose run has no row; a detail that is not a JSON object names no run.
+    for job_id, child in db.execute_fetchall(
+        "SELECT p.id, p.child FROM (SELECT id, CASE WHEN json_valid(detail) THEN "
+        "json_extract_string(detail, '$.awaiting.child') END AS child FROM jobs WHERE state = 'paused' AND reason = ?) p "
+        "WHERE p.child IS NOT NULL AND NOT EXISTS (SELECT 1 FROM jobs c WHERE c.id = p.child)",
+        [PAUSED_WITH_RUN],
+    ):
+        if step_run_is_gone(db, child):
+            db.execute("UPDATE jobs SET reason = ? WHERE id = ?", [STEP_RUN_GONE, job_id])
     # Nothing starts by itself after a quit (owner 2026-11-13, `activity.launch.nothing-starts-one-alert`): every row the
     # quit or a crash left unfinished, running or still queued, is PAUSED and says so; the launch alert lists them
     # (`stopped_at_quit`) and only the person's Continue lets them go (`continue_after_quit`). A job on Hugging Face or a
@@ -6074,6 +6113,8 @@ class _Scheduler:
         except JobDeferred as exc:
             state, reason, error = "waiting", str(exc), exc
             blocked_by = getattr(exc, "blocked_by", None)  # blocked on something: never picked until it ends
+        except JobPaused as exc:  # held for the person: paused, never failed, never back to waiting
+            state, reason, error = "paused", str(exc), None
         except JobOutOfReach as exc:
             state, reason, error = "running", str(exc), exc
         except Exception as exc:  # noqa: BLE001 -- recorded on the row, and handed to whoever waits

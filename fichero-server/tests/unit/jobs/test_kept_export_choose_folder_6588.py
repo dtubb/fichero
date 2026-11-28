@@ -9,6 +9,7 @@ Driven through the public surface and the real scheduler; folders are pytest tmp
 """
 from __future__ import annotations
 
+import json
 import shutil
 
 import pytest
@@ -129,3 +130,43 @@ def test_the_paused_rows_log_says_why_it_is_paused(client, db, page, tmp_path):
                and message.endswith("The export folder is gone") for level, message in said), said
     problems = client.get(f"/api/activity/jobs/{job_id}/log", params={"level": "problems"}).json()["lines"]
     assert problems, "a paused row is a problem the person can fix: Problems shows it"
+
+
+def test_the_paused_rows_log_keeps_the_raw_text_of_its_cause(client, db, page, tmp_path):
+    """`activity.log.raw-always-rendered`: the row's words are the person's; the raw text of what paused it (the error the
+    job kept for Copy Details) is a line of its log too, among the developer's lines, never among the person's."""
+    gone = tmp_path / "Unplugged"
+    gone.mkdir()
+    export_id = _keep(client, gone, "plain-text", "page")
+    assert _written(client, export_id, ["book-p1.txt"])
+    shutil.rmtree(gone)
+    kept_export.queue_rewrites(db, [page.id])
+    assert _wait_for(lambda: [r[2:] for r in _rows(db, export_id)] == [("paused", "The export folder is gone")])
+    (job_id,) = [r[0] for r in _rows(db, export_id)]
+    kept = json.loads(db.execute_fetchone("SELECT detail FROM jobs WHERE id = ?", [job_id])[0])
+    raw = f"{kept['error_type']}: {kept['error']}"
+
+    everything = client.get(f"/api/activity/jobs/{job_id}/log", params={"detail": "developer"}).json()["lines"]
+    assert [(line["level"], line["detail"], line["job_id"]) for line in everything if line["message"] == raw] == [
+        ("warning", "developer", job_id)], [line["message"] for line in everything]
+    persons = client.get(f"/api/activity/jobs/{job_id}/log").json()["lines"]
+    assert raw not in [line["message"] for line in persons], "the person's log keeps the row's words only"
+
+
+@pytest.mark.parametrize("detail", ['{"error": "the folder is', "null", '["error"]'])
+def test_a_paused_row_whose_kept_detail_cannot_be_read_adds_no_line_and_does_not_fail_the_log(db, detail):
+    """The log's one reader tolerates a detail that is not a JSON object: before, the paused cause was parsed unguarded and
+    the log route answered 500."""
+    good = jobs.enqueue(db, "t-log-good", "a")
+    bad = jobs.enqueue(db, "t-log-bad", "b")
+    kept = json.dumps({"error": "No such folder", "error_type": "FileNotFoundError",
+                       "log": [{"at": "2026-11-28T10:00:00+00:00", "level": "info", "message": "wrote 1 file"}]})
+    db.execute("UPDATE jobs SET state = 'paused', detail = ? WHERE id = ?", [kept, good])
+    db.execute("UPDATE jobs SET state = 'paused', detail = ? WHERE id = ?", [detail, bad])
+
+    lines = jobs.logged_lines(db, [good, bad])
+
+    assert [(row, entry.get("at"), entry["level"], entry["message"]) for row, entry in lines] == [
+        (good, "2026-11-28T10:00:00+00:00", "info", "wrote 1 file"),
+        (good, None, "warning", "FileNotFoundError: No such folder"),
+    ]
