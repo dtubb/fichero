@@ -3,6 +3,9 @@
 # Every milestone of build-order.md's "In order" list is in exactly one phase. `planned:` names milestones the plan puts in a
 # phase that are not yet in build-order.md or on GitHub; the check lists them and refuses nothing for them.
 # The current phase is the first non-`beside` phase whose milestones still have open issues.
+# `rotate:` (owner 2026-11-28): one slot of the current phase goes to these lanes in turn, so the paused areas keep moving; a lane keeps
+# the slot until it lands a step, runs out of steps or blocks.
+rotate: [kg-store-and-query, kg-readable-representation, canvas-organize, read-any-hand]
 phases:
   - id: phase-1
     title: Solid ground
