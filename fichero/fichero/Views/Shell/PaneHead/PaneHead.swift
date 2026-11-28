@@ -456,14 +456,14 @@ extension PaneHead {
     /// The pane's own controls (the Source pane's zoom) are an island of their own beside the menu's island
     /// (`panes.head.one-menu-button`, #6741); once everything is folded, one island holds the "…".
     /// AnyView per rung is load-bearing (the #4331 rule, as the crumb ladder).
-    /// `panes.chrome.head-keeps-only-what-moves` (#6741): the current view's own tools in the head's CENTRE, the one
-    /// menu alone at its RIGHT. A narrow head still folds, tools first, into the "…" (#5213).
+    /// `panes.chrome.head-keeps-only-what-moves` (#6741): the current view's own tools at the head's far RIGHT (owner
+    /// 2026-11-28: the ⊕ that opens the other buttons at the edge, not inset), the menu at its left. A narrow head still
+    /// folds the tools into the "…" (#5213).
     private var controlsCapsule: some View {
         ViewThatFits(in: .horizontal) {
             AnyView(HStack(spacing: PaneHeadMetrics.capsuleSpacing) {
                 Spacer(minLength: 0)
                 toolsIsland
-                Spacer(minLength: 0)
             })
             AnyView(HStack(spacing: PaneHeadMetrics.capsuleSpacing) {
                 Spacer(minLength: 0)
@@ -558,8 +558,9 @@ extension PaneHead {
 /// Shared metrics — one place, so the capsules cannot drift apart.
 enum PaneHeadMetrics {
     static let inset: CGFloat = 8
-    /// Trailing edge clears the scroll bar (Daniel, 2026-08-23).
-    static let trailingInset: CGFloat = 20
+    /// The trailing edge's margin: the head's own, so the far-right tools sit at the edge (owner 2026-11-28; it was 20
+    /// to clear a scroll bar, Daniel 2026-08-23, when the + sat there).
+    static let trailingInset: CGFloat = 8
     /// The head's ONE height — constant so the safe-area inset never moves
     /// (a moving inset re-lays out the whole lazy list beneath it).
     static let barHeight: CGFloat = 40
