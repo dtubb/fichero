@@ -126,6 +126,10 @@ class WindowState {
 
     /// The Preview's mode (`PreviewWorkMode`): Read, Segments or Image. Segments IS `isEditingSegments`; each is set from
     /// the other, so the head's three-way control and the older Edit Segments entries never disagree.
+    /// A view the pane menu asked a pane to show (Pane ▸ <kind> ▸ <view>, Split ▸ …), by pane leaf, until that pane
+    /// takes it (`PaneViewRequest`): the pane's own chooser keeps its view where it always has.
+    var pendingPaneViews: [UUID: String] = [:]
+
     var previewMode: PreviewWorkMode = .read {
         didSet {
             let editing = previewMode == .segments

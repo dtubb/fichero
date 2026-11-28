@@ -60,7 +60,8 @@ struct SegmentsPaneView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            head
+            // Pane ▸ Segments ▸ Grid, Split ▸ Segments ▸ … (owner 2026-11-28): the view asked of this pane.
+            head.takesRequestedPaneView { raw in lens = SegmentsPane.Lens(rawValue: raw) ?? lens }
             Divider()
             if let gather = windowState?.segmentsGather {
                 SegmentsGatheredList(gather: gather, open: open)

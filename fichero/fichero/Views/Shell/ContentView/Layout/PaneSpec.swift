@@ -197,13 +197,18 @@ struct PaneViewChoice: Identifiable, Equatable {
 }
 
 extension PaneSpec.Kind {
-    /// The views Pane ▸ <kind> ▸ offers, chosen with the kind in one step: Items' views (saved per pane) and Source's
-    /// modes. Empty for a kind whose view cannot be set from the menu yet: it is one choice under Pane ▸.
+    /// The views Pane ▸ <kind> ▸ offers, chosen with the kind in one step (owner 2026-11-28: every kind's, not only Items'
+    /// and Source's). Empty for a kind with no views: it is one choice under Pane ▸.
     var viewChoices: [PaneViewChoice] {
         switch self {
         case .library: ViewDisplayMode.selectableCases.map { PaneViewChoice(id: $0.rawValue, title: $0.label, icon: $0.icon) }
         case .preview: PreviewWorkMode.allCases.map { PaneViewChoice(id: $0.rawValue, title: $0.title, icon: $0.icon) }
-        default: []
+        case .reading: ReaderLens.allCases.map { PaneViewChoice(id: $0.rawValue, title: $0.title, icon: $0.icon) }
+        case .segments: SegmentsPane.Lens.allCases.map { PaneViewChoice(id: $0.rawValue, title: $0.title, icon: $0.icon) }
+        case .activity, .activityGraphs:
+            ActivityPane.Tab.allCases.map { PaneViewChoice(id: $0.rawValue, title: $0.title, icon: $0.icon) }
+        case .chat: ChatSurfaceTab.allCases.map { PaneViewChoice(id: $0.rawValue, title: $0.title, icon: $0.icon) }
+        case .inspector, .models: []
         }
     }
 }
