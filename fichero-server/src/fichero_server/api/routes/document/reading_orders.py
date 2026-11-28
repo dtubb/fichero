@@ -20,6 +20,7 @@ by enumerating them (`a79b901d8`).
 
 from __future__ import annotations
 
+import uuid
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -1081,16 +1082,16 @@ def _action_order_restore(db: Database, params: ReadingOrderDeleteParams, ctx: A
 # ---------------------------------------------------------------------------
 
 
-def _free_name(db: Database, order: ReadingOrder, name: str) -> str:
-    """`name` trimmed, or a refusal in words: empty, the pass's own name, or one another live order of the
-    page already has (compared without case)."""
+def _free_name(db: Database, document_id: str, name: str, *, renaming: str | None = None) -> str:
+    """`name` trimmed, or a refusal in words: empty, the pass's own name, or one a live order of the page
+    already has (compared without case; the order being renamed, `renaming`, may keep its own)."""
     wanted = name.strip()
     if not wanted:
         raise HTTPException(status_code=422, detail="an order needs a name")
     if wanted.casefold() == AS_WRITTEN:
         raise HTTPException(status_code=422, detail=f"the name “{AS_WRITTEN}” is kept for a pass's own order")
-    for other in db.query(ReadingOrder, document_id=order.document_id):
-        if other.id != order.id and other.deleted_at is None and other.name.strip().casefold() == wanted.casefold():
+    for other in db.query(ReadingOrder, document_id=document_id):
+        if other.id != renaming and other.deleted_at is None and other.name.strip().casefold() == wanted.casefold():
             raise HTTPException(status_code=409, detail=f"this page already has an order named “{other.name}”")
     return wanted
 
@@ -1124,7 +1125,7 @@ def _action_order_rename(db: Database, params: ReadingOrderRenameParams, ctx: Ac
             status_code=422, detail="the as-written order keeps its name: it is how the page's own order is found",
         )
     old = order.name
-    order.name = _free_name(db, order, params.name)
+    order.name = _free_name(db, order.document_id, params.name, renaming=order.id)
     db.save(order)
 
     spec = ChangeSpec(
@@ -1137,6 +1138,76 @@ def _action_order_rename(db: Database, params: ReadingOrderRenameParams, ctx: Ac
         document_ids=[order.document_id],
     )
     return {"order_id": order.id, "name": order.name}, spec
+
+
+class ReadingOrderDuplicateParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: str
+    #: The copy's name; none, "<name> copy", numbered until no live order of the page has it.
+    name: Optional[str] = None
+
+
+def _copy_name(db: Database, order: ReadingOrder) -> str:
+    taken = {
+        row.name.strip().casefold()
+        for row in db.query(ReadingOrder, document_id=order.document_id)
+        if row.deleted_at is None
+    }
+    name, n = f"{order.name} copy", 1
+    while name.casefold() in taken:
+        n += 1
+        name = f"{order.name} copy {n}"
+    return name
+
+
+@action(
+    "reading_order.duplicate",
+    ReadingOrderDuplicateParams,
+    domains=["reading_order"],
+    undoable=True,
+    # The same inverse as a create: the copy is soft-deleted, and `reading_order.restore` redoes it.
+    invert=_invert_order_create,
+)
+def _action_order_duplicate(db: Database, params: ReadingOrderDuplicateParams, ctx: ActionContext):
+    """A new order over the same pass with a copy of every entry, nesting and positions kept. A copy of a
+    pass's own order is a person's order (`imposed`), never a second as-written one."""
+    source = _live_order(db, params.order_id)
+    name = _free_name(db, source.document_id, params.name) if params.name is not None else _copy_name(db, source)
+    copy = ReadingOrder(
+        document_id=source.document_id,
+        pass_id=source.pass_id,
+        name=name,
+        kind=(
+            ReadingOrderKind.imposed.value if source.kind == ReadingOrderKind.as_written.value else source.kind
+        ),
+        provenance_kind=provenance_kind_from_ctx(ctx),
+        created_by=ctx.actor or None,
+        certainty=source.certainty,
+    )
+    db.save(copy)
+
+    rows = list(db.query(ReadingOrderEntry, order_id=source.id))
+    new_ids = {row.id: uuid.uuid4().hex for row in rows}
+    db.save_many([
+        ReadingOrderEntry(
+            id=new_ids[row.id], order_id=copy.id, segment_id=row.segment_id, position=row.position,
+            # A parent entry the source no longer holds leaves the copy's entry at the top level.
+            parent_entry_id=new_ids.get(row.parent_entry_id) if row.parent_entry_id else None,
+        )
+        for row in rows
+    ])
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[copy.id],
+        before=None,
+        after={"order_id": copy.id, "entries": len(rows), "copied_from": source.id},
+        emit_type="reading_order.created",
+        pass_ids=[copy.pass_id],
+        document_ids=[copy.document_id],
+    )
+    return {"order_id": copy.id, "name": copy.name, "entries": len(rows)}, spec
 
 
 # ---------------------------------------------------------------------------

@@ -93,3 +93,63 @@ class TestRename:
         assert to_it.status_code == 422 and "kept for a pass's own order" in to_it.detail
         assert db.get(ReadingOrder, written).name == AS_WRITTEN
         assert db.get(ReadingOrder, mine).name == "mine"
+
+
+class TestDuplicate:
+    def test_a_copy_holds_every_entry_nested_as_the_original_and_is_named_after_it(self, db):
+        from fichero_server.api.routes.document.reading_orders import segment_ids_in_reading_sequence
+        from tests.unit.api.test_reading_order_renumber_by_clicks import _level, _lines_page
+
+        original, region, lines = _lines_page(db)
+        registry.invoke(db, "reading_order.sequence", {"order_id": original, "segment_ids": [lines[4], lines[0]]}, _person())
+
+        made = _invoke(db, "reading_order.duplicate", order_id=original).result
+
+        copy = db.get(ReadingOrder, made["order_id"])
+        assert copy.id != original and copy.name == "by hand copy"
+        assert copy.pass_id == db.get(ReadingOrder, original).pass_id
+        assert made["entries"] == len(segment_ids_in_reading_sequence(db, original))
+        assert segment_ids_in_reading_sequence(db, copy.id) == segment_ids_in_reading_sequence(db, original)
+        assert _level(db, copy.id, region.id) == [lines[4], lines[0], lines[1], lines[2], lines[3]]
+
+    def test_a_change_to_the_copy_leaves_the_original(self, db):
+        from tests.unit.api.test_reading_order_renumber_by_clicks import _level, _lines_page
+
+        original, region, lines = _lines_page(db)
+        copy = _invoke(db, "reading_order.duplicate", order_id=original).result["order_id"]
+
+        registry.invoke(db, "reading_order.sequence", {"order_id": copy, "segment_ids": [lines[2]]}, _person())
+
+        assert _level(db, original, region.id) == lines
+
+    def test_a_second_copy_is_numbered_and_a_given_name_that_is_taken_is_refused(self, db):
+        _doc, _pass, _rows, _written, mine = _two_orders(db)
+        first = _invoke(db, "reading_order.duplicate", order_id=mine).result["order_id"]
+
+        second = _invoke(db, "reading_order.duplicate", order_id=mine).result["order_id"]
+        named = _invoke(db, "reading_order.duplicate", order_id=mine, name="for the edition").result["order_id"]
+        refusal = _refused(db, "reading_order.duplicate", order_id=mine, name="MINE")
+
+        assert db.get(ReadingOrder, first).name == "mine copy"
+        assert db.get(ReadingOrder, second).name == "mine copy 2"
+        assert db.get(ReadingOrder, named).name == "for the edition"
+        assert refusal.status_code == 409 and "already has an order named" in refusal.detail
+
+    def test_a_copy_of_the_as_written_order_is_a_persons_order(self, db):
+        _doc, _pass, rows, written, _mine = _two_orders(db)
+
+        made = _invoke(db, "reading_order.duplicate", order_id=written).result
+
+        copy = db.get(ReadingOrder, made["order_id"])
+        assert copy.name == f"{AS_WRITTEN} copy" and copy.kind == "imposed"
+        assert copy.created_by == "historian"
+        assert made["entries"] == len(rows)
+
+    def test_its_undo_deletes_the_copy_and_leaves_the_original(self, db, client):
+        _doc, _pass, _rows, _written, mine = _two_orders(db)
+        done = _invoke(db, "reading_order.duplicate", order_id=mine)
+
+        _undo(client, done)
+
+        assert db.get(ReadingOrder, done.result["order_id"]).deleted_at is not None
+        assert db.get(ReadingOrder, mine).deleted_at is None
