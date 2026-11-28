@@ -77,6 +77,9 @@ class ReadingOrder(BaseModel):
     #: How sure its author is. `None` means nobody said -- NOT certainty 0.
     certainty: float | None = None
     created_at: datetime = Field(default_factory=utc_now)
+    #: The page's default order, chosen by a person (`reading_order.set_default`, #7109), which unmarks
+    #: every other order of the page in the same action. No order marked: the working pass's own order.
+    is_default: bool = False
     #: Soft delete: an order is never removed, so a reading that cited it can
     #: still say what it read.
     deleted_at: datetime | None = None

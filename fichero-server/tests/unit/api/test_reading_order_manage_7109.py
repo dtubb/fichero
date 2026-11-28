@@ -153,3 +153,65 @@ class TestDuplicate:
 
         assert db.get(ReadingOrder, done.result["order_id"]).deleted_at is not None
         assert db.get(ReadingOrder, mine).deleted_at is None
+
+
+def _listed(client, doc) -> list[dict]:
+    response = client.get(f"/api/reading-orders/document/{doc.id}")
+    assert response.status_code == 200, response.text
+    return response.json()["orders"]
+
+
+def _defaults(client, doc) -> list[str]:
+    return [row["id"] for row in _listed(client, doc) if row["is_default"]]
+
+
+class TestSetDefault:
+    def test_the_working_passes_as_written_order_is_the_default_until_one_is_chosen(self, db, client):
+        doc, _pass, _rows, written, _mine = _two_orders(db)
+
+        assert _defaults(client, doc) == [written]
+
+    def test_the_chosen_order_is_the_one_default_and_a_second_choice_moves_the_mark(self, db, client):
+        doc, pass_row, _rows, _written, mine = _two_orders(db)
+        other = _create(db, doc, pass_row, name="other", kind="imposed")["order_id"]
+
+        _invoke(db, "reading_order.set_default", order_id=mine)
+        assert _defaults(client, doc) == [mine]
+
+        _invoke(db, "reading_order.set_default", order_id=other)
+        assert _defaults(client, doc) == [other]
+        assert [row.id for row in db.query(ReadingOrder, document_id=doc.id) if row.is_default] == [other]
+
+    def test_its_undo_puts_the_mark_back_where_it_was_or_on_none(self, db, client):
+        doc, pass_row, _rows, written, mine = _two_orders(db)
+        other = _create(db, doc, pass_row, name="other", kind="imposed")["order_id"]
+        first = _invoke(db, "reading_order.set_default", order_id=mine)
+        second = _invoke(db, "reading_order.set_default", order_id=other)
+
+        _undo(client, second)
+        assert _defaults(client, doc) == [mine]
+
+        _undo(client, first)
+        assert _defaults(client, doc) == [written]
+        assert not [row for row in db.query(ReadingOrder, document_id=doc.id) if row.is_default]
+
+    def test_a_deleted_order_is_not_made_the_default(self, db, client):
+        doc, _pass, _rows, written, mine = _two_orders(db)
+        _invoke(db, "reading_order.delete", order_id=mine)
+
+        refusal = _refused(db, "reading_order.set_default", order_id=mine)
+
+        assert refusal.status_code == 409
+        assert _defaults(client, doc) == [written]
+
+    def test_deleting_the_default_leaves_one_default_and_restoring_it_does_not_make_two(self, db, client):
+        doc, pass_row, _rows, written, mine = _two_orders(db)
+        other = _create(db, doc, pass_row, name="other", kind="imposed")["order_id"]
+        _invoke(db, "reading_order.set_default", order_id=mine)
+        _invoke(db, "reading_order.delete", order_id=mine)
+        assert _defaults(client, doc) == [written]
+
+        _invoke(db, "reading_order.set_default", order_id=other)
+        _invoke(db, "reading_order.restore", order_id=mine)
+
+        assert _defaults(client, doc) == [other]
