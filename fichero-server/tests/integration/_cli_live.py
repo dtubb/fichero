@@ -25,6 +25,7 @@ def _free_port() -> int:
         return sock.getsockname()[1]
 
 
+from tests._real_state_guard import embedding_model_cached  # noqa: E402
 from tests.integration._engine_wait import _share_real_model_cache, _wait_healthy, wait_for_engine  # noqa: E402,F401  (#5187)
 
 
@@ -52,20 +53,43 @@ def fill_path(template: str, summary: dict) -> str:
     return out
 
 
-def _reclaim_contents(path: Path) -> None:
-    """tests/conftest.py's reclaim_tmp_path_contents, found by file path.
-
-    Same trap and same lookup technique as perf/conftest.py: the workdir is a
-    ``tmp_path_factory`` NUMBERED dir, so removing it outright frees its
-    number for reuse (the e767147e5 stale path-keyed-cache incident) —
-    contents are emptied and the dir itself stays.
-    """
+def _root_conftest():
+    """tests/conftest.py as pytest loaded it, found by file path (the lookup perf/conftest.py uses)."""
     root_path = (Path(__file__).resolve().parents[1] / "conftest.py").resolve()
     for module in list(sys.modules.values()):
         if getattr(module, "__file__", None) and Path(module.__file__).resolve() == root_path:
-            module.reclaim_tmp_path_contents(path)
-            return
-    raise RuntimeError("tests/conftest.py not loaded — cannot reclaim live-engine workdir")
+            return module
+    raise RuntimeError("tests/conftest.py not loaded")
+
+
+def _reclaim_contents(path: Path) -> None:
+    """tests/conftest.py's reclaim_tmp_path_contents.
+
+    The workdir is a ``tmp_path_factory`` NUMBERED dir, so removing it outright
+    frees its number for reuse (the e767147e5 stale path-keyed-cache incident) —
+    contents are emptied and the dir itself stays.
+    """
+    _root_conftest().reclaim_tmp_path_contents(path)
+
+
+def seed_without_fetching_a_model(library: Path) -> dict:
+    """Seed `library`. Each name and statement the seed saves is embedded in this process; where the pinned search model
+    is not cached, fastembed's load makes `tmp/` in the embedding cache, which is a link to the real one, and the
+    real-state guard fails the test (#5530). There the seed embeds with the conftest's word-hash stand-in (the body of
+    its `hashed_text_embedder` fixture, which a module-scoped fixture cannot request). With the model cached, the seed
+    loads it as before."""
+    from tests.integration._seedlib import seed
+
+    if embedding_model_cached():
+        return seed(library)
+    from fichero_server.db import embed_process, embeddings
+
+    stand_in = _root_conftest()._HashedTextEmbedding
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(embed_process, "load_text_embedding", lambda *_a, **_k: stand_in())
+        patch.setattr(embeddings, "_EMBEDDER_CACHE", {})
+        embeddings.forget_load_failures()
+        return seed(library)
 
 
 @pytest.fixture(scope="module")
@@ -73,12 +97,10 @@ def cli_live_engine(tmp_path_factory):
     if not VENV_UVICORN.exists():
         pytest.skip(f"venv uvicorn not found at {VENV_UVICORN}")
 
-    from tests.integration._seedlib import seed
-
     workdir = tmp_path_factory.mktemp("cli-live")
     model_store = _share_real_model_cache(workdir)
     library = workdir / "library.fichero"
-    summary = seed(library)
+    summary = seed_without_fetching_a_model(library)
 
     port = _free_port()
     base_url = f"http://127.0.0.1:{port}"
