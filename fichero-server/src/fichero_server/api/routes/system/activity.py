@@ -709,6 +709,21 @@ class TreeReader(BaseModel):
     state: Optional[str] = None
 
 
+class TreeTool(BaseModel):
+    """One Tool a page ran (`activity.run.tree-steps-pages-tools`, #7118): a model call, as its record says it."""
+
+    tool: Optional[str] = Field(None, description="the tool's name in its step (\"Read Lines\"); null when the call did not record one")
+    model: Optional[str] = None
+    model_origin: Optional[Literal["teacher", "distilled", "fine-tuned", "shipped"]] = Field(
+        None, description="what kind of model ran; null when the call did not record it")
+    error_rate: Optional[float] = Field(None, description="the model's measured error (CER, or the job's measure); null when it has none")
+    error_measure: Optional[str] = Field(None, description="what `error_rate` measures (\"CER\")")
+    seconds: Optional[float] = None
+    tokens: int = 0
+    cost_usd: Optional[float] = Field(None, description="null unless the call is priced")
+    place: Optional[str] = None
+
+
 class JobTree(BaseModel):
     """A job and everything under it: a run, its steps, their pages (`activity.jobs-are-a-tree`)."""
 
@@ -766,6 +781,8 @@ class JobTree(BaseModel):
     summary_unavailable: Optional[str] = Field(None, description=(
         "why `summary` is null for a recipe run that has ended: the summary could not be built just now (the rest of the tree "
         "is whole, and a later read tries again); null when the summary is there or the run has not ended"))
+    tools: list[TreeTool] = Field(default_factory=list, description=(
+        "a page's Tools, the model calls it ran, in order (`activity.run.tree-steps-pages-tools`, #7118); empty on a run and a step"))
     children: list["JobTree"] = Field(default_factory=list)
     children_omitted: int = Field(0, description=(
         "children left out because the tree was asked for to a `depth`; this row's counts still include them"))

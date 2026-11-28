@@ -78714,6 +78714,14 @@
             "title": "Summary Unavailable",
             "description": "why `summary` is null for a recipe run that has ended: the summary could not be built just now (the rest of the tree is whole, and a later read tries again); null when the summary is there or the run has not ended"
           },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/TreeTool"
+            },
+            "type": "array",
+            "title": "Tools",
+            "description": "a page's Tools, the model calls it ran, in order (`activity.run.tree-steps-pages-tools`, #7118); empty on a run and a step"
+          },
           "children": {
             "items": {
               "$ref": "#/components/schemas/JobTree"
@@ -109227,6 +109235,69 @@
         "type": "object",
         "title": "TreeReader",
         "description": "One reader of a reading stage, as the Activity row names it (#6134): `sentence` is the text to show as it stands."
+      },
+      "TreeTool": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "nullable": true,
+            "title": "Tool",
+            "description": "the tool's name in its step (\"Read Lines\"); null when the call did not record one"
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "title": "Model"
+          },
+          "model_origin": {
+            "type": "string",
+            "enum": [
+              "teacher",
+              "distilled",
+              "fine-tuned",
+              "shipped"
+            ],
+            "nullable": true,
+            "title": "Model Origin",
+            "description": "what kind of model ran; null when the call did not record it"
+          },
+          "error_rate": {
+            "type": "number",
+            "nullable": true,
+            "title": "Error Rate",
+            "description": "the model's measured error (CER, or the job's measure); null when it has none"
+          },
+          "error_measure": {
+            "type": "string",
+            "nullable": true,
+            "title": "Error Measure",
+            "description": "what `error_rate` measures (\"CER\")"
+          },
+          "seconds": {
+            "type": "number",
+            "nullable": true,
+            "title": "Seconds"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens",
+            "default": 0
+          },
+          "cost_usd": {
+            "type": "number",
+            "nullable": true,
+            "title": "Cost Usd",
+            "description": "null unless the call is priced"
+          },
+          "place": {
+            "type": "string",
+            "nullable": true,
+            "title": "Place"
+          }
+        },
+        "type": "object",
+        "title": "TreeTool",
+        "description": "One Tool a page ran (`activity.run.tree-steps-pages-tools`, #7118): a model call, as its record says it."
       },
       "TriangleRow": {
         "properties": {
