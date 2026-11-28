@@ -8,6 +8,8 @@ struct SegmentsFilterBar: View {
     let options: SegmentsFilter.Options
     /// How many rows match, and how many the page holds at the levels listed; nil while no filter is on.
     let count: (matched: Int, total: Int)?
+    /// What a row shows (Show in Rows, Other Readings), the bar's Metadata (#6741); nil: nothing to choose yet.
+    var metadata: AnyView?
 
     var body: some View {
         // The bar every pane has (`panes.chrome.one-filter-pattern`, owner 2026-11-27): the count, then Metadata · Filter on
@@ -21,7 +23,9 @@ struct SegmentsFilterBar: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("segments.filter.count")
             }
-            PaneMetadataButton { Text("Nothing to choose yet") }
+            PaneMetadataButton {
+                if let metadata, !Self.metadataSaysNothing(metadata) { metadata } else { Text("Nothing to choose yet") }
+            }
             // The app's one filter field (#7102): the facets are its menu, as every pane's filter toggles are.
             PaneFilterField(text: $filter.query, accessibilityID: "segments.filter.field") { facetMenu }
                 .frame(minWidth: 90, maxWidth: 200)
@@ -31,6 +35,9 @@ struct SegmentsFilterBar: View {
                 .help("Filter by words or kind; the menu filters by kind, reading, language, script or direction")
         }
     }
+
+    /// Whether the bar's Metadata has no choices and says so.
+    static func metadataSaysNothing(_ metadata: AnyView?) -> Bool { metadata == nil }
 
     /// The Filter's menu: Kind, Reading, Flagged, Low Confidence, Language, Script, Direction.
     @ViewBuilder
