@@ -2490,6 +2490,12 @@ def get_app_db() -> AppDatabase:
     return _app_db
 
 
+def app_db_if_open() -> AppDatabase | None:
+    """The app database when it is already open, else None: never opens it and never waits for another thread's open
+    (health answers on the event loop while the launch task is still inside `AppDatabase()`, #7105)."""
+    return _app_db
+
+
 def device_token_migration_error() -> str | None:
     """The pending device-token migration's error type, without opening the app database (health must not)."""
     return _app_db.device_token_migration_error if _app_db is not None else None

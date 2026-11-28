@@ -2549,10 +2549,13 @@ def _reset_dependency_report() -> None:
 
 
 def _sharing_health():
-    from fichero_server.db.app import get_app_db  # lazy: app-import budget (#3950)
+    """The `sharing` block, or None while the app database is not open yet: health never opens it or waits for its open
+    (`engine.launch.health-answers-before-the-rest`, #7105); `starting: ["app-db"]` says why the block is absent."""
+    from fichero_server.db.app import app_db_if_open  # lazy: app-import budget (#3950)
     from fichero_server.security.sharing_report import sharing_report
 
-    return sharing_report(get_app_db())
+    app_db = app_db_if_open()
+    return sharing_report(app_db) if app_db is not None else None
 
 
 def _with_server_proof(response: HealthResponse, nonce: str | None) -> HealthResponse:
@@ -2562,7 +2565,7 @@ def _with_server_proof(response: HealthResponse, nonce: str | None) -> HealthRes
     from fichero_server.core import failure_ledger
     from fichero_server.models import DegradedFailure
 
-    response.sharing = _sharing_health()  # `sharing.health-reports-sharing`: every answer, with or without a project
+    response.sharing = _sharing_health()  # `sharing.health-reports-sharing`: with or without a project, once the app database is open
     response.missing_dependencies = _missing_required_modules()
     response.device_token_migration_error = device_token_migration_error()
     response.dependencies = {**response.dependencies, **startup_warnings.as_dependencies()}

@@ -57,3 +57,39 @@ async def test_health_answers_while_the_seed_is_pending_and_other_requests_wait_
         assert calls == ["seed", "collapse"]
         assert (await client.get("/api/health")).json()["starting"] == []
     assert calls == ["seed", "collapse"]
+
+
+@pytest.mark.timeout(60, method="thread")
+@pytest.mark.asyncio
+async def test_health_answers_while_the_app_database_is_still_opening(monkeypatch) -> None:
+    """Health neither opens the app database nor waits for another thread's open: its `sharing` block is absent until
+    the database is open (#7105). Before, health took the creation lock on the event loop and answered only after the open."""
+    from fichero_server.db import app as app_db_module
+
+    real_open = app_db_module.AppDatabase
+    release = threading.Event()
+    opened: list[str] = []
+
+    def slow_open():
+        release.wait(10)
+        opened.append("app-db")
+        return real_open()
+
+    monkeypatch.setattr(app_db_module, "_app_db", None)
+    monkeypatch.setattr(app_db_module, "AppDatabase", slow_open)
+    monkeypatch.setattr(api_main, "_seed_builtin_providers", app_db_module.get_app_db)
+    monkeypatch.setattr(api_main, "_collapse_duplicate_providers", lambda: None)
+
+    transport = httpx.ASGITransport(app=api_main.app)
+    async with api_main.lifespan(api_main.app), httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        await asyncio.sleep(0.2)  # the executor thread is inside the open, holding the creation lock
+        health = (await client.get("/api/health")).json()
+        assert opened == [], "health waited for the app database open"
+        assert health["status"] == "healthy" and health["starting"] == ["app-db"], health
+        assert health["sharing"] is None, health
+
+        release.set()
+        await asyncio.wait_for(api_main.app.state.app_db_ready.wait(), 30)
+        after = (await client.get("/api/health")).json()
+        assert after["starting"] == [] and after["sharing"] is not None, after
+    app_db_module._app_db.close()
