@@ -17,8 +17,8 @@ final class PaneMenuEntriesShapeTests: XCTestCase {
 
     func testCloseIsOnePath() throws {
         let head = try AppSource.code("Views/Shell/PaneHead/PaneHead.swift")
-        XCTAssertEqual(head.components(separatedBy: "closePane()").count - 1, 3,
-                       "definition, the + menu and the right-click each call closePane once (the head's left X is gone, #6741)")
+        XCTAssertEqual(head.components(separatedBy: "closePane()").count - 1, 2,
+                       "the definition, and the one context the menu button and the right-click share (#7103)")
     }
 
     /// #6741: the forbidden leftovers of the old head and menu stay gone (an absence check).

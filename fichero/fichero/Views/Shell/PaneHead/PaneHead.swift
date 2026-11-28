@@ -11,10 +11,11 @@ import SwiftUI
 ///
 /// **Grammar, left → right:**
 /// ```
-/// [ lens ▾ ]        [ breadcrumb ]        [view controls · pane menu]
-///  identity capsule     where you are         what you can do
+/// [ icon name ▾ ]     [ breadcrumb ]        [view controls · tools]
+///  the pane menu        where you are         what you can do
 /// ```
-/// Close and the kind choice are in the pane menu at the right (#6741). The breadcrumb takes the flexible middle and truncates from the
+/// The pane menu is at the far left (#7103): the pane's icon, its name and a chevron; the kind choice, the views
+/// (View As ▸), split, focus, pin and close are in it. The breadcrumb takes the flexible middle and truncates from the
 /// LEADING edge, because a deep path's tail ("… › Inbox › 1933") is the part
 /// that identifies it; the head of the path is the part you can infer.
 ///
@@ -57,7 +58,7 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
     /// and the "…" overflow menu (`PaneHeadMetrics.overflowIdentifier`). The test host's in-process
     /// accessibility tree is empty, so this is how PaneHeadCollapsesTests sees which rung was chosen.
     var onPartFrame: ((String, CGRect) -> Void)?
-    /// The two-level kind ▾ / lens ▾ control.
+    /// The pane's kind and views (`PaneKindSelector`): it draws the pane menu button at the head's far left.
     @ViewBuilder var selector: () -> Selector
     /// The few controls that always apply to this pane kind.
     @ViewBuilder var controls: () -> Controls
@@ -131,10 +132,10 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
             .contextMenu {
                 PaneMenuEntries(
                     viewAs: viewAsMenu,
-                    splitActions: canSplit ? splitAxisActions : nil,
-                    isPinned: isPinned,
-                    closeTitle: showsClose ? (isInSplit ? "Close This Split" : "Close Pane") : nil,
-                    onClose: showsClose ? { closePane() } : nil
+                    splitActions: menuContext.splitActions,
+                    isPinned: menuContext.isPinned,
+                    closeTitle: menuContext.closeTitle,
+                    onClose: menuContext.onClose
                 )
             }
             if showsTools {
@@ -192,10 +193,30 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
         splitAxisActions.map { $0.hasVertical || $0.hasHorizontal } ?? false
     }
 
-    /// The pane's working selector (view menu). The close X and the kind menu left this side: Close Pane and
-    /// Pane ▸ live in the pane menu at the right (#6741).
+    /// The pane menu's rows that are this head's: split, pin and close, for the button and the right-click.
+    private var menuContext: PaneMenuContext {
+        PaneMenuContext(
+            splitActions: canSplit ? splitAxisActions : nil,
+            isPinned: isPinned,
+            closeTitle: showsClose ? (isInSplit ? "Close This Split" : "Close Pane") : nil,
+            onClose: showsClose ? { closePane() } : nil
+        )
+    }
+
+    /// The head's far left (#7103): the pane menu button, drawn by the selector with this head's rows; a head with
+    /// no selector (a workflow canvas) still gets the menu, by its kind's icon alone.
     private var identityCapsule: some View {
-        capsule { selector() }
+        capsule {
+            if Selector.self == EmptyView.self {
+                PaneChromeMenu(
+                    splitActions: menuContext.splitActions, isPinned: menuContext.isPinned,
+                    closeTitle: menuContext.closeTitle, onClose: menuContext.onClose
+                )
+            } else {
+                selector().environment(\.paneMenuContext, menuContext)
+            }
+        }
+        .reportsFrame(PaneHeadMetrics.menuIslandIdentifier, to: onPartFrame)
     }
 
     /// The pane menu's View As ▸: the head's own view chooser's list, when it has one (`panes.head.one-menu-button`).
@@ -421,24 +442,22 @@ extension PaneHead {
         }
     }
 
-    /// The controls, collapsing like a macOS toolbar when the pane is narrow (#5213): first the shared chrome
-    /// (the pane menu, tools) folds into a "…" overflow menu, then the pane's own controls join it. Close and the
-    /// kind switcher (the identity capsule) never fold, and the crumbs degrade on their own ladder, so the
-    /// head's narrowest form is that essential set -- it never holds the window wider than it.
-    /// The pane's own controls (the Source pane's zoom) are an island of their own beside the menu's island
-    /// (`panes.head.one-menu-button`, #6741); once everything is folded, one island holds the "…".
+    /// The controls at the right, collapsing like a macOS toolbar when the pane is narrow (#5213): the pane's own
+    /// controls (the Source pane's zoom) in an island, the tools row's toggle in another; when they do not fit,
+    /// one "…" overflow menu holds them. The pane menu (the identity capsule, far left) never folds, and the
+    /// crumbs degrade on their own ladder, so the head's narrowest form is that essential set -- it never holds
+    /// the window wider than it. A head with neither controls nor tools has nothing at the right.
     /// AnyView per rung is load-bearing (the #4331 rule, as the crumb ladder).
+    @ViewBuilder
     private var controlsCapsule: some View {
-        ViewThatFits(in: .horizontal) {
-            AnyView(HStack(spacing: PaneHeadMetrics.capsuleSpacing) {
-                toolsIsland
-                menuIsland { chromeControls }
-            })
-            AnyView(HStack(spacing: PaneHeadMetrics.capsuleSpacing) {
-                toolsIsland
-                menuIsland { overflowMenu { chromeControls } }
-            })
-            AnyView(menuIsland { overflowMenu { controls(); chromeControls } })
+        if Controls.self != EmptyView.self || Tools.self != EmptyView.self {
+            ViewThatFits(in: .horizontal) {
+                AnyView(HStack(spacing: PaneHeadMetrics.capsuleSpacing) {
+                    toolsIsland
+                    if Tools.self != EmptyView.self { capsule { chromeControls } }
+                })
+                AnyView(capsule { overflowMenu { controls(); chromeControls } })
+            }
         }
     }
 
@@ -450,30 +469,16 @@ extension PaneHead {
         }
     }
 
-    /// The pane menu's island, reported to the test probe.
-    private func menuIsland<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        capsule { HStack(spacing: 6) { content() } }
-            .reportsFrame(PaneHeadMetrics.menuIslandIdentifier, to: onPartFrame)
-    }
-
     /// The pane's own controls sitting in the row (not folded), reported to the test probe.
     private var inRowControls: some View {
         HStack(spacing: 6) { controls() }
             .reportsFrame(PaneHeadMetrics.controlsIdentifier, to: onPartFrame)
     }
 
-    /// Shared chrome, automatic: the pane menu (Pin Pane is in it, #6741) and the tools row's toggle.
+    /// Shared chrome, automatic: the tools row's toggle. (The pane menu is the identity capsule, far left, #7103.)
     @ViewBuilder
     private var chromeControls: some View {
-        PaneChromeMenu(
-            viewAs: viewAsMenu,
-            splitActions: canSplit ? splitAxisActions : nil,
-            isPinned: isPinned,
-            closeTitle: showsClose ? (isInSplit ? "Close This Split" : "Close Pane") : nil,
-            onClose: showsClose ? { closePane() } : nil
-        )
         if Tools.self != EmptyView.self {
-            Divider().frame(height: PaneHeadMetrics.dividerHeight)
             Button {
                 withAnimation(.snappy(duration: 0.16)) { showsTools.toggle() }
             } label: {
@@ -534,7 +539,7 @@ enum PaneHeadMetrics {
     static let overflowIdentifier = "PaneHeadOverflow"
     /// The pane's own controls while they sit in the row (the test probe's key, #5213).
     static let controlsIdentifier = "PaneHeadControls"
-    /// The pane menu's island (the test probe's key, #6741).
+    /// The pane menu's island, at the head's far left (the test probe's key, #6741, #7103).
     static let menuIslandIdentifier = "PaneHeadMenuIsland"
 }
 

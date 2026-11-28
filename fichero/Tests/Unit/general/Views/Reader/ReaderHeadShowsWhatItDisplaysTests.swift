@@ -109,13 +109,13 @@ struct ReaderHeadShowsWhatItDisplaysTests {
         )
     }
 
-    @Test("the selector renders the shown label beside its one glyph")
+    @Test("the selector says the shown label in the pane menu button's tooltip (#7103)")
     func selectorRendersShownLabel() throws {
         let selector = try source(selectorPath)
         #expect(selector.contains("var shownLabel: String?"))
         #expect(
-            selector.contains("Text(shownLabel)"),
-            "A `shownLabel` the selector never renders is a value that changes nothing."
+            selector.contains("shown: shownDescription") && selector.contains("shownLabel.map {"),
+            "A `shownLabel` the selector never says is a value that changes nothing."
         )
     }
 

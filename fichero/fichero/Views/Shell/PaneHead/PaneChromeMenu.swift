@@ -28,6 +28,11 @@ extension EnvironmentValues {
 }
 
 struct PaneChromeMenu: View {
+    /// The pane's name and icon, shown on the button before the chevron (#7103). nil: the slot's kind names it.
+    var title: String?
+    var icon: String?
+    /// What the pane is showing (its view, the reading or artifact), for the tooltip and VoiceOver.
+    var shown: String?
     var viewAs: AnyView?
     var splitActions: SplitAxisActions?
     var isPinned: Binding<Bool>?
@@ -36,26 +41,45 @@ struct PaneChromeMenu: View {
     @Environment(\.paneKindSwitcher) private var kindSwitcher
     @Environment(\.paneLeafId) private var leafId
 
+    /// The pane's name on the button: the head's own, else the slot's kind; nil shows the icon alone.
+    private var name: String? { title ?? kindSwitcher?.currentKind.title }
+
     var body: some View {
         if viewAs != nil || splitActions != nil || isPinned != nil || onClose != nil || kindSwitcher != nil || leafId != nil {
-            Menu {
-                PaneMenuEntries(
-                    viewAs: viewAs, splitActions: splitActions, isPinned: isPinned, closeTitle: closeTitle, onClose: onClose
-                )
-            } label: {
-                // The pane's own icon with a chevron, never a + (owner 2026-11-13), so the head still says what it shows.
-                HStack(spacing: 2) {
-                    Image(systemName: PaneMenuEntries.buttonIcon(kindSwitcher?.currentKind))
-                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            // The pane's icon, its name and a chevron (#7103); too narrow for the name, the icon and chevron.
+            if name != nil {
+                ViewThatFits(in: .horizontal) {
+                    menu(named: true)
+                    menu(named: false)
                 }
-                .foregroundStyle(Color.secondary)
+            } else {
+                menu(named: false)
             }
-            .paneBarMenuStyle()
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("Pane menu")
-            .accessibilityLabel("Pane menu")
         }
+    }
+
+    private func menu(named: Bool) -> some View {
+        Menu {
+            PaneMenuEntries(
+                viewAs: viewAs, splitActions: splitActions, isPinned: isPinned, closeTitle: closeTitle, onClose: onClose
+            )
+        } label: {
+            // The pane's own icon, never a + (owner 2026-11-13), so the head says what the pane is.
+            HStack(spacing: 4) {
+                Image(systemName: icon ?? PaneMenuEntries.buttonIcon(kindSwitcher?.currentKind))
+                if named, let name {
+                    Text(name).font(.callout.weight(.medium)).lineLimit(1)
+                }
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            }
+            .foregroundStyle(Color.secondary)
+        }
+        .paneBarMenuStyle()
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(PaneMenuEntries.buttonHelp(name: name, shown: shown))
+        .accessibilityLabel(PaneMenuEntries.buttonHelp(name: name, shown: shown))
+        .accessibilityIdentifier("paneMenuButton")
     }
 }
 
@@ -77,6 +101,11 @@ struct PaneMenuEntries: View {
 
     /// The menu button's glyph: the pane's kind icon; a generic pane glyph when the kind is not known.
     static func buttonIcon(_ kind: PaneSpec.Kind?) -> String { kind?.icon ?? "rectangle.split.2x1" }
+
+    /// The button's tooltip and VoiceOver label: the pane's name, what it is showing, and that it is the pane menu.
+    static func buttonHelp(name: String?, shown: String?) -> String {
+        ([name, shown].compactMap { $0 }.filter { !$0.isEmpty } + ["Pane menu"]).joined(separator: " — ")
+    }
 
     /// The Focus entry's title: Focus on Pane, or Leave Focus while this pane is the one in Focus.
     static func focusTitle(leaf: UUID?, focused: UUID?) -> String {

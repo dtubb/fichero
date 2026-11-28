@@ -159,7 +159,7 @@ struct PaneHeadWiringGuardTests {
         // label. A menu of pane kinds that cannot switch would be R3's control
         // lying about what it does.
         let selector = try code(at: "Views/Shell/PaneHead/PaneKindSelector.swift")
-        #expect(selector.contains("Label(kindTitle, systemImage: kindIcon)"))
+        #expect(selector.contains("title: kindTitle, icon: kindIcon"))
         #expect(!selector.contains("Picker(\"Kind\""))
     }
 
