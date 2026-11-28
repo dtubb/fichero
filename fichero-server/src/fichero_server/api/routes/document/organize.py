@@ -469,9 +469,8 @@ def relations_in_scope(db: Database, folder_id: str, *, limit: int, offset: int)
 
 def _denied(db: Database, request: Request | None, library_path: str | None, ids) -> set[str]:
     """Of ``ids``, those on a page the caller may not read (#5135/#5180). A document itself, a segment's page and a
-    canvas item's folder are read in three batches. A claim or an entity is hidden as `claim_visible` and
-    `entity_visible` hide it (#6320); any other id is resolved to its page the way the read check resolves it
-    (`authz._owning_document`: a note to its page or folder), one id at a time over at most one page of ids."""
+    canvas item's folder are read in three batches; a claim and an entity in two more, hidden as `claim_visible` and
+    `entity_visible` hide them (#6320). Only an id none of those match goes to `authz._owning_document`, one at a time."""
     may_read = document_reader(request, library_path)
     if may_read is None:
         return set()  # every document is readable to this caller
@@ -481,16 +480,14 @@ def _denied(db: Database, request: Request | None, library_path: str | None, ids
              for row in db.query_fields_in(Segment, ("id", "document_id"), "id", ids - page.keys())}
     page |= {row.id: row.folder_id
              for row in db.query_fields_in(CanvasItem, ("id", "folder_id"), "id", ids - page.keys())}
-    hidden = set()
-    for item_id in ids - page.keys():
-        if (claim := db.get(KnowledgeClaim, item_id)) is not None:
-            if not claim_visible(may_read, claim):
-                hidden.add(item_id)
-        elif (entity := db.get(KnowledgeEntity, item_id)) is not None:
-            if not entity_visible(may_read, entity):
-                hidden.add(item_id)
-        else:
-            page[item_id] = authz._owning_document(db, item_id)
+    rest = ids - page.keys()
+    claims = db.query_fields_in(KnowledgeClaim, ("id", "source_document_id"), "id", rest)
+    entities = db.query_fields_in(KnowledgeEntity, ("id", "source_document_ids"), "id", rest)
+    hidden = {c.id for c in claims if not claim_visible(may_read, c)} | {
+        e.id for e in entities if not entity_visible(may_read, e)}
+    rest -= hidden | {c.id for c in claims} | {e.id for e in entities}
+    for item_id in rest:  # whatever is still unmatched, resolved one id at a time
+        page[item_id] = authz._owning_document(db, item_id)
     readable = set(readable_documents(request, library_path, sorted({p for p in page.values() if p})))
     return hidden | {item_id for item_id, p in page.items() if p and p not in readable}
 
