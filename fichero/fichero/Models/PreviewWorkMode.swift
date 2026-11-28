@@ -30,8 +30,8 @@ nonisolated enum PreviewWorkMode: String, CaseIterable, Identifiable {
     }
 
     /// The markup row's tool identifiers each mode shows. A tool absent here is absent from the row, never greyed.
-    /// Image-mode operations (crop, straighten, rotate, split page, Enhance) are not on this row: they are the image
-    /// controls, which sit in this mode (`SourcePaneImageControls`).
+    /// Image-mode operations (crop, straighten, rotate, split page, Enhance) are not on this row: they are the Edit pane's
+    /// toolbar (`ImageEditorView`, #6436).
     var tools: Set<String> {
         switch self {
         case .read:

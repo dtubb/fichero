@@ -57,10 +57,7 @@ extension ImageEditorView {
                     Task { await model.flipHorizontal() }
                 }
                 .accessibilityIdentifier("imageEditFlip")
-                toolButton(ImageEditOperation.glyph(for: "enhance"), help: "Auto Enhance — the ported cleanup at its defaults") {
-                    Task { await model.autoEnhance() }
-                }
-                .accessibilityIdentifier("imageEditAutoEnhance")
+                enhanceScopeButton
 
                 // Enhance with slider popover
                 Button {
@@ -261,13 +258,6 @@ extension ImageEditorView {
                 Task {
                     await model.batchApply(documentIds: selectedEditableDocs.map(\.id)) { service, id in
                         try await service.straighten(documentId: id)
-                    }
-                }
-            }
-            Button("Auto-Enhance") {
-                Task {
-                    await model.batchApply(documentIds: selectedEditableDocs.map(\.id)) { service, id in
-                        try await service.enhance(documentId: id, autoLevels: true)
                     }
                 }
             }
