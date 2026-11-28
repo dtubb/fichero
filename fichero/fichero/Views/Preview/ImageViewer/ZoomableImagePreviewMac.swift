@@ -501,15 +501,19 @@ struct ZoomableImagePreview: View {
 // MARK: - The keyboard layer
 
 extension ZoomableImagePreview {
-    /// Layer 3: keyboard grammar (zoom keys, region verbs, arrow navigation).
-    private var keyboardLayer: some View {
+    /// The Source bar's filter (#7102), its own short chain: what it leaves is worked out when it or the page's
+    /// segments change, never per draw; a new page starts unfiltered, as the Segments pane does.
+    private var sourceFilterLayer: some View {
         observationLayer
-            // Esc dismisses the loupe (Daniel, 2026-08-29).
-            // The Source bar's filter (#7102): what it leaves is worked out when it or the page's segments change,
-            // never per draw; a new page starts unfiltered, as the Segments pane does.
             .onChange(of: sourceFilter) { _, _ in refreshSourceFilter() }
             .onChange(of: ocrGeometry) { _, _ in refreshSourceFilter() }
             .onChange(of: documentId) { _, _ in sourceFilter = SegmentsFilter() }
+    }
+
+    /// Layer 3: keyboard grammar (zoom keys, region verbs, arrow navigation).
+    private var keyboardLayer: some View {
+        sourceFilterLayer
+            // Esc dismisses the loupe (Daniel, 2026-08-29).
             .onKeyPress(.escape, phases: .down) { _ in
                 guard loupeEnabled else { return .ignored }
                 loupeEnabled = false
