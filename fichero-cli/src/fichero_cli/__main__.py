@@ -2546,6 +2546,7 @@ def _poll_until_terminal(
     *,
     timeout_seconds: float = _DEFAULT_WAIT_TIMEOUT_SECONDS,
     fallback_workflow_id: str | None = None,
+    stop_on: tuple[str, ...] = (),
 ) -> Any:
     """Block until the workflow truly stops, then return a status payload.
 
@@ -2597,6 +2598,8 @@ def _poll_until_terminal(
         except FicheroError as exc:
             if exc.status_code != 404:
                 raise
+        if _status_word(last_status) in stop_on:  # a caller's own stop (the MCP's: "paused")
+            return last_status
         time.sleep(_POLL_INTERVAL_SECONDS)
 
     raise FicheroError(
@@ -2610,7 +2613,7 @@ def _poll_until_terminal(
 def _status_word(status: Any) -> str:
     """The run's status in a word, not its whole state (that dump ran to a megabyte, #5393)."""
     value = status.get("status") if isinstance(status, dict) else getattr(status, "status", None)
-    return str(value or "unknown")
+    return str(getattr(value, "value", value) or "unknown")  # the typed status is an enum: its value, not its name
 
 
 def _merge_terminal_payload(

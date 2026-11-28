@@ -31,7 +31,6 @@ from __future__ import annotations
 import argparse
 import inspect
 import logging
-import time
 from typing import Annotated, Any, Iterable, Optional
 
 from pydantic import Field
@@ -254,38 +253,31 @@ def fichero_health() -> Any:
 
 _EXECUTE = _BY_ROUTE[("POST", "/api/workflow-execution/execute")].fn
 #: A run in one of these states is still going; any other state is where it stopped.
-_RUN_STILL_GOING = ("accepted", "running")
-_WAIT_POLL_SECONDS = 2.0
 
 
 def fichero_workflow_run(*, wait: bool = False, wait_seconds: float = 600.0, **arguments: Any) -> Any:
     """Run a workflow. Without `wait` this starts the run and answers its `thread_id`, as `fichero_workflow_execution_execute`
-    does (same arguments). With `wait` it then reads the run's status until the run stops or `wait_seconds` pass, and answers
-    that status; a run still going when the wait runs out answers its status as it is.
+    does (same arguments). With `wait` it then waits as `fichero workflow run --wait` does, for the run's terminal activity
+    event (#1088), and answers the status read after it; a run still going after `wait_seconds` is an error naming its thread.
 
     A run that ended failed is an error: its `detail.failure` is the run's failure intact, `detail.thread_id` the run, and
     the message names the tool that does each action (`run.fail.mcp-says-the-fix`, #6354). A run paused for a cause answers
     its status, with `failure` saying why and how to continue.
 
-    Routes: POST /api/workflow-execution/execute, GET /api/workflow-execution/threads/{thread_id}/status.
+    Routes: POST /api/workflow-execution/execute, GET /api/activity, GET /api/workflow-execution/threads/{thread_id}/status.
     """
     started = _EXECUTE(**arguments)
     if not wait:
         return started
     thread_id = started["thread_id"]
+    from fichero_cli.__main__ import _poll_until_terminal, _status_word  # the one wait, shared with the CLI
+
     route = f"/api/workflow-execution/threads/{thread_id}/status"
-    deadline = time.monotonic() + wait_seconds
-    while True:
-        try:
-            status = openapi_runtime.call("GET", route)
-        except openapi_runtime.EngineError as not_yet:
-            if not_yet.status != 404:  # the run has no status until its first checkpoint
-                raise
-            status = {"thread_id": thread_id, "status": "accepted"}
-        if status.get("status") not in _RUN_STILL_GOING or time.monotonic() >= deadline:
-            break
-        time.sleep(_WAIT_POLL_SECONDS)
-    if status.get("status") == "failed" and isinstance(status.get("failure"), dict):
+    with _client() as client:
+        ended = _poll_until_terminal(client, thread_id, timeout_seconds=wait_seconds, stop_on=("paused",))
+    # The status as the engine serves it (the poll's is typed, its failure padded), under the stop the poll saw.
+    status = {**openapi_runtime.call("GET", route), "status": _status_word(ended)}
+    if status["status"] == "failed" and isinstance(status.get("failure"), dict):
         detail = openapi_runtime._with_ways_through({"thread_id": thread_id, "failure": status["failure"]})
         raise openapi_runtime.EngineError(None, detail, f"GET {route}")
     return status
@@ -297,7 +289,7 @@ fichero_workflow_run.__signature__ = inspect.signature(_EXECUTE).replace(paramet
     inspect.Parameter("wait", inspect.Parameter.KEYWORD_ONLY, default=False, annotation=Annotated[bool, Field(
         description="Wait for the run to stop and answer its status; a failed run is then an error carrying its failure.")]),
     inspect.Parameter("wait_seconds", inspect.Parameter.KEYWORD_ONLY, default=600.0, annotation=Annotated[float, Field(
-        description="With `wait`: the longest to wait, in seconds. A run still going after it answers its status as it is.")]),
+        description="With `wait`: the longest to wait, in seconds. A run still going after it is an error naming its thread.")]),
 ])
 mcp.add_tool(fichero_workflow_run)
 
