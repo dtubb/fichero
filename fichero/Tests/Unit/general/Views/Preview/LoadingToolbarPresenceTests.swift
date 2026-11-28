@@ -29,7 +29,7 @@ struct WhatToShowAlwaysThereTests {
         let source = try AppSource.text("Views/Reader/ReaderToolbar.swift")
         let menu = source.range(of: "private var whatToShowMenu: some View {").map { String(source[$0.upperBound...].prefix(400)) } ?? ""
         #expect(!menu.contains("if textBoxesEnabled != nil"), "the glyph is gated on a display switch again: it goes missing on a page with none")
-        #expect(menu.contains("Menu {"))
+        #expect(menu.contains("PaneMetadataButton {"), "the shared Metadata button (panes.chrome.one-filter-pattern)")
     }
 
     @Test func aPageWithNoRegionsStillHasTheImageSwitch() {

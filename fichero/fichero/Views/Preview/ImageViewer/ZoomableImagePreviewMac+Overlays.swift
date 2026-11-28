@@ -70,6 +70,11 @@ extension ZoomableImagePreview {
                         }
                     )
                 }
+                // The bar's Filter, found on the page (owner 2026-11-27): whatever the box toggles show, under the
+                // same frame gate as the boxes.
+                if let drawn = drawnGeometry {
+                    PageFindHighlight(boxes: PageFind.matches(drawn.boxes, query: pageFindQuery), visible: geometry.visible)
+                }
                 // Regions as first-class (2026-08-29): the INTERACTIVE layer
                 // — click-to-select, ⇧-click, drag-to-move, rubber-band add,
                 // marquee display. Above the inert canvas; builds views only
@@ -174,7 +179,8 @@ extension ZoomableImagePreview {
             segmentEditingEnabled: windowState.map { state in
                 Binding(get: { state.isEditingSegments }, set: { state.isEditingSegments = $0 })
             },
-            regionLegend: RegionColours.legend(of: ocrGeometry?.boxes.compactMap(\.tone) ?? [])
+            regionLegend: RegionColours.legend(of: ocrGeometry?.boxes.compactMap(\.tone) ?? []),
+            filterText: $pageFindQuery
         )
     }
 }
