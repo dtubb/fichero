@@ -83,6 +83,9 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
     var canSplit: Bool = true
     /// Other roots to switch to, listed above the path in the crumb menu (#5218: every other open library).
     var switchableRoots: [PaneCrumb] = []
+    /// Whether the head shows its Focus (full-screen) button (#7103). False where the pane's own controls already
+    /// hold one: the Source head on a page, whose button opens the page reader.
+    var showsFocusButton = true
 
     @State private var showsTools = false
     /// Split actions arrive from the pane's own environment, so EVERY
@@ -99,6 +102,11 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
     /// The window's ONLY pane collapses its close affordance — there is nothing to close (the
     /// ≥1-pane invariant), so a lone pane wears the least chrome (CD 2026-09-16).
     @Environment(\.isSolePane) private var isSolePane
+    /// The Focus button needs both (`PaneFocusButton`); read here only to know whether the head has it.
+    @Environment(\.paneLeafId) private var paneLeafId
+    @Environment(WindowState.self) private var windowState: WindowState?
+
+    private var hasFocusButton: Bool { showsFocusButton && paneLeafId != nil && windowState != nil }
 
     /// Whether the head shows its close ✕: an active in-slot split can always collapse by one; a
     /// pane that is not the sole pane can be removed; the sole pane shows no ✕.
@@ -443,23 +451,25 @@ extension PaneHead {
     }
 
     /// The controls at the right, collapsing like a macOS toolbar when the pane is narrow (#5213): the pane's own
-    /// controls (the Source pane's zoom) in an island, the tools row's toggle in another; when they do not fit,
-    /// one "…" overflow menu holds them. The pane menu (the identity capsule, far left) never folds, and the
-    /// crumbs degrade on their own ladder, so the head's narrowest form is that essential set -- it never holds
-    /// the window wider than it. A head with neither controls nor tools has nothing at the right.
-    /// AnyView per rung is load-bearing (the #4331 rule, as the crumb ladder).
+    /// controls (the Source pane's zoom) in an island, the shared chrome (the Focus button, the tools row's toggle)
+    /// in another; when they do not fit, one "…" overflow menu holds them. The pane menu (the identity capsule, far
+    /// left) never folds, and the crumbs degrade on their own ladder, so the head's narrowest form is that
+    /// essential set -- it never holds the window wider than it. A head with no controls and no chrome has nothing
+    /// at the right. AnyView per rung is load-bearing (the #4331 rule, as the crumb ladder).
     @ViewBuilder
     private var controlsCapsule: some View {
-        if Controls.self != EmptyView.self || Tools.self != EmptyView.self {
+        if Controls.self != EmptyView.self || hasChrome {
             ViewThatFits(in: .horizontal) {
                 AnyView(HStack(spacing: PaneHeadMetrics.capsuleSpacing) {
                     toolsIsland
-                    if Tools.self != EmptyView.self { capsule { chromeControls } }
+                    if hasChrome { capsule { HStack(spacing: 6) { chromeControls(inMenu: false) } } }
                 })
-                AnyView(capsule { overflowMenu { controls(); chromeControls } })
+                AnyView(capsule { overflowMenu { controls(); chromeControls(inMenu: true) } })
             }
         }
     }
+
+    private var hasChrome: Bool { hasFocusButton || Tools.self != EmptyView.self }
 
     /// The pane's own controls in their island; none when the pane has no controls.
     @ViewBuilder
@@ -475,10 +485,13 @@ extension PaneHead {
             .reportsFrame(PaneHeadMetrics.controlsIdentifier, to: onPartFrame)
     }
 
-    /// Shared chrome, automatic: the tools row's toggle. (The pane menu is the identity capsule, far left, #7103.)
+    /// Shared chrome, automatic: the pane's Focus (full-screen) button and the tools row's toggle. (The pane menu
+    /// is the identity capsule, far left, #7103.)
     @ViewBuilder
-    private var chromeControls: some View {
+    private func chromeControls(inMenu: Bool) -> some View {
+        if hasFocusButton { PaneFocusButton(titled: inMenu) }
         if Tools.self != EmptyView.self {
+            if hasFocusButton, !inMenu { Divider().frame(height: PaneHeadMetrics.dividerHeight) }
             Button {
                 withAnimation(.snappy(duration: 0.16)) { showsTools.toggle() }
             } label: {

@@ -92,6 +92,10 @@ struct PaneMenuEntries: View {
         ([name, shown].compactMap { $0 }.filter { !$0.isEmpty } + ["Pane menu"]).joined(separator: " — ")
     }
 
+    /// What Focus becomes when the entry (or the head's Focus button) is chosen on a pane: that pane, or none when
+    /// it is the one in Focus.
+    static func focusToggled(leaf: UUID, focused: UUID?) -> UUID? { focused == leaf ? nil : leaf }
+
     /// Pin Pane's icon: a pin, filled while the pane is pinned (the entry's state, since it has one title).
     static func pinIcon(isPinned: Bool) -> String { isPinned ? "pin.fill" : "pin" }
     /// Close Pane's icon.
@@ -133,7 +137,7 @@ struct PaneMenuEntries: View {
         if let leafId, let windowState {
             // ⌃⌘R from the keyboard; here for the pane it is chosen on (`panes.focus.any-pane-fills-the-screen`).
             Button {
-                windowState.focusedPaneLeaf = windowState.focusedPaneLeaf == leafId ? nil : leafId
+                windowState.focusedPaneLeaf = Self.focusToggled(leaf: leafId, focused: windowState.focusedPaneLeaf)
             } label: {
                 Label(Self.focusTitle(leaf: leafId, focused: windowState.focusedPaneLeaf), systemImage: "viewfinder")
             }
