@@ -84,6 +84,9 @@ struct DocumentCanvas: View {
         case failed
         /// No pixels yet.
         case skeleton
+
+        /// The inert stand-in bar holds the bottom edge only without the live view, whose bar and head are the real ones.
+        var showsStandInBar: Bool { if case .live = self { false } else { true } }
     }
 
     /// Any pixels mount the live view, so its toolbar, overlays and Edit Segments work over a thumbnail too.
@@ -183,11 +186,10 @@ private struct StorageDisplayImageCanvas: View {
     var body: some View {
         VStack(spacing: 0) {
             interimContent
-            // The reader toolbar mounts inside ZoomableImagePreview, which needs pixels: the skeleton and the
-            // no-pixels error had NO bottom bar, so the bar "flipped in" when the image arrived (Daniel,
-            // 2026-08-23). An inert ReaderToolbar of identical geometry holds the bottom edge until then; the
-            // real one replaces it in place with no jump. A cached thumbnail is pixels: the real bar is up (#7101).
-            if shownImage == nil {
+            // The reader toolbar mounts inside ZoomableImagePreview, which needs pixels: without them the bar
+            // "flipped in" when the image arrived (Daniel, 2026-08-23). An inert ReaderToolbar of identical geometry
+            // holds the bottom edge until then. A cached thumbnail is pixels: the real bar is up (#7101).
+            if mounted.showsStandInBar {
                 Divider()
                 // Quiet style: the placeholder holds the same bottom edge the live quiet bar occupies.
                 ReaderToolbar(
