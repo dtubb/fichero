@@ -293,7 +293,7 @@ Undo covers Delete and Archive (in session; the engine's two actions are undoabl
   `fichero-server/tests/unit/jobs/test_relaunch_resumes_only_running_work_6584.py`,
   `fichero-server/tests/unit/workflows/test_quit_paused_runs_resume_5357.py` (inverted: they stay paused),
   `fichero/Tests/Unit/general/Models/ActivityLaunchAlertTests.swift`.
-- `activity.run.failed-is-never-requeued-by-itself` — **[PARTIAL]** (#6584, decision 15) a row that ended `failed` or `stopped` is run
+- `activity.run.failed-is-never-requeued-by-itself` — **[OK]** (#6584, decision 15) a row that ended `failed` or `stopped` is run
   again ONLY by a person's Retry (the row's, the alert's, Read Again): not by the open (above), not by automatic work (the open's
   derivative recovery skips a document whose derivative failed, built in `jobs`/`derivatives` 2026-11-13; a recipe's automatic
   start runs only over material that ARRIVED, never over pages whose last run failed), not by a recipe that finds its awaited step
@@ -306,12 +306,14 @@ Undo covers Delete and Archive (in session; the engine's two actions are undoabl
   job failed with a plain sentence and its fix ("The thumbnail for page.png could not be made. Try again, or open the file to
   check it is a readable image."), the raw error kept on the document for Copy Details (`derivatives.DerivativeFailed`); a
   rescan at open holds the synced folder's read for the launch alert instead of importing and starting a recipe run
-  (`sync_folder.rescan(hold=True)`, `jobs.NEW_MATERIAL_REASON`). Not built: the parked recipe staying paused when its step run
-  is gone (today a person's Continue re-runs that step; no self-restart was found there). *Tests:*
+  (`sync_folder.rescan(hold=True)`, `jobs.NEW_MATERIAL_REASON`). **Built (2026-11-28):** a recipe parked on a step run whose
+  row is gone ends paused with the line above, at the open (`jobs.resume`) and when the lane takes it up (`jobs.JobPaused`,
+  `recipes/runner._hold_if_step_run_is_gone`; before, the missing run read as a failed step and the recipe went on to its
+  next steps); Continue runs that step again. *Tests:*
+  `fichero-server/tests/unit/jobs/test_failed_is_never_requeued_6584.py` (the acceptance: the open, the lanes left to look),
   `fichero-server/tests/unit/importers/test_derivative_failures_are_loud_6584.py`,
   `fichero-server/tests/unit/jobs/test_rescan_at_open_holds_for_the_alert_6584.py`,
-  `fichero-server/tests/unit/jobs/test_relaunch_resumes_only_running_work_6584.py` (the failed and derivative halves);
-  not yet written: test_failed_is_never_requeued_6584.py (the minute-long automatic tick).
+  `fichero-server/tests/unit/jobs/test_relaunch_resumes_only_running_work_6584.py` (the failed and derivative halves).
 - `activity.run.never-repeats-done-work` — **[PARTIAL]** (#6584, decision 18; the owner's standing rule that every model call reuses an
   existing result for the same input and model first, `reviewer-no-model-reruns`) when a run continues (Continue after a pause or a
   quit, Retry on a failed run, a recipe re-run over the same pages) every page or item that already has a result for the same
