@@ -11,6 +11,12 @@ gate, AND integrates/merges) and the **worker** (implements + tests its own diff
 Start with `/session-start-manager` or `/session-start-worker`. Work happens on
 the milestone branch this worktree is on — commit directly, no per-task branches.
 
+**The master order (owner, 2026-11-28).** The roadmap to 1.0 is `docs/contributor_manual/roadmap/master-plan-2026-11-28.md`.
+It sets the phases (Alpha 1 → Beta 1–3 → 1.0), what each phase builds and tests, the channel ladder, and the vocabulary:
+a Recipe has Steps; a Step is a graph of Tools; each Tool has its own instructions and typed inputs. The owner's answers
+to its questions are in `docs/contributor_manual/roadmap/questions.yaml`; an answered question there is a ruling.
+Choose work from the current phase first. `build-order.md` and the milestones follow it.
+
 ---
 
 ## Who Verifies What

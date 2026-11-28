@@ -8,7 +8,7 @@ questions:
     recommended: "Yes (3.3)."
     specs: "ui/windows-models-recipes-training.md, ui/recipes-window.md"
     milestone: "recipes-window"
-    answer: null
+    answer: "Owner 2026-11-28: Recipe › Step › Tool. A Step is the graph of Tools (today's workflow, edited visually; the Tools are the editor sidebar's palette). Each Tool has its own instructions (prompt, settings) and takes typed inputs: a segment, line, word, page, flow or document, joined on the canvas. 'Workflow', 'chain' and 'node' leave the screen. 'Action' stays the engine's undoable edit, never a run's unit."
   - id: 2
     group: "Vocabulary"
     question: "On screen, do we say \"compound tool\", or only \"Tool\" with \"made of 3 tools\" under it?"
@@ -36,7 +36,7 @@ questions:
     recommended: "The second: 1.0 trains Read a Line and Find Regions; every other step says \"cannot be taught yet\" with its reason, as `DISTIL` already does."
     specs: "compute/distillation.md"
     milestone: "read-any-hand"
-    answer: null
+    answer: "Owner 2026-11-28: there is an order of trainables: regions, lines, spaCy, KG, the kinds of reader. 1.0 does the obvious ones: YOLO, spaCy, Kraken, MLX vision models, Hugging Face. The others say 'cannot be taught yet', with the reason."
   - id: 6
     group: "Trainable everything"
     question: "Must every model-running step have an error measure in 1.0, even untrainable ones?"
@@ -78,7 +78,7 @@ questions:
     recommended: "Nightlies go to the Dev channel only; Alpha and Beta are promoted by hand from a nightly the owner tested (this reverses the 2026-11-18 \"every nightly is published with `--public`\")."
     specs: "harness/release-and-versioning.md"
     milestone: "release-and-versioning"
-    answer: null
+    answer: "Owner 2026-11-28: nightlies go to Dev. Alpha goes out about weekly, and Beta when an Alpha is ready and tested."
   - id: 12
     group: "Release and channels"
     question: "Apply the 2026-10-04 tier moves and add the missing areas to `features.yaml` now?"
@@ -106,7 +106,7 @@ questions:
     recommended: "Yes."
     specs: "harness/issues-and-labels.md"
     milestone: "Builder"
-    answer: null
+    answer: "Owner 2026-11-28: yes, apply directly (no read-only first pass). Each close has a reason comment with evidence, plus the 10% second-model review. An issue with a residue is retitled and kept."
   - id: 16
     group: "Backlog"
     question: "Merge to 13 milestones (11.2), in two stages?"
@@ -127,14 +127,14 @@ questions:
     recommended: "Yes; review the number on 20 December against the ETA view."
     specs: "harness/builder.md"
     milestone: "Builder"
-    answer: null
+    answer: "Owner 2026-11-28: 6 writing lanes + 1 spec lane."
   - id: 19
     group: "Focus"
     question: "Pause the knowledge-graph, read-any-hand product steps, canvas organise and the code audit now (section 8)?"
     recommended: "Yes."
     specs: "specs/build-order.md"
     milestone: "Builder"
-    answer: null
+    answer: "Owner 2026-11-28: keep KG, canvas organize and read-any-hand working forward so they aren't forgotten: give each a phase, and one slot of the 6 rotates through them. The code audit runs behind each phase."
   - id: 20
     group: "Focus"
     question: "Of the six Fable spec lanes: run `spec-seg-metadata` now, let the three already sent finish, hold `spec-research` and `spec-affordances`?"
@@ -212,3 +212,13 @@ questions:
     specs: "harness/release-channels-and-feature-tiers.md"
     milestone: "release-channels"
     answer: null
+  - id: site
+    group: "Added 2026-11-28"
+    question: "site"
+    recommended: ""
+    answer: "Owner 2026-11-28: the website keeps offering the Dev build for now, and changes once channels are switched on."
+  - id: central
+    group: "Added 2026-11-28"
+    question: "central"
+    recommended: ""
+    answer: "Owner 2026-11-28: yes, all of it. AGENTS.md names this plan as the master order; the builder reads roadmap.yaml and questions.yaml, with a console page and live ETA."
