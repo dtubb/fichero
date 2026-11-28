@@ -785,8 +785,9 @@ the browse→read flow down the centre.
   `fichero/Tests/Unit/general/Models/PaneSplitAddsKindTests.swift::splitAddsTheChosenKind`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuEntriesShapeTests.swift::testNoPinButtonNoSecondPinTitleNoOneStepSplit`,
   `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`,
-  `fichero/Tests/Unit/general/Views/Shell/PaneOptionsTests.swift`.
-  No test proves the menu's order, Pin Pane being a toggle, or Font sitting under Pane Options.
+  `fichero/Tests/Unit/general/Views/Shell/PaneOptionsTests.swift`,
+  `fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift` (the menu's order the same in every pane, Pin Pane a
+  checked toggle, Font under Pane Options, Focus acting on its own pane).
   *Not built 2026-11-28 (view choosers review):* no pane head holds an order picker: it is at the top of the order list in the Segments pane and in two Inspector sections (`ReadingOrderPicker`, mounted by `ReadingOrderList`), each with its own shown order; Order ▸ under Pane Options is not built. Section I proposes the bottom bar for it (`panes.choosers.chips-in-the-bottom-bar`), and this entry stands as written until question 10 of the review is answered.
 - `panes.head.kind-switcher-everywhere` — **[PARTIAL]** (#4706; Reader fixed d8621ecc3, pinned by
   `PaneHeadKindSwitcherParityTests`; Chat follows → #4705 increment 6) every pane head

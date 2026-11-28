@@ -37,4 +37,25 @@ struct PaneMenuOrderTests {
         #expect(PaneMenuEntries.rows(everything).first { $0.item == .link }?.enabled == PaneMenuEntries.linkingIsBuilt)
         #expect(!PaneMenuEntries.linkingIsBuilt)
     }
+
+    @Test("Pin Pane is a checked toggle; the rest are submenus or buttons")
+    func pinIsAToggle() {
+        #expect(PaneMenuItem.pin.control == .toggle)
+        #expect([PaneMenuItem.pane, .viewAs, .paneOptions, .splitRight, .splitBelow].allSatisfy { $0.control == .submenu })
+        #expect([PaneMenuItem.focus, .link, .close].allSatisfy { $0.control == .button })
+    }
+
+    @Test("Font sits under Pane Options, never at the menu's top level")
+    func fontIsAPaneOption() {
+        #expect(!PaneMenuItem.allCases.map(\.title).contains("Font"))
+        #expect(PaneMenuEntries.paneOptions(offersFont: true, show: nil, offersOrder: false) == [.font])
+    }
+
+    @Test("Focus on Pane acts on the pane it is chosen in, and Leave Focus on that same pane")
+    func focusActsOnItsOwnPane() {
+        let mine = UUID(), other = UUID()
+        #expect(PaneMenuEntries.focusing(leaf: mine, focused: nil) == mine)
+        #expect(PaneMenuEntries.focusing(leaf: mine, focused: other) == mine)
+        #expect(PaneMenuEntries.focusing(leaf: mine, focused: mine) == nil)
+    }
 }
