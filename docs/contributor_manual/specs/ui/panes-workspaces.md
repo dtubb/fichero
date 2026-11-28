@@ -1313,9 +1313,12 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   with the head's pin button removed (`panes.head.one-menu-button`). *Built 2026-11-27:* (#7103) the menu button is the head's far left, with the pane's
   icon, name and chevron (`PaneKindSelector` draws `PaneChromeMenu`; `PaneMenuContext`); the view chooser at the left is
   removed, its views being View As ▸; Pin Pane and Close Pane are plain labelled entries with icons. *Built (#6741, 2026-11-28):*
-  What to Show ▸ in the menu, as Pane Options ▸ Show ▸. Not seen in the running app. *Not built:* Link…, and a Preview showing a page
+  What to Show ▸ in the menu, as Pane Options ▸ Show ▸. *Built (#6741, 2026-11-28):* every pane's menu lists every entry in
+  one order, Pane ▸, View As ▸, Pane Options ▸, Split Right ▸, Split Below ▸, Focus on Pane, Pin Pane, Link…, Close
+  Pane (`PaneMenuItem`, `PaneMenuEntries.rows`); one a kind lacks is shown disabled; Link… is there, disabled until
+  `panes.link.from-the-pane-menu` is built. Not seen in the running app. *Not built:* Link… and Unlink acting, and a Preview showing a page
   focused from the menu opening the page reader as ⌃⌘R does (it shows the pane alone). *Tests:*
-  `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`,
+  `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`, `fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`.
 - `panes.chrome.head-keeps-only-what-moves` — **[GAP]** (#5435; ruled by the owner 2026-11-13) with the pane menu on
   the right, the head's LEFT is for moving through what the pane shows and nothing else: ‹ › previous and next,
