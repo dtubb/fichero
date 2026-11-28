@@ -191,6 +191,14 @@ struct IDPrefixStrippingTests {
         #expect(extractActualId(from: "workflow:wf-42") == "wf-42")
     }
 
+    @Test("A prefix with nothing after it gives the empty id and does not trap",
+          arguments: ["doc:", "doc::", ":", "::", "x:"])
+    func prefixWithNoBody(dropped: String) {
+        // The string can be text dropped from another app: `split` omits
+        // empty pieces, so an unchecked `[1]` trapped on each of these.
+        #expect(extractActualId(from: dropped).isEmpty)
+    }
+
     @Test("Cross-view drag: bare UUID from library grid passes through unchanged")
     func crossViewDragBareUUID() {
         // The library grid's `.draggable(doc.id)` (LibraryView+DisplayModes
