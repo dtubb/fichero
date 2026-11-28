@@ -9,12 +9,12 @@ import Testing
 
 struct ActivityPaneRunOutlineTests {
     private static var run: ActivityMonitorRow {
-        let f = ActivityPaneFixture.self
-        let pages = (1 ... 4).map { f.page("p\($0)", .done, doc: "d\($0)") }
-            + [f.page("p5", .running, doc: "d5"), f.page("p6", .waiting, doc: "d6"), f.page("p7", .failed, doc: "d7")]
-        return f.row("run", .running, kind: .run, name: "Letters", children: [
-            f.row("prep", .done, kind: .step, name: "Prepare", children: [f.page("prep-p1", .done, doc: "d1")]),
-            f.row("find", .running, kind: .step, name: "Find Lines", children: pages, done: 4, total: 7)
+        let fix = ActivityPaneFixture.self
+        let pages = (1 ... 4).map { fix.page("p\($0)", .done, doc: "d\($0)") }
+            + [fix.page("p5", .running, doc: "d5"), fix.page("p6", .waiting, doc: "d6"), fix.page("p7", .failed, doc: "d7")]
+        return fix.row("run", .running, kind: .run, name: "Letters", children: [
+            fix.row("prep", .done, kind: .step, name: "Prepare", children: [fix.page("prep-p1", .done, doc: "d1")]),
+            fix.row("find", .running, kind: .step, name: "Find Lines", children: pages, done: 4, total: 7)
         ])
     }
 
