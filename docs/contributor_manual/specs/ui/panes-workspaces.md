@@ -1350,6 +1350,8 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   *Owner ruling 2026-11-28:* no ▲▼ rendition steppers in the head; the renditions menu is always there, naming the
   rendition shown ("Original" when the page has no other), with a tooltip saying what a rendition is
   (`PreviewHeadContentControls.renditionTitle`; test `PreviewSelectionDefaultsTests::renditionAlwaysNamed`).
+  *Owner ruling 2026-11-28:* every head capsule is one height, a little shorter (24pt, `PaneHeadMetrics.capsuleHeight`),
+  small controls inside it (test `PaneHeadCollapsesTests::testEveryCapsuleIsTheOneShortHeight`).
   *Not built:* the Canvas's and the 3D Space's tools in the head's centre (still in the bottom bar and over the view);
   the segment level at the left; retiring the "…" overflow, which today is how a narrow head fits its pane
   (`PaneHeadCollapsesTests`, #5213), so retiring it waits on where a narrow head's tools go; the PDF footer's
