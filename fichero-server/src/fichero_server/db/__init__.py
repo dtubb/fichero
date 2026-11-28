@@ -201,14 +201,15 @@ def _vector_compaction_interval() -> int:
         return 200
 
 
-def _scope_cte(docs: str) -> str:
-    """``WITH RECURSIVE scope(id)``: the folder bound as ``$folder`` and every document filed under it.
+def _subtree_cte(name: str, param: str, docs: str = "documents") -> str:
+    """``WITH RECURSIVE <name>(id)``: the document bound at ``param`` and every document filed under it.
 
-    ``docs`` is a table name from ``Database._sql_table_name``, never a caller value.
+    ``UNION`` (not ``UNION ALL``) drops rows already seen, so a ``parent_id`` loop still ends. ``name``,
+    ``param`` and ``docs`` are constants or a table name from ``Database._sql_table_name``, never caller values.
     """
     return (
-        f"WITH RECURSIVE scope(id) AS (SELECT id FROM {docs} WHERE id = $folder "
-        f"UNION SELECT d.id FROM {docs} d JOIN scope s ON d.parent_id = s.id)"
+        f"WITH RECURSIVE {name}(id) AS (SELECT id FROM {docs} WHERE id = {param} "
+        f"UNION SELECT d.id FROM {docs} d JOIN {name} s ON d.parent_id = s.id)"
     )
 
 
@@ -2016,20 +2017,12 @@ class Database(DatabaseEmbeddingMixin):
         """Execute + ``fetchone`` atomically under the lock (#2508); ``committed`` as `execute_fetchall`."""
         return self._execute(sql, params, fetch="one", committed=committed)
 
-    # Restricts a dedup query to the destination subtree (2026-08-11): the
+    # Restricts a dedup query to the destination subtree (``_subtree_cte``, 2026-08-11): the
     # skip-set used to be library-GLOBAL, so importing a folder that already
     # existed elsewhere — or re-importing after an interrupted import — skipped
     # every file that existed ANYWHERE, leaving the new tree Swiss-cheese.
     # Scoped to the import root, a same-destination re-import stays idempotent
     # (and REPAIRS a partial import), while a new destination gets a full copy.
-    _SUBTREE_CTE = """
-        WITH RECURSIVE subtree(id) AS (
-            SELECT id FROM documents WHERE id = ?
-            UNION ALL
-            SELECT d.id FROM documents d JOIN subtree s ON d.parent_id = s.id
-        )
-    """
-
     def ingest_dedup_source_sizes(self, root_id: str | None = None) -> dict[str, int]:
         """source_path → stored file_size for every non-failed document.
 
@@ -2053,7 +2046,7 @@ class Database(DatabaseEmbeddingMixin):
             rows = self.execute_fetchall(body)
         else:
             rows = self.execute_fetchall(
-                self._SUBTREE_CTE + body + " AND id IN (SELECT id FROM subtree)",
+                _subtree_cte("subtree", "?") + body + " AND id IN (SELECT id FROM subtree)",
                 [root_id],
             )
         return {row[0]: int(row[1]) for row in rows if row[0] and row[1] is not None}
@@ -2076,7 +2069,7 @@ class Database(DatabaseEmbeddingMixin):
             rows = self.execute_fetchall(body)
         else:
             rows = self.execute_fetchall(
-                self._SUBTREE_CTE + body + " AND id IN (SELECT id FROM subtree)",
+                _subtree_cte("subtree", "?") + body + " AND id IN (SELECT id FROM subtree)",
                 [root_id],
             )
         return {(row[0], int(row[1]), row[2]) for row in rows if row[0] and row[1] is not None and row[2]}
@@ -2105,7 +2098,7 @@ class Database(DatabaseEmbeddingMixin):
             rows = self.execute_fetchall(body)
         else:
             rows = self.execute_fetchall(
-                self._SUBTREE_CTE + body + " AND id IN (SELECT id FROM subtree)",
+                _subtree_cte("subtree", "?") + body + " AND id IN (SELECT id FROM subtree)",
                 [root_id],
             )
         return {
@@ -4080,7 +4073,7 @@ class Database(DatabaseEmbeddingMixin):
             )
 
         sql = f"""
-        {_scope_cte(docs)},
+        {_subtree_cte("scope", "$folder", docs)},
         ends(id) AS (
             SELECT id FROM scope
             UNION SELECT id FROM {items} WHERE folder_id IN (SELECT id FROM scope)
@@ -4127,7 +4120,7 @@ class Database(DatabaseEmbeddingMixin):
         for model in (Document, CanvasItem, TypedLink):
             self._ensure_table(model)
         sql = f"""
-        {_scope_cte(docs)},
+        {_subtree_cte("scope", "$folder", docs)},
         s AS (SELECT id, text, payload, folder_id FROM {items}
               WHERE kind = $kind AND folder_id IN (SELECT id FROM scope)),
         m AS (SELECT to_id, count(*) AS n, list(from_id ORDER BY from_id)[1:$cap] AS ids FROM {links}
@@ -4164,7 +4157,7 @@ class Database(DatabaseEmbeddingMixin):
         for model in (Document, ReadingOrder, ReadingOrderEntry):
             self._ensure_table(model)
         sql = f"""
-        {_scope_cte(docs)},
+        {_subtree_cte("scope", "$folder", docs)},
         o AS (SELECT id, name, kind, owner_kind, owner_id FROM {orders}
               WHERE owner_kind IS NOT NULL AND deleted_at IS NULL AND document_id IN (SELECT id FROM scope)),
         c AS (SELECT order_id, count(*) AS n FROM {entries} WHERE order_id IN (SELECT id FROM o) GROUP BY order_id)
