@@ -685,6 +685,18 @@ def _cancel_run(db: "Database", job_id: str) -> str:
     return _job_row(db, job_id)[1]
 
 
+def step_run_is_gone(db: "Database", run_id: str) -> bool:
+    """The run a recipe parked on has no job row and no state of its own: nothing is left to adopt. The open (`resume`) and
+    the lane's retake (`recipes.runner._hold_if_step_run_is_gone`) both ask here. A run whose row alone was cleared is not gone."""
+    from fichero_server.execution.runner import _get_workflow_state  # noqa: PLC0415
+
+    if db.execute_fetchone("SELECT 1 FROM jobs WHERE id = ?", [run_id]) is not None:
+        return False
+    return _get_workflow_state(run_id) is None
+
+
+
+
 PAUSING = "Pausing at its next step"
 #: A recipe run off the lane while its pause holds (`recipes/runner.py`): parked on its paused step run, or between steps.
 PAUSED_WITH_RUN = "Paused with its run"
@@ -2955,12 +2967,15 @@ def resume(db: "Database") -> None:
         f"WHERE state IN ('waiting', 'running') AND reason IN (?, ?, ?){not_live}",
         [PAUSING, PAUSED_REASON, PAUSING, PAUSED_WITH_RUN, PAUSED_BETWEEN_STEPS, *live],
     )
-    # A recipe parked on a step's run whose row is gone (deleted, or swept above) says so: Continue runs that step again.
-    for job_id, detail in db.execute_fetchall(
-        "SELECT id, detail FROM jobs WHERE state = 'paused' AND reason = ? AND detail IS NOT NULL", [PAUSED_WITH_RUN]
+    # A recipe parked on a step's run that is gone (deleted, or swept above) says so: Continue runs that step again. One
+    # read finds the parked rows whose run has no row; a detail that is not a JSON object names no run.
+    for job_id, child in db.execute_fetchall(
+        "SELECT p.id, p.child FROM (SELECT id, CASE WHEN json_valid(detail) THEN "
+        "json_extract_string(detail, '$.awaiting.child') END AS child FROM jobs WHERE state = 'paused' AND reason = ?) p "
+        "WHERE p.child IS NOT NULL AND NOT EXISTS (SELECT 1 FROM jobs c WHERE c.id = p.child)",
+        [PAUSED_WITH_RUN],
     ):
-        child = (json.loads(detail).get("awaiting") or {}).get("child")
-        if child and db.execute_fetchone("SELECT 1 FROM jobs WHERE id = ?", [child]) is None:
+        if step_run_is_gone(db, child):
             db.execute("UPDATE jobs SET reason = ? WHERE id = ?", [STEP_RUN_GONE, job_id])
     # Nothing starts by itself after a quit (owner 2026-11-13, `activity.launch.nothing-starts-one-alert`): every row the
     # quit or a crash left unfinished, running or still queued, is PAUSED and says so; the launch alert lists them

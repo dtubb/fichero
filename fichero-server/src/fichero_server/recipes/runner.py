@@ -458,13 +458,8 @@ def _hold_if_step_run_is_gone(db: Any, thread_id: str) -> None:
     """The run this recipe parked on has no job row and no state of its own (it was deleted): the recipe is held, paused, for
     the person's Continue, which runs that step again (`pause_recipe`). Read as a failed step, the recipe went on to its next
     steps by itself (`activity.run.failed-is-never-requeued-by-itself`, #6584). A run whose row alone was cleared is adopted."""
-    from fichero_server.execution.runner import _get_workflow_state
-
-    try:
-        jobs._job_row(db, thread_id)
-    except KeyError:
-        if _get_workflow_state(thread_id) is None:
-            raise jobs.JobPaused(jobs.STEP_RUN_GONE) from None
+    if jobs.step_run_is_gone(db, thread_id):
+        raise jobs.JobPaused(jobs.STEP_RUN_GONE)
 
 
 def _park(db: Any, job_id: str, detail: dict[str, Any], card: dict[str, Any], thread_id: str) -> None:
