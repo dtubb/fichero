@@ -64,7 +64,13 @@ def test_the_review_runs_as_the_jailed_worker_and_its_own_shell_reads_the_token(
                               argv=lambda argv, cwd=None: seen.update(argv=argv, cwd=cwd) or ["true"])
     monkeypatch.setattr(jail, "load", lambda root: j)
     monkeypatch.setattr(bt.subprocess, "run", lambda argv, **k: bt.subprocess.CompletedProcess(argv, 0, "AGREE\nfine", ""))
+    import pytest
+    with pytest.raises(RuntimeError, match="the worker has no claude"):
+        bt.ask_model(tmp_path, "the prompt", "sonnet")
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "claude").write_text("")
     assert bt.ask_model(tmp_path, "the prompt", "sonnet").startswith("AGREE")
     sh = seen["argv"][-1]
     assert '"$(cat ' in sh and ".claude-token" in sh and "-p --model sonnet <" in sh and seen["cwd"] == "/tmp"
+    assert f"exec {tmp_path}/bin/claude " in sh, "the worker's own copy, never the manager's claude from PATH"
     assert (tmp_path / "prompt.txt").read_text() == "the prompt", "the prompt goes by file, never on the command line"
