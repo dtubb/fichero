@@ -79,6 +79,20 @@ final class PaneHeadCollapsesTests: XCTestCase {
                                  "the tools sit left of the menu's island, outside its glass")
     }
 
+    /// `panes.chrome.head-keeps-only-what-moves` (#6741): the head's centre holds the current view's own tools; its
+    /// right holds the one menu. What breaks without this: the tools hug the menu at the right edge again.
+    func testAWideHeadCentresItsToolsAndKeepsTheMenuAloneAtTheRight() async throws {
+        let probe = Probe()
+        let wide = host(width: 900, probe: probe)
+        defer { wide.window?.contentView = nil }
+        let toolsFrame = try await frame(PaneHeadMetrics.controlsIdentifier, in: probe, under: wide)
+        let tools = try XCTUnwrap(toolsFrame)
+        let menuFrame = try await frame(PaneHeadMetrics.menuIslandIdentifier, in: probe, under: wide)
+        let menuIsland = try XCTUnwrap(menuFrame)
+        XCTAssertGreaterThan(menuIsland.minX - tools.maxX, 100, "the tools sit in the centre, not beside the menu")
+        XCTAssertLessThan(abs(tools.midX - 450), 200, "the tools sit near the head's middle")
+    }
+
     /// The frame the head reported for this part (in the hosting view's space); waits for SwiftUI's layout
     /// unless told not to.
     private func frame(_ part: String, in probe: Probe, under root: NSView, waiting: Bool = true) async throws -> CGRect? {

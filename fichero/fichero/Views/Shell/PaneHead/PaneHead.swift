@@ -438,24 +438,30 @@ extension PaneHead {
     /// The pane's own controls (the Source pane's zoom) are an island of their own beside the menu's island
     /// (`panes.head.one-menu-button`, #6741); once everything is folded, one island holds the "…".
     /// AnyView per rung is load-bearing (the #4331 rule, as the crumb ladder).
+    /// `panes.chrome.head-keeps-only-what-moves` (#6741): the current view's own tools in the head's CENTRE, the one
+    /// menu alone at its RIGHT. A narrow head still folds, tools first, into the "…" (#5213).
     private var controlsCapsule: some View {
         ViewThatFits(in: .horizontal) {
             AnyView(HStack(spacing: PaneHeadMetrics.capsuleSpacing) {
+                Spacer(minLength: 0)
                 toolsIsland
+                Spacer(minLength: 0)
                 menuIsland { chromeControls }
             })
             AnyView(HStack(spacing: PaneHeadMetrics.capsuleSpacing) {
+                Spacer(minLength: 0)
                 toolsIsland
+                Spacer(minLength: 0)
                 menuIsland { overflowMenu { chromeControls } }
             })
-            AnyView(menuIsland { overflowMenu { controls(); chromeControls } })
+            AnyView(menuIsland { overflowMenu { controls(); toolsToggle; chromeControls } })
         }
     }
 
-    /// The pane's own controls in their island; none when the pane has no controls.
+    /// The current view's own tools (a page's zoom and markup toggle), in their island; none when it has none.
     @ViewBuilder
     private var toolsIsland: some View {
-        if Controls.self != EmptyView.self {
+        if Controls.self != EmptyView.self || Tools.self != EmptyView.self {
             capsule { inRowControls }
         }
     }
@@ -468,11 +474,11 @@ extension PaneHead {
 
     /// The pane's own controls sitting in the row (not folded), reported to the test probe.
     private var inRowControls: some View {
-        HStack(spacing: 6) { controls() }
+        HStack(spacing: 6) { controls(); toolsToggle }
             .reportsFrame(PaneHeadMetrics.controlsIdentifier, to: onPartFrame)
     }
 
-    /// Shared chrome, automatic: the pane menu (Pin Pane is in it, #6741) and the tools row's toggle.
+    /// Shared chrome, automatic: the pane menu (Pin Pane is in it, #6741), alone at the head's right.
     @ViewBuilder
     private var chromeControls: some View {
         PaneChromeMenu(
@@ -484,8 +490,12 @@ extension PaneHead {
             closeTitle: showsClose ? (isInSplit ? "Close This Split" : "Close Pane") : nil,
             onClose: showsClose ? { closePane() } : nil
         )
+    }
+
+    /// The tools row's toggle (a page's markup pencil), with the view's tools in the centre.
+    @ViewBuilder
+    private var toolsToggle: some View {
         if Tools.self != EmptyView.self {
-            Divider().frame(height: PaneHeadMetrics.dividerHeight)
             Button {
                 withAnimation(.snappy(duration: 0.16)) { showsTools.toggle() }
             } label: {

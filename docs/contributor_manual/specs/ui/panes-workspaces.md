@@ -1315,7 +1315,7 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   `panes.link.from-the-pane-menu` is built. *Not built:* Link… and Unlink acting, and a Preview showing a page
   focused from the menu opening the page reader as ⌃⌘R does (it shows the pane alone). *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`, `fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift`.
-- `panes.chrome.head-keeps-only-what-moves` — **[GAP]** (#5435; ruled by the owner 2026-11-13) with the pane menu on
+- `panes.chrome.head-keeps-only-what-moves` — **[PARTIAL]** (#5435; ruled by the owner 2026-11-13) with the pane menu on
   the right, the head's LEFT is for moving through what the pane shows and nothing else: ‹ › previous and next,
   ↑ up to the parent, the path, and the content's own controls where it has them (a page's rendition choice and page
   count "9/110", the segment level). The head's CENTRE holds the current view's own tools (owner 2026-11-13): the
@@ -1328,6 +1328,16 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   since less chrome leaves one component to tune. The path itself stays as `panes.chrome.breadcrumb-only-when-pinned`
   says (owner 2026-11-13): on the Mac only a pinned pane shows it, the window toolbar shows the rest; every pane keeps
   ‹ › ↑.
+  *Built (#6741, 2026-11-28):* the head's left is the view chooser's navigation only (Source: ↑ ‹ 1/40 ›, then the
+  page's rendition stepper and menu and its Pass, `PreviewHeadContentControls`); its centre is the pane's own tools
+  between two spacers, the tools row's toggle (a page's markup pencil) with them (Source: the zoom toggle and full
+  screen); its right is the one menu, alone in its island; right-clicking the head opens the same menu.
+  *Not built:* the Canvas's and the 3D Space's tools in the head's centre (still in the bottom bar and over the view);
+  the segment level at the left; retiring the "…" overflow, which today is how a narrow head fits its pane
+  (`PaneHeadCollapsesTests`, #5213), so retiring it waits on where a narrow head's tools go; the PDF footer's
+  repeated close, title and pin. *Tests:*
+  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadCentresItsToolsAndKeepsTheMenuAloneAtTheRight`,
+  `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift::leftKeepsOnlyWhatMoves`.
 - `panes.chrome.breadcrumb-only-when-pinned` — **[OK]** (#5437, macOS; iOS keeps the crumb, it has no toolbar path; pinned by `BreadcrumbOnlyWhenPinnedShapeTests`) the breadcrumb shows only on a
   pinned pane; on an unpinned pane it repeats the window toolbar and is hidden.
 - `panes.chrome.breadcrumb-opens-like-the-sidebar` — **[PARTIAL]** (#5633; implemented with unit
