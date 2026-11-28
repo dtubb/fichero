@@ -98,6 +98,17 @@ extension WindowState {
         paintWidth = min(max(paintWidth * (larger ? 1.25 : 0.8), 4), 120)
     }
 
+    /// The points ⌥-clicked in Select (`source.editor.make-new-in-the-preview`), finished as a baseline whatever the
+    /// Shape tool's kind is. Nil with none; with one, nil too, the point is kept and the notice says why.
+    func closeClickedBaseline() -> [[Double]]? {
+        guard drawingPoints.count >= SegmentShapes.DrawKind.baseline.minimumPoints else {
+            if !drawingPoints.isEmpty { segmentNotice = SegmentShapes.DrawKind.baseline.tooFewWords }
+            return nil
+        }
+        defer { drawingPoints = [] }
+        return drawingPoints
+    }
+
     /// A click on a segment in Order: numbered next, or, clicked again, its number taken away.
     func clickInOrder(_ segmentId: String, after selected: String?) {
         if let index = orderClicks.firstIndex(of: segmentId) {

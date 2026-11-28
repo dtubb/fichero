@@ -18,4 +18,17 @@ struct PreviewMakeNewSegmentTests {
         let event = PreviewPointerEvent(phase: .pressed, point: .zero, shift: false, clickCount: 1, option: true)
         #expect(event.option && !event.control)
     }
+
+    @Test("points ⌥-clicked in Select finish as a baseline whatever the Shape tool's kind; one point makes nothing and says so")
+    func clickedPointsFinishAsABaseline() {
+        let windowState = WindowState(libraryId: LibraryManager.globalLibraryId)
+        windowState.shapeKind = .polygon
+        windowState.drawingPoints = [[0.1, 0.5]]
+        #expect(windowState.closeClickedBaseline() == nil)
+        #expect(windowState.segmentNotice == SegmentShapes.DrawKind.baseline.tooFewWords)
+        #expect(windowState.drawingPoints == [[0.1, 0.5]])
+        windowState.drawingPoints.append([0.6, 0.5])
+        #expect(windowState.closeClickedBaseline() == [[0.1, 0.5], [0.6, 0.5]])
+        #expect(windowState.drawingPoints.isEmpty)
+    }
 }

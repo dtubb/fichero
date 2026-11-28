@@ -281,6 +281,10 @@ extension ZoomableImagePreview {
         // Return leaves the Order tool, which sends its clicks (`segment-editor.order-by-clicking`).
         if windowState?.orderArmed == true { windowState?.chooseSegmentTool(nil); return .handled }
         guard let windowState, !windowState.drawingPoints.isEmpty else { return .ignored }
+        if windowState.activeMarkupTool == .select {  // points ⌥-clicked in Select are a baseline, whatever the Shape tool's kind
+            if let points = windowState.closeClickedBaseline() { drawSegmentShape(.baseline, points: points, selectingResult: true) }
+            return .handled
+        }
         if let points = windowState.closeDrawing() { drawSegmentShape(windowState.shapeKind, points: points) }
         return .handled
     }

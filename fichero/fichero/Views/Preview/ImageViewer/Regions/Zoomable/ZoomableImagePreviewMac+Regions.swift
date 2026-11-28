@@ -182,7 +182,10 @@ extension ZoomableImagePreview {
                 onOpenRegion: { index in openRegion(atIndex: index) },
                 onReshapeCommit: { index, target, points in reshapeSegment(index: index, target, to: points) },
                 drawKind: windowState?.shapeKind ?? .box,
-                onDrawShapeCommit: { kind, points in drawSegmentShape(kind, points: points) },
+                // A baseline ⌥-clicked in Select is selected and opened for text (`source.editor.make-new-in-the-preview`).
+                onDrawShapeCommit: { kind, points in
+                    drawSegmentShape(kind, points: points, selectingResult: windowState?.activeMarkupTool == .select)
+                },
                 onDrawBox: { box in drawBoxOfLastKind(box) },
                 onDrawRegionBox: { box in
                     drawSegmentShape(.polygon, points: SegmentShapes.corners(ofRect: box), selectingResult: true)

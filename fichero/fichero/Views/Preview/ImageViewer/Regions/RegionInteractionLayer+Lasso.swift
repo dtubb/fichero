@@ -30,17 +30,13 @@ extension RegionInteractionLayer {
     }
 
     /// ⌥-drag from empty page in Select (`source.editor.make-new-in-the-preview`): a box; letting go makes a segment.
+    /// A ⌥-click with no drag places a point of a baseline instead; a ⌥-double-click (or Return) finishes the baseline
+    /// as a line, Escape abandons it, and a press without ⌥ drops it (`handleDrawShape`).
     func handleBoxDraw(_ event: PreviewPointerEvent, at viewPoint: CGPoint, in size: CGSize) -> Bool {
         guard let windowState else { return false }
         switch event.phase {
         case .pressed:
-            guard event.option, !event.control, event.clickCount == 1, isBandSelecting, drawsSegments, onDrawBox != nil,
-                  !hitsAnything(at: viewPoint, in: size) else { return false }
-            boxDrawActive = true
-            windowState.boxDrawing = true
-            bandStart = viewPoint
-            bandCurrent = viewPoint
-            return true
+            return pressForNewSegment(event, at: viewPoint, in: size, windowState)
         case .dragged:
             guard boxDrawActive else { return false }
             if windowState.boxDrawing { bandCurrent = viewPoint } else { bandStart = nil; bandCurrent = nil }
@@ -48,12 +44,31 @@ extension RegionInteractionLayer {
         case .released:
             guard boxDrawActive else { return false }
             defer { boxDrawActive = false; bandStart = nil; bandCurrent = nil; windowState.boxDrawing = false }
-            if windowState.boxDrawing, let start = bandStart,
-               let box = BoundingBoxGeometry.normalizedBox(from: start, to: viewPoint, in: size, visible: visible) {
+            guard windowState.boxDrawing, let start = bandStart else { return true }
+            if let box = BoundingBoxGeometry.normalizedBox(from: start, to: viewPoint, in: size, visible: visible) {
                 onDrawBox?(box)
+            } else if onDrawShapeCommit != nil {
+                drawingPoints.append([Double(event.point.x), Double(event.point.y)])  // a click, not a drag
             }
             return true
         }
+    }
+
+    /// The ⌥-press of `handleBoxDraw`: a single press begins a box (or a click); a double one finishes the baseline.
+    private func pressForNewSegment(
+        _ event: PreviewPointerEvent, at viewPoint: CGPoint, in size: CGSize, _ windowState: WindowState
+    ) -> Bool {
+        guard event.option, !event.control, isBandSelecting, drawsSegments, onDrawBox != nil,
+              !drawingPoints.isEmpty || !hitsAnything(at: viewPoint, in: size) else { return false }
+        if event.clickCount >= 2 {
+            if let points = windowState.closeClickedBaseline() { onDrawShapeCommit?(.baseline, points) }
+            return true
+        }
+        boxDrawActive = true
+        windowState.boxDrawing = true
+        bandStart = viewPoint
+        bandCurrent = viewPoint
+        return true
     }
 
     func openNewSegmentForText(_ id: String?) {
