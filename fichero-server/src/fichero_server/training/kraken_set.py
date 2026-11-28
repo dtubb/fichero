@@ -87,7 +87,8 @@ class TrainingSet:
 
     def summary(self) -> dict[str, Any]:
         """The set in numbers, without its page list: what a job's card and a preview carry."""
-        return {k: v for k, v in self.manifest().items() if k != "pages"} | {"pages": len(self.pages)}
+        return {k: v for k, v in self.manifest().items() if k != "pages"} | {
+            "pages": len(self.pages), "trained_on": [p.document_id for p in self.pages]}
 
     def why_empty(self) -> str:
         """Why a set with no page cannot teach, from the preview's own whys (#5699): the start's refusal and the
