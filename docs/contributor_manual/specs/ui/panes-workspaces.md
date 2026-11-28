@@ -774,7 +774,9 @@ the browse→read flow down the centre.
   their own beside the menu's island. *Built (#6741, 2026-11-28):* Pane Options ▸ Show ▸ holds Source's overlays (the
   image, annotations, word boxes, regions, lines, inline text, bounding box, order numbers, the region colours), which
   the image or PDF canvas publishes to the head (`PreviewPaneChrome.showSwitches`, `SourceShowMenuItems`); the quiet
-  bar's What to show menu is gone, its Metadata saying where they went. *Built (#6741, #6458, 2026-11-28):* the head's
+  bar's What to show menu is gone, its Metadata saying where they went. *Owner ruling 2026-11-28, later (amends Show ▸
+  above):* what a page shows is Metadata, so Source's overlays are the bottom bar's Metadata again
+  (`SourceShowMenuItems` there, with its own tooltip), and Pane Options holds Font ▸ and Order ▸ only. *Built (#6741, #6458, 2026-11-28):* the head's
   left view chooser is gone; a chooser hands the head only its navigation (Source's ↑ ‹ 1/40 › as one island), and the
   menu button wears the current view's icon with a chevron, the view named in full in its tooltip
   (`PaneViewChooser.currentViewIcon`, `.navigation`). *Built (#6741, 2026-11-28):* Pane Options ▸ Order ▸ holds the

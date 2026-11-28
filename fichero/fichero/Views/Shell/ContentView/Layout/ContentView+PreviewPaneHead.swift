@@ -161,8 +161,6 @@ extension ContentView {
             switchableRoots: PaneCrumb.otherLibraries(than: windowState.libraryId)
         )
         .environment(\.offersTranscriptionFont, true)
-        // The canvas's display switches reach the pane menu's Pane Options ▸ Show ▸ (#6741).
-        .environment(previewChrome)
         // Focus on Pane, in the menu only (owner 2026-11-28), opens the page full screen as ⌃⌘R does.
         .environment(\.paneFocusAction, previewFullScreenAction(shown))
     }
