@@ -98,7 +98,6 @@ struct SidebarItemRow: View {
     @State var bookmarkPickerDocument: Document?
     @FocusState var isRenameFocused: Bool
     @State var isCommittingRename = false
-    @State var isPulsing = false
     /// This row's activity box; the row owns it, the store holds it weakly, so a row that leaves the sidebar stops
     /// costing a recompute per refresh. Set when the row appears.
     @State var activityBox: RowActivityBox?
@@ -141,14 +140,6 @@ struct SidebarItemRow: View {
     var isFolder: Bool {
         guard case .document(let doc) = item.itemType else { return false }
         return doc.docType == .folder
-    }
-
-    /// Inbox is a protected root-level folder (like Finder's "Downloads"
-    /// or Mail's "Inbox") — always at the top, never a drag source.
-    /// Matches the `buildInboxItem` builder in `SidebarItemBuilder` that
-    /// stamps the "tray.fill" icon onto the library's Inbox doc.
-    var isInboxFolder: Bool {
-        item.icon == "tray.fill"
     }
 
     /// The workflow id whose run-state this row should display, or nil for
@@ -225,11 +216,6 @@ struct SidebarItemRow: View {
         guard case .document(let doc) = item.itemType, let tracker = importService?.folderImports else { return nil }
         let error = tracker.error(for: doc.id)
         return tracker.isImporting(doc.id) || error != nil ? (tracker.isImporting(doc.id), error) : nil
-    }
-
-    var workflowProgress: Double? {
-        guard let workflowId = Self.runStateWorkflowId(for: item) else { return nil }
-        return executionObserver.getProgress(for: workflowId)
     }
 
     var isExpanded: Binding<Bool> {

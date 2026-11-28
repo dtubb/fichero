@@ -346,24 +346,6 @@ extension SidebarItemRow {
             sidebarState.dropErrorMessage = error.localizedDescription
         }
     }
-
-    /// Legacy single-target mover retained so existing call sites keep
-    /// compiling while we migrate them to `routeMove`. Documents-only.
-    func moveItemToFolder(itemId: String, targetFolderId: String) async {
-        sidebarRowLogger.debug(" moveItemToFolder: \(itemId) → \(targetFolderId)")
-
-        guard let documentStore = documentStore else { return }
-
-        let actualItemId = extractActualId(from: itemId)
-        let actualTargetId = extractActualId(from: targetFolderId)
-
-        do {
-            _ = try await documentStore.moveDocument(actualItemId, toParent: actualTargetId)
-            sidebarRowLogger.debug(" Move successful - UI updates automatically via @Published")
-        } catch {
-            sidebarRowLogger.debug(" Move failed: \(error.localizedDescription)")
-        }
-    }
 }
 
 extension SidebarItemRow {
