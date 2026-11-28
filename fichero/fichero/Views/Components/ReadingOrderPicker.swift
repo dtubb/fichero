@@ -39,6 +39,7 @@ struct ReadingOrderPicker: View {
                 // 2026-11-28: the list had lost its way to change the order).
                 Menu { items } label: { title }
                     .fixedSize()
+                    .accessibilityIdentifier("readingOrderPicker")
                     .help(ReadingOrderChoice.help(shown))
                 Spacer(minLength: 4)
                 Button { Task { await step(forward: false) } } label: {

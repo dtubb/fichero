@@ -85,6 +85,7 @@ struct ManageOrdersSheet: View {
                 }
             }
             .fixedSize()
+            .accessibilityIdentifier("manageOrdersNew")
             Button("Duplicate") { Task { await duplicate() } }.disabled(selection == nil)
             Button("Delete") {
                 if let id = selection { Task { await run("reading_order.delete", "Delete Order", ["order_id": id]) } }
