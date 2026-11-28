@@ -36,7 +36,7 @@ final class TranscriptionFontWiringShapeTests: XCTestCase {
         let menu = try AppSource.code("Views/Shell/PaneHead/PaneChromeMenu.swift")
         XCTAssertFalse(menu.contains("Menu(\"Pane Options\")"), "Pane Options is back in the pane menu")
         XCTAssertFalse(menu.contains("Menu(\"Font\")"))
-        XCTAssertTrue(try AppSource.code("Views/Components/TranscriptionFontMenu.swift").contains("Menu(\"Font\")"))
+        XCTAssertTrue(try AppSource.code("Views/Reader/TranscriptionFontMenu.swift").contains("Menu(\"Font\")"))
         XCTAssertTrue(try AppSource.code("Views/Reader/ReaderToolbar.swift").contains("TranscriptionFontMenu()"),
                       "the Source bar's What to Show menu lost the Font choice")
         XCTAssertTrue(try AppSource.code("Views/Reader/Page/ReadingPaneView+Tabs.swift")
