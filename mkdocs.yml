@@ -520,6 +520,8 @@ nav:
               - Segment Representations (earlier; first slice): contributor_manual/specs/source/segment-representations.md
               - Historical Text Normalization (earlier; the text side): contributor_manual/specs/source/historical-text-normalization.md
               - Archival Data Model (earlier; staged plan): contributor_manual/specs/source/archival-data-model-plan.md
+          - Release:
+              - Platform Floor and CI (draft): contributor_manual/specs/release/platform-floor-and-ci.md
           - Safety:
               - Undo, Trash & Rollback (overview): contributor_manual/specs/safety/undo-trash-rollback.md
               - Undo: contributor_manual/specs/safety/undo.md
