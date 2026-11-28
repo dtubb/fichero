@@ -1054,6 +1054,11 @@ def _action_order_delete(db: Database, params: ReadingOrderDeleteParams, ctx: Ac
     """Soft-delete one order. Its entries stay, so restoring brings the whole
     claim back rather than an empty order."""
     order = _live_order(db, params.order_id)
+    if order.name == AS_WRITTEN:
+        raise HTTPException(
+            status_code=409,
+            detail="the as-written order is the page's own order and cannot be deleted",
+        )
     order.deleted_at = utc_now()
     db.save(order)
 
