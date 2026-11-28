@@ -208,25 +208,27 @@ After Stage 0 the lane stands: the benchmark reruns on every adopted reader and 
 
 ### C. The held-out split in a working project
 
-- `hands.heldout.one-in-ten-silently` — **[GAP]** (#5441 → #6969) one in ten of a person's decisions is held out as
+- `hands.heldout.one-in-ten-silently` — **[OK]** (#5441 → #6969) one in ten of a person's decisions is held out as
   they work (owner 2026-11-21: one in ten is chosen per page for readings, so a page's lines are never in both
   training and test; per decision for names, pairs and claims). For readings the unit is the page: the first time a correction lands on a page the engine draws from a
   hash of the page id and a per-project salt, and a page drawn held-out has every line held out, then and later.
   Nothing in the app marks it, asks about it or changes what the person can do with it. A page a person names as
   held out (`distill.eval.held-out-checked-pages`) stays so; a page any adopted model was already trained on is never
   drawn. This is the automatic picker `training.set.held-out-picked-across-folder` asks for, with the share ruled.
-  *Test (to write):* test_held_out_one_in_ten.py (1,000 pages give 100 within the binomial band; the same page draws
+  *Test:* test_held_out_one_in_ten.py (1,000 pages give 100 within the binomial band; the same page draws
   the same way twice; a trained-on page is never drawn; no response of a correction route says which way it fell).
 - `hands.heldout.fit-half-and-report-half` — **[GAP]** (#5441 → #6969) held-out pages are cut in two by the same
   hash. Calibration, thresholds and the noise band are fitted on the fit half only; every figure shown or published
   comes from the report half only. With fewer than two pages in either half the figure is "too few to say".
   *Test (to write):* test_held_out_two_halves.py (a fit never reads a report-half page; a figure never reads a
   fit-half page). **Not built:** the owner's answer (2026-11-22) replaces the threshold above: with fewer than 5 pages in either half the figure is "not enough checked yet", with no number.
-- `hands.heldout.every-builder-refuses` — **[GAP]** (#5441 → #6969) every builder of something a model learns from
+- `hands.heldout.every-builder-refuses` — **[PARTIAL]** (#5441 → #6969) every builder of something a model learns from
   refuses a held-out page: the Kraken and vision training sets (built, `training.set.held-out-never-trained`), the
   YOLO set, the rescoring tables of section F, prompt examples, and a set packed for another place. One function
-  answers "is this page held out" and a guard finds no builder that does not call it. *Test (to write):*
-  test_every_set_builder_refuses_held_out.py.
+  (`training/held_out.py` `is_held_out`) answers "is this page held out" and a guard finds no builder in `training/`
+  that walks a scope's pages without calling it. **Built:** the Kraken and vision sets, the YOLO set and the reasons
+  job. **Not built:** the rescoring tables of section F and prompt examples (no builder in the engine), and a set
+  packed for another place. *Test:* test_every_set_builder_refuses_held_out.py.
 
 ### D. The two figures
 
