@@ -32,6 +32,9 @@ struct SegmentsPictureGrid: View {
         return FlaggedLineStore.shared(for: segmentService).flag(segmentId: id, documentId: documentId)
     }
 
+    /// The page a picture's segment verbs act on: its segment's page; nil while the segment is not loaded.
+    static func verbsPage(of id: String, in segments: [String: Segment]) -> String? { segments[id]?.documentId }
+
     var body: some View {
         ScrollView(isStrip ? .horizontal : .vertical) {
             if isStrip {
@@ -85,7 +88,13 @@ struct SegmentsPictureGrid: View {
         // A second route to Open, for touch (iPad has no double-click) and for the keyboard-less.
         .contextMenu {
             if opens(id) { OpenSegmentMenuItem(target: openTarget(id)) }
-            RunStepOnSegmentsMenu(ids: [id])
+            // The segment verbs every list offers (Convert to Region, Join, Move Into…), the one shared menu
+            // (`source.editor.segment-verbs-are-the-same-everywhere`; the owner, 2026-11-28: no Convert to Region here).
+            if let documentId = Self.verbsPage(of: id, in: segments) {
+                SegmentVerbMenu(ids: [id], documentId: documentId)
+            } else {
+                RunStepOnSegmentsMenu(ids: [id])
+            }
         }
         // Page › Segments › Open on the selected picture (#5652), the same item as its menu.
         .focusedSceneValue(\.lineVerbs, selected == id ? openTarget(id) : nil)
