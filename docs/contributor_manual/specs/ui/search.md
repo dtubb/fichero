@@ -902,10 +902,11 @@ The screen as intended. What is not built yet is tagged on its line above.
 
 > A review of search end to end, against the code and against runs on scratch projects (never a real
 > one). `→ #NEW-Sn` marks an issue the manager is asked to file; each such line also cites the open issue
-> nearest to it. Where a line here and an older line above disagree, this one is the later reading of the
-> code: `search.scope-menu` (two of its five scopes are built), `search.query-syntax-prefixes` (wired, see
-> F), `search.passage-chunking-kg-fusion-ranking` (passages are built, see E), and the Grounding paragraph
-> on embeddings.
+> nearest to it. Where a measurement here and a behaviour line in sections A to J disagree, this one is the
+> later reading of the code: `search.scope-menu` (two of its five scopes are built),
+> `search.query-syntax-prefixes` (wired, see `search.graph.scopes-read-the-record`),
+> `search.passage-chunking-kg-fusion-ranking` (passages are built, see `search.store.passages-in-one-table`),
+> and the paragraph on embeddings in the Record section below.
 >
 > **How it was measured.** (1) Real text: 18 pages of real transcriptions (12 English diary and account
 > pages, 1 early-modern Spanish notarial page with abbreviation markup, 2 Arabic, 2 Hebrew, 1 polytonic
@@ -1362,7 +1363,7 @@ finding was posted as GitHub-comment evidence with "Left OPEN; not closing mysel
   `search.syntax.every-scope-keeps-its-kind`.
 
 ## Future (ideas, not scheduled)
-- (#4167, closed as not planned) Index documents, entities and notes into system Spotlight via App Intents and CoreSpotlight with deep links; depends on view URLs (#4171). What is taken from the system's index instead is in section K.
+- (#4167, closed as not planned) Index documents, entities and notes into system Spotlight via App Intents and CoreSpotlight with deep links; depends on view URLs (#4171). What is taken from the system's index instead is in "Set beside the system's own semantic index", under Measurements.
 
 ## Record: the grounding of 2026-09-19 and the app as read on 2026-11-20
 
