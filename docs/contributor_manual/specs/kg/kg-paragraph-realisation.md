@@ -40,6 +40,11 @@ phrasing, and a verb with no inverse keeps its true subject; the paragraph lives
 each sentence is in its source's language; ordering is by time unless the reader chooses by
 source; doubt reads as words and as how many sources agree, never as a bare number.
 
+Changed by the owner's direction of 2026-11-28 (#7162): "each sentence is in its source's
+language" now describes the paragraph in the original, which stays the record. A project or
+collection with a translation language gets a second paragraph in that language, realised from
+the translations stored on the statements and shown with the first (section I).
+
 ## Measured (2026-11-21, a synthetic evaluation set, no archive data)
 
 One invented person with 21 statements, shaped like the engine's rows: day, month, year, span,
@@ -138,7 +143,8 @@ What the renderer does today, checked in the code:
   others, [Multilingual access to cultural heritage content](https://aclanthology.org/W13-2715/)
   (LaTeCH 2013), did it for museum records. Adopted now: the plan is language-neutral, so a
   grammar can replace a table later without touching the stages before it. Not adopted now: a
-  grammar; the rulings ask for the source language only.
+  grammar. The paragraph in the translation language (section I, #7162) uses the same plan and
+  the target's table, not a grammar.
 
 ## Words
 
@@ -181,6 +187,11 @@ no words; only the last two read a language's table.
   `claim:<id>:<field>`, `entity:<id>`, `table:<language>:<key>`, `punctuation`.
 - **`also_mentioned_in[]`**: `claim_id`, `text`, `document_id`, for the mention list.
 - **`ordering`** (a query value, `time` or `source`), echoed in the answer.
+- **`translation`** (#7162): null when the scope has no translation language; otherwise `target`,
+  `paragraph` and `sentences[]` of the same shape, each clause with `translation_state`
+  (`machine`, `corrected`, `stale`, `none`). A segment origin there is one of
+  `claim:<id>:translation:<target>:<field>`, `claim:<id>:<field>` (an untranslated part),
+  `entity:<id>`, `table:<language>:<key>`, `punctuation`.
 
 ## Behaviors
 
@@ -487,6 +498,29 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   migration risk in `kg-readable-representation.md`). Test (to write):
   `test_no_route_writes_a_model_biography`.
 
+### I. Two paragraphs: the original, and the translation language (#7162)
+
+- `kg.para.two-paragraphs` — **[GAP]** (#7162; `kg.lang.shown-together`,
+  `kg.lang.translation-is-a-field-on-the-statement` in `kg-entities-and-statements.md`) the
+  route returns the paragraph in the original as today, and, when the name's scope has a
+  translation language, a second paragraph under `translation`. Both come from ONE plan (stages
+  1 to 5): the same statements, units and order, so clause n of one is clause n of the other and
+  names the same statement ids. The last two stages run twice: once with each statement's
+  original words and its language's table, once with each statement's current translation for
+  the target and the target's table (a level such as `modernised` uses its language's table; a
+  target with no table reads as `kg.para.no-table-is-verbatim`). A name is written in its
+  target-language form where one is held, else as the pages write it
+  (`kg.lang.name-is-not-machine-translated`). A statement with no current translation keeps its
+  original words in the second paragraph with `translation_state` `none`, and a stale one is
+  said and marked `stale`. The route translates nothing and calls no model
+  (`kg.para.no-model-in-the-path`): it reads what the `translate-statements` Step stored. Every
+  character of the second paragraph has an origin, as in the first. Acceptance: on the
+  evaluation set with target `translation:en`, each name's answer holds two paragraphs with
+  equal clause counts and equal statement ids clause by clause; with no target, `translation`
+  is null and the first paragraph's bytes are unchanged; with any model client raising, both
+  are returned. Test (to write): `test_paragraph_in_the_translation_language.py` in
+  fichero-server/tests/unit/knowledge/.
+
 ## The evaluation set and its pass bar
 
 - `kg.para.eval-set` — **[OK]** (#4841, → #6846) a synthetic set, no archive data, lives
@@ -638,6 +672,17 @@ the behaviour's words before the change. Stages 1 to 3 change the engine only.
 - Depends on: 1.3
 - Size: M
 
+### Stage 5 — The paragraph in the translation language
+
+#### Step 5.1 — Two paragraphs from one plan; the second reads stored translations (#7162)
+- Behaviours: `kg.para.two-paragraphs`
+- Tests: to write: `test_paragraph_in_the_translation_language.py` in fichero-server/tests/unit/knowledge/
+- Depends on: 1.3, 2.1
+- Size: M
+
+Needs Steps 9.1 and 9.2 of `kg-entities-and-statements.md` (the translation record and the
+Step that fills it). Engine only; the app draws both under `kg.lang.shown-together`.
+
 ## Test matrix (legs this surface touches)
 
 | Leg | Pins |
@@ -652,7 +697,7 @@ the behaviour's words before the change. Stages 1 to 3 change the engine only.
 ## Open questions for the owner
 
 Answered by the owner on 2026-11-21 (rulings G1 to G7) except question 3; the behaviours above
-carry each answer.
+carry each answer. Question 9 is new on 2026-11-28.
 
 1. **A model for smoothness, ever?** Ruled (G1): no model smooths the prose for now. The
    literature's hybrid (rules state the facts; a small model only reorders, joins and smooths; a
@@ -677,6 +722,11 @@ carry each answer.
 8. **The model-written biography route** (question 8 of `kg-readable-representation.md`).
    Ruled (G7): retire it (`kg.para.no-model-in-the-path`, Step 1.4).
 
+9. **The translated paragraph: its own order, or the original's?** (2026-11-28, #7162.) Open.
+   *Recommendation:* the original's, clause for clause (`kg.para.two-paragraphs`), so a person
+   reads the two side by side and a click on either reaches the same statement. Joining that
+   differs between the two languages is given up for that.
+
 ## Future (ideas, not scheduled)
 
 - A Grammatical Framework grammar, or a Wikifunctions renderer once Abstract Wikipedia's are
@@ -700,4 +750,5 @@ carry each answer.
 - #6844 (NEW-10): re-centring through per-verb frames with a slot for the rest of the object and forms per gender; no frame, no re-centring.
 - #6845 (NEW-11): a person's grammatical gender as a value with basis and source, for agreement only, never guessed from a name.
 - #6846 (NEW-12): the synthetic evaluation set and the scorer with its pass bar, as an engine test.
+- NEW-14, not filed (parent #7162): the readable route returns a second paragraph in the scope's translation language, from the same plan and the statements' stored translations, clause for clause with the first.
 - NEW-13 (owner question 1), not filed: measure a small local model as a smoothing pass on the evaluation set behind the pass bar.
