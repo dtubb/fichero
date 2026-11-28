@@ -121,6 +121,10 @@ def test_a_workers_proposals_stand_only_on_evidence_the_code_finds(tmp_path, mon
     r = v(23, {**left, "sha": sha})
     assert (r["action"], r["new_title"]) == ("retitle", "Only the export part is left") and sha[:10] in r["evidence"] and "import half" in r["evidence"]
     assert v(23, {**left, "file": "a"})["action"] == "retitle", "a repo file that does the done part"
+    long = v(23, {**left, "file": "a", "title": "x" * 121})
+    assert long["class"] == "question" and "121 characters" in long["evidence"], "review 2026-11-28 (#6664): never cut a title"
+    full = v(23, {**left, "file": "a", "left": "the export to PDF, and the export to ODT, and the third behaviour"})
+    assert "third behaviour" in full["evidence"] and full["new_title"] == left["title"], "the whole of what is left goes in the comment"
     assert v(23, left)["class"] == v(23, {**left, "sha": "0" * 40})["class"] == v(23, {**left, "file": "../harness.toml"})["class"] == "question", \
         "review 2026-11-28: 'part done' with nothing shown is no evidence"
     assert v(24, None)["class"] == "question" and v(25, {"class": "keep"})["action"] == "keep"
