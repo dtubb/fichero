@@ -5061,7 +5061,6 @@ Amended 2026-11-08 21:12 (the owner's one go during the spec pause; the builder'
 #### Step 4.1 — the setting in the cascade, the setup question, the Step in the assembled recipe (#7162)
 - Behaviours: `source.project.translation-language`, `source.onboard.translation-language-is-asked`, `source.recipe.translate-statements-step`
 - Tests: test_translation_language_resolves_through_the_cascade_7162.py (not yet written), test_translation_language_is_asked_once_7162.py (not yet written), test_translate_statements_step_is_assembled_7162.py (not yet written)
-- Depends on: none
 - Size: M
 
 Engine first: the setting and its resolution, the question on the stage list, the job in the registry and its place in the assembled recipe. The Step's own work (the record it writes, stale entries, corrections) is Steps 9.1 to 9.3 of `kg/kg-entities-and-statements.md`. The app's Inspector row and setup question follow in the same step only if it stays under 25 files; otherwise they are cut as Step 4.2 before building.
