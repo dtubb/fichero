@@ -487,6 +487,10 @@ Routes the engine behaviours above add (the app's view of each is Stage 2; the e
 `PATCH /api/organize/sets/{set_id}`, `DELETE /api/organize/sets/{set_id}`, `POST /api/organize/orders`,
 `GET /api/organize/orders/{order_id}/entries`, `POST /api/organize/orders/{order_id}/place`,
 `DELETE /api/organize/orders/{order_id}` and `DELETE /api/organize/orders/entries/{entry_id}`.
+The three reads (`relations`, `filed-order`, `entries`) leave out what sits on a page the caller may not read and
+count it in `withheld`, as every listing does (#5135/#5180); the API reference gives which counts are taken
+before that filter. Test:
+`fichero-server/tests/unit/security/test_a_page_deny_reaches_every_read.py::test_the_organize_listings_leave_out_a_denied_page`.
 
 ### B. The board
 

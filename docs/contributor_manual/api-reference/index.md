@@ -1614,11 +1614,18 @@ unknown page, or a stage with no Try, is 404. Read-only.
   that segment's page, with `count` and `rolled_up`. `limit` and `offset` page links, sets and orders alike;
   `total`, `sets_total` and `orders_total` count each. A set carries `member_count` and its first 20
   `member_ids`. `404` for no such folder.
+- A link with an end on a page the caller may not read, a set or order filed on such a page, and a member
+  id on one are left out of the page and counted in `withheld` (#5135/#5180). That filter runs after
+  paging, so a page can come back short of `limit`; `total`, `sets_total`, `orders_total`, a set's
+  `member_count`, an order's `entry_count` and a rolled-up `count` are taken before it and still count what
+  is left out. An end that is not a document, a segment or a canvas item (a note, a claim, an entity) is
+  not withheld.
 
 `GET /api/organize/folders/{folder_id}/filed-order`
 
 - As Filed: the ids filed directly in the folder, in the library's own order. Read, never stored. Paged
-  (`limit` up to 1000, `offset`): `{folder_id, ids, total}`.
+  (`limit` up to 1000, `offset`): `{folder_id, ids, total, withheld}`. An item the caller may not read is
+  left out before paging and counted in `withheld`; `total` counts the readable items only.
 
 `POST /api/organize/sets`
 
@@ -1642,7 +1649,9 @@ unknown page, or a stage with no Try, is 404. Read-only.
 `GET /api/organize/orders/{order_id}/entries`
 
 - An item order's entries (`id`, `item_id`, `position`, `version`) in its own order, paged (`limit` up to
-  1000, `offset`), with `total`. `GET /api/reading-orders/{order_id}/entries` answers `422` for an item order.
+  1000, `offset`), with `total` and `withheld`. An entry whose item the caller may not read is left out before
+  paging and counted in `withheld`; `total` counts the readable entries only.
+  `GET /api/reading-orders/{order_id}/entries` answers `422` for an item order.
 
 `POST /api/organize/orders/{order_id}/place`
 
