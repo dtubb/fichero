@@ -1691,6 +1691,31 @@ def get_thumbnail(
     return path
 
 
+def last_good_thumbnail(doc: "Document", package_path: Path | None = None) -> Path | None:
+    """The newest thumbnail already on disk for this document, whatever source revision it was cut from, else None.
+
+    A request that finds no thumbnail for the CURRENT revision (an edit or a run moved it) serves this one at once and has
+    the current one made after, so a thumbnail never waits on a run (#7117). Touches no database."""
+    shard = _thumb_path(doc.id, package_path).parent
+    try:
+        found = [p for p in shard.glob(f"{doc.id}__*.jpg") if p.is_file()]
+        alias = _thumb_path(doc.id, package_path)
+        if alias.is_file():
+            found.append(alias)
+        return max(found, key=lambda p: p.stat().st_mtime_ns, default=None)
+    except OSError:
+        return None
+
+
+def thumbnail_is_being_made(doc_id: str) -> bool:
+    """True while some thread holds this document's thumbnail lock (a refresh or a run's regeneration is writing it)."""
+    lock = _thumbnail_lock(doc_id)
+    if lock.acquire(blocking=False):
+        lock.release()
+        return False
+    return True
+
+
 def get_display(
     doc: "Document", package_path: Path | None = None, db: "Database | None" = None
 ) -> Path | None:

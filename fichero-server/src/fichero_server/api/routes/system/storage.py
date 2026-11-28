@@ -223,6 +223,29 @@ async def get_thumbnail(
         perf["cache_state"] = "hit" if thumb_path else "miss"
 
         if not thumb_path:
+            # A thumbnail request never waits on a run (#7117): when the current revision has none (an edit or a run moved
+            # it) the last good one is served now and the current one is made after; a document whose thumbnail is being
+            # made right now is shed like a storm, not queued behind the lock.
+            from fichero_server.db.storage import last_good_thumbnail, thumbnail_is_being_made
+
+            stale = await asyncio.to_thread(last_good_thumbnail, doc, package_path)
+            if stale is not None:
+                if not await asyncio.to_thread(thumbnail_is_being_made, doc.id):
+                    background_tasks.add_task(
+                        asyncio.to_thread, ensure_thumbnail, doc, package_path=package_path, db=db
+                    )
+                perf["cache_state"] = "stale"
+                return FileResponse(stale, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+            if await asyncio.to_thread(thumbnail_is_being_made, doc.id):
+                perf["cache_state"] = "shed"
+                return JSONResponse(
+                    status_code=404,
+                    content={
+                        "detail": "Thumbnail not yet generated: try again in a moment",
+                        "reason": NOT_GENERATED_YET,
+                    },
+                )
+        if not thumb_path:
             # BOUNDED inline generation (perf audit 2026-08-19): during an
             # import, thousands of concurrent misses each generated inline on
             # a request thread and starved the pool (avg 784ms, worst 60s).
