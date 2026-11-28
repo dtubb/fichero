@@ -318,6 +318,9 @@ extension ReadingPaneView {
             .accessibilityLabel("Next match")
         }
         Spacer(minLength: 0)
+        // The bar's Metadata menu (`PaneMetadataButton`, every bar's): the transcription font, which left the pane
+        // menu's Pane Options (#7103).
+        PaneMetadataButton { TranscriptionFontMenu() }
     }
 
     /// The page children of the document this reader shows, live from the store.

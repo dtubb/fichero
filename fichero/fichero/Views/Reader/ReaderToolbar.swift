@@ -273,6 +273,8 @@ struct ReaderToolbar: View {
                     .accessibilityIdentifier("previewShowBoundingBoxes")
             }
             if textBoxesEnabled != nil || regionsEnabled != nil { TextReadoutToggles() }
+            // The transcription font (#7103): it left the pane menu's Pane Options for the bars' options menus.
+            if whatToShowHasSwitches { TranscriptionFontMenu() }
             if let orderNumbersEnabled {
                 Toggle("Show Order Numbers", isOn: orderNumbersEnabled)
                     .accessibilityIdentifier("previewShowOrderNumbers")

@@ -15,18 +15,6 @@ import SwiftUI
 ///
 /// Renders from what the pane actually has: split actions arrive via the head's environment, the pin
 /// and close from the head itself; with none, nothing renders.
-private struct OffersTranscriptionFontKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    /// Whether this pane draws transcription text, so its menu offers the Font choice (#5438).
-    var offersTranscriptionFont: Bool {
-        get { self[OffersTranscriptionFontKey.self] }
-        set { self[OffersTranscriptionFontKey.self] = newValue }
-    }
-}
-
 struct PaneChromeMenu: View {
     /// The pane's name and icon, shown on the button before the chevron (#7103). nil: the slot's kind names it.
     var title: String?
@@ -84,7 +72,7 @@ struct PaneChromeMenu: View {
 }
 
 /// The pane menu's rows, shared by the head's button and its right-click so both list the same entries in the
-/// same order (`panes.chrome.one-pane-menu`): Pane ▸, View As ▸, Pane Options ▸, Split Right ▸, Split Below ▸, Focus on Pane, Pin, Close.
+/// same order (`panes.chrome.one-pane-menu`): Pane ▸, View As ▸, Split Right ▸, Split Below ▸, Focus on Pane, Pin, Close.
 struct PaneMenuEntries: View {
     /// View As ▸, the pane's own views (`PaneViewChooser`); nil for a head without a view chooser.
     var viewAs: AnyView?
@@ -92,9 +80,6 @@ struct PaneMenuEntries: View {
     var isPinned: Binding<Bool>?
     var closeTitle: String?
     var onClose: (() -> Void)?
-    @Environment(\.offersTranscriptionFont) private var offersFont
-    @Environment(TranscriptionFontStore.self) private var fontStore: TranscriptionFontStore?
-    @Environment(WindowSteps.self) private var windowSteps: WindowSteps?
     @Environment(\.paneKindSwitcher) private var kindSwitcher
     @Environment(\.paneLeafId) private var leafId
     @Environment(WindowState.self) private var windowState: WindowState?
@@ -129,22 +114,9 @@ struct PaneMenuEntries: View {
             }
         }
         if let viewAs { viewAs }
-        if offersFont, let fontStore {
-            // Pane Options ▸: only what this kind has (`panes.head.one-menu-button`); a Reader's Font today.
-            Menu("Pane Options") {
-                Menu("Font") {
-                    Button("Automatic") { Task { await fontStore.choose(nil, steps: windowSteps) } }
-                    ForEach(BundledFonts.shared.familyNames, id: \.self) { name in
-                        Button {
-                            Task { await fontStore.choose(name, steps: windowSteps) }
-                        } label: {
-                            if fontStore.family == name { Label(name, systemImage: "checkmark") } else { Text(name) }
-                        }
-                    }
-                }
-            }
-        }
-        if kindSwitcher != nil || viewAs != nil || (offersFont && fontStore != nil) { Divider() }
+        // No Pane Options ▸ (#7103): the Font choice it held is in the bottom bars' options menus
+        // (`TranscriptionFontMenu`).
+        if kindSwitcher != nil || viewAs != nil { Divider() }
         if let actions = splitActions {
             // Each a submenu of kinds: splitting ADDS that pane beside or below in one step (`panes.head.one-menu-button`).
             Menu("Split Right") {

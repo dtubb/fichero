@@ -162,7 +162,6 @@ extension ContentView {
             canSplit: previewPaneCanSplit,
             switchableRoots: PaneCrumb.otherLibraries(than: windowState.libraryId)
         )
-        .environment(\.offersTranscriptionFont, true)
     }
 
     /// The head's View Full Screen (#6560): the shown page or image in the full-window reader; nil where there is none.
