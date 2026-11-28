@@ -600,6 +600,84 @@ Bug fixes first (owner 2026-11-13): the drag-into-a-region regression (#6577, `s
 
 Engine first (`same_as` on the list answer; the title with source and date on `ReadingOrderRead`), then the picker on the Source bar, the Segments head and the Reader's bar. The combine of two or more orders, named and chosen, is Step 1.14 as re-scoped 2026-11-13; `ui/panes-workspaces.md`'s build order (Stage 3) orders it after this step.
 
+#### Step 1.33 — the engine lists a page's layouts and readings, newest first, with Latest and best (#6670)
+- Behaviours: `source.editor.shown.layouts-and-readings-are-listed`, `source.editor.shown.latest-and-best-are-marked`
+- Tests: test_page_layouts_and_readings.py (not yet written)
+- Depends on: 1.32
+- Size: M
+
+Engine only. The route and its answer model; a line reading's stable id; `is_latest` from the page's last step run;
+`is_best` for the layout from the working pass; the reading's `is_best` and its test case come with Step 1.35. Regenerate the
+OpenAPI client with the project's generator; no hand edit.
+
+#### Step 1.34 — the read routes answer with the shown reading; an unknown one is refused (#6670)
+- Behaviours: `source.editor.shown.reads-take-the-shown-reading`
+- Tests: test_reads_take_the_shown_reading.py (not yet written)
+- Depends on: 1.33
+- Size: M
+
+Engine only. `layout` and `reading` on the segments answer, `reading` on the page's text route, both on the Reader's
+page view route; the 404 and the 409 in words; no write of any kind. List every reader of `_with_texts` and the text
+route's shared cache first and run their tests. Regenerate the OpenAPI client.
+
+#### Step 1.35 — set the best reading, and align a page reading onto a layout, each one undoable action (#6670)
+- Behaviours: `source.editor.shown.best-is-set-as-one-action`, `source.editor.shown.page-reading-aligns-onto-a-layout`
+- Tests: test_set_best_and_align.py (not yet written)
+- Depends on: 1.34
+- Size: M
+
+Engine only; waits for questions 1, 8 and 9. `reading.set_best` and `reading.align_to_layout` as registered actions
+with their inverses and refusals; the alignment calls `align_and_build_artifact` and adds no second aligner. The
+existing align-transcript route stays until its callers are counted. Regenerate the OpenAPI client.
+
+#### Step 1.36 — the one shown layout and reading per page per window, read by every surface (#6670)
+- Behaviours: `source.editor.shown.one-shown-layout-and-reading-per-page-per-window`
+- Tests: ShownReadingSurfacesTests.swift (not yet written)
+- Depends on: 1.34
+- Size: M
+
+App; waits for questions 2, 3 and 6. `pickedPassByDocument` becomes the shown pair, keyed by window and page, in one
+renaming commit; then the Segments rows, the Reader's lines, the Reader's page text and the Source's text each ask
+the engine with it. The menus still list passes after this step; a pass picked changes the text too.
+
+#### Step 1.37 — Layout ▾ and Reading ▾ in the Source head: sections, order, Latest, the best in bold (#6670, #6741)
+- Behaviours: `source.editor.shown.layout-and-reading-menus`
+- Tests: ShownReadingMenuTests.swift (not yet written)
+- Depends on: 1.33, 1.36
+- Size: M
+
+App; waits for the owner's head work (#6741) to land and for questions 5 and 10. `PassChoice` builds both menus'
+rows from the listing as a pure function (the test's subject); `PassPickerMenu` draws them; the Pass menu's two
+mounts become the one component. Align to Layout… and Promote… are listed and disabled until Step 1.38.
+
+#### Step 1.38 — the labels that say what is shown and promoted; Promote…; Align to Layout… (#6670)
+- Behaviours: `source.editor.shown.every-surface-says-what-is-shown-and-promoted`
+- Tests: ShownReadingLabelTests.swift (not yet written), ShownReadingMenuTests.swift (not yet written)
+- Depends on: 1.35, 1.37
+- Size: M
+
+App. One label function for the three places; Promote… through the set-best action and the window's undo; Align to
+Layout… through the align action, its refusal shown as worded. The app half of
+`source.editor.shown.page-reading-aligns-onto-a-layout` is this step's; its line stays in Step 1.35.
+
+#### Step 1.39 — the page text panel; the renditions menu only where there is a choice (#6670, #6741)
+- Behaviours: `source.editor.shown.page-text-has-a-panel`, `source.editor.shown.renditions-stay-their-own-menu-shown-where-there-is-a-choice`
+- Tests: ShownReadingSurfacesTests.swift (not yet written), PreviewSelectionDefaultsTests.swift
+- Depends on: 1.37
+- Size: M
+
+App; the renditions half waits for question 4. The panel beside the page and the Reader's page view read the one
+shown value. The always-shown renditions menu of the owner's polish branch goes back to shown-with-a-choice.
+
+#### Step 1.40 — seen in the running app, and the manual's section (#6670)
+- Behaviours: `source.editor.shown.seen-in-the-running-app`, `source.editor.shown.manual-says-layouts-readings-renditions`
+- Tests: LayoutAndReadingUITests.swift (not yet written)
+- Depends on: 1.38, 1.39
+- Size: M
+
+The window test last, on the engine harness, its three cases in the order a person does them; then the manual's
+"Renditions, layouts and readings" section, written from what the test showed, and this spec's `Manual:` line naming it.
+
 ## Open questions
 
 1. The proposed chords (⌥⌘A outside the Reader, ⌥⌘N, ⌥⇧⌘N, Edit Shape's free chord, Split's ⌥⌘S, Run next step's ⌥⌘⏎) stand only if `MenuShortcutUniquenessTests` and the system-chord audit accept them; a collision picks another chord, never a second meaning for one.
