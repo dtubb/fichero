@@ -256,7 +256,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   paused recipe run's cause or a remote job. *Test:* `fichero-cli/tests/test_cli_run_failure_words_6354.py`,
   `fichero-server/tests/unit/mcp/test_mcp_run_failure_6354.py`.
   Built: a job row paused for a cause (its way on is Continue) and a failed remote job, in `fichero activity jobs` and the MCP
-  jobs answer. Not built: a paused recipe run's cause, which waits on the recipe parking on its paused step (`runner.pause.one-path`).
+  jobs answer.
   Built: a paused recipe run's cause. A recipe run parked on a step paused for a cause names it in its reason and carries the
   step run's `failure` on its live block (`LiveBlock.failure`); `fichero activity jobs` prints it with the command that
   continues it. *Test:* `fichero-server/tests/unit/recipes/test_recipe_parks_on_a_paused_step_6354.py`,
