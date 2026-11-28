@@ -58,7 +58,7 @@ final class DropTempPrefixSeparationTests: XCTestCase {
         let staged = url("/tmp/fichero-drop-ABC/paper.pdf")
 
         XCTAssertEqual(
-            externalDropTemporaryDirectories(for: [staged]).map(\.lastPathComponent),
+            externalDropTemporaryDirectories(for: [staged], stagingRoot: url("/tmp")).map(\.lastPathComponent),
             ["fichero-drop-ABC"],
             "an inbound drop's scratch directory is exactly what the sweep is for"
         )
@@ -70,7 +70,7 @@ final class DropTempPrefixSeparationTests: XCTestCase {
         let exported = url("/tmp/fichero-drag-XYZ/Pompeyo Guzman.pdf")
 
         XCTAssertTrue(
-            externalDropTemporaryDirectories(for: [exported]).isEmpty,
+            externalDropTemporaryDirectories(for: [exported], stagingRoot: url("/tmp")).isEmpty,
             "a fichero-drag- directory belongs to an in-flight Finder drag — deleting it "
                 + "truncates the file the user just dropped on their desktop"
         )
@@ -82,7 +82,7 @@ final class DropTempPrefixSeparationTests: XCTestCase {
         let swept = externalDropTemporaryDirectories(for: [
             url("/tmp/fichero-drop-ABC/incoming.pdf"),
             url("/tmp/fichero-drag-XYZ/outgoing.pdf")
-        ])
+        ], stagingRoot: url("/tmp"))
 
         XCTAssertEqual(swept.map(\.lastPathComponent), ["fichero-drop-ABC"])
     }

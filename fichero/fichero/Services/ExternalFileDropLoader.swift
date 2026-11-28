@@ -317,15 +317,33 @@ enum ExternalFileDropLoader {
     }
 }
 
+/// Whether `url` is a copy `ExternalFileDropLoader` staged: an item directly
+/// inside a `fichero-drop-<uuid>` directory that is itself directly inside
+/// `stagingRoot` (the temporary directory `stabilizedCopy` stages into).
+/// The name alone is not the test: a person's own folder can be called
+/// `fichero-drop-…`, and the caller deletes what this selects.
+func isExternalDropStagedURL(
+    _ url: URL,
+    stagingRoot: URL = FileManager.default.temporaryDirectory
+) -> Bool {
+    let directory = url.deletingLastPathComponent()
+    guard directory.lastPathComponent.hasPrefix("fichero-drop-") else { return false }
+    return directory.deletingLastPathComponent().standardizedFileURL.path
+        == stagingRoot.standardizedFileURL.path
+}
+
 /// Temp directories `ExternalFileDropLoader.loadFileRepresentation` created
 /// among `urls` — the caller removes them once its import finishes with
-/// them. Shared filter so every drop surface agrees on the naming
-/// convention (`fichero-drop-<uuid>`).
-func externalDropTemporaryDirectories(for urls: [URL]) -> [URL] {
+/// them. Shared filter so every drop surface agrees on which directories
+/// are staging (`isExternalDropStagedURL`).
+func externalDropTemporaryDirectories(
+    for urls: [URL],
+    stagingRoot: URL = FileManager.default.temporaryDirectory
+) -> [URL] {
     Array(
         Set(
             urls
-                .filter { $0.path.contains("/fichero-drop-") }
+                .filter { isExternalDropStagedURL($0, stagingRoot: stagingRoot) }
                 .map { $0.deletingLastPathComponent() }
         )
     )
