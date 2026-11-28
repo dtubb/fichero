@@ -26,7 +26,14 @@ import fichero_server.api.main as api_main
 from fichero_server.models import Artifact, ContentRepresentation, DocType, Document, Rendition
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.hands import Hand, HandAttribution
-from fichero_server.models.knowledge import Annotation, Note, ProvenanceKind, SourceMetadata
+from fichero_server.models.knowledge import (
+    Annotation,
+    KnowledgeClaim,
+    KnowledgeEntity,
+    Note,
+    ProvenanceKind,
+    SourceMetadata,
+)
 from fichero_server.models.reading_orders import ReadingOrder
 from fichero_server.models.signs import DeclaredSign
 from fichero_server.models.typed_links import TypedLink
@@ -373,11 +380,19 @@ def test_the_organize_listings_leave_out_a_denied_page(denied_and_allowed, db):
     folder = Document(name="letters", doc_type=DocType.folder)
     db.save(folder)
     secret.parent_id, secret.sort_order = folder.id, 0      # the page the fixture denies, filed in the folder
+    secret.doc_type = DocType.page                         # so a note can sit on it
     shown = Document(name="open page", doc_type=DocType.page, parent_id=folder.id, sort_order=1)
     also = Document(name="open page 2", doc_type=DocType.page, parent_id=folder.id, sort_order=2)
     db.save(secret), db.save(shown), db.save(also)
     _link(db, secret, shown, "joins")
     _link(db, shown, also, "joins")
+    # A note, a claim and an entity resting only on the denied page, each linked to a page that is shown.
+    note = Note(title="on the secret page", page_id=secret.id)
+    claim = KnowledgeClaim(text="from the secret page", source_document_id=secret.id)
+    entity = KnowledgeEntity(canonical_name="named on the secret page", source_document_ids=[secret.id])
+    db.save(note), db.save(claim), db.save(entity)
+    for end, kind in ((note, "note"), (claim, "claim"), (entity, "entity")):
+        _link(db, end, shown, "glosses", from_kind=kind)
     made = _run(db, "set.create", {"folder_id": folder.id, "label": "Letters", "set_kind": "free"})
     _add(db, secret, made["set_id"]), _add(db, shown, made["set_id"])
     order = _order(db, folder)["order_id"]
@@ -387,7 +402,8 @@ def test_the_organize_listings_leave_out_a_denied_page(denied_and_allowed, db):
     def read(url):
         response = client.get(url, headers=headers)
         assert response.status_code == 200, (url, response.text[:300])
-        assert secret.id not in response.text, (url, response.text[:300])
+        for hidden in (secret, note, claim, entity):
+            assert hidden.id not in response.text, (url, response.text[:300])
         return response.json()
 
     filed = read(f"/api/organize/folders/{folder.id}/filed-order")
@@ -395,7 +411,9 @@ def test_the_organize_listings_leave_out_a_denied_page(denied_and_allowed, db):
     scope = read(f"/api/organize/folders/{folder.id}/relations")
     assert [(r["from_id"], r["to_id"]) for r in scope["links"] if r["link_type"] == "joins"] == [(shown.id, also.id)]
     assert [s["member_ids"] for s in scope["sets"]] == [[shown.id]]
-    assert scope["withheld"] == 3          # its joins link, its member_of link, and its id among the set's members
+    assert [r["link_type"] for r in scope["links"]] == ["joins", "member_of"]
+    # its joins link, its member_of link, its id among the set's members, and the note's, claim's and entity's links
+    assert scope["withheld"] == 6
     entries = read(f"/api/organize/orders/{order}/entries")
     assert ([e["item_id"] for e in entries["entries"]], entries["total"], entries["withheld"]) == ([shown.id], 1, 1)
 
