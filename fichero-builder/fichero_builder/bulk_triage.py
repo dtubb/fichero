@@ -119,7 +119,8 @@ Classes and the evidence each needs (one JSON object per line, nothing else on t
 - obsolete: a dated ruling in a spec retired what it asks: {{"issue": N, "class": "obsolete", "file": "<repo path of the spec>", "quote": "<exact text from that file, with its date YYYY-MM-DD>"}}
 - residue: part was done and part remains. Show the done part (a sha on origin/{branch}, or a repo file that does it) and say
   what is done; the new title names EVERYTHING the issue still asks that is not shown done (drop nothing you cannot show done):
-  {{"issue": N, "class": "residue", "title": "<what is left>", "done": "<what is done>", "sha": "<sha>"}} (or "file": "<repo path>" in place of "sha")
+  the title is at most 120 characters and names the remaining work in short; "left" lists every remaining behaviour in full:
+  {{"issue": N, "class": "residue", "title": "<what is left, short>", "left": "<every remaining behaviour>", "done": "<what is done>", "sha": "<sha>"}} (or "file": "<repo path>" in place of "sha")
 - keep: still wanted, nothing to change: {{"issue": N, "class": "keep"}}
 - question: you cannot tell: {{"issue": N, "class": "question", "why": "<one line>"}}
 
@@ -145,6 +146,7 @@ def judge_batch(root, issues: list[dict], branch: str, ask, exists=None) -> tupl
     return [verify(root, i, said.get(i["number"]), branch, exists) for i in issues], usd
 
 
+TITLE_MAX = 120
 JUDGED = ("keep", "question", "residue", "spec-ok")  # the code's classes a worker reads again (needs-your-test keeps are the owner's)
 
 
@@ -274,10 +276,12 @@ def verify(root, i: dict, o: dict | None, branch: str, exists=None) -> dict:
         by = shown(o)
         if len(done) < 10 or not by:
             return q("the worker said a residue but showed no done part: a sha on the land branch or a repo file, and what it does")
-        title = " ".join(str(o.get("title", "")).split())[:200]
+        title, left = " ".join(str(o.get("title", "")).split()), " ".join(str(o.get("left", "")).split())
         if len(title) < 10 or title == i["title"]:
             return q("the worker said a residue but gave no new title")
-        return {**base, "class": "residue", "evidence": f"done: {done} ({by}); left: {title}", "action": "retitle", "new_title": title}
+        if len(title) > TITLE_MAX:  # review 2026-11-28 (#6664): a title is never cut; a cut one reads as broken
+            return q(f"the worker's new title is {len(title)} characters, over {TITLE_MAX}")
+        return {**base, "class": "residue", "evidence": f"done: {done} ({by}); left: {left or title}", "action": "retitle", "new_title": title}
     if c == "keep":
         return {**base, "class": "keep", "evidence": "the worker read it: still wanted", "action": "keep"}
     return q(str(o.get("why") or f"class {c!r}")[:200])
