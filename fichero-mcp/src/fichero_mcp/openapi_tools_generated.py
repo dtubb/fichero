@@ -6159,7 +6159,7 @@ def fichero_organize_folder_filed_order(
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
     offset: Annotated[Optional[int], Field(description='Offset')] = None,
 ) -> Any:
-    "Folder Filed Order\n\n`GET /api/organize/folders/{id}/filed-order` — As Filed: the library's own order, never stored, paged.\n\nRoute: GET /api/organize/folders/{folder_id}/filed-order (toolset `organize`; reads)."
+    "Folder Filed Order\n\n`GET /api/organize/folders/{id}/filed-order` — As Filed: the library's own order, never stored, paged; an\nitem the caller may not read is left out and counted in `withheld`.\n\nRoute: GET /api/organize/folders/{folder_id}/filed-order (toolset `organize`; reads)."
     return _rt.call("GET", f"/api/organize/folders/{folder_id}/filed-order", params={"limit": limit, "offset": offset})
 
 
@@ -6169,7 +6169,7 @@ def fichero_organize_folder_relations(
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
     offset: Annotated[Optional[int], Field(description='Offset')] = None,
 ) -> Any:
-    "Folder Relations\n\n`GET /api/organize/folders/{id}/relations` — every link, set and order in a folder's scope, paged.\n\nRoute: GET /api/organize/folders/{folder_id}/relations (toolset `organize`; reads)."
+    "Folder Relations\n\n`GET /api/organize/folders/{id}/relations` — every link, set and order in a folder's scope, paged; what sits\non a page the caller may not read is left out and counted in `withheld`.\n\nRoute: GET /api/organize/folders/{folder_id}/relations (toolset `organize`; reads)."
     return _rt.call("GET", f"/api/organize/folders/{folder_id}/relations", params={"limit": limit, "offset": offset})
 
 
@@ -6207,7 +6207,7 @@ def fichero_organize_item_order_entries(
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
     offset: Annotated[Optional[int], Field(description='Offset')] = None,
 ) -> Any:
-    "Item Order Entries\n\n`GET /api/organize/orders/{id}/entries` — an item order's entries in its own order, paged.\n\nRoute: GET /api/organize/orders/{order_id}/entries (toolset `organize`; reads)."
+    "Item Order Entries\n\n`GET /api/organize/orders/{id}/entries` — an item order's entries in its own order, paged; an entry whose\nitem the caller may not read is left out and counted in `withheld`.\n\nRoute: GET /api/organize/orders/{order_id}/entries (toolset `organize`; reads)."
     return _rt.call("GET", f"/api/organize/orders/{order_id}/entries", params={"limit": limit, "offset": offset})
 
 
