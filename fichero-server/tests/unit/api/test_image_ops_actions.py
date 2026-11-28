@@ -20,8 +20,7 @@ from fichero_server.models import ActionAudit, Document, FileType, ImageEditChai
 CHAIN_NAMES = sorted(_OPERATION_MODELS.keys() | _PARAMETERLESS_OPERATIONS)
 # Not a pixel row on one page: a split, a blank mark and a region cut write documents or flags, and have their own tests.
 OWN_TESTS = {"segment", "mark_blank", "square"}
-HAND_WRITTEN = {"crop", "rotate", "straighten", "enhance", "remove_background"}  # their rows do not carry `who` yet
-NEEDS = {"crop": {"left": 5, "top": 5, "width": 50, "height": 40}, "rotate": {"angle": 90}}  # the hand-written actions with a required setting
+NEEDS = {"crop": {"left": 5, "top": 5, "width": 50, "height": 40}, "rotate": {"angle": 90}}  # the actions with a required setting
 PIXEL_NAMES = [name for name in CHAIN_NAMES if name not in OWN_TESTS]
 CTX = ActionContext(actor="ui", library_path="/lib/test.fichero")
 
@@ -62,8 +61,7 @@ def test_invoking_it_writes_one_row_and_one_audit_entry_and_undo_removes_it(db, 
     rows = result.result["operations"]
     assert [row["op"] for row in rows] == ["rotate", name], rows
     assert isinstance(rows[-1]["params"], dict)
-    if name not in HAND_WRITTEN:
-        assert rows[-1]["who"] == "run r1"
+    assert rows[-1]["who"] == "run r1"
     audits = db.query(ActionAudit)
     assert len(audits) == audits_before + 1 and audits[-1].action_name == f"image.{name}"
     asyncio.run(undo_action(audits[-1].id, request=None, db=db, ctx=CTX, x_fichero_library_path=CTX.library_path, x_fichero_origin_window=None))
