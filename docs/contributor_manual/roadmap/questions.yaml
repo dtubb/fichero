@@ -222,3 +222,11 @@ questions:
     question: "central"
     recommended: ""
     answer: "Owner 2026-11-28: yes, all of it. AGENTS.md names this plan as the master order; the builder reads roadmap.yaml and questions.yaml, with a console page and live ETA."
+# Spec questions waiting for the owner (2026-11-28). Each is answered in its own spec's "Questions for the owner" section, which holds the recommendations.
+spec_questions:
+  - spec: docs/contributor_manual/specs/release/platform-floor-and-ci.md
+    open: [1, 2, 3, 4, 5, 6, 7, 8]
+    topics: "the Intel Airs reached; iOS floor 26 or 18; Sequoia without Liquid Glass; Apple Intelligence on 15; the client as its own app; an Intel standalone (recommended no); Xcode Cloud for TestFlight on tags only; when hosted checks become required"
+  - spec: docs/contributor_manual/specs/ui/research-agent.md
+    open: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    topics: "the Plan pane in the main window too; where the chat sits; general web search off by default; browser sign-ins; sandbox levels; caps; keyed sources; the person's own adds; unstated licences; one milestone or three"
