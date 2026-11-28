@@ -763,6 +763,13 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   is the one way to land by hand: it fetches origin, refuses a head that does not fast-forward the land branch and one whose new
   commits cross `[land].boundary`, writes a `hand-land` row either way, and prints the push (`--push` runs it). Built:
   `land_tool.hand_gate`; test `fichero-builder/tests/test_boundary_public.py`.
+- `local.triage.judged` [OK] (#7120; manager 2026-11-28) — `builder triage-bulk judge [--batches N]`: the issues the code could not
+  close (keep by milestone, question, residue; never needs-your-test) are read 50 at a time by one worker (`claude -p` as the
+  jailed user in the engine repo, read-only tools, `[models].reviewer_fast`), which proposes a class with evidence; the code
+  verifies it (fixed: the sha is on the land branch and its message names the issue; duplicate: an older issue that exists;
+  spec-ok: one `[OK]` line of that id; obsolete: an exact, dated quote of a spec under docs/; residue: a new title) and anything
+  else is a question. A residue is retitled and kept, never closed (`undo` restores the title). Each batch is a `judged` row
+  with its cost, and the verb prints the projected cost of the rest. Tests: `fichero-builder/tests/test_bulk_triage.py`.
 - `local.triage.bulk` [OK] (owner 2026-11-28, master plan section 11.1; roadmap step 9) (`bulk_triage.py`) — `builder triage-bulk
   plan` reads only and sorts every open issue: `fixed` (a commit on the land branch says Fixes/Closes/Resolves #N and no landing
   left it open; the sha), `duplicate` (the same title, case and punctuation aside, as an older or closed issue; its number),
