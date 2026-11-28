@@ -26,7 +26,8 @@ final class SelectPointerTests: XCTestCase {
     }
 
     /// Host a layer over `lines` (all shown) and play `script` through the feed; returns the selection.
-    private func play(_ script: [PreviewPointerEvent], onDrawBox: (([Double]) -> Void)? = nil) async throws -> RegionSelection {
+    private func play(_ script: [PreviewPointerEvent], onDrawBox: (([Double]) -> Void)? = nil,
+                      onDrawBaseline: (([[Double]]) -> Void)? = nil) async throws -> RegionSelection {
         let selection = RegionSelection()
         let feed = PreviewPointerFeed()
         var layer = RegionInteractionLayer(
@@ -39,6 +40,7 @@ final class SelectPointerTests: XCTestCase {
         if let onDrawBox {
             layer.drawsSegments = true
             layer.onDrawBox = onDrawBox
+            layer.onDrawShapeCommit = onDrawBaseline.map { commit in { _, points in commit(points) } }
         }
         let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: 100, y: 100), size: size),
                               styleMask: [.borderless], backing: .buffered, defer: false)
@@ -117,6 +119,24 @@ final class SelectPointerTests: XCTestCase {
         let selection = try await play(loopRoundC(option: true, control: false, release: (0.95, 0.85)), onDrawBox: { drawn.append($0) })
         XCTAssertEqual(drawn.count, 1, "one box is drawn")
         XCTAssertTrue(selection.indices.isEmpty, "and nothing is lassoed")
+    }
+
+    /// `source.editor.make-new-in-the-preview`: ⌥-clicks on empty page in Select place the points of a baseline,
+    /// and a ⌥-double-click finishes it; no box is drawn.
+    func testOptionClicksPlaceABaselineAndADoubleClickFinishesIt() async throws {
+        var boxes: [[Double]] = []
+        var baselines: [[[Double]]] = []
+        func optionClick(_ across: Double, _ down: Double) -> [PreviewPointerEvent] {
+            [event(.pressed, across, down, option: true), event(.released, across, down, option: true)]
+        }
+        var second = PreviewPointerEvent(phase: .pressed, point: CGPoint(x: 0.5, y: 0.92), shift: false, clickCount: 2)
+        second.option = true
+        let script = optionClick(0.1, 0.9) + optionClick(0.3, 0.91) + optionClick(0.5, 0.92)
+            + [second, event(.released, 0.5, 0.92, option: true)]
+        _ = try await play(script, onDrawBox: { boxes.append($0) }, onDrawBaseline: { baselines.append($0) })
+        XCTAssertTrue(boxes.isEmpty, "a click is not a box")
+        XCTAssertEqual(baselines.count, 1, "one baseline is made")
+        XCTAssertEqual(baselines.first?.count, 3, "with the three points clicked")
     }
 }
 #endif

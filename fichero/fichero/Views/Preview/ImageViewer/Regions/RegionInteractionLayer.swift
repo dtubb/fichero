@@ -382,8 +382,11 @@ extension RegionInteractionLayer {
     private func handleChosenTool(_ event: PreviewPointerEvent, at point: CGPoint, in size: CGSize) -> Bool {
         handleOrderClick(event, at: point, in: size)
             || handleKnife(event) || handleMarker(event, in: size) || handlePaint(event, in: size)
-            || handleBrush(event, in: size) || handleDrawShape(event, at: point, in: size) || handleCutMark(event, in: size)
-            || handleReshape(event, in: size) || handleBoxDraw(event, at: point, in: size) || handleLasso(event, at: point, in: size)
+            || handleBrush(event, in: size)
+            // Before handleDrawShape, which drops the clicked baseline's points on any event it sees outside the Shape tool.
+            || handleBoxDraw(event, at: point, in: size)
+            || handleDrawShape(event, at: point, in: size) || handleCutMark(event, in: size)
+            || handleReshape(event, in: size) || handleLasso(event, at: point, in: size)
     }
 
     /// Mouse-down decides the verb: double-click enters, the check tool
