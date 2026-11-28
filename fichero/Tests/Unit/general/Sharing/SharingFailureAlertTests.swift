@@ -119,4 +119,17 @@ struct SharingFailureAlertTests {
                                               title: "Couldn't share the folder", offers: [], perform: { _ in }, copy: { _ in })
         #expect(shown.message == "That person already has the project.")
     }
+
+    /// A view that keeps a failure prompt in its own state shows it: the file that declares the state attaches the alert.
+    /// The sidebar's sharing badge set the prompt after a failed role change or removal and attached no alert, so the
+    /// menu closed and nothing was said.
+    @Test func everyViewThatKeepsAFailurePromptShowsIt() throws {
+        let files = try AppSource.swiftFiles(under: "Views")
+        let keepers = files.filter { $0.code.contains("var failurePrompt: FailureAlertPrompt?") }
+        #expect(keepers.count >= 6, "the sweep found \(keepers.count) views keeping a failure prompt; it is reading the wrong tree")
+        #expect(keepers.contains { $0.path.hasSuffix("LibrarySharingBadge.swift") })
+        for file in keepers {
+            #expect(file.code.contains("failureAlert($failurePrompt)"), "\(file.path) sets a failure prompt it never shows")
+        }
+    }
 }
