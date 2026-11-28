@@ -31,7 +31,7 @@ struct ReadingOrderList: View {
     var rowAccessory: ((String) -> AnyView)?
     /// What a row shows under its words: the Segments pane's other readings (#6492); nil shows nothing more.
     var rowFooter: ((String) -> AnyView)?
-    /// The order menu's state when the pane's head holds it (Pane Options ▸ Order ▸, #6741); nil: the picker's own menu.
+    /// The order menu's state, shared with the pane head's Pane Options ▸ Order ▸ (#6741); nil: the picker's own.
     var orderMenu: ReadingOrderPickerModel?
 
     @Environment(ReadingOrderService.self) var service: ReadingOrderService?
@@ -92,7 +92,7 @@ struct ReadingOrderList: View {
             if let store, !store.orders.isEmpty, !(hidesWhenEmpty && store.shown.isEmpty) {
                 // Which order, new orders and flows, Previous / Next (#5160).
                 ReadingOrderPicker(documentId: documentId, store: store, selection: Binding(get: { selection }, set: { selection = $0 }),
-                                   model: orderMenu, menuInPaneOptions: orderMenu != nil)
+                                   model: orderMenu)
                 Divider()
             }
             if let store, !store.shown.isEmpty {

@@ -782,8 +782,9 @@ the browse→read flow down the centre.
   what a page shows is Metadata, so Source's overlays are the bottom bar's Metadata (`SourceShowMenuItems` there, with its
   own tooltip). *Built (#6741, 2026-11-28):* Pane Options ▸ Order ▸ holds the
   Layout Order (Segments) pane's order picker: its orders, New Order…, New Flow…, Continue a Flow Here ▸, Delete This
-  Order… (`ReadingOrderMenuItems`), sharing one state with the list's picker (`ReadingOrderPickerModel`); the Inspector's
-  Order list keeps its own menu. Not seen in the running app. *Not built:* a visible name of what is shown on the head
+  Order… (`ReadingOrderMenuItems`), sharing one state with the list's picker (`ReadingOrderPickerModel`), which keeps the
+  dialogs and Previous / Next; the Inspector's Order list keeps its own menu. *Owner ruling 2026-11-28, later:* the layout order is chosen at the list's own head as well, its name the menu as before; both menus are the one list, one state.
+  Not seen in the running app. *Not built:* a visible name of what is shown on the head
   (#6458). *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneFocusButtonTests.swift`,
@@ -1355,21 +1356,15 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   ‹ › ↑.
   *Owner ruling 2026-11-28:* no ▲▼ rendition steppers in the head; the renditions menu is always there, naming the
   rendition shown ("Original" when the page has no other), with a tooltip saying what a rendition is
-<<<<<<< HEAD
   (`PreviewHeadLensControls.renditionTitle`; test `PreviewSelectionDefaultsTests::renditionAlwaysNamed`).
-  *Owner ruling 2026-11-28:* every head capsule is one height, a little shorter (24pt, `PaneHeadMetrics.capsuleHeight`),
-  small controls inside it (test `PaneHeadCollapsesTests::testEveryCapsuleIsTheOneShortHeight`).
-=======
-  (`PreviewHeadContentControls.renditionTitle`; test `PreviewSelectionDefaultsTests::renditionAlwaysNamed`).
   *Owner ruling 2026-11-28:* every head capsule is one height, a little shorter (22pt, `PaneHeadMetrics.capsuleHeight`),
-  with 6pt clear above the row (`rowTopInset`) inside the head's one 40pt height, small controls inside it (test `PaneHeadCollapsesTests::testEveryCapsuleIsTheOneShortHeight`).
+  with 6pt clear above the row (`rowTopInset`), small controls inside it (test `PaneHeadCollapsesTests::testEveryCapsuleIsTheOneShortHeight`).
   *Not built:* the Canvas's and the 3D Space's tools in the head's centre (still in the bottom bar and over the view);
   the segment level at the left; retiring the "…" overflow, which today is how a narrow head fits its pane
   (`PaneHeadCollapsesTests`, #5213), so retiring it waits on where a narrow head's tools go; the PDF footer's
   repeated close, title and pin. *Tests:*
   `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadCentresItsToolsAndKeepsTheMenuAloneAtTheRight`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift::leftKeepsOnlyWhatMoves`.
->>>>>>> dcc037f6a6 (fix(panes): the head's buttons are shorter, with room above them (#6741))
   *Not built 2026-11-28 (view choosers review):* the Renditions menu and the Pass menu sit on the head's RIGHT, in the controls island beside the pane menu (`PreviewHeadLensControls`), not on its left, and the Reader's head carries the Pass menu too. Whether a page's rendition choice stays in the head or moves to the bottom bar is question 1 of `docs/contributor_manual/reviews/2026-11-28-view-choosers.md` (`panes.choosers.chips-in-the-bottom-bar`); this entry stands as written until its question 10 is answered.
 - `panes.chrome.breadcrumb-only-when-pinned` — **[OK]** (#5437, macOS; iOS keeps the crumb, it has no toolbar path; pinned by `BreadcrumbOnlyWhenPinnedShapeTests`) the breadcrumb shows only on a
   pinned pane; on an unpinned pane it repeats the window toolbar and is hidden.
