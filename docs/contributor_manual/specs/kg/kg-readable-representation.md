@@ -469,9 +469,9 @@ often the wrong subject; not multilingual.
   `source_languages[0]` (`readable.py:128`), that value rides on the `Aggregation` as `language`
   (`:124`), and `render_aggregation` now REQUIRES the language as an argument (`:328`). The
   hard-coded English glue this line listed is gone from `paragraph.py` and `EntityDigestView`.
-  Pinned: `test_readable_representation.py::test_render_entry_language_is_none_when_claim_carries_none`,
-  `test_readable_representation.py::test_object_slot_is_prepositional_matches_the_claims_own_language`,
-  `test_readable_representation.py::test_realisation_refuses_to_guess_a_language` (298 passing in `tests/unit/knowledge/`).
+  Pinned: `tests/unit/knowledge/test_readable_representation.py::test_render_entry_language_is_none_when_claim_carries_none`,
+  `tests/unit/knowledge/test_readable_representation.py::test_object_slot_is_prepositional_matches_the_claims_own_language`,
+  `tests/unit/knowledge/test_readable_representation.py::test_realisation_refuses_to_guess_a_language` (298 passing in `tests/unit/knowledge/`).
   Corrected 2026-09-26: this stayed [BROKEN] after the work landed. The last piece was real
   though — `render_aggregation` still DEFAULTED to `"es"`, so a caller who forgot the argument
   got Spanish glue around English words with no error. Nothing called it that way, so the default
