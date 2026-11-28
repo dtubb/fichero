@@ -1230,6 +1230,91 @@ def _action_order_duplicate(db: Database, params: ReadingOrderDuplicateParams, c
     return {"order_id": copy.id, "name": copy.name, "entries": len(rows)}, spec
 
 
+class ReadingOrderSetDefaultParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: str
+
+
+class ReadingOrderRestoreDefaultParams(BaseModel):
+    """The inverse of `reading_order.set_default`: the mark back on the order that had it, or on none."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str
+    order_id: Optional[str] = None
+
+
+def _mark_default(db: Database, document_id: str, order_id: str | None) -> str | None:
+    """Mark `order_id` (or no order) the page's default and unmark every other order of the page, deleted
+    ones included, so restoring one never makes a second default. Answers the order that had the mark."""
+    previous = None
+    for row in db.query(ReadingOrder, document_id=document_id):
+        if row.is_default and previous is None:
+            previous = row.id
+        if row.is_default != (row.id == order_id):
+            row.is_default = row.id == order_id
+            db.save(row)
+    return previous
+
+
+def _invert_set_default(before, after, ctx: ActionContext):
+    if not before or not before.get("document_id"):
+        return None
+    return (
+        "reading_order.restore_default",
+        {"document_id": before["document_id"], "order_id": before.get("default_order_id")},
+    )
+
+
+@action(
+    "reading_order.set_default",
+    ReadingOrderSetDefaultParams,
+    domains=["reading_order"],
+    undoable=True,
+    invert=_invert_set_default,
+)
+def _action_order_set_default(db: Database, params: ReadingOrderSetDefaultParams, ctx: ActionContext):
+    """Make one live order the page's default; the page's other orders lose the mark in the same action."""
+    order = _live_order(db, params.order_id)
+    previous = _mark_default(db, order.document_id, order.id)
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[order.id],
+        before={"document_id": order.document_id, "default_order_id": previous},
+        after={"document_id": order.document_id, "default_order_id": order.id},
+        emit_type="reading_order.changed",
+        pass_ids=[order.pass_id],
+        document_ids=[order.document_id],
+    )
+    return {"order_id": order.id, "is_default": True}, spec
+
+
+@action(
+    "reading_order.restore_default",
+    ReadingOrderRestoreDefaultParams,
+    domains=["reading_order"],
+    undoable=False,
+)
+def _action_order_restore_default(db: Database, params: ReadingOrderRestoreDefaultParams, ctx: ActionContext):
+    if params.order_id is not None:
+        order = db.get(ReadingOrder, params.order_id)
+        if order is None or order.document_id != params.document_id:
+            raise HTTPException(status_code=404, detail=f"Reading order not found on this page: {params.order_id}")
+    _mark_default(db, params.document_id, params.order_id)
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[params.order_id] if params.order_id else [],
+        before=None,
+        after={"document_id": params.document_id, "default_order_id": params.order_id},
+        emit_type="reading_order.changed",
+        document_ids=[params.document_id],
+    )
+    return {"document_id": params.document_id, "default_order_id": params.order_id}, spec
+
+
 # ---------------------------------------------------------------------------
 # Reads
 # ---------------------------------------------------------------------------
@@ -1248,6 +1333,9 @@ class ReadingOrderRead(BaseModel):
     created_by: str | None = None
     certainty: float | None = None
     entry_count: int
+    #: The page's default order: the one a person marked, else the working pass's own (#7109). Worked out
+    #: by the list route; a single order read elsewhere carries the stored mark alone.
+    is_default: bool = False
 
 
 class ReadingOrderListResponse(BaseModel):
@@ -1288,6 +1376,7 @@ def _order_read(db: Database, order: ReadingOrder) -> ReadingOrderRead:
         created_by=order.created_by,
         certainty=order.certainty,
         entry_count=len(db.query(ReadingOrderEntry, order_id=order.id)),
+        is_default=order.is_default,
     )
 
 
@@ -1310,6 +1399,14 @@ async def list_document_orders(
 
     working = _working_pass_id(db, document_id) if orders else None
     orders.sort(key=lambda row: (row.kind != AS_WRITTEN, row.pass_id != working, row.name, row.id))
+    # ONE default among the live orders: the marked one, else the working pass's own order.
+    live = {row.id for row in db.query(ReadingOrder, document_id=document_id) if row.deleted_at is None}
+    marked = next((row.id for row in orders if row.is_default and row.id in live), None)
+    if marked is None and working:
+        own = as_written_order(db, working)
+        marked = own.id if own is not None else None
+    for row in orders:
+        row.is_default = row.id == marked
     return ReadingOrderListResponse(document_id=document_id, orders=orders)
 
 
