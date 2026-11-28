@@ -114,8 +114,12 @@ def test_a_workers_proposals_stand_only_on_evidence_the_code_finds(tmp_path, mon
     assert ok["action"] == "close" and "2026-09-18" in ok["evidence"]
     assert v(22, {"class": "obsolete", "file": "docs/s.md", "quote": "Modes are gone, no date in this quote"})["class"] == "question"
     assert v(22, {"class": "obsolete", "file": "../harness.toml", "quote": "check engine_repo 2026-01-01 xx"})["class"] == "question", "a spec under docs/ only"
-    r = v(23, {"class": "residue", "title": "Only the export part is left"})
-    assert (r["action"], r["new_title"]) == ("retitle", "Only the export part is left")
+    left = {"class": "residue", "title": "Only the export part is left", "done": "the import half is built"}
+    r = v(23, {**left, "sha": sha})
+    assert (r["action"], r["new_title"]) == ("retitle", "Only the export part is left") and sha[:10] in r["evidence"] and "import half" in r["evidence"]
+    assert v(23, {**left, "file": "a"})["action"] == "retitle", "a repo file that does the done part"
+    assert v(23, left)["class"] == v(23, {**left, "sha": "0" * 40})["class"] == v(23, {**left, "file": "../harness.toml"})["class"] == "question", \
+        "review 2026-11-28: 'part done' with nothing shown is no evidence"
     assert v(24, None)["class"] == "question" and v(25, {"class": "keep"})["action"] == "keep"
 
 
@@ -131,17 +135,19 @@ def test_judge_reads_the_codes_leftovers_in_batches_records_each_cost_and_projec
     def ask(p):
         prompts.append(p)
         nums = [int(x) for x in __import__("re").findall(r"^#(\d+) ", p, __import__("re").M)]
-        return "\n".join(json.dumps({"issue": n, "class": "residue", "title": f"What is left of {n}"}) for n in nums), 0.8
-    r = bt.judge(tmp_path, batches=2, ask=ask)
+        return "\n".join(json.dumps({"issue": n, "class": "residue", "title": f"What is left of {n}", "done": "the first half is built", "file": "a"}) for n in nums), 0.8
+    r = bt.judge(tmp_path, batches=2, ask=ask, newest=True)
+    assert "#120 " in prompts[0] and "#1 " not in prompts[0] and "#21 " in prompts[1], "newest first"
     assert len(prompts) == 2 and r["judged"] == 100 and r["usd"] == 1.6 and r["left"] == 20 and r["projected_usd"] == 0.8
     p = json.loads(bt.plan_path().read_text())["decisions"]
     assert sum(1 for d in p if d.get("judged") and d["action"] == "retitle") == 100 and p[-1]["issue"] == 500 and not p[-1].get("judged")
+    assert not any(d.get("judged") for d in p if d["issue"] <= 20), "the oldest 20 are left"
     assert [x["usd"] for x in journal.read() if x.get("what") == "judged"] == [0.8, 0.8]
     calls = []
     monkeypatch.setattr(bt, "_gh", lambda gh, root, *a: calls.append(a) or '{"body": "b"}')
     out = bt.apply(tmp_path, ask=lambda q: "AGREE\nok")
     assert out["closed"] == 50 and any(a[:2] == ("issue", "edit") and "--title" in a for a in calls) and not any(a[:2] == ("issue", "close") for a in calls)
-    assert bt.undo(tmp_path, out["batch"]) == 50 and any(a[-1] == "t1" for a in calls if a[:2] == ("issue", "edit")), "undo restores the old title"
+    assert bt.undo(tmp_path, out["batch"]) == 50 and any(a[-1] == "t21" for a in calls if a[:2] == ("issue", "edit")), "undo restores the old title"
 
 
 def test_the_judging_worker_is_the_jailed_user_in_the_engine_repo_with_read_only_tools_and_its_cost(tmp_path, monkeypatch):
