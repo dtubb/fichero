@@ -66,8 +66,10 @@ struct PaneChromeMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .help(PaneMenuEntries.buttonHelp(name: name, shown: shown))
-        .accessibilityLabel(PaneMenuEntries.buttonHelp(name: name, shown: shown))
-        .accessibilityIdentifier("paneMenuButton")
+        // The label stays "Pane menu" in every pane (the UI tests and VoiceOver find the button by it); the pane's
+        // name and what it shows are its value.
+        .accessibilityLabel("Pane menu")
+        .accessibilityValue([name, shown].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
@@ -87,7 +89,7 @@ struct PaneMenuEntries: View {
     /// The menu button's glyph: the pane's kind icon; a generic pane glyph when the kind is not known.
     static func buttonIcon(_ kind: PaneSpec.Kind?) -> String { kind?.icon ?? "rectangle.split.2x1" }
 
-    /// The button's tooltip and VoiceOver label: the pane's name, what it is showing, and that it is the pane menu.
+    /// The button's tooltip: the pane's name, what it is showing, and that it is the pane menu.
     static func buttonHelp(name: String?, shown: String?) -> String {
         ([name, shown].compactMap { $0 }.filter { !$0.isEmpty } + ["Pane menu"]).joined(separator: " — ")
     }

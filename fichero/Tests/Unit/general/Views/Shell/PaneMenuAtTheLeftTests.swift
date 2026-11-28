@@ -31,6 +31,7 @@ struct PaneMenuAtTheLeftTests {
         let menu = try AppSource.code("Views/Shell/PaneHead/PaneChromeMenu.swift")
         #expect(menu.contains("Text(name)"))
         #expect(menu.contains("Image(systemName: \"chevron.down\")"))
+        #expect(menu.contains(".accessibilityLabel(\"Pane menu\")"), "the UI tests find the button by this label")
     }
 
     @Test("the menu is the head's far-left capsule and nowhere else")

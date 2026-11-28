@@ -26,7 +26,7 @@ struct PaneKindSelector<Lens: Hashable & Identifiable>: View {
     /// What the pane is actually SHOWING (Daniel, 2026-09-02: the reader head "never says WHAT is displayed —
     /// document content, or which artifact"). The lens TITLE is not always the answer: the Content lens can be
     /// pointed at a transcription, a translation or one named artifact. Said in the button's tooltip and VoiceOver
-    /// label since #7103 took the view switcher off the head. nil = nothing more specific than the lens.
+    /// value since #7103 took the view switcher off the head. nil = nothing more specific than the lens.
     var shownLabel: String?
     /// #6458: the lens title's forms; the full form (`tooltip`) is what the button's tooltip says. nil = the lens
     /// name plus `shownLabel`.
