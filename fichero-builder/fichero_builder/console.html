@@ -524,6 +524,29 @@ function Progress({ st }) {
     </div>`;
 }
 
+// builder-console.roadmap.eta: when each milestone and the whole backlog reach zero, as a 20-80% range, with the history beside it
+function Roadmap() {
+  const [win, setWin] = useState("14");
+  const d = useApi("/api/roadmap", "");
+  if (!d) return html`<h2>Roadmap</h2><p class="muted">Loading…</p>`;
+  if (!d.estimates) return html`<h2>Roadmap</h2><p class="muted">${d.error ? `Could not read the issues: ${d.error}` : "Working it out (reading every issue from GitHub takes about 40 s)… reload in a minute."}</p>`;
+  const rng = r => r.not_converging ? html`<span class="pill red">not converging</span> <span class="muted">${r.opened_per_day} opened, ${r.closed_per_day} closed a day</span>`
+    : html`<b>${r.p50}</b> <span class="muted">(${r.p20} to ${r.p80 || "later"}; net ${r.net_per_day}/day)</span>`;
+  const rows = Object.entries(d.estimates).filter(([g, e]) => g === "all" || e.open > 0).sort((a, b) => (a[0] !== "all") - (b[0] !== "all") || b[1].open - a[1].open);
+  const made = d.made.filter(m => m.p50 && m.p50.all);
+  const toDay = s => s ? Math.round((Date.parse(s) - Date.parse(d.today)) / 864e5) : null;
+  return html`<h2>Roadmap <div class="seg" style="display:inline-flex;margin-left:10px">${[["7", "7 days"], ["14", "14 days"]].map(([w, n]) =>
+      html`<button aria-pressed=${win === w} onClick=${() => setWin(w)}>${n}</button>`)}</div> <span class="muted" style="font-weight:400">net close rate over the trailing ${win} days; 50% date, 20-80% range</span></h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:10px">
+      <${Chart} title="Open issues a day" labels=${d.open.days} kind="line" series=${[{ name: "open", values: d.open.all, color: "var(--accent)" }]} />
+      <${Chart} title="Landings a day, by kind" labels=${d.landings.days} kind="bar" series=${["product", "builder", "spec"].map((k, i) => ({ name: k, values: d.landings[k], color: COLORS[i] }))} />
+      ${made.length > 1 && html`<${Chart} title="Days to zero, as each day estimated it" note="a rising line is a date slipping" labels=${made.map(m => m.day)} kind="line"
+        series=${[{ name: "days to zero (50%)", values: made.map(m => toDay(m.p50.all) == null ? null : toDay(m.p50.all) + Math.round((Date.parse(d.today) - Date.parse(m.day)) / 864e5)), color: "var(--orange)" }]} />`}
+    </div>
+    <table><tr><th>milestone</th><th>open</th><th>reaches zero</th></tr>
+      ${rows.map(([g, e]) => html`<tr class="row"><td class=${g === "all" ? "" : "mono"}>${g === "all" ? html`<b>The whole backlog</b>` : g}</td><td>${e.open}</td><td>${rng(e[win])}</td></tr>`)}</table>`;
+}
+
 // builder-console.history.all-time-index: the builder's history from the index; 30 days by default, 90 days and All a click away
 function History() {
   const [rng, setRng] = useState("30");
@@ -561,7 +584,7 @@ function App() {
   return html`
     <div class="toolbar">
       <h1>Builder</h1>
-      <div class="seg">${[["lanes", "Lanes"], ["now", "Now"], ["alerts", "Alerts"], ["activity", "Activity"], ["landing", "Landing"], ["hotspots", "Hotspots"], ["milestones", "Milestones"], ["issues", "Issues"], ["release", "Release"], ["worktrees", "Worktrees"], ["review", "Review"], ["progress", "Progress"], ["history", "History"], ["manager", "Manager"], ["log", "Log"]].map(([t, n]) =>
+      <div class="seg">${[["lanes", "Lanes"], ["now", "Now"], ["alerts", "Alerts"], ["activity", "Activity"], ["landing", "Landing"], ["hotspots", "Hotspots"], ["milestones", "Milestones"], ["issues", "Issues"], ["release", "Release"], ["worktrees", "Worktrees"], ["review", "Review"], ["progress", "Progress"], ["history", "History"], ["roadmap", "Roadmap"], ["manager", "Manager"], ["log", "Log"]].map(([t, n]) =>
         html`<button aria-pressed=${tab === t} onClick=${() => go(t)}>${n}${t === "alerts" && st.alerts.count ? html` <span class=${"pill " + (st.alerts.owner_count ? "orange" : "")} title=${`${st.alerts.count} open alert(s) under a day old, ${st.alerts.owner_count} yours`}>${st.alerts.count}</span>${st.alerts.owner_count ? html` <span class="pill orange">${st.alerts.owner_count} yours</span>` : ""}` : ""}</button>`)}</div>
       <span class="spacer"></span>
       ${st.loop_on && html`<button class="btn" onClick=${() => act("loop-stop")}>${I.stop} Stop loop</button>`}
@@ -590,8 +613,8 @@ function App() {
         return (q || ns.length) ? html`<div class="banner"><span class="dot red"></span><b>Needs you:</b> ${q ? `${q} lane(s) with a question` : ""}
           ${ns.map(l => html`<div><b>${l.lane}</b>: nobody is on it since <${Ago} ts=${l.no_session} /> ${alertOf(l) ? html`<button class="btn" title="the loop runs this lane from now on, one managed session per batch" onClick=${() => act("alert", { id: alertOf(l).id, action: "dispatch" })}>${I.play} Dispatch</button> <button class="btn" onClick=${() => act("alert", { id: alertOf(l).id, action: "park" })}>Park</button>` : ""}</div>`)}</div>` : ""; })()}
       ${(st.open_questions || []).length > 0 && html`<h2>Questions</h2><div class="alerts">${st.open_questions.map(q => html`<div class="alert"><div><b class="mono">${q.lane} ${q.step}</b></div><div class="what">${q.question}</div></div>`)}</div>`}
-      ${{ progress: Progress, history: History, manager: Manager, now: Now, log: Log, alerts: AlertsPage, milestones: Milestones, worktrees: Worktrees, activity: Activity, landing: Landing, hotspots: Hotspots, issues: Issues, release: Release, review: Review }[tab]
-        ? html`<${{ progress: Progress, history: History, manager: Manager, now: Now, log: Log, alerts: AlertsPage, milestones: Milestones, worktrees: Worktrees, activity: Activity, landing: Landing, hotspots: Hotspots, issues: Issues, release: Release, review: Review }[tab]} st=${st} />`
+      ${{ progress: Progress, history: History, roadmap: Roadmap, manager: Manager, now: Now, log: Log, alerts: AlertsPage, milestones: Milestones, worktrees: Worktrees, activity: Activity, landing: Landing, hotspots: Hotspots, issues: Issues, release: Release, review: Review }[tab]
+        ? html`<${{ progress: Progress, history: History, roadmap: Roadmap, manager: Manager, now: Now, log: Log, alerts: AlertsPage, milestones: Milestones, worktrees: Worktrees, activity: Activity, landing: Landing, hotspots: Hotspots, issues: Issues, release: Release, review: Review }[tab]} st=${st} />`
         : html`<h2>Lanes</h2><${Lanes} lanes=${st.lanes} />`}
     </main>`;
 }

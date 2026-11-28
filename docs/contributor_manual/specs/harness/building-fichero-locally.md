@@ -3054,6 +3054,13 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `POST /api/action` with the page's token and a loopback Host, onto the verb allow-list, one `console` row each. The new
   routes `/api/lane/<id>`, `/api/runs`, `/api/work` are GET only. Test: fichero-builder/tests/test_status_page.py (extend
   with the three routes).
+- `builder-console.roadmap.eta` [OK] (owner 2026-11-28, master plan section 10 step 1) (`eta.py`) — for each milestone, each
+  roadmap phase and the whole backlog: the open issues divided by the net close rate (closed minus opened a day) over the trailing
+  7 and 14 days, the rate bootstrapped by resampling those days, shown as the 20th, 50th and 80th percentile dates, never one
+  date; a net rate at or below zero says "not converging" with the opened and closed per day. The Roadmap tab shows it beside the
+  open count a day, landings a day by kind (product, builder, spec) and how each day's estimate moved (one `eta` row a day).
+  The console reads the issues (one `gh issue list`) at most hourly in the background; `builder eta [--json | --line]` reads
+  the console's copy, else GitHub; `--line` is the status text's one line. Tests: `fichero-builder/tests/test_eta.py`.
 - `builder-console.history.all-time-index` [OK] (owner 2026-11-28: the console shows the builder's history, change over
   time) (`history.py`) — every journal row (the owner's, the archive months', and the worker's run rows) goes into one DuckDB
   table `rows` in `<state>/history.duckdb`, with its common fields and the whole row as JSON, and one view per kind; the console
