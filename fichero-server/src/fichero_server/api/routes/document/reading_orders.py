@@ -1076,6 +1076,70 @@ def _action_order_restore(db: Database, params: ReadingOrderDeleteParams, ctx: A
 
 
 # ---------------------------------------------------------------------------
+# Managing a page's orders (#7109): rename, duplicate, the default, the orders' own order.
+# `source.editor.orders.rename-duplicate-default-reorder-are-audited`
+# ---------------------------------------------------------------------------
+
+
+def _free_name(db: Database, order: ReadingOrder, name: str) -> str:
+    """`name` trimmed, or a refusal in words: empty, the pass's own name, or one another live order of the
+    page already has (compared without case)."""
+    wanted = name.strip()
+    if not wanted:
+        raise HTTPException(status_code=422, detail="an order needs a name")
+    if wanted.casefold() == AS_WRITTEN:
+        raise HTTPException(status_code=422, detail=f"the name “{AS_WRITTEN}” is kept for a pass's own order")
+    for other in db.query(ReadingOrder, document_id=order.document_id):
+        if other.id != order.id and other.deleted_at is None and other.name.strip().casefold() == wanted.casefold():
+            raise HTTPException(status_code=409, detail=f"this page already has an order named “{other.name}”")
+    return wanted
+
+
+class ReadingOrderRenameParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: str
+    name: str
+
+
+def _invert_order_rename(before, after, ctx: ActionContext):
+    if not before or not before.get("order_id"):
+        return None
+    return ("reading_order.rename", {"order_id": before["order_id"], "name": before["name"]})
+
+
+@action(
+    "reading_order.rename",
+    ReadingOrderRenameParams,
+    domains=["reading_order"],
+    undoable=True,
+    invert=_invert_order_rename,
+)
+def _action_order_rename(db: Database, params: ReadingOrderRenameParams, ctx: ActionContext):
+    """Give one order another name. A pass's own order is found by its name (`as_written_order`), so it
+    keeps it, and no other order takes it."""
+    order = _live_order(db, params.order_id)
+    if order.name == AS_WRITTEN:
+        raise HTTPException(
+            status_code=422, detail="the as-written order keeps its name: it is how the page's own order is found",
+        )
+    old = order.name
+    order.name = _free_name(db, order, params.name)
+    db.save(order)
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[order.id],
+        before={"order_id": order.id, "name": old},
+        after={"order_id": order.id, "name": order.name},
+        emit_type="reading_order.changed",
+        pass_ids=[order.pass_id],
+        document_ids=[order.document_id],
+    )
+    return {"order_id": order.id, "name": order.name}, spec
+
+
+# ---------------------------------------------------------------------------
 # Reads
 # ---------------------------------------------------------------------------
 
