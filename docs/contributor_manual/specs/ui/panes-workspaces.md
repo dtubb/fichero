@@ -797,6 +797,10 @@ the browse→read flow down the centre.
   `PaneViewChooser.currentViewName`; `paneFocusAction`; `PaneHeadUp`). *Tests:*
   `PaneMenuTests::buttonSaysTheView`, `::upToTheParentInEveryPane`,
   `PaneHeadCollapsesTests::testAWideHeadPutsTheMenuAtTheLeftAndItsToolsInTheCentre`.
+  *Owner ruling 2026-11-28, later:* under Pane ▸, each kind is a submenu of its views, so a pane becomes Items as a List,
+  or Source in Segments, in one choice. *Built:* Items (its selectable views, saved on the pane) and Source (Read,
+  Segments, Image) (`PaneSpec.Kind.viewChoices`, `PaneKindSwitcher.switchView`). *Not built:* the Reader's lenses and the
+  other kinds' views, whose view the menu cannot set yet; they stay one choice. *Tests:* `PaneKindViewsTests`.
   *Not built 2026-11-28 (view choosers review):* no pane head holds an order picker: it is at the top of the order list in the Segments pane and in two Inspector sections (`ReadingOrderPicker`, mounted by `ReadingOrderList`), each with its own shown order; Order ▸ under Pane Options is not built. Section I proposes the bottom bar for it (`panes.choosers.chips-in-the-bottom-bar`), and this entry stands as written until question 10 of the review is answered.
 - `panes.head.kind-switcher-everywhere` — **[PARTIAL]** (#4706; Reader fixed d8621ecc3, pinned by
   `PaneHeadKindSwitcherParityTests`; Chat follows → #4705 increment 6) every pane head
