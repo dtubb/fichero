@@ -81,7 +81,7 @@ final class PaneHeadCollapsesTests: XCTestCase {
 
     /// `panes.chrome.head-keeps-only-what-moves` (#6741): the head's centre holds the current view's own tools; the
     /// one menu opens the head at its left (owner 2026-11-28). What breaks without this: the menu drifts back right.
-    func testAWideHeadPutsTheMenuAtTheLeftAndItsToolsInTheCentre() async throws {
+    func testAWideHeadPutsTheMenuAtTheLeftAndItsToolsAtTheFarRight() async throws {
         let probe = Probe()
         let wide = host(width: 900, probe: probe)
         defer { wide.window?.contentView = nil }
@@ -90,8 +90,10 @@ final class PaneHeadCollapsesTests: XCTestCase {
         let menuFrame = try await frame(PaneHeadMetrics.menuIslandIdentifier, in: probe, under: wide)
         let menuIsland = try XCTUnwrap(menuFrame)
         XCTAssertLessThan(menuIsland.minX, 40, "the pane menu opens the head, at its left (owner 2026-11-28)")
-        XCTAssertGreaterThan(tools.minX - menuIsland.maxX, 100, "the tools sit in the centre, not beside the menu")
-        XCTAssertLessThan(abs(tools.midX - 450), 200, "the tools sit near the head's middle")
+        XCTAssertGreaterThan(tools.minX - menuIsland.maxX, 100, "the tools sit apart from the menu")
+        // The owner, 2026-11-28: the ⊕ that opens the other buttons sits at the far right, not inset from it.
+        XCTAssertGreaterThanOrEqual(tools.maxX, 900 - PaneHeadMetrics.inset - PaneHeadMetrics.capsulePadding - 1,
+                                    "the tools end at the head's right edge")
     }
 
     /// The owner, 2026-11-28: the head's buttons were not all one height, some a little taller; all one, and shorter.
