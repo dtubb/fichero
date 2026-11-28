@@ -586,6 +586,45 @@ The translation record, one per statement (or name form) and target:
   is exported marked stale or left out, by the export's option, never as current.
   Test (to write): `test_export_carries_original_and_translation.py`.
 
+What exists in code, read on this branch on 2026-11-28 with `git grep` (no code index was
+available). These lines describe; each open part is carried by the behaviour it names.
+
+- English display fields at extraction. Exists, English only. `KnowledgeClaim` holds
+  `predicate_verb_en`, `object_phrase_en` and `claim_text_en`; the statements prompts ask the
+  model for `verb_en` and `object_en` in the same call (`workflows/tools/extract_all.py`), and
+  `extractors.py` saves them and composes `claim_text_en`. Pinned by
+  `fichero-server/tests/unit/workflows/test_svo_english_display.py`. They hold no producer, no
+  date and no state; no request model under `api/routes/claim/` takes them, so a person cannot
+  correct one through those routes; no file under `fichero/` outside the generated client names
+  them, so no app surface shows them. When the detector names no language the page is treated
+  as English and the "English" form is a copy of the original words (`source_is_english`).
+  Carried by `kg.lang.translation-is-a-field-on-the-statement` and section G's migration row.
+- `translation_chain` on a statement. Exists as a list of `lang:source` tags, taken by the
+  claim create and update routes and unioned on merge (`api/routes/claim/curation.py`); no
+  extraction path writes it, and it holds no translated text. Retired into `translations`.
+- A statement's language (#6771). Exists, per page, by detection. `extractors.py` runs
+  `llm/lang_detect.detect_language` once per call on the first 2,000 characters of the page
+  excerpt and writes the result to `source_language` on every statement of the call; it does
+  not ask the segment's, the document's or the project's recorded language. The paragraph reads
+  `source_languages[0]` (`readable._claim_language`). `spacy_ner.detect_language` tells Spanish
+  from English only and answers English for anything else. The spec line for #6771
+  (`kg.statements.no-invented-english`) is [PARTIAL]. Carried by
+  `kg.lang.statement-keeps-its-language`.
+- A name form's language. The model exists (`EntityName.language`, `script`); who fills it at
+  extraction was not traced in this pass. Carried by `kg.lang.name-form-keeps-its-language`.
+- The same person or place across languages. `xcorpus.link.entities-across-languages` in
+  `../explore/connections-across-corpora.md` is [GAP] (#3323): no pass proposes such a pair.
+  What exists is a search helper, `llm/multilingual.find_cross_language_matches` behind
+  `api/routes/ai/multilingual.py`, which scores a typed query against candidates by normalised
+  and transliterated spelling, with `fichero-server/tests/unit/llm/test_multilingual.py`; it
+  writes no proposal. A translation never merges two names: a pair across languages is a
+  proposal of the folder pass (`kg.resolve.folder-pass`), decided by a person.
+- The translation language as a setting. Does not exist. The Translate stage's `translate_into`
+  answer exists and reaches the run that translates a page's reading
+  (`source.recipe.into-what-is-a-multi-select`); no statements step reads it.
+- The `translate-statements` job, the `translations` record, stale marking, correction of a
+  translation, both shown together: none exists.
+
 Requests to other specs (nothing edited there): `kg-entity-inspector.md` and `kg-tables.md` take
 `kg.lang.shown-together` for their rows and columns; `../export/open-standards-profile.md` takes
 `kg.lang.exported-both`; `kg-confidence-and-provenance.md` section K takes the corrected pairs
