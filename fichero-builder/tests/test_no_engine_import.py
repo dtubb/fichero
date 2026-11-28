@@ -24,7 +24,7 @@ def _imports(path: Path) -> set[str]:
 
 # The one optional dependency (manager 2026-11-28, the owner's DuckDB ruling of 2026-11-16): the console's history index. It is
 # imported inside a function only, so the module (and everything else) still imports with the standard library alone.
-OPTIONAL = {"history.py": {"duckdb"}}
+OPTIONAL = {"history.py": {"duckdb"}, "roadmap.py": {"yaml"}}  # yaml: roadmap.yaml and questions.yaml (manager 2026-11-28)
 
 
 def _top_level_imports(path: Path) -> set[str]:

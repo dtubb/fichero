@@ -1,0 +1,67 @@
+# The roadmap as data (master plan 2026-11-28, docs/contributor_manual/roadmap/master-plan-2026-11-28.md, section 10).
+# Read by `builder roadmap check`, `builder eta` (its phases) and, with [loop].from_roadmap, the loop (the current phase's lanes).
+# Every milestone of build-order.md's "In order" list is in exactly one phase. `planned:` names milestones the plan puts in a
+# phase that are not yet in build-order.md or on GitHub; the check lists them and refuses nothing for them.
+# The current phase is the first non-`beside` phase whose milestones still have open issues.
+phases:
+  - id: phase-1
+    title: Solid ground
+    ends: 2026-12-20
+    release: Alpha 1
+    lanes: 6
+    exit: "Open a folder of page photos, run Find Regions, Find Lines and Read on 200 pages, quit and relaunch mid-run and it resumes; watch Run, Step, File and Tool in Activity with no wrong spinner; fix lines in the segment editor and the edited lines re-read; pick Alpha in Settings and get the Alpha build."
+    lane_ids: [seg-draw, seg-finish, seg-inspector, runner-reliability, activity, launch]
+    milestones: [source-model, recipes-run, activity, engine-startup-lifecycle, preview-surface, reader-view]
+    planned: [segment-representations, release-channels]
+    document: ["manual: your-first-project", "manual: correcting-a-page", "video: core-loop-private"]
+  - id: phase-2
+    title: One vocabulary, one loop
+    ends: 2027-01-17
+    release: Beta 1
+    lanes: 6
+    exit: "Open the Recipes window, see this project's recipe as Steps, open a Step and see its Tool, change the Tool's model, run that one Step on a selection and see it in Activity under the same names; no screen says workflow or chain."
+    milestones: [workflows, workflow-node-config, ai-settings, image-enhancement]
+    planned: [recipes-window]
+    document: ["manual: recipes-steps-and-tools", "manual: activity", "article: what-fichero-is", "video: core-loop"]
+  - id: phase-3
+    title: Choose and compare
+    ends: 2027-02-14
+    release: Beta 2
+    lanes: 6
+    exit: "On a new project Set Up proposes a recipe with a reason for each model; Compare on your pages runs two readers on five pages and shows CER where lines are corrected and says agreement, not accuracy, where not; Use This changes the step; the finder lists only models this Mac can run, measured or unmeasured."
+    milestones: [recipe-designer, readers-measured, cloud-permission-and-spend, read-any-hand]
+    document: ["manual: setting-up-a-project", "manual: choosing-a-model", "video: compare"]
+  - id: phase-4
+    title: Teach
+    ends: 2027-03-14
+    release: Beta 3
+    lanes: 6
+    exit: "Correct 100 lines, click Teach on Read, a Kraken reader trains on this Mac and comes back as a card with held-out CER beside the reader it replaces, Use This swaps it and Undo swaps it back; search finds what it says; an export re-imports unchanged."
+    milestones: [search, search-correct-and-fast, export-pipeline, export-roundtrip, library-view-modes, sidebar-crud, menus-and-commands, importer, undo-trash-rollback, panes-workspaces, modes-to-panes, historical-text-normalization]
+    planned: [training-window]
+    document: ["manual: teaching-a-reader", "manual: finding", "manual: exporting", "video: teach"]
+  - id: phase-5
+    title: A whole app
+    ends: 2027-04-11
+    release: 1.0 RC
+    lanes: 6
+    exit: "On a clean Mac, download from the site on the Release channel and do Phases 1 to 4's exits with nothing badged, nothing empty and no Dev surface visible."
+    milestones: [release-and-versioning, test-environment-contract, ui-test-harness, ui-testing-strategy, audited-action-layer, observable-data-layer, transport-http-uds]
+    document: ["book: 1.0", "manual: mkdocs", "page: features-and-channels", "article: launch", "video: five-minutes"]
+  - id: after-1.0
+    title: After 1.0
+    lanes: 6
+    exit: "Each area gets its own Beta."
+    milestones: ["Sharing & Pairing — Dead-Simple UX", reconstruct-the-record, people-and-lives, concepts-and-terms, research-operations, kg-store-and-query, kg-confidence-and-provenance, kg-rendering, kg-tables, kg-readable-representation, kg-entity-inspector, kg-enrichment, explore, research, remote-compute]
+  - id: builder
+    title: The builder, beside every phase
+    beside: true
+    lanes: 1
+    exit: "Section 10's steps landed, in order."
+    milestones: [Builder]
+public:
+  - {phase: phase-1, theme: "Reading and correcting a page", quarter: "2026 Q4"}
+  - {phase: phase-2, theme: "Recipes, steps and tools", quarter: "2027 Q1"}
+  - {phase: phase-3, theme: "Choosing and comparing readers", quarter: "2027 Q1"}
+  - {phase: phase-4, theme: "Teaching a reader", quarter: "2027 Q1"}
+  - {phase: phase-5, theme: "Fichero 1.0", quarter: "2027 Q2"}
