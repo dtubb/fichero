@@ -1071,6 +1071,19 @@ def _run_key(members: list[KnowledgeClaim]) -> tuple:
     return (_subject_identity_key(first), _normalize(_claim_verb(first) or ""), _claim_language(first), _doubt(members))
 
 
+def _page_gender(entity: KnowledgeEntity | None) -> str | None:
+    """The grammatical gender ("f" or "m") held on the entity's `metadata["gender"]` as
+    `{value, basis, source}`, for agreement only: basis `set` (a person set it), or basis `read` with a `source`
+    (the page that uses an agreeing word of them). Any other record, and no record, is no gender; it is never
+    read from the name."""
+    held = (entity.metadata or {}).get("gender") if entity else None
+    if not isinstance(held, dict) or held.get("value") not in ("f", "m"):
+        return None
+    if held.get("basis") == "set" or (held.get("basis") == "read" and held.get("source")):
+        return held["value"]
+    return None
+
+
 def _short_name(db, entity: KnowledgeEntity) -> str:
     """The shortest of the entity's own recorded names (`aliases`) that is made of words of its canonical
     name, has two words or more and is no other entity's canonical name; the canonical name when none is.
