@@ -434,10 +434,7 @@ final class DocumentStore {
                 await selectCollection(first)
             }
             // A collection selected from the saved rows asked for its children before the engine answered: ask again.
-            if showsSavedSidebar {
-                showsSavedSidebar = false
-                if let selected = selectedCollection { await loadChildren(of: selected) }
-            }
+            await reloadSavedSelectionChildren()
         } catch {
             // Superseded/cancelled load is not a failure — skip logging and the
             // error/disconnected state, but still clear `isLoading` below.

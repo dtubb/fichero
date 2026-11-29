@@ -12,7 +12,12 @@ extension DocumentStore {
 
     /// Show the roots saved at this library's last load. Called when the library is opened, before any engine call;
     /// does nothing when the store already has rows or nothing was saved.
-    func showSavedSidebar(libraryPath: String) {
+    func showingSavedSidebar(libraryPath: String) -> DocumentStore {
+        showSavedSidebar(libraryPath: libraryPath)
+        return self
+    }
+
+    private func showSavedSidebar(libraryPath: String) {
         guard collections.isEmpty else { return }
         do {
             guard let rows = try SavedSidebar.read(Document.self, libraryPath: libraryPath, in: Self.savedSidebarDirectory),
@@ -24,6 +29,13 @@ extension DocumentStore {
             // The unreadable file is already removed; the sidebar waits for the engine, as it did before #7105.
             logger.error("Saved sidebar could not be read and was removed: \(String(describing: error))")
         }
+    }
+
+    /// A collection selected from the saved rows asked for its children before the engine answered: ask again.
+    func reloadSavedSelectionChildren() async {
+        guard showsSavedSidebar else { return }
+        showsSavedSidebar = false
+        if let selected = selectedCollection { await loadChildren(of: selected) }
     }
 
     /// The engine's roots just replaced `collections`: save them for the next launch, off the main thread.
