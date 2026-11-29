@@ -135,9 +135,16 @@ struct RegionNamingAndEntryTests {
         #expect(regions.contains("RegionNamingRequest.shared.arm(documentId: documentId, marqueeIndex: nil)"))
         #expect(regions.contains("New Region from Selection…"))
         #expect(regions.contains("promoteMarquees(named: name, onlyIndex: index)"))
+        // The one promote both routes call lives in the promotion file since the
+        // one-type-per-file split (#6420), and nowhere else.
+        let promotion = try source(
+            "Views/Preview/ImageViewer/Regions/Zoomable/ZoomableImagePreview+RegionPromotion.swift"
+        )
+        #expect(promotion.components(separatedBy: "func promoteMarquees(").count == 2)
+        #expect(!regions.contains("func promoteMarquees("))
         // A promoted marquee lands as BOTH a drawable box and a node to enter.
-        #expect(regions.contains("artifactService.addRegion("))
-        #expect(regions.contains("materializeRegionChild("))
+        #expect(promotion.contains("artifactService.addRegion("))
+        #expect(promotion.contains("materializeRegionChild("))
     }
 
     @Test("the name rides the rename path, because no create request carries one")
