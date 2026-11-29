@@ -260,3 +260,19 @@ class TestReorder:
         assert twice.status_code == 422 and "more than once" in twice.detail
         assert not_live.status_code == 422 and "not live orders of this page" in not_live.detail
         assert [row["id"] for row in _listed(client, doc)] == [written, mine, other]
+
+
+class TestUndoOfACreate:
+    def test_a_default_named_create_is_undone_though_delete_refuses_that_name(self, db, client):
+        doc, pass_row, _rows = _page(db)
+        made = registry.invoke(
+            db, "reading_order.create",
+            {"document_id": doc.id, "pass_id": pass_row.id, "seed_from_pass": True}, _person(),
+        )
+        order_id = made.result["order_id"]
+        assert db.get(ReadingOrder, order_id).name == AS_WRITTEN
+        assert _refused(db, "reading_order.delete", order_id=order_id).status_code == 409
+
+        _undo(client, made)
+
+        assert db.get(ReadingOrder, order_id).deleted_at is not None

@@ -74,7 +74,7 @@ class TestList:
         row = out[0]
         assert (row["from_page_id"], row["to_page_id"], row["from_page_name"], row["to_page_name"]) == (
             p1.id, p2.id, "3r", "3v")
-        assert (row["from_label"], row["to_label"]) == ("Word 2", "Word 1")
+        assert (row["from_kind"], row["from_number"], row["to_kind"], row["to_number"]) == ("word", 2, "word", 1)
         assert row["entry_id"] == _entry_of(db, flow, s["b1"]).id
         assert _listed(client, p3.id)["continuations"] == []
 
@@ -173,3 +173,25 @@ class TestRemove:
 
         assert "does not continue from another page" in refusal.detail
         assert len(db.query(ReadingOrderEntry, order_id=flow)) == 2
+
+
+class TestRestoreIsTyped:
+    def test_an_entry_with_an_unknown_field_is_refused_before_it_runs(self, db):
+        flow, _pages, s = _letter(db)
+        entry = _entry_of(db, flow, s["b1"])
+        bad = {"id": entry.id, "order_id": flow, "segment_id": s["b1"].id, "position": 1.0, "surprise": 1}
+
+        with pytest.raises(Exception) as refusal:
+            _invoke(db, "reading_order.flow_restore", order_id=flow, entries=[bad])
+
+        assert "surprise" in str(refusal.value)
+
+
+class TestListFields:
+    def test_each_crossing_names_its_pages_and_its_direction(self, db, client):
+        flow, (p1, p2, _p3), _s = _letter(db)
+
+        found = _listed(client, p2.id)["continuations"]
+
+        assert [(c["direction"], c["from_page_name"], c["to_page_name"]) for c in found] == [
+            ("incoming", p1.name, p2.name)]
