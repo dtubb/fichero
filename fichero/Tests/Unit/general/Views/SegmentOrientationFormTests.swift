@@ -6,7 +6,9 @@ import Testing
 /// `source.segment.text-orientation` (#7108), app half: the Inspector's orientation row sends the number, Rotate 90°
 /// adds 90 modulo 360 as one `segment.update_many`, and a segment's orientation is carried without touching its text.
 struct SegmentOrientationFormTests {
-    private func line(_ id: String, version: Int? = 1, orientation: Double? = nil, parent: String? = nil, text: String? = "abc") -> Segment {
+    private func line(
+        _ id: String, version: Int? = 1, orientation: Double? = nil, parent: String? = nil, text: String? = "abc"
+    ) -> Segment {
         let anchor = SourceAnchorValue(generated: Components.Schemas.SourceAnchorOutput(documentId: "page-1", rect: [0.1, 0.2, 0.5, 0.05]))
         return Segment(
             id: id, provisional: false, documentId: "page-1", passId: "imported", kind: "line", kindRaw: nil,

@@ -154,34 +154,7 @@ enum SegmentEdit {
         for segment in segments {
             guard let version = segment.version else { return .failure(.versionUnknown) }
             var update = SegmentAttributeUpdateParams(segmentId: segment.id, expectedVersion: version)
-            switch attribute {
-            case .kind(let kind): update.kind = kind
-            case .furniture(let isFurniture): update.isFurniture = isFurniture
-            case .direction(let direction): update.direction = direction
-            case .language(let language): update.language = language
-            case .script(let script): update.script = script
-            case .type(let type): update.kindRaw = type
-            case .lineProgression(let progression): update.lineProgression = progression
-            case .orientation(let degrees): update.orientation = degrees
-            }
-            updates.append(update)
-        }
-        return .success(Call(
-            action: "segment.update_many", params: .updateMany(SegmentUpdateManyRequest(updates: updates))
-        ))
-    }
-
-    /// Rotate 90°: each line picked is set to its own stated orientation plus 90, modulo 360 -- ONE
-    /// `segment.update_many`, so one ⌘Z undoes it. A line that states none starts from the `inherited` value
-    /// (its region's, from the engine's `effective_orientation`), 0 when none is given.
-    static func rotate(_ segments: [Segment], inherited: [String: Double] = [:]) -> Result<Call, Refusal> {
-        guard !segments.isEmpty else { return .failure(.tooFew) }
-        var updates: [SegmentAttributeUpdateParams] = []
-        for segment in segments {
-            guard let version = segment.version else { return .failure(.versionUnknown) }
-            var update = SegmentAttributeUpdateParams(segmentId: segment.id, expectedVersion: version)
-            let turn = (segment.orientation ?? inherited[segment.id] ?? 0) + 90
-            update.orientation = turn.truncatingRemainder(dividingBy: 360)
+            update.apply(attribute)
             updates.append(update)
         }
         return .success(Call(
@@ -397,6 +370,22 @@ struct SegmentAttributeUpdateParams: Encodable, Equatable {
         try container.encodeIfPresent(direction, forKey: .direction)
         try container.encodeIfPresent(language, forKey: .language)
         try container.encodeIfPresent(script, forKey: .script)
+    }
+}
+
+extension SegmentAttributeUpdateParams {
+    /// Sets the one fact `attribute` names.
+    mutating func apply(_ attribute: SegmentEdit.Attribute) {
+        switch attribute {
+        case .kind(let kind): self.kind = kind
+        case .furniture(let isFurniture): self.isFurniture = isFurniture
+        case .direction(let direction): self.direction = direction
+        case .language(let language): self.language = language
+        case .script(let script): self.script = script
+        case .type(let type): kindRaw = type
+        case .lineProgression(let progression): lineProgression = progression
+        case .orientation(let degrees): orientation = degrees
+        }
     }
 }
 
