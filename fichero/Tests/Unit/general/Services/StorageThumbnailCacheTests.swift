@@ -68,4 +68,41 @@ struct StorageThumbnailCacheTests {
         #expect(service.cachedThumbnail(for: "doc-b") != nil)
         #expect(service.thumbnailCacheCount == 1)
     }
+
+    /// A decoded thumbnail of known pixels, 8 x 6, in both forms the cache keeps.
+    private func decodedThumbnail() throws -> (image: Image, pixels: PlatformImage) {
+        let context = try #require(CGContext(
+            data: nil, width: 8, height: 6, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 8, height: 6))
+        let cgImage = try #require(context.makeImage())
+        return (Image(decorative: cgImage, scale: 1.0), StorageService.platformImage(cgImage))
+    }
+
+    @Test("a thumbnail cached with its pixels answers them by a read, the same image each time (#7101)")
+    func cachedThumbnailAnswersItsPixels() throws {
+        let service = makeService()
+        #expect(service.cachedThumbnailPixels(for: "doc-a") == nil)
+        let decoded = try decodedThumbnail()
+        #expect(decoded.pixels.size == CGSize(width: 8, height: 6))
+        service.cacheThumbnail(decoded.image, for: "doc-a", pixels: decoded.pixels)
+        #expect(service.cachedThumbnailPixels(for: "doc-a") === decoded.pixels)
+        #expect(service.cachedThumbnailPixels(for: "doc-a") === decoded.pixels)
+    }
+
+    @Test("the pixels follow the thumbnail: replaced with it, gone with it, none when cached without (#7101)")
+    func thumbnailPixelsFollowTheCache() throws {
+        let service = makeService()
+        let first = try decodedThumbnail(), second = try decodedThumbnail()
+        service.cacheThumbnail(first.image, for: "doc-a", pixels: first.pixels)
+        service.cacheThumbnail(second.image, for: "doc-a", pixels: second.pixels)
+        #expect(service.cachedThumbnailPixels(for: "doc-a") === second.pixels)
+        service.cacheThumbnail(dummy, for: "doc-a")
+        #expect(service.cachedThumbnailPixels(for: "doc-a") == nil)
+        service.cacheThumbnail(first.image, for: "doc-a", pixels: first.pixels)
+        service.invalidateImageCache(for: "doc-a")
+        #expect(service.cachedThumbnailPixels(for: "doc-a") == nil)
+    }
 }

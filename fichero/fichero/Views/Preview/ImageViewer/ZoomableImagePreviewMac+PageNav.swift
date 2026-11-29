@@ -65,4 +65,24 @@ extension ZoomableImagePreview {
         )
     }
 }
+extension ZoomableImagePreview {
+    /// The page's segments the bar's filter reads: the working pass's, as the Segments pane lists them.
+    var sourceFilterSegments: [Segment] {
+        guard let documentId, let segmentService else { return [] }
+        return SegmentStore.shared(for: segmentService).workingSegments(documentId: documentId)
+    }
+
+    /// Work out the values the filter's menu offers, the page's segment count and what the filter leaves on this
+    /// page (nil while it is off): here, when the view appears and when the filter or the page's segments change,
+    /// never per redraw of the bar (a zoom step redraws it). One read of the page's segments serves all three.
+    func refreshSourceFilter() {
+        let segments = sourceFilterSegments
+        sourceFilterOptions = SegmentsFilter.options(in: segments)
+        sourceFilterTotal = segments.count
+        guard sourceFilter.isActive, let documentId, let segmentService else { return sourceFilterResult = nil }
+        let flags = FlaggedLineStore.shared(for: segmentService).flagsByDocument[documentId]
+        sourceFilterResult = sourceFilter.apply(to: segments, flagged: Set((flags ?? [:]).keys))
+    }
+}
+
 #endif

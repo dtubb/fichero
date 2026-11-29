@@ -104,6 +104,18 @@ struct SegmentsFilter: Equatable {
                        scripts: scripts.sorted(), directions: directions.sorted())
     }
 
+    /// Whether the Source page draws a box (#7102): every box while the filter is off (`shown` nil); under a
+    /// filter, the boxes of the segments it leaves, a match and its ancestors, and no box that is no segment's.
+    static func draws(segmentId: String?, shown: Set<String>?) -> Bool {
+        guard let shown else { return true }
+        return segmentId.map(shown.contains) ?? false
+    }
+
+    /// The bar's count from a kept result and a kept total: nil while the filter is off.
+    static func count(of result: Result?, total: Int) -> (matched: Int, total: Int)? {
+        result.map { ($0.matched.count, total) }
+    }
+
     /// "12 of 34": how many rows match, of how many the page holds at the levels listed.
     static func countLine(matched: Int, of total: Int) -> String { "\(matched) of \(total)" }
 }

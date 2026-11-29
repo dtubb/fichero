@@ -174,7 +174,10 @@ extension ZoomableImagePreview {
             segmentEditingEnabled: windowState.map { state in
                 Binding(get: { state.isEditingSegments }, set: { state.isEditingSegments = $0 })
             },
-            regionLegend: RegionColours.legend(of: ocrGeometry?.boxes.compactMap(\.tone) ?? [])
+            regionLegend: RegionColours.legend(of: ocrGeometry?.boxes.compactMap(\.tone) ?? []),
+            segmentsFilter: $sourceFilter,
+            segmentsFilterOptions: sourceFilterOptions,
+            segmentsFilterCount: SegmentsFilter.count(of: sourceFilterResult, total: sourceFilterTotal)
         )
     }
 }

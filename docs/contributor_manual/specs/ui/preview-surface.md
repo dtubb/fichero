@@ -346,6 +346,20 @@ zoom-out," "before Preview loads") plus the code read below.
   `library.icon.arrow-nav-latency` names the Library-side half of (synchronous selection,
   async image load) — cross-referenced there, not duplicated as a second behavior for the
   same root cause.
+- `preview.image.thumbnail-is-the-live-source-view` — **[PARTIAL]** (#7101; owner 2026-11-27, build 45 on the M1 Air) app.
+  While only the cached thumbnail is shown (the display image still loading, or its load failed and the capsule says
+  "Showing thumbnail — original unavailable" with Retry), the whole Source view works over it: the bottom bar and its
+  What to Show (metadata) menu, the overview, the segment overlays drawn over the thumbnail scaled to the page, and Edit
+  Segments. The bar has no Filter button until the page has filters. A sandboxed library whose bookmark mint is refused
+  at open still opens and loads its pages; the refused mint stops only the folder picked in Locate Originals.
+  *Built (2026-11-27):* the storage canvas hands the thumbnail's pixels to `ZoomableImagePreview`
+  (`DocumentCanvas.sourceFrame`, `StorageService.cachedThumbnailPixels`); the inert stand-in bar remains only with no
+  pixels at all; the placeholder Filter menu is removed; `FolderAccessManager.refusedMintThrows`. *Not built:* a check
+  in the running app on a sandboxed Mac; the unified log of the Mac that showed "original unavailable" has not been
+  read, so the refused mint is the path the code shows, not a confirmed cause. *Tests:*
+  `fichero/Tests/Unit/general/Views/Preview/SourceThumbnailFallbackTests.swift`,
+  `fichero/Tests/Unit/general/Services/StorageThumbnailCacheTests.swift`,
+  `fichero/Tests/Unit/general/Services/RefusedMintAtLibraryOpenTests.swift`.
 
 ### Verify-close — evidence posted, left OPEN, not closed here
 

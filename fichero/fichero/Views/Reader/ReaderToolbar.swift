@@ -149,6 +149,11 @@ struct ReaderToolbar: View {
     /// The page's region hues, in region reading order: the menu's legend, each region's swatch with its
     /// gradient (`source.editor.hierarchy.legend`, #5426). Empty: no legend.
     var regionLegend: [Int] = []
+    /// The page's segment filter (#7102): the Segments pane's bar, the app's one filter field, in this bar. nil
+    /// where the canvas has no segments to filter; then the bar has no field.
+    var segmentsFilter: Binding<SegmentsFilter>?
+    var segmentsFilterOptions = SegmentsFilter.Options()
+    var segmentsFilterCount: (matched: Int, total: Int)?
 
     // ─── Loupe (image + PDF; nil ⇒ greyed) ───
     var loupeEnabled: Binding<Bool>?
@@ -206,16 +211,18 @@ struct ReaderToolbar: View {
     private var quietBody: some View {
         MiniToolbar(content: {
             chromeSection
+            if let segmentsFilter {
+                SegmentsFilterBar(filter: segmentsFilter, options: segmentsFilterOptions, count: segmentsFilterCount)
+                    .frame(maxWidth: 360)
+            }
             Spacer(minLength: 0)
             pageLayoutSection
             Spacer()
         }, trailing: {
             pinButton
-            // The library-bottom grammar, right to left (Daniel, 2026-08-31):
-            // Filter at the FAR right, the metadata glyph immediately left of
-            // it — both plain bar buttons, outside any pill.
+            // The metadata glyph, a plain bar button outside any pill.
+            // the far right holds no Filter button until the page has filters (#7101).
             whatToShowMenu
-            filterMenu
         })
     }
 
@@ -266,6 +273,8 @@ struct ReaderToolbar: View {
                     .accessibilityIdentifier("previewShowBoundingBoxes")
             }
             if textBoxesEnabled != nil || regionsEnabled != nil { TextReadoutToggles() }
+            // The transcription font (#7103): it left the pane menu's Pane Options for the bars' options menus.
+            if whatToShowHasSwitches { TranscriptionFontMenu() }
             if let orderNumbersEnabled {
                 Toggle("Show Order Numbers", isOn: orderNumbersEnabled)
                     .accessibilityIdentifier("previewShowOrderNumbers")
@@ -298,26 +307,6 @@ struct ReaderToolbar: View {
         .accessibilityLabel("What to show")
         .accessibilityIdentifier("previewWhatToShow")
         .disabled(!whatToShowHasSwitches)
-    }
-
-    /// Filter, placeholder (2026-08-31): the glyph and the far-right seat are
-    /// the ruling; WHAT it filters is the next lane's. An empty menu with a
-    /// disabled row is the honest shape — a control that silently does
-    /// nothing would be worse than one that says so.
-    private var filterMenu: some View {
-        Menu {
-            Button("No filters yet") {}
-                .disabled(true)
-        } label: {
-            Image(systemName: ToolbarSymbols.filter)
-                .foregroundStyle(.secondary)
-                .readerIconTarget()
-        }
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Filter what this page displays")
-        .accessibilityLabel("Filter")
-        .accessibilityIdentifier("previewFilterMenu")
     }
 
     @ViewBuilder

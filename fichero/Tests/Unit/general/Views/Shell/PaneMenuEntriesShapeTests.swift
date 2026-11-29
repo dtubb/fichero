@@ -17,8 +17,8 @@ final class PaneMenuEntriesShapeTests: XCTestCase {
 
     func testCloseIsOnePath() throws {
         let head = try AppSource.code("Views/Shell/PaneHead/PaneHead.swift")
-        XCTAssertEqual(head.components(separatedBy: "closePane()").count - 1, 3,
-                       "definition, the + menu and the right-click each call closePane once (the head's left X is gone, #6741)")
+        XCTAssertEqual(head.components(separatedBy: "closePane()").count - 1, 2,
+                       "the definition, and the one context the menu button and the right-click share (#7103)")
     }
 
     /// #6741: the forbidden leftovers of the old head and menu stay gone (an absence check).
@@ -30,5 +30,9 @@ final class PaneMenuEntriesShapeTests: XCTestCase {
         XCTAssertFalse(menu.contains("\"Unpin Pane\""), "a checked toggle needs no second title")
         XCTAssertFalse(menu.contains("\"Split Vertical\""), "the one-step duplicate entry is replaced by the submenu")
         XCTAssertFalse(menu.contains("\"Split Horizontal\""))
+        // #7103: a menu Toggle or a destructive button drew no icon; one pane menu per head, at its far left.
+        XCTAssertFalse(menu.contains("Toggle(isOn: isPinned)"))
+        XCTAssertFalse(menu.contains("role: .destructive"))
+        XCTAssertEqual(head.components(separatedBy: "PaneChromeMenu(").count - 1, 1, "a second pane menu on the head")
     }
 }

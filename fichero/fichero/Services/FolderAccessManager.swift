@@ -386,8 +386,27 @@ class FolderAccessManager {
     /// at add-time so later reads do not re-prompt.
     ///
     /// THROWS if a live engine grant is denied — the caller must not proceed to
-    /// read a path the engine can't open.
-    func saveBookmarkIfDirectory(_ url: URL) async throws {
+    /// read a path the engine can't open. A mint the sandbox refuses is logged and the caller carries on (library
+    /// open, import, Add Folder: #7101), except for the folder picked in Locate Originals, which stops with the
+    /// reason (#7076).
+    func saveBookmarkIfDirectory(_ url: URL, pickedInLocateOriginals: Bool = false) async throws {
+        try await saveBookmarkIfDirectory(
+            url,
+            refusedMintThrows: Self.refusedMintThrows(
+                sandboxed: SandboxEnvironment.isSandboxed, transient: isTransientPath(url),
+                pickedInLocateOriginals: pickedInLocateOriginals
+            ),
+            mint: mintBookmarkOrThrow(for:)
+        )
+    }
+
+    /// Whether a refused bookmark mint stops the caller: only Locate Originals' picked folder, on a sandboxed Mac.
+    nonisolated static func refusedMintThrows(sandboxed: Bool, transient: Bool, pickedInLocateOriginals: Bool) -> Bool {
+        sandboxed && !transient && pickedInLocateOriginals
+    }
+
+    /// The grant with its mint handed in, so a test refuses the mint.
+    func saveBookmarkIfDirectory(_ url: URL, refusedMintThrows: Bool, mint: (URL) throws -> Data) async throws {
         var isDirectory: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
         guard exists, isDirectory.boolValue else {
@@ -403,17 +422,17 @@ class FolderAccessManager {
         // engine either inherits same-sandbox access or the grant is a no-op.
         let bookmarkData: Data
         do {
-            bookmarkData = try mintBookmarkOrThrow(for: url)
+            bookmarkData = try mint(url)
         } catch {
             // LOUD, not silent (2026-08-26: 92 link-imports 403'd and a
             // folder-of-folders was refused with "outside every allowed
             // root" — a mint that quietly no-ops leaves the engine blind and
-            // the user with an unexplained 403). A sandboxed Mac stops here with the reason (#7076).
+            // the user with an unexplained 403).
             logger.error("""
                 Could not mint a security-scoped bookmark for \(url.path, privacy: .public): \
                 \(error.localizedDescription, privacy: .public)
                 """)
-            if SandboxEnvironment.isSandboxed, !isTransientPath(url) { throw error }
+            if refusedMintThrows { throw error }
             return
         }
         try await grantEngineAccess(path: url.path, bookmark: bookmarkData)
@@ -585,7 +604,7 @@ class FolderAccessManager {
         logger.debug("Bookmark persistence is macOS-only; ignoring on iOS for: \(url.path)")
     }
 
-    func saveBookmarkIfDirectory(_ url: URL) async throws {
+    func saveBookmarkIfDirectory(_ url: URL, pickedInLocateOriginals: Bool = false) async throws {
         // iOS: importing through document picker already grants access.
     }
 

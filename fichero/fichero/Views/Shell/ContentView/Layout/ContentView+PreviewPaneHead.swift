@@ -160,9 +160,11 @@ extension ContentView {
             },
             tools: { EmptyView() },
             canSplit: previewPaneCanSplit,
-            switchableRoots: PaneCrumb.otherLibraries(than: windowState.libraryId)
+            switchableRoots: PaneCrumb.otherLibraries(than: windowState.libraryId),
+            // On a page the head's own viewfinder opens the page reader, which IS Focus on a Source page
+            // (`panes.focus.any-pane-fills-the-screen`): one full-screen button, never two.
+            showsFocusButton: previewFullScreenAction(shown) == nil
         )
-        .environment(\.offersTranscriptionFont, true)
     }
 
     /// The head's View Full Screen (#6560): the shown page or image in the full-window reader; nil where there is none.

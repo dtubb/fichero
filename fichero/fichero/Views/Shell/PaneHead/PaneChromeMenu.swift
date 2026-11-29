@@ -15,19 +15,12 @@ import SwiftUI
 ///
 /// Renders from what the pane actually has: split actions arrive via the head's environment, the pin
 /// and close from the head itself; with none, nothing renders.
-private struct OffersTranscriptionFontKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    /// Whether this pane draws transcription text, so its menu offers the Font choice (#5438).
-    var offersTranscriptionFont: Bool {
-        get { self[OffersTranscriptionFontKey.self] }
-        set { self[OffersTranscriptionFontKey.self] = newValue }
-    }
-}
-
 struct PaneChromeMenu: View {
+    /// The pane's name and icon, shown on the button before the chevron (#7103). nil: the slot's kind names it.
+    var title: String?
+    var icon: String?
+    /// What the pane is showing (its view, the reading or artifact), for the tooltip and VoiceOver.
+    var shown: String?
     var viewAs: AnyView?
     var splitActions: SplitAxisActions?
     var isPinned: Binding<Bool>?
@@ -36,31 +29,52 @@ struct PaneChromeMenu: View {
     @Environment(\.paneKindSwitcher) private var kindSwitcher
     @Environment(\.paneLeafId) private var leafId
 
+    /// The pane's name on the button: the head's own, else the slot's kind; nil shows the icon alone.
+    private var name: String? { title ?? kindSwitcher?.currentKind?.title }
+
     var body: some View {
         if viewAs != nil || splitActions != nil || isPinned != nil || onClose != nil || kindSwitcher != nil || leafId != nil {
-            Menu {
-                PaneMenuEntries(
-                    viewAs: viewAs, splitActions: splitActions, isPinned: isPinned, closeTitle: closeTitle, onClose: onClose
-                )
-            } label: {
-                // The pane's own icon with a chevron, never a + (owner 2026-11-13), so the head still says what it shows.
-                HStack(spacing: 2) {
-                    Image(systemName: PaneMenuEntries.buttonIcon(kindSwitcher?.currentKind))
-                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            // The pane's icon, its name and a chevron (#7103); too narrow for the name, the icon and chevron.
+            if name != nil {
+                ViewThatFits(in: .horizontal) {
+                    menu(named: true)
+                    menu(named: false)
                 }
-                .foregroundStyle(Color.secondary)
+            } else {
+                menu(named: false)
             }
-            .paneBarMenuStyle()
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("Pane menu")
-            .accessibilityLabel("Pane menu")
         }
+    }
+
+    private func menu(named: Bool) -> some View {
+        Menu {
+            PaneMenuEntries(
+                viewAs: viewAs, splitActions: splitActions, isPinned: isPinned, closeTitle: closeTitle, onClose: onClose
+            )
+        } label: {
+            // The pane's own icon, never a + (owner 2026-11-13), so the head says what the pane is.
+            HStack(spacing: 4) {
+                Image(systemName: icon ?? PaneMenuEntries.buttonIcon(kindSwitcher?.currentKind))
+                if named, let name {
+                    Text(name).font(.callout.weight(.medium)).lineLimit(1)
+                }
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            }
+            .foregroundStyle(Color.secondary)
+        }
+        .paneBarMenuStyle()
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(PaneMenuEntries.buttonHelp(name: name, shown: shown))
+        // The label stays "Pane menu" in every pane (the UI tests and VoiceOver find the button by it); the pane's
+        // name and what it shows are its value.
+        .accessibilityLabel("Pane menu")
+        .accessibilityValue([name, shown].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
 /// The pane menu's rows, shared by the head's button and its right-click so both list the same entries in the
-/// same order (`panes.chrome.one-pane-menu`): Pane ▸, View As ▸, Pane Options ▸, Split Right ▸, Split Below ▸, Focus on Pane, Pin, Close.
+/// same order (`panes.chrome.one-pane-menu`): Pane ▸, View As ▸, Split Right ▸, Split Below ▸, Focus on Pane, Pin, Close.
 struct PaneMenuEntries: View {
     /// View As ▸, the pane's own views (`PaneViewChooser`); nil for a head without a view chooser.
     var viewAs: AnyView?
@@ -68,15 +82,28 @@ struct PaneMenuEntries: View {
     var isPinned: Binding<Bool>?
     var closeTitle: String?
     var onClose: (() -> Void)?
-    @Environment(\.offersTranscriptionFont) private var offersFont
-    @Environment(TranscriptionFontStore.self) private var fontStore: TranscriptionFontStore?
-    @Environment(WindowSteps.self) private var windowSteps: WindowSteps?
     @Environment(\.paneKindSwitcher) private var kindSwitcher
     @Environment(\.paneLeafId) private var leafId
     @Environment(WindowState.self) private var windowState: WindowState?
 
     /// The menu button's glyph: the pane's kind icon; a generic pane glyph when the kind is not known.
     static func buttonIcon(_ kind: PaneSpec.Kind?) -> String { kind?.icon ?? "rectangle.split.2x1" }
+
+    /// The button's tooltip: the pane's name, what it is showing, and that it is the pane menu.
+    static func buttonHelp(name: String?, shown: String?) -> String {
+        ([name, shown].compactMap { $0 }.filter { !$0.isEmpty } + ["Pane menu"]).joined(separator: " — ")
+    }
+
+    /// What Focus becomes when the entry (or the head's Focus button) is chosen on a pane: that pane, or none when
+    /// it is the one in Focus.
+    static func focusToggled(leaf: UUID, focused: UUID?) -> UUID? { focused == leaf ? nil : leaf }
+
+    /// Pin Pane's icon: a pin, filled while the pane is pinned (the entry's state, since it has one title).
+    static func pinIcon(isPinned: Bool) -> String { isPinned ? "pin.fill" : "pin" }
+    /// Pin Pane's state as VoiceOver reads it.
+    static func pinSpoken(isPinned: Bool) -> String { isPinned ? "Pinned" : "Not pinned" }
+    /// Close Pane's icon.
+    static var closeIcon: String { "xmark" }
 
     /// The Focus entry's title: Focus on Pane, or Leave Focus while this pane is the one in Focus.
     static func focusTitle(leaf: UUID?, focused: UUID?) -> String {
@@ -95,22 +122,9 @@ struct PaneMenuEntries: View {
             }
         }
         if let viewAs { viewAs }
-        if offersFont, let fontStore {
-            // Pane Options ▸: only what this kind has (`panes.head.one-menu-button`); a Reader's Font today.
-            Menu("Pane Options") {
-                Menu("Font") {
-                    Button("Automatic") { Task { await fontStore.choose(nil, steps: windowSteps) } }
-                    ForEach(BundledFonts.shared.familyNames, id: \.self) { name in
-                        Button {
-                            Task { await fontStore.choose(name, steps: windowSteps) }
-                        } label: {
-                            if fontStore.family == name { Label(name, systemImage: "checkmark") } else { Text(name) }
-                        }
-                    }
-                }
-            }
-        }
-        if kindSwitcher != nil || viewAs != nil || (offersFont && fontStore != nil) { Divider() }
+        // No Pane Options ▸ (#7103): the Font choice it held is in the bottom bars' options menus
+        // (`TranscriptionFontMenu`).
+        if kindSwitcher != nil || viewAs != nil { Divider() }
         if let actions = splitActions {
             // Each a submenu of kinds: splitting ADDS that pane beside or below in one step (`panes.head.one-menu-button`).
             Menu("Split Right") {
@@ -127,21 +141,25 @@ struct PaneMenuEntries: View {
         if let leafId, let windowState {
             // ⌃⌘R from the keyboard; here for the pane it is chosen on (`panes.focus.any-pane-fills-the-screen`).
             Button {
-                windowState.focusedPaneLeaf = windowState.focusedPaneLeaf == leafId ? nil : leafId
+                windowState.focusedPaneLeaf = Self.focusToggled(leaf: leafId, focused: windowState.focusedPaneLeaf)
             } label: {
                 Label(Self.focusTitle(leaf: leafId, focused: windowState.focusedPaneLeaf), systemImage: "viewfinder")
             }
         }
         if let isPinned {
-            // Checked while pinned (`panes.head.one-menu-button`); the head has no pin button of its own.
-            Toggle(isOn: isPinned) {
-                Label("Pin Pane", systemImage: "pin")
+            // A plain button with a label, as Focus on Pane is, so the menu draws its icon (#7103): a pin, filled
+            // while the pane is pinned. One title; the head has no pin button of its own.
+            Button { isPinned.wrappedValue.toggle() } label: {
+                Label("Pin Pane", systemImage: Self.pinIcon(isPinned: isPinned.wrappedValue))
             }
+            // The filled pin is seen, not spoken: VoiceOver reads the state as the entry's value.
+            .accessibilityValue(Self.pinSpoken(isPinned: isPinned.wrappedValue))
         }
         if let onClose, let closeTitle {
             Divider()
-            Button(role: .destructive, action: onClose) {
-                Label(closeTitle, systemImage: "xmark")
+            // A plain button too, for its icon (#7103).
+            Button(action: onClose) {
+                Label(closeTitle, systemImage: Self.closeIcon)
             }
         }
     }

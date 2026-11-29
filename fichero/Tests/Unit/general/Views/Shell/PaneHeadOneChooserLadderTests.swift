@@ -1,12 +1,10 @@
 @testable import Fichero
 import Testing
 
-/// #4880 / #6741: every pane kind renders the SAME head: a view chooser (icon,
-/// label, chevron, a tick on the current view) on the left, and the kind choice in the pane
-/// menu on the right (Pane >, ticked) — instead of Reader's old
-/// permanently-merged single icon (`collapsesKindIntoLens`, deleted from
-/// `PaneKindSelector`). The merge that remains is the shared narrowest-width
-/// fallback every kind already used (`mergedRung`, unconditional now).
+/// #4880 / #6741 / #7103: every pane kind renders the SAME head: the pane menu button (icon, name,
+/// chevron) at the far left, with the kind choice (Pane >, ticked) and the views (View As >, a tick
+/// on the current view) inside it — instead of Reader's old permanently-merged single icon
+/// (`collapsesKindIntoLens`, deleted from `PaneKindSelector`) or a separate view chooser.
 ///
 /// No `ViewInspector` or similar lives in this target (checked before
 /// writing this file), so these are structural checks scoped to the exact

@@ -13,6 +13,10 @@ struct PaneFilterField<MenuContent: View>: View {
 
     /// The filter icon every bar shows, Xcode's navigator filter.
     static var symbol: String { "line.3.horizontal.decrease.circle" }
+    /// The field's one font, set here so no host's bar changes its size (#7102).
+    static var font: Font { .body }
+    /// Whether the glyph opens a menu: a pane with no filter toggles shows the glyph alone, never an empty menu.
+    static var hasMenu: Bool { MenuContent.self != EmptyView.self }
 
     @ViewBuilder
     private var field: some View {
@@ -28,21 +32,27 @@ struct PaneFilterField<MenuContent: View>: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Menu {
-                menu()
-            } label: {
-                HStack(spacing: 1) {
-                    Image(systemName: Self.symbol)
-                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).imageScale(.small)
+            if Self.hasMenu {
+                Menu {
+                    menu()
+                } label: {
+                    HStack(spacing: 1) {
+                        Image(systemName: Self.symbol)
+                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).imageScale(.small)
+                    }
+                    .foregroundStyle(.secondary)
                 }
-                .foregroundStyle(.secondary)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("What this list shows")
+                .accessibilityLabel("Filter options")
+            } else {
+                Image(systemName: Self.symbol)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("What this list shows")
-            .accessibilityLabel("Filter options")
             field
             if !text.isEmpty {
                 Button {
@@ -55,9 +65,18 @@ struct PaneFilterField<MenuContent: View>: View {
                 .accessibilityLabel("Clear filter")
             }
         }
+        .font(Self.font)
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
         .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+extension PaneFilterField where MenuContent == EmptyView {
+    /// The field for a pane with no filter toggles: the glyph, the text and the clear button.
+    init(text: Binding<String>, prompt: String = "Filter", accessibilityID: String = "paneFilterField",
+         focus: FocusState<Bool>.Binding? = nil) {
+        self.init(text: text, prompt: prompt, accessibilityID: accessibilityID, focus: focus) { EmptyView() }
     }
 }
 

@@ -220,6 +220,11 @@ struct ZoomableImagePreview: View {
     /// The page's segments' boxes in the shown rendition's pixels (#6420), for the rendition named by `id`.
     @State var renditionBoxes: (id: String, answer: SegmentBoxesOnRendition)?
     @State var mappedGeometryCache: OCRGeometry?
+    /// The Source bar's filter (#7102), the Segments pane's rule, and what it leaves on this page; nil while it is off.
+    @State var sourceFilter = SegmentsFilter()
+    @State var sourceFilterResult: SegmentsFilter.Result?
+    @State var sourceFilterOptions = SegmentsFilter.Options()
+    @State var sourceFilterTotal = 0
     /// THIS pane's region selection (#5020): never another pane's. The window's focus points at it
     /// once the pane is used (`WindowState.focusedRegionSelection`).
     @State var regionSelection = RegionSelection()
@@ -498,9 +503,19 @@ struct ZoomableImagePreview: View {
 // MARK: - The keyboard layer
 
 extension ZoomableImagePreview {
+    /// The Source bar's filter (#7102), its own short chain: what it leaves is worked out when it or the page's
+    /// segments change, never per draw; a new page starts unfiltered, as the Segments pane does.
+    private var sourceFilterLayer: some View {
+        observationLayer
+            .onChange(of: sourceFilter) { _, _ in refreshSourceFilter() }
+            // `initial`: a page whose geometry is already loaded when the view appears fills the menu's values too.
+            .onChange(of: ocrGeometry, initial: true) { _, _ in refreshSourceFilter() }
+            .onChange(of: documentId) { _, _ in sourceFilter = SegmentsFilter() }
+    }
+
     /// Layer 3: keyboard grammar (zoom keys, region verbs, arrow navigation).
     private var keyboardLayer: some View {
-        observationLayer
+        sourceFilterLayer
             // Esc dismisses the loupe (Daniel, 2026-08-29).
             .onKeyPress(.escape, phases: .down) { _ in
                 guard loupeEnabled else { return .ignored }

@@ -63,9 +63,9 @@ final class PaneHeadCollapsesTests: XCTestCase {
         XCTAssertNil(overflow, "and nothing is folded away")
     }
 
-    /// `panes.head.one-menu-button` (#6741): a pane's own tools (the Source pane's zoom) sit in an island of their
-    /// own beside the pane menu's island, not inside the menu's glass. What breaks without this: the tools and the
-    /// menu share one capsule again, so the menu's island holds the tools' frame.
+    /// `panes.head.one-menu-button` (#6741, #7103): the pane menu's island is the head's far left, and a pane's own
+    /// tools (the Source pane's zoom) sit in an island of their own at the right, not inside the menu's glass. What
+    /// breaks without this: the menu leaves the far left, or the tools and the menu share one capsule again.
     func testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland() async throws {
         let probe = Probe()
         let wide = host(width: 900, probe: probe)
@@ -75,8 +75,9 @@ final class PaneHeadCollapsesTests: XCTestCase {
         let tools = try XCTUnwrap(toolsFrame)
         let menuFrame = try await frame(PaneHeadMetrics.menuIslandIdentifier, in: probe, under: wide)
         let menuIsland = try XCTUnwrap(menuFrame, "the pane menu has an island")
-        XCTAssertLessThanOrEqual(tools.maxX + PaneHeadMetrics.capsuleSpacing, menuIsland.minX + 0.5,
-                                 "the tools sit left of the menu's island, outside its glass")
+        XCTAssertLessThanOrEqual(menuIsland.minX, PaneHeadMetrics.inset + 0.5, "the pane menu is the head's far left")
+        XCTAssertLessThanOrEqual(menuIsland.maxX + PaneHeadMetrics.capsuleSpacing, tools.minX + 0.5,
+                                 "the tools sit right of the menu's island, outside its glass")
     }
 
     /// The frame the head reported for this part (in the hosting view's space); waits for SwiftUI's layout

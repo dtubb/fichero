@@ -278,15 +278,17 @@ extension ReadingPaneView {
     /// the match count back.
     @ViewBuilder
     var readerFindBar: some View {
-        Image(systemName: ToolbarSymbols.findField)
-            .foregroundStyle(.secondary)
-        TextField("Find in document", text: Binding(
-            get: { searchState.query },
-            set: { searchState.query = $0 }
-        ))
-        .textFieldStyle(.plain)
+        // The app's one filter field (#7102), not a field of the Reader's own: its glyph, its font, its clear button.
+        PaneFilterField(
+            text: Binding(
+                get: { searchState.query },
+                set: { searchState.setQuery($0) }
+            ),
+            prompt: "Find in document",
+            accessibilityID: "readerFindField"
+        )
         .onSubmit { searchState.next() }
-        .accessibilityIdentifier("readerFindField")
+        .frame(minWidth: 90, maxWidth: 360)
 
         if !searchState.query.isEmpty {
             Text(searchState.statusText)
@@ -313,18 +315,11 @@ extension ReadingPaneView {
             .disabled(searchState.matchCount == 0)
             .help("Next match")
             .accessibilityLabel("Next match")
-            Button {
-                searchState.dismiss()
-            } label: {
-                Image(systemName: ToolbarSymbols.clearField)
-                    .foregroundStyle(.secondary)
-                    .readerIconTarget()
-            }
-            .buttonStyle(.plain)
-            .help("Clear find")
-            .accessibilityLabel("Clear find")
         }
         Spacer(minLength: 0)
+        // The bar's Metadata menu (`PaneMetadataButton`, every bar's): the transcription font, which left the pane
+        // menu's Pane Options (#7103).
+        PaneMetadataButton { TranscriptionFontMenu() }
     }
 
     /// The page children of the document this reader shows, live from the store.

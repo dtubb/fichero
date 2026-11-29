@@ -18,9 +18,12 @@ extension ZoomableImagePreview {
     var displayedGeometryBoxes: [(index: Int, box: OCRGeometryBox)] {
         guard let drawn = drawnGeometry else { return [] }
         // Each level by its own switch: Show Regions, Show Lines, Show Word Bounding Boxes (owner 2026-11-17).
+        // Then the bar's filter (#7102): the full-list indices are kept, so a click still names its own box.
+        let filterShown = sourceFilterResult?.shown
         return drawn.displayIndexedBoxes.filter {
             SegmentOnRendition.isDrawn($0.box) && SegmentHierarchy.shows(SegmentHierarchy.Level(kind: $0.box.level),
                                    regions: regionsEnabled, lines: linesEnabled, words: ocrBoxesEnabled)
+                && SegmentsFilter.draws(segmentId: $0.box.segmentId, shown: filterShown)
         }
     }
 

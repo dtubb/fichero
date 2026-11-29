@@ -87,6 +87,13 @@ class StorageService {
     /// Cached thumbnail for `docId`, if present. Exposed for tests (#719).
     func cachedThumbnail(for docId: String) -> Image? { thumbnailCache[docId] }
 
+    /// Each cached thumbnail's decoded pixels as a platform image, kept beside its `Image` (#7101) for a canvas
+    /// that draws a platform image. Filled by `cacheThumbnail` from the one off-main decode; never made on read.
+    private var thumbnailPixels: [String: PlatformImage] = [:]
+
+    /// The cached thumbnail as a platform image; nil without one.
+    func cachedThumbnailPixels(for docId: String) -> PlatformImage? { thumbnailPixels[docId] }
+
     /// Number of cached display platform images. Exposed for tests (#2469).
     var displayPlatformImageCacheCount: Int { displayPlatformImageCache.count }
 
@@ -145,9 +152,14 @@ class StorageService {
             await self.imageFetchGate.acquire()
             defer { self.imageFetchGate.release() }
             let data = try await self.thumbnailData(for: docId)
-            let image = try await Self.decodeImage(from: data)
+            // One off-main decode for both forms: the SwiftUI image the grid draws and the platform image the
+            // Source canvas draws while the display image is not in hand (#7101).
+            let cgImage = try await Self.decodeCGImage(from: data)
+            let image = Image(decorative: cgImage, scale: 1.0)
             // An invalidate while this was in flight means these bytes are old: serve them once, never keep them.
-            if self.imageEpoch(for: docId) == epoch { self.cacheThumbnail(image, for: docId) }
+            if self.imageEpoch(for: docId) == epoch {
+                self.cacheThumbnail(image, for: docId, pixels: Self.platformImage(cgImage))
+            }
             return image
         }
     }
@@ -155,14 +167,17 @@ class StorageService {
     /// Insert a thumbnail into the cache, evicting the oldest entries (FIFO)
     /// once the cache exceeds `thumbnailCacheLimit`. Internal so the eviction
     /// bound can be unit-tested without a live backend. (#719)
-    func cacheThumbnail(_ image: Image, for docId: String) {
+    /// `pixels`: the same decode as a platform image; nil (a caller with none) leaves the thumbnail without pixels.
+    func cacheThumbnail(_ image: Image, for docId: String, pixels: PlatformImage? = nil) {
         if thumbnailCache[docId] == nil {
             thumbnailCacheOrder.append(docId)
         }
         thumbnailCache[docId] = image
+        thumbnailPixels[docId] = pixels
         while thumbnailCacheOrder.count > Self.thumbnailCacheLimit {
             let oldest = thumbnailCacheOrder.removeFirst()
             thumbnailCache.removeValue(forKey: oldest)
+            thumbnailPixels.removeValue(forKey: oldest)
         }
     }
 
@@ -376,6 +391,7 @@ class StorageService {
     /// thumbnail has changed (e.g., after a rebuild/reindex).
     func invalidateImageCache(for docId: String) {
         thumbnailCache.removeValue(forKey: docId)
+        thumbnailPixels.removeValue(forKey: docId)
         displayCache.removeValue(forKey: docId)
         displayBytes.removeValue(forKey: docId)
         displayBytesOrder.removeAll { $0 == docId }
@@ -392,6 +408,7 @@ class StorageService {
         // switch must not leave a stale picture on screen either.
         imageGeneration += 1
         thumbnailCache.removeAll()
+        thumbnailPixels.removeAll()
         displayCache.removeAll()
         displayBytes.removeAll()
         displayBytesOrder.removeAll()
@@ -423,6 +440,15 @@ class StorageService {
             }
             return cgImage
         }.value
+    }
+
+    /// A decoded bitmap as the platform's image type, at its pixel size.
+    nonisolated static func platformImage(_ cgImage: CGImage) -> PlatformImage {
+        #if os(macOS)
+        PlatformImage(cgImage: cgImage, size: .zero)
+        #else
+        PlatformImage(cgImage: cgImage)
+        #endif
     }
 
     nonisolated private static func decodeImage(from data: Data) async throws -> Image {
