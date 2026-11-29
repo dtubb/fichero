@@ -1166,6 +1166,17 @@ scores and verdicts.
 `POST /api/training/jobs/{job_id}/cancel` stops it (`training.cancel`): a job not started ends at
 once; a running one is cancelled on Hugging Face at its next look and ends `cancelled`.
 
+`GET /api/training/start-sheet?recipe=…&base_model=…[&pages=…&lines=…]` (#5440,
+`compute.tune.start-sheet`) lists the places a training run could go (this Mac, Hugging Face, the cluster), each with
+the time and cost of this project's newest finished training there (null where it never trained there) and whether the
+app's places allow it, with the refusal in words when not. It starts nothing.
+
+`GET /api/training/cycle?model=…` (#5941, `compute.tune.loop-is-one-visible-cycle`) gives a trained model's cycle: the
+six facts from its node and the offer waiting for it; 404 for a model this project did not train.
+`POST /api/training/offers/take` (`step_id`, `model`) takes the offer: the recipe step's model is set to the trained
+one, with the project override that says the person chose it, and the recipe's version moves once; 404 when no such
+offer is open (taken already, or its step left the recipe).
+
 `GET /api/training/models` lists the models Fichero trained or fine-tuned on this engine, newest first,
 as the training node shows them (#5439, `source.model.node-in-sidebar`), each read from its card: `kind`
 (`kraken-reader` or `vision-lora`), `base`, `teacher`, `training_set` counts, `job_id`, `trained_at`,

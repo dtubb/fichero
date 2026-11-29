@@ -9094,6 +9094,195 @@
         }
       }
     },
+    "/api/training/start-sheet": {
+      "get": {
+        "tags": [
+          "training"
+        ],
+        "summary": "The start sheet: every place a training run could go",
+        "description": "This Mac, Hugging Face and the cluster, each with the time and cost of this project's newest finished training\nthere (null where it never trained there) and whether the app's places allow it, with the refusal in words when\nnot. Nothing is started.",
+        "operationId": "training_start_sheet_api_training_start_sheet_get",
+        "parameters": [
+          {
+            "name": "recipe",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Recipe"
+            }
+          },
+          {
+            "name": "base_model",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Base Model"
+            }
+          },
+          {
+            "name": "pages",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Pages"
+            }
+          },
+          {
+            "name": "lines",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Lines"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartSheet"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/training/cycle": {
+      "get": {
+        "tags": [
+          "training"
+        ],
+        "summary": "A trained model's cycle: teacher, set, place, cost, score and the switch",
+        "description": "`compute.tune.loop-is-one-visible-cycle`: the six facts from the model's node and the offer waiting for it. 404\nfor a model this project did not train.",
+        "operationId": "trained_model_cycle_api_training_cycle_get",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The model id: kraken-trained-<job> or fichero-trained/<name>.",
+              "title": "Model"
+            },
+            "description": "The model id: kraken-trained-<job> or fichero-trained/<name>."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainedModelCycle"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/training/offers/take": {
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "Take an offered model: the recipe step's card changes and its version goes up by one",
+        "description": "404 when no such offer is open (taken already, or its step left the recipe).",
+        "operationId": "take_trained_model_offer_api_training_offers_take_post",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeOfferParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferTaken"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/training/models/make-global": {
       "post": {
         "tags": [
@@ -66651,6 +66840,117 @@
         "title": "CrossLanguageSearchResponse",
         "description": "Cross-language search results."
       },
+      "CycleFacts": {
+        "properties": {
+          "teacher": {
+            "type": "string",
+            "nullable": true,
+            "title": "Teacher"
+          },
+          "set": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Set",
+            "description": "The training set's counts, as the card wrote them."
+          },
+          "place": {
+            "type": "string",
+            "nullable": true,
+            "title": "Place"
+          },
+          "cost": {
+            "type": "number",
+            "nullable": true,
+            "title": "Cost"
+          },
+          "score": {
+            "$ref": "#/components/schemas/CycleScore",
+            "nullable": true
+          },
+          "switch": {
+            "type": "string",
+            "enum": [
+              "offered",
+              "not offered"
+            ],
+            "title": "Switch"
+          }
+        },
+        "type": "object",
+        "required": [
+          "switch"
+        ],
+        "title": "CycleFacts",
+        "description": "The cycle's six facts, in order. Null where the card holds no such fact."
+      },
+      "CycleScore": {
+        "properties": {
+          "policy": {
+            "type": "string",
+            "title": "Policy"
+          },
+          "reader": {
+            "type": "string",
+            "title": "Reader"
+          },
+          "error_per_step": {
+            "type": "number",
+            "title": "Error Per Step"
+          },
+          "range": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Range"
+          },
+          "base": {
+            "$ref": "#/components/schemas/CycleScoreOf"
+          }
+        },
+        "type": "object",
+        "required": [
+          "policy",
+          "reader",
+          "error_per_step",
+          "range",
+          "base"
+        ],
+        "title": "CycleScore",
+        "description": "The landed model's score beside its base's (`compute.tune.scored-against-your-own-pages`)."
+      },
+      "CycleScoreOf": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "error_per_step": {
+            "type": "number",
+            "title": "Error Per Step"
+          },
+          "range": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Range"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "error_per_step",
+          "range"
+        ],
+        "title": "CycleScoreOf",
+        "description": "One model's error per step on the project's held-out pages, with its range (the noise band either side)."
+      },
       "DataIntegrityCheckResponse": {
         "properties": {
           "entity_count": {
@@ -84432,6 +84732,53 @@
         "title": "ModelMadeGlobal",
         "description": "A project's model copied into the engine's global store: every project can now use it."
       },
+      "ModelOffer": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words"
+          },
+          "noise_band": {
+            "type": "number",
+            "title": "Noise Band"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "policy": {
+            "type": "string",
+            "title": "Policy"
+          },
+          "table": {
+            "items": {
+              "$ref": "#/components/schemas/OfferedModelRow"
+            },
+            "type": "array",
+            "title": "Table"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "model",
+          "words",
+          "noise_band",
+          "pages",
+          "policy",
+          "table"
+        ],
+        "title": "ModelOffer",
+        "description": "A trained model that beat the step's reader past the noise band, offered with the A/B table."
+      },
       "ModelProfile": {
         "properties": {
           "id": {
@@ -86839,6 +87186,57 @@
         ],
         "title": "OCRGeometryResult",
         "description": "Normalized OCR/transcription text plus geometry records."
+      },
+      "OfferTaken": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The recipe's version after the take."
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "model",
+          "version"
+        ],
+        "title": "OfferTaken"
+      },
+      "OfferedModelRow": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "current",
+              "trained"
+            ],
+            "title": "Role"
+          },
+          "error_per_step": {
+            "type": "number",
+            "title": "Error Per Step"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "role",
+          "error_per_step"
+        ],
+        "title": "OfferedModelRow"
       },
       "OmittedSegment": {
         "properties": {
@@ -104315,6 +104713,104 @@
         "title": "StartRun",
         "description": "One card Start runs, in order: a shipped workflow, a check run, or the project's synced folder."
       },
+      "StartSheet": {
+        "properties": {
+          "recipe": {
+            "type": "string",
+            "title": "Recipe"
+          },
+          "base_model": {
+            "type": "string",
+            "title": "Base Model"
+          },
+          "set": {
+            "$ref": "#/components/schemas/StartSheetSet"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/StartSheetPlace"
+            },
+            "type": "array",
+            "title": "Places"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipe",
+          "base_model",
+          "set",
+          "places"
+        ],
+        "title": "StartSheet",
+        "description": "`compute.tune.start-sheet`: the recipe, the base model, the set's size and every place the run could go."
+      },
+      "StartSheetPlace": {
+        "properties": {
+          "place": {
+            "type": "string",
+            "enum": [
+              "this-mac",
+              "huggingface",
+              "acenet"
+            ],
+            "title": "Place"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "The person's word for the place."
+          },
+          "cost_usd": {
+            "type": "number",
+            "nullable": true,
+            "title": "Cost Usd",
+            "description": "Measured: the running phase at the hardware's price. Null: never trained there, or no price by the hour."
+          },
+          "minutes": {
+            "type": "number",
+            "nullable": true,
+            "title": "Minutes",
+            "description": "Measured: from preparing the set to the model landed. Null: never trained there."
+          },
+          "allowed": {
+            "type": "boolean",
+            "title": "Allowed",
+            "description": "Whether the app's places allow pages to go there."
+          },
+          "refusal": {
+            "type": "string",
+            "nullable": true,
+            "title": "Refusal",
+            "description": "Why not, in words, when not allowed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "place",
+          "label",
+          "allowed"
+        ],
+        "title": "StartSheetPlace",
+        "description": "One place a training run could go, with what this project's newest finished training there took."
+      },
+      "StartSheetSet": {
+        "properties": {
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "lines": {
+            "type": "integer",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pages",
+          "lines"
+        ],
+        "title": "StartSheetSet"
+      },
       "StartWorkflow": {
         "properties": {
           "steps": {
@@ -105437,6 +105933,30 @@
         },
         "type": "object",
         "title": "TailnetOfferResponse"
+      },
+      "TakeOfferParams": {
+        "properties": {
+          "step_id": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Step Id",
+            "description": "The recipe step the model was offered for."
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "description": "The offered model's id."
+          }
+        },
+        "type": "object",
+        "required": [
+          "step_id",
+          "model"
+        ],
+        "title": "TakeOfferParams"
       },
       "TakenOutStep": {
         "properties": {
@@ -107267,6 +107787,27 @@
         ],
         "title": "TrainedModel",
         "description": "A model trained in this project, a row under This Mac \u203a Trained here (`models.trained.are-rows`)."
+      },
+      "TrainedModelCycle": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/CycleFacts"
+          },
+          "offer": {
+            "$ref": "#/components/schemas/ModelOffer",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "facts"
+        ],
+        "title": "TrainedModelCycle"
       },
       "TrainedModelInspector": {
         "properties": {

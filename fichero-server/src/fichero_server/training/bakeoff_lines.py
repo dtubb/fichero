@@ -54,6 +54,13 @@ class WinningLine:
     agreed_by: list[str]
     checked_by_person: bool = False  # a model's reading, never a person's check (`compute.tune.bootstrapped-data-is-marked`)
 
+    @property
+    def check_level(self) -> str:
+        """How far this line was checked, in words: by a person, or by how many readers agreed."""
+        if self.checked_by_person:
+            return "checked by a person"
+        return f"{len(self.agreed_by)} readers agree, no person checked it"
+
 
 @dataclass
 class Winning:
@@ -160,11 +167,35 @@ def stage_dataset(winning: Winning, pages_dir: str | Path, out_dir: str | Path,
             crop_line(pages[line.page], line.polygon).save(out / name, format="JPEG", quality=90)
             written.append(name)
             pairs.write(json.dumps({"image": name, "text": line.text, "read_by": line.read_by, "agreed_by": line.agreed_by,
-                                    "checked_by_person": line.checked_by_person}, ensure_ascii=False) + "\n")
+                                    "checked_by_person": line.checked_by_person, "check_level": line.check_level}, ensure_ascii=False) + "\n")
     arms = sorted({a for line in winning.lines for a in line.agreed_by})
     (out / "README.md").write_text(CARD.format(count=len(winning.lines), winner=winning.lines[0].read_by if winning.lines else "?",
                                                arms=", ".join(arms) or "none", left=json.dumps(winning.left_out)), encoding="utf-8")
     return Staged(out, len(winning.lines), written)
+
+
+def as_trainer_set(staged: Staged, out_dir: str | Path, *, language: str | None) -> Path:
+    """The staged lines as a set the vision trainer reads (`training.line_pairs`: `pairs.jsonl` with each line's prompt and
+    answer, and `lines/`), each row keeping its check level (a staged row without one is refused: KeyError). `out_dir` is new or empty and outside every git work tree,
+    as the staged folder is."""
+    import shutil
+
+    from fichero_server.llm.line_reader import prompt_for
+
+    out = Path(out_dir).expanduser().resolve()
+    if (tree := _git_work_tree_above(out)) is not None:
+        raise ValueError(f"{out} is inside the git work tree {tree}: write the set outside every repository")
+    if out.exists() and any(out.iterdir()):
+        raise ValueError(f"{out} is not empty: write the set into a new or empty folder")
+    shutil.copytree(staged.path / LINES_DIR, out / LINES_DIR)
+    prompt = prompt_for(1, language)
+    with (staged.path / PAIRS).open(encoding="utf-8") as src, (out / PAIRS).open("w", encoding="utf-8") as dst:
+        for raw in src:
+            row = json.loads(raw)
+            dst.write(json.dumps({"image": row["image"], "prompt": prompt, "answer": json.dumps([row["text"]], ensure_ascii=False),
+                                  "check_level": row["check_level"], "checked_by_person": row["checked_by_person"]},
+                                 ensure_ascii=False) + "\n")
+    return out
 
 
 def push_private_dataset(staged: Staged, repo_id: str, *, token: str, confirmed_lines: int | None,

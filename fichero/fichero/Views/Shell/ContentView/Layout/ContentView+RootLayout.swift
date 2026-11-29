@@ -357,6 +357,8 @@ extension ContentView {
             .focusedSceneValue(\.ungroupSelectedItem, ungroupItemAction)
             // The Project menu: this window's project and Find the Documents' scope (ruled 2026-10-10).
             .focusedSceneValue(\.projectMenu, projectMenuTarget)
+            // Fine-tune… on a trained model opens the start sheet over this window (#5440).
+            .trainingStartSheet(store: libraryManager.getLibrary(id: windowState.libraryId)?.trainedModelsStore)
     }
 
     /// NavigationSplitView + the FIRST half of its modifier chain.

@@ -13016,6 +13016,22 @@
     "training": [
       {
         "method": "GET",
+        "path": "/training/cycle",
+        "operation_id": "trained_model_cycle_api_training_cycle_get",
+        "summary": "A trained model's cycle: teacher, set, place, cost, score and the switch",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "model",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "request_model": null,
+        "response_model": "TrainedModelCycle"
+      },
+      {
+        "method": "GET",
         "path": "/training/jobs/{job_id}",
         "operation_id": "training_job_status_api_training_jobs__job_id__get",
         "summary": "A training job's phase and outcome",
@@ -13093,6 +13109,16 @@
         "query_params": [],
         "request_model": "MakeModelGlobalParams",
         "response_model": "ModelMadeGlobal"
+      },
+      {
+        "method": "POST",
+        "path": "/training/offers/take",
+        "operation_id": "take_trained_model_offer_api_training_offers_take_post",
+        "summary": "Take an offered model: the recipe step's card changes and its version goes up by one",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "TakeOfferParams",
+        "response_model": "OfferTaken"
       },
       {
         "method": "POST",
@@ -13185,6 +13211,37 @@
         ],
         "request_model": null,
         "response_model": "TrainingSetPreview"
+      },
+      {
+        "method": "GET",
+        "path": "/training/start-sheet",
+        "operation_id": "training_start_sheet_api_training_start_sheet_get",
+        "summary": "The start sheet: every place a training run could go",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "base_model",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "lines",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "pages",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "recipe",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "request_model": null,
+        "response_model": "StartSheet"
       },
       {
         "method": "POST",

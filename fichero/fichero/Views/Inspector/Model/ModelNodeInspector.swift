@@ -2,8 +2,9 @@ import FicheroAPIClient
 import SwiftUI
 
 // `source.model.node-inspector` (#5439): selecting a model inside a project's Models node
-// shows its Inspector, read from its card through `TrainedModelsStore`. Read-only for now:
-// training again, testing and publishing are the node's actions (`source.model.node-actions`).
+// shows its Inspector, read from its card through `TrainedModelsStore`. Its Model Cycle section
+// (`ModelCycleSection`, #5941) takes an offered model and opens the start sheet (Fine-tune…);
+// testing and publishing are the node's actions (`source.model.node-actions`).
 
 extension SidebarSelectionState {
     /// The trained model the Inspector shows: the sidebar's routed selection is a model row in
@@ -26,7 +27,10 @@ struct ModelNodeInspector: View {
                 ModelNodeInspectorForm(
                     facts: ModelNodeFacts(model), compared: store.compared[modelId] ?? [],
                     makeGlobal: TrainedModelMenuTarget.make(modelId: modelId, store: store),
-                    makeGlobalNote: store.makeGlobalNotes[modelId]
+                    makeGlobalNote: store.makeGlobalNotes[modelId],
+                    cycle: store.cycles[modelId], cycleNote: store.cycleNotes[modelId],
+                    isTakingOffer: store.takingOffer.contains(modelId),
+                    takeOffer: { Task { await store.takeOffer(modelId) } }
                 )
             } else if let message = store.inspectErrors[modelId] {
                 ContentUnavailableView(
@@ -40,6 +44,7 @@ struct ModelNodeInspector: View {
         .task(id: modelId) {
             await store.loadModel(modelId)
             await store.loadCompared(modelId)
+            await store.loadCycle(modelId)
         }
     }
 }
@@ -53,6 +58,11 @@ struct ModelNodeInspectorForm: View {
     /// Make Available in Every Project: the same item Project › Train and the Models node's row menu render (#5652).
     var makeGlobal: TrainedModelMenuTarget?
     var makeGlobalNote: String?
+    /// The model's cycle (`compute.tune.loop-is-one-visible-cycle`); nil until its one answer arrives.
+    var cycle: ModelCycleFacts?
+    var cycleNote: String?
+    var isTakingOffer = false
+    var takeOffer: () -> Void = {}
 
     var body: some View {
         Form {
@@ -73,6 +83,9 @@ struct ModelNodeInspectorForm: View {
                 LabeledContent("Trained On", value: facts.trainedWhere)
                 LabeledContent("Job", value: facts.job)
             }
+            ModelCycleSection(
+                facts: cycle, note: cycleNote, isTaking: isTakingOffer, take: takeOffer, fineTune: makeGlobal
+            )
             Section("Held-Out Scores (CER)") {
                 if let scores = facts.scores {
                     ForEach(scores, id: \.policy) { score in
