@@ -73871,6 +73871,10 @@
           },
           "direction": {
             "type": "string",
+            "enum": [
+              "outgoing",
+              "incoming"
+            ],
             "title": "Direction"
           },
           "entry_id": {
@@ -73901,13 +73905,21 @@
             "type": "string",
             "title": "To Page Name"
           },
-          "from_label": {
+          "from_kind": {
             "type": "string",
-            "title": "From Label"
+            "title": "From Kind"
           },
-          "to_label": {
+          "from_number": {
+            "type": "integer",
+            "title": "From Number"
+          },
+          "to_kind": {
             "type": "string",
-            "title": "To Label"
+            "title": "To Kind"
+          },
+          "to_number": {
+            "type": "integer",
+            "title": "To Number"
           }
         },
         "type": "object",
@@ -73922,8 +73934,10 @@
           "to_page_id",
           "from_page_name",
           "to_page_name",
-          "from_label",
-          "to_label"
+          "from_kind",
+          "from_number",
+          "to_kind",
+          "to_number"
         ],
         "title": "FlowContinuation",
         "description": "One crossing of a flow from a segment on one page to the next entry's segment on another."
