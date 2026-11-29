@@ -604,6 +604,9 @@ enum PaneHeadUp {
     static func parent(of crumbs: [PaneCrumb], canNavigate: Bool) -> PaneCrumb? {
         guard canNavigate, crumbs.count >= 2 else { return nil }
         let parent = crumbs[crumbs.count - 2]
-        return parent.isNavigable ? parent : nil
+        // The always-there project's root is never a destination (`OpeningSelection.destination`): selecting it
+        // routes straight back to Sources, so ↑ to it did nothing. At its top there is nowhere to go up to.
+        guard parent.isNavigable, parent.libraryId != LibraryManager.globalLibraryId else { return nil }
+        return parent
     }
 }
