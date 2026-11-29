@@ -198,6 +198,7 @@ extension ZoomableImagePreview {
             cutCharacters: { cutCharactersInSelectedWords() },
             hasBrokenWords: windowState?.brokenWords.isEmpty == false,
             joinBrokenWords: { joinBrokenWords() },
+            rotate90: { rotateSelectedLines() },
             addBaseline: { addBaselineToSelectedLines() },
             types: shownRegionTypes,
             attributeToLastHand: { attributeSelectedToLastHand() },

@@ -44,6 +44,8 @@ struct SegmentMenuTarget {
     /// Whether the last Cut Words found words broken at a line's end, and Join Broken Words, which joins them.
     var hasBrokenWords = false
     var joinBrokenWords: () -> Void = {}
+    /// Rotate 90°: each selected line's text orientation plus 90, one undoable edit (`source.segment.text-orientation`).
+    var rotate90: () -> Void = {}
     /// Add Baseline: a proposed baseline on each selected line that has none.
     var addBaseline: () -> Void = {}
     /// The region types the engine offers for the shown page, for the Type submenu.
@@ -120,6 +122,8 @@ struct SegmentMenuContent: View {
             .keyboardShortcut("g", modifiers: [.command])
             .disabled(count < 2)
         Button("Ungroup Region") { target?.ungroupRegion() }
+            .disabled(count == 0)
+        Button("Rotate 90°") { target?.rotate90() }
             .disabled(count == 0)
         Button("Add Baseline") { target?.addBaseline() }
             .disabled(count == 0 || target?.selectionHasBaselines != false)

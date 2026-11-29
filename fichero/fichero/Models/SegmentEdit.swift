@@ -85,6 +85,8 @@ enum SegmentEdit {
         case type(String)
         /// A region's line progression (ltr, rtl, ttb, btt).
         case lineProgression(String)
+        /// The degrees clockwise a line's or region's text is turned from upright (`source.segment.text-orientation`).
+        case orientation(Double)
     }
 
     /// The directions the engine accepts (`language_policy.DIRECTIONS`), in the menu's order.
@@ -160,7 +162,26 @@ enum SegmentEdit {
             case .script(let script): update.script = script
             case .type(let type): update.kindRaw = type
             case .lineProgression(let progression): update.lineProgression = progression
+            case .orientation(let degrees): update.orientation = degrees
             }
+            updates.append(update)
+        }
+        return .success(Call(
+            action: "segment.update_many", params: .updateMany(SegmentUpdateManyRequest(updates: updates))
+        ))
+    }
+
+    /// Rotate 90°: each line picked is set to its own stated orientation plus 90, modulo 360 -- ONE
+    /// `segment.update_many`, so one ⌘Z undoes it. A line that states none starts from the `inherited` value
+    /// (its region's, from the engine's `effective_orientation`), 0 when none is given.
+    static func rotate(_ segments: [Segment], inherited: [String: Double] = [:]) -> Result<Call, Refusal> {
+        guard !segments.isEmpty else { return .failure(.tooFew) }
+        var updates: [SegmentAttributeUpdateParams] = []
+        for segment in segments {
+            guard let version = segment.version else { return .failure(.versionUnknown) }
+            var update = SegmentAttributeUpdateParams(segmentId: segment.id, expectedVersion: version)
+            let turn = (segment.orientation ?? inherited[segment.id] ?? 0) + 90
+            update.orientation = turn.truncatingRemainder(dividingBy: 360)
             updates.append(update)
         }
         return .success(Call(
@@ -355,11 +376,13 @@ struct SegmentAttributeUpdateParams: Encodable, Equatable {
     var kindRaw: String?
     /// A region's line progression (ltr, rtl, ttb, btt).
     var lineProgression: String?
+    /// Degrees clockwise the text is turned from upright; the engine takes it modulo 360.
+    var orientation: Double?
 
     enum CodingKeys: String, CodingKey {
         case segmentId = "segment_id", expectedVersion = "expected_version", kind
         case isFurniture = "is_furniture", direction, language, script, lineProgression = "line_progression"
-        case kindRaw = "kind_raw"
+        case orientation, kindRaw = "kind_raw"
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -369,6 +392,7 @@ struct SegmentAttributeUpdateParams: Encodable, Equatable {
         try container.encodeIfPresent(kind, forKey: .kind)
         try container.encodeIfPresent(kindRaw, forKey: .kindRaw)
         try container.encodeIfPresent(lineProgression, forKey: .lineProgression)
+        try container.encodeIfPresent(orientation, forKey: .orientation)
         try container.encodeIfPresent(isFurniture, forKey: .isFurniture)
         try container.encodeIfPresent(direction, forKey: .direction)
         try container.encodeIfPresent(language, forKey: .language)

@@ -206,6 +206,18 @@ extension ZoomableImagePreview {
         )
     }
 
+    /// Rotate 90° (`source.segment.text-orientation`): the selected lines' orientation plus 90, one audited edit.
+    func rotateSelectedLines() {
+        guard let documentId else { return }
+        let lines = selectedSegments(documentId).filter { $0.kind == "line" }
+        let byId = Dictionary(
+            (segmentEditStore?.segments(documentId: documentId) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }
+        )
+        var inherited: [String: Double] = [:]
+        for line in lines { inherited[line.id] = line.parentSegmentId.flatMap { byId[$0]?.orientation } }
+        runSegmentEdit(SegmentEdit.rotate(lines, inherited: inherited), documentId: documentId, name: "Rotate 90°")
+    }
+
     /// After a move's re-read (the move, its undo, its redo) the moved segments stay selected: a box's identity key
     /// includes its rect, so the old selection no longer found them once they had moved. Selected without a reveal.
     func reselectAfterMove(_ moved: [String], documentId: String) -> @MainActor () -> Void {

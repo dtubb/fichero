@@ -226,6 +226,10 @@ struct Segment: Codable, Hashable, Identifiable {
     var language: String?
     var script: String?
     var direction: String?
+    /// The degrees clockwise this segment's text is turned from upright, as the segment itself states it; nil is
+    /// not stated (the engine's `effective_orientation` also looks at the parent). Never turns the reading text:
+    /// it is a fact about the page image (`source.segment.text-orientation`).
+    var orientation: Double?
     var sourceArtifactId: String?
     /// Position inside the owning artifact's `ocr_geometry.boxes` — only
     /// meaningful, and only ever set, for a provisional segment. Segments
@@ -348,6 +352,7 @@ extension Segment {
         self.language = generated.language
         self.script = generated.script
         self.direction = generated.direction
+        self.orientation = generated.orientation
         self.sourceArtifactId = generated.sourceArtifactId
         self.boxIndex = generated.boxIndex
         self.pageIndex = generated.pageIndex
