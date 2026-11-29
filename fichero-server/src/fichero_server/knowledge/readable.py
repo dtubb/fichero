@@ -14,7 +14,8 @@ adds the entry/biography-scale stages around it (Reiter & Dale). Built so far:
   3. aggregation            — `aggregate_claims`: collapse claims sharing a subject
      IDENTITY, verb, AND language into distinct objects + place distribution, keeping
      every claim_id for citation. Wired into `render_entry` (#4839/#4649).
-  5. referring expressions  — `referring_expression`: full name first, family name after.
+  5. referring expressions  — `_short_name`, and the name policy of `render_entry_with_mentions`: the page
+     name in full once, then a recorded short name or, where the table allows, no subject.
   6. realisation            — `render_aggregation` / `_render_group_sentence`: phrase an
      Aggregation per language (the verb + objects stay the claim's own words; only the
      conjunction between objects and the place glue are language-table lookups).
@@ -277,25 +278,6 @@ def aggregate_claims(claims: Sequence[KnowledgeClaim]) -> list[Aggregation]:
     return [groups[key] for key in order]
 
 
-def referring_expression(full_name: str, *, first_mention: bool) -> str:
-    """Stage 5 — referring expressions.
-
-    Full name on first mention; the family name thereafter. ponytail: "family name =
-    last whitespace token" is a heuristic that holds for most Spanish/European names
-    in the corpus (e.g. "María de Córdoba" -> "Córdoba"); refine per-language (two
-    Spanish surnames, particles like "de la") if it proves too blunt. Pronoun-level
-    reference (stage 5's finer grain) needs the entity's gender + language and lands
-    with lexicalisation.
-    """
-    name = " ".join(full_name.split())  # collapse whitespace
-    if not name:
-        return ""
-    if first_mention:
-        return name
-    tokens = name.split(" ")
-    return tokens[-1] if len(tokens) > 1 else name
-
-
 # Stage 6 — realisation. A language's words are one JSON file in `resources/language_tables/`
 # (`<language>.json`), read once at import and validated: joining word, place word, count word,
 # leading prepositions and contractions. The verb + objects come from the claim's own SVO (already
@@ -367,6 +349,8 @@ def load_language_tables(directory: Path) -> dict[str, dict]:
             isinstance(k, str) and len(k.split()) == 2 and isinstance(v, str) and v for k, v in contractions.items()
         ):
             raise ValueError(f"{path.name}: contractions must map two words to one")
+        if not isinstance(table.get("subject_may_drop", False), bool):
+            raise ValueError(f"{path.name}: subject_may_drop must be true or false")
         places = table.get("places")
         if places is not None:
             _check_place_words(path.name, places)
@@ -871,12 +855,14 @@ def _place_pieces(claims: list[KnowledgeClaim], lang: str, ids: list[str]) -> li
 
 
 def _trace_group_sentence(
-    agg: "Aggregation", group_claims: list[KnowledgeClaim], entity_id: str, entity_names: list[str]
+    agg: "Aggregation", group_claims: list[KnowledgeClaim], entity_id: str, entity_names: list[str],
+    subject_words: tuple[str, str] | None = None,
 ) -> tuple[str, list[dict], list[dict]]:
     """The sentence of `_render_group_sentence`, with its clauses and segments (offsets within the sentence).
 
     A single claim, or a group with no complete statement, is one clause with all the group's claim ids.
-    A merged group has one clause per unit (`_units`).
+    A merged group has one clause per unit (`_units`). `subject_words` is (words, origin) standing in for the
+    subject piece; empty words leave the subject out and the sentence's next word opens with a capital.
     """
     ids = list(agg.claim_ids)
     merged = _merged_pieces(agg, group_claims) if agg.count > 1 else None
@@ -885,6 +871,15 @@ def _trace_group_sentence(
         marks: list[tuple[int, list[KnowledgeClaim], int]] = []
     else:
         pieces, marks = merged
+    if subject_words is not None:
+        at = next((i for i, p in enumerate(pieces) if p[1] == f"claim:{group_claims[0].id}:{_role_field(group_claims[0], 'subject')}"), None)
+        if at is not None and subject_words[0]:
+            pieces[at] = (subject_words[0], subject_words[1], pieces[at][2])
+        elif at is not None:
+            del pieces[at]
+            marks = [(i - (i > at), m, j - (j > at)) for i, m, j in marks]
+            if at == 0:
+                pieces[0] = (pieces[0][0][:1].upper() + pieces[0][0][1:], *pieces[0][1:])
     text, segments = _join_pieces(pieces)
     spans = [(segments[i]["start"], segments[j]["end"], m) for i, m, j in marks] if len(marks) > 1 else [
         (0, len(text), group_claims)
@@ -1076,6 +1071,23 @@ def _run_key(members: list[KnowledgeClaim]) -> tuple:
     return (_subject_identity_key(first), _normalize(_claim_verb(first) or ""), _claim_language(first), _doubt(members))
 
 
+def _short_name(db, entity: KnowledgeEntity) -> str:
+    """The shortest of the entity's own recorded names (`aliases`) that is made of words of its canonical
+    name, has two words or more and is no other entity's canonical name; the canonical name when none is.
+    Never computed from a token of the name."""
+    full = " ".join(entity.canonical_name.split())
+    words = {_fold(w) for w in full.split()}
+    found = sorted(
+        {" ".join(a.split()) for a in entity.aliases if len(a.split()) >= 2 and {_fold(w) for w in a.split()} <= words},
+        key=lambda a: (len(a), a),
+    )
+    held = db.entity_ids_by_canonical_name(found) if found else {}
+    for name in found:
+        if len(name) < len(full) and all(i == entity.id for i in held.get(name, [])):
+            return name
+    return full
+
+
 def _is_withdrawn(claim: KnowledgeClaim) -> bool:
     """A statement a person rejected, or one merged into another: said nowhere."""
     return (
@@ -1154,6 +1166,9 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
     cursor = 0
     said_a_date = False
     said_undated = False
+    named = False  # the page name has been said in full
+    after_page = False  # the sentence before had the page name for its subject
+    short = _short_name(db, entity) if entity else ""
     places: list[dict] = []
     # a dispute, or the two halves of one passage, is one sentence at the place of its earlier statement;
     # the other statements are grouped
@@ -1178,13 +1193,26 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
     for group_claims, kind, _, _ in said:
         language = _claim_language(group_claims[0])
         claim_ids = [c.id for c in group_claims]
+        if kind != "group":
+            after_page = False
+        words = None
         if kind == "dispute":
             text, clauses, segments = _dispute_sentence((group_claims[0], group_claims[1]), entity_id, entity_names)
         elif kind == "passage":
             text, clauses, segments = _passage_sentence((group_claims[0], group_claims[1]), entity_id, entity_names)
         else:
             group = aggregate_claims(group_claims)[0]
-            text, clauses, segments = _trace_group_sentence(group, group_claims, entity_id, entity_names)
+            if (
+                entity and group_claims[0].subject_entity_id == entity_id
+                and _normalize(_claim_subject(group_claims[0])) == _normalize(entity.canonical_name)
+            ):
+                if named:
+                    hedged = any(_doubt([c]) == "one_source_unsure" for c in group_claims)
+                    drops = after_page and not hedged and (_TABLES.get(language or "") or {}).get("subject_may_drop")
+                    words = ("", "") if drops else (short, f"name:{entity_id}") if short != _claim_subject(group_claims[0]) else None
+                named = True
+            text, clauses, segments = _trace_group_sentence(group, group_claims, entity_id, entity_names, words)
+            after_page = group_claims[0].subject_entity_id == entity_id
         if not text:
             continue
         places.extend(c["place"] for c in clauses if c["place"])
@@ -1193,6 +1221,8 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
         if said_a_date and not said_undated and not dated and undated_words:
             # the first undated sentence after dated ones opens with the table's undated words
             shift = len(undated_words) + 1
+            if kind == "group" and words == ("", ""):  # the capital of a left-out subject follows the prefix
+                text = text[:1].lower() + text[1:]
             text = f"{undated_words} {text}"
             clauses = [{**c, "start": c["start"] + shift, "end": c["end"] + shift} for c in clauses]
             segments = [

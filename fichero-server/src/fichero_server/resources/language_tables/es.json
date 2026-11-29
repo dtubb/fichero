@@ -3,6 +3,7 @@
   "and": "y",
   "at": "en",
   "times": "veces",
+  "subject_may_drop": true,
   "prepositions": ["a", "al", "de", "del", "en", "por", "para", "con", "ante", "desde", "hasta", "sobre"],
   "contractions": {"de el": "del", "a el": "al"},
   "places": {

@@ -55,7 +55,7 @@ def test_only_neighbours_in_order_join():
     assert [s["claim_ids"] for s in sentences] == [["c1"], ["c2"], ["c3", "c4", "c5"]]
     assert sentences[0]["text"] == "En 1741, Inés Valcárcel presenció un testamento."
     assert sentences[2]["text"] == (
-        "Inés Valcárcel presenció una venta (en 1744), una boda (en 1745) y un bautizo (en 1746).")
+        "Presenció una venta (en 1744), una boda (en 1745) y un bautizo (en 1746).")
 
 
 def test_a_run_is_four_units_at_most():
@@ -122,8 +122,8 @@ def test_only_neighbours_join_on_the_route(client, db):
     body = client.get(f"/api/kg/entities/{entity.id}/readable").json()
     assert [s["claim_ids"] for s in body["sentences"]] == [[ids[0]], [ids[1]], [ids[2], ids[3]]]
     assert body["paragraph"] == (
-        "En 1741, Ana presenció un testamento. En 1744, Ana compró una mina. "
-        "Ana presenció una venta (en 1745) y una boda (en 1746).")
+        "En 1741, Ana presenció un testamento. En 1744, compró una mina. "
+        "Presenció una venta (en 1745) y una boda (en 1746).")
 
 
 def test_a_statement_with_no_object_is_not_a_unit_of_its_own():
