@@ -1054,17 +1054,20 @@ def _passage_sentence(
 MAX_RUN = 4
 
 
-def _runs(claims: list[KnowledgeClaim], order: dict[str, int]) -> list[tuple[int, list[KnowledgeClaim]]]:
-    """The statements of `claims` as (place in `order`, statements) per unit: statements with the same subject
-    identity (`_subject_identity_key`), verb, language, object and said date are one unit, wherever they
-    stand, at the place of its earliest statement."""
-    units: dict[tuple, list[KnowledgeClaim]] = {}
+def _units_in_order(claims: list[KnowledgeClaim], order: dict[str, int]) -> list[tuple[int, list[KnowledgeClaim]]]:
+    """The units of `claims` as (place in `order`, statements): statements with the same subject identity
+    (`_subject_identity_key`), verb and language are grouped wherever they stand, and `_units` makes the units
+    of each group; a unit stands at the place of its earliest statement. A group with no statement that has
+    an object is one unit."""
+    groups: dict[tuple, list[KnowledgeClaim]] = {}
     for claim in sorted(claims, key=lambda c: order[c.id]):
-        language = _claim_language(claim)
-        key = (_subject_identity_key(claim), _normalize(_claim_verb(claim) or ""), language, _claim_object(claim),
-               (_claim_date(claim, language) or {}).get("text"))
-        units.setdefault(key, []).append(claim)
-    return [(order[members[0].id], members) for members in units.values()]
+        key = (_subject_identity_key(claim), _normalize(_claim_verb(claim) or ""), _claim_language(claim))
+        groups.setdefault(key, []).append(claim)
+    result: list[tuple[int, list[KnowledgeClaim]]] = []
+    for (_, _, language), group in groups.items():
+        units = [members for _, members in _units(group, language if language in _TABLES else "en")] or [group]
+        result += [(min(order[c.id] for c in members), members) for members in units]
+    return result
 
 
 def _run_key(members: list[KnowledgeClaim]) -> tuple:
@@ -1163,7 +1166,7 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
         ((min(order[c.id] for c in pair), 0), list(pair), kind)
         for kind, found in (("dispute", pairs), ("passage", halves)) for pair in found
     ]
-    units += [((at, 0), members, "group") for at, members in _runs([c for c in claims if c.id not in paired], order)]
+    units += [((at, 0), members, "group") for at, members in _units_in_order([c for c in claims if c.id not in paired], order)]
     # only units next to each other in this order join, `MAX_RUN` at most; a pair's sentence ends a run
     said: list[tuple[list[KnowledgeClaim], str, int, tuple | None]] = []  # statements, kind, units, run key
     for _, members, kind in sorted(units, key=lambda u: u[0]):

@@ -124,3 +124,16 @@ def test_only_neighbours_join_on_the_route(client, db):
     assert body["paragraph"] == (
         "En 1741, Ana presenció un testamento. En 1744, Ana compró una mina. "
         "Ana presenció una venta (en 1745) y una boda (en 1746).")
+
+
+def test_a_statement_with_no_object_is_not_a_unit_of_its_own():
+    sentences = _read([
+        _claim("c1", "presenció", "un testamento", 1741),
+        _claim("c2", "presenció", "una venta", 1742),
+        _claim("c3", "presenció", "una boda", 1743),
+        _claim("c4", "presenció", "un bautizo", 1744),
+        _claim("c5", "presenció", ""),
+    ])
+    # four units and a statement folded into the first: one sentence, not a fifth unit
+    assert len(sentences) == 1
+    assert sorted(sentences[0]["claim_ids"]) == ["c1", "c2", "c3", "c4", "c5"]
