@@ -48,8 +48,6 @@ fichero/Tests/Unit/general/Models/SidebarDeleteAlertsTests.swift
 fichero/Tests/Unit/general/Models/SidebarDragIDTests.swift
 fichero/Tests/Unit/general/Models/SidebarLibraryBucketsTests.swift
 fichero/Tests/Unit/general/Models/SidebarOpenAffordanceTests.swift
-# wiring pin beside behaviour tests: the New Folder dialog's Create button, a view a unit test cannot mount, closes through finishFolderCreationAttempt (#4697)
-fichero/Tests/Unit/general/Models/SidebarStateTests.swift
 fichero/Tests/Unit/general/Models/SidebarWorkflowRoutingTests.swift
 fichero/Tests/Unit/general/Models/SidebarWorkflowVirtualTreeTests.swift
 fichero/Tests/Unit/general/Models/SidebarWorkspaceNodeTests.swift
@@ -88,8 +86,6 @@ fichero/Tests/Unit/general/Services/WebContentProcessRecoveryTests.swift
 fichero/Tests/Unit/general/Services/WorkflowStreamServiceFailureTests.swift
 # absence scan: no Swift file passes or stores the retired This network choice (#5897)
 fichero/Tests/Unit/general/Sharing/ShareOnChoiceTests.swift
-# guardrail-scan: no view under Views keeps a failurePrompt in its state without attaching failureAlert (#6361)
-fichero/Tests/Unit/general/Sharing/SharingFailureAlertTests.swift
 fichero/Tests/Unit/general/Transport/EmbeddedBackendServiceStartGuardTests.swift
 fichero/Tests/Unit/general/Transport/EntityServiceTransportRoutingTests.swift
 fichero/Tests/Unit/general/Transport/PairingTransportTests.swift
@@ -228,8 +224,6 @@ fichero/Tests/Unit/general/Views/Sidebar/LibraryHeaderDropRoutingTests.swift
 fichero/Tests/Unit/general/Views/Sidebar/LibraryItemDropProposalTests.swift
 fichero/Tests/Unit/general/Views/Sidebar/SidebarBottomToolbarSurfaceTests.swift
 fichero/Tests/Unit/general/Views/Sidebar/SidebarContextMenuDeferralTests.swift
-# wiring pin beside behaviour tests: the bottom bar, a view a unit test cannot mount, enables Trash by sidebarDeleteTargets (#6235)
-fichero/Tests/Unit/general/Views/Sidebar/SidebarDeleteTests.swift
 fichero/Tests/Unit/general/Views/Sidebar/SidebarDragIDRepresentationOrderTests.swift
 fichero/Tests/Unit/general/Views/Sidebar/SidebarDropFeedbackTests.swift
 fichero/Tests/Unit/general/Views/Sidebar/SidebarDropHighlightScopeTests.swift

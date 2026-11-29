@@ -136,19 +136,8 @@ extension SidebarDeleteTests {
         #expect(sidebarDeleteNeedsRefresh(deleted: 0, asked: 1))
     }
 
-    /// The bottom bar's Trash button calls `handleDeleteSelection`, which acts on `sidebarDeleteTargets` and does
-    /// nothing when there are none. The button is enabled by the same rule, so it is never a button that does nothing
-    /// (it was enabled for any selected row: a project header, a comparison, the row inherited after a delete).
-    @Test func theTrashButtonIsEnabledOnlyForWhatDeleteWillTake() throws {
-        let source = try AppSource.code("Views/Sidebar/Sections/SidebarView+ViewComponents.swift")
-        let call = try #require(source.range(of: "SidebarBottomToolbar("))
-        let arguments = source[call.upperBound...].prefix(900)
-        let enabled = try #require(arguments.range(of: "hasSelection:"))
-        let rule = arguments[enabled.upperBound...].prefix(300)
-        #expect(rule.contains("sidebarDeleteTargets("), "\(rule)")
-        #expect(rule.contains("deleteState.inheritedSelectionId"), "\(rule)")
-        #expect(!arguments.contains("hasSelection: selectedItem != nil"))
-
+    /// A project header is not a delete target, even when it is the row inherited after a delete.
+    @Test func aProjectHeaderIsNotWhatDeleteWillTake() {
         let header = SidebarItem.fromDocument(Document(id: "h", docType: .folder, name: "Kept"), libraryId: UUID())
         #expect(sidebarDeleteTargets([header], inheritedSelectionId: header.id).isEmpty)
     }

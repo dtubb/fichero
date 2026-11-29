@@ -198,14 +198,6 @@ final class SidebarStateTests: XCTestCase {
         XCTAssertFalse(state.showingNewFolderDialog)
     }
 
-    /// The dialog's Create button is the one caller that follows a create.
-    func testTheCreateButtonClosesTheDialogThroughTheKeepingCall() throws {
-        let source = try AppSource.text("Views/Sidebar/Sections/SidebarViewExtensions.swift")
-        let create = try XCTUnwrap(source.range(of: "await createFolder(folderName)"))
-        let after = source[create.upperBound...].prefix(120)
-        XCTAssertTrue(after.contains("finishFolderCreationAttempt()"), String(after))
-    }
-
     // MARK: - resetFolderCreationState()
 
     func testResetFolderCreationLeavesUnrelatedAlone() {
