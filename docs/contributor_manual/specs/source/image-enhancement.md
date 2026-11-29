@@ -477,7 +477,7 @@ waits on a sample ships its synthetic test first and keeps the line `[PARTIAL]` 
   2. With a show-through-only page in the Source pane, the pane says "show-through of <recto's name>" beside the page, with the one button *Include* (or *Leave Out* once included), running `image.include_show_through_only`; the Inspector's Edits facet shows the same sentence and button for that page.
   3. The Prepare Images check list names a show-through-only page as a row ("show-through of <name>, left out") with *Include* and *Leave out*, the same action; the engine's `prepare_check` worklist carries such pages, and a test pins that a marked page is in the list and an included one is not.
   4. No new request type: every control calls the existing audited action or batch-apply route.
-- Tests: fichero/Tests/Unit/general/Views/Preview/SourcePaneImageActionsTests.swift, fichero-server/tests/unit/recipes/test_prepare_check_worklist.py
+- Tests: fichero-server/tests/unit/recipes/test_prepare_check_worklist.py
 - Depends on: 4.3, 4.5, 4.6
 - Size: M
 
