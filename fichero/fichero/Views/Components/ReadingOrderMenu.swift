@@ -1,24 +1,8 @@
 import SwiftUI
 
-/// The order menu's state, shared by the list's picker (which holds its dialogs and does the work) and a pane head's
-/// Pane Options ▸ Order ▸ (`panes.head.one-menu-button`, #6741), so both menus are the same menu.
-@MainActor
-@Observable
-final class ReadingOrderPickerModel {
-    /// New Order… / New Flow… asked for, while its name is typed.
-    var naming: ReadingOrderChoice.NewKind?
-    var name = ""
-    /// The pass a "Delete This Order…" asks to delete, while its confirmation shows.
-    var confirmingPassDelete: String?
-    /// Flows from earlier pages (or the project) this page could continue (#5160 residue).
-    var flowsOnto = ReadingOrderChoice.FlowsOnto()
-    /// A Continue a Flow Here chosen from a menu; the picker places the segments and clears it.
-    var continuing: ReadingOrderChoice.ContinuableFlow?
-}
-
 /// The order menu's rows (#5160): the page's orders (this pass's, then other passes'), New Order…, New Flow…,
 /// Continue a Flow Here ▸, Delete This Order…. One list for the list's own picker and the pane menu's Order ▸.
-struct ReadingOrderMenuItems: View {
+struct ReadingOrderMenuContent: View {
     let documentId: String
     let store: ReadingOrderStore
     let model: ReadingOrderPickerModel
@@ -72,4 +56,21 @@ struct ReadingOrderMenuItems: View {
             }
         }
     }
+}
+
+private struct ReadingOrderMenuContentPreviewTransport: ReadingOrderTransport {
+    func orders(documentId: String) async throws -> [ReadingOrderSummary] { [] }
+    func entries(orderId: String, parentEntryId: String?) async throws -> [ReadingOrderMove.Entry] { [] }
+    func place(_ place: ReadingOrderMove.Place) async throws -> String? { nil }
+}
+
+#Preview("Reading order menu") {
+    Menu("Order") {
+        ReadingOrderMenuContent(
+            documentId: "preview-page",
+            store: ReadingOrderStore(transport: ReadingOrderMenuContentPreviewTransport()),
+            model: ReadingOrderPickerModel()
+        )
+    }
+    .padding()
 }

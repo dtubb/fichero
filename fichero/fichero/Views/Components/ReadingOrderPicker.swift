@@ -22,7 +22,7 @@ struct ReadingOrderPicker: View {
 
     var menu: ReadingOrderPickerModel { model ?? ownModel }
     private var shown: ReadingOrderSummary? { store.orders.first { $0.id == store.orderId } }
-    private var items: ReadingOrderMenuItems { ReadingOrderMenuItems(documentId: documentId, store: store, model: menu) }
+    private var items: ReadingOrderMenuContent { ReadingOrderMenuContent(documentId: documentId, store: store, model: menu) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -149,7 +149,7 @@ struct ReadingOrderPicker: View {
     }
 }
 
-/// Continue a Flow Here (#5160 residue, `source.segment.flow`; its menu is `ReadingOrderMenuItems`): a flow ending on
+/// Continue a Flow Here (#5160 residue, `source.segment.flow`; its menu is `ReadingOrderMenuContent`): a flow ending on
 /// an earlier page of this source -- or on a source sharing a project -- takes this page's segments at its end, in the
 /// page's order, one `reading_order.place` each, grouped as ONE ⌘Z.
 extension ReadingOrderPicker {

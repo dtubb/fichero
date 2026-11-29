@@ -15,19 +15,6 @@ enum PaneViewRequest {
     }
 }
 
-/// The pane menu's asks, held on the window until taken: a view for a pane (Pane ▸ <kind> ▸ <view>), by pane leaf, which
-/// that pane shows through its own chooser; and the view for the pane a split is about to add (Split Right ▸ …).
-struct PaneViewRequests: Equatable {
-    var byLeaf: [UUID: String] = [:]
-    var split: PaneSplitView?
-}
-
-/// Split Right ▸ Reader ▸ Lines: the view the pane a split is about to add should show (owner 2026-11-28).
-struct PaneSplitView: Equatable {
-    let kind: PaneSpec.Kind
-    let view: String
-}
-
 extension View {
     /// Show the view the pane menu asked this pane for, when it appears or the request arrives.
     func takesRequestedPaneView(_ show: @escaping (String) -> Void) -> some View {

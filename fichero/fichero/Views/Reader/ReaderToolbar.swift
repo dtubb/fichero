@@ -233,7 +233,7 @@ struct ReaderToolbar: View {
     }
 
     /// The bar's Metadata (`panes.chrome.one-filter-pattern`): what this page shows, the image and the overlays over it
-    /// (owner 2026-11-28: "Metadata is where you choose what to show"; `SourceShowMenuItems`, the switches' one owner).
+    /// (owner 2026-11-28: "Metadata is where you choose what to show"; `SourceShowMenuContent`, the switches' one owner).
     private var whatToShowMenu: some View {
         let switches = SourceShowSwitches(
             image: imageEnabled, annotations: annotationsEnabled, wordBoxes: textBoxesEnabled, regions: regionsEnabled,
@@ -241,7 +241,7 @@ struct ReaderToolbar: View {
             boundingBoxes: boundingBoxesEnabled, shadeByOrder: shadeByOrderEnabled, regionLegend: regionLegend
         )
         return PaneMetadataButton(help: "What this page shows: the image, annotations, word boxes, regions, lines, inline text") {
-            SourceShowMenuItems(switches: switches)
+            SourceShowMenuContent(switches: switches)
         }
             .accessibilityIdentifier("previewWhatToShow")
             .disabled(!switches.hasSwitches)

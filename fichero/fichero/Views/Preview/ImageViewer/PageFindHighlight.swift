@@ -1,23 +1,8 @@
 import SwiftUI
 
-/// The Source view's Filter (`panes.chrome.one-filter-pattern`, owner 2026-11-27: the filter is the find): what the typed
-/// text finds on the page image, for the highlight to paint. Pure, so the match is tested without a view.
-enum PageFind {
-    /// The boxes whose recognised text holds `query`, case and accents folded: the page's lines, or its words when it
-    /// has no lines. Regions are never matched (one would wash over every line in it). An empty query finds nothing.
-    static func matches(_ boxes: [OCRGeometryBox], query: String) -> [OCRGeometryBox] {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !needle.isEmpty else { return [] }
-        let level = boxes.contains { $0.level == "line" } ? "line" : "word"
-        return boxes.filter {
-            $0.level == level && $0.text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-        }
-    }
-}
-
 /// The found boxes, washed in the find highlight over the page image. Draws nothing it is not given and takes no
 /// clicks, so selection and drawing below it work as before.
-struct PageFindHighlight: View {
+struct PageFindHighlightOverlay: View {
     let boxes: [OCRGeometryBox]
     let visible: CGRect
 
@@ -35,4 +20,16 @@ struct PageFindHighlight: View {
         .allowsHitTesting(false)
         .accessibilityLabel("^[\(boxes.count) match](inflect: true) on the page")
     }
+}
+
+#Preview("Page find highlight") {
+    PageFindHighlightOverlay(
+        boxes: [
+            OCRGeometryBox(text: "Dear Sir,", bbox: [0.1, 0.1, 0.6, 0.05], level: "line", confidence: nil),
+            OCRGeometryBox(text: "your letter of the 4th", bbox: [0.1, 0.2, 0.7, 0.05], level: "line", confidence: nil)
+        ],
+        visible: CGRect(x: 0, y: 0, width: 1, height: 1)
+    )
+    .frame(width: 300, height: 200)
+    .background(Color.white)
 }

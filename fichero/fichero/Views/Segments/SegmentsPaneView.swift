@@ -215,7 +215,7 @@ struct SegmentsPaneView: View {
     /// Pane Options ▸ Order ▸ (`panes.head.one-menu-button`, #6741): the Layout Order pane's order picker.
     private var orderOptions: AnyView? {
         guard let document, let orders else { return nil }
-        return AnyView(ReadingOrderMenuItems(documentId: document.id, store: orders, model: orderMenu))
+        return AnyView(ReadingOrderMenuContent(documentId: document.id, store: orders, model: orderMenu))
     }
 
     private var head: some View {

@@ -1,28 +1,8 @@
 import SwiftUI
 
-/// The page's display switches, as the mounted canvas (an image or a PDF page) hands them to its bottom bar. Nil
-/// switch: the canvas has no such layer, so the menu leaves it out.
-struct SourceShowSwitches {
-    var image: Binding<Bool>?
-    var annotations: Binding<Bool>?
-    var wordBoxes: Binding<Bool>?
-    var regions: Binding<Bool>?
-    var lines: Binding<Bool>?
-    var inlineText: Binding<Bool>?
-    var orderNumbers: Binding<Bool>?
-    var boundingBoxes: Binding<Bool>?
-    var shadeByOrder: Binding<Bool>?
-    /// Each region's hue, first to last (#5426).
-    var regionLegend: [Int] = []
-
-    /// Whether Show ▸ has anything to switch: false for a page still loading or whose original failed to load, where
-    /// the menu stays in place and says so (`source.preview.what-to-show-always-there`, #6010).
-    var hasSwitches: Bool { wordBoxes != nil || annotations != nil || image != nil }
-}
-
 /// The Source bar's Metadata (owner 2026-11-28: what a page shows is Metadata): the ONE owner of the page's display
 /// switches -- the image on or off, and the layers over it.
-struct SourceShowMenuItems: View {
+struct SourceShowMenuContent: View {
     let switches: SourceShowSwitches
 
     var body: some View {
@@ -76,4 +56,13 @@ struct SourceShowMenuItems: View {
             }
         }
     }
+}
+
+#Preview("Source show menu") {
+    @Previewable @State var image = true
+    @Previewable @State var lines = false
+    Menu("Metadata") {
+        SourceShowMenuContent(switches: SourceShowSwitches(image: $image, lines: $lines))
+    }
+    .padding()
 }

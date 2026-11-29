@@ -54,3 +54,12 @@ struct ReaderFindBar: View {
         .onSubmit { searchState.next() }
     }
 }
+
+#Preview("Reader find bar") {
+    let state = ReaderSearchState()
+    state.query = "letter"
+    state.recordMatches(3)
+    return HStack { ReaderFindBar(searchState: state) }
+        .frame(width: 520)
+        .padding()
+}
