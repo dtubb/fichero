@@ -7,7 +7,7 @@ struct RunSheetModelTests {
     @Test("the reading choices start with the current reading, then each level with its count")
     func readingChoices() {
         let list = RunInputReadingChoice.list(levels: [
-            .init(id: "modernised", title: "Modernised", have: 3, of: 5), .init(id: "expanded", title: "Expanded")
+            .init(id: "modernised", title: "Modernised", have: 3, total: 5), .init(id: "expanded", title: "Expanded")
         ])
         #expect(list.map(\.title) == ["Current reading", "Modernised (3 of 5)", "Expanded"])
         #expect(list.map(\.value) == [nil, "modernised", "expanded"])

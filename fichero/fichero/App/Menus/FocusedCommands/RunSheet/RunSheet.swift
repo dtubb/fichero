@@ -1,28 +1,5 @@
 import SwiftUI
 
-/// What the run sheet was asked to run, and on which project (`segment-actions.run-sheet-from-the-outline`, #7112).
-struct RunSheetItem: Identifiable, Equatable {
-    let id = UUID()
-    let libraryId: UUID
-    let scope: RunSheetScope
-}
-
-/// The one presenter every entry point calls; the library window shows the sheet for its own project.
-@MainActor
-@Observable
-final class RunSheetPresenter {
-    static let shared = RunSheetPresenter()
-    var item: RunSheetItem?
-
-    /// Open the sheet; false when the entry has nothing to run on.
-    @discardableResult
-    func present(_ entry: RunSheetEntry, libraryId: UUID) -> Bool {
-        guard let scope = entry.scope else { return false }
-        item = RunSheetItem(libraryId: libraryId, scope: scope)
-        return true
-    }
-}
-
 /// The run sheet: a step, the reading to read (segments only), a model with its price, and Run. Sends one
 /// `POST /api/recipes/project/start` through `RecipeSetupStore.start`.
 struct RunSheet: View {
@@ -111,19 +88,5 @@ struct RunSheet: View {
             openWindow(id: ActivityWindowSelectionState.monitorWindowID)
         }
         #endif
-    }
-}
-
-/// Page › Run Step…: the sheet on the pages the key window has selected (`segment-actions.run-sheet-from-the-outline`, #7112).
-struct FocusedRunSheetButton: View {
-    @FocusedValue(\.projectMenu) private var target
-
-    var body: some View {
-        let entry = RunSheetEntry.selectedPages(target?.findDocumentsScope ?? [])
-        Button("Run Step…") {
-            if let target { RunSheetPresenter.shared.present(entry, libraryId: target.projectId) }
-        }
-        .keyboardShortcut("r", modifiers: [.command, .option])
-        .disabled(target == nil || entry.scope == nil)
     }
 }

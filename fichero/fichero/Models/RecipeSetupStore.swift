@@ -378,7 +378,8 @@ final class RecipeSetupStore {
         let steps = chosen ?? (redo.isEmpty ? nil : redo)
         do {
             let body: Operations.StartProjectApiRecipesProjectStartPost.Input.Body? =
-                folderId == nil && redo.isEmpty && documents == nil && first == nil && steps == nil && segments == nil && model == nil && runCapUsd == nil
+                folderId == nil && redo.isEmpty && documents == nil && first == nil && steps == nil && segments == nil
+                    && model == nil && runCapUsd == nil
                 ? nil : .json(.init(redo: redo.isEmpty ? nil : redo, folderId: folderId, documents: documents,
                                     firstPages: first, steps: steps, segments: segments, inputReading: inputReading, model: model,
                                     runCapUsd: runCapUsd))
