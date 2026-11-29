@@ -563,7 +563,7 @@
           "job_id"
         ],
         "query_params": [],
-        "request_model": null,
+        "request_model": "BugReportRequest",
         "response_model": "BugReport"
       },
       {

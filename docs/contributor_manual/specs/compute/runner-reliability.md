@@ -207,9 +207,9 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
 - `runner.kinds.one-table` — **[PARTIAL]** (#6354, #6597) every runner's failure is classified by `llm/failure.classify`
   and nothing else: the recipe runner, the workflow runner, the lane (`execution/jobs.failed_reason`), the remote-read loop
   (`remote_read/job.py`), the cloud-batch loop, the training job and the download job. Built: `failure.py` with sixteen
-  kinds; `jobs.failed_reason` writes the kind's row words; the workflow run row carries `failure`. Not built: the per-page
-  `error_category` still comes from `execution/runner._classify_provider_error`'s own words; the remote-read, cloud-batch,
-  training and download paths write their own strings. *Test:* `fichero-server/tests/unit/llm/test_run_failure_kinds_6354.py`
+  kinds; `jobs.failed_reason` writes the kind's row words; the workflow run row carries `failure`. the per-page `error_category`, hint and action are
+  its kind's row (`llm/failure.page_reason`). Not built: the remote-read, cloud-batch, training and download paths
+  write their own strings. *Test:* `fichero-server/tests/unit/llm/test_run_failure_kinds_6354.py`
   (extend: each runner's failure path through a stub yields a `RunFailure`, never a bare string).
 - `runner.kinds.pause-or-fail-is-the-tables` — **[OK]** (#6675, #6569, #6354) each kind's pause-or-fail rule (section 1)
   is a column of the table (`pauses: bool`, `engine_retries: bool`) served on `RunFailure`, and the runner acts on it: a
@@ -251,10 +251,17 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   one the step names: a step whose model cannot run says so and is skipped or blocked; the only fallback is the same card at
   a place the person accepted at Start (`ai.where.fallback-free-and-asked`). Built: the plan's `use-instead`; the read-a-page
   override honoured (#6269's model-choice half). *Test:* `fichero-server/tests/unit/recipes/test_fallback_free_and_asked.py::test_ai_where_fallback_free_and_asked_offers_a_free_place_and_applies_it_only_on_the_press`, `::test_a_paid_or_unpriced_place_is_never_offered`.
-- `runner.cli-mcp.same-words` — **[PARTIAL]** (#6354, #6350) the CLI and MCP print the run's `failure` words, fix and
+- `runner.cli-mcp.same-words` — **[OK]** (#6354, #6350) the CLI and MCP print the run's `failure` words, fix and
   actions; a refusal or a pause carries its typed shape intact. Built for a failed workflow run and a cloud refusal; not for a
   paused recipe run's cause or a remote job. *Test:* `fichero-cli/tests/test_cli_run_failure_words_6354.py`,
   `fichero-server/tests/unit/mcp/test_mcp_run_failure_6354.py`.
+  Built: a job row paused for a cause (its way on is Continue) and a failed remote job, in `fichero activity jobs` and the MCP
+  jobs answer.
+  Built: a paused recipe run's cause. A recipe run parked on a step paused for a cause names it in its reason and carries the
+  step run's `failure` on its live block (`LiveBlock.failure`); `fichero activity jobs` prints it with the command that
+  continues it. *Test:* `fichero-server/tests/unit/recipes/test_recipe_parks_on_a_paused_step_6354.py`,
+  `fichero-cli/tests/test_cli_run_failure_words_6354.py::test_a_parked_recipe_runs_cause_is_said_with_continue_as_its_command`,
+  `fichero-server/tests/unit/mcp/test_mcp_run_failure_6354.py::test_a_parked_recipe_runs_block_reaches_the_caller_with_its_failure_intact`.
 
 ### B. Inputs, models and empty results (the recipe's half, owned by `recipes-run.md` §13)
 
@@ -267,13 +274,14 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
 - `runner.models.blocked-never-polled` — **[OK]** (#6593; `activity.pane.blocked-under-its-blocker` owns it) work that needs
   a missing or broken model is `blocked` under the blocker's row and never picked and re-deferred. *Test:*
   `fichero-server/tests/unit/jobs/test_blocked_work_waits_on_its_blocker_6593.py::test_a_missing_model_blocks_the_embeds_on_one_download_and_the_lane_picks_none`, `::test_a_failed_download_keeps_them_blocked_and_a_finished_one_lets_them_run`.
-- `runner.results.no-silent-loss` — **[PARTIAL]** (#6673, #6271) no runner drops an item it found without a word: Kraken's
+- `runner.results.no-silent-loss` — **[OK]** (#6673, #6271, #4420) no runner drops an item it found without a word: Kraken's
   line without an outline is boxed and counted (`recipes-run.kraken.no-silent-line-loss`, built); a page a step skipped is
   counted and named with its reason on the step (#6271: 545 pages never segmented and counted done, owed); a names run
   counts its "left out: no text" pages on its row (`engine.silent.pages-left-out-of-a-names-run`, owed). *Test:*
   `fichero-server/tests/unit/llm/test_kraken_line_without_outline_is_boxed_6673.py`, `fichero-server/tests/unit/recipes/test_left_out_is_not_done_6271.py`.
   Built: #6271's skipped pages are counted and named on the step (`left_out`), never "already done".
-- `runner.results.counted-done-only-with-a-result` — **[PARTIAL]** (#6271, #6673) a page is done for a step only when the
+  Built: a finished names run's row says the count and the reason ("Partial: 997 pages left out: no text", `run_account.done_row_words`); *test:* `fichero-server/tests/unit/workflows/test_entities_only_left_out_is_counted.py`. Both parts the text calls owed are built.
+- `runner.results.counted-done-only-with-a-result` — **[OK]** (#6271, #6673; `fichero-server/tests/unit/recipes/test_left_out_is_not_done_6271.py::test_a_page_with_no_lines_and_no_judgement_is_not_done_for_read_a_line_and_is_not_dropped`, `::test_find_lines_is_done_only_on_a_page_that_has_lines_and_a_page_without_them_stays_to_do`, `::test_every_page_left_out_as_blank_is_not_said_to_be_already_done`, `fichero-server/tests/unit/recipes/test_unread_lines_not_read_5758.py`) a page is done for a step only when the
   step's result is there (lines on the working pass, a reading on each line, a judgement "blank"); a page with no result and
   no judgement is neither done nor silent. Built for the steps §13 covers; owed for `read-a-line`'s done check against pages
   Kraken never saw (#6271).
@@ -437,7 +445,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
 
 ### F. The engine: one failure, on the run (carried from the former failure-alerts spec, 2026-11-18)
 
-- `run.fail.kinds-table` [PARTIAL] (#6354; built: the kinds, the served model, `classify`, `redact`, the provider and model names in the words, `unexpected` for what the table does not name, and the kind beside the page's legacy category; not built: `_typed_failure` and `_classify_provider_error` answering from the table, so the per-page `error_category`/`error_hint`/`error_action` still come from their own code) — `llm/failure` holds `RunFailure` (`kind`, `words`, `fix`, `actions[]`
+- `run.fail.kinds-table` [OK] (#6354; `fichero-server/tests/unit/llm/test_run_failure_kinds_6354.py`; the page's category is its kind's row in `llm/failure.page_reason`, `::test_a_pages_category_is_its_kinds`, `::test_the_typed_reading_is_the_tables_and_none_without_a_type`) — `llm/failure` holds `RunFailure` (`kind`, `words`, `fix`, `actions[]`
   of `{kind, control?, usd?, retry_after_seconds?}`, `provider`, `model`, `step`, `pages_done`, `pages_total`,
   `exception_type`, `detail` (the error's first line, redacted as in C), `refusal: CloudRefusal | None`) and one function
   `classify(exc, text, *, step, provider, model, done, total) -> RunFailure` that is the table above. `_typed_failure` and
@@ -446,7 +454,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `fichero-server/tests/unit/llm/test_run_failure_kinds_6354.py` (each row of the table from its exception; a 401
   under `httpx` words is `key-refused`; a bare `RuntimeError("boom")` is `unexpected` with `exception_type` `RuntimeError`;
   no answer is ever `unknown`; the words name the provider's display name, never the breaker's internals).
-- `run.fail.run-carries-its-failure` [PARTIAL] (#6354; built: the row, the status route, the jobs list, the stream and a recipe run's failed stage, a retry clearing it; not built: a stub provider raising each kind with the row, the status route and the jobs list compared end to end) — when a run ends `failed` the runner stores `failure` (the
+- `run.fail.run-carries-its-failure` [OK] (#6354; `fichero-server/tests/unit/workflows/test_run_carries_its_failure_6354.py::test_a_stub_provider_raising_each_kind_leaves_the_row_the_status_route_and_the_jobs_list_agreeing`, `::test_a_run_that_was_paused_by_a_person_has_no_failure`, `fichero-server/tests/unit/recipes/test_recipe_run_carries_step_failure_6354.py`) — when a run ends `failed` the runner stores `failure` (the
   `RunFailure`, JSON) on the run row beside `error` (the words stay `error`, so nothing that reads `reason` changes);
   `GET /api/workflow-execution/threads/{id}/status` serves `failure`; `GET /api/activity/jobs` serves it on the failed
   `BackgroundJob` (`failure: RunFailure | None`); a recipe run whose step's run failed carries that run's `failure`
@@ -456,12 +464,12 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `fichero-server/tests/unit/workflows/test_run_carries_its_failure_6354.py` (a stub provider that raises each kind;
   the row, the status route and the jobs list agree; a paused-by-person run has `failure: null`),
   `fichero-server/tests/unit/recipes/test_recipe_run_carries_step_failure_6354.py`.
-- `run.fail.one-failure-per-attempt` [PARTIAL] (#6354; built: only the run's end writes a failure, a retried run gets a new one with its own `failed_at`; not built: a test that three failing calls leave one failure) — the retry layer's own retries (`llm/retry.py`, `page_retry`) and a
+- `run.fail.one-failure-per-attempt` [OK] (#6354; `fichero-server/tests/unit/workflows/test_run_carries_its_failure_6354.py::test_three_failing_calls_leave_one_failure`, `::test_a_retried_run_is_not_failed_and_a_second_failure_is_a_new_one`) — the retry layer's own retries (`llm/retry.py`, `page_retry`) and a
   page's failure write no `failure`; only the run's end does, once; a run retried through Retry / Read them again that
   fails again gets a new `failure` and a new `failed_at`, so the attempt is told apart by `id@failed_at`
   (`activity.jobs.failed-at`). Tests: `fichero-server/tests/unit/workflows/test_run_carries_its_failure_6354.py`
   (three calls fail, one `failure`; a retried run has two attempts, each with its own `failed_at`).
-- `run.fail.failed-stream-event` [PARTIAL] (#6354; built: the `error` and `systemic_error` events and the `complete` event of a run whose every file failed carry `failure`; the runner has no event named `workflow_failed`) — the execution stream's `workflow_failed` event (and `systemic_error`)
+- `run.fail.failed-stream-event` [OK] (#6354; `fichero-server/tests/unit/workflows/test_failed_event_carries_failure_6354.py`; `workflow_failed` is the activity stream's event, its `failure` JSON text in `metadata.failure`; the `error` and `systemic_error` events and the `complete` event of a run whose every file failed carry it too) — the execution stream's `workflow_failed` event (and `systemic_error`)
   carries `failure`, so a client on the stream need not poll; the `refused` event stays for the cap pause as built.
   Tests: `fichero-server/tests/unit/workflows/test_failed_event_carries_failure_6354.py`.
 - `run.fail.unexpected-is-logged-whole` [OK] (#6354) — an
@@ -476,7 +484,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `body` is plain text and `attachments` are `run.json` (the fields in C) and `log.txt` (the run's Problems log lines,
   `activity.log.problems-first`, redacted). A run that is not failed answers 409 in words. Tests:
   `fichero-server/tests/unit/api/test_bug_report_route_6354.py`.
-- `run.fail.bug-report-contents` [PARTIAL] (#6354; built: the failure, the traceback of an `unexpected` failure, the workflow's and the step's names, the provider's and model's display names, pages done and total, start, end, duration, the Problems lines, the engine version and tier, macOS and the Mac model; not built: the app's version and build, which the app adds, and where it ran, in `activity.summary.where-and-model`'s words) — the report carries: the app version, build and tier, the engine version,
+- `run.fail.bug-report-contents` [PARTIAL] (#6354; built, engine: every field the line names, the place the run ran and the app's version and build when the caller names them in the route's optional body, `fichero-server/tests/unit/api/test_bug_report_route_6354.py`; not built: the app sending its version and build, with `run.fail.report-shows-then-sends`, and its Swift test) — the report carries: the app version, build and tier, the engine version,
   macOS and the Mac model, the failure (kind, words, `exception_type`, `detail`), the redacted traceback of an
   `unexpected` failure (from the engine log, by run id), the workflow's name and the step's, the provider's and model's
   display names, where it ran (`activity.summary.where-and-model`'s words), pages done and total, the run's start and
@@ -539,13 +547,13 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
 
 ### J. CLI and MCP (carried from the former failure-alerts spec, 2026-11-18)
 
-- `run.fail.cli-says-the-fix` [PARTIAL] (#6354; built: `fichero workflow run --wait` and `fichero workflow status` print a failed run's words, `Fix:` and each action as its command, the bug report first for a bug in Fichero, no traceback, exit 1 from `run --wait`; the commands are the generated ones, `fichero activity-api retry-job`, `fichero activity-api post-job-bug-report` and `fichero providers set-api-key`; not built: `fichero activity jobs` saying it (the generated `fichero activity-api get-jobs` prints `failure` in its JSON), the `bug-report <id> --out <file>` command as named, and exit 1 from `workflow status`) — `fichero workflow run --wait`, `fichero workflow status` and
+- `run.fail.cli-says-the-fix` [OK] (#6354; `fichero-cli/tests/test_cli_run_failure_words_6354.py`; the retry and key commands are the generated ones, `fichero activity-api retry-job` and `fichero providers set-api-key`) — `fichero workflow run --wait`, `fichero workflow status` and
   `fichero activity jobs` print a failed run's `words`, then `Fix: <fix>`, then each action as the command that does it
   (`fichero workflow retry <id>`, `fichero ai providers set-key <provider>` or the regen's name, `fichero activity
   bug-report <id> --out <file>`); exit 1 for a failure, 3 for a cloud refusal as built; an `unexpected` failure says
   "a bug in Fichero" and the bug-report command first; never a traceback. Tests:
   `fichero-cli/tests/test_cli_run_failure_words_6354.py`.
-- `run.fail.mcp-says-the-fix` [PARTIAL] (#6354; built: a failed run's `failure` reaches the caller intact in the status and jobs answers, and an error `detail` carrying it names the tool for each action, the bug report first for a bug in Fichero; not built: `fichero_workflow_run` with `wait`, which the tool does not have, so no engine error carries `detail.failure` today) — `fichero_workflow_status` and `fichero_activity_jobs` return `failure`
+- `run.fail.mcp-says-the-fix` [OK] (#6354; `fichero-server/tests/unit/mcp/test_mcp_run_failure_6354.py`; the regen's tools are `fichero_activity_retry_job` and `fichero_activity_post_job_bug_report`) — `fichero_workflow_status` and `fichero_activity_jobs` return `failure`
   intact; `fichero_workflow_run` with `wait` returns it on a failed run as `EngineError` with `detail.failure`, the
   message naming the tool for each action (`fichero_workflow_retry`, `fichero_activity_bug_report` from the regen).
   Tests: `fichero-server/tests/unit/mcp/test_mcp_run_failure_6354.py`.
@@ -597,16 +605,24 @@ open question 3). No test cited any of the twelve ids.
   and Resume after the stub recovers reads pages 4 to 10 only and ends `done`);
   `test_recipe_parks_on_a_paused_step_6354.py` (the recipe row
   reads paused with the step's words and takes the step up again on Resume).
-- `activity.failure.partial-results-kept` — **[PARTIAL]** (#6354; #5937, #5758, #4315) whatever a
+  *Built:* a 402 or a 401 settles the run `paused` with its `failure`, the done pages kept, and Continue reads the rest
+  (`fichero-server/tests/unit/llm/test_pause_or_fail_is_the_tables_6675.py`,
+  `fichero-server/tests/unit/llm/test_out_of_credit_pauses_the_run_6354.py`); the recipe run parked on that step says the
+  cause and carries the failure (`fichero-server/tests/unit/recipes/test_recipe_parks_on_a_paused_step_6354.py`), and its
+  Continue forgets the pause (`fichero-server/tests/unit/recipes/test_recipe_pause_5933.py`). *Not built:* the pause
+  for `network` (a provider that is down) and `disk-full`, which is not a kind of the table (open question 3).
+- `activity.failure.partial-results-kept` — **[OK]** (#6354; #5937, #5758, #4315) whatever a
   run finished before it failed or paused is kept and shown: the pages read stay read, their
   entities and claims stay, the run's account counts them, and the row says how many ("The run is
   paused; the 212 pages it finished are kept"). A failed run reverts only the pages it was in the
   middle of to pending (`runner.py:2773`, `_finalize_documents("failed")`), never the done ones.
   *Built:* the account's done count on a failed run (`activity.run.partial-said-on-a-done-row`,
-  `activity.run.step-honest-about-lost-pages`); the revert of in-flight pages (#4315). *Not
-  built:* the count in the words, pinned against a mid-run 402. *Tests:*
-  `fichero-server/tests/unit/jobs/test_partial_is_said_on_a_done_row_5937.py`; to write, in
-  `test_out_of_credit_pauses_the_run_6354.py`, the three done pages are still read after the pause.
+  `activity.run.step-honest-about-lost-pages`); the revert of in-flight pages (#4315); the count in a paused run's
+  words and on its `failure` (`failure.with_pages_kept`). *Tests:*
+  `fichero-server/tests/unit/jobs/test_partial_is_said_on_a_done_row_5937.py`,
+  `fichero-server/tests/unit/llm/test_out_of_credit_pauses_the_run_6354.py` (a 402 on page 4 of 10: the three done pages
+  are still read, the account counts them and the words say so),
+  `fichero-server/tests/unit/workflows/test_finalize_run_documents.py` (the revert).
 
 ## Changes to existing behaviours (made in the integration of 2026-11-18)
 

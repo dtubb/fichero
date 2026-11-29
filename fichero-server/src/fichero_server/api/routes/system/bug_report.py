@@ -25,6 +25,13 @@ class BugReport(BaseModel):
     attachments: list[BugReportAttachment]
 
 
+class BugReportRequest(BaseModel):
+    """What only the caller knows about itself. The app names its version and build; a caller that is not the app names none."""
+
+    app_version: Optional[str] = Field(default=None, max_length=40, description="the app's version, as its About box says it")
+    app_build: Optional[str] = Field(default=None, max_length=40, description="the app's build number")
+
+
 def environment() -> dict[str, Optional[str]]:
     """The engine's version and tier, macOS and the Mac model: what a report needs to say what ran, none of it private."""
     from fichero_server.api.main import _CONTRACT_IDENTITY, _ENGINE_VERSION
@@ -43,8 +50,11 @@ def _first_sentence(words: str) -> str:
     return words if end < 0 else words[: end + 1]
 
 
-def build_report(run: Any, problem_lines: list[str], *, traceback: str | None, env: dict[str, Optional[str]]) -> BugReport:
-    """The report for a failed run (`run.failure` set): title, plain-text body and two attachments, every text through `redact`."""
+def build_report(run: Any, problem_lines: list[str], *, traceback: str | None, env: dict[str, Optional[str]],
+                 where: str | None = None, app: BugReportRequest | None = None) -> BugReport:
+    """The report for a failed run (`run.failure` set): title, plain-text body and two attachments, every text through `redact`.
+    `where`: where the run's calls went, in `activity.summary.where-and-model`'s words; `app`: the calling app's version and
+    build. What is not known has no line."""
     failure = run.failure or {}
     fields: dict[str, Any] = {
         "run_id": run.thread_id, "workflow": run.workflow_name, "step": failure.get("step"),
@@ -54,7 +64,8 @@ def build_report(run: Any, problem_lines: list[str], *, traceback: str | None, e
         "pages_done": failure.get("pages_done"), "pages_total": failure.get("pages_total"),
         "started_at": run.started_at.isoformat() if run.started_at else None,
         "ended_at": run.completed_at.isoformat() if run.completed_at else None,
-        "duration_ms": run.duration_ms, **env}
+        "duration_ms": run.duration_ms, "where": where,
+        "app_version": app.app_version if app else None, "app_build": app.app_build if app else None, **env}
     lines = [f"{k}: {v}" for k, v in fields.items() if k != "failure" and v is not None]
     lines.insert(0, f"{failure.get('kind')}: {failure.get('words')}")
     lines.append(f"exception: {failure.get('exception_type')}: {failure.get('detail')}")

@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import logging
 import queue
-import re
 import threading
 from collections import deque
 from datetime import datetime, timezone
@@ -30,7 +29,7 @@ from fichero_server.execution.cancellation import (
 from fichero_server.execution.run_log import BoundedLog, bounded_final_state
 from fichero_server.models import Workflow
 from fichero_server.workflows.activity import get_activity_tracker
-from fichero_server.workflows.run_account import partial_words
+from fichero_server.workflows.run_account import done_row_words
 from fichero_server.workflows.run_steps import close_open_steps
 
 logger = logging.getLogger(__name__)
@@ -481,63 +480,19 @@ def _is_internal_langchain_node(name: str) -> bool:
 
 
 def _typed_failure(exc: BaseException | None) -> dict[str, Any] | None:
-    """A failure's category from the exception the runtime raised, never from its message
-    (`runtime.errors-are-typed`, #5353): memory, unavailable in this build, a model that is not here,
-    egress refused, quota. None for an exception with no type of its own (the message words decide then)."""
-    if exc is None:
-        return None
-    from fichero_server.execution.throttle import MemoryShortError
-    from fichero_server.llm import (
-        AppleUnavailableError, LocalOnlyViolationError, ProviderQuotaError,
-    )
-    from fichero_server.llm.local_inference import (
-        LocalInferenceRuntimeMissingError, LocalModelMemoryUnavailableError, LocalModelNotInstalledError,
-    )
+    """A failure's category from the exception the runtime raised, never from its message (`runtime.errors-are-typed`, #5353),
+    read from the one table (`llm/failure.page_reason`). None for an exception with no type of its own."""
+    from fichero_server.llm.failure import page_reason
 
-    if isinstance(exc, ProviderQuotaError):
-        return {"category": "quota", "message": "Provider quota or rate limit reached.",
-                "action": "Top up account or switch provider/model."}
-    from fichero_server.llm.spend import CloudSpendRefusedError
-
-    if isinstance(exc, CloudSpendRefusedError):  # a cap refused the call (`ai.cloud.one-typed-refusal`): the fixes ride along
-        out: dict[str, Any] = {"category": "spend_refused", "message": "A cloud spend cap refused this call.",
-                               "action": "Raise the cap, or run past it once."}
-        if exc.refusal is not None:
-            out["refusal"] = exc.refusal.model_dump()
-        return out
-    if isinstance(exc, LocalOnlyViolationError):
-        out = {"category": "egress_refused", "message": "This project keeps its pages on this Mac.",
-               "action": "Allow cloud models for the project (one click, recorded), or choose a model on this Mac."}
-        if getattr(exc, "refusal", None) is not None:
-            out["refusal"] = exc.refusal.model_dump()
-        return out
-    if isinstance(exc, (MemoryShortError, LocalModelMemoryUnavailableError)):
-        return {"category": "memory", "message": "This Mac does not have the memory for this model now.",
-                "action": "Close other work, or choose a smaller model."}
-    if isinstance(exc, LocalModelNotInstalledError):
-        return {"category": "model_missing", "message": "The model is not downloaded to this Mac.",
-                "action": "Download it in Settings, or choose another model."}
-    if isinstance(exc, (LocalInferenceRuntimeMissingError, AppleUnavailableError)):
-        return {"category": "unavailable_in_this_build", "message": "This runtime is not available in this build or on this Mac.",
-                "action": "Choose another model or runtime."}
-    return None
+    return None if exc is None else page_reason(exc, typed_only=True)
 
 
 def _classify_provider_error(error_text: str, exc: BaseException | None = None) -> dict[str, Any]:
-    """Classify provider-facing failures into stable UI categories (#732). The exception's own type decides
-    first (`_typed_failure`); its message words only when it has none."""
-    typed = _typed_failure(exc)
-    if typed is not None:
-        return _with_kind(typed, exc, error_text)
-    return _with_kind(_classify_by_words(error_text), exc, error_text)
+    """A failed page's stable UI category, hint and action (#732), from the one table (`llm/failure.page_reason`): the
+    exception's own type decides first, its status and words only when it has none."""
+    from fichero_server.llm.failure import page_reason
 
-
-def _with_kind(category: dict[str, Any], exc: BaseException | None, error_text: str) -> dict[str, Any]:
-    """The legacy category, plus the `kind` the one table (`llm/failure.classify`) gives the same failure, so a page's reason
-    and the run's agree."""
-    from fichero_server.llm.failure import classify
-
-    return {**category, "kind": classify(exc, error_text or "").kind}
+    return page_reason(exc, error_text or "")
 
 
 def _run_failure(exc: BaseException | None, text: str, workflow: Any, *, done: int | None = None, total: int | None = None) -> dict[str, Any]:
@@ -551,68 +506,6 @@ def _run_failure(exc: BaseException | None, text: str, workflow: Any, *, done: i
     except Exception:  # noqa: BLE001
         logger.exception("could not classify the run's failure")
         return {}
-
-
-def _classify_by_words(error_text: str) -> dict[str, Any]:
-    text = (error_text or "").lower()
-
-    # Before any provider category: failures that are about the FILES, not
-    # the provider ("Provider quota reached" for iCloud-evicted pages sent
-    # a user to top up an account that was never called, 2026-08-27).
-    if any(token in text for token in ("stored in icloud", "not downloaded locally", ".icloud", "is in icloud")):
-        return {
-            "category": "file_unavailable",
-            "message": "Source files are not available locally.",
-            "action": "Copy the pages into the project, or download them from iCloud in Finder, then run again.",
-        }
-    # #5019: a plain missing file is NOT an iCloud eviction; say only what is known.
-    if "no such file" in text or "file not found" in text:
-        # #5019: name the file and the folder the engine could not reach; an empty path names nothing.
-        found = re.search(r"['\"]([^'\"]+)['\"]", error_text or "")
-        where = ""
-        if found:
-            folder, _, name = found.group(1).rpartition("/")
-            where = f" ({name} in {folder})" if folder else f" ({name})"
-        return {
-            "category": "file_unavailable",
-            "message": f"A source file could not be found at its recorded location{where}.",
-            "action": "Check the file still exists there (moved, renamed or folder access lost) and re-run.",
-        }
-    if any(token in text for token in ("402", "429", "insufficient_quota", "quota", "rate limit", "rate_limit")):
-        return {
-            "category": "quota",
-            "message": "Provider quota or rate limit reached.",
-            "action": "Top up account or switch provider/model.",
-        }
-    if any(token in text for token in ("401", "403", "unauthorized", "invalid api key", "forbidden", "api key")):
-        return {
-            "category": "auth",
-            "message": "Provider authentication failed.",
-            "action": "Update API key in Settings.",
-        }
-    if any(token in text for token in ("404", "model_not_found", "model not found", "unknown model")):
-        return {
-            "category": "model_not_found",
-            "message": "Requested model is unavailable on this provider.",
-            "action": "Choose a different model.",
-        }
-    if any(token in text for token in ("dns", "connection", "timeout", "timed out", "network", "unreachable")):
-        return {
-            "category": "network",
-            "message": "Could not reach provider service.",
-            "action": "Check connectivity and provider status.",
-        }
-    if re.search(r"\b5\d\d\b", text) or "internal server error" in text:
-        return {
-            "category": "server",
-            "message": "Provider service error.",
-            "action": "Retry later or switch provider.",
-        }
-    return {
-        "category": "unknown",
-        "message": "Provider call failed.",
-        "action": "Inspect detailed error and retry.",
-    }
 
 
 # Per-file token assumptions for the pre-flight estimate — the SAME defaults the
@@ -1607,6 +1500,13 @@ async def _run_workflow_body(
 
                 paused_failure = _build("rate-limited", None, None, "", step=workflow.name,
                                         provider=limited["provider"]).model_dump(mode="json")
+        if paused_failure:  # what the run finished is kept, and the words say how many (`activity.failure.partial-results-kept`)
+            from fichero_server.llm.failure import with_pages_kept  # noqa: PLC0415
+            from fichero_server.workflows.run_account import run_account  # noqa: PLC0415
+
+            account = await run_account(db, thread_id)
+            if account is not None:
+                paused_failure = with_pages_kept(paused_failure, account.pages_done, account.pages_total)
         activity_tracker.workflow_paused(
             workflow_id=workflow_id,
             thread_id=thread_id,
@@ -2767,7 +2667,8 @@ async def _run_workflow_body(
             duration_ms=total_duration_ms,
             completed_at=datetime.now(timezone.utc),
             run_usage=_run_usage_record(),
-            partial=None if _all_files_failed else partial_words(final_state),
+            # its lost pages (#5937), then the pages a step left out, with why (#4420)
+            partial=None if _all_files_failed else done_row_words(final_state),
             failure=_failure,
         )
 
@@ -2832,6 +2733,7 @@ async def _run_workflow_body(
             workflow_name=workflow.name,
             error=failure_message,
             duration_ms=total_duration_ms,
+            failure=run_failure,
             # A failed run still spent what it spent — the Activity line for
             # it says so (2026-09-03).
             **_run_usage_totals().to_activity_metadata(),
@@ -2894,6 +2796,7 @@ async def _run_workflow_body(
             workflow_name=workflow.name,
             error=str(e),
             duration_ms=total_duration_ms,
+            failure=run_failure,
             **_run_usage_totals().to_activity_metadata(),
         )
 

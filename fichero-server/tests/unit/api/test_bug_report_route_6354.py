@@ -60,3 +60,38 @@ def test_an_unexpected_failure_carries_its_traceback_from_the_engine_log(client,
     _run(db, "run-bug-3", status="failed", failure=failure)
     body = client.post("/api/activity/jobs/run-bug-3/bug-report").json()["body"]
     assert "traceback:" in body and "Traceback (most recent call last)" in body and "later line" not in body
+
+
+def test_the_report_says_where_it_ran_and_the_apps_version_and_build_when_the_caller_names_them(client, db, monkeypatch):
+    """`run.fail.bug-report-contents`: where the run's calls went, in `activity.summary.where-and-model`'s words, from its job
+    rows; and the app's version and build, which only the app knows, so it names them when it asks for the report."""
+    import json
+
+    from fichero_server.api.routes.system import activity
+
+    async def most_calls_went_to_a_provider(_db, run_id):  # `where_and_model` over the run's job rows, tested with #5960
+        assert run_id == "run-bug-5"
+        return None, "in the cloud"
+
+    monkeypatch.setattr(activity, "_stage_where_and_model", most_calls_went_to_a_provider)
+    failure = classify(RuntimeError("boom"), "boom", step="Read each line").model_dump(mode="json")
+    _run(db, "run-bug-5", status="failed", failure=failure)
+    r = client.post("/api/activity/jobs/run-bug-5/bug-report", json={"app_version": "2026.11.2", "app_build": "31"})
+    assert r.status_code == 200, r.text
+    report = r.json()
+    for needed in ("where: in the cloud", "app_version: 2026.11.2", "app_build: 31", "engine_version:", "tier:"):
+        assert needed in report["body"], needed
+    fields = json.loads(next(a["text"] for a in report["attachments"] if a["name"] == "run.json"))
+    assert (fields["where"], fields["app_version"], fields["app_build"]) == ("in the cloud", "2026.11.2", "31")
+
+
+def test_a_caller_that_names_no_app_and_a_run_with_no_known_place_get_no_such_lines(client, db, monkeypatch):
+    from fichero_server.api.routes.system import activity
+
+    monkeypatch.setattr(activity, "_WHERE_AND_MODEL", {})
+    failure = classify(RuntimeError("boom"), "boom", step="Read each line").model_dump(mode="json")
+    _run(db, "run-bug-6", status="failed", failure=failure)
+    r = client.post("/api/activity/jobs/run-bug-6/bug-report")
+    assert r.status_code == 200, r.text
+    body = r.json()["body"]
+    assert "app_version" not in body and "app_build" not in body and "where:" not in body

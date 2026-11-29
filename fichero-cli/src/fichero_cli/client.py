@@ -1275,6 +1275,10 @@ class FicheroClient:
         """Stop one job; the state after the request says if it was running and finishes its item."""
         return self.request("POST", f"/api/activity/jobs/{quote(job_id, safe='')}/cancel")
 
+    def job_bug_report(self, job_id: str) -> dict[str, Any]:
+        """A failed run's bug report as the engine builds it: `{title, body, attachments}` (`run.fail.bug-report-route`)."""
+        return self.request("POST", f"/api/activity/jobs/{quote(job_id, safe='')}/bug-report")
+
     def check_run(self, request: dict[str, Any]) -> dict[str, Any]:
         """Queue a check of a layer's proposals by a checker model (#5404); see POST /api/check/runs."""
         return self.request("POST", "/api/check/runs", json=request)

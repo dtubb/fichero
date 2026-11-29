@@ -16,3 +16,27 @@ def test_fill_path_uses_seeded_ids_and_fallback():
 
     assert fill_path("/api/documents/{document_id}/claims/{claim_id}", summary) == "/api/documents/doc-1/claims/claim-1"
     assert fill_path("/api/missing/{unknown_id}", summary) == "/api/missing/contract-walk-nonexistent"
+
+
+def test_seeding_on_a_mac_without_the_search_model_never_asks_for_it(tmp_path, monkeypatch):
+    """Where the pinned model is not cached, the seed embeds with the word-hash stand-in and never asks for the model
+    (loading it writes into the real embedding cache); the loader is the engine's own again afterwards."""
+    from fichero_server.db import embed_process
+    from tests._real_state_guard import drain
+    from tests.integration import _cli_live
+
+    asked = []
+
+    def the_real_loader(model_name, *_a, **_k):
+        asked.append(model_name)
+        raise RuntimeError("the pinned model was asked for")
+
+    monkeypatch.setattr(embed_process, "load_text_embedding", the_real_loader)
+    monkeypatch.setattr(_cli_live, "embedding_model_cached", lambda: False)
+
+    summary = _cli_live.seed_without_fetching_a_model(tmp_path / "library.fichero")
+
+    assert summary["ids"]["claims"]
+    assert asked == []
+    assert embed_process.load_text_embedding is the_real_loader
+    assert drain() == []
