@@ -176,6 +176,7 @@ extension ZoomableImagePreview {
     var segmentMenuTarget: SegmentMenuTarget {
         let selected = documentId.map { selectedSegments($0) } ?? []  // read once for Add and Change Kind
         return SegmentMenuTarget(
+            identity: "\(documentId ?? "")#\(ocrGeometry?.boxes.count ?? 0)",
             isEditing: isEditingSegments, selectionCount: regionSelection.count,
             toggleEditing: { windowState?.isEditingSegments.toggle() },
             canSelectAll: ocrGeometry?.boxes.isEmpty == false, selectAll: { selectAllGeometryForArmedTool() },

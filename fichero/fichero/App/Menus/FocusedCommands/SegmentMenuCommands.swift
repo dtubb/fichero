@@ -3,7 +3,13 @@ import SwiftUI
 /// What the menu bar's Edit › Segments ▸ acts on (#5229; was the Segment menu, #5652): the focused Preview's Edit Segments state, its
 /// selection, and its OWN verbs -- the same audited calls its toolbar and context menu make, so the
 /// menu is one more way in, never a second implementation.
-struct SegmentMenuTarget {
+///
+/// Equatable on what the menu shows and acts on, not on the closures (they capture the same view): a fresh value on
+/// every Preview body pass was published as a new focused value each time, SwiftUI's "FocusedValue update tried to
+/// update multiple times per frame". `identity` names the page and its boxes, so a closure over another page republishes.
+struct SegmentMenuTarget: Equatable {
+    /// The page shown and how many boxes it has: the closures act on that page's snapshot.
+    var identity = ""
     let isEditing: Bool
     let selectionCount: Int
     let toggleEditing: () -> Void
@@ -54,6 +60,13 @@ struct SegmentMenuTarget {
     var attributeToLastHand: () -> Void = {}
     var removeHand: () -> Void = {}
     let apply: (SegmentEdit.Attribute) -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.identity == rhs.identity && lhs.isEditing == rhs.isEditing && lhs.selectionCount == rhs.selectionCount
+            && lhs.canSelectAll == rhs.canSelectAll && lhs.selectionHasBaselines == rhs.selectionHasBaselines
+            && lhs.addVerb == rhs.addVerb && lhs.canChangeKind == rhs.canChangeKind
+            && lhs.hasBrokenWords == rhs.hasBrokenWords && lhs.types == rhs.types
+    }
 }
 
 extension FocusedValues {
