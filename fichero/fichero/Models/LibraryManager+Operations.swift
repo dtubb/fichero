@@ -391,6 +391,11 @@ extension LibraryManager {
         saveOpenLibraryPaths()
     }
 
+    /// Whether `path` is the always-there project's package: the global library's own path, or the engine's `global.fichero`.
+    nonisolated static func isAlwaysTherePath(_ path: String, globalPath: String?) -> Bool {
+        path == globalPath || URL(fileURLWithPath: path).lastPathComponent == "global.fichero"
+    }
+
     /// Close a library AND unregister it from the global known-library
     /// registry (#1661). The .fichero package on disk is left untouched — this
     /// only removes the library from the open set and the registry, so it
@@ -405,6 +410,11 @@ extension LibraryManager {
         guard let library = getLibrary(id: id) else { return }
 
         let path = library.url.path
+        // The always-there project is never in the known-library registry, whatever id a restored window gave it.
+        guard !Self.isAlwaysTherePath(path, globalPath: globalLibrary?.url.path) else {
+            libraryManagerLogger.warning("Cannot close the always-there project: \(path, privacy: .public)")
+            return
+        }
         let apiClient = library.apiClient
 
         // Remove from the open set immediately so the UI updates without
