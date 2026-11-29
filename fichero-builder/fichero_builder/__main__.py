@@ -259,6 +259,7 @@ def main(argv=None) -> int:
     tb.add_argument("what", choices=("plan", "judge", "apply", "recheck", "undo")), tb.add_argument("batch", nargs="?", default="")
     tb.add_argument("--batches", type=int, default=1, help="judge: how many batches of 50 a worker reads (each one's cost is a row)")
     tb.add_argument("--newest", action="store_true", help="judge: the newest issues first")
+    tb.add_argument("--cls", default="fixed", choices=("fixed", "residue", "duplicate", "obsolete", "spec-ok"), help="recheck: the held class to read one by one")
     tb.add_argument("--root", default=str(Path.cwd())), tb.add_argument("--gh", default="gh"), tb.add_argument("--state")
     et = sub.add_parser("eta", help="when the backlog reaches zero: each milestone's and the whole backlog's 20/50/80%% dates at the trailing 7- and 14-day net close rate (the console's, else read from GitHub)")
     et.add_argument("--json", action="store_true"), et.add_argument("--line", action="store_true", help="the status text's one line only")
