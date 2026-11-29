@@ -69,6 +69,14 @@ def test_an_edge_ends_at_the_stored_object_id_whatever_the_spelling(client, db, 
     assert by_claim["c4"]["target_id"] == "e-b"
 
 
+def test_an_object_spelled_as_a_name_but_stored_without_an_id_is_not_that_name(client, db, monkeypatch):
+    _seed(db)
+    db.save(KnowledgeClaim(id="c7", text="Ana wrote to Carla.", source_document_id="d", entity_ids=["e-a"],
+                           metadata={"verb": "wrote to", "object": "carla"}))
+    by_claim = {e["claim_id"]: e for e in _get(client, "e-a")["edges"]}
+    assert by_claim["c7"]["target_id"] == "literal:carla"
+
+
 def test_degree_rank_orders_by_statements_per_name_in_the_link_table(client, db, monkeypatch):
     _seed(db)
     _forbid_whole_table_reads(db, monkeypatch)

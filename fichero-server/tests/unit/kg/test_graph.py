@@ -79,6 +79,15 @@ class TestBuildGraph:
         g = graph.build_graph([subj, target], [cl])
         assert g.has_edge("e-1", "e-2")
 
+    def test_object_text_matching_a_name_without_a_stored_id_stays_a_literal(self):
+        subj = _ent("e-1", "Juan")
+        target = KnowledgeEntity(id="e-2", canonical_name="The Letter", entity_type=EntityType.other, aliases=["the missive"])
+        for text in ("The Letter", "the missive"):
+            cl = _claim(claim_id="c-1", doc="doc-1", subject_id="e-1", verb="signed", obj=text)
+            g = graph.build_graph([subj, target], [cl])
+            assert not g.has_edge("e-1", "e-2")
+            assert g.has_edge("e-1", f"object:{text}")
+
 
 class TestCooccurrence:
     def test_two_entities_in_same_doc_have_edge(self):
