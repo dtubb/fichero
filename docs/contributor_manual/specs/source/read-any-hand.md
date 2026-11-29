@@ -215,7 +215,7 @@ After Stage 0 the lane stands: the benchmark reruns on every adopted reader and 
   Nothing in the app marks it, asks about it or changes what the person can do with it. A page a person names as
   held out (`distill.eval.held-out-checked-pages`) stays so; a page any adopted model was already trained on is never
   drawn. This is the automatic picker `training.set.held-out-picked-across-folder` asks for, with the share ruled.
-  *Test (to write):* fichero-server/tests/unit/training/test_held_out_one_in_ten.py (1,000 pages give 100 within the binomial band; the same page draws
+  *Test:* `fichero-server/tests/unit/training/test_held_out_one_in_ten.py` (1,000 pages give 100 within the binomial band; the same page draws
   the same way twice; a trained-on page is never drawn; no response of a correction route says which way it fell). **Built:** the draw on a person's first reading of a page (`training/held_out.py`), covered by that test file. Not built: the app-side acceptance.
 - `hands.heldout.fit-half-and-report-half` — **[GAP]** (#5441 → #6969) held-out pages are cut in two by the same
   hash. Calibration, thresholds and the noise band are fitted on the fit half only; every figure shown or published
@@ -225,8 +225,8 @@ After Stage 0 the lane stands: the benchmark reruns on every adopted reader and 
 - `hands.heldout.every-builder-refuses` — **[PARTIAL]** (#5441 → #6969) every builder of something a model learns from
   refuses a held-out page: the Kraken and vision training sets (built, `training.set.held-out-never-trained`), the
   YOLO set, the rescoring tables of section F, prompt examples, and a set packed for another place. One function
-  answers "is this page held out" and a guard finds no builder that does not call it. *Test (to write):*
-  fichero-server/tests/unit/training/test_every_set_builder_refuses_held_out.py. **Built:** `training/held_out.py` `is_held_out`, asked by the Kraken
+  answers "is this page held out" and a guard finds no builder that does not call it. *Test:*
+  `fichero-server/tests/unit/training/test_every_set_builder_refuses_held_out.py`. **Built:** `training/held_out.py` `is_held_out`, asked by the Kraken
   and vision sets, the YOLO set and the reasons job, with a guard over `training/`. **Not built:** the rescoring tables
   of section F, prompt examples (no builder in the engine), and a set packed for another place.
 
