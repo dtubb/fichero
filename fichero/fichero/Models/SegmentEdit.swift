@@ -55,6 +55,8 @@ enum SegmentEdit {
         case translate(SegmentTranslateRequest)
         /// A cut mark moved (`segment.move_cut`).
         case moveCut(SegmentMoveCutRequest)
+        /// The owner batch's verbs (#7111, `SegmentBatchParams`).
+        case batch(SegmentBatchParams)
 
         func encode(to encoder: any Encoder) throws {
             try payload.encode(to: encoder)

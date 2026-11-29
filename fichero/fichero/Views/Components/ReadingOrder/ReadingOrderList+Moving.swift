@@ -121,7 +121,7 @@ extension ReadingOrderList {
     func rowLine(_ segmentId: String, at index: Int) -> some View {
         HStack {
             if renaming == segmentId {
-                TextField("Words", text: $draft)
+                TextField(OrderRename.placeholder(for: segment(segmentId)), text: $draft)
                     .font(BundledFonts.shared.font(.body))
                     .focused($renameFocused)
                     .onSubmit { commitRename() }
@@ -130,11 +130,12 @@ extension ReadingOrderList {
                     #endif
                     .onChange(of: renameFocused) { _, focused in if !focused { commitRename() } }
             } else {
-                Text(rowLabel?(segmentId, index) ?? label(for: segmentId, at: index))
-                    .font(BundledFonts.shared.font(.body))
-                    .lineLimit(2)
+                OrderRowNameLabel(
+                    label: rowLabel?(segmentId, index) ?? label(for: segmentId, at: index),
                     // An unread line says what to do (#5505).
-                    .help(SegmentsPane.rowHelp(segment(segmentId)) ?? "")
+                    help: SegmentsPane.rowHelp(segment(segmentId)) ?? "",
+                    isOnlySelected: selection == segmentId
+                ) { _ = beginRename(segmentId) }
                 if let rowAccessory {
                     Spacer(minLength: 4)
                     rowAccessory(segmentId)

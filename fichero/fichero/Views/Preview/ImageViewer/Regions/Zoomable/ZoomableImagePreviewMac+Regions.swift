@@ -275,6 +275,12 @@ extension ZoomableImagePreview {
                 if selection.count >= 2 {
                     Button("Make Region from Lines") { makeRegionFromSelectedLines() }
                 }
+                if let documentId {
+                    let picked = selectedSegments(documentId)
+                    ForEach(SegmentCutter.Level.allCases.filter { SegmentCutter.isOffered($0, for: picked) }, id: \.self) { level in
+                        Button(level.title) { cutSelection(into: level) }
+                    }
+                }
                 Button("Join Lines in the Same Row") { joinLinesInTheSameRow() }
                 if selection.count >= 2 {
                     Button(SegmentMenuContent.joinTitle(selection.count)) { _ = joinSelectedSegments() }

@@ -65,6 +65,23 @@ extension ZoomableImagePreview {
         runSegmentEdit(SegmentEdit.cutCharacters(selectedSegments(documentId)), documentId: documentId, name: "Cut Characters")
     }
 
+    /// CUT INTO WORDS / CHARACTERS (`source.editor.cut-into-words-or-characters`): the selected regions, lines or words
+    /// as one `segment.cut_into`, one ⌘Z; unread lines are said in an alert that offers to read them first.
+    func cutSelection(into level: SegmentCutter.Level) {
+        guard let documentId, let store = segmentEditStore else { return }
+        let ids = selectedSegments(documentId).map(\.id)
+        let page = SegmentCutter.Page(
+            documentId: documentId, store: store, actions: actionStore?.actionsService, steps: windowSteps
+        )
+        let readFirst = SegmentCutter.reader(for: documentStore, in: LibraryManager.shared)
+        Task {
+            let note = await SegmentCutter.run(
+                ids, into: level, on: page, readFirst: readFirst, afterChange: { await loadOCRGeometry() }
+            )
+            if let note { windowState?.segmentNotice = note }
+        }
+    }
+
     /// SIMPLIFY the selected segments' outlines and baselines (`segment-editor.vertices`, ⌥⌘S): one ⌘Z.
     func simplifySelectedSegments(tolerance: Double? = nil) {
         let tolerance = tolerance ?? SegmentEdit.menuSimplifyTolerance(imageWidth: Double(imageSize.width))

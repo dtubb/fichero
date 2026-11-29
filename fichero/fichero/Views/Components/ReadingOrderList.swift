@@ -73,7 +73,7 @@ struct ReadingOrderList: View {
     /// Whether the list itself has keyboard focus: its ⌥⌘ keys exist only then, so with the Reader
     /// focused the same keys reach the Reader's caret line (`ReaderLineMove`), not this list.
     @FocusState var listFocused: Bool
-    /// The line being renamed in place (Return, Finder style; Step 1.25) and the words typed so far.
+    /// The row being renamed in place (Return or a slow click, Finder style; Step 1.25) and the words typed so far.
     @State var renaming: String?
     @State var draft = ""
     @FocusState var renameFocused: Bool
@@ -106,7 +106,7 @@ struct ReadingOrderList: View {
                 // Shift+Up/Down add the next row to the shared selection (#6457); plain arrows stay the list's own.
                 .onKeyPress(.upArrow, phases: .down) { press in optionMove(.upward, press) ?? extend(-1, press, store: documentStore) }
                 .onKeyPress(.downArrow, phases: .down) { press in optionMove(.downward, press) ?? extend(1, press, store: documentStore) }
-                // Return renames the one selected line in place; a double-click reveals (Step 1.25).
+                // Return renames the one selected row in place; a double-click reveals (Step 1.25).
                 .onKeyPress(.return, phases: .down) { _ in beginRename(selection) }
                 // Tab and Shift-Tab indent and outdent the selected rows in the nested list (#6476).
                 .onKeyPress(keys: [.tab, KeyEquivalent("\u{19}")], phases: .down) { press in indent(press) }
@@ -260,7 +260,7 @@ extension ReadingOrderList {
         return .handled
     }
 
-    /// Return on the one selected line: edit its words in place (`OrderRename.begins`).
+    /// Return, or a slow click on its name, on the one selected row: edit its words or its name in place (`OrderRename.begins`).
     func beginRename(_ id: String? = nil) -> KeyPress.Result {
         guard renaming == nil, let id = id ?? selection,
               let words = OrderRename.begins(on: [segment(id)].compactMap { $0 }) else { return .ignored }
@@ -271,16 +271,16 @@ extension ReadingOrderList {
         return .handled
     }
 
-    /// Return (or a click away) in the field: record the words as the person's reading, through the one correction path.
+    /// Return (or a click away) in the field: a line's words are recorded as the person's reading, through the one
+    /// correction path; any other row's name is kept by `segment.rename` (`OrderRename.send`).
     func commitRename() {
         guard let id = renaming else { return }
         renaming = nil
-        guard let line = segment(id), let words = OrderRename.commit(draft, on: line), let segmentService else { return }
+        guard let row = segment(id), let segmentService else { return }
+        let typed = draft, actions = actionStore?.actionsService, steps = windowSteps
         Task {
-            do {
-                try await CorrectLine.send(line, words: words, segmentService: segmentService)
-            } catch {
-                createNote = "The line was not corrected: \(error.localizedDescription)"
+            if let note = await OrderRename.send(typed, on: row, segmentService: segmentService, actions: actions, steps: steps) {
+                createNote = note
             }
         }
     }
