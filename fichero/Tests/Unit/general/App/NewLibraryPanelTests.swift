@@ -18,6 +18,17 @@ final class NewLibraryPanelTests: XCTestCase {
         return store.projectURL
     }
 
+    // MARK: - Synced locations
+
+    /// `~/Dropbox` and what is inside it are synced; `~/Dropboxes` is not.
+    func testDropboxMatchIsAFolderNotAPrefix() {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        XCTAssertEqual(NewLibraryPanel.syncServiceCovering(URL(fileURLWithPath: home + "/Dropbox")), "Dropbox")
+        XCTAssertEqual(NewLibraryPanel.syncServiceCovering(URL(fileURLWithPath: home + "/Dropbox/Work")), "Dropbox")
+        XCTAssertNil(NewLibraryPanel.syncServiceCovering(URL(fileURLWithPath: home + "/Dropboxes/Work")))
+        XCTAssertNil(NewLibraryPanel.syncServiceCovering(URL(fileURLWithPath: home + "/Library/Mobile Documents-old/x")))
+    }
+
     // MARK: - Naming (the part that can be wrong on disk)
 
     /// The package always carries the `.fichero` extension.

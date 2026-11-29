@@ -28,8 +28,10 @@ enum NewLibraryPanel {
             let provider = path[range.upperBound...].prefix(while: { $0 != "/" })
             return provider.split(separator: "-").first.map(String.init) ?? "a cloud service"
         }
-        if path.hasPrefix(home + "/Library/Mobile Documents") { return "iCloud Drive" }
-        if path.hasPrefix(home + "/Dropbox") { return "Dropbox" }
+        // A folder named for the service, not a sibling that merely starts with the same letters.
+        func isInside(_ folder: String) -> Bool { path == folder || path.hasPrefix(folder + "/") }
+        if isInside(home + "/Library/Mobile Documents") { return "iCloud Drive" }
+        if isInside(home + "/Dropbox") { return "Dropbox" }
         if (try? url.resourceValues(forKeys: [.isUbiquitousItemKey]))?
             .isUbiquitousItem == true { return "iCloud Drive" }
         return nil
