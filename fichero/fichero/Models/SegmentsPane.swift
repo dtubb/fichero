@@ -170,12 +170,14 @@ enum SegmentsPane {
 
     static func rowLabel(_ segment: Segment?, at index: Int, direction: String? = nil, numbered: Bool = true) -> String {
         let kind = segment.map(InspectorPath.name(of:)) ?? "Segment"
-        let named = segment?.cell != nil ? kind : "\(kind) \(index + 1)"
+        // A segment given a name reads as it, in place of its kind and number (`source.editor.rename-in-place`).
+        let name = OrderRename.name(of: segment)
+        let named = name ?? (segment?.cell != nil ? kind : "\(kind) \(index + 1)")
         guard let text = segment?.text?.trimmingCharacters(in: .whitespaces), !text.isEmpty else {
             return segment.map(lacksReading) == true ? named + " · No reading" : named
         }
         let horizontal = direction == "ttb" || direction == "btt" ? nil : direction
-        return "\(numbered ? named : kind) · \(SegmentLabel.layout(text, direction: horizontal).text)"
+        return "\(numbered ? named : name ?? kind) · \(SegmentLabel.layout(text, direction: horizontal).text)"
     }
 
     /// The segment with the words its row shows (#6492): the counting reading's when the page's compare answer has one,

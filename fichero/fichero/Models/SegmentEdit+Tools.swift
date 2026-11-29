@@ -372,6 +372,7 @@ extension SegmentEdit.Params {
         case .moveInOrder(let params): params
         case .translate(let params): params
         case .moveCut(let params): params
+        case .batch(let params): params
         case .update, .baseline, .create, .delete, .merge, .updateMany: payload
         }
     }

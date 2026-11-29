@@ -7085,3 +7085,7 @@ async def get_segment(
         trail=resolved.trail,
         merged_from=merged_from(db, live_row),
     )
+
+
+# The actions built on the ones above; importing them here registers them wherever these are.
+from fichero_server.api.routes.document import segment_copy, segment_cut_into, segment_rename  # noqa: E402, F401

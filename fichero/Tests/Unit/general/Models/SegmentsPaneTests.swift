@@ -30,6 +30,19 @@ struct SegmentsPaneTests {
         #expect(path.map(\.segmentId) == [nil, "r1", "l1"])
     }
 
+    @Test("a named segment's row reads as its name in place of its kind and number (`source.editor.rename-in-place`)")
+    func namedRowLabels() {
+        var region = segment("r1", kind: "region")
+        region.metadata = ["name": AnyCodable("Left margin")]
+        #expect(SegmentsPane.rowLabel(region, at: 2) == "Left margin")
+        var word = segment("w1", kind: "word", text: "Mesas")
+        word.metadata = ["name": AnyCodable("Heading")]
+        #expect(SegmentsPane.rowLabel(word, at: 0) == "Heading · \u{2068}Mesas\u{2069}")
+        #expect(SegmentsPane.rowLabel(word, at: 0, numbered: false) == "Heading · \u{2068}Mesas\u{2069}")
+        region.metadata = ["name": AnyCodable("  ")]
+        #expect(SegmentsPane.rowLabel(region, at: 2) == "Region 3", "a blank name is no name")
+    }
+
     /// #5505: a read line lost its number ("Line · y por el precio…"), so the list seemed to jump 5 to 7.
     @Test("a row reads as its kind, its place and its words; an unread one says so and what to do")
     func rowLabels() {
