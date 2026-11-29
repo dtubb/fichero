@@ -4665,6 +4665,24 @@ class Database(DatabaseEmbeddingMixin):
             fetch="all",
         )
 
+    def kg_graph_rows(self) -> tuple[list[tuple], list[tuple]]:
+        """The columns the cached graph reads, as plain rows and no models: ``(names, statements)``.
+
+        names: ``(id, canonical_name, entity_type, aliases, curation_state, source_document_ids)``.
+        statements: ``(id, subject_entity_id, object_entity_id, entity_ids, source_document_id, source_ids,
+        source_page_label, epistemic_status, metadata)``. The list columns are JSON text, as stored.
+        """
+        names = self._execute(
+            "SELECT id, canonical_name, entity_type, aliases, curation_state, source_document_ids FROM knowledgeentitys",
+            fetch="all",
+        )
+        statements = self._execute(
+            "SELECT id, subject_entity_id, object_entity_id, entity_ids, source_document_id, source_ids, "
+            "source_page_label, epistemic_status, metadata FROM knowledgeclaims",
+            fetch="all",
+        )
+        return list(names), list(statements)
+
     def knowledge_table_signature(self, table_name: str) -> tuple[int, str]:
         """Return ``(count, max_updated_at)`` for cacheable KG tables."""
         if not _VALID_IDENTIFIER.match(table_name):

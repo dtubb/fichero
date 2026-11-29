@@ -299,3 +299,67 @@ class TestGraphContextMergeCandidates:
             {c.entity_a_id, c.entity_b_id} == {"andres", "andres-r"}
             for c in candidates
         )
+
+
+class TestCachedGraphFromRows:
+    """`build_full_graph` reads columns, not models (`kg.graph.built-from-rows-not-models`)."""
+
+    def _library(self, db):
+        from fichero_server.models import DocType, Document
+
+        live = Document(name="Live", doc_type=DocType.file)
+        gone = Document(name="Gone", doc_type=DocType.file)
+        db.save_many([live, gone])
+        juan = KnowledgeEntity(canonical_name="Juan", entity_type=EntityType.person, aliases=["J"], source_document_ids=[live.id])
+        deed = KnowledgeEntity(canonical_name="The Deed", entity_type=EntityType.other, source_document_ids=[live.id])
+        ghost = KnowledgeEntity(canonical_name="Ghost", entity_type=EntityType.person, source_document_ids=[gone.id])
+        db.save_many([juan, deed, ghost])
+        claims = [
+            KnowledgeClaim(
+                text="Juan signed The Deed", source_document_id=live.id, source_page_label="p. 3",
+                entity_ids=[juan.id, deed.id], subject_entity_id=juan.id, object_entity_id=deed.id,
+                metadata={"verb": "signed", "object": "The Deed"},
+            ),
+            KnowledgeClaim(
+                text="Juan owned land", source_document_id=live.id, entity_ids=[juan.id],
+                metadata={"verb": "owned", "object": "land"},
+            ),
+            KnowledgeClaim(text="Juan was seen", source_document_id=live.id, entity_ids=[juan.id]),
+            KnowledgeClaim(
+                text="Ghost left", source_document_id=gone.id, entity_ids=[ghost.id],
+                metadata={"verb": "left", "object": "town"},
+            ),
+        ]
+        db.save_many(claims)
+        return gone
+
+    def test_rows_graph_equals_the_models_graph(self, db):
+
+        from fichero_server.knowledge.trash_visibility import visible_claims, visible_entities
+
+        gone = self._library(db)
+        db.execute("UPDATE documents SET deleted_at = now() WHERE id = ?", [gone.id])
+        graph.invalidate_graph_cache(db)
+        before = graph.build_full_graph(db)
+        expected = graph.build_graph(
+            visible_entities(db, db.query(KnowledgeEntity)), visible_claims(db, db.query(KnowledgeClaim))
+        )
+        assert before.number_of_edges() == expected.number_of_edges() == 2
+        assert not any(d.get("canonical_name") == "Ghost" for _n, d in before.nodes(data=True))
+        assert dict(before.nodes(data=True)) == dict(expected.nodes(data=True))
+        assert sorted(before.edges(data=True, keys=False), key=repr) == sorted(expected.edges(data=True, keys=False), key=repr)
+
+    def test_the_cached_build_hydrates_no_statement_or_name(self, db, monkeypatch):
+        self._library(db)
+        graph.invalidate_graph_cache(db)
+        real_query = db.query
+
+        def refuse(model, *a, **kw):
+            if model in (KnowledgeClaim, KnowledgeEntity):
+                raise AssertionError(f"hydrated {model.__name__}")
+            return real_query(model, *a, **kw)
+
+        monkeypatch.setattr(db, "query", refuse)
+        monkeypatch.setattr(db, "all", lambda model, *a, **kw: refuse(model))
+        g = graph.build_full_graph(db)
+        assert g.number_of_edges() == 3  # Juan: signed, owned; Ghost: left

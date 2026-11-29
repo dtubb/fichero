@@ -69,6 +69,25 @@ class _FakeDatabase:
         key = getattr(model, "__name__", str(model))
         return list(self._query_payloads.get(key, []))
 
+    def kg_graph_rows(self) -> tuple[list[tuple], list[tuple]]:
+        """The plain rows `Database.kg_graph_rows` returns, made from the payloads."""
+        import json
+
+        self.queries += 1
+        names = [
+            (e.id, e.canonical_name, e.entity_type, json.dumps(e.aliases), "unreviewed", "[]")
+            for e in self._query_payloads.get("KnowledgeEntity", [])
+        ]
+        statements = [
+            (
+                c.id, getattr(c, "subject_entity_id", None), getattr(c, "object_entity_id", None),
+                json.dumps(c.entity_ids), c.source_document_id, "[]", c.source_page_label,
+                c.epistemic_status, json.dumps(c.metadata),
+            )
+            for c in self._query_payloads.get("KnowledgeClaim", [])
+        ]
+        return names, statements
+
     def get(self, model: Any, row_id: str) -> Any:
         return self._claim_payloads.get(row_id)
 
@@ -151,7 +170,7 @@ def test_graph_cache_build_full_graph_and_invalidate():
 
     assert isinstance(first, nx.MultiDiGraph)
     assert second is first
-    assert db.queries == 2
+    assert db.queries == 1
     assert first.number_of_nodes() == 4
     assert first.number_of_edges() == 3
 
@@ -162,7 +181,7 @@ def test_graph_cache_build_full_graph_and_invalidate():
     invalidate_graph_cache(db)
     third = build_full_graph(db)
     assert third is not first
-    assert db.queries == 6
+    assert db.queries == 3
 
 
 def test_contradiction_subgraph_only_includes_contradictions():
