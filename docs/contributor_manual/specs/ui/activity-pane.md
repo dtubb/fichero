@@ -713,7 +713,7 @@ view's per-step rates (decision 37); no second model.
   expanded and scrolled to) unless the person has scrolled away; done rows fold under a count ("12 done") that opens on click; a step's
   counts and the elapsed time update live from the change stream. Acceptance: while page 5 of 20 works, the outline shows it
   highlighted with the 4 done pages folded under "4 done"; scrolling away stops the reveal until the person selects the run again.
-  *Test:* `fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneRunOutlineTests.swift` (the outline's model: expand and collapse,
+  *Test:* `fichero/Tests/Unit/general/Views/Activity/Pane/ActivityPaneRunOutlineTests.swift` (the outline's model: expand and collapse,
   the current row revealed, done rows folded).
 - `activity.run.failed-page-inline` — **[GAP]** (#7118) a failed page shows its error inline; selecting it offers Retry and Show Page,
   and its Tools list under it. Acceptance: a failed page row reads its reason on the row, and its selection offers exactly Retry and
