@@ -95,7 +95,7 @@ def test_a_line_that_differs_from_its_regions_block_is_a_reported_loss_in_alto()
     assert any("orientation" in note.what for note in report.losses)
 
 
-def test_a_file_through_the_library_keeps_its_orientation_on_the_segment_and_exports_it_again(db, client):
+def test_a_file_through_the_library_keeps_its_orientation_on_the_segment_and_exports_it_again(db, client, tmp_path):
     from fichero_server.actions.registry import ActionContext, registry
     from fichero_server.models import DocType, Document, FileType, Status
     from fichero_server.page_export import page_from_library
@@ -111,7 +111,7 @@ def test_a_file_through_the_library_keeps_its_orientation_on_the_segment_and_exp
         '<Baseline points="100,190 900,190"/><TextEquiv><Unicode>spine</Unicode></TextEquiv></TextLine>'
         '</TextRegion></Page></PcGts>'
     )
-    path = __import__("pathlib").Path(__import__("os").environ["TMPDIR"]) / "spine7108.page.xml"
+    path = tmp_path / "spine7108.page.xml"
     path.write_text(xml)
     boot = ActionContext(actor="historian", library_path=None, is_bootstrap=True)
     registry.invoke(db, "format.import", {"document_id": doc.id, "path": str(path)}, boot)
