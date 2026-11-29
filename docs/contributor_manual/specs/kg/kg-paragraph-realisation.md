@@ -410,9 +410,9 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   `test_two_halves_of_one_passage_are_one_sentence_on_the_route`.
 - `kg.para.run-is-neighbours` — **[OK]** (#4648, → #6841) only units next to each other in
   the paragraph's order, with the same subject entity, verb, language and doubt, join into one
-  sentence, four at most. Today `aggregate_claims` joins every same-verb statement of the
-  whole list into the place of the first, so a sentence dated 1741 holds an act of 1745 ahead
-  of acts of 1744. Test (in `test_paragraph_runs.py`): `test_only_neighbours_in_order_join`.
+  sentence, four at most. Before this, `aggregate_claims` joined every same-verb statement of the
+  whole list into the place of the first, so a sentence dated 1741 held an act of 1745 ahead
+  of acts of 1744. Test: `fichero-server/tests/unit/knowledge/test_paragraph_runs.py::test_only_neighbours_in_order_join`.
   Built: a unit is the statements with the same subject entity, verb, language, object and said date; a unit joins
   the sentence before it when both have the same subject entity, verb, language and doubt and that sentence holds
   fewer than four units; a dispute's or a passage pair's sentence joins nothing. Tests:
@@ -420,13 +420,15 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   `test_neighbours_of_another_doubt_do_not_join`,
   `test_one_statement_from_two_documents_is_one_unit_with_another_statement_between`,
   `test_only_neighbours_join_on_the_route`.
-- `kg.para.run-keeps-each-date` — **[OK]** (#4648, → #6841) in a joined sentence each
+- `kg.para.run-keeps-each-date` — **[PARTIAL]** (#4648, → #6841) in a joined sentence each
   object is followed by its own date and place in brackets ("… del testamento de … (1741,
-  …) y de la venta de … (9 de mayo de 1743, …)"), each object its own clause. Today the
-  dates and places of joined statements are dropped. Test (in `test_paragraph_runs.py`):
-  `test_each_joined_object_keeps_its_date_and_place`.
-  Built: in a joined sentence whose statements' places differ, each object is followed by its place and then its
-  date in brackets, and each object's clause holds its own `date` and `place`. Test:
+  …) y de la venta de … (9 de mayo de 1743, …)"), each object its own clause. Before this,
+  the dates and places of joined statements were dropped.
+  Built, and not the written form: in a joined sentence whose statements' places differ, each object is followed by
+  its place and then its date in brackets ("un testamento en Quito (en 1741)"), not by both inside the brackets, and
+  each object's clause holds its own `date` and `place`. The acceptance's bracket form has no ruling to change it;
+  until there is one this line stays [PARTIAL]. This test passed on the base, so no commit of #6841 built the
+  clause form. Test:
   `fichero-server/tests/unit/knowledge/test_paragraph_runs.py::test_each_joined_object_keeps_its_date_and_place`.
 
 ### G. Words
