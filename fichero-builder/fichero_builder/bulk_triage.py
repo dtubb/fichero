@@ -399,6 +399,33 @@ def apply(root, gh: str = "gh", ask=None, seed: int = 0) -> dict:
             "agreed": sum(1 for v in verdicts.values() if v[0])}
 
 
+def recheck(root, gh: str = "gh", ask=None, cls: str = "fixed") -> dict:
+    """Manager 2026-11-28: every held close of `cls` (held because a sample of its batch was disputed) read by the second model
+    one by one, not 10%; it closes the ones the review agrees with, and the rest stay open as questions (a `rechecked` row each).
+    Each issue is read once: a rechecked one is not read again."""
+    p = json.loads(plan_path().read_text())
+    rows = [r for r in journal.read_cached() if r.get("event") == "triage-bulk"]
+    gone = {r["issue"] for r in rows if r.get("what") in ("closed", "retitled", "rechecked")}
+    held = {r["issue"] for r in rows if r.get("what") == "held" and r.get("cls") == cls}
+    todo = [d for d in p["decisions"] if d["issue"] in held and d["issue"] not in gone and d["class"] == cls and d["action"] == "close"]
+    if not todo:
+        return {"batch": "", "closed": 0, "kept": 0}
+    bid = f"tb-recheck-{todo[0]['issue']}-{todo[-1]['issue']}"
+    rules = tomllib.loads((Path(root) / "harness.toml").read_text())
+    model = (rules.get("models", {}).get("reviewer_fast") or {}).get("model") or "sonnet"
+    verdicts = review(root, todo, gh, ask, model)
+    closed = 0
+    for d in todo:
+        ok, why = verdicts[d["issue"]]
+        journal.append("triage-bulk", what="rechecked", batch=bid, issue=d["issue"], cls=cls, agrees=ok, why=why, model=model)
+        if ok:
+            _gh(gh, root, "issue", "close", str(d["issue"]), "--reason", GH_REASON[cls], "--comment",
+                f"Closed by the backlog triage ({cls}, every one reviewed): {d['evidence']}.\n\nBatch {bid}; undo with `builder triage-bulk undo {bid}`.")
+            journal.append("triage-bulk", what="closed", batch=bid, issue=d["issue"], cls=cls, evidence=d["evidence"])
+            closed += 1
+    return {"batch": bid, "closed": closed, "kept": len(todo) - closed}
+
+
 def undo(root, bid: str, gh: str = "gh") -> int:
     rows = [r for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") in ("closed", "retitled") and r.get("batch") == bid]
     undone = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") == "reopened" and r.get("batch") == bid}
@@ -426,6 +453,8 @@ def main(a) -> int:
         elif a.what == "apply":
             r = apply(a.root, a.gh)
             print(json.dumps(r))
+        elif a.what == "recheck":
+            print(json.dumps(recheck(a.root, a.gh)))
         elif a.what == "undo":
             print(f"reopened {undo(a.root, a.batch, a.gh)} issue(s) of {a.batch}")
         return 0
