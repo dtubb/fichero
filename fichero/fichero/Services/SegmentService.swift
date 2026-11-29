@@ -49,6 +49,11 @@ final class SegmentService {
         }
     }
 
+    /// Whether a `segmentBoxes` failure is the engine's 404: the page has no such rendition.
+    nonisolated static func isNoRendition(_ error: Error) -> Bool {
+        (error as? SegmentServiceError)?.isNotFound == true
+    }
+
     /// The page's live segments' boxes in a rendition's pixels (#6420), for the Preview to draw on the rendition it shows.
     /// `followed` false means the engine does not know where the rendition sits on the photograph: no boxes, and `note` says why.
     func segmentBoxes(documentId: String, renditionId: String) async throws -> SegmentBoxesOnRendition {
@@ -341,6 +346,12 @@ struct PassOriginal: Equatable {
 enum SegmentServiceError: Error, LocalizedError {
     case unexpectedResponse(Int)
     case serverError(String)
+
+    /// True for the engine's 404 on `segmentBoxes`: the page has no such rendition, so there is nothing to map.
+    var isNotFound: Bool {
+        if case .unexpectedResponse(404) = self { return true }
+        return false
+    }
 
     var errorDescription: String? {
         switch self {
