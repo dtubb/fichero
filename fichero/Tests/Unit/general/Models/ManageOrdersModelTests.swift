@@ -55,23 +55,30 @@ final class ManageOrdersModelTests: XCTestCase {
     func testContinuationSentencesAndChangeTargetReason() {
         let out = ManageOrdersModel.Continuation(
             orderId: "f", orderName: "body", outgoing: true, entryId: "e", fromSegmentId: "a", toSegmentId: "b",
-            fromPageId: "p1", toPageId: "p2", fromPageName: "3r", toPageName: "3v", fromLabel: "Region 3", toLabel: "Region 1"
+            fromPageId: "p1", toPageId: "p2", fromPageName: "3r", toPageName: "3v", fromKind: "region", fromNumber: 3, toKind: "region", toNumber: 1
         )
         XCTAssertEqual(out.sentence, "Region 3 → continues on 3v, Region 1")
         XCTAssertEqual(out.changeTargetReason, "Open 3v to change where it arrives")
         let incoming = ManageOrdersModel.Continuation(
             orderId: "f", orderName: "body", outgoing: false, entryId: "e", fromSegmentId: "a", toSegmentId: "b",
-            fromPageId: "p1", toPageId: "p2", fromPageName: "3r", toPageName: "3v", fromLabel: "Region 3", toLabel: "Region 1"
+            fromPageId: "p1", toPageId: "p2", fromPageName: "3r", toPageName: "3v", fromKind: "region", fromNumber: 3, toKind: "region", toNumber: 1
         )
         XCTAssertEqual(incoming.sentence, "Region 1 ← continues from 3r, Region 3")
         XCTAssertNil(incoming.changeTargetReason)
+    }
+
+    func testMovingARowUpOrDownSendsTheSameReorderAsADrag() {
+        XCTAssertEqual(model().moving("i", by: -1, documentId: "d"), .init(documentId: "d", orderIds: ["w", "i", "m"]))
+        XCTAssertEqual(model().moving("w", by: 1, documentId: "d"), .init(documentId: "d", orderIds: ["m", "w", "i"]))
+        XCTAssertNil(model().moving("w", by: -1, documentId: "d"))
+        XCTAssertNil(model().moving("m", by: 1, documentId: "d"))
     }
 
     func testTheOutlineRowsAreTheSheetsRows() {
         var model = model()
         model.flows = .init(continuations: [
             .init(orderId: "f", orderName: "body", outgoing: true, entryId: "e", fromSegmentId: "a", toSegmentId: "b",
-                  fromPageId: "p1", toPageId: "p2", fromPageName: "3r", toPageName: "3v", fromLabel: "Region 3", toLabel: "Region 1")
+                  fromPageId: "p1", toPageId: "p2", fromPageName: "3r", toPageName: "3v", fromKind: "region", fromNumber: 3, toKind: "region", toNumber: 1)
         ])
         XCTAssertEqual(model.outlineLines, [
             "as-written · as written · Default", "mine · made by hand", "from the file · imported",
