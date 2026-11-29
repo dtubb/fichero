@@ -129,7 +129,8 @@ struct PreviewHeadLensControls: View {
     }
 
     /// The rendition shown, named: "Original" for a page with no other (owner 2026-11-28: always there).
-    static func renditionTitle(names: [String], index: Int) -> String {
+    // `nonisolated` is load-bearing: PreviewSelectionDefaultsTests is not @MainActor.
+    nonisolated static func renditionTitle(names: [String], index: Int) -> String {
         names.indices.contains(index) ? names[index] : (names.first ?? "Original")
     }
 
