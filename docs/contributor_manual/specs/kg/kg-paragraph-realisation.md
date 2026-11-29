@@ -426,7 +426,8 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   dates and places of joined statements are dropped. Test (in `test_paragraph_runs.py`):
   `test_each_joined_object_keeps_its_date_and_place`.
   Built: in a joined sentence whose statements' places differ, each object is followed by its place and then its
-  date in brackets, and each object's clause holds its own `date` and `place`.
+  date in brackets, and each object's clause holds its own `date` and `place`. Test:
+  `fichero-server/tests/unit/knowledge/test_paragraph_runs.py::test_each_joined_object_keeps_its_date_and_place`.
 
 ### G. Words
 
