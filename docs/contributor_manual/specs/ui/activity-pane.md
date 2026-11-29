@@ -708,19 +708,18 @@ view's per-step rates (decision 37); no second model.
   Tools with each model's origin and the distilled one's CER. *Built:* `jobs.tree` page nodes carry `tools`, `JobTree.tools`,
   `TreeTool`; *Test:* `fichero-server/tests/unit/execution/test_job_tree_run_step_page_tool_7118.py` (2 passed). *Not built:* the
   engine does not yet record `tool`, `model_origin`, `error_rate` or `seconds` on a call (the tree reads them when a call has them);
-  the Swift outline (below).
+  the app's outline view (below).
 - `activity.run.outline-current-row` — **[GAP]** (#7118) the row being worked on NOW is highlighted and revealed (its ancestors
   expanded and scrolled to) unless the person has scrolled away; done rows fold under a count ("12 done") that opens on click; a step's
   counts and the elapsed time update live from the change stream. Acceptance: while page 5 of 20 works, the outline shows it
   highlighted with the 4 done pages folded under "4 done"; scrolling away stops the reveal until the person selects the run again.
-  *Test:* `fichero/Tests/Unit/general/Views/Activity/Pane/ActivityPaneRunOutlineTests.swift` (the outline's model: expand and collapse,
-  the current row revealed, done rows folded).
+  *Not built:* the outline view and its model; none has a test yet.
 - `activity.run.failed-page-inline` — **[GAP]** (#7118) a failed page shows its error inline; selecting it offers Retry and Show Page,
   and its Tools list under it. Acceptance: a failed page row reads its reason on the row, and its selection offers exactly Retry and
-  Show Page. *Test:* `ActivityPaneRunOutlineTests.swift`.
+  Show Page. *Not built:* no test yet.
 - `activity.run.page-opens-in-source` — **[GAP]** (#7118) clicking a page row opens that page in Source, its segments shown as they
-  arrive (`source.*`, #7115). Acceptance: clicking the page row of a running Find Lines step opens that page in Source. *Test:*
-  `ActivityPaneRunOutlineTests.swift`.
+  arrive (`source.*`, #7115). Acceptance: clicking the page row of a running Find Lines step opens that page in Source. *Not built:*
+  no test yet.
 
 - `activity.pane.needs-you-first` — **[OK]** (#6599, #6588; supersedes the plain "sorted by state then start" of
   `activity.pane.one-outline-table`) the default order puts first what NEEDS THE PERSON: failed and partial rows, a row paused
