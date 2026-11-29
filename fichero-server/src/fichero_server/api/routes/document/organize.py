@@ -34,7 +34,7 @@ from fichero_server.core.timeutil import utc_now
 from fichero_server.db import Database
 from fichero_server.models import Document, Segment
 from fichero_server.models.canvas import CanvasItem, CanvasItemKind
-from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
+from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity, Note
 from fichero_server.models.reading_orders import (
     OrderNeedsRenumbering,
     ReadingOrder,
@@ -469,13 +469,16 @@ def relations_in_scope(db: Database, folder_id: str, *, limit: int, offset: int)
 
 def _denied(db: Database, request: Request | None, library_path: str | None, ids) -> set[str]:
     """Of ``ids``, those on a page the caller may not read (#5135/#5180). A document itself, a segment's page and a
-    canvas item's folder are read in three batches; a claim and an entity in two more, hidden as `claim_visible` and
+    canvas item's folder, and a note's page or folder, are read in batches; a claim and an entity in two more, hidden as `claim_visible` and
     `entity_visible` hide them (#6320). Only an id none of those match goes to `authz._owning_document`, one at a time."""
     may_read = document_reader(request, library_path)
     if may_read is None:
         return set()  # every document is readable to this caller
     ids = {i for i in ids if i}
-    page = {row.id: row.id for row in db.query_fields_in(Document, ("id",), "id", ids)}
+    # A note is read as its page or folder is (before the document batch, which would take a note's own row for a page).
+    page = {n.id: n.page_id or n.folder_id for n in db.query_fields_in(Note, ("id", "page_id", "folder_id"), "id", ids)
+            if n.page_id or n.folder_id}
+    page |= {row.id: row.id for row in db.query_fields_in(Document, ("id",), "id", ids - page.keys())}
     page |= {row.id: row.document_id
              for row in db.query_fields_in(Segment, ("id", "document_id"), "id", ids - page.keys())}
     page |= {row.id: row.folder_id
