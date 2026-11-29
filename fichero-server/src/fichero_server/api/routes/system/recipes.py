@@ -2610,6 +2610,9 @@ class StartParams(BaseModel):
     steps: list[str] = Field(default_factory=list, description="run these steps alone (`wide.output.run-this-step`)")
     segments: Optional[list[str]] = Field(default=None, description="run the `steps` on these segments alone, at any level "
                                           "(`segment-actions.run-step-on-selection`); `documents` is then their pages")
+    input_reading: Optional[str] = Field(default=None, description="the reading `segments` are read from (`segment-actions.input-reading-is-chosen-and-says-what-it-read`)")
+    skipped_segments: list[str] = Field(default_factory=list, description="the selected segments left out for lacking `input_reading`, kept on the run")
+    model: Optional[str] = Field(default=None, description="`provider/model` every workflow step of this run uses (`segment-actions.run-sheet-from-the-outline`)")
     run_cap_usd: Optional[float] = Field(default=None, ge=0, description="the most this run's cloud calls may cost (`designer.budget.run-cap`)")
     allow_cloud_once: bool = Field(default=False, description="let THIS run's calls go to a cloud model although the project keeps its pages on this Mac (`ai.cloud.one-run-overrides`)")
     over_cap_once: bool = Field(default=False, description="let THIS run's calls go past a cloud spend cap, the spend still booked (`ai.cloud.one-run-overrides`)")
@@ -2637,6 +2640,13 @@ class StartRequest(BaseModel):
         "run `steps` on these segments alone (regions, lines, words), as the segment context menu's Run Step does "
         "(`segment-actions.run-step-on-selection`, #6069); a step that works on pages is refused in words; never with "
         "`folder_id`, `documents` or `first_pages`"))
+    input_reading: Optional[str] = Field(default=None, description=(
+        "with `segments`: the reading their text is taken from, `current` (the default), a reading level (`modernised`) or a run or reading "
+        "id; a segment without it is left out and counted, and a selection where none has it is refused "
+        "(`segment-actions.input-reading-is-chosen-and-says-what-it-read`, #7112)"))
+    model: Optional[str] = Field(default=None, description=(
+        "`provider/model` the run's workflow steps use instead of the recipe's pin, as the run sheet chooses it "
+        "(`segment-actions.run-sheet-from-the-outline`, #7112); a cloud model still follows the project's cloud rule and caps"))
     run_cap_usd: Optional[float] = Field(default=None, ge=0, description=(
         "the most this run's cloud calls may cost, held beside the project's caps, the lowest deciding (`designer.budget.run-cap`, "
         "#6295); kept on the run's row; null: the project's caps alone"))
@@ -2709,6 +2719,9 @@ async def start_project(
         documents = request.documents if request else None
         segments = list(request.segments) if request and request.segments else None
         redo = list(request.redo) if request else []
+        skipped: list[str] = []
+        if request and request.input_reading and not segments:
+            raise ValueError("an input reading is chosen for segments: send `segments` with it")
         if segments:
             if folder_id or documents is not None or first:
                 raise ValueError("Start takes segments, a folder, or some pages: one of them")
@@ -2716,6 +2729,16 @@ async def start_project(
                 raise ValueError("a run on segments names the step to run")
             from fichero_server.workflows.selection import SelectionKind, WorkflowSelection, selection_document_ids
 
+            if request.input_reading and request.input_reading != "current":
+                from fichero_server.workflows.input_reading import choose_readings
+                from fichero_server.workflows.selection import live_segments
+
+                rows = live_segments(db, segments)
+                have = choose_readings(db, rows, request.input_reading)
+                if not have:
+                    raise ValueError(f"none of the {len(rows)} {rows[0].kind} have a {request.input_reading} reading")
+                skipped = [r.id for r in rows if r.id not in have]
+                segments = [r.id for r in rows if r.id in have]
             documents = selection_document_ids(db, WorkflowSelection(kind=SelectionKind.segments, ids=segments))
             redo = list(dict.fromkeys([*redo, *request.steps]))  # a run on a selection reads what is done: a new pass
 
@@ -2738,6 +2761,9 @@ async def start_project(
                                                   "documents": documents, "segments": segments,
                                                   "first_pages": request.first_pages if request else None,
                                                   "steps": request.steps if request else [],
+                                                  "input_reading": request.input_reading if request else None,
+                                                  "skipped_segments": skipped,
+                                                  "model": request.model if request else None,
                                                   "run_cap_usd": request.run_cap_usd if request else None,
                                                   "allow_cloud_once": bool(request and request.allow_cloud_once),
                                                   "over_cap_once": bool(request and request.over_cap_once),
@@ -3037,6 +3063,17 @@ def _refuse_unfit_for_segments(db: Database, plan: dict, segments: list[str]) ->
         refuse_unfit_selection(db, list(workflow.nodes) if workflow else [], selection)
 
 
+def _refuse_model_for(plan: dict, model: str) -> None:
+    """A run's chosen model goes to its workflow steps only; one that is not `provider/model`, or a step with no model to choose, is refused in words."""
+    from fichero_server.recipes.runner import _title_of
+
+    if "/" not in model or not all(part.strip() for part in model.partition("/")[::2]):
+        raise ValueError(f"the model is named provider/model, not {model!r}")
+    for card in plan["runs"]:
+        if card["card"] != "workflow":
+            raise ValueError(f"{_title_of(card)} has no model to choose")
+
+
 class RereadEditedRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     segment_ids: list[str] = Field(min_length=1, description="the lines whose shape was just changed (after the person stops dragging)")
@@ -3117,6 +3154,8 @@ def _action_start(db: Database, params: StartParams, ctx: ActionContext) -> tupl
             raise ValueError(str(exc)) from exc
         if params.segments:
             _refuse_unfit_for_segments(db, plan, params.segments)
+        if params.model:
+            _refuse_model_for(plan, params.model)
         if NO_MATERIAL in plan["refusals"]:  # said alone: nothing else matters until there is material (#5813)
             raise ValueError(NO_MATERIAL)
         if plan["refusals"]:
@@ -3140,7 +3179,8 @@ def _action_start(db: Database, params: StartParams, ctx: ActionContext) -> tupl
             "job_id": runner.enqueue(db, plan, documents=first_pages_of(db, params.first_pages, _PLAN_READS.get()) if params.first_pages else params.documents,
                                      first_pages=params.first_pages, started_by=started_by_for(ctx), redo=params.redo,
                                      folder_id=params.folder_id, plan_reads=_PLAN_READS.get(), run_cap_usd=params.run_cap_usd,
-                                     segments=params.segments,
+                                     segments=params.segments, input_reading=params.input_reading,
+                                     skipped_segments=params.skipped_segments, model=params.model,
                                      allow_cloud_once=params.allow_cloud_once, over_cap_once=params.over_cap_once),
             "folder_id": params.folder_id,
         }

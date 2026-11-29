@@ -131,7 +131,8 @@ def _plan(db: Any) -> dict[str, Any]:
 def enqueue(db: Any, plan: dict[str, Any], *, documents: list[str] | None, started_by: str,
             redo: list[str] | None = None, folder_id: str | None = None, first_pages: int | None = None, plan_reads: dict | None = None,
             run_cap_usd: float | None = None, allow_cloud_once: bool = False, over_cap_once: bool = False,
-            segments: list[str] | None = None, reread_of: dict[str, str] | None = None) -> str:
+            segments: list[str] | None = None, reread_of: dict[str, str] | None = None,
+            input_reading: str | None = None, skipped_segments: list[str] | None = None, model: str | None = None) -> str:
     """Queue one run of the plan; `documents` None is all the project's material, or with `folder_id` that
     folder's (`source.recipe.folder-scoped-start`); `redo` names the steps to run again on pages that already have
     their output (`source.recipe.done-is-not-redone`). The downloads the plan found under way are kept on the run,
@@ -139,9 +140,17 @@ def enqueue(db: Any, plan: dict[str, Any], *, documents: list[str] | None, start
     awaited = [{"steps": d["steps"], "job_id": d["job_id"], "name": d.get("name") or d["model"]}
                for d in plan.get("downloads") or [] if d.get("downloading")]
     # A run on segments: each step's run is scoped to them (`segment-actions.run-step-on-selection`).
-    runs = [{**card, "segment_ids": list(segments)} for card in plan["runs"]] if segments else plan["runs"]
+    runs = [{**card, "segment_ids": list(segments), **({"input_reading": input_reading} if input_reading else {})}
+            for card in plan["runs"]] if segments else plan["runs"]
+    if model:  # the run sheet's model (#7112): provider/model for every workflow step, the project's pin left as it is
+        from fichero_server.llm.mlx_model_store import run_model_choice
+
+        provider, _, name = model.partition("/")
+        provider, name = run_model_choice(provider, name)
+        runs = [{**card, "provider_override": provider, "model_override": name} for card in runs]
     detail = {"runs": runs, "skipped": plan["skipped"], "documents": documents, "redo": list(redo or []),
               "folder_id": folder_id, "awaited": awaited,
+              **({"skipped_segments": list(skipped_segments)} if skipped_segments else {}),
               # An edited line read again by itself (`segment-actions.automatic-rerun-after-an-edit`): its id and name.
               **({"reread_of": reread_of["segment_id"], "reread_label": reread_of["label"]} if reread_of else {}),
               # Its name and page count in Activity (#5615), as they were when it was queued.
@@ -369,7 +378,8 @@ def _run_workflow(db: Any, card: dict[str, Any], documents: list[str], parent: s
     once = run_overrides.for_run(parent)  # the recipe's own "once" answers, given to this step's run
     segment_ids = card.get("segment_ids")
     request = ExecuteWorkflowRequest(workflow_id=workflow.id, inputs={"selected_doc_ids": documents},
-                                     **({"selection": WorkflowSelection(kind=SelectionKind.segments, ids=segment_ids)}
+                                     **({"selection": WorkflowSelection(kind=SelectionKind.segments, ids=segment_ids,
+                                                                        input_reading=card.get("input_reading"))}
                                         if segment_ids else {}),
                                      thread_id=thread_id, provider_override=card["provider_override"],
                                      model_override=card["model_override"], skip_cache=True,

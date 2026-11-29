@@ -1950,6 +1950,7 @@ async def _run_workflow_body(
             initial_state["selected_doc_ids"] = selection_document_ids(db, request.selection)
             if request.selection.kind is SelectionKind.segments:
                 initial_state["selected_segment_ids"] = list(request.selection.ids)
+                initial_state["selected_segment_input_reading"] = request.selection.input_reading
         # #4313: the run's thread_id IS the run id. Tools read task_id from
         # state when saving artifacts (Artifact.run_id), and the fan-out Send
         # payloads already propagate it — so every artifact a live run

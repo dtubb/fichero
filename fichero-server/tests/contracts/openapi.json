@@ -104704,6 +104704,18 @@
             "title": "Segments",
             "description": "run `steps` on these segments alone (regions, lines, words), as the segment context menu's Run Step does (`segment-actions.run-step-on-selection`, #6069); a step that works on pages is refused in words; never with `folder_id`, `documents` or `first_pages`"
           },
+          "input_reading": {
+            "type": "string",
+            "nullable": true,
+            "title": "Input Reading",
+            "description": "with `segments`: the reading their text is taken from, `current` (the default), a reading level (`modernised`) or a run or reading id; a segment without it is left out and counted, and a selection where none has it is refused (`segment-actions.input-reading-is-chosen-and-says-what-it-read`, #7112)"
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "title": "Model",
+            "description": "`provider/model` the run's workflow steps use instead of the recipe's pin, as the run sheet chooses it (`segment-actions.run-sheet-from-the-outline`, #7112); a cloud model still follows the project's cloud rule and caps"
+          },
           "run_cap_usd": {
             "type": "number",
             "minimum": 0.0,
@@ -112768,6 +112780,11 @@
             },
             "type": "array",
             "title": "Ids"
+          },
+          "input_reading": {
+            "type": "string",
+            "nullable": true,
+            "title": "Input Reading"
           }
         },
         "type": "object",
