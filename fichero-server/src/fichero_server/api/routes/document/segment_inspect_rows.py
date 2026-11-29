@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from fichero_server.db import Database
 from fichero_server.llm.language_policy import DIRECTIONS
 from fichero_server.models import Segment
+from fichero_server.models.segments import effective_orientation
 
 #: Region types in the order the Kind menu lists them (`segment-editor.type-by-key`); a person's pick is written to `kind_raw`.
 REGION_TYPES: tuple[str, ...] = (
@@ -23,6 +24,9 @@ REGION_TYPES: tuple[str, ...] = (
 #: How a region's lines or columns succeed one another: not `alternating` or `follows-baseline`, which describe a line.
 LINE_PROGRESSIONS: tuple[str, ...] = ("ltr", "rtl", "ttb", "btt")
 
+#: The turns the Orientation control lists; any other number is Custom (`source.segment.text-orientation`).
+ORIENTATIONS: tuple[str, ...] = ("0", "90", "180", "270")
+
 _DIRECTION_LABELS = {
     "ltr": "Left to Right", "rtl": "Right to Left", "ttb": "Top to Bottom", "btt": "Bottom to Top",
     "alternating": "Alternating (Boustrophedon)", "follows-baseline": "Follows the Baseline",
@@ -30,14 +34,14 @@ _DIRECTION_LABELS = {
 
 #: The rows per level, in the order the form draws them. A kind not listed (a table cell, a picture) gets the facts only.
 LEVEL_ROWS: dict[str, tuple[str, ...]] = {
-    "region": ("type", "furniture", "language", "script", "direction", "line_progression"),
-    "line": ("furniture", "language", "script", "direction"),
+    "region": ("type", "furniture", "language", "script", "direction", "line_progression", "orientation"),
+    "line": ("furniture", "language", "script", "direction", "orientation"),
     "word": ("language", "script", "direction"),
 }
 _FACTS_ONLY = ("language", "script", "direction")
 _LABELS = {
     "type": "Type", "furniture": "Page furniture", "language": "Language", "script": "Script",
-    "direction": "Direction", "line_progression": "Line progression",
+    "direction": "Direction", "line_progression": "Line progression", "orientation": "Orientation",
 }
 _FACTS = ("language", "script", "direction")
 
@@ -97,6 +101,8 @@ def _choices(key: str, seen: dict[str, list[str]], values: list[str]) -> list[In
         return [InspectChoice(value=d, label=_DIRECTION_LABELS.get(d, d)) for d in DIRECTIONS]
     if key == "line_progression":
         return [InspectChoice(value=d, label=_DIRECTION_LABELS[d]) for d in LINE_PROGRESSIONS]
+    if key == "orientation":
+        return [InspectChoice(value=d, label=f"{d}°") for d in ORIENTATIONS]
     if key in ("language", "script"):
         codes = sorted(set(seen[key]) | set(values))
         return [InspectChoice(value=c, label=c) for c in codes]
@@ -123,10 +129,19 @@ def inspect_selection(db: Database, rows: list[Segment], withheld: int) -> Segme
             elif key == "furniture":
                 flag = "true" if row.is_furniture else "false"
                 entries.append((flag, flag, None))
+            elif key == "orientation":
+                own = _degrees(row.orientation)
+                inherited = None if own else _degrees(effective_orientation(db, row))
+                entries.append((own, own or inherited, "parent" if inherited else None))
             else:
                 entries.append((row.line_progression, row.line_progression, None))
         out.append(_row(key, entries, seen))
     return SegmentInspectRead(level=level, count=len(rows), withheld=withheld, rows=out)
+
+
+def _degrees(value: float | None) -> str | None:
+    """A stated orientation as the form's text: "90" for 90.0, "12.5" for 12.5."""
+    return None if value is None else f"{value:g}"
 
 
 def _came_from(answer: Any, row: Segment) -> str:
@@ -156,5 +171,5 @@ def _row(key: str, entries: list[tuple[str | None, str | None, str | None]], see
     return InspectRow(
         key=key, label=_LABELS[key], kind="toggle" if key == "furniture" else "choice", state=state, value=value,
         values=values, inherited_from=inherited_from, choices=_choices(key, seen, distinct),
-        free_text=key in ("language", "script"),
+        free_text=key in ("language", "script", "orientation"),
     )

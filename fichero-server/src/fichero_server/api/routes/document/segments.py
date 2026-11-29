@@ -18,6 +18,7 @@ own body.
 from __future__ import annotations
 
 import logging
+import math
 import re
 import uuid
 from typing import Any, Literal, Optional
@@ -2507,6 +2508,7 @@ def _copy_version_onto_row(row: Segment, target: "SegmentVersion") -> None:
     row.script_meta = target.script_meta
     row.direction_meta = target.direction_meta
     row.line_progression = target.line_progression
+    row.orientation = target.orientation
     row.doc_kind = f"{row.document_id}:{row.kind}"
     bbox_x, bbox_y, bbox_w, bbox_h, tile = bbox_and_tile_from_anchor(row.anchor)
     row.bbox_x, row.bbox_y, row.bbox_w, row.bbox_h, row.tile = bbox_x, bbox_y, bbox_w, bbox_h, tile
@@ -2623,6 +2625,8 @@ class SegmentAttributeUpdate(BaseModel):
     direction: Optional[str] = None
     #: A region's lines-or-columns succession (ltr, rtl, ttb, btt); refused on any other kind.
     line_progression: Optional[str] = None
+    #: Degrees clockwise the text is turned from upright, on a line or a region (`source.segment.text-orientation`).
+    orientation: Optional[float] = None
 
 
 class SegmentUpdateManyParams(BaseModel):
@@ -2785,6 +2789,15 @@ def _set_line_progression(row: Segment, value: str) -> None:
     row.line_progression = value
 
 
+def _set_orientation(row: Segment, value: float) -> None:
+    """A line's or a region's orientation, taken modulo 360 into [0, 360)."""
+    if row.kind not in ("line", "region"):
+        raise HTTPException(status_code=422, detail=f"orientation is a line's or a region's fact; segment {row.id!r} is a {row.kind}")
+    if not math.isfinite(value):
+        raise HTTPException(status_code=422, detail="orientation must be a finite number of degrees")
+    row.orientation = value % 360
+
+
 @action(
     "segment.update_many",
     SegmentUpdateManyParams,
@@ -2820,6 +2833,8 @@ def _action_segment_update_many(db: Database, params: SegmentUpdateManyParams, c
             row.kind_raw = item.kind_raw
         if item.line_progression is not None:
             _set_line_progression(row, item.line_progression)
+        if item.orientation is not None:
+            _set_orientation(row, item.orientation)
         if item.is_furniture is not None:
             _mark_furniture(row, item.is_furniture, item.left_out_reason)
         # The cascade's facts through the SAME writer `segment.update` uses, so a
