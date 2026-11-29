@@ -1052,6 +1052,25 @@ def model_and_places(db: "Database", job_id: str) -> dict[str, Any] | None:
     return {"model": named[0] if named else None, "state": named[1] if named else None, "places": dict(places)}
 
 
+def _tool_of(entry: dict[str, Any]) -> dict[str, Any]:
+    """One model call of a page as the tree's Tool row: only what the call's record says, never a guess (a model's origin
+    or measured error the call did not record is null)."""
+    from fichero_server.llm.usage import price_call
+
+    call = price_call(entry)
+    return {
+        "tool": entry.get("tool"),
+        "model": call.model or None,
+        "model_origin": entry.get("model_origin"),
+        "error_rate": entry.get("error_rate"),
+        "error_measure": entry.get("error_measure"),
+        "seconds": entry.get("seconds"),
+        "tokens": call.total_tokens,
+        "cost_usd": call.cost_usd if call.priced else None,
+        "place": call.place,
+    }
+
+
 def tree(db: "Database", job_id: str) -> dict[str, Any] | None:
     """A job and its descendants, each with the pages under it done and in all
     (`activity.jobs-are-a-tree`: "progress ... roll[s] up the tree")."""
@@ -1267,6 +1286,12 @@ def tree(db: "Database", job_id: str) -> dict[str, Any] | None:
             if entry.get("place"):
                 places[entry["place"]] = places.get(entry["place"], 0) + 1
         node["places"] = places
+        # A page's Tools (`activity.run.tree-steps-pages-tools`, #7118): each model call recorded on its row, as the entry says it.
+        node["tools"] = (
+            [_tool_of(entry) for entry in usage if isinstance(entry, dict)]
+            if not node["children"] and node["kind"] not in RUN_KINDS
+            else []
+        )
         return usage
 
     root = nodes[job_id]

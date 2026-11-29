@@ -688,6 +688,39 @@ the right; the same pane in a main window keeps the table and drops Time, Cost a
   Acceptance: a thumbnails job over 14 pages with two in flight opens to those two file rows; a run opens to its documents;
   no row has a step child. *Test:* `fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneOutlineTests.swift` extended.
   Not built (2026-11-23): a finished job's failed files and a blocker's rows.
+### Ruled 2026-11-28 (owner, #7118; through the manager): a run opens to its steps, pages and tools
+
+**Words.** A **Recipe** has **Steps** in order; a **Step** runs one or more **Tools** wired together (today's workflow; a tool is
+today's node, with its own settings and prompt, `nodeconfig.*`). "Workflow" leaves the screen. "Action" stays the engine's audited,
+undoable change, so the bottom level of the tree is a **Tool**. **This SUPERSEDES the 2026-11-14 reading of decision 2 and of
+`activity.pane.children-are-what-it-works-on` ("steps are the trail cell"):** By Run discloses a run's steps, then each step's
+files; By File keeps its path through the steps (decision 4); versions stay siblings under the step (decision 3). The data is the
+job tree (`GET /api/activity/jobs/{id}`, MCP `fichero_activity_get_job_tree`), the per-page records (decision 7) and the Recipes
+view's per-step rates (decision 37); no second model.
+
+- `activity.run.tree-steps-pages-tools` — **[PARTIAL]** (#7118; engine built, app not) the job tree is Run → Step → File/page (a segment
+  for a segment-scoped run) → Tool, each node with its live state (queued, working now, done, skipped, failed); a step carries its
+  done and total and its time, a page its reason when it failed, a page's `tools[]` the model calls it ran, each with its tool name,
+  model, `model_origin` (teacher, distilled, fine-tuned, shipped), measured error (`error_rate` and `error_measure`, CER or the job's
+  measure from `compute/distillation.md`), seconds, tokens and cost; a field the call did not record is null, never guessed. The same
+  tree is the MCP tool's answer. Acceptance: a run of one step over four pages (done, running, waiting, failed) reads four page rows
+  with those states under the step, the failed one with its reason, and a page that ran a teacher and a distilled model lists both
+  Tools with each model's origin and the distilled one's CER. *Built:* `jobs.tree` page nodes carry `tools`, `JobTree.tools`,
+  `TreeTool`; *Test:* `fichero-server/tests/unit/execution/test_job_tree_run_step_page_tool_7118.py` (2 passed). *Not built:* the
+  engine does not yet record `tool`, `model_origin`, `error_rate` or `seconds` on a call (the tree reads them when a call has them);
+  the app's outline view (below).
+- `activity.run.outline-current-row` — **[GAP]** (#7118) the row being worked on NOW is highlighted and revealed (its ancestors
+  expanded and scrolled to) unless the person has scrolled away; done rows fold under a count ("12 done") that opens on click; a step's
+  counts and the elapsed time update live from the change stream. Acceptance: while page 5 of 20 works, the outline shows it
+  highlighted with the 4 done pages folded under "4 done"; scrolling away stops the reveal until the person selects the run again.
+  *Not built:* the outline view and its model; none has a test yet.
+- `activity.run.failed-page-inline` — **[GAP]** (#7118) a failed page shows its error inline; selecting it offers Retry and Show Page,
+  and its Tools list under it. Acceptance: a failed page row reads its reason on the row, and its selection offers exactly Retry and
+  Show Page. *Not built:* no test yet.
+- `activity.run.page-opens-in-source` — **[GAP]** (#7118) clicking a page row opens that page in Source, its segments shown as they
+  arrive (`source.*`, #7115). Acceptance: clicking the page row of a running Find Lines step opens that page in Source. *Not built:*
+  no test yet.
+
 - `activity.pane.needs-you-first` — **[OK]** (#6599, #6588; supersedes the plain "sorted by state then start" of
   `activity.pane.one-outline-table`) the default order puts first what NEEDS THE PERSON: failed and partial rows, a row paused
   for a cause or stopped at quit, a blocker whose fix is a person's (newest first); then what runs; then what waits or is
