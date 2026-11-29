@@ -1,7 +1,4 @@
 import SwiftUI
-#if os(macOS)
-import AppKit
-#endif
 
 /// The pane head's SPLIT control (Daniel, 2026-08-23: the "+" that lets us
 /// "split it vertical, horizontal").
