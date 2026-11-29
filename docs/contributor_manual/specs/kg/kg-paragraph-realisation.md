@@ -464,18 +464,33 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   sentence the contraction is made against the first object only. Not built: a joined sentence
   whose objects begin with a preposition is never merged (`_is_prepositional_object`), so the
   repeated preposition before each object does not arise there. Tests: in `fichero-server/tests/unit/knowledge/test_paragraph_tables.py`.
-- `kg.para.name-once` — **[GAP]** (#4651, → #6843) the page name is given in full in the first
+- `kg.para.name-once` — **[OK]** (#4651, → #6843) the page name is given in full in the first
   sentence. After it, while the page name stays the subject: a language whose table says the
   subject may be left out (Spanish) leaves it out; any other uses the short name. After a
   sentence whose subject is someone else, the next uses the short name. Today the full name
   is printed in every sentence (17 times in 18). Test (to write):
   `test_the_full_name_is_given_once`.
-- `kg.para.short-name-is-attested` — **[BROKEN]** (#4651, → #6843) the short name is the
+  Built: on the entry path, a sentence whose subject is the page name and whose subject text is the canonical name
+  has it in full the first time; after that, a sentence that follows another with the page name as subject
+  leaves the subject out when its language's table has `subject_may_drop` (Spanish: the verb then opens the sentence with a
+  capital, and stays in lower case after the date or the undated words), and takes the short name
+  otherwise; so does a sentence after one with another subject. A sentence with a hedge keeps a name. A dispute's or
+  a passage pair's sentence is not changed. Tests in `fichero-server/tests/unit/knowledge/test_paragraph_names.py`:
+  `test_the_full_name_is_given_once`, `test_a_language_that_keeps_its_subject_uses_the_short_name`,
+  `test_the_next_sentence_after_another_subject_uses_the_short_name_never_a_dropped_subject`,
+  `test_a_dropped_subject_is_not_said_when_the_sentence_holds_a_hedge`, `test_the_name_is_given_once_on_the_route`.
+- `kg.para.short-name-is-attested` — **[OK]** (#4651, → #6843) the short name is the
   shortest of the entity's own recorded names that is made of words of the canonical name, has
   two words or more, and is no other entity's name in the project; with none, the full name.
   It is never computed from a token: `referring_expression` takes the last word, which for a
   Spanish name with two surnames is the mother's. No pronoun is used while no gender is held.
   Test (to write): `test_a_short_name_is_always_a_recorded_name`.
+  Built: `_short_name` takes the shortest of the entity's `aliases` made of words of the canonical name, with two
+  words or more, that is no other entity's canonical name (`entity_ids_by_canonical_name`); with none, the full
+  name; its segment has the origin `name:<entity id>`, and the sentence keeps the claim's own subject when no
+  short name exists. `referring_expression` is removed. Tests in
+  `fichero-server/tests/unit/knowledge/test_paragraph_names.py`: `test_a_short_name_is_always_a_recorded_name`,
+  `test_the_last_word_rule_is_gone`.
 - `kg.para.recentre-by-frame` — **[GAP]** (#4837, → #6844) a statement whose object is the
   page name is said with the page name as subject only when: the verb, folded, has a frame in
   the language's table; what stands before the name in the object is nothing or one of the
@@ -669,7 +684,7 @@ the behaviour's words before the change. Stages 1 to 3 change the engine only.
 
 #### Step 3.3 — The name once, then an attested short form or nothing (#6843)
 - Behaviours: `kg.para.name-once`, `kg.para.short-name-is-attested`
-- Tests: to write: `test_paragraph_names.py` in fichero-server/tests/unit/knowledge/
+- Tests: `test_paragraph_names.py` in fichero-server/tests/unit/knowledge/
 - Depends on: 2.1
 - Size: S
 

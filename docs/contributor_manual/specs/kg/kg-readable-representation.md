@@ -550,6 +550,8 @@ and tested, reachable from no screen.
   literal "they". Not built: measured 2026-11-21, the full name is printed in 17 of 18
   sentences; and the last-word rule gives the wrong surname for a name with two. The rules are
   now `kg.para.name-once` and `kg.para.short-name-is-attested` (→ #6843).
+  Built since: `referring_expression` is removed; the entry path says the name in full once, then a recorded short
+  name or, where the table allows, no subject (`kg.para.name-once`); `render_aggregation` takes no short name.
 - `kg.read.lexicalisation` — **[MISSING]** (#4650) stage 4 — an (event-type, role) pair → a verb
   phrase in the claim's language, via a per-language table including the INVERSE map
   (`kg.read.recentred-on-page-entity` depends on this) and notarial first→third-person formulas.
