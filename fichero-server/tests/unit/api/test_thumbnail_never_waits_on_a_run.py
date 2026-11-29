@@ -73,3 +73,23 @@ def test_the_stale_thumbnail_is_refreshed_after_it_is_served(client, db, tmp_pat
     fresh = client.get(f"/api/storage/thumbnail/{doc.id}")  # the refresh ran after the first response
     assert fresh.status_code == 200
     assert fresh.headers["cache-control"] == "max-age=86400"
+
+
+def test_a_stale_thumbnail_is_not_refreshed_while_the_inline_permits_are_taken(client, db, tmp_path):
+    from fichero_server.api.routes.system import storage as route
+
+    doc, path = _page(db, tmp_path)
+    assert client.get(f"/api/storage/thumbnail/{doc.id}").status_code == 200
+    now = time.time_ns()
+    os.utime(path, ns=(now + 5_000_000_000, now + 5_000_000_000))
+    taken = 0
+    while route._inline_thumbnail_permits.acquire(blocking=False):
+        taken += 1
+    try:
+        assert client.get(f"/api/storage/thumbnail/{doc.id}").status_code == 200  # stale, served
+        assert client.get(f"/api/storage/thumbnail/{doc.id}").headers["cache-control"] == "no-cache"  # no refresh ran
+    finally:
+        for _ in range(taken):
+            route._inline_thumbnail_permits.release()
+    client.get(f"/api/storage/thumbnail/{doc.id}")  # a permit is free again: this serves stale and refreshes
+    assert client.get(f"/api/storage/thumbnail/{doc.id}").headers["cache-control"] == "max-age=86400"
