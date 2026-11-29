@@ -129,6 +129,13 @@ extension LibraryManager {
         #endif
     }
 
+    /// The engine answered: do what the libraries opened before it did not dare.
+    func runOpensWaitingForTheEngine() {
+        let waiting = openedBeforeReady
+        openedBeforeReady = []
+        for open in waiting { open() }
+    }
+
     /// Kick off the engine load + registry-add for a freshly opened library.
     ///
     /// For a user-picked package (needsSecurityAccess), grant the sandboxed engine
@@ -142,6 +149,14 @@ extension LibraryManager {
         displayName: String,
         needsSecurityAccess: Bool
     ) {
+        // The folder grant and the registry note are engine calls: before the readiness probe has answered they fail
+        // with a refused connection, so they wait for it (`engine.launch.no-engine-call-before-ready`).
+        guard backendIsReady else {
+            openedBeforeReady.append { [self] in
+                loadAndRegister(library, at: url, displayName: displayName, needsSecurityAccess: needsSecurityAccess)
+            }
+            return
+        }
         guard needsSecurityAccess else {
             scheduleLoadWhenBackendReady(for: library)
             Task {
