@@ -168,6 +168,16 @@ def _picture_document_or_404(db: Database, doc_id: str) -> Document:
 _inline_thumbnail_permits = threading.BoundedSemaphore(2)
 
 
+def _refresh_thumbnail_then_release(doc, package_path, db) -> None:
+    """Make the current thumbnail after a stale one was served; the caller took an inline permit, released here."""
+    from fichero_server.db.storage import ensure_thumbnail
+
+    try:
+        ensure_thumbnail(doc, package_path=package_path, db=db)
+    finally:
+        _inline_thumbnail_permits.release()
+
+
 def _inline_content_disposition(filename: str) -> str:
     """Build a Content-Disposition header safe for non-ASCII filenames."""
     ascii_fallback = (
@@ -230,10 +240,12 @@ async def get_thumbnail(
 
             stale = await asyncio.to_thread(last_good_thumbnail, doc, package_path)
             if stale is not None:
-                if not await asyncio.to_thread(thumbnail_is_being_made, doc.id):
-                    background_tasks.add_task(
-                        asyncio.to_thread, ensure_thumbnail, doc, package_path=package_path, db=db
-                    )
+                # The refresh takes an inline permit without waiting and gives it back when done; with none free the
+                # refresh is skipped and the next request tries again, so a grid of stale pages cannot queue N jobs.
+                if not await asyncio.to_thread(thumbnail_is_being_made, doc.id) and _inline_thumbnail_permits.acquire(
+                    blocking=False
+                ):
+                    background_tasks.add_task(_refresh_thumbnail_then_release, doc, package_path, db)
                 perf["cache_state"] = "stale"
                 return FileResponse(stale, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
             if await asyncio.to_thread(thumbnail_is_being_made, doc.id):
