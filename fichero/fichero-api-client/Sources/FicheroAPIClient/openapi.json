@@ -309,6 +309,29 @@
         }
       }
     },
+    "/api/activity/item-states": {
+      "get": {
+        "tags": [
+          "activity",
+          "activity"
+        ],
+        "summary": "Get Item States",
+        "description": "The one source every \"working\" indicator reads (#7119): the job tree's page rows, a folder rolling up its contents.",
+        "operationId": "get_item_states_api_activity_item_states_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemStates"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/activity/jobs": {
       "get": {
         "tags": [
@@ -78310,6 +78333,28 @@
           "name"
         ],
         "title": "InvokeActionRequest"
+      },
+      "ItemStates": {
+        "properties": {
+          "items": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "running",
+                "failed"
+              ]
+            },
+            "type": "object",
+            "title": "Items",
+            "description": "document id \u2192 `running` (the engine has work running on it, or on something under it) or `failed`; a document not listed has nothing running or failed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ItemStates",
+        "description": "Which documents have work running or failed now (`activity.indicators.one-source`, #7119)."
       },
       "JobIdsParams": {
         "properties": {

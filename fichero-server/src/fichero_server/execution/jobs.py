@@ -1071,6 +1071,46 @@ def _tool_of(entry: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def item_states(db: "Database") -> dict[str, str]:
+    """Which documents the engine has work running on, or failed, right now (#7119): the one source of every "working"
+    indicator (Items rows, sidebar, page strip, Source badge).
+
+    A page's state is its newest page row's (a retry that runs supersedes the old failure); `running` and `failed` are
+    listed, `waiting` and `done` are not. A folder takes `running` when anything under it runs, else `failed` when anything
+    under it failed."""
+    _ensure(db)
+    rows = db.execute_fetchall(
+        "SELECT subject, state FROM (SELECT subject, state, row_number() OVER (PARTITION BY subject "
+        "ORDER BY created_at DESC, id DESC) AS n FROM jobs WHERE kind NOT IN "
+        f"({', '.join('?' for _ in RUN_KINDS)}) AND subject IS NOT NULL) WHERE n = 1 AND state IN ('running', 'failed')",
+        list(RUN_KINDS),
+        committed=True,
+    )
+    own = {subject: state for subject, state in rows}
+    if not own:
+        return {}
+    known = {
+        doc: parent
+        for doc, parent in db.execute_fetchall(
+            f"SELECT id, parent_id FROM documents WHERE id IN ({', '.join('?' for _ in own)})",
+            list(own),
+            committed=True,
+        )
+    }
+    states = {doc: state for doc, state in own.items() if doc in known}
+    rank = {"running": 2, "failed": 1}
+    for doc, state in list(states.items()):
+        seen = {doc}
+        parent = known[doc]
+        while parent and parent not in seen:
+            seen.add(parent)
+            if rank[states.get(parent, "failed")] < rank[state] or parent not in states:
+                states[parent] = state
+            row = db.execute_fetchall("SELECT parent_id FROM documents WHERE id = ?", [parent], committed=True)
+            parent = row[0][0] if row else None
+    return states
+
+
 def tree(db: "Database", job_id: str) -> dict[str, Any] | None:
     """A job and its descendants, each with the pages under it done and in all
     (`activity.jobs-are-a-tree`: "progress ... roll[s] up the tree")."""

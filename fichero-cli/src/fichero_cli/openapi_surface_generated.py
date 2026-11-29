@@ -672,6 +672,17 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("get-item-states")
+    def activity_get_item_states_get(
+        ctx: typer.Context,
+    ) -> None:
+        """Get Item States (GET /api/activity/item-states)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/activity/item-states"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("list-background-jobs")
     def activity_list_background_jobs_get(
         ctx: typer.Context,

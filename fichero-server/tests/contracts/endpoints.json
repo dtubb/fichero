@@ -429,6 +429,16 @@
       },
       {
         "method": "GET",
+        "path": "/activity/item-states",
+        "operation_id": "get_item_states_api_activity_item_states_get",
+        "summary": "Get Item States",
+        "path_params": [],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "ItemStates"
+      },
+      {
+        "method": "GET",
         "path": "/activity/jobs",
         "operation_id": "list_background_jobs_api_activity_jobs_get",
         "summary": "List Background Jobs",
