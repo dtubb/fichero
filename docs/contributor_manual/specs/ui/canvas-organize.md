@@ -468,6 +468,10 @@ file, then function.
   its members are `member_of` links; a thing can be in several sets; adding to a set changes no
   parent and no sort order. Test:
   `fichero-server/tests/unit/models/test_sets.py::test_a_set_holds_items_from_two_folders_and_moves_none`.
+  The generic canvas item actions leave sets alone: `canvas.item.create` with kind `set`, a change of kind to or
+  from `set`, and `canvas.item.delete` of a set each answer 422 and point to `/api/organize/sets`, so a set is
+  never made without its label and kind checks or deleted with its `member_of` links left standing. Test:
+  `fichero-server/tests/unit/models/test_canvas_items_keep_sets_apart.py`.
 - `canvas-organize.order.items` — **[OK]** (→ #5548; engine) a named order over pages and documents is a reading order whose entries point at items (the
   reading-order records widened, one renumbering rule, no second pair of tables); it belongs to a
   set, group or folder; positions are fractions, so placing one item writes one row;

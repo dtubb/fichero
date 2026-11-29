@@ -1630,7 +1630,8 @@ unknown page, or a stage with no Try, is 404. Read-only.
 `POST /api/organize/sets`
 
 - Makes a set on a folder's board: a canvas item of kind `set` with a label and a set kind. Members are
-  `member_of` typed links; no document moves. `422` for an empty label or set kind, `404` for no such folder.
+  `member_of` typed links; no document moves. `422` for an empty label or set kind, `404` for no such folder. The generic `/api/canvas/folders/{id}/canvas-items` routes refuse a set (`422`) to
+  make, re-kind or delete one; a set is made and deleted here.
 
 `PATCH /api/organize/sets/{set_id}`
 
