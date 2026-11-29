@@ -773,7 +773,8 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   branch or a repo file) and named, the new title naming everything not shown done in at most 120 characters, never cut (a longer one is a question), the
   full list of what is left in the comment (review 2026-11-28); `--newest` reads
   the newest first; obsolete: an exact, dated quote of a spec under docs/; residue: a new title) and anything
-  else is a question. A residue is retitled and kept, never closed (`undo` restores the title). A held issue is applied again only when the judge reads it after it was held. Each batch is a `judged` row
+  else is a question. A residue is retitled and kept, never closed (`undo` restores the title). A held issue is applied again only when the judge reads it after it was held. `triage-bulk recheck` reads every held `fixed` one by one (not a tenth) and closes only those the second model agrees with; the
+  rest stay open, each read once (manager 2026-11-28). Each batch is a `judged` row
   with its cost, and the verb prints the projected cost of the rest. Tests: `fichero-builder/tests/test_bulk_triage.py`.
 - `local.triage.bulk` [OK] (owner 2026-11-28, master plan section 11.1; roadmap step 9) (`bulk_triage.py`) — `builder triage-bulk
   plan` reads only and sorts every open issue: `fixed` (a commit on the land branch says Fixes/Closes/Resolves #N and no landing

@@ -245,3 +245,22 @@ def test_the_judge_reads_each_issue_body_whole_and_one_over_the_limit_is_a_quest
     d = {x["issue"]: x for x in out}
     assert d[2]["class"] == "question" and str(bt.BODY_MAX) in d[2]["evidence"] and d[1]["class"] == "question"
     assert bt.judge_batch(tmp_path, issues[1:], "integration", lambda p: seen.append(p) or ("", 9.0))[1] == 0.0, "no call when none fits"
+
+
+def test_recheck_reads_every_held_fixed_and_closes_only_those_the_review_agrees_with(tmp_path, monkeypatch):
+    """Manager 2026-11-28: one bad sample held good closes; the held ones are each read, once."""
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    (tmp_path / "harness.toml").write_text("")
+    dec = [{"issue": n, "title": f"t{n}", "class": "fixed", "evidence": f"e{n}", "action": "close", "judged": "2000-01-01T00:00:00"} for n in (1, 2, 3)]
+    dec.append({"issue": 4, "title": "t4", "class": "residue", "evidence": "e4", "action": "retitle", "new_title": "left of 4"})
+    bt.plan_path().write_text(json.dumps({"decisions": dec}))
+    for n, c in ((1, "fixed"), (2, "fixed"), (3, "fixed"), (4, "residue")):
+        journal.append("triage-bulk", what="held", batch="tb-1-4", issue=n, cls=c)
+    journal.append("triage-bulk", what="closed", batch="tb-x", issue=3, cls="fixed")  # closed since: never read again
+    calls, asked = [], []
+    monkeypatch.setattr(bt, "_gh", lambda gh, root, *a: calls.append(a) or '{"body": "b"}')
+    r = bt.recheck(tmp_path, ask=lambda q: asked.append(q) or ("AGREE\nshown" if "#1 " in q else "DISAGREE\nnot shown"))
+    assert (r["closed"], r["kept"]) == (1, 1) and len(asked) == 2, "every held fixed read, one by one; the residue is not a fixed"
+    assert [a[2] for a in calls if a[:2] == ("issue", "close")] == ["1"]
+    assert bt.recheck(tmp_path, ask=lambda q: asked.append(q) or "AGREE") == {"batch": "", "closed": 0, "kept": 0} and len(asked) == 2, "read once"
+    assert bt.undo(tmp_path, r["batch"]) == 1

@@ -256,7 +256,7 @@ def main(argv=None) -> int:
     rm.add_argument("what", choices=("check", "questions")), rm.add_argument("--root", default=str(Path.cwd())), rm.add_argument("--gh", default="gh")
     rm.add_argument("--json", action="store_true"), rm.add_argument("--all", action="store_true", help="questions: answered ones too"), rm.add_argument("--state")
     tb = sub.add_parser("triage-bulk", help="the backlog triage in bulk: `plan` reads only; `apply` closes the next 50 with evidence, a tenth reviewed by a second model; `undo BATCH` reopens a batch")
-    tb.add_argument("what", choices=("plan", "judge", "apply", "undo")), tb.add_argument("batch", nargs="?", default="")
+    tb.add_argument("what", choices=("plan", "judge", "apply", "recheck", "undo")), tb.add_argument("batch", nargs="?", default="")
     tb.add_argument("--batches", type=int, default=1, help="judge: how many batches of 50 a worker reads (each one's cost is a row)")
     tb.add_argument("--newest", action="store_true", help="judge: the newest issues first")
     tb.add_argument("--root", default=str(Path.cwd())), tb.add_argument("--gh", default="gh"), tb.add_argument("--state")
