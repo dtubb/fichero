@@ -81,6 +81,8 @@ KNOWN_VIOLATIONS: dict[str, str] = {
     "Views/Capture/CaptureInlineRowIOS.swift": "hygiene — capture-queue row thumbnail uses UIImage; split out of FicheroApp_iOS.swift by file_length; iOS-only",
     "Models/Platform/PlatformAliases.swift": "THE platform bridge: NSColor/UIColor, NSFont/UIFont, NSImage/UIImage and the representable aliases; sanctioned by design",
     "Models/Platform/PlatformPasteboard.swift": "platform bridge: NSPasteboard/UIPasteboard behind one API; sanctioned by design",
+    "Models/Segments/Clipboard/SegmentClipboard.swift": "#7111 — the segments pasteboard type (Fichero geometry + plain text) is written and read with NSPasteboard behind #if canImport(AppKit); no SwiftUI equivalent for a custom pasteboard type",
+    "Views/Preview/ImageViewer/Regions/Zoomable/ZoomableImagePreview+SegmentClipboard.swift": "#7111 — Copy/Cut/Paste in the Preview read NSPasteboard.general types and hand NSItemProvider to the menu commands; macOS-only pasteboard",
     "Models/SpaceTheme.swift": "#2713 — Spatial renderer color bridge uses NSColor/UIColor behind #if canImport; #2101",
     "Models/WorkflowExporter.swift": "NSOpenPanel/NSSavePanel for workflow import/export, #if canImport(AppKit) (#2101)",
     "Services/ImageEditingService.swift": "NSImage/UIImage conversion for Core Image output, #if canImport (#2101)",
