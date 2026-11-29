@@ -21,7 +21,7 @@ by enumerating them (`a79b901d8`).
 from __future__ import annotations
 
 import uuid
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -335,7 +335,7 @@ def _invert_order_create(before, after, ctx: ActionContext):
     if not after:
         return None
     order_id = after.get("order_id")
-    return ("reading_order.delete", {"order_id": order_id}) if order_id else None
+    return ("reading_order.discard", {"order_id": order_id}) if order_id else None
 
 
 @action(
@@ -1023,6 +1023,22 @@ def _invert_order_delete(before, after, ctx: ActionContext):
     return ("reading_order.restore", {"order_id": order_id}) if order_id else None
 
 
+def _soft_delete_order(db: Database, order: ReadingOrder):
+    order.deleted_at = utc_now()
+    db.save(order)
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[order.id],
+        before={"order_id": order.id, "deleted": False},
+        after={"order_id": order.id, "deleted": True},
+        emit_type="reading_order.deleted",
+        pass_ids=[order.pass_id],
+        document_ids=[order.document_id],
+    )
+    return {"order_id": order.id, "deleted": True}, spec
+
+
 @action(
     "reading_order.delete",
     ReadingOrderDeleteParams,
@@ -1039,19 +1055,20 @@ def _action_order_delete(db: Database, params: ReadingOrderDeleteParams, ctx: Ac
             status_code=409,
             detail="the as-written order is the page's own order and cannot be deleted",
         )
-    order.deleted_at = utc_now()
-    db.save(order)
+    return _soft_delete_order(db, order)
 
-    spec = ChangeSpec(
-        domains=["reading_order"],
-        target_ids=[order.id],
-        before={"order_id": order.id, "deleted": False},
-        after={"order_id": order.id, "deleted": True},
-        emit_type="reading_order.deleted",
-        pass_ids=[order.pass_id],
-        document_ids=[order.document_id],
-    )
-    return {"order_id": order.id, "deleted": True}, spec
+
+@action(
+    "reading_order.discard",
+    ReadingOrderDeleteParams,
+    domains=["reading_order"],
+    undoable=True,
+    invert=_invert_order_delete,
+)
+def _action_order_discard(db: Database, params: ReadingOrderDeleteParams, ctx: ActionContext):
+    """Take back a `reading_order.create`: soft-deletes the order it made, the as-written one too.
+    A person deletes with `reading_order.delete`, which keeps the as-written order."""
+    return _soft_delete_order(db, _live_order(db, params.order_id))
 
 
 @action(
@@ -1769,11 +1786,24 @@ class FlowRemoveParams(BaseModel):
     entry_id: str
 
 
+class ReadingOrderEntryRestore(BaseModel):
+    """One entry a `flow_remove` took: the fields of `ENTRY_FIELDS`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    order_id: str
+    segment_id: str
+    position: float
+    parent_entry_id: Optional[str] = None
+    version: int = 1
+
+
 class FlowRestoreParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     order_id: str
-    entries: list[dict]
+    entries: list[ReadingOrderEntryRestore] = Field(max_length=5000)
 
 
 def _invert_flow_remove(before, after, ctx: ActionContext):
@@ -1808,10 +1838,8 @@ def _action_flow_remove(db: Database, params: FlowRemoveParams, ctx: ActionConte
     taken = [row for row in every if row.id in doomed]
     snapshot = [{field: getattr(row, field) for field in ENTRY_FIELDS} for row in taken]
     pages = {order.document_id, previous.document_id}
+    pages.update(seg.document_id for seg in db.query_in(Segment, "id", sorted({row.segment_id for row in taken})))
     for row in taken:
-        segment = db.get(Segment, row.segment_id)
-        if segment is not None:
-            pages.add(segment.document_id)
         db.delete(row)
 
     spec = ChangeSpec(
@@ -1835,7 +1863,7 @@ def _action_flow_remove(db: Database, params: FlowRemoveParams, ctx: ActionConte
 def _action_flow_restore(db: Database, params: FlowRestoreParams, ctx: ActionContext):
     """Write back the entries a `flow_remove` took, where they were."""
     order = _live_order(db, params.order_id)
-    restore_segment_entries(db, params.entries)
+    restore_segment_entries(db, [row.model_dump() for row in params.entries])
     spec = ChangeSpec(
         domains=["reading_order"],
         target_ids=[order.id],
@@ -1854,7 +1882,7 @@ class FlowContinuation(BaseModel):
     order_id: str
     order_name: str
     #: "outgoing": the first segment is on the page asked about; "incoming": the second is.
-    direction: str
+    direction: Literal["outgoing", "incoming"]
     #: The second entry: what `flow_update` and `flow_remove` take.
     entry_id: str
     from_segment_id: str
@@ -1863,9 +1891,12 @@ class FlowContinuation(BaseModel):
     to_page_id: str
     from_page_name: str
     to_page_name: str
-    #: The segment's kind and its number among its page's segments of that kind in page order: "Region 3".
-    from_label: str
-    to_label: str
+    #: The segment's kind and its number among its page's segments of that kind in page order (region, 3);
+    #: the app words it ("Region 3") in the reader's language.
+    from_kind: str
+    from_number: int
+    to_kind: str
+    to_number: int
 
 
 class FlowContinuationsResponse(BaseModel):
@@ -1875,15 +1906,14 @@ class FlowContinuationsResponse(BaseModel):
     withheld: int = 0
 
 
-def _segment_label(db: Database, segment: Segment, cache: dict[str, list[Segment]]) -> str:
+def _segment_number(db: Database, segment: Segment, cache: dict[str, list[Segment]]) -> int:
     if segment.document_id not in cache:
         cache[segment.document_id] = sorted(
             (row for row in db.query(Segment, document_id=segment.document_id) if row.deleted_at is None),
             key=_segment_order_key,
         )
     same_kind = [row for row in cache[segment.document_id] if row.kind == segment.kind]
-    number = next((i for i, row in enumerate(same_kind, 1) if row.id == segment.id), 0)
-    return f"{segment.kind.capitalize()} {number}"
+    return next((i for i, row in enumerate(same_kind, 1) if row.id == segment.id), 0)
 
 
 @router.get("/flows/document/{document_id}", response_model=FlowContinuationsResponse)
@@ -1909,22 +1939,28 @@ async def flow_continuations(
         if order.deleted_at is not None or order.kind != ReadingOrderKind.flow.value:
             continue
         level = entries_in_sequence(db, order.id)
-        segments = {row.id: db.get(Segment, row.segment_id) for row in level}
+        by_id = {seg.id: seg for seg in db.query_in(Segment, "id", sorted({row.segment_id for row in level}))}
+        segments = {row.id: by_id.get(row.segment_id) for row in level}
         for before, after in zip(level, level[1:]):
             first, second = segments[before.id], segments[after.id]
             if first is None or second is None or first.document_id == second.document_id:
                 continue
             if document_id not in (first.document_id, second.document_id):
                 continue
-            first_page, second_page = db.get(Document, first.document_id), db.get(Document, second.document_id)
             found.append((FlowContinuation(
                 order_id=order.id, order_name=order.name,
                 direction="outgoing" if first.document_id == document_id else "incoming",
                 entry_id=after.id, from_segment_id=first.id, to_segment_id=second.id,
                 from_page_id=first.document_id, to_page_id=second.document_id,
-                from_page_name=first_page.name if first_page else "", to_page_name=second_page.name if second_page else "",
-                from_label=_segment_label(db, first, labels), to_label=_segment_label(db, second, labels),
+                from_page_name="", to_page_name="",
+                from_kind=first.kind, from_number=_segment_number(db, first, labels),
+                to_kind=second.kind, to_number=_segment_number(db, second, labels),
             ), second.document_id if first.document_id == document_id else first.document_id))
+    names = {doc.id: doc.name for doc in db.query_in(
+        Document, "id", sorted({c.from_page_id for c, _o in found} | {c.to_page_id for c, _o in found}))}
+    for crossing, _other in found:
+        crossing.from_page_name = names.get(crossing.from_page_id, "")
+        crossing.to_page_name = names.get(crossing.to_page_id, "")
     readable = set(readable_documents(request, x_fichero_library_path, sorted({other for _c, other in found})))
     kept = [row for row, other in found if other in readable]
     kept.sort(key=lambda row: (row.direction != "outgoing", row.order_name, row.entry_id))
