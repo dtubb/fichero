@@ -301,7 +301,7 @@ rest are proposed, and their names are checked by `source.metadata.each-field-ha
 
 - **Where it opens.** The Segments pane's bottom bar has the shared five controls; **Metadata** opens a menu with one
   switch per field of the icon table, in that order, and a "Other Readings" group with one switch per reader on the
-  page. The pane menu at the head's top right keeps List, Strip and Grid and loses both submenus.
+  page. The pane menu at the head's far left keeps List, Strip and Grid and loses both submenus.
 - **Empty.** A page with no segments shows the pane's existing "No Reading Order" state; the Metadata menu still
   opens and its switches still hold. A field no segment on the page has is listed with its switch and draws nothing.
 - **Loading.** While the page's segments are loading the rows show what has arrived; an icon whose fact has not
