@@ -283,6 +283,7 @@ struct ModelChipToolbarItem: View {
         // retry itself is indistinguishable from a real absence.
         //
         // Bounded, because "not set" IS a legitimate answer and must not spin.
+        guard await appState.waitForEngineReady() else { return }
         for attempt in 0..<6 {
             do {
                 defaults = try await appState.fetchAIDefaults()

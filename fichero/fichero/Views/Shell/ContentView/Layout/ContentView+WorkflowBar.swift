@@ -130,6 +130,7 @@ extension ContentView {
                 // already on, which loses a race with the engine coming up —
                 // the model chip already learned this the hard way, and one
                 // lost race here left the per-step pin menu EMPTY forever.
+                guard await appState.waitForEngineReady() else { return }
                 for attempt in 0..<6 {
                     if let loaded = try? await appState.fetchAIDefaults() {
                         cachedAIDefaults = loaded

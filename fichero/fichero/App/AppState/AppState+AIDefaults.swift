@@ -2,6 +2,17 @@ import FicheroAPIClient
 import Foundation
 
 extension AppState {
+    /// Returns once the engine has passed its readiness probe, or false when the task is cancelled first: a call made
+    /// earlier is refused (`engine.launch.no-engine-call-before-ready`).
+    /// ponytail: polls every 200 ms; an Observation-driven wait is the upgrade if more callers need it.
+    func waitForEngineReady() async -> Bool {
+        while !isBackendRunning {
+            guard !Task.isCancelled else { return false }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        return true
+    }
+
     func fetchAIDefaults() async throws -> AIDefaults {
         let response = try await ficheroClient.api.getAiDefaultsApiSettingsAiDefaultsGet(headers: .init())
         switch response {
