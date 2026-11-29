@@ -742,6 +742,8 @@ def write_page_into_library(
         row.language = segment.language
         row.script = segment.script
         row.direction = segment.direction
+        if row.kind in ("line", "region"):
+            row.orientation = segment.orientation
         meta = _from_the_file(format_name)
         if segment.language:
             row.language_meta = dict(meta)
