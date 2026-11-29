@@ -236,11 +236,16 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
   (`knowledge/graph.py::_build_cached`, `_cache_signature`). Pinned:
   `tests/unit/kg/test_kg_untested_symbols.py` (the key),
   `tests/unit/api/test_trash_full_graph_leaves_it_out_5406.py` (the Trash).
-- `kg.graph.built-from-rows-not-models` — **[GAP]** (#6760, #5551) the cached graph is built
+- `kg.graph.built-from-rows-not-models` — **[PARTIAL]** (#6760, #5551) the cached graph is built
   from the link table's rows (ids and counts) and the names' id, name and type, never by
-  hydrating every statement into a model: 4.4 s and about 1 GB at 50,000 statements today for a
-  graph of 12,500 nodes and 67,000 edges; 20 s and 8.5 GB at 500,000. *Test:* a case in `test_kg_graph_build_perf.py`
-  (not yet written).
+  hydrating every statement into a model: 4.4 s and about 1 GB at 50,000 statements before, for a
+  graph of 12,500 nodes and 67,000 edges; 20 s and 8.5 GB at 500,000. Built: `build_full_graph`
+  and `build_full_cooccurrence` read plain column rows (`Database.kg_graph_rows`) and build the
+  graph from them (`knowledge/graph.py::build_graph_from_rows`), so no `KnowledgeClaim` or
+  `KnowledgeEntity` is made; the cold build at 50,000 statements measured 2.0 s on the perf
+  case. Not built: it reads the statements table's columns (ids, JSON lists, metadata), not the
+  link table, and memory is not measured. Pinned: `tests/unit/kg/test_graph.py::TestCachedGraphFromRows`.
+  *Test:* a ceiling in `test_kg_graph_build_perf.py` (not yet set).
 - `kg.graph.measures-take-a-scope` — **[GAP]** (#5551, #5032) centrality, PageRank, communities and
   co-occurrence take a scope (a folder, a box, a set of names) and are refused, with the reason,
   above a stated number of edges for the whole project; a long one is a job the Activity pane
