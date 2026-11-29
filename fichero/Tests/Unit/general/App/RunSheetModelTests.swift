@@ -16,7 +16,9 @@ struct RunSheetModelTests {
     @Test("a cloud model shows its price per million tokens; unpriced says so; local has none")
     func cost() {
         let priced = SharedModelPricing(inputPerMillion: 3, outputPerMillion: 15.5)
-        #expect(RunSheetCost.line(isLocal: false, pricing: priced) == "$3 in / $15.50 out per million tokens")
+        let line = RunSheetCost.line(isLocal: false, pricing: priced)
+        #expect(line.contains(3.0.formatted(.currency(code: "USD"))) && line.contains(15.5.formatted(.currency(code: "USD"))))
+        #expect(line.contains("per million tokens"))
         #expect(RunSheetCost.line(isLocal: false, pricing: nil).contains("no price"))
         #expect(RunSheetCost.line(isLocal: true, pricing: priced) == "Runs on this Mac: no cost.")
     }

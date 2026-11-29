@@ -170,9 +170,9 @@ def test_a_run_on_pages_is_scoped_to_them_and_uses_the_chosen_model(client, db, 
     assert {(c["provider_override"], c["model_override"]) for c in detail["runs"]} == {("omlx", "some-reader")}
 
 
-def test_a_model_that_is_not_provider_slash_name_is_refused(client, db, pages, tmp_path):
+def test_a_model_that_is_not_provider_slash_name_is_refused_before_any_work(client, db, pages, tmp_path):
     _save(client, _recipe(tmp_path, *STEPS))
 
     r = client.post("/api/recipes/project/start", json={"steps": ["read"], "documents": [pages[0].id], "model": "just-a-name"})
 
-    assert r.status_code == 422 and "provider/model" in r.text, r.text
+    assert r.status_code == 422 and "model" in r.text, r.text

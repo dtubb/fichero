@@ -2640,11 +2640,11 @@ class StartRequest(BaseModel):
         "run `steps` on these segments alone (regions, lines, words), as the segment context menu's Run Step does "
         "(`segment-actions.run-step-on-selection`, #6069); a step that works on pages is refused in words; never with "
         "`folder_id`, `documents` or `first_pages`"))
-    input_reading: Optional[str] = Field(default=None, description=(
+    input_reading: Optional[str] = Field(default=None, max_length=200, description=(
         "with `segments`: the reading their text is taken from, `current` (the default), a reading level (`modernised`) or a run or reading "
         "id; a segment without it is left out and counted, and a selection where none has it is refused "
         "(`segment-actions.input-reading-is-chosen-and-says-what-it-read`, #7112)"))
-    model: Optional[str] = Field(default=None, description=(
+    model: Optional[str] = Field(default=None, max_length=300, pattern=r"^[^/\s]+/\S+$", description=(
         "`provider/model` the run's workflow steps use instead of the recipe's pin, as the run sheet chooses it "
         "(`segment-actions.run-sheet-from-the-outline`, #7112); a cloud model still follows the project's cloud rule and caps"))
     run_cap_usd: Optional[float] = Field(default=None, ge=0, description=(

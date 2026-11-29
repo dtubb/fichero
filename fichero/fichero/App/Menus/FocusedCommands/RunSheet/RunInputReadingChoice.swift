@@ -16,9 +16,10 @@ struct RunInputReadingChoice: Equatable, Identifiable {
 
     /// Current first, then each level; a level with counts says "N of M" so a choice that leaves segments out says so.
     static func list(levels: [Level]) -> [RunInputReadingChoice] {
-        [.init(value: nil, title: "Current reading")] + levels.map {
+        [.init(value: nil, title: String(localized: "Current reading", comment: "Run sheet: read each segment's current reading"))] + levels.map {
             if let have = $0.have, let total = $0.total {
-                .init(value: $0.id, title: "\($0.title) (\(have) of \(total))")
+                .init(value: $0.id, title: String(localized: "\($0.title) (\(have) of \(total))",
+                                         comment: "Run sheet: a reading level and how many of the selection have it"))
             } else {
                 .init(value: $0.id, title: $0.title)
             }

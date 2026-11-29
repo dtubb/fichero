@@ -104706,12 +104706,15 @@
           },
           "input_reading": {
             "type": "string",
+            "maxLength": 200,
             "nullable": true,
             "title": "Input Reading",
             "description": "with `segments`: the reading their text is taken from, `current` (the default), a reading level (`modernised`) or a run or reading id; a segment without it is left out and counted, and a selection where none has it is refused (`segment-actions.input-reading-is-chosen-and-says-what-it-read`, #7112)"
           },
           "model": {
             "type": "string",
+            "maxLength": 300,
+            "pattern": "^[^/\\s]+/\\S+$",
             "nullable": true,
             "title": "Model",
             "description": "`provider/model` the run's workflow steps use instead of the recipe's pin, as the run sheet chooses it (`segment-actions.run-sheet-from-the-outline`, #7112); a cloud model still follows the project's cloud rule and caps"

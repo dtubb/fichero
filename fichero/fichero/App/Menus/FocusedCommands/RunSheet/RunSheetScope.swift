@@ -1,19 +1,22 @@
 import Foundation
 
 /// What a run sheet runs on (`segment-actions.run-sheet-from-the-outline`, #7112): the segments or the pages under
-/// a selection, or the page being read.
+/// a selection.
 enum RunSheetScope: Equatable {
     case segments([String])
     case pages([String])
-    case currentPage(String)
 
-    /// "3 segments", "1 page".
-    var countLine: String {
-        switch self {
-        case .segments(let ids): "\(ids.count) \(ids.count == 1 ? "segment" : "segments")"
-        case .pages(let ids): "\(ids.count) \(ids.count == 1 ? "page" : "pages")"
-        case .currentPage: "1 page"
+    /// "Run on 3 segments", "Run on 1 page": the count agrees with its noun in the reader's language.
+    var runOnLine: String {
+        let text = switch self {
+        case .segments(let ids):
+            AttributedString(localized: "Run on ^[\(ids.count) segment](inflect: true)",
+                             comment: "Run sheet title: what the run covers; the count and its noun agree")
+        case .pages(let ids):
+            AttributedString(localized: "Run on ^[\(ids.count) page](inflect: true)",
+                             comment: "Run sheet title: what the run covers; the count and its noun agree")
         }
+        return String(text.characters)
     }
 
     /// The reading to read applies to segments only (`input_reading` is refused without `segments`).
@@ -26,7 +29,6 @@ enum RunSheetScope: Equatable {
         switch self {
         case .segments: []
         case .pages(let ids): ids
-        case .currentPage(let id): [id]
         }
     }
 }

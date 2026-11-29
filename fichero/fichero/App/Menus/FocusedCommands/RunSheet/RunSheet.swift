@@ -17,10 +17,7 @@ struct RunSheet: View {
 
     private var store: RecipeSetupStore { library.recipeSetupStore }
     private var steps: [Components.Schemas.RedoStep] { store.redoSteps }
-    private var models: [SharedModelChoice] {
-        SharedModelListBuilder.build(providers: WorkflowRunProviderCache.shared.providers, tierDefaults: [])
-            .filter { !isModelAliasProviderId($0.provider) }
-    }
+    @State private var models: [SharedModelChoice] = []
     private var readings: [RunInputReadingChoice] {
         RunInputReadingChoice.list(levels: RecipeJobAnswers.normaliseLevels.map { .init(id: $0.id, title: $0.title) })
     }
@@ -28,7 +25,7 @@ struct RunSheet: View {
 
     var body: some View {
         Form {
-            Text("Run on \(item.scope.countLine)").font(.headline)
+            Text(item.scope.runOnLine).font(.headline)
             Picker("Step", selection: $stepIndex) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { Text($0.element.name).tag($0.offset) }
             }
@@ -53,6 +50,10 @@ struct RunSheet: View {
         }
         .padding()
         .frame(minWidth: 380)
+        .task {
+            models = SharedModelListBuilder.build(providers: WorkflowRunProviderCache.shared.providers, tierDefaults: [])
+                .filter { !isModelAliasProviderId($0.provider) }
+        }
         .task(id: modelId) { await loadPrice() }
     }
 
