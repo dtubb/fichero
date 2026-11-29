@@ -264,3 +264,6 @@ def test_recheck_reads_every_held_fixed_and_closes_only_those_the_review_agrees_
     assert [a[2] for a in calls if a[:2] == ("issue", "close")] == ["1"]
     assert bt.recheck(tmp_path, ask=lambda q: asked.append(q) or "AGREE") == {"batch": "", "closed": 0, "kept": 0} and len(asked) == 2, "read once"
     assert bt.undo(tmp_path, r["batch"]) == 1
+    r2 = bt.recheck(tmp_path, cls="residue", ask=lambda q: "AGREE\nleft is shown")
+    assert r2["closed"] == 1 and ("issue", "edit", "4", "--title", "left of 4") in calls and not any(a[:3] == ("issue", "close", "4") for a in calls)
+    assert bt.undo(tmp_path, r2["batch"]) == 1 and ("issue", "edit", "4", "--title", "t4") in calls, "undo restores the title"

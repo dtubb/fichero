@@ -407,7 +407,7 @@ def recheck(root, gh: str = "gh", ask=None, cls: str = "fixed") -> dict:
     rows = [r for r in journal.read_cached() if r.get("event") == "triage-bulk"]
     gone = {r["issue"] for r in rows if r.get("what") in ("closed", "retitled", "rechecked")}
     held = {r["issue"] for r in rows if r.get("what") == "held" and r.get("cls") == cls}
-    todo = [d for d in p["decisions"] if d["issue"] in held and d["issue"] not in gone and d["class"] == cls and d["action"] == "close"]
+    todo = [d for d in p["decisions"] if d["issue"] in held and d["issue"] not in gone and d["class"] == cls and d["action"] in ("close", "retitle")]
     if not todo:
         return {"batch": "", "closed": 0, "kept": 0}
     bid = f"tb-recheck-{todo[0]['issue']}-{todo[-1]['issue']}"
@@ -418,9 +418,15 @@ def recheck(root, gh: str = "gh", ask=None, cls: str = "fixed") -> dict:
     for d in todo:
         ok, why = verdicts[d["issue"]]
         journal.append("triage-bulk", what="rechecked", batch=bid, issue=d["issue"], cls=cls, agrees=ok, why=why, model=model)
-        if ok:
+        undo_line = f"Batch {bid}; undo with `builder triage-bulk undo {bid}`."
+        if ok and d["action"] == "retitle":  # a residue: retitled and kept, never closed
+            _gh(gh, root, "issue", "edit", str(d["issue"]), "--title", d["new_title"])
+            _gh(gh, root, "issue", "comment", str(d["issue"]), "--body", f"Retitled by the backlog triage (residue, every one reviewed): {d['evidence']}.\nIt was: {d['title']}\n\n{undo_line}")
+            journal.append("triage-bulk", what="retitled", batch=bid, issue=d["issue"], cls=cls, was=d["title"], title=d["new_title"])
+            closed += 1
+        elif ok:
             _gh(gh, root, "issue", "close", str(d["issue"]), "--reason", GH_REASON[cls], "--comment",
-                f"Closed by the backlog triage ({cls}, every one reviewed): {d['evidence']}.\n\nBatch {bid}; undo with `builder triage-bulk undo {bid}`.")
+                f"Closed by the backlog triage ({cls}, every one reviewed): {d['evidence']}.\n\n{undo_line}")
             journal.append("triage-bulk", what="closed", batch=bid, issue=d["issue"], cls=cls, evidence=d["evidence"])
             closed += 1
     return {"batch": bid, "closed": closed, "kept": len(todo) - closed}
@@ -454,7 +460,7 @@ def main(a) -> int:
             r = apply(a.root, a.gh)
             print(json.dumps(r))
         elif a.what == "recheck":
-            print(json.dumps(recheck(a.root, a.gh)))
+            print(json.dumps(recheck(a.root, a.gh, cls=a.cls)))
         elif a.what == "undo":
             print(f"reopened {undo(a.root, a.batch, a.gh)} issue(s) of {a.batch}")
         return 0
