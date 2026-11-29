@@ -283,7 +283,7 @@ struct PreviewWhatToShowMenuGuardTests {
     func fiveSwitchesByName() throws {
         let toolbar = try String(
             contentsOf: AppSource.root().appendingPathComponent(
-                "Views/Shell/PaneHead/SourceShowMenu.swift"
+                "Views/Shell/PaneHead/Source/SourceShowMenu.swift"
             ), encoding: .utf8
         )
         for title in [
