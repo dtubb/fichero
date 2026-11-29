@@ -34,6 +34,8 @@ struct RunStepOnSegmentsMenu: View {
                         Task { await run(step.steps, library: library) }
                     }
                 }
+                Divider()
+                Button("Run Step…") { RunSheetPresenter.shared.present(.selectedSegments(ids), libraryId: library.id) }
             }
         }
     }

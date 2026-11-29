@@ -22,6 +22,8 @@ struct RunStepAgainOnSelectionMenu: View {
                 ForEach(library.recipeSetupStore.redoSteps, id: \.steps) { step in
                     Button(Self.itemTitle(step: step.name, count: pages.count)) { Task { await run(step.steps, library: library) } }
                 }
+                Divider()
+                Button("Run Step…") { RunSheetPresenter.shared.present(.selectedPages(pages), libraryId: library.id) }
             }
         }
     }

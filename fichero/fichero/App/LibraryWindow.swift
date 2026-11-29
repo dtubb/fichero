@@ -252,6 +252,13 @@ struct LibraryWindow: View {
     // App-level sheet presenters, split out from the onChange chain in `body`.
     private var libraryWindowSheets: some View {
         libraryWindowChrome
+        // The run sheet (`segment-actions.run-sheet-from-the-outline`, #7112): shown by the window of the project it names.
+        .sheet(item: Binding(
+            get: { RunSheetPresenter.shared.item.flatMap { $0.libraryId == windowState.libraryId ? $0 : nil } },
+            set: { if $0 == nil { RunSheetPresenter.shared.item = nil } }
+        )) { item in
+            if let library = windowState.library { RunSheet(item: item, library: library).environment(appState) }
+        }
         // App-level sheets must be here to work when no library is open.
         // AI providers/models now live inside the native Settings window (#2586).
         .sheet(isPresented: Binding(
