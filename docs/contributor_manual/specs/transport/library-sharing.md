@@ -266,5 +266,5 @@ Each failure: an issue, fixed one at a time, its behaviour above re-tagged.
 
 Behaviours sharing has that no line above states. Each was fixed by the audit.
 
-- `sharing.badge.failed-change-is-shown` — **[OK]** (#6361) a role change or a removal made from the sidebar's sharing badge that fails says so in an alert on the badge's popover, as the share sheet does. Test: fichero/Tests/Unit/general/Sharing/SharingFailureAlertTests.swift.
+- `sharing.badge.failed-change-is-shown` — **[PARTIAL]** (#6361) a role change or a removal made from the sidebar's sharing badge that fails says so in an alert on the badge's popover, as the share sheet does. Built; the alert wiring on the badge has no test that fails without it (the prompt's own tests are in fichero/Tests/Unit/general/Sharing/SharingFailureAlertTests.swift). Test owed: one that shows the badge's popover alert for a failed change, which needs the badge's alert state in a testable type.
 - `sharing.roles.owner-cannot-lower-own-role` — **[OK]** (#5928) the engine refuses an owner's request to lower their own role on a project; another owner can lower it. Test: fichero-server/tests/unit/security/test_authz_share_edge_cases.py.
