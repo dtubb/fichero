@@ -527,7 +527,6 @@ KNOWN_VIOLATIONS: dict[str, int] = {
     "Views/Components/NodeClassPicker.swift": 1,
     "Views/Components/PaneFilterBar.swift": 1,
     "Views/Components/PaneFilterField.swift": 1,
-    "Views/Components/ReadingOrderList.swift": 1,
     "Views/Components/RubberBand.swift": 1,
     "Views/Components/SkeletonPlaceholder.swift": 1,
     "Views/Components/SourceDirectionMenu.swift": 1,
