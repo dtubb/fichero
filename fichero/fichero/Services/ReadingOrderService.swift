@@ -180,11 +180,11 @@ extension ReadingOrderService {
             return ManageOrdersModel.Flows(
                 continuations: body.continuations.map {
                     ManageOrdersModel.Continuation(
-                        orderId: $0.orderId, orderName: $0.orderName, outgoing: $0.direction == "outgoing",
+                        orderId: $0.orderId, orderName: $0.orderName, outgoing: $0.direction == .outgoing,
                         entryId: $0.entryId, fromSegmentId: $0.fromSegmentId, toSegmentId: $0.toSegmentId,
                         fromPageId: $0.fromPageId, toPageId: $0.toPageId,
                         fromPageName: $0.fromPageName, toPageName: $0.toPageName,
-                        fromLabel: $0.fromLabel, toLabel: $0.toLabel
+                        fromKind: $0.fromKind, fromNumber: $0.fromNumber, toKind: $0.toKind, toNumber: $0.toNumber
                     )
                 },
                 withheld: body.withheld ?? 0

@@ -12,7 +12,7 @@ struct OrdersAndFlowsOutlineView: View {
     @State private var managing = false
 
     var body: some View {
-        if let service, !model.outlineLines.isEmpty || store != nil {
+        if let service {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text("Orders and Flows").font(.headline)
@@ -34,9 +34,7 @@ struct OrdersAndFlowsOutlineView: View {
     private func load(_ service: ReadingOrderService) async {
         let store = store ?? ReadingOrderStore(transport: service)
         self.store = store
-        try? await store.load(documentId: documentId)
-        model.orders = store.orders
-        model.flows = (try? await service.flowContinuations(documentId: documentId)) ?? ManageOrdersModel.Flows()
+        model = await ManageOrdersModel.load(service: service, store: store, documentId: documentId)
     }
 }
 

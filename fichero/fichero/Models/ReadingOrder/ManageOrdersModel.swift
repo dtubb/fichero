@@ -33,19 +33,36 @@ struct ManageOrdersModel: Equatable {
         let toPageId: String
         let fromPageName: String
         let toPageName: String
-        let fromLabel: String
-        let toLabel: String
+        let fromKind: String
+        let fromNumber: Int
+        let toKind: String
+        let toNumber: Int
         var id: String { entryId }
+
+        /// "Region 3": the segment's kind in words and its number among that kind on its page.
+        static func label(kind: String, number: Int) -> String {
+            switch kind {
+            case "region": String(localized: "Region \(number)")
+            case "line": String(localized: "Line \(number)")
+            case "word": String(localized: "Word \(number)")
+            default: String(localized: "Segment \(number)")
+            }
+        }
+
+        var fromLabel: String { Self.label(kind: fromKind, number: fromNumber) }
+        var toLabel: String { Self.label(kind: toKind, number: toNumber) }
 
         /// "Region 3 → continues on 3v, Region 1" leaving the page; "Region 1 ← continues from 3r, Region 3" arriving.
         var sentence: String {
             outgoing
-                ? "\(fromLabel) → continues on \(toPageName), \(toLabel)"
-                : "\(toLabel) ← continues from \(fromPageName), \(fromLabel)"
+                ? String(localized: "\(fromLabel) → continues on \(toPageName), \(toLabel)")
+                : String(localized: "\(toLabel) ← continues from \(fromPageName), \(fromLabel)")
         }
 
         /// Why Change Target… is not offered, or nil: only a crossing that arrives on this page can be re-pointed here.
-        var changeTargetReason: String? { outgoing ? "Open \(toPageName) to change where it arrives" : nil }
+        var changeTargetReason: String? {
+            outgoing ? String(localized: "Open \(toPageName) to change where it arrives") : nil
+        }
     }
 
     struct Flows: Equatable {
@@ -66,14 +83,28 @@ struct ManageOrdersModel: Equatable {
         }
     }
 
+    /// The one read of a page's orders and flows, for the sheet, the Outline and the Artifacts tab: `store` is loaded
+    /// when it holds another page, else only its list of orders is re-read (the order it shows stays), and the flow
+    /// continuations are read; answers the model they make.
+    static func load(service: ReadingOrderService, store: ReadingOrderStore, documentId: String) async -> ManageOrdersModel {
+        if store.documentId == documentId {
+            try? await store.reloadOrders()
+        } else {
+            try? await store.load(documentId: documentId)
+        }
+        var model = ManageOrdersModel(orders: store.orders)
+        model.flows = (try? await service.flowContinuations(documentId: documentId)) ?? Flows()
+        return model
+    }
+
     // MARK: Rows
 
     static func origin(_ order: ReadingOrderSummary) -> String {
-        if order.name == asWrittenName { return "as written" }
+        if order.name == asWrittenName { return String(localized: "as written") }
         switch order.provenanceKind {
-        case "external_import": return "imported"
-        case "workflow", "agent": return "by a step"
-        default: return "made by hand"
+        case "external_import": return String(localized: "imported")
+        case "workflow", "agent": return String(localized: "by a step")
+        default: return String(localized: "made by hand")
         }
     }
 
@@ -86,15 +117,20 @@ struct ManageOrdersModel: Equatable {
 
     /// The Inspector's read-only Outline rows: each order with its origin and badge, then each continuation's sentence.
     var outlineLines: [String] {
-        rows.map { "\($0.name) · \($0.origin)\($0.isDefault ? " · Default" : "")" } + flows.continuations.map(\.sentence)
+        rows.map { row in
+            row.isDefault
+                ? String(localized: "\(row.name) · \(row.origin) · Default")
+                : String(localized: "\(row.name) · \(row.origin)")
+        } + flows.continuations.map(\.sentence)
     }
 
     // MARK: Verbs
 
     /// Why Delete is disabled for `id`, or nil when it can go.
     func deleteDisabledReason(_ id: String?) -> String? {
-        guard let order = orders.first(where: { $0.id == id }) else { return "Select an order" }
-        return order.name == Self.asWrittenName ? "The as-written order is the page's own order and cannot be deleted" : nil
+        guard let order = orders.first(where: { $0.id == id }) else { return String(localized: "Select an order") }
+        return order.name == Self.asWrittenName
+            ? String(localized: "The as-written order is the page's own order and cannot be deleted") : nil
     }
 
     /// The `reading_order.rename` params a committed edit sends, or nil when nothing changes: a blank name, the
@@ -127,6 +163,12 @@ struct ManageOrdersModel: Equatable {
             return order
         }
         return copy
+    }
+
+    /// Move Up (-1) or Move Down (+1) of the row `id`: the same `reading_order.reorder` a drag sends, or nil at an end.
+    func moving(_ id: String, by step: Int, documentId: String) -> Reorder? {
+        guard let from = orders.firstIndex(where: { $0.id == id }), orders.indices.contains(from + step) else { return nil }
+        return reorder(documentId: documentId, from: IndexSet(integer: from), to: step > 0 ? from + 2 : from - 1)
     }
 
     /// A drag of the rows at `offsets` to `destination` (the `List.onMove` pair): the new `reading_order.reorder`.

@@ -75,20 +75,20 @@ struct ArtifactListView: View {
     /// The page's orders and flow continuations, shown under Layout and Orders; a click opens the sheet.
     private var layoutLines: [String] { ordersModel.outlineLines }
 
-    private var groupsShown: [ArtifactKindGroup] {
-        ArtifactKindGroup.allCases.filter { group in
-            kindSections.contains { $0.group == group } || (group == .layout && !layoutLines.isEmpty)
-        }
-    }
-
     var body: some View {
-        List(selection: $selectedIDs) {
+        let sections = kindSections
+        let layoutLines = self.layoutLines
+        let groupsShown = ArtifactKindGroup.allCases.filter { group in
+            sections.contains { $0.group == group } || (group == .layout && !layoutLines.isEmpty)
+        }
+        return List(selection: $selectedIDs) {
             ForEach(groupsShown) { group in
+                let section = sections.first { $0.group == group }
                 Section(isExpanded: Binding(
                     get: { !collapsedGroups.contains(group) },
                     set: { open in if open { collapsedGroups.remove(group) } else { collapsedGroups.insert(group) } }
                 )) {
-                    ForEach(kindSections.first { $0.group == group }?.artifacts ?? []) { artifact in
+                    ForEach(section?.artifacts ?? []) { artifact in
                         row(for: artifact)
                     }
                     if group == .layout {
@@ -97,8 +97,8 @@ struct ArtifactListView: View {
                         }
                     }
                 } header: {
-                    let count = (kindSections.first { $0.group == group }?.count ?? 0) + (group == .layout ? layoutLines.count : 0)
-                    Text("\(group.rawValue) (\(count))").font(.caption).foregroundStyle(.secondary)
+                    let count = (section?.count ?? 0) + (group == .layout ? layoutLines.count : 0)
+                    Text("\(group.title) (\(count))").font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
@@ -175,10 +175,7 @@ struct ArtifactListView: View {
         guard let readingOrderService, inspectedDocument.docType == .page else { return }
         let ordersStore = ordersStore ?? ReadingOrderStore(transport: readingOrderService)
         self.ordersStore = ordersStore
-        try? await ordersStore.load(documentId: inspectedDocument.id)
-        ordersModel.orders = ordersStore.orders
-        ordersModel.flows = (try? await readingOrderService.flowContinuations(documentId: inspectedDocument.id))
-            ?? ManageOrdersModel.Flows()
+        ordersModel = await ManageOrdersModel.load(service: readingOrderService, store: ordersStore, documentId: inspectedDocument.id)
     }
 
     /// The distinct workflows the listed artifacts were produced by, sorted so

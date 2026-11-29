@@ -50,7 +50,6 @@ struct ManageOrdersSheet: View {
         .frame(minWidth: 520, minHeight: 420)
         .accessibilityIdentifier("manageOrdersSheet")
         .task(id: documentId) { await load() }
-        .onChange(of: store.orders) { _, _ in Task { await load() } }
     }
 
     private func orderRow(_ row: ManageOrdersModel.Row) -> some View {
@@ -60,6 +59,7 @@ struct ManageOrdersSheet: View {
                     .textFieldStyle(.plain)
                     .accessibilityIdentifier("manageOrderName-\(row.name)")
                     .onSubmit { commitRename(row) }
+                    .onExitCommand { drafts[row.id] = nil }
             } else {
                 Text(row.name)
                     .help("The as-written order keeps its name: the engine finds the page's own order by it")
@@ -84,12 +84,15 @@ struct ManageOrdersSheet: View {
                 }
             }
             .fixedSize()
+            .accessibilityLabel("New Order")
             .accessibilityIdentifier("manageOrdersNew")
             Button("Duplicate") { Task { await duplicate() } }.disabled(selection == nil)
             Button("Delete") {
                 if let id = selection { Task { await run("reading_order.delete", "Delete Order", ["order_id": id]) } }
             }
             .disabled(model.deleteDisabledReason(selection) != nil)
+            Button("Move Up") { move(-1) }.disabled(!canMove(-1))
+            Button("Move Down") { move(1) }.disabled(!canMove(1))
             Button("Set as Default") {
                 if let id = selection {
                     model = model.settingDefault(id)
@@ -155,7 +158,7 @@ struct ManageOrdersSheet: View {
         return page.compactMap { segment in
             counts[segment.kind, default: 0] += 1
             guard !(held[crossing.orderId] ?? []).contains(segment.id) else { return nil }
-            return (segment.id, "\(segment.kind.capitalized) \(counts[segment.kind] ?? 0)")
+            return (segment.id, ManageOrdersModel.Continuation.label(kind: segment.kind, number: counts[segment.kind] ?? 0))
         }
     }
 
@@ -166,6 +169,16 @@ struct ManageOrdersSheet: View {
         windowState?.pendingSegmentSelection = .init(documentId: page, segmentId: segment)
         NotificationCenter.default.post(name: .sidebarRevealDocument, object: nil, userInfo: ["documentId": page])
         dismiss()
+    }
+
+    private func canMove(_ step: Int) -> Bool {
+        selection.map { model.moving($0, by: step, documentId: documentId) != nil } ?? false
+    }
+
+    /// Move Up / Move Down: the keyboard path to the same `reading_order.reorder` a drag sends.
+    private func move(_ step: Int) {
+        guard let id = selection, let moved = model.moving(id, by: step, documentId: documentId) else { return }
+        Task { await run("reading_order.reorder", "Reorder Orders", moved) }
     }
 
     private func commitRename(_ row: ManageOrdersModel.Row) {
@@ -194,11 +207,10 @@ struct ManageOrdersSheet: View {
     /// One audited action, then the lists are re-read; the engine's refusal is shown in its words.
     private func run<Params: Encodable>(_ name: String, _ title: String, _ params: Params) async {
         guard let actionsService = actionStore?.actionsService else { return }
-        let store = store
         do {
             try await AuditedAction.run(
                 name, params: params, actionName: title, actionsService: actionsService, steps: windowSteps,
-                afterChange: { try? await store.reloadOrders(); await load() }
+                afterChange: { await load() }
             )
             note = nil
         } catch {
@@ -208,9 +220,8 @@ struct ManageOrdersSheet: View {
     }
 
     private func load() async {
-        model.orders = store.orders
         guard let service else { return }
-        model.flows = (try? await service.flowContinuations(documentId: documentId)) ?? ManageOrdersModel.Flows()
+        model = await ManageOrdersModel.load(service: service, store: store, documentId: documentId)
         for orderId in Set(model.flows.continuations.map(\.orderId)) {
             let entries = (try? await service.entries(orderId: orderId, parentEntryId: nil)) ?? []
             held[orderId] = Set(entries.map(\.segmentId))

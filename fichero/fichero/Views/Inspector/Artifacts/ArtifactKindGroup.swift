@@ -11,6 +11,17 @@ enum ArtifactKindGroup: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// The group's heading in the reader's language.
+    var title: String {
+        switch self {
+        case .readings: String(localized: "Readings and Transcriptions")
+        case .layout: String(localized: "Layout and Orders")
+        case .knowledge: String(localized: "Knowledge")
+        case .exports: String(localized: "Exports")
+        case .other: String(localized: "Other")
+        }
+    }
+
     /// One shown section: its group and the artifacts in it, in the order given.
     struct Section: Identifiable, Equatable {
         let group: ArtifactKindGroup
