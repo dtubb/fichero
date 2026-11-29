@@ -3,8 +3,8 @@
 The first #4859 delivery (d5e00d094) fixed `subject_entity_id`. This sweep
 generalizes the SAME repointing to the other three scalar entity-id fields
 a claim carries: `speaker_entity_id`, `subject_of_inquiry_entity_id`,
-`scribe_entity_id`, `editor_entity_id` (checked against the model; there is
-no `object_entity_id` to repoint). One test per field for merge, one for
+`scribe_entity_id`, `editor_entity_id`, and `object_entity_id` (the
+statement's object end). One test per field for merge, one for
 undo, one claim carrying several fields at once, and one proving an audit
 written in the OLDER (d5e00d094) `claim_subject_repoints` shape still
 undoes through the generalized code.
@@ -31,6 +31,7 @@ ATTRIBUTION_FIELDS = (
     "subject_of_inquiry_entity_id",
     "scribe_entity_id",
     "editor_entity_id",
+    "object_entity_id",
 )
 
 
