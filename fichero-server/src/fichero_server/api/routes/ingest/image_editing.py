@@ -945,6 +945,7 @@ def crop_image_impl(
     op = {
         "op": "crop",
         "page": page,
+        "who": getattr(request, "who", "person"),
         "params": {
             "left": request.left,
             "top": request.top,
@@ -964,6 +965,7 @@ def rotate_image_impl(
     op = {
         "op": "rotate",
         "page": page,
+        "who": getattr(request, "who", "person"),
         "params": {"angle": request.angle, "expand": request.expand},
     }
     chain = _render_and_append(db, document_id, source_path, op, page)
@@ -987,6 +989,7 @@ def straighten_image_impl(
         "op": "straighten",
         "page": page,
         "params": {"angle": angle, "expand": True, "method": method},
+        "who": getattr(request, "who", "person"),
     }
     op["derived_path"] = _write_derived_image(document_id, page, derived)
     op["created_at"] = utc_now().isoformat()
@@ -1004,6 +1007,7 @@ def enhance_image_impl(
     op = {
         "op": "enhance",
         "page": page,
+        "who": getattr(request, "who", "person"),
         "params": {
             "brightness": request.brightness,
             "contrast": request.contrast,
@@ -1026,6 +1030,7 @@ def remove_background_image_impl(
     op = {
         "op": "remove_background",
         "page": page,
+        "who": getattr(request, "who", "person"),
         "params": {"method": request.method, "threshold": request.threshold},
     }
     return _render_and_append(db, document_id, source_path, op, page)
@@ -1579,22 +1584,27 @@ class ClearImageOperationsParams(BaseModel):
 
 class CropImageActionParams(CropOperationRequest):
     document_id: str
+    who: str = "person"
 
 
 class RotateImageActionParams(RotateOperationRequest):
     document_id: str
+    who: str = "person"
 
 
 class StraightenImageActionParams(StraightenOperationRequest):
     document_id: str
+    who: str = "person"
 
 
 class EnhanceImageActionParams(EnhanceOperationRequest):
     document_id: str
+    who: str = "person"
 
 
 class RemoveBackgroundImageActionParams(RemoveBackgroundOperationRequest):
     document_id: str
+    who: str = "person"
 
 
 class SegmentImageActionParams(SegmentOperationRequest):
