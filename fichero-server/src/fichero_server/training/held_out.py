@@ -76,7 +76,7 @@ def drawn(db: Any) -> dict[str, bool]:
 
 def is_held_out(db: Any, page_id: str) -> bool:
     """Whether the page was drawn held out. A page not drawn is not held out."""
-    return drawn(db).get(page_id) is True
+    return ((_read(db) or {}).get("pages") or {}).get(page_id) is True
 
 
 def _held_on(card: dict[str, Any]) -> set[str]:
