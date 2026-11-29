@@ -220,8 +220,8 @@ struct ReaderToolbar: View {
             Spacer()
         }, trailing: {
             pinButton
-            // The metadata glyph, a plain bar button outside any pill. The placeholder Filter menu that sat at
-            // the far right ("No filters yet") is gone until the page has filters (#7101).
+            // The metadata glyph, a plain bar button outside any pill.
+            // the far right holds no Filter button until the page has filters (#7101).
             whatToShowMenu
         })
     }
