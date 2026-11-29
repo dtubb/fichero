@@ -75,6 +75,18 @@ def test_page_xml_reads_a_regions_orientation_and_reading_orientation_together()
     assert got["r2"].orientation == pytest.approx(90)
 
 
+@pytest.mark.parametrize("degrees", ["nan", "inf", "-inf", "abc"])
+def test_page_xml_drops_a_line_orientation_that_is_not_a_finite_number(degrees):
+    xml = (
+        b'<PcGts xmlns="http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15"><Page imageFilename="p.jpg" '
+        b'imageWidth="1000" imageHeight="2000"><TextRegion id="r1"><Coords points="0,0 900,0 900,900 0,900"/>'
+        b'<TextLine id="l1" custom="fichero-orientation {degrees:' + degrees.encode() + b';}">'
+        b'<Coords points="100,100 900,100 900,200 100,200"/></TextLine></TextRegion></Page></PcGts>'
+    )
+    got = _by_ref(read_page("pagexml", xml))
+    assert got["l1"].orientation is None
+
+
 @pytest.mark.parametrize("turn", [90, 270, 12.5])
 def test_a_region_keeps_its_orientation_through_alto_as_rotation(turn):
     data, _report = write_page("alto", _page(region_turn=turn))

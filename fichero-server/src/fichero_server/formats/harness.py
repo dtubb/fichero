@@ -22,6 +22,7 @@ library at all — and no format can quietly learn a second way to write a segme
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Protocol
@@ -114,7 +115,7 @@ def orientation_from_file(value: str | float | None) -> float | None:
         angle = float(value)
     except (TypeError, ValueError):
         return None
-    if angle != angle or angle in (float("inf"), float("-inf")):
+    if not math.isfinite(angle):
         return None
     return round((-angle) % 360, 6)
 
