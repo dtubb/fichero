@@ -124,7 +124,7 @@ def reading_proposals(db: Any, scope_ids: list[str], *, kind: str = "transcripti
     from fichero_server.formats.harness import xml_id
     from fichero_server.llm.line_reader import _crop_data_uri
     from fichero_server.models import Segment
-    from fichero_server.models.segments import SegmentPass
+    from fichero_server.models.segments import SegmentPass, effective_orientation
     from fichero_server.page_export import ExportRefused, export_page
     from fichero_server.training.line_pairs import lines_with_ids
 
@@ -163,7 +163,7 @@ def reading_proposals(db: Any, scope_ids: list[str], *, kind: str = "transcripti
             proposals.append(Proposal(
                 layer="readings", target_id=reading.id, document_id=doc.id,
                 fields={"reading": json.dumps(reading.content, ensure_ascii=False)},
-                image=_crop_data_uri(image, polygon), segment_id=segment.id, line_id=xml_id(segment.id),
+                image=_crop_data_uri(image, polygon, effective_orientation(db, segment)), segment_id=segment.id, line_id=xml_id(segment.id),
                 shown=reading.content,
                 extra={"kind": kind, "provisional": reading.provisional,
                        "derived_from_artifact_id": reading.derived_from_artifact_id}))

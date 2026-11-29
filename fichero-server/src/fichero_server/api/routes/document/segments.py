@@ -64,6 +64,7 @@ from fichero_server.models.anchors import (
 )
 from fichero_server.models.knowledge import Annotation, ProvenanceKind
 from fichero_server.models.segments import (
+    effective_orientation,
     TILE_SIZE,
     PassRead,
     ProvisionalSegmentIdError,
@@ -5128,16 +5129,28 @@ class SegmentAddBaselineParams(BaseModel):
     expected_versions: dict[str, int] = Field(description="Each line's version as last read, {segment_id: version}; a changed line is refused.")
 
 
-def proposed_baseline(rect: list[float], direction: str | None) -> list[list[float]]:
+def proposed_baseline(rect: list[float], direction: str | None, orientation: float | None = None) -> list[list[float]]:
     """A baseline through a box in its line's direction, for a person to drag onto the ink: a quarter of the way up
-    from the bottom of a horizontal line (where letters stand), down the middle of a vertical one."""
+    from the bottom of a horizontal line (where letters stand), down the middle of a vertical one.
+
+    `orientation` (`source.segment.text-orientation`) is the degrees clockwise the text is turned on the page: the
+    baseline is worked out upright, in the box's own frame, and carried to the page by that turn.
+    ponytail: the turn is taken to the nearest quarter, as a box says nothing about a tilt; a drawn baseline is exact."""
     x, y, w, h = rect
     if direction in ("ttb", "btt"):
-        top, bottom = [x + w / 2, y], [x + w / 2, y + h]
-        return [top, bottom] if direction == "ttb" else [bottom, top]
-    standing = y + h * 0.75
-    left, right = [x, standing], [x + w, standing]
-    return [right, left] if direction == "rtl" else [left, right]
+        points = [[0.5, 0.0], [0.5, 1.0]]
+        points = points if direction == "ttb" else points[::-1]
+    else:
+        points = [[0.0, 0.75], [1.0, 0.75]]
+        points = points[::-1] if direction == "rtl" else points
+    quarter = round(((orientation or 0) % 360) / 90) % 4
+    turn = (
+        lambda u, v: (u, v),
+        lambda u, v: (1 - v, u),
+        lambda u, v: (1 - u, 1 - v),
+        lambda u, v: (v, 1 - u),
+    )[quarter]
+    return [[x + a * w, y + b * h] for a, b in (turn(u, v) for u, v in points)]
 
 
 @action(
@@ -5179,7 +5192,7 @@ def _action_add_baseline(db: Database, params: SegmentAddBaselineParams, ctx: Ac
         _rid, text = counted.get("transcription") or next(iter(counted.values()), (None, ""))
         direction, _level = _direction_of(row, document, text, vertical, rungs)
         snapshot_segment_version(db, row, deleted=False, actor=ctx.actor, audit_id=audit_id)
-        row.baseline = [[round(x, 6), round(y, 6)] for x, y in proposed_baseline(list(row.anchor.rect), direction)]
+        row.baseline = [[round(x, 6), round(y, 6)] for x, y in proposed_baseline(list(row.anchor.rect), direction, effective_orientation(db, row))]
         row.metadata = {**(row.metadata or {}), "baseline": "estimated"}
         db.save(row)
         after_versions.append({"segment_id": row.id, "version": row.version})
