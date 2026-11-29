@@ -187,6 +187,7 @@ struct LibraryRowAttributesButton: View {
         // The sidebar's Metadata button's look (`panes.chrome.one-filter-pattern`); a button, as its popover cannot be a menu.
         .paneBarButtonStyle()
         .controlSize(PaneFilterField<EmptyView>.controlSize)
+        .accessibilityLabel("Metadata")
         .help("Choose which attributes list rows display")
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 8) {

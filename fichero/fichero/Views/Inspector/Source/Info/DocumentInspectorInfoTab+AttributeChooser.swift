@@ -55,6 +55,7 @@ extension DocumentInspectorInfoTab {
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
+                .accessibilityLabel("Choose Attributes")
                 .help("Choose which attributes to show for \(chooserScopeLabel.lowercased())")
             }
 

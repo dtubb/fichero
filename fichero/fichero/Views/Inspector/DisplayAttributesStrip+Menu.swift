@@ -73,6 +73,7 @@ extension DisplayAttributesStrip {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
+        .accessibilityLabel("Choose Metadata")
         .help("Choose which attributes, knowledge graph, artifacts, and metadata to show")
     }
 
