@@ -126,6 +126,33 @@ def test_the_parts_run_in_clean_trees_at_the_frozen_sha_and_auto_notes_runs_befo
     assert dmg[1].index("release_guard.py auto-notes") < dmg[1].index("release-all.sh --dev --skip-testflight")
 
 
+def test_a_remote_check_runner_runs_the_check_over_ssh_as_the_login_user_never_the_jail_user(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append((machine, script)) or (0, ""))
+    monkeypatch.setattr(nightly.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
+    cfg = nightly.Cfg((22, 0), (0, 0), "imac", "local", "local", "dev", 14336)
+    nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s").check("c" * 40)
+    machine, script = seen[0]
+    assert machine == "imac" and "verify-all --full --root" in script and "--no-jail" in script
+    assert str(tmp_path / "s") not in script, "the loop's state path does not exist on the remote"
+    local = nightly.real_runners(tmp_path, nightly.Cfg((22, 0), (0, 0), "local", "local", "local", "dev", 1), "integration", tmp_path / "s")
+    local.check("c" * 40)
+    assert "--no-jail" not in seen[1][1], "a local check keeps the jail"
+
+
+def test_verify_as_self_never_requires_or_enters_the_jail(monkeypatch, tmp_path):
+    from fichero_builder import verify, check_tool, jail
+    monkeypatch.setattr(jail, "load", lambda root: (_ for _ in ()).throw(AssertionError("the jail was read")))
+    monkeypatch.setattr(check_tool, "load", lambda root: type("C", (), {"guard_skip": frozenset(), "parallel": 1})())
+    monkeypatch.setattr(check_tool, "_git", lambda *a, **k: {"stdout_tail": "f" * 40})
+    entered = []
+    monkeypatch.setattr(check_tool, "_jail_enter", lambda j: entered.append(j))
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("stop here")))
+    with pytest.raises(RuntimeError, match="stop here"):
+        verify.verify(tmp_path, as_self=True)
+    assert entered == [None]
+
+
 def test_each_part_has_one_fixed_clone_dir_and_a_machines_dir_is_used(monkeypatch, tmp_path):
     """No per-process /tmp name: the local parts clone under the state dir, a `host:dir` machine under its dir, a bare host under
     ~/fichero-nightly; the next night replaces the clone (rm -rf first)."""
@@ -333,7 +360,7 @@ def test_the_preflight_names_each_red_of_that_night_before_any_build(monkeypatch
     monkeypatch.delenv("FICHERO_NIGHTLY_TEXT_TO", raising=False)
     bad = nightly.preflight(tmp_path, cfg, rules, which=lambda script: (0, ""))
     assert any("no project venv" in b for b in bad)
-    assert any("verify-all runs as the jail user 'fichero-worker'" in b and 'check_runner = "local"' in b for b in bad)
+    assert not any("jail user" in b for b in bad), "a remote check_runner is no red: it runs as the ssh login user"
     assert any("FICHERO_NIGHTLY_TEXT_TO" in b for b in bad)
     _venv_root(tmp_path)
     monkeypatch.setenv("FICHERO_NIGHTLY_TEXT_TO", "someone")

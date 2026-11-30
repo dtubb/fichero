@@ -282,3 +282,13 @@ def test_a_case_red_twice_and_green_on_the_base_goes_to_the_step_search(state):
     res = ci.land_on_checks(green_res(), ci.Cfg(train="required", xcode_cloud_hours_month=25), h2, "base", lambda m: None,
                             search=lambda r, cases: searched.append(cases) or green_res(), clock=clock, sleep=clock.sleep)
     assert searched == [["tests/unit/test_x.py::test_a"]] and res.result == "green"
+
+
+def test_the_repos_ci_table_caps_xcode_cloud_at_24_hours_and_leaves_actions_uncapped():
+    import tomllib
+    from pathlib import Path
+    rules = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())
+    cfg = ci.load(rules)
+    assert cfg.xcode_cloud_hours_month == 24 and cfg.actions_minutes_month == 0, "Actions is free on a public repo: no cap"
+    assert cfg.train == "off" and cfg.nightly is False
+    assert ci.problems(ci.Cfg(train="report", xcode_cloud_hours_month=cfg.xcode_cloud_hours_month), []) == []

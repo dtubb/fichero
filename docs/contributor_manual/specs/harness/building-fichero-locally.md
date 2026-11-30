@@ -846,7 +846,7 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   and the DMG part's plain clone gets a `.venv` link to it (excluded in its `.git/info/exclude`), so the release scripts find a
   project python (03:40: "project Python not found; create .venv in the main checkout"). `builder nightly-preflight` (builds and
   publishes nothing) and the start of each night list what would make it red: no project venv, a venv python with no tomllib,
-  a `check_runner` other than local while a jail user runs verify-all (03:41: "jail user does not exist" on the iMac), a part's
+  a part's
   machine unreachable over ssh, no FICHERO_NIGHTLY_TEXT_TO; at the night's start that is one `preflight-red` row and one alert, and
   the night still runs. Tests: `fichero-builder/tests/test_nightly.py::test_the_local_parts_run_with_the_project_venv_first_and_the_dmg_clone_has_its_venv`,
   `::test_the_preflight_names_each_red_of_that_night_before_any_build`.
@@ -1508,6 +1508,8 @@ Spec-change: manager (owner asked 2026-11-26 for hosted CI in the flow).
   within `[ci].start_min` (default 10), the train goes on with its local rungs alone, running the whole suites there
   as it does with CI off, with one `ci-fallback` row saying which; it never waits and never lands on a check it did
   not get. The nightly's fallback is the local verify, and its report says CI did not run. Tests: `fichero-builder/tests/test_ci_train.py::test_ci_with_no_cap_set_is_refused_by_the_rules_check`, `fichero-builder/tests/test_ci_train.py::test_minutes_are_summed_per_month_with_the_macos_multiplier_and_eighty_percent_is_one_alert`, `fichero-builder/tests/test_ci_train.py::test_at_the_cap_or_with_ci_down_the_train_runs_its_whole_suites_locally_with_a_fallback_row`. Serves: reliable.
+- `local.ci.budget-is-xcode-cloud-24-hours` [OK] (#7164; owner 2026-11-30) — `harness.toml` `[ci]` sets `xcode_cloud_hours_month = 24`: the owner's 26 hours a month less a 2 hour margin. GitHub Actions is treated as free: the repository is public, so standard hosted runners have no minutes cap and `actions_minutes_month` stays unset (a paid larger-runner label would change that, and the comment in `harness.toml` says so). `train` and `nightly` stay off; the cap is what the rules check needs before either may be turned on. Test: `fichero-builder/tests/test_ci_train.py::test_the_repos_ci_table_caps_xcode_cloud_at_24_hours_and_leaves_actions_uncapped`. Spec-change: owner 2026-11-30.
+- `dev-workflows.run.nightly-check-on-a-remote-mac` [OK] (#7164; owner 2026-11-30) — `[nightly].check_runner` may name a remote Mac (`imac`, `m4`, `air`). A remote check runs `builder verify-all --full --no-jail` over ssh in the clean clone, as the ssh login user, the way `[check].remote` rungs do; `--no-jail` neither reads nor requires the `[jail]` user, which exists only on the loop's Mac, and the journal for that run is beside the clone, not the loop's state path. A local check keeps the jail. The preflight no longer refuses a remote `check_runner`. `build_machine` stays `local`: the dev DMG is signed with the owner's keychain, which no other Mac has. Tests: `fichero-builder/tests/test_nightly.py::test_a_remote_check_runner_runs_the_check_over_ssh_as_the_login_user_never_the_jail_user`, `::test_verify_as_self_never_requires_or_enters_the_jail`, `::test_the_preflight_names_each_red_of_that_night_before_any_build`. Spec-change: owner 2026-11-30.
 
 ### M. The merge train: the expensive checks run once for many steps (owner 2026-11-25, #6589)
 
