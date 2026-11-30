@@ -2724,22 +2724,30 @@ def test_a_waiting_that_names_another_blocker_is_not_a_repeat():
     assert queue.same_blocker("which cap?", "which cap?") is False, "no number, commit, file or behaviour id: not named"
 
 
-from test_dry_run import HEALTHY, _ended_run, root  # noqa: E402,F401  (the run's fakes: a worker turn that ends with no DONE)
+from test_dry_run import HEALTHY, TOML, _ended_run  # noqa: E402  (the run's fakes: a worker turn that ends with no DONE)
 
 
-def test_a_turn_that_ends_on_a_command_still_running_is_nudged_once_with_no_alert_and_a_second_such_turn_is_an_alert(root):
+@pytest.fixture
+def dry_root(tmp_path, monkeypatch):
+    (tmp_path / "harness.toml").write_text(TOML)
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    monkeypatch.setenv("FICHERO_HARNESS_REG", str(tmp_path / "reg"))
+    return tmp_path
+
+
+def test_a_turn_that_ends_on_a_command_still_running_is_nudged_once_with_no_alert_and_a_second_such_turn_is_an_alert(dry_root):
     """local.speed.waiting-on-a-running-command-is-nudged: the first such end is one message to run it in the foreground and finish; no alert."""
     from fichero_builder import run
     wait = {**HEALTHY, "idle": True, "turns": 2, "last_text": "I started the generator and the full test run; the tests are still running, so I am waiting for them."}
-    told, steps_, watch = _ended_run(root, [HEALTHY, wait, wait, wait, wait, wait])
+    told, steps_, watch = _ended_run(dry_root, [HEALTHY, wait, wait, wait, wait, wait])
     assert told == [run.RUNNING_NUDGE.format(sha="aaaa111")] and "foreground" in told[0]
     assert steps_ == [] and watch == [], "no alert and no turn-ended row for the first one"
 
 
-def test_a_second_turn_that_ends_on_a_command_still_running_is_the_alert_of_today(root):
+def test_a_second_turn_that_ends_on_a_command_still_running_is_the_alert_of_today(dry_root):
     from fichero_builder import run
     wait = {**HEALTHY, "idle": True, "turns": 2, "last_text": "I started the generator and the full test run; the tests are still running, so I am waiting for them."}
     again = {**HEALTHY, "idle": True, "turns": 3, "last_text": "The generator is still running in the background; nothing else yet."}
-    told, steps_, watch = _ended_run(root, [HEALTHY, wait, HEALTHY, again, again, again, again])
+    told, steps_, watch = _ended_run(dry_root, [HEALTHY, wait, HEALTHY, again, again, again, again])
     assert len(told) == 2 and told[0] == run.RUNNING_NUDGE.format(sha="aaaa111") and told[1].startswith("Your turn ended without the DONE line")
     assert len(steps_) == 1 and "no DONE" in steps_[0]["waiting"] and len(watch) == 1, "the second such turn is the alert of today"
