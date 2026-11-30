@@ -208,25 +208,27 @@ After Stage 0 the lane stands: the benchmark reruns on every adopted reader and 
 
 ### C. The held-out split in a working project
 
-- `hands.heldout.one-in-ten-silently` — **[GAP]** (#5441 → #6969) one in ten of a person's decisions is held out as
+- `hands.heldout.one-in-ten-silently` — **[PARTIAL]** (#5441 → #6969) one in ten of a person's decisions is held out as
   they work (owner 2026-11-21: one in ten is chosen per page for readings, so a page's lines are never in both
   training and test; per decision for names, pairs and claims). For readings the unit is the page: the first time a correction lands on a page the engine draws from a
   hash of the page id and a per-project salt, and a page drawn held-out has every line held out, then and later.
   Nothing in the app marks it, asks about it or changes what the person can do with it. A page a person names as
   held out (`distill.eval.held-out-checked-pages`) stays so; a page any adopted model was already trained on is never
   drawn. This is the automatic picker `training.set.held-out-picked-across-folder` asks for, with the share ruled.
-  *Test (to write):* test_held_out_one_in_ten.py (1,000 pages give 100 within the binomial band; the same page draws
-  the same way twice; a trained-on page is never drawn; no response of a correction route says which way it fell).
+  *Test:* `fichero-server/tests/unit/training/test_held_out_one_in_ten.py` (1,000 pages give 100 within the binomial band; the same page draws
+  the same way twice; a trained-on page is never drawn; no response of a correction route says which way it fell). **Built:** the draw on a person's first reading of a page (`training/held_out.py`), covered by that test file. Not built: the app-side acceptance.
 - `hands.heldout.fit-half-and-report-half` — **[GAP]** (#5441 → #6969) held-out pages are cut in two by the same
   hash. Calibration, thresholds and the noise band are fitted on the fit half only; every figure shown or published
   comes from the report half only. With fewer than two pages in either half the figure is "too few to say".
   *Test (to write):* test_held_out_two_halves.py (a fit never reads a report-half page; a figure never reads a
   fit-half page). **Not built:** the owner's answer (2026-11-22) replaces the threshold above: with fewer than 5 pages in either half the figure is "not enough checked yet", with no number.
-- `hands.heldout.every-builder-refuses` — **[GAP]** (#5441 → #6969) every builder of something a model learns from
+- `hands.heldout.every-builder-refuses` — **[PARTIAL]** (#5441 → #6969) every builder of something a model learns from
   refuses a held-out page: the Kraken and vision training sets (built, `training.set.held-out-never-trained`), the
   YOLO set, the rescoring tables of section F, prompt examples, and a set packed for another place. One function
-  answers "is this page held out" and a guard finds no builder that does not call it. *Test (to write):*
-  test_every_set_builder_refuses_held_out.py.
+  answers "is this page held out" and a guard finds no builder that does not call it. *Test:*
+  `fichero-server/tests/unit/training/test_every_set_builder_refuses_held_out.py`. **Built:** `training/held_out.py` `is_held_out`, asked by the Kraken
+  and vision sets, the YOLO set and the reasons job, with a guard over `training/`. **Not built:** the rescoring tables
+  of section F, prompt examples (no builder in the engine), and a set packed for another place.
 
 ### D. The two figures
 
@@ -259,6 +261,14 @@ error by `readers.bakeoff.time-and-memory-beside-error`. Those lines are theirs 
   probability beside the raw figure, and a refit never rewrites a reading: it is a new mapping with its date. This is
   the fit `distill.cascade.calibrated` routes on. *Test (to write):* test_calibration_fit.py (an over-confident fake
   reader is brought within 0.03; the fit never reads the report half).
+  **Built:** `training/calibration.py` pools a Kraken reader's character confidences (word: mean log-probability of
+  its characters; line: mean of its words), fits temperature scaling below 500 fit lines and isotonic from 500 on the
+  fit half's lines, and measures the error and ten-bin table on the report half's; below 20 fit lines no fit is made and
+  the row says how many more lines are needed, and from 20 to 99 it is marked a small sample with its fitted range. The
+  evaluation job writes the row on the reader's evaluation entry. The halves are `held_out.half_of`, a bit of the draw's
+  hash. *Test:* test_calibration_fit.py; test_evaluation_job.py (the row on the card). **Not built:** a reading carrying
+  the probability beside the raw figure (Step 1.3), the card showing the row, the vision readers' confidences, and the
+  report-half-only rule for every other published figure (`hands.heldout.fit-half-and-report-half`).
 - `hands.calib.four-bands-in-the-reader` — **[GAP]** (#5338 → #6972) the Reader tints each word by one of four bands
   of calibrated probability (trusted, likely, unsure, not read), with the bands' bounds and this hand's calibration
   error in the legend; one key moves to the next unsure word and one to the previous; the tint is a layer that can be

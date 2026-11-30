@@ -103,10 +103,13 @@ class Collected:
 
 
 def checked_lines(db: Any, *, scope_ids: list[str], checked: str, held_out_ids: list[str] = (),
-                  library_root: Path | None = None) -> tuple[list[Line], dict[str, Path], list[dict[str, str]]]:
-    """The checked pass's lines on every page in scope (held-out pages left out), the photographs, and
-    the pages without one, with why."""
+                  library_root: Path | None = None, as_the_test: bool = False,
+                  ) -> tuple[list[Line], dict[str, Path], list[dict[str, str]]]:
+    """The checked pass's lines on every page in scope (held-out pages left out: the named ones and the ones drawn,
+    `training.held_out`), the photographs, and the pages without one, with why. `as_the_test`: the scope is the
+    test itself (the A/B's held-out pages), so a drawn page is read."""
     from fichero_server.page_export import ExportRefused, export_page
+    from fichero_server.training.held_out import is_held_out
     from fichero_server.training.kraken_set import pages_in_scope, teacher_pass
     from fichero_server.training.line_pairs import lines_with_ids
 
@@ -125,7 +128,7 @@ def checked_lines(db: Any, *, scope_ids: list[str], checked: str, held_out_ids: 
             return None
 
     for page in pages_in_scope(db, scope_ids):
-        if page.id in held:
+        if page.id in held or (not as_the_test and is_held_out(db, page.id)):
             continue
         mine = page_lines(page.id, checked)
         if not mine:

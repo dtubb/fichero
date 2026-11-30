@@ -466,6 +466,11 @@ def _write_reading(
         if params.char_confidences is not None and len(params.char_confidences) == len(reading.content):
             reading.char_confidences = params.char_confidences
     db.save(reading)
+    if segment is not None and reading.provenance_kind is ProvenanceKind.human:
+        # A person's reading on a page draws the page held out or not, once (`hands.heldout.one-in-ten-silently`).
+        from fichero_server.training.held_out import draw_on_correction
+
+        draw_on_correction(db, reading.document_id)
 
     after = {
         "representation_id": reading.id,
