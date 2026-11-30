@@ -139,11 +139,16 @@ extension ZoomableImagePreview {
         runSegmentEdit(SegmentEdit.convertToBox(selectedSegments(documentId)), documentId: documentId, name: "Convert to Box")
     }
 
-    /// CONVERT TO LINE / CONVERT TO REGION (`segment-editor.convert-level`): the selected segments take the level; one ⌘Z.
+    /// CONVERT TO LINE / REGION / WORD (`segment-editor.convert-level`): the selected segments take the level; one ⌘Z.
+    /// A line made a word goes under the line holding the first of them.
     func convertSelected(to level: String) {
         guard let documentId else { return }
-        let name = level == "line" ? "Convert to Line" : "Convert to Region"
-        runSegmentEdit(SegmentEdit.convertLevel(selectedSegments(documentId), to: level), documentId: documentId, name: name)
+        let selected = selectedSegments(documentId)
+        let parent = level == "word"
+            ? SegmentShapes.wordParent(forSelection: selected, among: segmentEditStore?.segments(documentId: documentId) ?? []) : nil
+        runSegmentEdit(
+            SegmentEdit.convertLevel(selected, to: level, parent: parent), documentId: documentId, name: "Convert to \(level.capitalized)"
+        )
     }
 
     /// JOIN LINES IN THE SAME ROW (`segment-editor.join-lines-in-the-same-row`): the selected lines, or every line of the
