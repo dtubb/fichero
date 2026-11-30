@@ -44,7 +44,10 @@ struct PassPickerMenu: View {
                 }
                 .paneBarMenuStyle()
                 .fixedSize()
-                .help("Reading: which pass of this page's segments and text is shown -- an import, a Kraken run, a model's read. Picking one shows it without promoting it.")
+                .help("""
+                    Reading: which pass of this page's segments and text is shown -- an import, a Kraken run, a model's \
+                    read. Picking one shows it without promoting it.
+                    """)
                 .accessibilityLabel("Pass shown")
                 .accessibilityIdentifier("paneHeadPassMenu")
             }

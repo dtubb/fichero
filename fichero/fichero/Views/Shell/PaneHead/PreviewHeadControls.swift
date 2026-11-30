@@ -187,7 +187,10 @@ struct PreviewHeadLensControls: View {
         }
         .paneBarMenuStyle()
         .fixedSize()
-        .help("Rendition: which image of this page is shown -- the original scan, or one made from it (enhanced, deskewed, cropped). Swipe up or down to flip between them.")
+        .help("""
+              Rendition: which image of this page is shown -- the original scan, or one made from it (enhanced, \
+              deskewed, cropped). Swipe up or down to flip between them.
+              """)
         .accessibilityLabel("Renditions")
         .accessibilityIdentifier("previewHeadRenditionsMenu")
     }
