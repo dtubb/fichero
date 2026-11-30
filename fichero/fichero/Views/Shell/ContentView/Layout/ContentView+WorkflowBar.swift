@@ -12,25 +12,29 @@ private let barLogger = Logger(
 // type-checker's budget — see ContentView+RootLayout.
 extension ContentView {
 
+    /// The document Source shows: the one the Preview head names. Resolved here once per use, not per caller.
+    var shownSourceDocument: Document? {
+        CanvasDocumentPolicy.documentForCanvas(
+            selectedDocumentIds: browserSelection,
+            documents: selectedDocuments,
+            detailDocument: detailDocument,
+            inspectorDocument: inspectorDocument
+        ) ?? detailDocument
+    }
+
+    /// Whether Source shows a page (one document that is not a folder): the only content the Markup tools act on
+    /// (`affordances.toolbar.markup-only-on-a-page`).
+    var sourceShowsPage: Bool {
+        ToolbarFollowsContent.sourceShowsPage(
+            selectionCount: browserSelection.count, shownIsFolder: shownSourceDocument.map { $0.docType == .folder })
+    }
+
     /// The bar, or nothing when it is switched off. Attached as a top safe-area
     /// inset on the detail column so it spans the content and NOT the sidebar
     /// or inspector: it acts on the content selection, and a window-wide row
     /// would claim a scope it does not have.
     /// The window-level annotation bar (Daniel, 2026-08-30): same detail-
     /// column scope as the workflow bar, directly under the toolbar.
-    /// Whether Source shows a page (one document that is not a folder): the only content the Markup tools act on
-    /// (`affordances.toolbar.markup-only-on-a-page`). The same document the Preview head names.
-    var sourceShowsPage: Bool {
-        let shown = CanvasDocumentPolicy.documentForCanvas(
-            selectedDocumentIds: browserSelection,
-            documents: selectedDocuments,
-            detailDocument: detailDocument,
-            inspectorDocument: inspectorDocument
-        ) ?? detailDocument
-        return ToolbarFollowsContent.sourceShowsPage(
-            selectionCount: browserSelection.count, shownIsFolder: shown.map { $0.docType == .folder })
-    }
-
     @ViewBuilder
     var annotationBarInset: some View {
         if ToolbarFollowsContent.markupBarShown(chosen: showAnnotationBar, sourceShowsPage: sourceShowsPage) {

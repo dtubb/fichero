@@ -12,10 +12,8 @@ struct ToolbarFollowsContentTests {
         #expect(!ToolbarFollowsContent.sourceShowsPage(selectionCount: 3, shownIsFolder: false))
     }
 
-    @Test("the Markup toggle and bar are removed over a folder view; the choice survives and returns with a page")
+    @Test("the Markup bar is removed over a folder view; the choice survives and returns with a page")
     func markupOnlyOnAPage() {
-        #expect(!ToolbarFollowsContent.markupToggleShown(sourceShowsPage: false))
-        #expect(ToolbarFollowsContent.markupToggleShown(sourceShowsPage: true))
         #expect(!ToolbarFollowsContent.markupBarShown(chosen: true, sourceShowsPage: false))
         #expect(!ToolbarFollowsContent.markupBarShown(chosen: false, sourceShowsPage: true))
         // page, then folder, then page: the same choice draws the bar again
@@ -25,19 +23,6 @@ struct ToolbarFollowsContentTests {
         #expect(ToolbarFollowsContent.markupBarShown(chosen: chosen, sourceShowsPage: true))
     }
 
-    @Test("the menu item names why it is disabled over a folder, and has no reason on a page")
-    func markupMenuReason() {
-        #expect(ToolbarFollowsContent.markupMenuReason(sourceShowsPage: false) == "Markup needs a page: open one in Source")
-        #expect(ToolbarFollowsContent.markupMenuReason(sourceShowsPage: true) == nil)
-    }
-
-    @Test("a menu with no item that acts is not shown: the Reader's Filter holds none yet")
-    func noEmptyMenu() {
-        #expect(!ToolbarFollowsContent.menuShown(actionableItems: 0))
-        #expect(ToolbarFollowsContent.menuShown(actionableItems: 2))
-        #expect(!ToolbarFollowsContent.menuShown(actionableItems: ToolbarFollowsContent.readerFilterItems))
-    }
-
     @Test("the Items overflow offers Sort and Row Attributes over documents only, not Entities or Claims")
     func itemsOverflow() {
         for kind in LibraryContentKind.allCases {
@@ -45,13 +30,13 @@ struct ToolbarFollowsContentTests {
         }
     }
 
-    @Test("the Activity bar is drawn where the centre shows rows, not over Graph, Visual or the full-size graphs")
-    func activityBar() {
-        #expect(ToolbarFollowsContent.activityBarShown(showsHead: true, offersCentreViews: true, graphsFull: false, centreIsTable: false))
-        #expect(ToolbarFollowsContent.activityBarShown(showsHead: false, offersCentreViews: true, graphsFull: false, centreIsTable: true))
-        #expect(!ToolbarFollowsContent.activityBarShown(showsHead: false, offersCentreViews: true, graphsFull: false, centreIsTable: false))
-        #expect(!ToolbarFollowsContent.activityBarShown(showsHead: false, offersCentreViews: true, graphsFull: true, centreIsTable: true))
-        #expect(ToolbarFollowsContent.activityBarShown(showsHead: false, offersCentreViews: false, graphsFull: false, centreIsTable: false))
-        #expect(!ToolbarFollowsContent.activityBarShown(showsHead: false, offersCentreViews: false, graphsFull: true, centreIsTable: false))
+    @Test("the Activity filter is drawn where the centre shows rows, not over Graph, Visual or the full-size graphs")
+    func activityFilter() {
+        #expect(ToolbarFollowsContent.activityFilterShown(showsHead: true, offersCentreViews: true, graphsFull: false, centreIsTable: false))
+        #expect(ToolbarFollowsContent.activityFilterShown(showsHead: false, offersCentreViews: true, graphsFull: false, centreIsTable: true))
+        #expect(!ToolbarFollowsContent.activityFilterShown(showsHead: false, offersCentreViews: true, graphsFull: false, centreIsTable: false))
+        #expect(!ToolbarFollowsContent.activityFilterShown(showsHead: false, offersCentreViews: true, graphsFull: true, centreIsTable: true))
+        #expect(ToolbarFollowsContent.activityFilterShown(showsHead: false, offersCentreViews: false, graphsFull: false, centreIsTable: false))
+        #expect(!ToolbarFollowsContent.activityFilterShown(showsHead: false, offersCentreViews: false, graphsFull: true, centreIsTable: false))
     }
 }
