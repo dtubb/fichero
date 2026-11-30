@@ -144,7 +144,7 @@ async def start_reading_at_scale(
 
 
 @router.post("/dry-run", summary="What a read on Hugging Face Jobs would send and cost, with nothing sent or queued")
-async def dry_run_reading_at_scale(request: ReadAtScaleRequest, db: Database = Depends(get_library_database)) -> dict[str, Any]:
+async def dry_run_reading_at_scale(request: ReadAtScaleRequest, db: Database = Depends(get_library_database_for_write)) -> dict[str, Any]:
     """The same refusals as a start (403 without the yes, 412 without a token, 422 for a reader that cannot go), then the
     image, script, inputs, hardware, time limit, price and longest run. Nothing is queued, sent or spent."""
     try:
