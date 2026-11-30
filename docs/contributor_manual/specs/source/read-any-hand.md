@@ -315,7 +315,8 @@ error by `readers.bakeoff.time-and-memory-beside-error`. Those lines are theirs 
   hand starts from the adapter of the nearest known hand in the project (and, where shared, beyond it), not from its
   script label; the choice and its distance are on the reading's maker. The same vectors are
   `xcorpus.link.same-hand`'s. *Test (to write):* test_hand_index_start.py (two fake hands; a page nearer the second
-  starts from the second's adapter).
+  starts from the second's adapter). **Not built:** line-picture embeddings, a per-project
+  hand index, the nearest-hand choice and its distance on the reading's maker; a new hand is chosen by its script label.
 - `hands.context.the-corpus-rescoring` — **[GAP]** (#5337 → #6975) a line reader's candidate readings are rescored
   with the project's own formulae and name list (`kg/project-gazetteer-and-names.md`), built only from text a person
   accepted and never from a held-out page; the rescored reading names the table's version, and the raw reading is
