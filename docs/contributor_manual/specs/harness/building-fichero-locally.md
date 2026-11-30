@@ -5053,6 +5053,67 @@ Cheap models:
   it, and thirty lanes would rebase onto each red.
 - One shared red-on-base run per base commit: the red half runs each lane's own new tests, so there is nothing to share.
 
+## Speed and cost (review of 2026-11-30)
+
+A review of 2026-11-01 to 2026-11-29, asked for by the owner on 2026-11-29: `reviews/2026-11-30-builder-speed.md` has the
+evidence, the ten sinks, the ranges and the owner's questions. Measured there: 550 landings; 5,972 checks, 30.3% red;
+472.5 h of rung time, 51.5 min a landing; 535 fix rounds, 63% of them in 53 steps; 4,630 USD metered over 1,000
+sessions; 35.1% of tokens before a session's first commit; 65 trains, 25 green. Three earlier lines carry three of the
+ten sinks and get no second line here: `local.scale.model-by-step-kind`, `local.perf.successor-brief-names-its-place`
+and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-26 are off in `harness.toml`
+(`[train].security_perf`, `[train].whole_tests`, `[train].side_by_side`, `[check].reuse_fix_verdicts`,
+`[check].slots_from_runners`, `[review].beside_ladder`); turning them on is a manager's edit and no behaviour.
+
+### Behaviours
+
+- `local.speed.history-shows-phases-and-runners` [GAP] — the history views (`/api/history`, the console's History page)
+  carry, for the range asked: each phase of a landed step (queued, writing, said-done, checking, fixing, train, landing)
+  with its median and 90th percentile; each check runner with its rung count and rung seconds; and the count of `landed`
+  rows whose sha has no `check` row. Today the views have rungs with no runner and no phase, and the review of
+  2026-11-30 could measure none of the three. Test: an owed test in fichero-builder/tests/test_status_page.py (a
+  fixture journal with two steps and two runners gives the three tables). (#6589)
+- `local.speed.rounds-are-capped-per-step` [GAP] — a step's fix rounds are counted on the step across sessions, retries
+  and send-backs; when the count passes `[loop].max_rounds` (default 3) the step is not sent again: it is parked with
+  one alert that carries every finding of its rounds. A manager's answer to that alert is the only thing that sends it
+  again. Today the limit is two rounds per send and a send-back sets the count to 0; two steps took 24 and 25 rounds.
+  Test: an owed test in fichero-builder/tests/test_loop.py (a step red four times over two sessions is sent three
+  times, then parked with one alert). (#6589)
+- `local.speed.repeat-waiting-is-not-retried` [GAP] — a WAITING for a step whose last WAITING is unanswered and names
+  the same blocker (the same issue number, commit, file or behaviour id) adds its text to the first alert and parks the
+  step; the `[loop].blocked_hours` retry does not start a session for it. Today the retry starts a fresh session that
+  asks again: 7 of the last 25 questions were repeats. Test: an owed test in fichero-builder/tests/test_loop.py (two
+  WAITING texts naming one commit make one alert and no retry). (#6589)
+- `local.speed.waiting-on-a-running-command-is-nudged` [GAP] — a turn that ends with no DONE line and whose last text
+  says a test, a generator or another command is still running gets one message telling the session to run it in the
+  foreground and finish; no alert is written, and a second such turn in the same step is an alert as today. 5 of the
+  last 25 questions were of this kind. Test: an owed test in fichero-builder/tests/test_loop.py (the nudge is sent
+  once; the second time is an alert). (#6589)
+- `local.speed.train-follows-code-on-a-rules-error` [GAP] — a train that cannot start because its rules do not load (an
+  unknown key, a bad value) makes the loop follow the landed builder code at once, whatever `[loop].follow_min_s` says,
+  and start the train once more; a second failure is one alert and the steps wait. No step is landed or sent back by a
+  train that did not run. Today each train fails until the next timed follow: three trains on 2026-11-28. Test: an owed
+  test in fichero-builder/tests/test_train_queue.py (an unknown `[check]` key: one follow, one more start, then one
+  alert). (#6589)
+- `local.speed.worker-starts-with-the-code-index-loaded` [GAP] — `builder run` delivers the brief only once the code
+  index's server has answered, with the index's tools in the session's tool list; when it does not answer in 60 s the
+  brief goes out with its code-index rule replaced by one line saying to grep. The `reading` row counts the index calls
+  made before the first commit. Today the tools are deferred or still connecting at the first turn: 4 index calls in
+  51,057 tool calls since 2026-11-15. Test: an owed test in fichero-builder/tests/test_codemap.py (a server that
+  answers, and one that does not). (#6589)
+- `local.speed.cap-parks-at-a-step-boundary` [GAP] — past 90% of `[spend].day_usd` no new step is sent; a session that
+  is writing a step goes on to its DONE line or until the day's spend passes the cap by that lane's median cost of a
+  step, whichever comes first, and is parked then. Today a cap parks a session mid-step: 158 sessions, 979 USD. Not to
+  be built before the owner answers question 2 of the review (the day cap may be passed by a bounded amount). Test: an
+  owed test in fichero-builder/tests/test_watcher.py (at 91% no step starts; a writing session ends at DONE). (#6589)
+- `local.speed.guards-may-come-from-actions` [GAP] — with `guards` in `[check].actions`, the guards rung of a batch may
+  be supplied by a GitHub Actions run of the batch head in which every guard script and its data files come from the
+  pinned copy's sha, never from the batch; the run executes the guards the ladder would run for that diff. No verdict
+  in `actions_timeout_s`, or a run whose guard set differs from the ladder's, runs the rung on the Macs. A red guard
+  goes back to the step as a local red does. Today only `unit` may come from Actions, and guards are 179.2 h of 472.5.
+  Not to be built before the owner answers question 3 of the review (hosted minutes). Test: an owed test in
+  fichero-builder/tests/test_ci_train.py (a batch that edits a guard is judged by the pinned one; a late run falls back
+  to the local rung). (#6589)
+
 ## Build order
 
 Each step is one issue under the one milestone (`builder steps` files them from the headings below). Sonnet builds and Opus reviews
@@ -5461,6 +5522,47 @@ there are. Session hosts come last because nothing before them needs more than e
 - Tests: fichero-builder/tests/test_speed_tests.py, fichero-builder/tests/test_ladder_all_reds.py, fichero-builder/tests/test_adopt_sessions.py, fichero-builder/tests/test_loop.py, fichero-builder/tests/test_nightly.py, fichero-builder/tests/test_dry_run.py, fichero-builder/tests/test_release_run.py
 - Depends on: 11.9
 - Size: S
+
+### Stage 12 — speed and cost (review of 2026-11-30)
+
+The steps of "Speed and cost", the yardstick first, then the cheapest. 12.6 and 12.7 wait for the owner's answers.
+
+#### Step 12.1 — the history views show phases, runners and hand landings
+- Behaviours: `local.speed.history-shows-phases-and-runners`
+- Tests: fichero-builder/tests/test_status_page.py
+- Size: S
+
+#### Step 12.2 — fix rounds are capped per step
+- Behaviours: `local.speed.rounds-are-capped-per-step`
+- Tests: fichero-builder/tests/test_loop.py
+- Size: S
+
+#### Step 12.3 — WAITING by rule: a repeat is parked, "still running" is nudged
+- Behaviours: `local.speed.repeat-waiting-is-not-retried`, `local.speed.waiting-on-a-running-command-is-nudged`
+- Tests: fichero-builder/tests/test_loop.py
+- Size: S
+
+#### Step 12.4 — a train follows the landed code on a rules error
+- Behaviours: `local.speed.train-follows-code-on-a-rules-error`
+- Tests: fichero-builder/tests/test_train_queue.py
+- Size: S
+
+#### Step 12.5 — the code index at the first turn, then a 20-step trial
+- Behaviours: `local.speed.worker-starts-with-the-code-index-loaded`
+- Tests: fichero-builder/tests/test_codemap.py
+- Size: S
+
+#### Step 12.6 — a cap parks at a step boundary
+- Behaviours: `local.speed.cap-parks-at-a-step-boundary`
+- Tests: fichero-builder/tests/test_watcher.py
+- Depends on: 12.1
+- Size: S
+
+#### Step 12.7 — guards from hosted CI
+- Behaviours: `local.speed.guards-may-come-from-actions`
+- Tests: fichero-builder/tests/test_ci_train.py
+- Depends on: 12.1
+- Size: M
 
 ### From `dev-workflows.md` — Build order (history; Step headings demoted so `builder steps` files only this spec's steps)
 

@@ -641,6 +641,7 @@ nav:
           - Runner, measured on two Macs (2026-11-19): contributor_manual/reviews/2026-11-19-runner-measured.md
           - CI Review, GitHub Actions and Xcode Cloud (2026-11-20): contributor_manual/reviews/2026-11-20-ci-review.md
           - View Choosers Review, which version of a page a pane shows (2026-11-28): contributor_manual/reviews/2026-11-28-view-choosers.md
+          - Builder Speed Review, where the time and the tokens go (2026-11-30): contributor_manual/reviews/2026-11-30-builder-speed.md
           - Sidebar/UX Verify-and-Close Checklist: contributor_manual/verify-checklists/sidebar-ux-verify.md
       - UI Map: contributor_manual/ui-map.md
       - API Reference: contributor_manual/api-reference/index.md
