@@ -42,7 +42,10 @@ struct EntityReadableEntryView: View {
                 ProgressView("Reading the entry…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .empty:
-                Text(String(localized: "This entity has no statements to read yet.", comment: "Reader pane when the selected entity has no statements"))
+                Text(String(
+                    localized: "This entity has no statements to read yet.",
+                    comment: "Reader pane when the selected entity has no statements"
+                ))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message):
