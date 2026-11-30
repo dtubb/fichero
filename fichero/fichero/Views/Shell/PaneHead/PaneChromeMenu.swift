@@ -356,7 +356,6 @@ extension PaneMenuEntries {
         switch option {
         case .font:
             TranscriptionFontMenu()
-            }
         case .order:
             if let orderOptions { Menu("Order") { orderOptions } }
         }

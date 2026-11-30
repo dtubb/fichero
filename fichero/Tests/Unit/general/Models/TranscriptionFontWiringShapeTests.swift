@@ -8,7 +8,8 @@ import XCTest
 @MainActor
 final class TranscriptionFontWiringShapeTests: XCTestCase {
     func testTheFamilyIsOwnedPerLibraryAndInjectedByTheWorkspace() throws {
-        XCTAssertTrue(try AppSource.code("Models/LibraryManager.swift").contains("lazy var transcriptionFontStore = TranscriptionFontStore("))
+        XCTAssertTrue(try AppSource.code("Models/LibraryManager.swift")
+            .contains("lazy var transcriptionFontStore = TranscriptionFontStore("))
         let root = try AppSource.code("Views/Library/Workspace/LibraryWorkspaceRoot.swift")
         XCTAssertTrue(root.contains("await library.transcriptionFontStore.load()"))
         XCTAssertTrue(root.contains(".environment(library.transcriptionFontStore)"))
@@ -40,7 +41,8 @@ final class TranscriptionFontWiringShapeTests: XCTestCase {
         XCTAssertTrue(menu.contains("Menu(\"Pane Options\")"))
         XCTAssertTrue(menu.contains("TranscriptionFontMenu()"))
         XCTAssertTrue(try AppSource.code("Views/Reader/TranscriptionFontMenu.swift").contains("Menu(\"Font\")"))
-        XCTAssertTrue(try AppSource.code("Views/Reader/Page/ReadingPaneView.swift").contains(".environment(\\.offersTranscriptionFont, true)"))
+        XCTAssertTrue(try AppSource.code("Views/Reader/Page/ReadingPaneView.swift")
+            .contains(".environment(\\.offersTranscriptionFont, true)"))
         XCTAssertTrue(try AppSource.code("Views/Shell/ContentView/Layout/ContentView+PreviewPaneHead.swift")
             .contains(".environment(\\.offersTranscriptionFont, true)"))
         XCTAssertFalse(try AppSource.code("Views/Reader/ReaderToolbar.swift").contains("TranscriptionFontMenu()"),

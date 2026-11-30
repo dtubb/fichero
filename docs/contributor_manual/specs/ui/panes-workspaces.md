@@ -791,7 +791,7 @@ the browse→read flow down the centre.
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift::viewAsInTheMenu`,
   `fichero/Tests/Unit/general/Models/PaneSplitAddsKindTests.swift::splitAddsTheChosenKind`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuEntriesShapeTests.swift::testNoPinButtonNoSecondPinTitleNoOneStepSplit`,
-  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandApartFromTheMenusIsland`,
+  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`,
   `fichero/Tests/Unit/general/Views/Shell/PaneOptionsTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift` (the menu's order the same in every pane, Pin Pane a
   plain entry with an icon, Font under Pane Options, Focus acting on its own pane).
@@ -1366,8 +1366,7 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   the segment level at the left; retiring the "…" overflow, which today is how a narrow head fits its pane
   (`PaneHeadCollapsesTests`, #5213), so retiring it waits on where a narrow head's tools go; the PDF footer's
   repeated close, title and pin. *Tests:*
-  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsTheMenuAtTheLeftAndItsToolsAtTheFarRight`,
-  `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift::leftKeepsOnlyWhatMoves`.
+  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`.
   *Not built 2026-11-28 (view choosers review):* the Renditions menu and the Pass menu sit on the head's RIGHT, in the controls island beside the pane menu (`PreviewHeadLensControls`), not on its left, and the Reader's head carries the Pass menu too. Whether a page's rendition choice stays in the head or moves to the bottom bar is question 1 of `docs/contributor_manual/reviews/2026-11-28-view-choosers.md` (`panes.choosers.chips-in-the-bottom-bar`); this entry stands as written until its question 10 is answered.
 - `panes.chrome.breadcrumb-only-when-pinned` — **[OK]** (#5437, macOS; iOS keeps the crumb, it has no toolbar path; pinned by `BreadcrumbOnlyWhenPinnedShapeTests`) the breadcrumb shows only on a
   pinned pane; on an unpinned pane it repeats the window toolbar and is hidden.
