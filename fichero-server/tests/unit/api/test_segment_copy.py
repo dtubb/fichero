@@ -337,3 +337,35 @@ def test_copying_reads_the_readings_with_the_same_number_of_queries_for_3_lines_
         return len(asked) - before
 
     assert reading_queries(lines[:3]) == reading_queries(lines)
+
+
+def test_duplicating_a_region_reads_the_reading_orders_with_the_same_number_of_queries_for_3_lines_as_for_10(
+    db, client, monkeypatch,
+):
+    from fichero_server.db import Database
+    from fichero_server.models.reading_orders import ReadingOrder
+
+    asked = []
+    for name in ("query", "query_in", "get"):
+        original = getattr(Database, name)
+
+        def counting(self, model_class, *args, _original=original, **kwargs):
+            if model_class in (ReadingOrderEntry, ReadingOrder):
+                asked.append(model_class)
+            return _original(self, model_class, *args, **kwargs)
+
+        monkeypatch.setattr(Database, name, counting)
+
+    def region_of(count):
+        doc, pass_id = _page(db, client)
+        region = _region(client, doc, pass_id)
+        for _ in range(count):
+            line = _line(client, doc, pass_id)
+            row = db.get(Segment, line)
+            row.parent_segment_id = region
+            db.save(row)
+        before = len(asked)
+        _duplicate(db, [region])
+        return len(asked) - before
+
+    assert region_of(3) == region_of(10)

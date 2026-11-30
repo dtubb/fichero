@@ -95,17 +95,23 @@ def _bounds(rows: list[Segment]) -> tuple[float, float, float, float] | None:
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def _place_child(db: Any, old: Segment, new: Segment) -> None:
+def _place_child(
+    db: Any, old: Segment, new: Segment, was_in: dict[tuple[str, str], ReadingOrderEntry],
+    orders: dict[str, ReadingOrder], parent_entries: dict[str, list[ReadingOrderEntry]],
+) -> None:
     """A copied child, in every order that holds its copied parent: at its original's position where that order holds
-    the original, else where page order puts it."""
-    for parent_entry in db.query(ReadingOrderEntry, segment_id=new.parent_segment_id):
-        was = db.query(ReadingOrderEntry, order_id=parent_entry.order_id, segment_id=old.id)
-        if was:
+    the original, else where page order puts it. `was_in` (by order and segment), `orders` and `parent_entries` (by copied
+    parent) are read once by the caller, not per child."""
+    if new.parent_segment_id not in parent_entries:
+        parent_entries[new.parent_segment_id] = db.query(ReadingOrderEntry, segment_id=new.parent_segment_id)
+    for parent_entry in parent_entries[new.parent_segment_id]:
+        was = was_in.get((parent_entry.order_id, old.id))
+        if was is not None:
             db.save(ReadingOrderEntry(
-                order_id=parent_entry.order_id, segment_id=new.id, position=was[0].position, parent_entry_id=parent_entry.id,
+                order_id=parent_entry.order_id, segment_id=new.id, position=was.position, parent_entry_id=parent_entry.id,
             ))
             continue
-        order = db.get(ReadingOrder, parent_entry.order_id)
+        order = orders.get(parent_entry.order_id) or db.get(ReadingOrder, parent_entry.order_id)
         if order is not None:
             reading_orders.place_in_page_order(db, order, new)
 
@@ -211,6 +217,10 @@ def _copy(
     from fichero_server.api.routes.document import segment_readings
 
     counted = segment_readings.counting_readings_of_every_kind(db, [old for old, _new, _is_root in pairs])
+    children = [old.id for old, _new, is_root in pairs if not is_root]
+    was_in = {(entry.order_id, entry.segment_id): entry for entry in db.query_in(ReadingOrderEntry, "segment_id", children)}
+    orders = {order.id: order for order in db.query_in(ReadingOrder, "id", sorted({key[0] for key in was_in}))}
+    parent_entries: dict[str, list[ReadingOrderEntry]] = {}
     readings: dict[str, str] = {}
     for old, new, is_root in pairs:
         cut_from = new.metadata.get("cut_from_representation_id")
@@ -223,7 +233,7 @@ def _copy(
                 derived_from=reading.id,
             )
         if not is_root:
-            _place_child(db, old, new)
+            _place_child(db, old, new, was_in, orders, parent_entries)
             continue
         if beside_original:
             reading_orders.place_after(db, old.id, [new.id])
