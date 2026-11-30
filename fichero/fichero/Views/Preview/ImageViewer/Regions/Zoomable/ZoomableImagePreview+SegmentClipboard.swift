@@ -1,5 +1,4 @@
 #if os(macOS)
-import AppKit
 import SwiftUI
 
 extension View {
@@ -84,7 +83,7 @@ extension ZoomableImagePreview {
 
     /// Whether the pasteboard holds copied segments.
     var pasteboardHoldsSegments: Bool {
-        NSPasteboard.general.types?.contains(NSPasteboard.PasteboardType(SegmentClipboard.pasteboardType)) == true
+        PlatformPasteboard.data(type: SegmentClipboard.pasteboardType) != nil
     }
 
     /// Runs the call; `answered` comes after the page is read again, so the copies are there to select.

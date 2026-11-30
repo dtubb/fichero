@@ -73,13 +73,14 @@ struct SegmentClipboardTests {
     func pasteboardTypes() throws {
         let all = page
         let clip = try #require(SegmentClipboard.clip(of: [all[0]], among: all, documentId: "page-1"))
-        let pasteboard = NSPasteboard.withUniqueName()
+        let name = "ca.fichero.test." + UUID().uuidString
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name(name))
         defer { pasteboard.releaseGlobally() }
-        #expect(SegmentClipboard.read(from: pasteboard) == nil)
-        SegmentClipboard.write(clip, to: pasteboard)
+        #expect(SegmentClipboard.read(named: name) == nil)
+        SegmentClipboard.write(clip, named: name)
         #expect(pasteboard.types?.contains(NSPasteboard.PasteboardType("ca.fichero.segments")) == true)
         #expect(pasteboard.string(forType: .string) == "en el\nnombre")
-        #expect(SegmentClipboard.read(from: pasteboard) == clip)
+        #expect(SegmentClipboard.read(named: name) == clip)
     }
     #endif
 
