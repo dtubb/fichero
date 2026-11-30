@@ -210,6 +210,14 @@ paid model was used).
   statement carries its basis and a confidence. Built: `EvidentialDateRange.basis`,
   `EvidentialPlace.basis`, both with `confidence` and the stretch it came from. Not built: a
   measured figure (section B's rule applies).
+- `kg.confidence.card-answer` — **[GAP]** (#4751, #5636 → #NEW-7) an answer to a field of a row or of a card
+  (owner 2026-11-30; `../source/attributes-and-prototypes.md`, section 6) carries a status (found, not found,
+  illegible, ambiguous), the stretch its words were found on, the model's own figure kept apart and never shown as
+  a confidence (`kg.confidence.model-says-so-is-not-a-figure`), and a measured figure only once the project has
+  checked answers for that field (`kg.confidence.calibrated-on-the-check-set`); it is never higher than the reading
+  of the lines it rests on (`record.confidence.capped-by-the-reading`); where the lines an entity rests on give two
+  different answers the status is ambiguous and both are kept with their lines. Built in
+  `../source/structured-data.md`, Step 2.4. *Test (to write):* test_card_answer_confidence.py.
 
 ### C. Where the figure comes from: the project's check set
 
@@ -866,6 +874,11 @@ Order: the MLX trainer as a job in the local lane with its memory read before it
    found in the repository, its branches or the notes; the nearest are Stages 6 and 7 of
    `kg-entities-and-statements.md` and `../explore/networks.md`. If it is meant to be its own
    spec, this one is written to sit under it.
+6. (Asked 2026-11-30.) **Is a field answer a kind of its own for the trust line?** Each project keeps two
+   thresholds per kind of proposal (`kg.confidence.two-thresholds-per-kind`). Options: (a) "field answer" is one more
+   kind, with no automatic acceptance until a person sets a line per field after seeing checked answers
+   (`structured.review.no-silent-threshold`); (b) field answers follow the statements' line. *Lean:* (a): a price
+   read wrong is a different error from a statement read wrong, and is measured per field.
 
 ## Issues filed (milestone kg-confidence-and-provenance)
 
