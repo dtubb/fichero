@@ -166,9 +166,8 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
         }
         .padding(.top, PaneHeadMetrics.rowTopInset)
         .padding(.leading, PaneHeadMetrics.inset)
-        // Extra trailing room (Daniel, 2026-08-23): the "+" must not sit
-        // over a scroll bar when the pane has one.
-        .padding(.trailing, PaneHeadMetrics.trailingInset)
+        // The tools sit at the head's far right with only the standard inset (owner 2026-11-28).
+        .padding(.trailing, PaneHeadMetrics.inset)
         // TWO-STATE height (2026-08-23 stall rule, amended 2026-08-30): the
         // head mounts as a top safe-area inset, so its height must never
         // move with CONTENT — but the tools toggle is a deliberate, rare
@@ -561,8 +560,6 @@ extension PaneHead {
 /// Shared metrics — one place, so the capsules cannot drift apart.
 enum PaneHeadMetrics {
     static let inset: CGFloat = 8
-    /// Trailing edge clears the scroll bar (Daniel, 2026-08-23).
-    static let trailingInset: CGFloat = 20
     /// The head's ONE height — constant so the safe-area inset never moves
     /// (a moving inset re-lays out the whole lazy list beneath it).
     static let barHeight: CGFloat = 40

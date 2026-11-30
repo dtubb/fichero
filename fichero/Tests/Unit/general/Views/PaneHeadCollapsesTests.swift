@@ -95,6 +95,18 @@ final class PaneHeadCollapsesTests: XCTestCase {
         XCTAssertLessThanOrEqual(PaneHeadMetrics.rowTopInset + PaneHeadMetrics.capsuleHeight, PaneHeadMetrics.barHeight)
     }
 
+    /// The owner, 2026-11-28: the view's tools sit at the head's far right, not inset from it (#6741). What breaks
+    /// without this: the extra trailing pad comes back and the tools float 20pt in from the edge.
+    func testTheLastToolSitsAtTheHeadsRightEdgeWithOnlyTheStandardInset() async throws {
+        let probe = Probe()
+        let wide = host(width: 900, probe: probe)
+        defer { wide.window?.contentView = nil }
+        let toolsFrame = try await frame(PaneHeadMetrics.controlsIdentifier, in: probe, under: wide)
+        let tools = try XCTUnwrap(toolsFrame)
+        XCTAssertEqual(900 - tools.maxX, PaneHeadMetrics.inset, accuracy: 0.5,
+                       "the tools' trailing inset is the standard inset, no extra pad")
+    }
+
     /// The owner, 2026-11-28: the Segments head showed an empty island when it had no counts to show.
     func testAHeadWithNothingToShowDrawsNoToolsIsland() async throws {
         let probe = Probe()

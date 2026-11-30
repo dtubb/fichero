@@ -1361,7 +1361,7 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   (`PreviewHeadLensControls.renditionTitle`; test `PreviewSelectionDefaultsTests::renditionAlwaysNamed`).
   *Owner ruling 2026-11-28:* every head capsule is one height, a little shorter (22pt, `PaneHeadMetrics.capsuleHeight`),
   with 6pt clear above the row (`rowTopInset`), small controls inside it. *Owner ruling 2026-11-28, later:* the view's tools
-  sit at the head's far right, not inset from it; the pane menu at the left (`PaneHeadCollapsesTests::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`;
+  sit at the head's far right, not inset from it; the pane menu at the left (`PaneHeadCollapsesTests::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`; the trailing edge, `PaneHeadCollapsesTests::testTheLastToolSitsAtTheHeadsRightEdgeWithOnlyTheStandardInset`;
   the one-height rule: `PaneHeadCollapsesTests::testEveryCapsuleIsTheOneShortHeight`). A head whose controls show nothing draws no island
   for them (`PaneHead.showsControls`; the Segments head with no counts).
   *Not built:* the Canvas's and the 3D Space's tools in the head's centre (still in the bottom bar and over the view);
