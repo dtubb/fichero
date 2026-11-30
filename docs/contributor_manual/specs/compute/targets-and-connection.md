@@ -342,6 +342,8 @@ Where targets appear in Settings (`compute.target.lives-in-ai-settings`) moved t
   reports the account name, whether the token may run jobs and write to the person's own
   repositories, and whether there is credit. The token is a secret in the one key store.
   *Test:* against a recorded API: a read-only token reads "cannot run jobs".
+- `compute.target.huggingface-dry-run` — **[PARTIAL]** (#5398, owner 2026-11-30: test thoroughly before any real account is used) *Built: `POST /api/reading-at-scale/dry-run` and `remote_read.job.dry_run`; tested in `fichero-server/tests/unit/training/test_hf_jobs_end_to_end.py`. Not built: the app's button that offers it.* before a read is sent to Hugging Face Jobs the person can see exactly what would be sent: the image, the script and its arguments, the inputs (pages, shards, package size), the hardware, the time limit, the price an hour and the longest the run can take. It makes the same refusals as a start (no yes, the app's places, no token), and queues, sends and spends nothing.
+  *Test:* a dry run starts no Job on the stand-in, makes no bucket and no job row, and is refused without the yes.
 - `compute.target.huggingface-says-where` — **[GAP]** (#5238) the Hugging Face target's `operator_note` is fixed
   text: a company in the United States; material sent is held on its servers. The consent
   sheet shows it. *Test:* pure.

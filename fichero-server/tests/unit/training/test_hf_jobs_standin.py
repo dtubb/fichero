@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from fichero_server.training import hf_jobs
-from tests.unit.training.hf_standin import ACCOUNT, StandIn, StandInApi
+from tests.unit.training.test_hf_jobs_server_stand_in import ACCOUNT, StandIn, StandInApi
 
 
 @pytest.fixture

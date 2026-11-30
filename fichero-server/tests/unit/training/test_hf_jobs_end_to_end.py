@@ -16,7 +16,7 @@ from fichero_server.remote_read import runner
 from fichero_server.remote_read.job import ReadAtScaleRequest
 from fichero_server.training import hf_jobs
 from tests.unit.remote_read.test_read_at_scale_job import fake_iiif, fake_reader
-from tests.unit.training.hf_standin import ACCOUNT, StandIn, StandInApi
+from tests.unit.training.test_hf_jobs_server_stand_in import ACCOUNT, StandIn, StandInApi
 
 pytestmark = pytest.mark.usefixtures("project_says_yes")
 
