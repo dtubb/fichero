@@ -328,7 +328,7 @@ error by `readers.bakeoff.time-and-memory-beside-error`. Those lines are theirs 
   model with a low-rank adapter) is trained on a large-memory Mac from a frontier teacher's readings that a person
   or a check passed (`distill.licence.teacher-terms`), asked by the page, and measured on the benchmark as any
   configuration is. *Test (to write):* test_vision_student_on_the_benchmark.py.
-  **Built:** a vision-language LoRA student (Qwen2.5-VL 7B by default) trained on Hugging Face Jobs from line pairs
+  **Built:** a vision-language LoRA student (Qwen3-VL 8B by default) trained on Hugging Face Jobs from line pairs
   and landed as an MLX model (`training/hf_vision_lora_train.py`, `training/mlx_landing.py`, covered by
   test_vision_lora_trainer.py and test_vision_student_lands.py); its pairs are one line picture and the line
   reader's instruction. **Not built:** pairs of a whole page and its reading, training on a large-memory Mac, a check
