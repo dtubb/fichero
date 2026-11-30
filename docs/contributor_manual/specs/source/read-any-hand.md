@@ -298,6 +298,8 @@ error by `readers.bakeoff.time-and-memory-beside-error`. Those lines are theirs 
   model both read a page, their agreement per line (aligned by the one scorer) is stored as a second signal and
   fitted as the first is; the two are combined only by a fit on the fit half, never by a constant. A reading for the
   same page, model and prompt is reused, never run again. *Test (to write):* test_two_reader_agreement.py.
+  **Not built:** the agreement is computed on request by `GET /api/documents/{page_id}/disagreement` and not stored; no
+  fit takes it as a signal, none combines it with the first signal, and no reading is reused by page, model and prompt.
 
 ### F. The reader that learns a hand
 
