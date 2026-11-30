@@ -2,7 +2,7 @@
 """Fail when Version.xcconfig's MARKETING_VERSION is older than the newest v* tag reachable from HEAD (#7107).
 
 A release that stamps its version only in its own build copy leaves every Xcode build wearing an old version.
-Usage: check_version_not_stale.py [--root DIR]
+Usage: stale_version_guard.py [--root DIR]
 """
 
 from __future__ import annotations

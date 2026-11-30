@@ -1,4 +1,4 @@
-"""scripts/check_version_not_stale.py fails when Version.xcconfig is older than the newest v* tag (#7107)."""
+"""scripts/stale_version_guard.py fails when Version.xcconfig is older than the newest v* tag (#7107)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-SCRIPT = REPO_ROOT / "scripts" / "check_version_not_stale.py"
+SCRIPT = REPO_ROOT / "scripts" / "stale_version_guard.py"
 
 
 def _repo(tmp_path: Path, marketing: str, tags: list[str]) -> Path:
