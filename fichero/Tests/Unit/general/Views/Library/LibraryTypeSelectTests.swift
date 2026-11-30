@@ -18,8 +18,10 @@ struct LibraryTypeSelectTests {
     @Test func aStorageNamedPageMatchesItsParentName() {
         let parent = Document(id: "p", docType: .folder, name: "Ledger 1859")
         let page = Document(id: "pg", parentId: "p", docType: .page, name: "fichero_upload_c84fgjke.pdf")
-        #expect(LibraryTypeSelect.firstMatch(buffer: "ledger", in: [page])?.id == "pg")
+        // Page first: it matches through its parent's name, not as "Untitled".
+        #expect(LibraryTypeSelect.firstMatch(buffer: "ledger", in: [page, parent])?.id == "pg")
         #expect(LibraryTypeSelect.firstMatch(buffer: "ledger", in: [parent, page])?.id == "p")
+        #expect(LibraryTypeSelect.firstMatch(buffer: "ledger", in: [page]) == nil)
     }
 
     @Test func plainNamesStillMatchByCaseInsensitivePrefix() {
