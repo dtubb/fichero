@@ -2298,6 +2298,7 @@ def save_claim(
     subject_canonical: Optional[str] = None,
     subject_entity_id: Optional[str] = None,
     object_entity_id: Optional[str] = None,
+    object_name_ids: Optional[dict[str, str]] = None,
     predicate_verb: Optional[str] = None,
     object_phrase: Optional[str] = None,
     # #730 SVO aliases. Callers (extractors) pass these alongside the legacy
@@ -2393,10 +2394,12 @@ def save_claim(
     incoming_svo_object = svo_object if svo_object is not None else so
 
     def _resolve_object_id() -> Optional[str]:
-        """The caller's object id, else the id of the entity the object's text names now."""
+        """The caller's object id, else the id its name map gives, else the database's lookup."""
         if object_entity_id is not None or not incoming_svo_object:
             return object_entity_id
         lowered = incoming_svo_object.strip().lower()
+        if object_name_ids is not None:
+            return object_name_ids.get(lowered)
         return db.entity_ids_by_lowered_name([lowered]).get(lowered)
 
     if source_document_id:

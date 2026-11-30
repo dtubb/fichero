@@ -191,3 +191,34 @@ def test_a_cascade_delete_removes_the_statement_that_holds_the_entity_as_its_obj
     _delete_entity(db, "e-b", cascade=True)
     assert db.get(KnowledgeClaim, "c-obj") is None
     assert db.conn.execute("SELECT count(*) FROM kg_mentions WHERE entity_id = 'e-b'").fetchone()[0] == 0
+
+
+def test_a_name_map_resolves_the_object_without_a_names_table_scan(db, monkeypatch):
+    _people(db)
+    db.save(KnowledgeEntity(id="e-c", canonical_name="Carla", entity_type=EntityType.person))
+
+    def _scan(names):
+        raise AssertionError("the names table was scanned")
+
+    monkeypatch.setattr(db, "entity_ids_by_lowered_name", _scan)
+    hit = save_claim(
+        db, "Ana wrote to Carla.", "d", entity_ids=["e-a"], subject_entity_id="e-a",
+        predicate_verb="wrote to", svo_object="Carla", subject_canonical="Ana",
+        object_name_ids={"carla": "e-c"},
+    )
+    miss = save_claim(
+        db, "Ana wrote to Dora.", "d", entity_ids=["e-a"], subject_entity_id="e-a",
+        predicate_verb="wrote to", svo_object="Dora", subject_canonical="Ana",
+        object_name_ids={"carla": "e-c"},
+    )
+    assert db.get(KnowledgeClaim, hit).object_entity_id == "e-c"
+    assert db.get(KnowledgeClaim, miss).object_entity_id is None
+
+
+def test_the_extractors_name_map_is_built_from_the_alias_pairs():
+    from fichero_server.workflows.tools.extractors import _object_ids_by_name
+
+    assert _object_ids_by_name([("carla smith", "e-1"), ("carla", "e-2"), ("carla", "e-3")]) == {
+        "carla smith": "e-1",
+        "carla": "e-2",
+    }
