@@ -81,3 +81,11 @@ def test_the_roll_up_reads_the_database_twice_however_many_pages_run(db):
     finally:
         del db.execute_fetchall
     assert states["outer"] == "running" and len(reads) <= 3
+
+
+def test_clearing_a_failed_page_takes_its_red_mark_and_its_folders_off(db):
+    step = _folder_of_five(db)
+    _page(db, step, "p2", "failed")
+    assert jobs.item_states(db)["folder"] == "failed"
+    jobs.clear_failed(db)
+    assert jobs.item_states(db) == {}

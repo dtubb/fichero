@@ -1080,11 +1080,12 @@ def item_states(db: "Database") -> dict[str, str]:
     under it failed."""
     _ensure(db)
     kinds = ", ".join("?" for _ in RUN_KINDS)
+    hidden = _hidden_filter(db)  # a cleared, archived or deleted row says nothing about its page
     # Only subjects that have a running or failed row are ranked, so the scan does not grow with finished page rows.
     rows = db.execute_fetchall(
         "SELECT subject, state FROM (SELECT subject, state, row_number() OVER (PARTITION BY subject "
-        f"ORDER BY created_at DESC, id DESC) AS n FROM jobs WHERE kind NOT IN ({kinds}) AND subject IN "
-        f"(SELECT subject FROM jobs WHERE state IN ('running', 'failed') AND kind NOT IN ({kinds}) "
+        f"ORDER BY created_at DESC, id DESC) AS n FROM jobs WHERE kind NOT IN ({kinds}){hidden} AND subject IN "
+        f"(SELECT subject FROM jobs WHERE state IN ('running', 'failed') AND kind NOT IN ({kinds}){hidden} "
         "AND subject IS NOT NULL)) WHERE n = 1 AND state IN ('running', 'failed')",
         list(RUN_KINDS) * 2,
         committed=True,
