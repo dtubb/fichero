@@ -29,7 +29,7 @@ struct EntityReadableEntryTests {
     func summaryIsFirstSentence() throws {
         let entry = try EntityReadableEntry.decode(payload)
         #expect(entry.summaryLine == "A did B.")
-        #expect(EntityReadableSummary.line(for: .loaded(entry)) == "A did B.")
+        #expect(EntityReadableSummaryView.line(for: .loaded(entry)) == "A did B.")
     }
 
     @Test("no sentences reads as the empty state, a failure carries its message, loading has no line")
@@ -38,8 +38,8 @@ struct EntityReadableEntryTests {
         #expect(EntityReadableEntryView.phase(for: .success(empty)) == .empty)
         struct Boom: LocalizedError { var errorDescription: String? { "boom" } }
         #expect(EntityReadableEntryView.phase(for: .failure(Boom())) == .failed("boom"))
-        #expect(EntityReadableSummary.line(for: .loading) == nil)
-        #expect(EntityReadableSummary.line(for: .failed("boom"))?.contains("boom") == true)
+        #expect(EntityReadableSummaryView.line(for: .loading) == nil)
+        #expect(EntityReadableSummaryView.line(for: .failed("boom"))?.contains("boom") == true)
     }
 
     @Test("each sentence with claims is a link; the sentence order is the composer's")
