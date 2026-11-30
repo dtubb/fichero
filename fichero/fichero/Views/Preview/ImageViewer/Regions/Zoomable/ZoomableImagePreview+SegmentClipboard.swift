@@ -2,6 +2,15 @@
 import AppKit
 import SwiftUI
 
+extension View {
+    /// ⌘C, ⌘X and ⌘V on the Preview, through the responder chain.
+    func segmentClipboardCommands(_ pane: ZoomableImagePreview) -> some View {
+        onCopyCommand { pane.copyProviders() }
+            .onCutCommand { pane.cutProviders() }
+            .onPasteCommand(of: [.plainText]) { _ in if pane.pasteboardHoldsSegments { pane.pasteSegments() } }
+    }
+}
+
 /// Duplicate, Copy, Cut and Paste of segments on the shown page (`source.editor.duplicate-anything`,
 /// `source.editor.copy-cut-paste-segments`, #7111): the rules are `SegmentClipboard`'s, each verb is one audited
 /// segment action through `runSegmentEdit`, so each is one ⌘Z.
