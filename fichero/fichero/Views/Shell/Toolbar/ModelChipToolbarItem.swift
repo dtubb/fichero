@@ -124,18 +124,8 @@ struct ModelChipToolbarItem: View {
     @State private var modelPricing: [String: SharedModelPricing] = [:]
 
     private func loadPricing() async {
-        let providers = Set(pickableModels.map(\.provider))
-        for providerType in providers {
-            guard let catalog = try? await appState.providerService
-                .listAvailableModels(providerType: providerType) else { continue }
-            for entry in catalog where entry.inputCostPerMillion > 0
-                || entry.outputCostPerMillion > 0 {
-                modelPricing["\(providerType)/\(entry.modelId)"] = SharedModelPricing(
-                    inputPerMillion: entry.inputCostPerMillion,
-                    outputPerMillion: entry.outputCostPerMillion
-                )
-            }
-        }
+        let catalog = await SharedModelPricing.catalog(of: Set(pickableModels.map(\.provider)), from: appState.providerService)
+        modelPricing = catalog.compactMapValues(SharedModelPricing.init)
     }
 
     private var currentModel: String {

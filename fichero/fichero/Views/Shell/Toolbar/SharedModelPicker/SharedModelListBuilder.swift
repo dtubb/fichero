@@ -26,6 +26,23 @@ struct SharedModelPricing: Equatable {
 
     // The memberwise initializer Swift synthesizes is identical to the one that
     // used to be written out here, so it was deleted rather than maintained.
+
+    /// The catalog's price for one entry; nil when it carries none.
+    init?(_ info: ModelInfo) {
+        guard info.inputCostPerMillion > 0 || info.outputCostPerMillion > 0 else { return nil }
+        self.init(inputPerMillion: info.inputCostPerMillion, outputPerMillion: info.outputCostPerMillion)
+    }
+
+    /// The catalog entries of these providers, keyed `provider/model` (the `SharedModelChoice.id`); a provider
+    /// that fails to answer is left out.
+    static func catalog(of providers: Set<String>, from service: ProviderAPIService) async -> [String: ModelInfo] {
+        var entries: [String: ModelInfo] = [:]
+        for provider in providers {
+            guard let infos = try? await service.listAvailableModels(providerType: provider) else { continue }
+            for info in infos { entries["\(provider)/\(info.modelId)"] = info }
+        }
+        return entries
+    }
 }
 
 /// One configured model as any picker surface renders it: the family it

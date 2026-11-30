@@ -7,11 +7,9 @@ final class RunSheetPresenter {
     static let shared = RunSheetPresenter()
     var item: RunSheetItem?
 
-    /// Open the sheet; false when the entry has nothing to run on.
-    @discardableResult
-    func present(_ entry: RunSheetEntry, libraryId: UUID) -> Bool {
-        guard let scope = entry.scope else { return false }
+    /// Open the sheet; nothing when the entry has nothing to run on.
+    func present(_ entry: RunSheetEntry, libraryId: UUID) {
+        guard let scope = entry.scope else { return }
         item = RunSheetItem(libraryId: libraryId, scope: scope)
-        return true
     }
 }

@@ -4,12 +4,12 @@ import Testing
 /// `segment-actions.run-sheet-from-the-outline` and `segment-actions.input-reading-is-chosen-and-says-what-it-read` (#7112).
 @Suite("The run sheet's model (#7112)")
 struct RunSheetModelTests {
-    @Test("the reading choices start with the current reading, then each level with its count")
+    @Test("the reading choices start with the current reading, then each level")
     func readingChoices() {
         let list = RunInputReadingChoice.list(levels: [
-            .init(id: "modernised", title: "Modernised", have: 3, total: 5), .init(id: "expanded", title: "Expanded")
+            .init(id: "modernised", title: "Modernised"), .init(id: "expanded", title: "Expanded")
         ])
-        #expect(list.map(\.title) == ["Current reading", "Modernised (3 of 5)", "Expanded"])
+        #expect(list.map(\.title) == ["Current reading", "Modernised", "Expanded"])
         #expect(list.map(\.value) == [nil, "modernised", "expanded"])
     }
 

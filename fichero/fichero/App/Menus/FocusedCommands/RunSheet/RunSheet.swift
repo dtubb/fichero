@@ -39,7 +39,7 @@ struct RunSheet: View {
                 ForEach(models) { Text($0.displayName).tag($0.id) }
             }
             if let chosenModel {
-                Text(RunSheetCost.line(isLocal: catalog[chosenModel.id]?.isLocal ?? false, pricing: pricing(of: chosenModel)))
+                Text(RunSheetCost.line(isLocal: catalog[chosenModel.id]?.isLocal ?? false, pricing: catalog[chosenModel.id].flatMap(SharedModelPricing.init)))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             HStack {
@@ -58,16 +58,8 @@ struct RunSheet: View {
     }
 
     private func loadPrice() async {
-        guard let choice = chosenModel, catalog[choice.id] == nil,
-              let infos = try? await appState.providerService.listAvailableModels(providerType: choice.provider) else { return }
-        guard let info = infos.first(where: { $0.modelId == choice.model }) else { return }
-        catalog[choice.id] = info
-    }
-
-    /// The catalog's price; absent when it carries none (absent beats invented).
-    private func pricing(of choice: SharedModelChoice) -> SharedModelPricing? {
-        guard let info = catalog[choice.id], info.inputCostPerMillion > 0 || info.outputCostPerMillion > 0 else { return nil }
-        return SharedModelPricing(inputPerMillion: info.inputCostPerMillion, outputPerMillion: info.outputCostPerMillion)
+        guard let choice = chosenModel, catalog[choice.id] == nil else { return }
+        catalog.merge(await SharedModelPricing.catalog(of: [choice.provider], from: appState.providerService)) { $1 }
     }
 
     private func run() async {
