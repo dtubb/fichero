@@ -17614,6 +17614,26 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("set-ground-truth")
+    def segments_set_ground_truth_post(
+        ctx: typer.Context,
+        ground_truth: bool = typer.Option(..., '--ground-truth/--no-ground-truth', help='Ground Truth.'),
+        segment_ids: list[str] = typer.Option(..., '--segment-ids', help='Segment Ids. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
+    ) -> None:
+        """Set Segments Ground Truth (POST /api/segments/ground-truth)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/segments/ground-truth"
+            params = None
+            payload = _build_json_payload({
+                "ground_truth": ground_truth,
+                "segment_ids": segment_ids,
+            }, {
+                "ground_truth": {'type': 'boolean', 'title': 'Ground Truth', 'x-cli-required': True},
+                "segment_ids": {'items': {'type': 'string'}, 'type': 'array', 'minItems': 1, 'title': 'Segment Ids', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
     @target_app.command("inspect")
     def segments_inspect_get(
         ctx: typer.Context,
@@ -18054,6 +18074,25 @@ def register_generated_openapi_commands(
                 "representation_id": {'type': 'string', 'title': 'Representation Id', 'description': 'The reading to make the one that counts.', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("set-reading-ground-truth")
+    def segments_set_reading_ground_truth_put(
+        ctx: typer.Context,
+        segment_id: str = typer.Argument(..., help='Segment Id'),
+        reading_id: str = typer.Argument(..., help='Reading Id'),
+        ground_truth: bool = typer.Option(..., '--ground-truth/--no-ground-truth', help='True marks the reading ground truth; false unmarks it.'),
+    ) -> None:
+        """Set Reading Ground Truth (PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/segments/{segment_id}/readings/{reading_id}/ground-truth"
+            params = None
+            payload = _build_json_payload({
+                "ground_truth": ground_truth,
+            }, {
+                "ground_truth": {'type': 'boolean', 'title': 'Ground Truth', 'description': 'True marks the reading ground truth; false unmarks it.', 'x-cli-required': True},
+            }, required=True)
+            return client.request("PUT", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
     @target_app.command("reference")

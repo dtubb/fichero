@@ -8360,6 +8360,15 @@ def fichero_segments_get_document_text(
     return _rt.call("GET", f"/api/segments/document/{document_id}/text", params={"include_furniture": include_furniture, "kind": kind, "order": order, "pass_id": pass_id})
 
 
+def fichero_segments_set_ground_truth(
+    *,
+    ground_truth: Annotated[bool, Field(description='Ground Truth.')],
+    segment_ids: Annotated[list[Any], Field(description='Segment Ids.')],
+) -> Any:
+    'Set Segments Ground Truth\n\n`POST /api/segments/ground-truth` -- mark region or table segments as ground truth, or unmark them (#4947,\n`truth.mark.on-a-region`). Only a person may (403). Audited and undoable as one action; answers the audit id.\n\nRoute: POST /api/segments/ground-truth (toolset `segments`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/segments/ground-truth", json=_rt.body({"ground_truth": ground_truth, "segment_ids": segment_ids}))
+
+
 def fichero_segments_inspect(
     *,
     segment_ids: Annotated[list[str], Field(description='The selection.')],
@@ -8567,6 +8576,16 @@ def fichero_segments_choose_reading(
 ) -> Any:
     'Choose Segment Reading\n\n`POST /api/segments/{segment_id}/readings/choice` — record which\nreading counts. Only a person may (`ChoiceNeedsAPerson`, 403).\n\nRoute: POST /api/segments/{segment_id}/readings/choice (toolset `segments`; changes data, as the agent account when one exists).'
     return _rt.call("POST", f"/api/segments/{segment_id}/readings/choice", json=_rt.body({"expected_counting_id": expected_counting_id, "kind": kind, "representation_id": representation_id}))
+
+
+def fichero_segments_set_reading_ground_truth(
+    *,
+    segment_id: Annotated[str, Field(description='Segment Id')],
+    reading_id: Annotated[str, Field(description='Reading Id')],
+    ground_truth: Annotated[bool, Field(description='True marks the reading ground truth; false unmarks it.')],
+) -> Any:
+    "Set Reading Ground Truth\n\n`PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth` — mark a reading as the segment's ground\ntruth for its kind and level, or unmark it (#4947). Only a person may (`ChoiceNeedsAPerson`, 403). Audited and\nundoable; answers the segment and the reading ids marked after the call.\n\nRoute: PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth (toolset `segments`; changes data, as the agent account when one exists)."
+    return _rt.call("PUT", f"/api/segments/{segment_id}/readings/{reading_id}/ground-truth", json=_rt.body({"ground_truth": ground_truth}))
 
 
 def fichero_segments_reference(
@@ -10825,6 +10844,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_segments_list_region_types", "segments", "GET", "/api/segments/document/{doc_id}/types", fichero_segments_list_region_types),
     GeneratedTool("fichero_segments_validate_document", "segments", "GET", "/api/segments/document/{doc_id}/validate", fichero_segments_validate_document),
     GeneratedTool("fichero_segments_get_document_text", "segments", "GET", "/api/segments/document/{document_id}/text", fichero_segments_get_document_text),
+    GeneratedTool("fichero_segments_set_ground_truth", "segments", "POST", "/api/segments/ground-truth", fichero_segments_set_ground_truth),
     GeneratedTool("fichero_segments_inspect", "segments", "GET", "/api/segments/inspect", fichero_segments_inspect),
     GeneratedTool("fichero_segments_join_rows", "segments", "POST", "/api/segments/join-rows", fichero_segments_join_rows),
     GeneratedTool("fichero_segments_propose_match", "segments", "POST", "/api/segments/matches", fichero_segments_propose_match),
@@ -10845,6 +10865,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_segments_get_picture", "segments", "GET", "/api/segments/{segment_id}/picture", fichero_segments_get_picture),
     GeneratedTool("fichero_segments_list_readings", "segments", "GET", "/api/segments/{segment_id}/readings", fichero_segments_list_readings),
     GeneratedTool("fichero_segments_choose_reading", "segments", "POST", "/api/segments/{segment_id}/readings/choice", fichero_segments_choose_reading),
+    GeneratedTool("fichero_segments_set_reading_ground_truth", "segments", "PUT", "/api/segments/{segment_id}/readings/{reading_id}/ground-truth", fichero_segments_set_reading_ground_truth),
     GeneratedTool("fichero_segments_reference", "segments", "GET", "/api/segments/{segment_id}/reference", fichero_segments_reference),
     GeneratedTool("fichero_segments_restore_version", "segments", "POST", "/api/segments/{segment_id}/restore-version", fichero_segments_restore_version),
     GeneratedTool("fichero_segments_statements", "segments", "GET", "/api/segments/{segment_id}/statements", fichero_segments_statements),

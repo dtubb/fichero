@@ -12073,6 +12073,16 @@
         "response_model": "DerivedText"
       },
       {
+        "method": "POST",
+        "path": "/segments/ground-truth",
+        "operation_id": "set_segments_ground_truth_api_segments_ground_truth_post",
+        "summary": "Set Segments Ground Truth",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "SegmentGroundTruthParams",
+        "response_model": "SegmentGroundTruthResponse"
+      },
+      {
         "method": "GET",
         "path": "/segments/inspect",
         "operation_id": "inspect_segments_api_segments_inspect_get",
@@ -12331,6 +12341,19 @@
         ],
         "query_params": [],
         "request_model": "ReadingChoiceBody",
+        "response_model": null
+      },
+      {
+        "method": "PUT",
+        "path": "/segments/{segment_id}/readings/{reading_id}/ground-truth",
+        "operation_id": "set_reading_ground_truth_api_segments__segment_id__readings__reading_id__ground_truth_put",
+        "summary": "Set Reading Ground Truth",
+        "path_params": [
+          "segment_id",
+          "reading_id"
+        ],
+        "query_params": [],
+        "request_model": "ReadingGroundTruthBody",
         "response_model": null
       },
       {
