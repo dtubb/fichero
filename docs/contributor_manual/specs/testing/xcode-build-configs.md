@@ -82,11 +82,16 @@ Cross-cutting invariants (all configs):
   Store build. With one target Sparkle is linked everywhere, so a `Remove Sparkle (App Store)` build phase deletes
   the framework for the `App Store` configuration only (after the frameworks and the engine are embedded), on top
   of the Info.plist key strip. The `Remove Sparkle (App Store)` phase is in the pbxproj (a no-op unless the
-  configuration is `App Store`). The binary weak-links Sparkle (the build file carries `ATTRIBUTES = (Weak, )`), so it
-  launches with the framework removed, and `SparkleUpdater.swift` is gated on `!FICHERO_APP_STORE`, never
+  configuration is `App Store`). The build file's `ATTRIBUTES = (Weak, )` does not reach the link (the SPM product loaded Sparkle
+  strongly and dyld aborted before `main`, #7106), so `OTHER_LDFLAGS[config=App Store]` in
+  `fichero/Configs/Version.xcconfig` weak-links Sparkle: the load command is LC_LOAD_WEAK_DYLIB, never
+  LC_LOAD_DYLIB, so the binary launches with the framework removed. `SparkleUpdater.swift` is gated on `!FICHERO_APP_STORE`, never
   `canImport(Sparkle)` (which is true wherever the package resolves). Still owed: the `App Store` configuration
-  itself. Guard: `check_mac_app_store_target.py`. Test:
-  `test_check_mac_app_store_target.py::test_sparkle_is_removed_from_the_app_store_build`.
+  itself. Guards: `check_mac_app_store_target.py` (the phase) and `scripts/check_app_store_binary.py` (a built
+  bundle or archive has no Sparkle.framework and no non-weak Sparkle load command; `release-all.sh` runs it on the
+  archive before the TestFlight export). Tests:
+  `test_check_mac_app_store_target.py::test_sparkle_is_removed_from_the_app_store_build`,
+  `test_check_app_store_binary.py`.
 - `config.tests-mainactor-isolation` [OK] — FicheroTests configs set the MainActor default.
   Pinned: `test_check_xcode_config_invariants.py::test_missing_mainactor_isolation_is_caught`,
   `::test_mainactor_dropped_from_ficherotests_only_is_caught`.
