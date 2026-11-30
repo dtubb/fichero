@@ -152,3 +152,32 @@ def test_the_entries_route_answers_a_segment_flow_with_a_refusal_not_a_500(db):
     with pytest.raises(HTTPException) as refused:
         asyncio.run(item_order_entries(flow, None, limit=10, offset=0, x_fichero_library_path=None, db=db))
     assert refused.value.status_code == 422
+
+
+def test_a_crowded_item_order_is_fixed_by_renumbering(db):
+    folder = _node(db, DocType.folder, "f")
+    pages = [_node(db, DocType.page, f"p{i}", folder.id) for i in range(3)]
+    order = _order(db, folder)["order_id"]
+    first = _run(db, "item_order.place", {"order_id": order, "item_id": pages[0].id, "at_end": True})
+    _run(db, "item_order.place", {"order_id": order, "item_id": pages[1].id, "at_end": True})
+    with pytest.raises(HTTPException) as crowded:
+        for _ in range(200):  # each page goes right after the first, halving the gap until none is left
+            _run(db, "item_order.place",
+                 {"order_id": order, "item_id": pages[2].id, "after_entry_id": first["entry_id"]})
+            _run(db, "item_order.place",
+                 {"order_id": order, "item_id": pages[1].id, "after_entry_id": first["entry_id"]})
+    assert crowded.value.status_code == 422
+    assert _run(db, "reading_order.renumber", {"order_id": order})["order_id"] == order
+    _run(db, "item_order.place", {"order_id": order, "item_id": pages[2].id, "after_entry_id": first["entry_id"]})
+
+
+def test_restore_place_refuses_an_entry_of_the_wrong_kind_for_its_order(db):
+    folder = _node(db, DocType.folder, "f")
+    page = _node(db, DocType.page, "p", folder.id)
+    line = _segment(db, page, 0.1)
+    order = _order(db, folder)["order_id"]
+    with pytest.raises(HTTPException) as refused:
+        _run(db, "reading_order.restore_place",
+             {"entry_id": "new", "order_id": order, "segment_id": line.id, "position": 1.0})
+    assert refused.value.status_code == 422
+    assert not db.query(ReadingOrderEntry, order_id=order)

@@ -682,6 +682,12 @@ def _action_order_restore_place(
                     "needs order_id and segment_id (or item_id)"
                 ),
             )
+        order = _live_order(db, params.order_id)
+        if bool(params.segment_id) == bool(params.item_id) or bool(params.item_id) != (order.owner_kind is not None):
+            raise HTTPException(
+                status_code=422,
+                detail="an entry of an order of segments names a segment, and one of an item order names an item",
+            )
         entry = ReadingOrderEntry(
             id=params.entry_id,
             order_id=params.order_id,
@@ -754,7 +760,7 @@ def _action_order_renumber(
     together) silently breaks undo in a different action. The test
     `TestRenumberingIsOrderPreserving` is what would catch that.
     """
-    order = _segment_order(db, params.order_id)
+    order = _live_order(db, params.order_id)
     rows = list(db.query(ReadingOrderEntry, order_id=order.id))
     by_level: dict[str | None, list[ReadingOrderEntry]] = {}
     for row in rows:
@@ -776,7 +782,7 @@ def _action_order_renumber(
         before=None,
         after={"order_id": order.id, "renumbered": touched},
         emit_type="reading_order.changed",
-        pass_ids=[order.pass_id],
+        pass_ids=[order.pass_id] if order.pass_id else [],
         document_ids=[order.document_id],
     )
     return {"order_id": order.id, "renumbered": touched}, spec
