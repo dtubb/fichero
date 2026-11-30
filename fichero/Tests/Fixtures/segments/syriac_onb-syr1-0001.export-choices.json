@@ -109,6 +109,11 @@
     "why": "no page size was recorded at all, so hOCR's coordinates are against an invented 1000x1000 page"
    },
    {
+    "what": "a 'unclear' editorial mark",
+    "count": 6,
+    "why": "hOCR has no place for an editorial mark on a reading"
+   },
+   {
     "what": "baseline",
     "count": 12,
     "why": "hOCR's baseline is a polynomial relative to the line's box, not a polyline, so a polyline baseline cannot be written without inventing a fit"

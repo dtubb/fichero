@@ -287,6 +287,7 @@
     "machine_confidence": null,
     "char_confidences": null,
     "char_positions": null,
+    "bands": null,
     "read_from_rendition_id": null,
     "guideline": null,
     "corrects_representation_id": null,
