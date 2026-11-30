@@ -193,12 +193,14 @@ def test_the_floor_probe_is_started_by_hand_with_floor_and_platform_changes_no_f
     doc = _workflow("tests.yml")
     inputs = doc["on"]["workflow_dispatch"]["inputs"]
     assert set(inputs) == {"floor", "platform"} and inputs["platform"]["options"] == ["macos", "ios-simulator"]
+    assert inputs["floor"]["type"] == "choice" and inputs["floor"]["options"] == ["none", "15.0", "14.0", "26.0", "18.0"], "a fixed list, never free text"
     probe = doc["jobs"]["floor-probe"]
     assert probe["runs-on"] == "xcode-27" and probe["continue-on-error"] is True
-    assert probe["if"] == "github.event_name == 'workflow_dispatch' && inputs.floor != ''", "no probe unless a person gives a floor"
+    assert probe["if"] == "github.event_name == 'workflow_dispatch' && inputs.floor != 'none'", "no probe unless a person gives a floor"
     assert "floor-probe" not in doc["jobs"]["train-gate"]["needs"]
     run = _steps(probe)["Compile at the floor"]["run"]
     assert "MACOSX_DEPLOYMENT_TARGET=$FLOOR" in run and "IPHONEOS_DEPLOYMENT_TARGET=$FLOOR" in run and "project.pbxproj" not in run
+    assert all("${{" not in s.get("run", "") for s in probe["steps"]), "an input reaches a script only through env"
     assert "|| true" in run and "scripts/floor_probe.py" in _steps(probe)["Count what is missing"]["run"]
 
 

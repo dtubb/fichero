@@ -109,7 +109,8 @@ it. Spec-change: owner 2026-11-20.
 - `ci.swift-on-actions` [PARTIAL] (#6600; the job and its shape test are in the tree, no run of it on GitHub has been read yet) —
   job `swift` of `tests.yml` builds the app scheme `Fichero (Dev Local)` (the one that does not embed the engine) with
   `build-for-testing` and runs the Swift unit tests (`-testPlan fichero -only-testing:FicheroTests`; never the UI plans), signing
-  off, on the newest hosted macOS runner (`macos-26`). It selects its Xcode explicitly: the project needs Xcode 27
+  off, on the hosted image named for its Xcode (`xcode-27`). It is report-only on every branch, a `train/` branch included: a red Swift build
+  never reaches `train-gate` (`continue-on-error: true`). It selects its Xcode explicitly: the project needs Xcode 27
   (`LastUpgradeCheck = 2700`, deployment targets 27), so the job looks for `/Applications/Xcode_27*.app` and `xcode-select`s it;
   when the hosted image has none, a `Swift NOT RUN` notice names the Xcodes it has and every later step is skipped, so the job is
   not red and not green. DerivedData and the cloned Swift packages are cached under `.ci/`, keyed on the app project's

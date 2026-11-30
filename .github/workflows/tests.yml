@@ -16,9 +16,10 @@ on:
   workflow_dispatch:
     inputs:
       floor:
-        description: 'Floor probe: the deployment target to compile at (15.0, 14.0, 26.0, 18.0); empty = no probe'
-        required: false
-        default: ''
+        description: 'Floor probe: the deployment target to compile at; none = no probe'
+        type: choice
+        options: [none, '15.0', '14.0', '26.0', '18.0']
+        default: none
       platform:
         description: 'Floor probe: the platform'
         type: choice
@@ -280,7 +281,7 @@ jobs:
   # run's own checkout only. The count and the list of places go to the job summary. Report-only: it never fails the workflow.
   floor-probe:
     name: floor-probe (${{ inputs.platform }} ${{ inputs.floor }})
-    if: github.event_name == 'workflow_dispatch' && inputs.floor != ''
+    if: github.event_name == 'workflow_dispatch' && inputs.floor != 'none'
     runs-on: xcode-27
     timeout-minutes: 90
     continue-on-error: true
@@ -306,8 +307,11 @@ jobs:
           xcodebuild build -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -destination "$dest" \
             -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO "$setting" > "$RUNNER_TEMP/build.log" 2>&1 || true
       - name: Count what is missing
+        env:
+          FLOOR: ${{ inputs.floor }}
+          PLATFORM: ${{ inputs.platform }}
         run: |
-          echo "### Floor probe: ${{ inputs.platform }} ${{ inputs.floor }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Floor probe: $PLATFORM $FLOOR" >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/floor_probe.py "$RUNNER_TEMP/build.log" --markdown >> "$GITHUB_STEP_SUMMARY" || true
 
   train-gate:

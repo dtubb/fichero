@@ -458,9 +458,9 @@ UI automation enabled without a password (G8), which is the GUI session an XCUIT
 - The Python tiers run on Linux in twelve shards, the `macos_only` tests on `macos-26`, the contract tier and the
   builder's suite on Linux; every job is report-only except on a `train/` branch, where job `train-gate` is the one
   check the builder reads.
-- The `swift` job runs on `macos-26`, looks for `/Applications/Xcode_27*.app`, and that image has none (G3): by the
-  workflow's own text it prints "Swift NOT RUN" and skips every step. **No Swift has run on Actions.** One line
-  changes that (`hosted.swift-job-on-xcode-27`).
+- The `swift` job runs on `xcode-27` (it ran on `macos-26` before, an image with no Xcode 27 (G3), where it printed "Swift NOT RUN"
+  and skipped every step), is report-only on every branch including `train/`, and has not run yet. **No Swift has run on Actions.**
+  Its first run is `hosted.swift-job-on-xcode-27`.
 - In `harness.toml`, `[check] actions = ["unit"]` and `actions_timeout_s = 1500` (lines 17 and 18) let the builder take
   the engine's unit tier from the Actions run of a lane's head. It does not in this repository: no file sets
   `[check].always_tests`, so the `unit` rung is off, and there is no `[ci]` table, so the train and nightly checks of
