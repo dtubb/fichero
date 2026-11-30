@@ -85,7 +85,7 @@ built Order list moves rows with ⌥⌘↑ / ⌥⌘↓ / ⌥⌘⇞ / ⌥⌘⇟. 
 chord in the menu. With the OUTLINE focused: ⌘↑ / ⌘↓ move, Tab / ⇧Tab indent and outdent, arrows
 select, Return renames (the owner's set). With the PAGE focused the existing map is untouched. The menu
 items Move Up / Move Down show ⌥⌘↑ / ⌥⌘↓ (unique app-wide, already built) and those keep working in
-both places; ⌘↑ / ⌘↓ are the outline's focus-only keys, the way `ReadingOrderListKeys` already scopes
+both places; ⌘↑ / ⌘↓ are the outline's focus-only keys, the way the list's own `onKeyPress` handlers scope
 its keys to the focused list. The alternative is one chord only (⌥⌘↑ / ⌥⌘↓) and no ⌘↑ / ⌘↓.
 
 **Q4. A Segment menu, or Edit › Segments ▸?** The brief allows either; `menus.edit.segments-submenu`
