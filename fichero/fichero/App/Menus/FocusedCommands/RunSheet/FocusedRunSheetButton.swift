@@ -9,7 +9,7 @@ struct FocusedRunSheetButton: View {
         Button("Run Step…") {
             if let target { RunSheetPresenter.shared.present(scope, libraryId: target.projectId) }
         }
-        .keyboardShortcut("r", modifiers: [.command, .option])
+        .keyboardShortcut("p", modifiers: [.command, .option])
         .disabled(target == nil || scope == nil)
     }
 }
