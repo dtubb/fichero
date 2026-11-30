@@ -1,5 +1,6 @@
 @testable import Fichero
 import Foundation
+import SwiftUI
 import Testing
 
 /// #4192 — the Canvas (2D) and Spatial (3D) library view modes must behave like
