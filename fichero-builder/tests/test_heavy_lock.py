@@ -278,3 +278,9 @@ def test_an_unreadable_rules_file_keeps_the_last_slot_count_with_one_row_and_nev
     (tmp_path / "harness.toml").write_text("[check\nbroken")
     assert queue.count_slots(tmp_path) == 3 and queue.count_slots(tmp_path) == 3 and work.SLOTS[0] == 3
     assert len([r for r in journal.read() if r.get("state") == "slots-cfg-refused"]) == 1
+
+
+def test_a_green_run_with_nothing_to_run_is_green_not_a_crash(state, tmp_path):
+    # 2026-11-30 train-20261130-094603: a bisect half with no changed test files and no whole dirs raised IndexError
+    r = check_tool.green_runs(tmp_path, [], (), check_tool.Config(), 5)
+    assert r["ok"] and r["runs"] == []

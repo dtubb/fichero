@@ -895,6 +895,8 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
         if runs and not runs[-1]["ok"]:
             break
         runs.append(_retry_flake(lambda d=d: whole_tests_rung(tree, d, cfg, timeout_s), whole_tests_rung(tree, d, cfg, timeout_s), "green-run"))
+    if not runs:  # 2026-11-30 train-20261130-094603: a bisect half with no test files and no whole dirs crashed on runs[-1]
+        return {"argv": [], "exit_code": 0, "ok": True, "seconds": 0.0, "stdout_tail": "nothing to run", "stderr_tail": "", "runs": []}
     row = next((r for r in runs if not r["ok"]), runs[-1])
     if not row["ok"] and (m := re.search(r"ERROR collecting (\S+).*?\n(?:.*\n)*?(E\s+\w+Error[^\n]*)", row.get("stdout_tail") or "")):
         # a collection error is not a red test (manager 2026-11-02): say which file could not be collected and why
