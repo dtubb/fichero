@@ -12,6 +12,8 @@ on:
 
 jobs:
   claude-review:
+    # Owner 2026-11-30: reviews only the owner's own pull requests, from this repository (never a fork), never a draft.
+    if: github.event.pull_request.user.login == 'dtubb' && github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
     # Optional: Filter by PR author
     # if: |
     #   github.event.pull_request.user.login == 'external-contributor' ||
