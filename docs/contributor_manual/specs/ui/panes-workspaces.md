@@ -772,17 +772,17 @@ the browse→read flow down the centre.
   and the tooltip. Tests: one menu per pane, same order everywhere; each item acts on its own pane; Split ▸ a kind adds that
   pane; closing, splitting and pinning from the menu match today's buttons; the head has no X and no kind menu; the Pane ▸
   check follows the kind. Related: `menus.toolbar.panes-shown-from-the-menus`.
-  *Built (#6741):* Pin Pane is a checked toggle in the menu and the head's pin button is gone; Split Right ▸ and Split Below ▸
+  *Built (#6741):* Pin Pane is a plain entry with an icon in the menu and the head's pin button is gone; Split Right ▸ and Split Below ▸
   are submenus of kinds that add the chosen kind in one step; View As ▸ lists the pane's views after Pane ▸; Pane Options ▸
-  holds the Reader's Font; a pane's own controls (the Source pane's zoom, full screen, renditions, Pass) sit in an island of
+  holds Font ▸ and Order ▸ only; a pane's own controls (the Source pane's zoom, full screen, renditions, Pass) sit in an island of
   their own beside the menu's island. *Built 2026-11-27:* (#7103) the button at the far left with icon, name and chevron; the
   left view chooser removed (what is shown, #6458, is the button's tooltip and VoiceOver value); Pin Pane and Close Pane with
   icons; a Focus button on every head (`PaneFocusButton`). #7103 also took Pane Options ▸ out and put Font ▸ in the bars;
   the owner's later ruling (2026-11-28) keeps Pane Options ▸, holding Font ▸ (`TranscriptionFontMenu`) and Order ▸ only:
-  what a page shows is Metadata, so Source's overlays are the bottom bar's Metadata (`SourceShowMenuItems` there, with its
+  what a page shows is Metadata, so Source's overlays are the bottom bar's Metadata (`SourceShowMenuContent` there, with its
   own tooltip). *Built (#6741, 2026-11-28):* Pane Options ▸ Order ▸ holds the
   Layout Order (Segments) pane's order picker: its orders, New Order…, New Flow…, Continue a Flow Here ▸, Delete This
-  Order… (`ReadingOrderMenuItems`), sharing one state with the list's picker (`ReadingOrderPickerModel`), which keeps the
+  Order… (`ReadingOrderMenuContent`), sharing one state with the list's picker (`ReadingOrderPickerModel`), which keeps the
   dialogs and Previous / Next; the Inspector's Order list keeps its own menu. *Owner ruling 2026-11-28, later:* the layout order is chosen at the list's own head as well, its name the menu as before; both menus are the one list, one state.
   Not seen in the running app. *Not built:* a visible name of what is shown on the head
   (#6458). *Tests:*
@@ -811,8 +811,8 @@ the browse→read flow down the centre.
   the pane and taken once by it through its own chooser (`WindowState.paneViewRequests`, `PaneViewRequest`).
   Split Right ▸ and Split Below ▸ list the same kinds with their views, so a split adds that pane already in that view
   (the view goes to the leaf the split added, `PaneViewRequest.newLeaf`). *Tests:* `PaneKindViewsTests`.
-  *Not built 2026-11-28 (view choosers review):* no pane head holds an order picker: it is at the top of the order list in the Segments pane and in two Inspector sections (`ReadingOrderPicker`, mounted by `ReadingOrderList`), each with its own shown order; Order ▸ under Pane Options is not built. Section I proposes the bottom bar for it (`panes.choosers.chips-in-the-bottom-bar`), and this entry stands as written until question 10 of the review is answered.
-  No test proves the menu's order.
+  *Not built 2026-11-28 (view choosers review):* no pane head holds an order picker: it is at the top of the order list in the Segments pane and in two Inspector sections (`ReadingOrderPicker`, mounted by `ReadingOrderList`), each with its own shown order. Section I proposes the bottom bar for it (`panes.choosers.chips-in-the-bottom-bar`), and this entry stands as written until question 10 of the review is answered.
+  `PaneMenuOrderTests` prove the menu's order.
 - `panes.head.kind-switcher-everywhere` — **[PARTIAL]** (#4706; Reader fixed d8621ecc3, pinned by
   `PaneHeadKindSwitcherParityTests`; Chat follows → #4705 increment 6) every pane head
   that renders a leaf kind mounts the kind selector, so ANY pane can become a Library, Source or
@@ -1334,7 +1334,7 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   with the head's pin button removed (`panes.head.one-menu-button`). *Built 2026-11-27:* (#7103) the menu button is the head's far left, with the pane's
   icon, name and chevron (`PaneKindSelector` draws `PaneChromeMenu`; `PaneMenuContext`); the view chooser at the left is
   removed, its views being View As ▸; Pin Pane and Close Pane are plain labelled entries with icons. *Built (#6741, 2026-11-28):*
-  What to Show ▸ in the menu, as Pane Options ▸ Show ▸. *Built (#6741, 2026-11-28):* every pane's menu lists every entry in
+  What a page shows is the bottom bar's Metadata (owner ruling 2026-11-28). *Built (#6741, 2026-11-28):* every pane's menu lists every entry in
   one order, Pane ▸, View As ▸, Pane Options ▸, Split Right ▸, Split Below ▸, Focus on Pane, Pin Pane, Link…, Close
   Pane (`PaneMenuItem`, `PaneMenuEntries.rows`); one a kind lacks is shown disabled; Link… is there, disabled until
   `panes.link.from-the-pane-menu` is built. Not seen in the running app. *Not built:* Link… and Unlink acting, and a Preview showing a page
