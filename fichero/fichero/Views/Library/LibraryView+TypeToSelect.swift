@@ -2,6 +2,21 @@ import SwiftUI
 
 // MARK: - Type-to-Select
 
+/// Which row a typed prefix selects. It matches the title the row shows
+/// (`DocumentTitle.displayName`), not the raw `name`: a page's raw name is a
+/// storage artifact the user never sees.
+enum LibraryTypeSelect {
+    /// `buffer` is already lowercased.
+    static func firstMatch(buffer: String, in documents: [Document]) -> Document? {
+        let byId = Dictionary(documents.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return documents.first { document in
+            let parent = document.parentId.flatMap { byId[$0] }
+            return DocumentTitle.displayName(for: document, parent: parent)
+                .lowercased().hasPrefix(buffer)
+        }
+    }
+}
+
 extension LibraryView {
     /// Handle a typed character for type-to-select navigation
     func handleTypeToSelect(_ characters: String) {
@@ -17,9 +32,7 @@ extension LibraryView {
            }) {
             selection = [entitySelectionId(for: match)]
             focusEntityIfPossible(match)
-        } else if let match = filteredDocuments.first(where: {
-            $0.name.lowercased().hasPrefix(typeSelectBuffer)
-        }) {
+        } else if let match = LibraryTypeSelect.firstMatch(buffer: typeSelectBuffer, in: filteredDocuments) {
             selection = [match.id]
         }
 

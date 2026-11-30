@@ -137,6 +137,7 @@ Surfaces: `ViewDisplayMode` (`App/ViewDisplayMode.swift`), `LibraryView
   `ListSelectionScrollPolicyTests` (seven cases: removal, clear, click, shift-extend,
   external write, launch restore, and `"list mode consults the policy instead of scrolling
   unconditionally"`).
+- `library.chrome.type-to-select-matches-the-shown-title` — **[OK]** (code audit 2026-11-27) typing letters in a Library list selects the first row whose SHOWN title (`DocumentTitle.displayName`: metadata title, page label, own name, parent's name) starts with what was typed, case-insensitively; a row whose raw name is the engine's `fichero_upload_` storage name is never matched by that name. The typed buffer clears after 0.5 s of no typing (`LibraryView+TypeToSelect.swift`). Pinned: `Tests/Unit/general/Views/Library/LibraryTypeSelectTests.swift` (`LibraryTypeSelectTests`).
 
 ### C. Search scoping across modes
 

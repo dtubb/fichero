@@ -23,6 +23,15 @@ struct SidebarTrashRow: View {
         isEmpty ? "trash" : "trash.fill"
     }
 
+    /// What VoiceOver reads after the name: "Empty", "1 item", or "<n> items".
+    nonisolated static func accessibilityValue(count: Int) -> String {
+        switch count {
+        case 0: "Empty"
+        case 1: "1 item"
+        default: "\(count) items"
+        }
+    }
+
     let store: TrashStore
     let libraryId: UUID
     var isSelected = false
@@ -46,7 +55,7 @@ struct SidebarTrashRow: View {
         .listRowInsets(SidebarRowMetrics.insets(.libraryItem))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Self.name)
-        .accessibilityValue(store.isEmpty ? "Empty" : "\(store.entries.count) items")
+        .accessibilityValue(Self.accessibilityValue(count: store.entries.count))
         .accessibilityIdentifier(SidebarAccessibilityID.trash(libraryId))
     }
 }

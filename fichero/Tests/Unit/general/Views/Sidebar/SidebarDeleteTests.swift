@@ -135,4 +135,10 @@ extension SidebarDeleteTests {
         #expect(sidebarDeleteNeedsRefresh(deleted: 1, asked: 2))
         #expect(sidebarDeleteNeedsRefresh(deleted: 0, asked: 1))
     }
+
+    /// A project header is not a delete target, even when it is the row inherited after a delete.
+    @Test func aProjectHeaderIsNotWhatDeleteWillTake() {
+        let header = SidebarItem.fromDocument(Document(id: "h", docType: .folder, name: "Kept"), libraryId: UUID())
+        #expect(sidebarDeleteTargets([header], inheritedSelectionId: header.id).isEmpty)
+    }
 }

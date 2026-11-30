@@ -192,43 +192,6 @@ func readSidebarDropPayload(
     return payload
 }
 
-/// Load the named in-app flavor's bytes as a UTF-8 string — the id for a
-/// `SidebarDragID`, the JSON for a `LibraryItemDrag`; the classifier already
-/// speaks both.
-@MainActor
-func sidebarDropLoadFicheroItem(from provider: NSItemProvider) async throws -> String {
-    try await withCheckedThrowingContinuation { continuation in
-        _ = provider.loadDataRepresentation(
-            forTypeIdentifier: UTType.ficheroDragItem.identifier
-        ) { data, error in
-            if let data, let string = String(data: data, encoding: .utf8), !string.isEmpty {
-                continuation.resume(returning: string)
-            } else {
-                continuation.resume(throwing: error ?? NSError(domain: "SidebarRowDrop", code: -2))
-            }
-        }
-    }
-}
-
-/// Load a provider's raw bytes for one type identifier. Used by the
-/// degraded-envelope rung above; the named-flavor rung has its own loader
-/// because it also enforces the UTF-8/non-empty envelope contract.
-@MainActor
-func sidebarDropLoadData(
-    from provider: NSItemProvider,
-    typeIdentifier: String
-) async throws -> Data {
-    try await withCheckedThrowingContinuation { continuation in
-        _ = provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { data, error in
-            if let data {
-                continuation.resume(returning: data)
-            } else {
-                continuation.resume(throwing: error ?? NSError(domain: "SidebarRowDrop", code: -3))
-            }
-        }
-    }
-}
-
 /// Unwrap a plain-text `NSItemProvider` into a String.
 @MainActor
 func sidebarDropLoadString(from provider: NSItemProvider) async throws -> String {

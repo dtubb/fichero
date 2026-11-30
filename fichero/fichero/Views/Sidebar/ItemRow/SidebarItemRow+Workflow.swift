@@ -9,27 +9,6 @@ private struct SidebarWorkflowRequest {
 }
 
 extension SidebarItemRow {
-    /// Run a workflow on this sidebar document via the same SSE path that
-    /// ContentView's toolbar/menubar/grid-context-menu use. Previously this
-    /// went through BatchService.createBatch + executeBatch, which produced
-    /// an executing run that the Activity view didn't register (BatchService
-    /// path doesn't notify executionObserver), so users reported "context
-    /// menu Run Workflow doesn't work" while the toolbar one did. Converging
-    /// on the SSE path is #694's fix.
-    func runWorkflowOnDocument(
-        workflowId: String,
-        docId: String,
-        providerOverride: String? = nil,
-        modelOverride: String? = nil
-    ) {
-        runWorkflowOnDocuments(
-            workflowId: workflowId,
-            docIds: [docId],
-            providerOverride: providerOverride,
-            modelOverride: modelOverride
-        )
-    }
-
     /// Runs one sidebar workflow request over the exact resolved file IDs.
     func runWorkflowOnDocuments(
         workflowId: String,

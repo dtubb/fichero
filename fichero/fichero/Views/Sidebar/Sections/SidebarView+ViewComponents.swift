@@ -31,7 +31,10 @@ extension SidebarView {
                             SidebarBottomToolbar(
                                 itemRegistry: itemRegistry,
                                 deleteItem: handleDeleteSelection,
-                                hasSelection: selectedItem != nil,
+                                // Enabled for what Delete will take, as Edit > Delete is (#6235): a
+                                // project header or the row inherited after a delete is no target.
+                                hasSelection: !sidebarDeleteTargets(
+                                    selectedItems, inheritedSelectionId: deleteState.inheritedSelectionId).isEmpty,
                                 sidebarFilterText: $sidebarFilterText,
                                 knowledgeRowStores: libraryManager.openLibraries.map(\.knowledgeRowCountsStore)
                             )

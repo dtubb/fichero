@@ -228,7 +228,7 @@ extension LibraryView {
         var temporaryURLs: [URL] = []
         for provider in providers {
             if let url = try? await ExternalFileDropLoader.loadAnyFileURL(from: provider) {
-                if url.path.contains("/fichero-drop-") {
+                if isExternalDropStagedURL(url) {
                     temporaryURLs.append(url)
                 } else {
                     stableURLs.append(url)
