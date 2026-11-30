@@ -1047,6 +1047,14 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 alert(lane["id"], s["step"], f"sent {SENT_H[0]:g} h ago with no word from the session", str(journal.STATE / "journal.jsonl"), ["retry", "park"])
                 store(lane)
             return True
+        if row.get("waiting") and s.get("waiting") and same_blocker(s["waiting"], row["waiting"]):
+            # local.speed.repeat-waiting-is-not-retried: the unanswered question again: its text joins the first alert's file, the step is parked, no new alert
+            q = journal.STATE / f"question-{lane['id']}-{s['step']}.txt"
+            with q.open("a") as f:
+                f.write(f"REPEAT: {row['waiting']}\n")
+            _park(lane, s, f"asked again with no answer: {row['waiting'][:200]}")
+            store(lane)
+            return True
         if row.get("waiting"):  # #6855: the worker ended its turn with `WAITING: <question>`: one ask alert, and the step waits for an answer
             s["waiting"] = row["waiting"]
             return block(s, f"WAITING: {row['waiting']}", ("send-back", "retry", "park"))
@@ -1339,6 +1347,15 @@ def pinned_files(diff_path: str) -> list[str]:
         return list(dict.fromkeys(re.findall(r"(?m)^diff --git a/(\S+) b/", Path(diff_path).read_text())))
     except OSError:
         return []
+
+
+BLOCKER = re.compile(r"#\d+|\b[0-9a-f]{7,40}\b|\b[\w.-]+/[\w./-]+|\b[\w-]+\.(?:py|md|sh|toml|swift|json|yml|yaml|html|txt)\b|\blocal\.[\w.-]*[\w-]")  # an issue number, a commit, a file or a behaviour id
+
+
+def same_blocker(old: str, new: str) -> bool:
+    """local.speed.repeat-waiting-is-not-retried: two WAITING texts name the same blocker when they share an issue number, a commit, a file
+    or a behaviour id; a text that names none is never a repeat."""
+    return bool(set(BLOCKER.findall(old)) & set(BLOCKER.findall(new)))
 
 
 def _park(lane: dict, s: dict, why: str) -> None:
