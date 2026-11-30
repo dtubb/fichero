@@ -305,9 +305,9 @@ struct ReaderLineRow: View {
         if bands.isCalibrated {
             Text(bands.attributed(editor.shownWords))
                 .font(BundledFonts.shared.font(size: metrics.fontSize, family: transcriptionFont?.family))
-                .accessibilityLabel(bands.words.map { "\($0.text) \($0.band.label)" }.joined(separator: ", "))
+                .accessibilityLabel(bands.spoken)
         }
-        Text(bands.legend).font(.caption2).foregroundStyle(.secondary)
+        Text(verbatim: bands.legend).font(.caption2).foregroundStyle(.secondary)
     }
 
     @ViewBuilder

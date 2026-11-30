@@ -15,10 +15,10 @@ struct ReaderConfidenceBands: Equatable {
 
         var label: String {
             switch self {
-            case .trusted: "Trusted"
-            case .likely: "Likely"
-            case .unsure: "Unsure"
-            case .notRead: "Not read"
+            case .trusted: String(localized: "Trusted", comment: "Confidence band of a word: read right nearly every time")
+            case .likely: String(localized: "Likely", comment: "Confidence band of a word: probably read right")
+            case .unsure: String(localized: "Unsure", comment: "Confidence band of a word: often read wrong")
+            case .notRead: String(localized: "Not read", comment: "Confidence band of a word the reader gave no figure for")
             }
         }
 
@@ -50,60 +50,93 @@ struct ReaderConfidenceBands: Equatable {
         let band: Band
     }
 
-    /// Why there are no words to tint ("not calibrated yet"); nil when there are.
-    let why: String?
+    /// A band and the lowest calibrated probability in it.
+    struct Bound: Equatable {
+        let band: Band
+        let lowest: Double
+    }
+
+    /// The engine's reason a reading has no bands, as a code the app words.
+    enum Reason: Equatable {
+        case notCalibrated, noCharacterConfidences
+
+        init(code: String?) { self = code == "no_character_confidences" ? .noCharacterConfidences : .notCalibrated }
+
+        var text: String {
+            switch self {
+            case .notCalibrated: String(localized: "not calibrated yet", comment: "Why a reading's words have no confidence tint")
+            case .noCharacterConfidences:
+                String(localized: "no confidence for each character", comment: "Why a reading's words have no confidence tint")
+            }
+        }
+    }
+
+    /// Why there are no words to tint; nil when there are.
+    let why: Reason?
     let words: [Word]
     /// The band bounds, highest first, for the legend.
-    let bounds: [(band: Band, lowest: Double)]
-    /// The calibration's date (the day of its ISO stamp) and its error on the report half.
-    let fittedOn: String?
+    let bounds: [Bound]
+    /// When the calibration was fitted, and its error on the report half.
+    let fittedAt: Date?
     let ece: Double?
 
     var isCalibrated: Bool { why == nil }
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.why == rhs.why && lhs.words == rhs.words && lhs.fittedOn == rhs.fittedOn && lhs.ece == rhs.ece
-            && lhs.bounds.map(\.lowest) == rhs.bounds.map(\.lowest) && lhs.bounds.map(\.band) == rhs.bounds.map(\.band)
+    init(_ generated: Components.Schemas.ReadingBands) {
+        let calibrated = generated.calibrated
+        why = calibrated ? nil : Reason(code: generated.why)
+        words = calibrated
+            ? (generated.words ?? []).map { Word(text: $0.text, start: $0.start, end: $0.end, band: Band(engineName: $0.band.rawValue)) }
+            : []
+        bounds = (generated.bounds ?? []).map { Bound(band: Band(engineName: $0.band.rawValue), lowest: $0.lowest) }
+        fittedAt = generated.fittedAt.flatMap(Self.date)
+        ece = generated.ece
     }
 
-    init(why: String?, words: [Word], bounds: [(band: Band, lowest: Double)], fittedOn: String?, ece: Double?) {
+    init(why: Reason?, words: [Word], bounds: [Bound], fittedAt: Date?, ece: Double?) {
         self.why = why
         self.words = words
         self.bounds = bounds
-        self.fittedOn = fittedOn
+        self.fittedAt = fittedAt
         self.ece = ece
     }
 
-    init(_ generated: Components.Schemas.ReadingBands) {
-        self.init(
-            why: generated.calibrated ? nil : (generated.why ?? "not calibrated yet"),
-            words: generated.calibrated
-                ? (generated.words ?? []).map { Word(text: $0.text, start: $0.start, end: $0.end, band: Band(engineName: $0.band)) }
-                : [],
-            bounds: (generated.bounds ?? []).map { (Band(engineName: $0.band), $0.lowest) },
-            fittedOn: generated.fittedAt.map { String($0.prefix(10)) },
-            ece: generated.ece
-        )
+    /// The engine's ISO stamp (with or without fractional seconds); nil when it is neither.
+    private static func date(_ stamp: String) -> Date? {
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return fractional.date(from: stamp) ?? ISO8601DateFormatter().date(from: stamp)
     }
 
     /// The legend: the bands with their bounds, then the calibration's date and error; or why there is none.
     var legend: String {
-        guard isCalibrated else { return why ?? "not calibrated yet" }
-        var parts = bounds.map { entry in
-            entry.lowest > 0 ? "\(entry.band.label) \(Int((entry.lowest * 100).rounded()))%+" : entry.band.label
-        }
-        parts.append(Band.notRead.label)
-        var text = parts.joined(separator: " · ")
-        if let fittedOn { text += " — calibrated \(fittedOn)" }
-        if let ece { text += ", error \(Int((ece * 100).rounded()))%" }
-        return text
+        if let why { return why.text }
+        let parts = bounds.map { bound in
+            bound.lowest > 0
+                ? String(localized: "\(bound.band.label) \(bound.lowest.formatted(.percent.precision(.fractionLength(0))))+",
+                         comment: "A confidence band and the lowest probability in it")
+                : bound.band.label
+        } + [Band.notRead.label]
+        let list = parts.formatted(.list(type: .and, width: .narrow))
+        guard let fittedAt, let ece else { return list }
+        let day = fittedAt.formatted(date: .abbreviated, time: .omitted)
+        let error = ece.formatted(.percent.precision(.fractionLength(0)))
+        return String(
+            localized: "\(list) — calibrated \(day), error \(error)",
+            comment: "The confidence bands, the day the calibration was fitted, and its error")
+    }
+
+    /// What VoiceOver says for the tinted reading: each word with its band.
+    var spoken: String {
+        words.map { String(localized: "\($0.text), \($0.band.label)", comment: "A word and its confidence band, spoken") }
+            .formatted(.list(type: .and, width: .narrow))
     }
 
     /// The reading with each word tinted and underlined by its band, spaces and untouched ranges left plain.
     func attributed(_ content: String) -> AttributedString {
         var result = AttributedString(content)
-        let characters = Array(content)
-        for word in words where word.start >= 0 && word.end <= characters.count && word.start < word.end {
+        let count = content.count
+        for word in words where word.start >= 0 && word.end <= count && word.start < word.end {
             let start = result.index(result.startIndex, offsetByCharacters: word.start)
             let end = result.index(result.startIndex, offsetByCharacters: word.end)
             result[start..<end].backgroundColor = word.band.tint

@@ -13,7 +13,8 @@ struct ReaderConfidenceBandsTests {
                 .init(text: "dos", start: 4, end: 7, band: .init(engineName: "likely")),
                 .init(text: "tres", start: 8, end: 12, band: .init(engineName: "unsure"))
             ],
-            bounds: [(.trusted, 0.95), (.likely, 0.80), (.unsure, 0)], fittedOn: "2026-11-29", ece: 0.04
+            bounds: [.init(band: .trusted, lowest: 0.95), .init(band: .likely, lowest: 0.80), .init(band: .unsure, lowest: 0)],
+            fittedAt: Date(timeIntervalSince1970: 1_795_000_000), ece: 0.04
         )
     }
 
@@ -44,16 +45,25 @@ struct ReaderConfidenceBandsTests {
         #expect(runs.map(\.1) == [false, true, false, true])
     }
 
-    @Test("the legend names the bands with their bounds, the calibration's date and its error")
+    @Test("the legend names the bands with their bounds, then the calibration's date and its error")
     func legend() {
-        #expect(calibrated().legend == "Trusted 95%+ · Likely 80%+ · Unsure · Not read — calibrated 2026-11-29, error 4%")
+        let legend = calibrated().legend
+        for expected in ["Trusted 95%+", "Likely 80%+", "Unsure", "Not read", "4%"] { #expect(legend.contains(expected)) }
+        #expect(legend.contains(Date(timeIntervalSince1970: 1_795_000_000).formatted(date: .abbreviated, time: .omitted)))
     }
 
     @Test("no fit: no tint, and the legend says not calibrated yet")
     func noFit() {
-        let none = ReaderConfidenceBands(why: "not calibrated yet", words: [], bounds: [], fittedOn: nil, ece: nil)
+        let none = ReaderConfidenceBands(why: .init(code: "not_calibrated"), words: [], bounds: [], fittedAt: nil, ece: nil)
         #expect(!none.isCalibrated)
         #expect(none.legend == "not calibrated yet")
         #expect(none.attributed("uno dos").runs.allSatisfy { $0.backgroundColor == nil })
+    }
+
+    @Test("a reason code the app does not know reads as not calibrated yet")
+    func reasonCodes() {
+        #expect(ReaderConfidenceBands.Reason(code: "no_character_confidences") == .noCharacterConfidences)
+        #expect(ReaderConfidenceBands.Reason(code: "something else") == .notCalibrated)
+        #expect(ReaderConfidenceBands.Reason(code: nil) == .notCalibrated)
     }
 }
