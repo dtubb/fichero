@@ -80,7 +80,7 @@ def _json_subset(new, old) -> bool:
 def allowlist_only_removed(path: str, before: str, after: str) -> bool:
     """`allowlist-entries-only-removed`: the file's only change is entries removed from an allowlist (a Python guard: top-level
     literals assigned to a KNOWN/ALLOW/EXEMPT name; a `*_known_gaps.json` or `*_allowlist.json`), none added, every other statement
-    and every kept entry identical. Comments are free (the AST ignores them). `before` is the PINNED copy, never the lane's merge base."""
+    and every kept entry identical; in a Python dict literal an entry may instead keep its key and have its int count cut (#7166). Comments are free (the AST ignores them). `before` is the PINNED copy, never the lane's merge base."""
     if path.endswith(".py"):
         return _py_only_removed(before, after)
     if path.endswith(".json") and ALLOWLIST_JSON.search(path):
