@@ -1249,16 +1249,29 @@ def snapshot_segment_version(
     return version
 
 
-def effective_orientation(db: Any, row: "Segment") -> float | None:
+def segments_with_ancestors(db: Any, rows: "list[Segment]") -> "dict[str, Segment]":
+    """`{id: Segment}` for ROWS and every ancestor of them: one IN query per level of the tree,
+    never one per row. Pass the result to `effective_orientation`."""
+    by_id: dict[str, Segment] = {row.id: row for row in rows}
+    wanted = {r.parent_segment_id for r in rows if r.parent_segment_id} - by_id.keys()
+    while wanted:
+        found = db.query_in(Segment, "id", sorted(wanted))
+        by_id.update((row.id, row) for row in found)
+        wanted = {r.parent_segment_id for r in found if r.parent_segment_id} - by_id.keys() - wanted
+    return by_id
+
+
+def effective_orientation(row: "Segment", by_id: "dict[str, Segment]") -> float | None:
     """The orientation a segment reads with: its own, else the nearest ancestor's that states one
-    (`source.segment.text-orientation`); None when none states one, which lays out as 0."""
+    (`source.segment.text-orientation`); None when none states one, which lays out as 0.
+    BY_ID is `segments_with_ancestors`'s map; an ancestor missing from it ends the walk."""
     seen: set[str] = set()
     current: Segment | None = row
     while current is not None and current.id not in seen:
         if current.orientation is not None:
             return current.orientation
         seen.add(current.id)
-        current = db.get(Segment, current.parent_segment_id) if current.parent_segment_id else None
+        current = by_id.get(current.parent_segment_id) if current.parent_segment_id else None
     return None
 
 

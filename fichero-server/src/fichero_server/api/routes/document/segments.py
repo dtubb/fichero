@@ -65,6 +65,7 @@ from fichero_server.models.anchors import (
 from fichero_server.models.knowledge import Annotation, ProvenanceKind
 from fichero_server.models.segments import (
     effective_orientation,
+    segments_with_ancestors,
     TILE_SIZE,
     PassRead,
     ProvisionalSegmentIdError,
@@ -5185,6 +5186,7 @@ def _action_add_baseline(db: Database, params: SegmentAddBaselineParams, ctx: Ac
     shapes = [row for row in db.query(Segment, pass_id=rows[0].pass_id) if row.deleted_at is None]
     vertical, rungs = _lines_are_vertical(shapes, document), direction_rungs(db, document)
 
+    by_id = segments_with_ancestors(db, wanting)
     audit_id = uuid.uuid4().hex
     after_versions = []
     for row in wanting:
@@ -5192,7 +5194,7 @@ def _action_add_baseline(db: Database, params: SegmentAddBaselineParams, ctx: Ac
         _rid, text = counted.get("transcription") or next(iter(counted.values()), (None, ""))
         direction, _level = _direction_of(row, document, text, vertical, rungs)
         snapshot_segment_version(db, row, deleted=False, actor=ctx.actor, audit_id=audit_id)
-        row.baseline = [[round(x, 6), round(y, 6)] for x, y in proposed_baseline(list(row.anchor.rect), direction, effective_orientation(db, row))]
+        row.baseline = [[round(x, 6), round(y, 6)] for x, y in proposed_baseline(list(row.anchor.rect), direction, effective_orientation(row, by_id))]
         row.metadata = {**(row.metadata or {}), "baseline": "estimated"}
         db.save(row)
         after_versions.append({"segment_id": row.id, "version": row.version})

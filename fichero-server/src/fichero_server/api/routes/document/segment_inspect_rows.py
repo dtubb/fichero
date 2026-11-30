@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from fichero_server.db import Database
 from fichero_server.llm.language_policy import DIRECTIONS
 from fichero_server.models import Segment
-from fichero_server.models.segments import effective_orientation
+from fichero_server.models.segments import effective_orientation, segments_with_ancestors
 
 #: Region types in the order the Kind menu lists them (`segment-editor.type-by-key`); a person's pick is written to `kind_raw`.
 REGION_TYPES: tuple[str, ...] = (
@@ -116,6 +116,7 @@ def inspect_selection(db: Database, rows: list[Segment], withheld: int) -> Segme
     level, keys = rows_for_levels([row.kind for row in rows])
     resolved = {row.id: {s.key: s for s in _resolved_for(db, row.id, None).settings} for row in rows}
     seen = _seen_codes(db, rows)
+    by_id = segments_with_ancestors(db, rows) if "orientation" in keys else {}
     out: list[InspectRow] = []
     for key in keys:
         entries: list[tuple[str | None, str | None, str | None]] = []  # (own, effective, inherited level)
@@ -131,7 +132,7 @@ def inspect_selection(db: Database, rows: list[Segment], withheld: int) -> Segme
                 entries.append((flag, flag, None))
             elif key == "orientation":
                 own = _degrees(row.orientation)
-                inherited = None if own else _degrees(effective_orientation(db, row))
+                inherited = None if own else _degrees(effective_orientation(row, by_id))
                 entries.append((own, own or inherited, "parent" if inherited else None))
             else:
                 entries.append((row.line_progression, row.line_progression, None))

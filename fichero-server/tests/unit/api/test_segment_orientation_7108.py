@@ -86,3 +86,29 @@ def test_a_line_inherits_its_regions_orientation_unless_it_states_its_own(db, cl
     assert _set(client, _now(client, doc_id, line["id"]), 180).status_code == 200
     own = _rows(_inspect(client, [line["id"]]))["orientation"]
     assert (own["state"], own["value"]) == ("set", "180")
+
+
+def test_orientation_of_many_lines_loads_their_ancestors_once_per_level(db, client):
+    from fichero_server.models import Segment
+    from fichero_server.models.segments import effective_orientation, segments_with_ancestors
+
+    doc_id = _import(db, SYRIAC)
+    region = _of_kind(client, doc_id, "region")[0]
+    assert _set(client, region, 90).status_code == 200
+    first = next(row for row in db.query(Segment, document_id=doc_id) if row.kind == "line" and row.parent_segment_id == region["id"])
+    lines = [first]
+    for n in range(2):
+        copy = first.model_copy(update={"id": f"extra-line-{n}"})
+        db.save(copy)
+        lines.append(copy)
+
+    gets, ins = [], []
+    real_get, real_in = db.get, db.query_in
+    db.get = lambda *a, **k: gets.append(a) or real_get(*a, **k)
+    db.query_in = lambda *a, **k: ins.append(a) or real_in(*a, **k)
+    try:
+        by_id = segments_with_ancestors(db, lines)
+        answers = {effective_orientation(line, by_id) for line in lines}
+    finally:
+        del db.get, db.query_in
+    assert answers == {90.0} and not gets and len(ins) == 1
