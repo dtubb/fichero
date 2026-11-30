@@ -70,3 +70,30 @@ def test_a_server_error_is_not_a_network_pause():
 
     asyncio.run(go())
     assert retry.paused_for_network(["run-net"]) is None
+
+
+def test_continue_after_a_network_pause_probes_the_provider_again():
+    calls = []
+
+    async def down():
+        raise ConnectError("connection refused")
+
+    async def up():
+        calls.append(1)
+        return "ok"
+
+    async def go():
+        set_current_node("read", run_id="run-net")
+        for _ in range(cb.DEFAULT_BREAKER_THRESHOLD):
+            with pytest.raises(ConnectError):
+                await retry.resilient(down, _Config())
+        assert retry.dead_marks()["openrouter"][0] == "network"
+        retry.forget_provider_pause("run-net")
+        return await retry.resilient(up, _Config())
+
+    assert asyncio.run(go()) == "ok" and calls, "Continue reaches the provider instead of failing fast"
+
+
+def test_a_5xx_in_the_text_is_not_a_dropped_connection():
+    assert not retry._dropped(ConnectError("502 Bad Gateway: connection reset"))
+    assert retry._dropped(ConnectError("connection refused"))

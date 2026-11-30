@@ -77,7 +77,9 @@ def paused_for_network(run_ids) -> dict | None:
 def forget_network_pause(run_id: str | None) -> None:
     """The run goes on (Continue): the provider is tried again."""
     if run_id:
-        _PAUSED_FOR_NETWORK.pop(run_id, None)
+        paused = _PAUSED_FOR_NETWORK.pop(run_id, None)
+        if paused:
+            _DEAD.pop(paused["provider"], None)  # the first call after Continue is a real probe, not a fail-fast
 
 
 def paused_for_memory(run_ids) -> dict | None:
@@ -153,7 +155,7 @@ def _pause_the_run_for_network(provider: str) -> None:
 
 def dead_marks() -> dict[str, tuple[str, float]]:
     """Read-only: each provider marked dead and recently enough for a plan to heed (`ai.cloud.plan-knows-a-dead-key`, #6097), as
-    `provider -> (cause, seconds since it was marked)`; the cause is `quota` (no credit), `key` (a refused key) or `rate-limit`."""
+    `provider -> (cause, seconds since it was marked)`; the cause is `quota` (no credit), `key` (a refused key), `network` (a dropped connection) or `rate-limit`."""
     now = time.monotonic()
     return {p: (why, round(now - (until - DEAD_FOR_SECONDS), 1)) for p, (until, why) in dict(_DEAD).items()
             if now < until + PLAN_MEMORY_SECONDS}
@@ -161,9 +163,9 @@ def dead_marks() -> dict[str, tuple[str, float]]:
 
 def _dropped(exc: BaseException) -> bool:
     """A connection that did not get an answer (the table's `network`), not a provider that answered with a 5xx."""
-    from fichero_server.llm.failure import kind_of
+    from fichero_server.llm.failure import _status, kind_of
 
-    return kind_of(exc)[0] == "network" and getattr(exc, "status_code", None) is None
+    return kind_of(exc)[0] == "network" and _status(exc, str(exc)) is None
 
 
 async def resilient(make_coro: Callable[[], Awaitable[T]], config) -> T:
@@ -197,9 +199,10 @@ async def resilient(make_coro: Callable[[], Awaitable[T]], config) -> T:
         elif kind in ("slow-down", "transient"):  # the call's retries are spent: one failure of the provider's, K in a row open it
             _SPENT[provider] = _SPENT.get(provider, 0) + 1
             if _SPENT[provider] >= DEFAULT_BREAKER_THRESHOLD:
-                _DEAD[provider] = (time.monotonic() + DEAD_FOR_SECONDS, "rate-limit")
-            if kind == "transient" and _SPENT[provider] >= DEFAULT_BREAKER_THRESHOLD and _dropped(exc):
-                _pause_the_run_for_network(provider)
+                dropped = kind == "transient" and _dropped(exc)
+                _DEAD[provider] = (time.monotonic() + DEAD_FOR_SECONDS, "network" if dropped else "rate-limit")
+                if dropped:
+                    _pause_the_run_for_network(provider)
             if kind == "slow-down":
                 # A rate limit that outlasts the back-off RATE_LIMIT_PAUSE_AFTER calls in a row pauses the runs calling the
                 # provider (owner 2026-11-13): never a tight loop, never a failed page per 429; the fail-fast mark keeps its

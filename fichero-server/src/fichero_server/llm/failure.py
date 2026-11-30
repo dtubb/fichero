@@ -7,9 +7,8 @@ when it has no type of its own, and what the table does not name is `unexpected`
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-
 import re
+from collections.abc import Iterable
 from typing import Any, Literal, Optional, get_args
 
 from pydantic import BaseModel, Field
