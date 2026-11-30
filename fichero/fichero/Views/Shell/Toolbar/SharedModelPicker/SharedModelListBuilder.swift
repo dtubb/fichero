@@ -26,8 +26,11 @@ struct SharedModelPricing: Equatable {
 
     // The memberwise initializer Swift synthesizes is identical to the one that
     // used to be written out here, so it was deleted rather than maintained.
+}
 
-    /// The catalog's price for one entry; nil when it carries none.
+extension SharedModelPricing {
+    /// The catalog's price for one entry; nil when it carries none. In an extension so the struct keeps its
+    /// synthesized memberwise initializer.
     init?(_ info: ModelInfo) {
         guard info.inputCostPerMillion > 0 || info.outputCostPerMillion > 0 else { return nil }
         self.init(inputPerMillion: info.inputCostPerMillion, outputPerMillion: info.outputCostPerMillion)
