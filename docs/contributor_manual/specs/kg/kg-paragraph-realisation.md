@@ -511,10 +511,10 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   (one for all, or one per gender and number); a frame with only gendered forms is used only
   when the page name's grammatical gender is held, else the true subject is kept. Measured:
   of four object statements, one is re-centred with no gender held and three with it.
-  Test: `test_a_gendered_frame_waits_for_a_held_gender` in `test_paragraph_frames.py`.
+  Test (to write): `test_a_gendered_frame_waits_for_a_held_gender`.
   Built: `_frame_for` takes the form for the held gender (`_page_gender`), else the form `any`, else no frame;
-  `test_gender_from_a_name_never_reaches_a_frame` and `test_a_recentred_sentence_follows_the_name_rules_on_the_route`
-  are in the same file.
+  Tests in `fichero-server/tests/unit/knowledge/test_paragraph_frames.py`: `test_a_gendered_frame_waits_for_a_held_gender`,
+  `test_gender_from_a_name_never_reaches_a_frame`, `test_a_recentred_sentence_follows_the_name_rules_on_the_route`.
 - `kg.para.gender-is-evidence` — **[GAP]** (#4837, → #6845) a person's grammatical gender,
   for agreement only, is a value on the name with its basis and source like any other: set by a
   person, or read from an agreeing word the page itself uses of them (a title, an adjective),
