@@ -5,6 +5,11 @@
 # The current phase is the first non-`beside` phase whose milestones still have open issues.
 # `rotate:` (owner 2026-11-28): one slot of the current phase goes to these lanes in turn, so the paused areas keep moving; a lane keeps
 # the slot until it lands a step, runs out of steps or blocks.
+# Updated 2026-11-29 with the owner's answers of 2026-11-28 (roadmap/questions.yaml; the plan's section 0): sharing between two Macs
+# ships in 1.0 as Beta (question 27), the Research window as Alpha (28), training on this Mac, Hugging Face Jobs and a cluster (25);
+# the phases' lengths are the plan's section 9 as re-estimated, and there is no `public:` view (question 30: no public roadmap).
+# A phase's `lane_ids` also name a lane that starts in that phase for a milestone a later phase finishes.
+# `targets:` (below the phases) is stage 1 of the merge to 13 milestones (the plan's 11.2, question 16): a map only, no GitHub change.
 rotate: [kg-store-and-query, kg-readable-representation, canvas-organize, read-any-hand]
 phases:
   - id: phase-1
@@ -19,52 +24,374 @@ phases:
     document: ["manual: your-first-project", "manual: correcting-a-page", "video: core-loop-private"]
   - id: phase-2
     title: One vocabulary, one loop
-    ends: 2027-01-17
+    ends: 2027-01-24
     release: Beta 1
     lanes: 6
+    lane_ids: [sharing-pairing-dead-simple-ux]
     exit: "Open the Recipes window, see this project's recipe as Steps, open a Step and see its Tool, change the Tool's model, run that one Step on a selection and see it in Activity under the same names; no screen says workflow or chain."
     milestones: [workflows, workflow-node-config, ai-settings, image-enhancement]
-    planned: [recipes-window]
+    planned: [recipes-window, platform-floor-and-ci]
     document: ["manual: recipes-steps-and-tools", "manual: activity", "article: what-fichero-is", "video: core-loop"]
   - id: phase-3
     title: Choose and compare
-    ends: 2027-02-14
+    ends: 2027-02-28
     release: Beta 2
     lanes: 6
-    exit: "On a new project Set Up proposes a recipe with a reason for each model; Compare on your pages runs two readers on five pages and shows CER where lines are corrected and says agreement, not accuracy, where not; Use This changes the step; the finder lists only models this Mac can run, measured or unmeasured."
+    lane_ids: [sharing-pairing-dead-simple-ux]
+    exit: "On a new project Set Up proposes a recipe with a reason for each model; Compare on your pages runs two readers on five pages and shows CER where lines are corrected and says agreement, not accuracy, where not; Use This changes the step; the finder searches online for every model-running step's models and lists only those this Mac can run, measured or unmeasured; a library shared from one Mac opens on a second on the Alpha channel."
     milestones: [recipe-designer, readers-measured, cloud-permission-and-spend, read-any-hand]
     document: ["manual: setting-up-a-project", "manual: choosing-a-model", "video: compare"]
   - id: phase-4
     title: Teach
-    ends: 2027-03-14
+    ends: 2027-04-18
     release: Beta 3
     lanes: 6
-    exit: "Correct 100 lines, click Teach on Read, a Kraken reader trains on this Mac and comes back as a card with held-out CER beside the reader it replaces, Use This swaps it and Undo swaps it back; search finds what it says; an export re-imports unchanged."
-    milestones: [search, search-correct-and-fast, export-pipeline, export-roundtrip, library-view-modes, sidebar-crud, menus-and-commands, importer, undo-trash-rollback, panes-workspaces, modes-to-panes, historical-text-normalization]
+    lane_ids: [research]
+    exit: "Correct 100 lines, click Teach on Read, a Kraken reader trains on this Mac and comes back as a card with held-out CER beside the reader it replaces, Use This swaps it and Undo swaps it back; the same training runs on Hugging Face Jobs, and on a cluster on the Alpha channel, and lands as the same card; two Macs share a library on the Beta channel; search finds what it says; an export re-imports unchanged."
+    milestones: ["Sharing & Pairing — Dead-Simple UX", remote-compute, search, search-correct-and-fast, export-pipeline, export-roundtrip, library-view-modes, sidebar-crud, menus-and-commands, importer, undo-trash-rollback, panes-workspaces, modes-to-panes, historical-text-normalization]
     planned: [training-window]
     document: ["manual: teaching-a-reader", "manual: finding", "manual: exporting", "video: teach"]
   - id: phase-5
     title: A whole app
-    ends: 2027-04-11
+    ends: 2027-05-16
     release: 1.0 RC
     lanes: 6
-    exit: "On a clean Mac, download from the site on the Release channel and do Phases 1 to 4's exits with nothing badged, nothing empty and no Dev surface visible."
-    milestones: [release-and-versioning, test-environment-contract, ui-test-harness, ui-testing-strategy, audited-action-layer, observable-data-layer, transport-http-uds]
+    exit: "On a clean Mac running macOS 15, download from the site on the Release channel and do Phases 1 to 4's exits with nothing badged, nothing empty and no Dev surface visible; on the Alpha channel the Research window opens, searches a library online and the owner has done its end-to-end test once."
+    planned: [research-agent]
+    milestones: [research, release-and-versioning, test-environment-contract, ui-test-harness, ui-testing-strategy, audited-action-layer, observable-data-layer, transport-http-uds]
     document: ["book: 1.0", "manual: mkdocs", "page: features-and-channels", "article: launch", "video: five-minutes"]
   - id: after-1.0
     title: After 1.0
     lanes: 6
     exit: "Each area gets its own Beta."
-    milestones: ["Sharing & Pairing — Dead-Simple UX", reconstruct-the-record, people-and-lives, concepts-and-terms, research-operations, kg-store-and-query, kg-confidence-and-provenance, kg-rendering, kg-tables, kg-readable-representation, kg-entity-inspector, kg-enrichment, explore, research, remote-compute]
+    milestones: [reconstruct-the-record, people-and-lives, concepts-and-terms, research-operations, kg-store-and-query, kg-confidence-and-provenance, kg-rendering, kg-tables, kg-readable-representation, kg-entity-inspector, kg-enrichment, explore]
   - id: builder
     title: The builder, beside every phase
     beside: true
     lanes: 1
     exit: "Section 10's steps landed, in order."
     milestones: [Builder]
-public:
-  - {phase: phase-1, theme: "Reading and correcting a page", quarter: "2026 Q4"}
-  - {phase: phase-2, theme: "Recipes, steps and tools", quarter: "2027 Q1"}
-  - {phase: phase-3, theme: "Choosing and comparing readers", quarter: "2027 Q1"}
-  - {phase: phase-4, theme: "Teaching a reader", quarter: "2027 Q1"}
-  - {phase: phase-5, theme: "Fichero 1.0", quarter: "2027 Q2"}
+# Stage 1 of the merge to 13 milestones (the plan's 11.2; question 16, yes, in two stages). Each target lists the GitHub milestones it
+# takes and its specs by path (under docs/contributor_manual/specs/), each spec with the milestone its `> Milestone:` line names, so
+# an issue reaches a spec through milestone -> spec. A spec with `null` has no milestone the plan lists: it is in `gaps:` with a
+# proposed home. `families:` are bucket milestones named by pattern, as build-order.md's Parked list names them.
+# Titles are as the repository records them (the plan's 11.2 with its open counts of 2026-11-28, build-order.md, the specs' Milestone
+# lines, scripts/spec_pipeline_non_spec_milestones.json). The step that wrote this had no GitHub access: 11.2 names the 101 milestones
+# that had open issues, some by a short form (`Bugs - *`, `Lint`, `Engine - Sharing`, `Mac App Store`, `docs-citations`), and the 7
+# with none are unnamed there. Stage 2 starts by checking every title here against GitHub, and changes nothing before that.
+targets:
+  - id: segments-and-the-page
+    title: "1.0 Segments and the page"
+    at_1_0: "release (Find Words beta, characters alpha)"
+    milestones: [source-model, segment-representations, reader-view, preview-surface, preview-image-editing, preview-magnifier, reading-markup-annotations, reader-overlay-frame-identity, editable-reader, panes]
+    specs:
+      source/acceptance-2026-09-27.md: null
+      source/archival-data-model-plan.md: null
+      source/build-notes-formats-harness.md: null
+      source/build-notes-identity-and-storage.md: null
+      source/build-notes-inspector.md: null
+      source/build-notes-marks-pdfkit.md: null
+      source/build-notes-preview-inventory.md: null
+      source/build-notes-readings-cascade-orders.md: null
+      source/build-notes-shapes-and-anchor.md: null
+      source/build-notes-ux-wiring.md: null
+      source/checking.md: null
+      source/editable-reader.md: editable-reader
+      source/ground-truth.md: source-model
+      source/languages-scripts-signs.md: null
+      source/line-editor.md: null
+      source/panes.md: panes
+      source/readings-and-apparatus.md: null
+      source/segment-actions.md: null
+      source/segment-editor-crud.md: null
+      source/segment-editor.md: null
+      source/segment-metadata.md: null
+      source/segment-representations.md: segment-representations
+      source/segments-and-geometry.md: null
+      source/source-model.md: source-model
+      ui/layers-on-the-source.md: null
+      ui/preview-image-editing.md: preview-image-editing
+      ui/preview-magnifier.md: preview-magnifier
+      ui/preview-surface.md: preview-surface
+      ui/reader-overlay-frame-identity.md: reader-overlay-frame-identity
+      ui/reader-view.md: reader-view
+      ui/reading-markup-annotations.md: reading-markup-annotations
+      ui/segment-editor.md: source-model
+  - id: run-and-watch
+    title: "1.0 Run and watch"
+    at_1_0: "release"
+    milestones: [recipes-run, activity, engine-startup-lifecycle, responsiveness, "Sidebar & Launch Performance", "Performance - Engine", "Performance - SwiftUI"]
+    specs:
+      compute/runner-reliability.md: recipes-run
+      harness/engine-startup-lifecycle.md: engine-startup-lifecycle
+      source/recipes-run.md: recipes-run
+      ui/activity-pane.md: activity
+  - id: recipes
+    title: "1.0 Recipes"
+    at_1_0: "release"
+    milestones: [workflows, workflow-node-config, recipe-designer, image-enhancement]
+    specs:
+      source/image-enhancement.md: image-enhancement
+      source/image-preparation.md: null
+      source/models-chains-and-projects.md: null
+      source/recipe-designer.md: recipe-designer
+      source/wide-onboarding.md: recipe-designer
+      ui/recipes-window.md: null
+      ui/windows-models-recipes-training.md: null
+      ui/workflow-node-config.md: workflow-node-config
+      ui/workflows.md: workflows
+  - id: models
+    title: "1.0 Models"
+    at_1_0: "release"
+    milestones: [ai-settings, cloud-permission-and-spend, readers-measured]
+    specs:
+      ai/ai-settings.md: ai-settings
+      ai/cloud-permission-and-spend.md: null
+      ai/local-runtimes.md: ai-settings
+      ai/where-models-run.md: ai-settings
+      source/readers.md: readers-measured
+      ui/models-and-compute-window.md: ai-settings
+  - id: teach
+    title: "1.0 Teach"
+    at_1_0: "beta (this Mac, Hugging Face Jobs), alpha (a cluster)"
+    milestones: [read-any-hand, remote-compute, "HF", "ACENet"]
+    specs:
+      compute/correct-measure-distil.md: read-any-hand
+      compute/distillation.md: remote-compute
+      compute/hpc-runner-acenet.md: remote-compute
+      compute/jobs-and-fine-tuning.md: remote-compute
+      compute/linux-server-image.md: remote-compute
+      compute/recipe-steps-at-scale.md: remote-compute
+      compute/remote-compute.md: remote-compute
+      compute/targets-and-connection.md: remote-compute
+      compute/training-and-evaluation.md: remote-compute
+      compute/transfer-and-results.md: remote-compute
+      source/formats-and-training.md: null
+      source/read-any-hand.md: read-any-hand
+      ui/training-window.md: null
+  - id: shell
+    title: "1.0 Shell"
+    at_1_0: "release"
+    milestones: [panes-workspaces, modes-to-panes, library-view-modes, sidebar-crud, menus-and-commands, affordances-and-commands, "UX - Mac", about, "Keyboard Navigation", "Library View", "Inspector View", "UX - Library & Reading Surface"]
+    specs:
+      source/finding-documents.md: "Library View"
+      source/moving-between-projects.md: "Library View"
+      ui/about.md: about
+      ui/affordances-and-commands.md: affordances-and-commands
+      ui/library-view-modes.md: library-view-modes
+      ui/menus-and-commands.md: menus-and-commands
+      ui/modes-to-panes.md: modes-to-panes
+      ui/panes-workspaces.md: panes-workspaces
+      ui/sidebar-crud.md: sidebar-crud
+  - id: in-and-out
+    title: "1.0 In and out"
+    at_1_0: "release"
+    milestones: [importer, undo-trash-rollback, search, search-correct-and-fast, export-pipeline, export-roundtrip, historical-text-normalization]
+    specs:
+      export/exporter.md: export-roundtrip
+      export/open-standards-profile.md: export-pipeline
+      importer/importer.md: importer
+      safety/run-take-back.md: undo-trash-rollback
+      safety/safety-net.md: undo-trash-rollback
+      safety/the-record.md: undo-trash-rollback
+      safety/trash.md: undo-trash-rollback
+      safety/undo-trash-rollback.md: undo-trash-rollback
+      safety/undo.md: undo-trash-rollback
+      safety/versions-and-restore.md: undo-trash-rollback
+      source/historical-text-normalization.md: historical-text-normalization
+      source/synced-folder.md: null
+      ui/search.md: search-correct-and-fast
+      ui/undo-everywhere.md: undo-trash-rollback
+  - id: release-and-channels
+    title: "1.0 Release and channels"
+    at_1_0: "release"
+    milestones: [release-channels, release-and-versioning, version-and-contract-integrity, xcode-build-configs, "App - Release & Distribution"]
+    specs:
+      harness/release-and-versioning.md: release-and-versioning
+      harness/release-channels-and-feature-tiers.md: release-channels
+      harness/version-and-contract-integrity.md: version-and-contract-integrity
+      release/platform-floor-and-ci.md: null
+      testing/xcode-build-configs.md: xcode-build-configs
+  - id: quality
+    title: "1.0 Quality"
+    at_1_0: "release"
+    milestones: [audited-action-layer, observable-data-layer, write-layer, transport-http-uds, test-environment-contract, ui-testing-strategy, ui-test-harness, code-organization, "Testing Overhaul — Never Again"]
+    families: ["Bugs - *", "Lint - Structural Debt - *"]
+    specs:
+      harness/audited-action-layer.md: audited-action-layer
+      harness/code-organization.md: code-organization
+      harness/github-ci.md: null
+      harness/observable-data-layer.md: observable-data-layer
+      harness/surfaces-from-openapi.md: null
+      source/engine-silent-failures.md: null
+      testing/test-environment-contract.md: test-environment-contract
+      testing/ui-test-harness.md: ui-test-harness
+      testing/ui-testing-strategy.md: ui-testing-strategy
+      transport/transport-http-uds.md: transport-http-uds
+      ui/write-layer.md: write-layer
+  - id: builder
+    title: "Builder"
+    at_1_0: "not shipped"
+    milestones: ["Builder", "Developer - Dev Experience"]
+    specs:
+      harness/agent-profiles.md: "Builder"
+      harness/builder-console.md: "Builder"
+      harness/builder-mac-app.md: "Builder"
+      harness/building-fichero-locally-PHASE0-REPORT.md: null
+      harness/building-fichero-locally-REVIEW.md: null
+      harness/building-fichero-locally.md: "Builder"
+      harness/deterministic-conductor.md: "Builder"
+      harness/dev-orchestration-harness.md: "Builder"
+      harness/dev-workflows.md: "Builder"
+      harness/git-worktree-workflow.md: "Builder"
+      harness/issues-and-labels.md: "Builder"
+      harness/performance-sweep-REVIEW.md: "Builder"
+      harness/performance-sweep.md: "Builder"
+      harness/spec-pipeline.md: "Builder"
+  - id: knowledge-and-research
+    title: "Beta and Alpha: Knowledge and research"
+    at_1_0: "beta (knowledge), alpha (the Research window)"
+    milestones: [kg-tables, kg-readable-representation, kg-entity-inspector, kg-enrichment, kg-confidence-and-provenance, kg-rendering, kg-store-and-query, kg-lenses, hermeneutic-layer, research]
+    specs:
+      kg/hermeneutic-layer.md: hermeneutic-layer
+      kg/kg-confidence-and-provenance.md: kg-confidence-and-provenance
+      kg/kg-enrichment.md: kg-enrichment
+      kg/kg-entities-and-statements.md: null
+      kg/kg-entity-inspector.md: kg-entity-inspector
+      kg/kg-interactions.md: null
+      kg/kg-paragraph-realisation.md: kg-readable-representation
+      kg/kg-readable-representation.md: kg-readable-representation
+      kg/kg-rendering.md: kg-rendering
+      kg/kg-store-and-query.md: kg-store-and-query
+      kg/kg-tables.md: kg-tables
+      kg/project-gazetteer-and-names.md: null
+      ui/research-agent.md: null
+      ui/research.md: research
+      ui/review-names-and-statements.md: null
+  - id: sharing-and-devices
+    title: "Beta: Sharing and devices"
+    at_1_0: "beta (sharing between two Macs; iPhone and iPad on TestFlight)"
+    milestones: ["Sharing & Pairing — Dead-Simple UX", sharing-people-and-machines, "Engine - Sharing - Accounts, Multi-user & Libraries", "Engine - Onboarding", "Engine - Embed - iOS/iPad", "iPhone"]
+    specs:
+      source/sharing-two-macs.md: "Sharing & Pairing — Dead-Simple UX"
+      transport/ios-sign-in.md: "Sharing & Pairing — Dead-Simple UX"
+      transport/library-sharing.md: "Sharing & Pairing — Dead-Simple UX"
+      transport/multiuser-always-on.md: "Sharing & Pairing — Dead-Simple UX"
+      ui/iphone-ipad.md: "iPhone"
+  - id: after-1.0
+    title: "After 1.0"
+    at_1_0: "dev or alpha"
+    milestones: [research-operations, people-and-lives, concepts-and-terms, reconstruct-the-record, explore, iiif, automation, applescript, docs-citations-bibliography, "Mac App Store — Sandbox & Distribution", "Later (post-release)", "cand 14"]
+    specs:
+      docs/docs-citations-bibliography.md: docs-citations-bibliography
+      explore/concepts-and-terms.md: concepts-and-terms
+      explore/connections-across-corpora.md: explore
+      explore/experiments-and-sharing.md: explore
+      explore/explore.md: explore
+      explore/meaning.md: explore
+      explore/networks.md: explore
+      explore/place.md: explore
+      explore/tables-and-counts.md: explore
+      explore/time.md: explore
+      export/public-site.md: null
+      kg/ontological-layer.md: people-and-lives
+      kg/people-and-lives.md: people-and-lives
+      kg/reconstruct-the-record.md: reconstruct-the-record
+      source/attributes-and-prototypes.md: null
+      source/catalogue-export.md: null
+      source/cataloguing.md: null
+      source/iiif.md: iiif
+      source/maps-and-georeference.md: null
+      source/rights-and-access.md: null
+      source/source-survey.md: null
+      source/structured-data.md: null
+      source/undeciphered-scripts.md: null
+      ui/automation.md: automation
+      ui/canvas-organize.md: null
+      ui/catalogue-table.md: null
+      ui/research-operations.md: research-operations
+  - id: triaged-away
+    title: "Triaged away: each issue goes to one of the thirteen"
+    at_1_0: "empty"
+    milestones: ["Next release", "cand 16"]
+    specs: {}
+gaps:
+  milestones_without_a_spec:
+    - {milestone: "responsiveness", target: run-and-watch, proposed: "harness/engine-startup-lifecycle.md for launch, compute/runner-reliability.md for a run; else by bug"}
+    - {milestone: "Sidebar & Launch Performance", target: run-and-watch, proposed: "harness/engine-startup-lifecycle.md"}
+    - {milestone: "Performance - Engine", target: run-and-watch, proposed: "none: an ops bucket, by bug and priority (harness/performance-sweep.md holds the method)"}
+    - {milestone: "Performance - SwiftUI", target: run-and-watch, proposed: "none: an ops bucket, by bug and priority (harness/performance-sweep.md holds the method)"}
+    - {milestone: "cloud-permission-and-spend", target: models, proposed: "ai/cloud-permission-and-spend.md (add its Milestone line)"}
+    - {milestone: "HF", target: teach, proposed: "compute/jobs-and-fine-tuning.md"}
+    - {milestone: "ACENet", target: teach, proposed: "compute/hpc-runner-acenet.md"}
+    - {milestone: "UX - Mac", target: shell, proposed: "ui/affordances-and-commands.md and ui/menus-and-commands.md, per issue"}
+    - {milestone: "Keyboard Navigation", target: shell, proposed: "ui/affordances-and-commands.md"}
+    - {milestone: "Inspector View", target: shell, proposed: "source/panes.md"}
+    - {milestone: "UX - Library & Reading Surface", target: shell, proposed: "ui/library-view-modes.md and ui/reader-view.md, per issue"}
+    - {milestone: "search", target: in-and-out, proposed: "ui/search.md (its line says the older issues sit in `search`)"}
+    - {milestone: "App - Release & Distribution", target: release-and-channels, proposed: "harness/release-and-versioning.md"}
+    - {milestone: "Testing Overhaul — Never Again", target: quality, proposed: "testing/ui-testing-strategy.md"}
+    - {milestone: "Bugs - *", target: quality, proposed: "none: ops buckets, by bug and priority"}
+    - {milestone: "Lint - Structural Debt - *", target: quality, proposed: "harness/code-organization.md"}
+    - {milestone: "Developer - Dev Experience", target: builder, proposed: "harness/building-fichero-locally.md"}
+    - {milestone: "kg-lenses", target: knowledge-and-research, proposed: "kg/kg-entities-and-statements.md, section E (Review lenses)"}
+    - {milestone: "sharing-people-and-machines", target: sharing-and-devices, proposed: "transport/multiuser-always-on.md"}
+    - {milestone: "Engine - Onboarding", target: sharing-and-devices, proposed: "transport/ios-sign-in.md (unverified: the issues were not read)"}
+    - {milestone: "Engine - Embed - iOS/iPad", target: sharing-and-devices, proposed: "ui/iphone-ipad.md"}
+    - {milestone: "applescript", target: after-1.0, proposed: "ui/automation.md"}
+    - {milestone: "Mac App Store — Sandbox & Distribution", target: after-1.0, proposed: "harness/release-channels-and-feature-tiers.md (`channel.app-store-*`)"}
+    - {milestone: "Later (post-release)", target: after-1.0, proposed: "none: a grab-bag; each issue takes a `spec:` label at stage 2"}
+    - {milestone: "cand 14", target: after-1.0, proposed: "none: a grab-bag; each issue takes a `spec:` label at stage 2"}
+    - {milestone: "Next release", target: triaged-away, proposed: "none: a grab-bag; triage files each issue into its spec's milestone and it closes"}
+    - {milestone: "cand 16", target: triaged-away, proposed: "none: a grab-bag; triage files each issue into its spec's milestone and it closes"}
+  specs_without_a_milestone:
+    - {spec: ai/cloud-permission-and-spend.md, why: "no Milestone line", target: models, proposed: "cloud-permission-and-spend (build-order.md already names this spec for it; the spec lacks the line)"}
+    - {spec: export/public-site.md, why: "declares `public-site`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
+    - {spec: harness/building-fichero-locally-PHASE0-REPORT.md, why: "no Milestone line", target: builder, proposed: "none: a report"}
+    - {spec: harness/building-fichero-locally-REVIEW.md, why: "no Milestone line", target: builder, proposed: "none: a review"}
+    - {spec: harness/github-ci.md, why: "declares `harness`, which the plan's 11.2 does not list", target: quality, proposed: "test-environment-contract"}
+    - {spec: harness/surfaces-from-openapi.md, why: "declares `SwiftUI/Engine - OpenAPI`, which the plan's 11.2 does not list", target: quality, proposed: "version-and-contract-integrity (target release-and-channels) if its issues are contract drift; else keep the bucket"}
+    - {spec: kg/kg-entities-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
+    - {spec: kg/kg-interactions.md, why: "no Milestone line", target: knowledge-and-research, proposed: "kg-rendering"}
+    - {spec: kg/project-gazetteer-and-names.md, why: "declares `project-gazetteer-and-names`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-enrichment"}
+    - {spec: release/platform-floor-and-ci.md, why: "declares `platform-floor-and-ci`, which the plan's 11.2 does not list", target: release-and-channels, proposed: "release-and-versioning"}
+    - {spec: source/acceptance-2026-09-27.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: a dated acceptance run"}
+    - {spec: source/archival-data-model-plan.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: a plan, superseded by source/source-model.md"}
+    - {spec: source/attributes-and-prototypes.md, why: "declares `attributes-and-prototypes`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
+    - {spec: source/build-notes-formats-harness.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
+    - {spec: source/build-notes-identity-and-storage.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
+    - {spec: source/build-notes-inspector.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
+    - {spec: source/build-notes-marks-pdfkit.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
+    - {spec: source/build-notes-preview-inventory.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
+    - {spec: source/build-notes-readings-cascade-orders.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
+    - {spec: source/build-notes-shapes-and-anchor.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
+    - {spec: source/build-notes-ux-wiring.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
+    - {spec: source/catalogue-export.md, why: "declares `catalogue-export`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
+    - {spec: source/cataloguing.md, why: "declares `cataloguing`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
+    - {spec: source/checking.md, why: "no Milestone line", target: segments-and-the-page, proposed: "source-model"}
+    - {spec: source/engine-silent-failures.md, why: "no Milestone line", target: quality, proposed: "none: a review; its findings are issues in the `Bugs - *` buckets"}
+    - {spec: source/formats-and-training.md, why: "declares `formats-and-training`, which the plan's 11.2 does not list", target: teach, proposed: "remote-compute"}
+    - {spec: source/image-preparation.md, why: "declares `image-preparation`, which the plan's 11.2 does not list", target: recipes, proposed: "image-enhancement"}
+    - {spec: source/languages-scripts-signs.md, why: "declares `languages-scripts-signs`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
+    - {spec: source/line-editor.md, why: "declares `line-editor`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
+    - {spec: source/maps-and-georeference.md, why: "declares `maps-and-georeference`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
+    - {spec: source/models-chains-and-projects.md, why: "declares `models-chains-and-projects`, which the plan's 11.2 does not list", target: recipes, proposed: "recipes-window, once question 29's split gives each part the milestone of the area it owns"}
+    - {spec: source/readings-and-apparatus.md, why: "declares `readings-and-apparatus`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
+    - {spec: source/rights-and-access.md, why: "declares `rights-and-access`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
+    - {spec: source/segment-actions.md, why: "declares `segment-editor`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
+    - {spec: source/segment-editor-crud.md, why: "declares `segment-editor`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
+    - {spec: source/segment-editor.md, why: "declares `segment-editor`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
+    - {spec: source/segment-metadata.md, why: "declares `segment-editor`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
+    - {spec: source/segments-and-geometry.md, why: "declares `segments-and-geometry`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
+    - {spec: source/source-survey.md, why: "declares `source-survey`, which the plan's 11.2 does not list", target: after-1.0, proposed: "none: a survey, not a build spec"}
+    - {spec: source/structured-data.md, why: "declares `structured-data`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
+    - {spec: source/synced-folder.md, why: "declares `synced-folder`, which the plan's 11.2 does not list", target: in-and-out, proposed: "importer"}
+    - {spec: source/undeciphered-scripts.md, why: "declares `undeciphered-scripts`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
+    - {spec: ui/canvas-organize.md, why: "declares `canvas-organize`, which the plan's 11.2 does not list", target: after-1.0, proposed: "canvas-organize (GitHub #370, paused; a rotating lane)"}
+    - {spec: ui/catalogue-table.md, why: "declares `catalogue-table`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
+    - {spec: ui/layers-on-the-source.md, why: "its line says TBD", target: segments-and-the-page, proposed: "source-model (the spec proposes a new `layers-on-the-source`)"}
+    - {spec: ui/recipes-window.md, why: "declares `recipes-window`, which the plan's 11.2 does not list", target: recipes, proposed: "recipes-window (planned in phase-2; to be created)"}
+    - {spec: ui/research-agent.md, why: "declares `research-agent`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "research-agent (planned in phase-5; to be created), or `research`"}
+    - {spec: ui/review-names-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
+    - {spec: ui/training-window.md, why: "declares `training-window`, which the plan's 11.2 does not list", target: teach, proposed: "training-window (planned in phase-4; to be created)"}
+    - {spec: ui/windows-models-recipes-training.md, why: "declares `recipes-window`, which the plan's 11.2 does not list", target: recipes, proposed: "recipes-window (planned in phase-2; to be created)"}

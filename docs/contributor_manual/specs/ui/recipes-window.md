@@ -21,7 +21,10 @@
 Today a person's workflows are a section of each project's sidebar, and a project's recipe is reached only through Set
 Up. The Recipes window is one place for both: every recipe the person has, the steps recipes are made of, and the tools
 inside a step. A **Recipe** has **Steps** in order; a **Step** runs one or more **Tools** wired together (today's
-workflow); a **Tool** is one capability with its settings (today's node). Keeping recipes per person, not per project,
+workflow); a **Tool** is one capability with its settings (today's node). A Tool made of other tools is still a
+"Tool", with "made of 3 tools" as secondary text; the sequence the bar runs unsaved is "Run steps…", and saving it
+makes a Recipe listed here; no label says "workflow", "chain", "node" or "stage" (the owner's answers of 2026-11-28;
+the full list is "The words" in `windows-models-recipes-training.md`). Keeping recipes per person, not per project,
 makes it easy to have many, to use one in another project, and to reuse a step in several recipes.
 
 ## The window
@@ -108,8 +111,10 @@ Every test named is owed. Engine tests go in the engine's `tests/unit/recipes/`,
   document's menu and from the bar, and Edit… there opens this window. *Test (to write):* MainSidebarHasNoWorkflowsTests,
   theSidebarSectionsOmitWorkflows.
 - `recipes-window.words.recipe-step-tool` — **[GAP]** (#6052; app) every label in this window says Recipe, Step or
-  Tool; "workflow" and "node" appear in no string the person reads here. *Test (to write):* RecipesWindowWordsTests,
-  noLabelSaysWorkflowOrNode (a check over the window's string keys).
+  Tool; "workflow", "chain", "node", "stage" and "compound tool" appear in no string the person reads here; a Tool
+  made of other tools is listed as a Tool with "made of N tools" (N its count) as secondary text. *Test (to write):*
+  RecipesWindowWordsTests, noLabelSaysWorkflowOrNode (a check over the window's string keys) and
+  aToolMadeOfToolsSaysItsCount.
 
 ## What it replaces: the three existing specs, mapped
 
@@ -174,5 +179,7 @@ Every test named is owed. Engine tests go in the engine's `tests/unit/recipes/`,
 
 ## Open questions for the owner
 
-Listed once, with recommendations, in `windows-models-recipes-training.md`: the word Tool (1), "workflow" off the
-screen (2), sharing by copy (4, 5), Set Up's part (6), the bar (7), one window per app (10), the milestone (11).
+Listed once, with recommendations, in `windows-models-recipes-training.md`. Answered by the owner on 2026-11-28: the
+word Tool (1), "workflow" off the screen (2), Step everywhere with "Stage" dropped (3), and the bar's name, "Run
+steps…" (part of 7). Still open: sharing by copy (4, 5), Set Up's part (6), where the bar sits (7), one window per
+app (10), the milestone (11).
