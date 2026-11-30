@@ -20,11 +20,15 @@ enum ToolbarFollowsContent {
     /// The Items bar's overflow lists Sort and Row Attributes only over documents; Entities and Claims have neither.
     static func itemsOverflowShowsDocumentControls(contentKind: LibraryContentKind) -> Bool { contentKind == .documents }
 
-    /// The Activity filter filters rows, so it is drawn only where the centre shows rows: the Table, or a pane's own table. Graph
-    /// and Visual have none, and nor has the graphs made full size.
-    static func activityFilterShown(showsHead: Bool, offersCentreViews: Bool, graphsFull: Bool, centreIsTable: Bool) -> Bool {
+    /// The Activity filter filters rows, so it is drawn only where the centre shows rows: the Table, the Visual timeline (it draws the
+    /// filtered rows) or a pane's own table. Graph and Recipes' Visual have none, and nor has the graphs made full size.
+    static func centreShowsRows(_ view: ActivityCentreView, onRecipes: Bool) -> Bool {
+        view == .table || (view == .visual && !onRecipes)
+    }
+
+    static func activityFilterShown(showsHead: Bool, offersCentreViews: Bool, graphsFull: Bool, centreShowsRows: Bool) -> Bool {
         if showsHead { return true }
-        if offersCentreViews && !graphsFull { return centreIsTable }
+        if offersCentreViews && !graphsFull { return centreShowsRows }
         return !graphsFull
     }
 

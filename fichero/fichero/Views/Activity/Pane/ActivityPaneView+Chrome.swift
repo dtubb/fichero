@@ -212,7 +212,7 @@ extension ActivityPaneView {
             showsHead: showsHead,
             offersCentreViews: ActivityCentreView.offered(for: prefs.tab).count > 1,
             graphsFull: graphsFull,
-            centreIsTable: prefs.centreView(for: prefs.tab) == .table
+            centreShowsRows: ToolbarFollowsContent.centreShowsRows(prefs.centreView(for: prefs.tab), onRecipes: prefs.tab == .recipes)
         )
     }
 

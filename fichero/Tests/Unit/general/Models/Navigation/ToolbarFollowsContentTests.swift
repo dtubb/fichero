@@ -30,25 +30,33 @@ struct ToolbarFollowsContentTests {
         }
     }
 
-    @Test("the Activity filter is drawn where the centre shows rows, not over Graph, Visual or the full-size graphs")
+    @Test("the centre shows filtered rows in the Table and in the Visual timeline, not in Graph or Recipes' Visual")
+    func centreShowsRows() {
+        #expect(ToolbarFollowsContent.centreShowsRows(.table, onRecipes: false))
+        #expect(ToolbarFollowsContent.centreShowsRows(.visual, onRecipes: false))
+        #expect(!ToolbarFollowsContent.centreShowsRows(.visual, onRecipes: true))
+        #expect(!ToolbarFollowsContent.centreShowsRows(.graph, onRecipes: false))
+    }
+
+    @Test("the Activity filter is drawn where the centre shows rows, not over Graph, Recipes' Visual or the full-size graphs")
     func activityFilter() {
         #expect(ToolbarFollowsContent.activityFilterShown(
-            showsHead: true, offersCentreViews: true, graphsFull: false, centreIsTable: false
+            showsHead: true, offersCentreViews: true, graphsFull: false, centreShowsRows: false
         ))
         #expect(ToolbarFollowsContent.activityFilterShown(
-            showsHead: false, offersCentreViews: true, graphsFull: false, centreIsTable: true
+            showsHead: false, offersCentreViews: true, graphsFull: false, centreShowsRows: true
         ))
         #expect(!ToolbarFollowsContent.activityFilterShown(
-            showsHead: false, offersCentreViews: true, graphsFull: false, centreIsTable: false
+            showsHead: false, offersCentreViews: true, graphsFull: false, centreShowsRows: false
         ))
         #expect(!ToolbarFollowsContent.activityFilterShown(
-            showsHead: false, offersCentreViews: true, graphsFull: true, centreIsTable: true
+            showsHead: false, offersCentreViews: true, graphsFull: true, centreShowsRows: true
         ))
         #expect(ToolbarFollowsContent.activityFilterShown(
-            showsHead: false, offersCentreViews: false, graphsFull: false, centreIsTable: false
+            showsHead: false, offersCentreViews: false, graphsFull: false, centreShowsRows: false
         ))
         #expect(!ToolbarFollowsContent.activityFilterShown(
-            showsHead: false, offersCentreViews: false, graphsFull: true, centreIsTable: false
+            showsHead: false, offersCentreViews: false, graphsFull: true, centreShowsRows: false
         ))
     }
 }
