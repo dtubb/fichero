@@ -14,7 +14,8 @@ private let devLocalLogger = Logger(subsystem: "app.fichero.fichero", category: 
 ///
 /// Only a named allowlist of the app's environment goes to the script (`allowedEnvironment`: PATH, HOME, TMPDIR,
 /// USER, FICHERO_PYTHON_BIN, FICHERO_LIBRARY_ALLOWED_ROOTS, plus FICHERO_PARENT_PID), so a
-/// `FICHERO_LIBRARY_ALLOWED_ROOTS` set by the scheme or an xcconfig reaches it and Xcode's DYLD_* values do not; the script adds those roots to its defaults and to `rootsFile` (#7104).
+/// `FICHERO_LIBRARY_ALLOWED_ROOTS` set by the scheme or an xcconfig reaches it and Xcode's DYLD_* values do not;
+/// the script adds those roots to its defaults and to `rootsFile` (#7104).
 enum DevLocalEngineLauncher {
     struct Launch: Equatable {
         let executable: String
