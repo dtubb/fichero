@@ -183,10 +183,13 @@ After Stage 0 the lane stands: the benchmark reruns on every adopted reader and 
   error, seconds a page, peak memory, the reference kind and the manifest version, with the commit and the seed. It
   holds no page text and no line picture of a hand that may not leave this Mac. *Test (to write):*
   test_blind_hands_report.py (the table's columns; a private hand's row carries figures and no text).
-- `hands.bench.blind-round-is-scored-once` — **[GAP]** (#5441 → #6968) each quarter a hand is added whose held-out
+- `hands.bench.blind-round-is-scored-once` — **[PARTIAL]** (#5441 → #6968) each quarter a hand is added whose held-out
   pages no configuration has been run on. Its first scoring is stamped blind with the commit it ran at; any later
-  scoring of that hand is stamped "not blind", and only blind rows count in a published comparison. *Test (to
-  write):* test_blind_round_once.py (a second scoring of the same hand and version is stamped not blind).
+  scoring of that hand is stamped "not blind", and only blind rows count in a published comparison. *Test:*
+  test_blind_round_once.py (a second scoring of the same hand and version is stamped not blind). **Built:**
+  `scripts/blind_hands/blind_round.py` keeps a ledger of scoring rows, stamps each by hand and manifest version, and
+  `published` keeps the blind rows. **Not built:** a round writing its rows to the ledger (it waits on the round
+  runner, `hands.bench.runs-as-a-standing-job`).
 - `hands.bench.runs-as-a-standing-job` — **[GAP]** (#5441 → #6968) after Stage 0 a round is a job in the one job model
   (`ui/activity-pane.md`), started on purpose or when a reader is adopted or a base is added, resumable, with its
   report kept on the model's node beside its evaluations (`distill.eval.stored-on-the-model-node`). It never runs in a
