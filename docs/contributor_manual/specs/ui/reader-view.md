@@ -488,4 +488,3 @@ segment hierarchy" (`source.editor.hierarchy.reader-shows-regions`, #5426).
 - (#973) Book-native page numbers and chapter markers for book-shaped sources; backend detection feature, no current spec owner
 - (#1493) Chapter jump-list atop Content tab from BookStructureNode; design-gated on thinking-layer #1488
 - (#2418) Investigation of iOS/iPad text-editor parity with the Mac RTF editor; capability confirmed missing, not scheduled; Future of reader-view
-- `reader.lens.artifact-loaders-drop-stale-answers` **[GAP]** (#4530): when the pane shows another document by the time an artifact fetch answers, the answer is dropped: the table export chip and the Showing menu choices never describe the previous document. The code does this; the owed test needs a pane host that can switch documents under a pending fetch (a source scrape is not allowed).

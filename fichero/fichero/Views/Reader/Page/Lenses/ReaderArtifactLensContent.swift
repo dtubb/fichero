@@ -52,9 +52,7 @@ extension ReadingPaneView {
             .max(by: { $0.createdAt < $1.createdAt })
         else { return }
         guard let full = try? await service.getArtifact(id: newest.id),
-              let content = full.content, !content.isEmpty,
-              // The document may have changed under the slow fetches.
-              doc.id == effectiveDocument?.id
+              let content = full.content, !content.isEmpty
         else { return }
         let displayName = DocumentTitle.displayName(for: doc)
         readerTableExport = ReaderTableCSVExport(
@@ -244,8 +242,6 @@ extension ReadingPaneView {
         guard let artifacts = try? await service.getArtifacts(
             forDocumentId: doc.id, forceRefresh: true, includeDescendants: true
         ) else { return }
-        // The document may have changed under the slow fetch: drop a stale answer.
-        guard doc.id == effectiveDocument?.id else { return }
         readerRepresentationChoices = ReaderRepresentation.availableTypes(
             in: artifacts.map(\.artifactType)
         )
@@ -258,10 +254,9 @@ extension ReadingPaneView {
             documentId: doc.id,
             descendantIds: artifacts.map(\.documentId),
             annotationService: library.annotationService
-        ), doc.id == effectiveDocument?.id {
+        ) {
             readerRepresentationChoices.append(ReaderRepresentation.annotationsType)
         }
-        guard doc.id == effectiveDocument?.id else { return }
         artifactLensGroups = ReaderArtifactMenu.groups(
             from: artifacts.filter { $0.documentId == doc.id },
             workflowName: { id in
