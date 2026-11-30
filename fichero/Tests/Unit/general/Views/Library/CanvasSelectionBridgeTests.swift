@@ -182,7 +182,13 @@ struct CanvasSelectionBridgeTests {
 @Suite("A canvas click selects like a list click (#7114)")
 @MainActor
 struct CanvasClickOutcomeTests {
-    private func click(_ nodeIds: Set<String>) -> (selection: Set<String>, focusClaims: Int, previews: [String]) {
+    private struct ClickResult {
+        let selection: Set<String>
+        let focusClaims: Int
+        let previews: [String]
+    }
+
+    private func click(_ nodeIds: Set<String>) -> ClickResult {
         var selection: Set<String> = ["old"]
         var focusClaims = 0
         var previews: [String] = []
@@ -192,30 +198,30 @@ struct CanvasClickOutcomeTests {
             claimPaneFocus: { focusClaims += 1 },
             preview: { previews.append($0) }
         )
-        return (selection, focusClaims, previews)
+        return ClickResult(selection: selection, focusClaims: focusClaims, previews: previews)
     }
 
     @Test("one clicked item: the selection and the Reader's document are that item, and the pane is focused")
     func singleClick() {
-        let r = click(["doc:doc-1"])
-        #expect(r.selection == ["doc-1"])
-        #expect(r.previews == ["doc-1"])
-        #expect(r.focusClaims == 1)
+        let result = click(["doc:doc-1"])
+        #expect(result.selection == ["doc-1"])
+        #expect(result.previews == ["doc-1"])
+        #expect(result.focusClaims == 1)
     }
 
     @Test("a multi-select sets the whole selection, roots no single document, and claims focus")
     func multiSelect() {
-        let r = click(["doc:a", "doc:b"])
-        #expect(r.selection == ["a", "b"])
-        #expect(r.previews.isEmpty)
-        #expect(r.focusClaims == 1)
+        let result = click(["doc:a", "doc:b"])
+        #expect(result.selection == ["a", "b"])
+        #expect(result.previews.isEmpty)
+        #expect(result.focusClaims == 1)
     }
 
     @Test("a click on empty canvas clears the item selection and still claims focus")
     func emptyClick() {
-        let r = click([])
-        #expect(r.selection.isEmpty)
-        #expect(r.previews.isEmpty)
-        #expect(r.focusClaims == 1)
+        let result = click([])
+        #expect(result.selection.isEmpty)
+        #expect(result.previews.isEmpty)
+        #expect(result.focusClaims == 1)
     }
 }
