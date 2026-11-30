@@ -179,7 +179,7 @@ struct SidebarItemRow: View {
     /// tolerance for stale container copies. What changed is that a busy child
     /// no longer collapses into the parent's own spinner.
     var containerActivity: ContainerActivity {
-        guard case .document(_) = item.itemType else {
+        guard case .document = item.itemType else {
             return .idle
         }
         // #4295: busy is derived from the RUNNING EXECUTION'S TARGETS
