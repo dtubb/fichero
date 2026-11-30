@@ -418,6 +418,8 @@ Readings
   for `dicha` finds the page and no vector is made of markup; the derivation bump (15) re-derives each page
   once, a page with no markup gaining only the stamp. Pinned by
   `tests/unit/api/test_names_read_expanded_text.py::test_search_reads_the_page_with_its_abbreviations_opened`.
+  Was `[PARTIAL]` while the import and the search were owed; both are built (the two paragraphs above), each
+  with its test in the tree.
 - `source.reading.read-from` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_the_image_it_was_read_from_is_recorded`) a reading names the image it was read from, and the reading it
   was made from if it has one.
 - `source.reading.author-and-guideline` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_a_reading_names_its_author_not_only_the_kind_of_author`) a reading names its author (person, or model and
@@ -429,6 +431,8 @@ Readings
   wins; independent readings stay equal alternatives
   (`fichero-server/tests/unit/api/test_a_correction_counts.py::test_a_correction_of_a_persons_reading_does_not_blank_the_line`
   and five more).
+  Was `[PARTIAL]` only because #4934 was open when the tags were swept (an `[OK]` under an open issue was
+  lowered); #4934 and #5175 are closed and both cited tests are in the tree.
 - `source.reading.kraken-line-is-its-own` — **[OK]** (#5500, 2026-10-11) a line Kraken reads carries
   its own reading and nothing else: the page's text is the read lines joined, and each line's reading is
   exactly its own slice of it, so no line shows its neighbour's words. A line Kraken finds but reads as
@@ -544,6 +548,10 @@ Where the readers disagree (#5665; the engine half is worker C's, the app half b
   "Built in" in the plain style of any line (owner ruling: built in is never a warning; Swift test `RecipeRunVisibleTests`,
   `testReady_listsABuiltInStepAsBuiltIn_neverAmongTheSkipped`). No model is searched for, asked for, or warned about.
 - `source.disagree.built-in-needs-second-reader` — **[PARTIAL]** (#5812 residue, owner blocker 2026-10-19; engine built, Ready row needs compile) the step is Fichero's own algorithm over the readers' readings, so the plan marks it `built_in` with no model: never "Fichero has no model for it yet", never Choose a model…, and Remove from Plan always works. It joins only when ticked. With two readers in the plan it says which (`compares`, "Compares Kraken with Apple Vision"); with one reader that can be sampled (a vision model) it keeps sampling it (`source.disagree.recipe-step`); with one that cannot (Kraken) it says `needs` "needs a second reader: tick one in Read" and Start skips it with that sentence, never blocking the plan. The Ready row reads `built_in`, `compares` and `needs` (`RecipeStepsView.lines`, tested in `IntoWhatRunsTests`; needs compile after the regen of the three new `RecipeStep` fields); one helper (`start.line_reader_pin`) serves the plan's words and Start, so they look at the same reader (review 319). *Test:* `fichero-server/tests/unit/recipes/test_disagree_needs_no_model_5812.py`. (Not yet written: the other built-in steps, #5812: sweep for the same wording.)
+  Built since: the three `RecipeStep` fields are in the generated client and the Ready row reads them
+  (`fichero/fichero/Views/Onboarding/RecipeStepsView.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/IntoWhatRunsTests.swift` (`aBuiltInComparisonNeverSaysItHasNoModel`). What
+  keeps the tag: the sweep of the other built-in steps for the same wording.
 - `source.disagree.one-reader-says-which-to-add` — **[OK]** (#5812; `fichero-server/tests/unit/recipes/test_disagree_needs_no_model_5812.py`) with one reader in the plan the step
   cannot compare anything unless that reader is sampled. A vision reader is sampled (`source.disagree.recipe-step`); a reader
   that cannot be (Kraken) is not a reason to choose a model for THIS step: the line names the reader to add ("add a second
@@ -552,9 +560,14 @@ Where the readers disagree (#5665; the engine half is worker C's, the app half b
   reads in place of its former `_NO_MODEL_JOBS`; tested in `fichero-server/tests/unit/recipes/test_every_job_declares_a_model_need_5812.py`)
   each registered job says whether it needs a model, yes or no; a job registered without the answer is refused. A "no" job
   never gets a model row, a "has no model" skip, or a finder.
-- `source.find.no-finder-for-no-model-jobs` — **[GAP]** (#5812) the Ready page and Set Up show no "Choose a model" row or
+- `source.find.no-finder-for-no-model-jobs` — **[OK]** (#5812) the Ready page and Set Up show no "Choose a model" row or
   finder for a job that needs none (the engine side is `source.recipe.every-job-declares-needs-a-model`; the pure-Swift check
   of the Ready rows is not written).
+  Built: `RecipeSetupStore.offersFinder` answers from the job's `needs_a_model`, and the step rows of Ready and Set Up
+  ask it before they offer a model (`fichero/fichero/Models/RecipeSetupStore.swift`,
+  `fichero/fichero/Views/Onboarding/RecipeStepsView.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/ModelFinderStoreTests.swift` (`testEveryModelStepsRowOffersTheFinder_byTheRegistry`:
+  a step that runs no model offers no finder). Was `[GAP]`; that test is the Swift check the line above calls unwritten.
 - `source.recipe.optional-steps-wait-to-be-asked` — **[OK]** (#5812, owner ruling 2026-10-19; `assemble._correct_left_off`, `assemble.assemble`;
   tested in `fichero-server/tests/unit/recipes/test_optional_steps_wait_to_be_asked_5812.py`) an optional step joins the plan
   only when the person ticks it or says yes: Correct (the Read page's "Have a second model check the reading?" or the step
@@ -564,7 +577,13 @@ Where the readers disagree (#5665; the engine half is worker C's, the app half b
 - `source.disagree.agreement-not-accuracy` — **[PARTIAL]** (#5665; the route's fields say agreement only; a checked
   line is not yet scored as accuracy) the figure is labelled agreement everywhere
   (route, lens, Inspector) unless a person checked the line, as `compare_readings` labels its score.
-- `source.disagree.lens` — **[PARTIAL]** (#5665) the Reader's lens "Where the Readers Disagree" shows the page's
+  Built since (#6453): a line a person corrected gets a separate figure in the route's answer, the error rate
+  against the corrected text, beside the agreement (`against_corrected`,
+  `fichero-server/src/fichero_server/api/routes/document/compare_readings.py`). Tests:
+  `fichero-server/tests/unit/api/test_agreement_is_defined_once_6451.py::test_a_corrected_line_gets_its_own_figure_and_a_page_without_one_shows_none`;
+  `fichero/Tests/Unit/general/Models/AgreementDefinitionTests.swift` (`aFigureIsSaidAsAgreementNeverAccuracy`).
+  What keeps the tag: the lens and the Inspector show no figure against the corrected text.
+- `source.disagree.lens` — **[OK]** (#5665) the Reader's lens "Where the Readers Disagree" shows the page's
   lines, each word tinted by its agreement: plain at 1 (unanimous), yellow from 0.6 up to 1, red below 0.6;
   the page's figure, the readers compared and the convention head it, labelled agreement. **Built
   2026-10-11 (app):** `ReaderLens.disagreement`, `ReaderDisagreementView`, the tint `DisagreementTint`; read
@@ -575,39 +594,63 @@ Where the readers disagree (#5665; the engine half is worker C's, the app half b
   `image_height` (else the image's own size) to the size it is drawn at, the same tint mapping, a click
   opening the word's popover (`DisagreementOverlay`); a line with a word that has no box is listed as text
   below the page, as before. Wiring pinned by `fichero/Tests/Unit/general/Models/DisagreementWiringTests.swift`.
-- `source.disagree.popover` — **[PARTIAL]** (#5665) clicking a word lists its variants, most readers first,
+  Was `[PARTIAL]` while the engine's route was owed; `source.disagree.route` is built. Tests:
+  `fichero/Tests/Unit/general/Models/ReadingDisagreementTests.swift` (`tintMapping`, `tintOnThePage`, `theLens`).
+- `source.disagree.popover` — **[OK]** (#5665) clicking a word lists its variants, most readers first,
   each with the readers that gave it by label and how many of how many. **Built 2026-10-11 (app):**
   `DisagreementWordPopover`, its rows from `ReadingDisagreement.variantRows`; pinned as above.
-- `source.disagree.inspector` — **[PARTIAL]** (#5665) the Inspector shows the page's agreement and each line's,
+  Was `[PARTIAL]` while the engine's route was owed. Tests:
+  `fichero/Tests/Unit/general/Models/ReadingDisagreementTests.swift` (`popoverContents`).
+- `source.disagree.inspector` — **[OK]** (#5665) the Inspector shows the page's agreement and each line's,
   as percentages labelled agreement, for a page read by two readers or more. **Built 2026-10-11 (app):**
   `ReadingAgreementInspectorSection`; pinned as above.
-- `source.disagree.next-doubtful` — **[PARTIAL]** (#5665) Page › Next Doubtful Word (⌃⌘G; the Read menu became Page, #5652) and Previous Doubtful
+  Was `[PARTIAL]` while the engine's route was owed. Tests:
+  `fichero/Tests/Unit/general/Models/ReadingDisagreementTests.swift` (`inspectorFigures`).
+- `source.disagree.next-doubtful` — **[OK]** (#5665) Page › Next Doubtful Word (⌃⌘G; the Read menu became Page, #5652) and Previous Doubtful
   Word (⇧⌃⌘G) move the selection to the next or previous word below unanimous, in reading order (line by
   line, word by word), wrapping at the page's end; with none, they are disabled. **Built 2026-10-11 (app):**
   `ReadingDisagreement.doubtful(after:)` / `(before:)` and the Read menu's buttons; pinned as above.
-- `source.disagree.fewer-than-two` — **[PARTIAL]** (#5665) with fewer than two readings the lens says so in one
+  Was `[PARTIAL]` while the engine's route was owed. The menu items are in
+  `fichero/fichero/App/Menus/FocusedCommands/DoubtfulWordCommands.swift`. Tests:
+  `fichero/Tests/Unit/general/Models/ReadingDisagreementTests.swift` (`navigationOrder`, `noDoubtfulWords`,
+  `storeWalksTheSelection`).
+- `source.disagree.fewer-than-two` — **[OK]** (#5665) with fewer than two readings the lens says so in one
   line and offers Read with Another Model…, which opens Set Up at the Read stage, where its model is chosen, and
   Find Where the Readers Disagree, which adds the step `find-where-readers-disagree` to the project's plan (the
   project's saved setup read first, the engine's plan saved only once it holds the step, else the engine's words)
   and opens Set Up on it for Start. **Built 2026-10-11 (app):** `RecipeSetupStore.addStep(job:)`; pinned by
   `fichero/Tests/Unit/general/Models/DisagreementWiringTests.swift`.
+  Was `[PARTIAL]` while the engine's route was owed. Tests:
+  `fichero/Tests/Unit/general/Models/ReadingDisagreementTests.swift` (`fewerThanTwo`);
+  `fichero/Tests/Unit/general/Models/DisagreementWiringTests.swift` (`addsTheStep`, `nothingSavedWithoutTheStep`).
 
 - `source.disagree.heat-map-legend-and-cue` — **[GAP]** (#6438, owner 2026-11-08; correction: NO GREEN) the agreement map keeps the three states the lens draws today (`DisagreementTint`: plain at 1, yellow from 0.6, red below 0.6; a word every reader gave gets NO colour) and gains, wherever it is drawn (the Reader lens, the Reader's Content and Lines lenses when the layer is on, the Preview overlay), a **legend** in one line: three swatches, "no colour: all readers agree · yellow: some differ · red: most differ", followed by "Agreement between the readers, not accuracy", so the figure is never read as correctness; and a **non-colour cue** drawn with the colour, always, not only under Differentiate Without Colour: a yellow word carries a dotted underline, a red word a hatched fill, and the word's accessibility label and tooltip say the count ("3 of 5 readers agree", from the existing percent). Acceptance: a page with three readers shows the legend over the map; a red word reads hatched in a grey-scale screenshot; VoiceOver reads the count on the word. *Test:* `DisagreementLegendTests.swift` (not yet written; the legend's words, the cue per tint, the label per word), the existing `ReadingDisagreementTests.swift`.
 - `source.disagree.one-map-on-preview-and-reader` — **[GAP]** (#6438) the SAME map is drawn over the Preview's word boxes and in the Reader from the ONE store the project has (`ReadingDisagreementStore`, read once per page; `DisagreementOverlay.boxes` scaled from `image_width` / `image_height` to the drawn rendition the way the word-box layer is scaled, the readers' rendition when the page has edits: `prep.renditions-mark-the-image-readers-use`), with ONE state per window, **Agreement**: a toggle on the Preview's layers menu beside Word Boxes, on the Reader bar, and in View › Layers ▸ Agreement, all three the same flag, so turning it on in the Preview shows it in the Reader and the other way round; the word selected (the store's `selected`), Next and Previous Doubtful Word, and the popover are the same on both surfaces; with fewer than two readings both surfaces say so in the lens's one line (`source.disagree.fewer-than-two`), the Preview in its overlay corner. Acceptance: Agreement on in the Preview tints the Reader's words too; Next Doubtful Word moves the highlight on both; a page with one reader shows the sentence and no colour. *Test:* `AgreementLayerSharedStateTests.swift` (not yet written; one flag, three doors, both surfaces follow; the selection shared), the existing `DisagreementWiringTests.swift`.
 - `source.disagree.choose-a-reading-from-the-popover` — **[GAP]** (#6438) a click on a word opens the variants (`DisagreementWordPopover`, most readers first, as built) and each row has a verb: **Use This Word** writes the line's text with that variant in the reference word's place as a new reading of the line through the existing correction path (`InspectorReadingEditor.save`: one `representation.create`, the stale check, ONE audit, one ⌘Z, `segment_id` from the line); **Use This Reader's Line** makes that reader's whole reading count through the existing choice (`POST /api/segments/{segment_id}/readings/choice`, as Compare's Use This). The person's correction is never a reader (`source.disagree.route`), so the map does not recolour from it: a word on a line whose counting reading is a person's is drawn plain with a check cue, "checked by you", and the lens head counts the page's checked lines; no new action or route. Acceptance: Use This Word on a red word writes one reading, the Inspector's Text section shows it counting, ⌘Z removes it and the red returns; Use This Reader's Line changes which reading counts without a new reading; a 409 shows the engine's sentence and reads the page again. *Test:* `DisagreementPopoverVerbsTests.swift` (not yet written; the text composed, the one call per verb, the check cue), the existing `test_correct_a_line.py` and `test_where_the_readers_disagree_5665.py`.
 - `source.disagree.levels-as-sides` — **[GAP]** (#6438; with `source.editor.levels-shown-side-by-side-and-switched`, #6429) the map also works with READING LEVELS as its sides: in the Compare component with levels chosen (working text | modernised | translation, the `levels=a,b` selector Step 1.17 adds to the compare answer: the one contract point, named there, none here), the differing words are tinted with the same mapping and the same cue, the legend reading "Difference between the levels, not accuracy", and the popover lists each level's word with the level's name in place of a reader's label; with two sides every differing word is yellow (half agree) and red needs three sides or more, said in the legend's tooltip. The disagreement route is not extended: the Compare answer's per-word `variants` already carry what is coloured (`CompareViewModel.Row.differingWords`). Acceptance: Compare Levels on a page with as_written and modernised colours the modernised words that differ yellow with the dotted cue; a translation as a third side turns a word all three differ on red. *Test:* `CompareLevelsTintTests.swift` (not yet written; the tint and cue from the compare rows, the legend's words), the existing `CompareViewTests.swift`.
 
-- `source.disagree.popover-lists-every-reader-and-the-lines-other-readings` — **[GAP]** (#6451; owner 2026-11-08 21:19 on the dev build: the popover on "Cucharas" showed two rows, "1 of 3" and "1 of 3", and the third reader was missing; iterates `source.disagree.popover` and `source.disagree.choose-a-reading-from-the-popover` (#6438), both untouched. **The cause, from the code:** `compare_readings.page_disagreement` lists the page's readers (`on_lines`: every reader with a reading on ANY line of the working pass) but builds each line's `given` only from the readers that have a reading on THAT line, and `line_disagreement` divides agreement by those; the app's `ReadingDisagreement.variantRows` then prints "n of N" with N = the PAGE's `readers.count`, so a reader with no reading of the line is neither a row nor a "(nothing)" and the counts cannot add up; a reader's reading of a line is absent when it was written on another pass's line, at another level than as written, by a derived tool, by a person (not compared by design) or as a page reading nothing tied to the line (`source.tie.no-reader-writes-unanchored`, Step 3.7 of `models-chains-and-projects.md`), and nothing says which) **the popover lists EVERY compared reader and the figures add up**: the route's answer carries, per line, every reader of the page: a reader whose aligned word is empty stays a `""` variant ("(nothing)" in the row, counted, as today), and a reader with NO reading of the line is listed in a new per-line list `absent: [{reader, why}]` with the why from the writer's record ("read the page, not tied to this line", "read another pass's lines", "left this line out: <reason>" from `mark_unread_reasons`, "no reading"), NOT counted in `agreement` (agreement stays the share of the readers that read the line, `source.disagree.agreement-not-accuracy`); the popover's rows say "n of N" with N = the readers that read the line, each row naming its readers by label, and under them one quiet row per absent reader, "<label>: <why>", so three readers always make three appearances; a failing-first test rebuilds the owner's page (three readers, one with its reading of the line untied) and asserts the three appearances and the sum. **Then, under a divider, the line's OTHER readings** that were not compared, from the segment's own readings list (`GET /api/segments/{segment_id}/readings`, the Inspector's Text section's list, `InspectorText` with its counting answer and basis; the same row model the Levels section of Step 1.17 reads; no new route): the counting reading (the check glyph and its basis word, `InspectorText.Counting`), a person's correction, every other level's counting reading (the level's name as the label), each row labelled "<reader or person> · <level>" and the working text's row badged as `source.editor.levels-section-and-working-text` badges it; every row, a compared reader's line and an other reading alike, has ONE verb, **Make This Count** (`reading.choose` with that reading's `representation_id` and `expected_counting_id`, `source.compare.pick`; a person only, one ⌘Z, 409 re-reads the page), the same verb and words as the Inspector's Text section, so #6438's "Use This Reader's Line" is this verb under this name (`menus.wording-and-icons-one-rule`) and "Use This Word" stays the correction it is. The popover reads from the two existing answers and nothing is copied into the disagreement route. Acceptance: on the owner's page the popover shows "Cucharas · 1 of 2 · Gemini 3.1 Pro", "cucharas · 1 of 2 · Gemini 3 Flash" and "Claude Haiku: read the page, not tied to this line"; after the tie job runs it shows three counted rows "1 of 3"; under the divider the line's modernised reading and the person's correction appear with their labels and Make This Count on each; choosing one moves the Inspector's check and ⌘Z moves it back. *Test:* `test_disagreement_lists_absent_readers_6451.py` (not yet written, red first; the absent list and its why, the sum per line, agreement unchanged), `DisagreementPopoverEveryReaderTests.swift` (not yet written; N from the line, the absent rows, the other readings' rows from the readings list, one verb), the existing `test_where_the_readers_disagree_5665.py` and `ReadingDisagreementTests.swift`. *Spec change:* 2026-11-08 21:25, owner's "improve the spec, then update the code" (the three amendments); the landed bullets untouched.
+- `source.disagree.popover-lists-every-reader-and-the-lines-other-readings` — **[PARTIAL]** (#6451; owner 2026-11-08 21:19 on the dev build: the popover on "Cucharas" showed two rows, "1 of 3" and "1 of 3", and the third reader was missing; iterates `source.disagree.popover` and `source.disagree.choose-a-reading-from-the-popover` (#6438), both untouched. **The cause, from the code:** `compare_readings.page_disagreement` lists the page's readers (`on_lines`: every reader with a reading on ANY line of the working pass) but builds each line's `given` only from the readers that have a reading on THAT line, and `line_disagreement` divides agreement by those; the app's `ReadingDisagreement.variantRows` then prints "n of N" with N = the PAGE's `readers.count`, so a reader with no reading of the line is neither a row nor a "(nothing)" and the counts cannot add up; a reader's reading of a line is absent when it was written on another pass's line, at another level than as written, by a derived tool, by a person (not compared by design) or as a page reading nothing tied to the line (`source.tie.no-reader-writes-unanchored`, Step 3.7 of `models-chains-and-projects.md`), and nothing says which) **the popover lists EVERY compared reader and the figures add up**: the route's answer carries, per line, every reader of the page: a reader whose aligned word is empty stays a `""` variant ("(nothing)" in the row, counted, as today), and a reader with NO reading of the line is listed in a new per-line list `absent: [{reader, why}]` with the why from the writer's record ("read the page, not tied to this line", "read another pass's lines", "left this line out: <reason>" from `mark_unread_reasons`, "no reading"), NOT counted in `agreement` (agreement stays the share of the readers that read the line, `source.disagree.agreement-not-accuracy`); the popover's rows say "n of N" with N = the readers that read the line, each row naming its readers by label, and under them one quiet row per absent reader, "<label>: <why>", so three readers always make three appearances; a failing-first test rebuilds the owner's page (three readers, one with its reading of the line untied) and asserts the three appearances and the sum. **Then, under a divider, the line's OTHER readings** that were not compared, from the segment's own readings list (`GET /api/segments/{segment_id}/readings`, the Inspector's Text section's list, `InspectorText` with its counting answer and basis; the same row model the Levels section of Step 1.17 reads; no new route): the counting reading (the check glyph and its basis word, `InspectorText.Counting`), a person's correction, every other level's counting reading (the level's name as the label), each row labelled "<reader or person> · <level>" and the working text's row badged as `source.editor.levels-section-and-working-text` badges it; every row, a compared reader's line and an other reading alike, has ONE verb, **Make This Count** (`reading.choose` with that reading's `representation_id` and `expected_counting_id`, `source.compare.pick`; a person only, one ⌘Z, 409 re-reads the page), the same verb and words as the Inspector's Text section, so #6438's "Use This Reader's Line" is this verb under this name (`menus.wording-and-icons-one-rule`) and "Use This Word" stays the correction it is. The popover reads from the two existing answers and nothing is copied into the disagreement route. Acceptance: on the owner's page the popover shows "Cucharas · 1 of 2 · Gemini 3.1 Pro", "cucharas · 1 of 2 · Gemini 3 Flash" and "Claude Haiku: read the page, not tied to this line"; after the tie job runs it shows three counted rows "1 of 3"; under the divider the line's modernised reading and the person's correction appear with their labels and Make This Count on each; choosing one moves the Inspector's check and ⌘Z moves it back. *Test:* `test_disagreement_lists_absent_readers_6451.py` (not yet written, red first; the absent list and its why, the sum per line, agreement unchanged), `DisagreementPopoverEveryReaderTests.swift` (not yet written; N from the line, the absent rows, the other readings' rows from the readings list, one verb), the existing `test_where_the_readers_disagree_5665.py` and `ReadingDisagreementTests.swift`. *Spec change:* 2026-11-08 21:25, owner's "improve the spec, then update the code" (the three amendments); the landed bullets untouched.
   Built 2026-11-09 (#6453): the answer lists every compared reader with no reading of a line, with its why, in `absent`
   (`fichero-server/tests/unit/api/test_disagreement_lists_absent_readers_6451.py`); the app's popover counts n of N over the
   line's readers, lists absent readers as "<label>: <why>" and prints the definition on ⓘ (Swift, needs compile). Not built:
   the line's other readings and Make This Count.
+  Was `[GAP]`, though the absent readers were built on 2026-11-09. Tests:
+  `fichero/Tests/Unit/general/Models/DisagreementPopoverEveryReaderTests.swift` (`anAbsentReaderIsListedWithItsWhy`,
+  `nOfNCountsTheReadersOfTheLine`, `aLineWithNoAbsentReaderCountsEveryReader`).
 
-- `source.disagree.agreement-is-character-similarity-defined-once-and-never-accuracy` — **[GAP]** (#6451; manager for the owner 2026-11-08 21:35. **What the code does today** (`compare_readings.page_disagreement`, `line_disagreement`, `aligned_words`, `medoid`; `transcription_accuracy.CATMUS_AS_WRITTEN`, `normalize`, `character_error_rate`): every reading is normalised under `catmus-as-written` (whitespace runs to one space, u/v and i/j folded, diacritics decomposed to NFD; CASE KEPT, PUNCTUATION KEPT, accents kept as marks, abbreviations unexpanded and no expansion table); the line's reference is the MEDOID, the reading with the least summed Levenshtein distance to the others; each other reading is aligned to it character by character and its words read off the alignment; a WORD's agreement is the SHARE of the line's readers whose aligned word is EXACTLY the reference's word (an exact-match count, not a distance); a LINE's agreement is the plain mean of its words'; the PAGE's is the plain mean over every word of the page; the two-reading route `compare_readings` returns the same `distance / reference_chars` as the CER code and only LABELS it "agreement" when neither reading is checked; the app prints "82% agreement" (`ReadingDisagreement.percent`) with no definition anywhere and nothing is ever called accuracy; a CER exists (`character_error_rate`: Levenshtein distance over the reference's normalised characters, refusing an empty reference and a text over `MAX_CER_CHARS`), used against CHECKED lines by `candidate_measure` and `training/evaluation.py`, never beside the agreement figure) **agreement is DEFINED ONCE, as character similarity between the readers, and shown with its definition one tap away**: a reader's agreement with the reference on a line is **1 − d / L**, d the Levenshtein distance between the two normalised lines and L the longer of the two in normalised characters (so the figure is symmetric and stays within 0 and 1); the LINE's agreement is the mean over the line's readers other than the reference; the PAGE's agreement is the LENGTH-WEIGHTED mean of its lines (each line weighted by its reference's normalised length), so a long doubtful line counts for more than a short one and the figures add up from line to page; the word-level figure stays beneath as the WORD's exact-match share ("3 of 5 readers gave this word"), which is what colours the map (`source.disagree.heat-map-legend-and-cue`), never the headline; the convention's handling is stated in words where the figure is: "case and punctuation count; u/v and i/j are one letter; abbreviations as written; diacritics compared as marks", and the formula is ONE TAP AWAY, an ⓘ beside the headline opening the definition line with the two lengths and the distance for the line under the pointer ("1 − 4 / 37 = 89 %"); the words are always "agreement between the readers", NEVER "accuracy", "CER" or "CAR", because no reading is checked (`source.disagree.agreement-not-accuracy`). **Where a corrected text exists** for a line, a person's reading of it (a correction or a reading a person typed, `provenance_kind` human, which the comparison leaves out by design) or a checked reading (`ReferenceTranscription`, the checked lines `candidate_measure` scores), a SEPARATE figure stands beside the agreement, per reader, labelled **"against the corrected text"**: the existing `character_error_rate` of the reader's line against that reading under the same convention, shown as the error rate the engine gives ("error 4 %"), its complement in the tooltip ("96 % of characters right"), and the page's as the length-weighted mean of the lines that have one with the count of lines it covers ("against the corrected text on 12 of 41 lines"); a page with no corrected line shows no such figure and no placeholder. The two-reading route says the same thing: its unchecked figure becomes 1 − d / L labelled agreement and its checked figure stays the CER labelled against the corrected text; both answers carry `definition` as the compare route already does, so the app prints the engine's words and the test reads them. One contract change, named: the disagreement answer's `agreement` fields change meaning to the similarity above and gain `definition` and, per line, `against_corrected: [{reader, error_rate, reference_chars}]`; nothing else moves. Acceptance: a line whose two readers differ by four characters in thirty-seven shows "89 % agreement" and ⓘ opens "1 − 4 / 37"; a page of two lines of 10 and 30 characters at 100 % and 50 % shows 62.5 %, not 75 %; a page with a person's correction on twelve lines shows the error rate against it per reader beside the agreement, labelled, and a page without shows none; the string catalogue has no "accuracy" or "CAR" on these surfaces. *Test:* `test_agreement_is_defined_once_6451.py` (not yet written, red first: the similarity per reader, the line's mean, the page's length-weighted mean, the word share unchanged, the definition string, the against-corrected figure present only where a person's or checked reading exists, the two-reading route's labels), `AgreementDefinitionTests.swift` (not yet written; the headline words, the ⓘ line from the answer's figures, no forbidden word), the existing `test_where_the_readers_disagree_5665.py`, `test_transcript_alignment.py` and `ReadingDisagreementTests.swift`. *Spec change:* 2026-11-08 21:35; `source.disagree.route`, `source.disagree.medoid-aligned` and `source.disagree.agreement-not-accuracy` untouched, iterated here.
+- `source.disagree.agreement-is-character-similarity-defined-once-and-never-accuracy` — **[PARTIAL]** (#6451; manager for the owner 2026-11-08 21:35. **What the code does today** (`compare_readings.page_disagreement`, `line_disagreement`, `aligned_words`, `medoid`; `transcription_accuracy.CATMUS_AS_WRITTEN`, `normalize`, `character_error_rate`): every reading is normalised under `catmus-as-written` (whitespace runs to one space, u/v and i/j folded, diacritics decomposed to NFD; CASE KEPT, PUNCTUATION KEPT, accents kept as marks, abbreviations unexpanded and no expansion table); the line's reference is the MEDOID, the reading with the least summed Levenshtein distance to the others; each other reading is aligned to it character by character and its words read off the alignment; a WORD's agreement is the SHARE of the line's readers whose aligned word is EXACTLY the reference's word (an exact-match count, not a distance); a LINE's agreement is the plain mean of its words'; the PAGE's is the plain mean over every word of the page; the two-reading route `compare_readings` returns the same `distance / reference_chars` as the CER code and only LABELS it "agreement" when neither reading is checked; the app prints "82% agreement" (`ReadingDisagreement.percent`) with no definition anywhere and nothing is ever called accuracy; a CER exists (`character_error_rate`: Levenshtein distance over the reference's normalised characters, refusing an empty reference and a text over `MAX_CER_CHARS`), used against CHECKED lines by `candidate_measure` and `training/evaluation.py`, never beside the agreement figure) **agreement is DEFINED ONCE, as character similarity between the readers, and shown with its definition one tap away**: a reader's agreement with the reference on a line is **1 − d / L**, d the Levenshtein distance between the two normalised lines and L the longer of the two in normalised characters (so the figure is symmetric and stays within 0 and 1); the LINE's agreement is the mean over the line's readers other than the reference; the PAGE's agreement is the LENGTH-WEIGHTED mean of its lines (each line weighted by its reference's normalised length), so a long doubtful line counts for more than a short one and the figures add up from line to page; the word-level figure stays beneath as the WORD's exact-match share ("3 of 5 readers gave this word"), which is what colours the map (`source.disagree.heat-map-legend-and-cue`), never the headline; the convention's handling is stated in words where the figure is: "case and punctuation count; u/v and i/j are one letter; abbreviations as written; diacritics compared as marks", and the formula is ONE TAP AWAY, an ⓘ beside the headline opening the definition line with the two lengths and the distance for the line under the pointer ("1 − 4 / 37 = 89 %"); the words are always "agreement between the readers", NEVER "accuracy", "CER" or "CAR", because no reading is checked (`source.disagree.agreement-not-accuracy`). **Where a corrected text exists** for a line, a person's reading of it (a correction or a reading a person typed, `provenance_kind` human, which the comparison leaves out by design) or a checked reading (`ReferenceTranscription`, the checked lines `candidate_measure` scores), a SEPARATE figure stands beside the agreement, per reader, labelled **"against the corrected text"**: the existing `character_error_rate` of the reader's line against that reading under the same convention, shown as the error rate the engine gives ("error 4 %"), its complement in the tooltip ("96 % of characters right"), and the page's as the length-weighted mean of the lines that have one with the count of lines it covers ("against the corrected text on 12 of 41 lines"); a page with no corrected line shows no such figure and no placeholder. The two-reading route says the same thing: its unchecked figure becomes 1 − d / L labelled agreement and its checked figure stays the CER labelled against the corrected text; both answers carry `definition` as the compare route already does, so the app prints the engine's words and the test reads them. One contract change, named: the disagreement answer's `agreement` fields change meaning to the similarity above and gain `definition` and, per line, `against_corrected: [{reader, error_rate, reference_chars}]`; nothing else moves. Acceptance: a line whose two readers differ by four characters in thirty-seven shows "89 % agreement" and ⓘ opens "1 − 4 / 37"; a page of two lines of 10 and 30 characters at 100 % and 50 % shows 62.5 %, not 75 %; a page with a person's correction on twelve lines shows the error rate against it per reader beside the agreement, labelled, and a page without shows none; the string catalogue has no "accuracy" or "CAR" on these surfaces. *Test:* `test_agreement_is_defined_once_6451.py` (not yet written, red first: the similarity per reader, the line's mean, the page's length-weighted mean, the word share unchanged, the definition string, the against-corrected figure present only where a person's or checked reading exists, the two-reading route's labels), `AgreementDefinitionTests.swift` (not yet written; the headline words, the ⓘ line from the answer's figures, no forbidden word), the existing `test_where_the_readers_disagree_5665.py`, `test_transcript_alignment.py` and `ReadingDisagreementTests.swift`. *Spec change:* 2026-11-08 21:35; `source.disagree.route`, `source.disagree.medoid-aligned` and `source.disagree.agreement-not-accuracy` untouched, iterated here.
   Built 2026-11-09 (engine, #6453): a line's agreement is the mean over the readers other than the reference of 1 − d / L,
   the page's is length-weighted, and the answer carries its definition (never "accuracy"); pinned by
   `fichero-server/tests/unit/api/test_agreement_is_defined_once_6451.py`. Not built: the against-the-corrected-text figure
   from checked references.
+  Was `[GAP]`, though the engine half was built on 2026-11-09. Built since: the figure against the corrected text
+  where a person corrected the line (`against_corrected`, per line and for the page;
+  `fichero-server/tests/unit/api/test_agreement_is_defined_once_6451.py::test_a_corrected_line_gets_its_own_figure_and_a_page_without_one_shows_none`);
+  the app reads the engine's definition and shows it from an ⓘ in the word's popover
+  (`fichero/fichero/Views/Reader/Disagreement/ReaderDisagreementView.swift`;
+  `fichero/Tests/Unit/general/Models/AgreementDefinitionTests.swift`, `theEnginesDefinitionIsRead`). What keeps the
+  tag: the same figure from a checked reference (`ReferenceTranscription`), the app's figure against the
+  corrected text, and the ⓘ line with the two lengths and the distance for the line under the pointer.
 
 Hands and ink
 - `source.hand.record` — **[OK]** (→ #4935) a hand is a project record (name or label, date, place, style, notes)
@@ -636,7 +679,7 @@ Hands and ink
   `fichero/Tests/Unit/general/Models/InspectorHandsTests.swift`;
   `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
   (`testTheHandsSectionShowsTheAttributionAndWithdrawsItUndoably`).
-- `source.hand.not-provenance` — **[PARTIAL]** (#4935) the Inspector shows who wrote the ink and who made the record
+- `source.hand.not-provenance` — **[OK]** (#4935) the Inspector shows who wrote the ink and who made the record
   as two separate facts. **The engine keeps them apart** (the attribution names the hand; its `created_by` and
   `provenance_kind` name who judged -- `test_hands.py::test_the_hand_is_not_who_made_the_record`); the Inspector
   does not show either yet.
@@ -645,6 +688,9 @@ Hands and ink
   the import (`fichero/fichero/Models/InspectorHands.swift`;
   `fichero/Tests/Unit/general/Models/InspectorHandsTests.swift`, `inkAndRecordApartRivalsKept`,
   `fromTheFile`). Not yet seen in the running app, which is why the tag stays.
+  Was `[PARTIAL]` until 2026-11-30. The tag now follows the code and its tests (the engine's
+  `fichero-server/tests/unit/api/test_hands.py::test_the_hand_is_not_who_made_the_record` and the two Swift tests
+  above); no run of the app is recorded for it.
 - `source.hand.assign-from-every-surface` — **[PARTIAL]** (#5161; owner 2026-11-24) a hand is assigned wherever the text
   is: the selection's hand verbs (a hand from the list, New Hand…, Remove Hand) are in the segment row menu, the Reader's
   line menu and Edit › Segments ▸ Hand, with ⌃⌘H attributing the selection to the hand last chosen; one segment is
@@ -667,9 +713,16 @@ Hands and ink
   **Built engine-side:** `reading.take_in`; undo restores the earlier answer (`fichero-server/tests/unit/api/test_campaigns.py::test_a_reading_says_which_campaigns_it_takes_in_and_undo_restores_the_earlier_answer`). **Missing:** the app shows none of it yet.
 
 Sureness and damage
-- `source.sure.three-kinds` — **[GAP]** (#4935) machine confidence, scholarly certainty and the state of the page
+- `source.sure.three-kinds` — **[PARTIAL]** (#4935) machine confidence, scholarly certainty and the state of the page
   are separate fields, never combined.
-- `source.sure.editorial-facts` — **[PARTIAL]** (#4935) unclear, lost, restored, supplied, superfluous, deleted and
+  Was `[GAP]`. Built: the three are kept in three places. A machine's confidence is on the reading; a scholar's
+  `certainty` (0 to 1) is on the judgement it qualifies, an editorial fact or a hand attribution
+  (`fichero-server/src/fichero_server/models/editorial.py`, `fichero-server/src/fichero_server/models/hands.py`); the
+  state of the page is the editorial fact's kind and extent. Tests (the certainty field only):
+  `fichero-server/tests/unit/api/test_hands.py::test_certainty_is_a_fraction_and_notes_are_capped`. What keeps the
+  tag: no test pins that the three are never combined into one figure, and a scholar's certainty about a reading
+  has no field.
+- `source.sure.editorial-facts` — **[OK]** (#4935) unclear, lost, restored, supplied, superfluous, deleted and
   added are recorded as facts with extent, reason and author.
   **Built engine-side:** `editorial.record` / `withdraw` with extent, reason, place, certainty and author (`fichero-server/tests/unit/api/test_editorial_facts.py::test_a_fact_is_recorded_with_its_extent_reason_and_author_and_drawn_not_stored`, `fichero-server/tests/unit/api/test_editorial_facts.py::test_a_lost_stretch_with_no_text_is_recorded_by_its_extent`). **Missing:** the app; importers mapping a file's own marks (PAGE `unclear`, TEI `unclear`/`supplied`/`gap`).
   **From a file (2026-09-28, #5179):** `format.import` writes a file's marks as facts on the reading
@@ -696,7 +749,10 @@ Sureness and damage
   `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
   (`testTheCertaintyAndDamageSectionShowsTheFactsDrawnAndWithdrawsOneUndoably`). A Mark from the
   section covers the whole counting reading; a stretch is `source.editor.mark-a-stretch-first-slice`
-  in `segment-editor-crud.md`.
+  in `segment-editor.md`.
+  Was `[PARTIAL]`. The "Missing:" sentence in the first paragraph is no longer true: the importers are the
+  paragraph "From a file" (#5179, closed) and the app's screen is the paragraph "Built since (the screen)", each
+  with the tests it names.
 - `source.sure.search-finds-what-stands` — **[OK]** (→ #5179, ruled 2026-09-28: "search must match the
   corrected word X alone") a search finds a line by the text that stands, with every `deleted`
   stretch left out, so a `<subst>` read diplomatically as "XY" (X added, Y struck) is found by X
@@ -727,6 +783,11 @@ Sureness and damage
   import, so a withdrawn mark is not written back; the kinds PAGE has no `custom` form for are named
   in the loss report (`::test_a_page_xml_export_writes_the_unclear_facts_as_they_stand_now`).
   Still missing: ALTO (no standard place for these marks), and the app.
+  Built since (the app, in part): the Inspector's Certainty and Damage section shows the counting line with its
+  signs as the engine draws them (`fichero/fichero/Models/InspectorEditorial.swift`, `drawn`). Tests:
+  `fichero/Tests/Unit/general/Models/InspectorEditorialTests.swift`. What keeps the tag: the Reader's own text
+  draws no sign, and ALTO; the plain-text exports are `export.text-exports-draw-the-editorial-signs` in
+  `export/exporter.md`.
 Letterforms
 - `source.letterform.chain` — **[PARTIAL]** (#4935) a character segment can name its character, its allograph and
   its scribe's form.
@@ -735,6 +796,7 @@ Letterforms
 - `source.letterform.features` — **[PARTIAL]** (#4935) a character segment can carry components and features from
   open lists.
   **Built engine-side:** components and features from open lists; describing again supersedes and undoes (`fichero-server/tests/unit/api/test_letterforms.py::test_describing_a_mark_again_supersedes_and_undo_and_redo_swap_them_back`). **Missing:** the app shows none of it yet.
+  Built since (read-only; the sentence above is no longer true): the Inspector's Signs section reads a character's components and features after its chain (`fichero/fichero/Models/InspectorSigns.swift`). Tests: `fichero/Tests/Unit/general/Models/InspectorSignsTests.swift` (`letterformLines`). What keeps the tag: setting components and features from the app.
 - `source.letterform.compare` — **[PARTIAL]** (#4935) marks of the same character can be gathered and compared
   across hands and sources.
   **Built engine-side:** `GET /api/letterforms` gathers by character, allograph or hand across sources (`fichero-server/tests/unit/api/test_letterforms.py::test_a_mark_names_its_chain_and_features_and_is_gathered_across_hands`). **Missing:** the app shows none of it yet.
@@ -769,8 +831,13 @@ Dates
   of a diocese; a row per language for the rest of the world's calendars.
 
 Marks and descriptions
-- `source.mark.any-level` — **[GAP]** (#4937) notes, highlights, checks and tags go on any segment, using the same
+- `source.mark.any-level` — **[PARTIAL]** (#4937) notes, highlights, checks and tags go on any segment, using the same
   annotation records a document uses (owner: `ui/reading-markup-annotations.md`).
+  Was `[GAP]`. Built: a document's annotation record can name the segments it is about (`targets`,
+  `fichero-server/src/fichero_server/api/routes/document/annotations.py`), pinned for a highlight on lines by
+  `fichero-server/tests/unit/api/test_marks_on_a_selection.py::test_a_highlight_on_two_selected_lines_keeps_them_and_is_drawn_over_both`.
+  What keeps the tag: no test pins a note, a check or a tag on a segment, or a mark on a segment that is not a
+  line, and the app sends segment ids for a highlight only.
 - `source.mark.authored-sets` — **[GAP]** (#4937) marks live in named, authored sets that can be shown apart or
   together.
 - `source.mark.many-segments` — **[PARTIAL]** (#4937) one mark can cover several separate segments, or a stretch of
@@ -783,8 +850,172 @@ Marks and descriptions
   `fichero/Tests/Unit/general/Models/MarkTargetsTests.swift`). Not built: a note, check or star on
   a selection in the app, and the export of a mark as a PDF annotation; the tool and the PDF
   mapping are `source.editor.marks` in `segment-editor.md`.
-- `source.picture.described` — **[GAP]** (#4937) a non-text segment has descriptions and classifications as
+- `source.picture.described` — **[PARTIAL]** (#4937) a non-text segment has descriptions and classifications as
   readings, with authors; one is chosen.
+  Was `[GAP]`. Built: `description` is one of the shipped reading kinds
+  (`fichero-server/src/fichero_server/models/readings.py`), a reading of any kind goes on any segment with its author
+  and one is chosen per kind (`source.reading.set`, `source.reading.chosen-is-worked-out`), and the caption and
+  describe tools save a page's description as a reading of that kind (#5599;
+  `fichero-server/src/fichero_server/workflows/tools/describe.py`). What keeps the tag: no test pins a description
+  on a picture segment, the describe tool takes a page and not one region, and classifications have no record.
+
+## Build order
+
+### Stage 1 — Ground truth on a reading, and which machine reading counts
+
+#### Step 1.1 — A person marks one reading of a segment as its ground truth (#4947)
+- Behaviours: `source.reading.ground-truth-is-a-reading`
+- Tests: fichero-server/tests/unit/api/ (to write: test_ground_truth_is_a_reading), fichero-server/tests/unit/api/test_segment_readings.py (extended)
+- Size: M
+
+#### Step 1.2 — Every reading shows its error rate against the segment's ground truth (#4947)
+- Behaviours: `source.reading.error-rate-against-ground-truth-on-the-segment`
+- Tests: fichero-server/tests/unit/api/ (to write: test_error_rate_on_the_segment)
+- Depends on: 1.1
+- Size: M
+
+#### Step 1.3 — A person records that one reading is better than another, and the ranking reads it (#4947)
+- Behaviours: `source.reading.a-b-verdict-between-two-readings`
+- Tests: fichero-server/tests/unit/api/ (to write: test_a_b_verdict), fichero-server/tests/unit/check/test_which_reading_counts_after_the_tie.py (extended)
+- Depends on: 1.1
+- Size: M
+
+#### Step 1.4 — A cloud reader is measured, so its reading is ranked by measure and not by date (#5558)
+- Behaviours: `source.reading.machine-ranked-by-measure`
+- Tests: fichero-server/tests/unit/check/test_which_reading_counts_after_the_tie.py (extended)
+- Size: M
+
+#### Step 1.5 — The Inspector's Text section shows which reading a correction corrects (#5153)
+- Behaviours: `source.reading.corrections-are-new`
+- Tests: fichero/Tests/Unit/general/Models/InspectorTextReadingTests.swift (extended)
+- Size: S
+
+### Stage 2 — Where the readers disagree
+
+#### Step 2.1 — The agreement figure is one definition, with the error against the corrected text beside it (#6451)
+- Behaviours: `source.disagree.agreement-is-character-similarity-defined-once-and-never-accuracy`, `source.disagree.agreement-not-accuracy`
+- Tests: fichero-server/tests/unit/api/test_agreement_is_defined_once_6451.py (extended), fichero/Tests/Unit/general/Models/AgreementDefinitionTests.swift (extended)
+- Size: M
+
+#### Step 2.2 — The word's popover lists the line's other readings, each with Make This Count (#6451)
+- Behaviours: `source.disagree.popover-lists-every-reader-and-the-lines-other-readings`
+- Tests: fichero/Tests/Unit/general/Models/DisagreementPopoverEveryReaderTests.swift (extended), fichero-server/tests/unit/api/test_disagreement_lists_absent_readers_6451.py (extended)
+- Size: M
+
+#### Step 2.3 — Use This Word in the popover writes a correction; a line a person corrected is drawn as checked (#6438)
+- Behaviours: `source.disagree.choose-a-reading-from-the-popover`
+- Tests: fichero/Tests/Unit/general/Models/ (to write: DisagreementPopoverVerbsTests), fichero-server/tests/unit/api/test_correct_a_line.py (extended)
+- Depends on: 2.2
+- Size: M
+
+#### Step 2.4 — The agreement map has a legend and a cue that is not colour (#6438)
+- Behaviours: `source.disagree.heat-map-legend-and-cue`
+- Tests: fichero/Tests/Unit/general/Models/ (to write: DisagreementLegendTests), fichero/Tests/Unit/general/Models/ReadingDisagreementTests.swift (extended)
+- Depends on: 2.1
+- Size: S
+
+#### Step 2.5 — One Agreement layer, the same on the Preview and in the Reader (#6438)
+- Behaviours: `source.disagree.one-map-on-preview-and-reader`
+- Tests: fichero/Tests/Unit/general/Models/ (to write: AgreementLayerSharedStateTests), fichero/Tests/Unit/general/Models/DisagreementWiringTests.swift (extended)
+- Depends on: 2.4
+- Size: M
+
+#### Step 2.6 — Compare tints the words that differ between reading levels (#6438)
+- Behaviours: `source.disagree.levels-as-sides`
+- Tests: fichero/Tests/Unit/general/Models/ (to write: CompareLevelsTintTests), fichero/Tests/Unit/general/Models/CompareViewTests.swift (extended)
+- Depends on: 2.4
+- Size: M
+
+#### Step 2.7 — The person picks the readers to compare in Set Up (#6121)
+- Behaviours: `source.disagree.person-chooses-the-readers`
+- Tests: fichero/Tests/Unit/general/Models/ (to write: DisagreeChooseReadersTests), fichero-server/tests/unit/recipes/test_disagree_choose_readers_6121.py (extended)
+- Size: S
+
+#### Step 2.8 — Every other built-in step says built in, in the same words (#5812)
+- Behaviours: `source.disagree.built-in-needs-second-reader`
+- Tests: fichero-server/tests/unit/recipes/test_disagree_needs_no_model_5812.py (extended), fichero/Tests/Unit/general/Models/IntoWhatRunsTests.swift (extended)
+- Size: S
+
+### Stage 3 — Hands, campaigns, sureness and letterforms
+
+#### Step 3.1 — A test pins that confidence, certainty and the state of the page are never one figure (#4935)
+- Behaviours: `source.sure.three-kinds`
+- Tests: fichero-server/tests/unit/api/ (to write: test_three_kinds_of_sure), fichero-server/tests/unit/api/test_editorial_facts.py (extended)
+- Size: S
+
+#### Step 3.2 — A campaign names its hand (#4935)
+- Behaviours: `source.hand.attributed`
+- Tests: fichero-server/tests/unit/api/test_hands.py (extended), fichero-server/tests/unit/api/test_campaigns.py (extended)
+- Size: S
+
+#### Step 3.3 — The app shows a source's campaigns and which ones a reading takes in (#4935)
+- Behaviours: `source.campaign.ordered`, `source.campaign.reading-says-which`
+- Tests: fichero/Tests/Unit/general/Models/ (to write: InspectorCampaignsTests), fichero-server/tests/unit/api/test_campaigns.py (extended)
+- Depends on: 3.2
+- Size: M
+
+#### Step 3.4 — The hand verbs reach the remaining surfaces, and the Inspector shows a mixed selection's hand (#5161)
+- Behaviours: `source.hand.assign-from-every-surface`, `source.hand.mixed-selection-shows-mixed`
+- Tests: fichero/Tests/Unit/general/Models/HandAssignmentTests.swift (extended), fichero/Tests/Unit/general/Models/InspectorHandsTests.swift (extended)
+- Size: M
+
+#### Step 3.5 — The Reader draws the editorial signs, and ALTO export names what it cannot carry (#4935)
+- Behaviours: `source.sure.brackets-are-drawn`
+- Tests: fichero-server/tests/unit/api/test_marks_arrive_as_editorial_facts.py (extended), fichero-server/tests/unit/formats/test_alto.py (extended), fichero/Tests/Unit/general/Models/InspectorEditorialTests.swift (extended)
+- Size: M
+
+#### Step 3.6 — A letterform is described from the app, and marks of one character are gathered to compare (#4935)
+- Behaviours: `source.letterform.chain`, `source.letterform.features`, `source.letterform.compare`
+- Tests: fichero-server/tests/unit/api/test_letterforms.py (extended), fichero/Tests/Unit/general/Models/InspectorSignsTests.swift (extended)
+- Size: M
+
+### Stage 4 — Dates in any calendar, on a segment
+
+#### Step 4.1 — A page headed by a feast gets its date, and the year's start is a stated choice (#5542)
+- Behaviours: `source.date.feast-days`
+- Tests: fichero-server/tests/unit/workflows/test_feast_days_5542.py (extended)
+- Size: S
+
+#### Step 4.2 — A date hangs on a segment, in three parts kept apart (#4936)
+- Behaviours: `source.date.on-segment`, `source.date.three-parts`
+- Tests: fichero-server/tests/unit/api/ (to write: test_a_date_on_a_segment)
+- Size: M
+
+#### Step 4.3 — Calendars are an open list, and a date with no conversion is kept (#4936)
+- Behaviours: `source.date.open-calendars`, `source.date.unconvertible-is-kept`
+- Tests: fichero-server/tests/unit/api/ (to write: test_open_calendars)
+- Depends on: 4.2
+- Size: M
+
+#### Step 4.4 — An interpretation names its choices, and a cycle or a partial date is a set of ranges (#4936)
+- Behaviours: `source.date.conversion-names-its-choices`, `source.date.cycles-and-partials`
+- Tests: fichero-server/tests/unit/api/ (to write: test_date_interpretations)
+- Depends on: 4.3
+- Size: M
+
+#### Step 4.5 — Sorting, search and the timeline order segment dates on the common count (#4936)
+- Behaviours: `source.date.one-timeline`
+- Tests: fichero-server/tests/unit/api/ (to write: test_one_timeline_across_calendars)
+- Depends on: 4.2, 4.3
+- Size: M
+
+### Stage 5 — The researcher's marks, and descriptions of pictures
+
+#### Step 5.1 — A note, a check or a tag goes on any segment or on several, from the app as from the engine (#4937)
+- Behaviours: `source.mark.any-level`, `source.mark.many-segments`
+- Tests: fichero-server/tests/unit/api/test_marks_on_a_selection.py (extended), fichero/Tests/Unit/general/Models/MarkTargetsTests.swift (extended)
+- Size: M
+
+#### Step 5.2 — Marks live in named sets with an author, shown apart or together (#4937)
+- Behaviours: `source.mark.authored-sets`
+- Tests: fichero-server/tests/unit/api/ (to write: test_mark_sets)
+- Depends on: 5.1
+- Size: M
+
+#### Step 5.3 — A picture segment has descriptions and classifications, with authors, and one is chosen (#4937)
+- Behaviours: `source.picture.described`
+- Tests: fichero-server/tests/unit/api/ (to write: test_a_picture_is_described), fichero-server/tests/unit/models/test_reading_kinds_and_choices.py (extended)
+- Size: M
 
 ## Test matrix
 
