@@ -94,9 +94,7 @@ arm trains on (`distillation.md`, `distill.set.keeps-reasons`).
   entity; the site's page, claim index and entity page say so, by whom; the unchecked statement says nothing
   about a check.
 
-## Build order
-
-Every behaviour is built; no step is owed.
+Build order: none is owed. Every behaviour above is [OK] and has its own named test (read against the code on 2026-11-30), so this spec has no `## Build order` section.
 
 ## Open questions
 
