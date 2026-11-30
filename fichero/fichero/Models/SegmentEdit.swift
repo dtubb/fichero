@@ -118,6 +118,8 @@ enum SegmentEdit {
         case noBaseline
         /// The page has no `as-written` order for the Order tool to set (`segment-editor.order-by-clicking`).
         case noOrder
+        /// A line made a word has no line to go under.
+        case noParentLine
     }
 
     /// MOVE: the box goes to `rect`, and its outline and every extra shape move by the same offset, so

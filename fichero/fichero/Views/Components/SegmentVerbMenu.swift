@@ -55,6 +55,13 @@ struct SegmentVerbMenu: View {
             HandMenu(ids: ids, onNote: onNote)
             Button("Convert to Line") { run("Convert to Line") { SegmentEdit.convertLevel($0, to: "line") } }
             Button("Convert to Region") { run("Convert to Region") { SegmentEdit.convertLevel($0, to: "region") } }
+            if SegmentShapes.changeKinds(for: segments.filter { ids.contains($0.id) }).contains("word") {
+                Button("Convert to Word") {
+                    run("Convert to Word") {
+                        SegmentEdit.convertLevel($0, to: "word", parent: SegmentShapes.wordParent(forSelection: $0, among: segments))
+                    }
+                }
+            }
             Divider()
             SegmentAttributeMenu.Items(apply: { attribute in
                 run("Set Segment") { SegmentEdit.set(attribute, on: $0) }

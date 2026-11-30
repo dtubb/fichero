@@ -42,17 +42,42 @@ extension SegmentShapes {
     /// Said when a line is drawn where no region holds it.
     static let noRegionNotice = "This line is in no region"
 
-    /// The kind Change Kind turns a segment into: a region becomes a line and a line a region; nil for any other.
-    static func changedKind(of segment: Segment) -> String? {
+    /// The kinds Change Kind turns a segment into: a region becomes a line, a line a region or a word, a word a line.
+    static func changedKinds(of segment: Segment) -> [String] {
         switch segment.kind.lowercased() {
-        case "region": "line"
-        case "line": "region"
-        default: nil
+        case "region": ["line"]
+        case "line": ["region", "word"]
+        case "word": ["line"]
+        default: []
         }
     }
 
-    /// Whether Change Kind is offered: something is selected and every selected segment is a region or a line.
+    /// The kinds Change Kind offers for a selection: each one every selected segment is or can become, and not one they
+    /// all already are. Empty when a selected segment cannot change.
+    static func changeKinds(for selected: [Segment]) -> [String] {
+        guard !selected.isEmpty, selected.allSatisfy({ !changedKinds(of: $0).isEmpty }) else { return [] }
+        return ["region", "line", "word"].filter { kind in
+            selected.allSatisfy { $0.kind.lowercased() == kind || changedKinds(of: $0).contains(kind) }
+                && !selected.allSatisfy { $0.kind.lowercased() == kind }
+        }
+    }
+
+    /// Whether Change Kind is offered: some kind can be offered for the selection.
     static func offersChangeKind(_ selected: [Segment]) -> Bool {
-        !selected.isEmpty && selected.allSatisfy { changedKind(of: $0) != nil }
+        !changeKinds(for: selected).isEmpty
+    }
+
+    /// The line a line made a word goes under: the other line holding most of it, nil when none does.
+    static func wordParent(for segment: Segment, among segments: [Segment]) -> Segment? {
+        guard let points = segment.anchor.polygon ?? segment.anchor.rect.map({ r in
+            [[r[0], r[1]], [r[0] + r[2], r[1]], [r[0] + r[2], r[1] + r[3]], [r[0], r[1] + r[3]]]
+        }) else { return nil }
+        return containingRegion(for: points, among: segments.filter { $0.id != segment.id }, kind: "line")
+    }
+
+    /// The line every selected line goes under when made words: the one holding the first, chosen from the lines not selected.
+    static func wordParent(forSelection selected: [Segment], among segments: [Segment]) -> Segment? {
+        let chosen = Set(selected.map(\.id))
+        return selected.first.flatMap { wordParent(for: $0, among: segments.filter { !chosen.contains($0.id) }) }
     }
 }

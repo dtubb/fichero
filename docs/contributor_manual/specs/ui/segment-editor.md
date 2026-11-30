@@ -1006,9 +1006,11 @@ See section 7.2 below for what exists. The design:
   named by `parent_segment_id`, keeping its polygon and text; a word becomes a line under the region its line sits in, with a
   baseline along the lower third when it has none. A region that holds lines, a line that holds words (becoming a word) and a
   word that holds characters are refused: "This line holds N words; move or delete them first (id)". *Built:* the engine
-  half (`test_segment_convert_level.py`: each allowed change and its undo, the refusals). *Not built:* the app offering Change
-  Kind for words, a way to choose the parent line, and "a new parent line" (`SegmentShapes.changedKind` and
-  `offersChangeKind` still stop at regions and lines; `SegmentConvertLevelRequest` has no parent field). Needs an on-screen check.
+  half (`test_segment_convert_level.py`: each allowed change and its undo, the refusals). *Built (app, unbuilt and untested here):* `SegmentShapes.changedKinds/changeKinds/offersChangeKind`
+  offer each kind every selected segment is or can become (region ↔ line ↔ word) in the three menus;
+  `SegmentConvertLevelRequest.parentSegmentId`; a line made a word goes under `SegmentShapes.wordParent` (the other line holding
+  most of it; none: refused "No line holds this one, so it cannot become a word."). *Not built:* choosing the parent line, and "a
+  new parent line". Needs an on-screen check.
 
 Mac keys (every one is also a Segment menu item; ⌘ chords stay unique across the app):
 

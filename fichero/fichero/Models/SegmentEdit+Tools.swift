@@ -90,6 +90,7 @@ extension SegmentEdit {
         case .versionUnknown: "the segments are not saved yet"
         case .noBaseline: "a line has no baseline"
         case .noOrder: "this page has no reading order"
+        case .noParentLine: "no line holds it to be its parent"
         }
         return "\(name): \(why)."
     }
@@ -234,13 +235,15 @@ extension SegmentEdit {
 
     /// CONVERT TO LINE / CONVERT TO REGION (`segment-editor.convert-level`): each selected segment not already at the level
     /// `to` takes it, in one `segment.convert_level` and one undo. A segment already there is left out.
-    static func convertLevel(_ segments: [Segment], to level: String) -> Result<Call, Refusal> {
+    /// A line made a word goes under `parent`, a line; without one it is refused (`noParentLine`).
+    static func convertLevel(_ segments: [Segment], to level: String, parent: Segment? = nil) -> Result<Call, Refusal> {
         let changing = segments.filter { $0.kind != level }
         guard !changing.isEmpty else { return .failure(.tooFew) }
+        if level == "word", parent == nil { return .failure(.noParentLine) }
         guard let versions = versions(of: changing) else { return .failure(.versionUnknown) }
         return .success(Call(
             action: "segment.convert_level",
-            params: .convertLevel(SegmentConvertLevelRequest(segmentIds: changing.map(\.id), level: level, expectedVersions: versions))
+            params: .convertLevel(SegmentConvertLevelRequest(segmentIds: changing.map(\.id), level: level, expectedVersions: versions, parentSegmentId: parent?.id))
         ))
     }
 
@@ -333,13 +336,17 @@ struct SegmentCutWordsRequest: Encodable, Equatable {
     enum CodingKeys: String, CodingKey { case segmentIds = "segment_ids", expectedVersions = "expected_versions" }
 }
 
-/// `segment.convert_level`: the segments to change, the level they take (`to_kind`: `line` or `region`), and the versions read.
+/// `segment.convert_level`: the segments to change, the level they take (`to_kind`: `line`, `region` or `word`), and the versions read.
 struct SegmentConvertLevelRequest: Encodable, Equatable {
     let segmentIds: [String]
     let level: String
     let expectedVersions: [String: Int]
+    /// The line a line becomes a word of; sent only for `word`.
+    var parentSegmentId: String?
 
-    enum CodingKeys: String, CodingKey { case segmentIds = "segment_ids", level = "to_kind", expectedVersions = "expected_versions" }
+    enum CodingKeys: String, CodingKey {
+        case segmentIds = "segment_ids", level = "to_kind", expectedVersions = "expected_versions", parentSegmentId = "parent_segment_id"
+    }
 }
 
 /// `segment.ungroup_region`: one region, at the version the caller read.

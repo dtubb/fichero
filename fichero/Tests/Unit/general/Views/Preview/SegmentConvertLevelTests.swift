@@ -52,4 +52,16 @@ struct SegmentConvertLevelTests {
     func unsaved() {
         #expect(SegmentEdit.convertLevel([segment("a", kind: "region", version: nil)], to: "line") == .failure(.versionUnknown))
     }
+
+    @Test("a line made a word sends its parent line, and is refused without one")
+    func lineToWord() throws {
+        let line = segment("sig", kind: "line", version: 4)
+        let parent = segment("outer", kind: "line", version: 2)
+        let params = try body(SegmentEdit.convertLevel([line], to: "word", parent: parent).get())
+        #expect(params["to_kind"] as? String == "word")
+        #expect(params["parent_segment_id"] as? String == "outer")
+        #expect(SegmentEdit.convertLevel([line], to: "word") == .failure(.noParentLine))
+        let toLine = try body(SegmentEdit.convertLevel([segment("w", kind: "word", version: 1)], to: "line").get())
+        #expect(toLine["parent_segment_id"] == nil)
+    }
 }
