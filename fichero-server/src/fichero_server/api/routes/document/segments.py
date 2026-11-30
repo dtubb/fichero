@@ -1908,12 +1908,12 @@ def _same_pass_and_document(db: Database, segment_ids: list[str]) -> dict[str, S
     `segment.merge` enforces, applied to every action that takes several
     segment ids together (#4923: "refusals from slices 3 and 4 apply to
     every new action")."""
+    found = {row.id: row for row in db.query_in(Segment, "id", segment_ids)}
     rows: dict[str, Segment] = {}
     for segment_id in segment_ids:
-        row = db.get(Segment, segment_id)
-        if not row:
+        if segment_id not in found:
             raise HTTPException(status_code=404, detail=f"Segment not found: {segment_id}")
-        rows[segment_id] = row
+        rows[segment_id] = found[segment_id]
     first = next(iter(rows.values()))
     for row in rows.values():
         if row.pass_id != first.pass_id or row.document_id != first.document_id:

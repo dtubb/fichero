@@ -1,4 +1,4 @@
-"""Duplicate, and Paste of copied or cut segments (`source.editor.duplicate-anything`,
+"""Duplicate, and Paste of copied or cut segments (`source.editor.duplicate`,
 `source.editor.copy-cut-paste-segments`, #7111): one copy function behind `segment.duplicate` and `segment.paste`."""
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ _KEPT_FIELDS = (
 
 
 class SegmentDuplicateParams(BaseModel):
-    """`source.editor.duplicate-anything`: the selection, copied beside itself."""
+    """`source.editor.duplicate`: the selection, copied beside itself."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -41,42 +41,49 @@ class SegmentPasteParams(BaseModel):
     point: Optional[list[float]] = Field(default=None, min_length=2, max_length=2, description="Where the centre of the pasted segments goes, [x, y] in fractions of the page. Left out: the place they were copied from.")
 
 
-def _roots(rows: dict[str, Segment]) -> list[Segment]:
-    """The named rows with no named ancestor: a region named with its own line brings the line once, as its child."""
-    def under_a_named_one(row: Segment, db_rows: dict[str, Segment]) -> bool:
-        parent_id = row.parent_segment_id
-        seen: set[str] = set()
+def _roots(db: Any, rows: dict[str, Segment]) -> list[Segment]:
+    """The named rows with no named ancestor, however far up it sits: a region named with its line, or with its
+    line's word, brings each once, as a descendant. The unnamed ancestors are read one level at a time, one query each."""
+    known: dict[str, Segment] = dict(rows)
+    waiting = {row.parent_segment_id for row in rows.values() if row.parent_segment_id} - set(known)
+    while waiting:
+        fetched = {row.id: row for row in db.query_in(Segment, "id", sorted(waiting))}
+        known.update(fetched)
+        waiting = {row.parent_segment_id for row in fetched.values() if row.parent_segment_id} - set(known)
+
+    def under_a_named_one(row: Segment) -> bool:
+        parent_id, seen = row.parent_segment_id, set()
         while parent_id and parent_id not in seen:
             if parent_id in rows:
                 return True
             seen.add(parent_id)
-            parent = db_rows.get(parent_id)
+            parent = known.get(parent_id)
             parent_id = parent.parent_segment_id if parent is not None else None
         return False
 
-    return [row for row in rows.values() if not under_a_named_one(row, rows)]
-
-
-def _children(db: Any, row: Segment) -> list[Segment]:
-    """A live segment's live children; a cut one's children are those deleted in the same moment."""
-    return [
-        child for child in db.query(Segment, parent_segment_id=row.id)
-        if (child.deleted_at is None if row.deleted_at is None else child.deleted_at == row.deleted_at)
-    ]
+    return [row for row in rows.values() if not under_a_named_one(row)]
 
 
 def _with_descendants(db: Any, roots: list[Segment]) -> list[tuple[Segment, bool]]:
-    """Every row to copy, a parent before its children, each with whether it is a root."""
+    """Every row to copy, a parent before its children, each with whether it is a root. A live segment's children are
+    the live ones; a cut one's are those deleted in the same moment. One query for each level of the tree."""
     found: list[tuple[Segment, bool]] = []
-    waiting = [(row, True) for row in roots]
     seen: set[str] = set()
-    while waiting:
-        row, is_root = waiting.pop(0)
-        if row.id in seen:
-            continue
-        seen.add(row.id)
-        found.append((row, is_root))
-        waiting += [(child, False) for child in _children(db, row)]
+    level = [(row, True) for row in roots]
+    while level:
+        fresh = []
+        for row, is_root in level:
+            if row.id not in seen:
+                seen.add(row.id)
+                fresh.append((row, is_root))
+        found += fresh
+        by_parent: dict[str, list[Segment]] = {}
+        for child in db.query_in(Segment, "parent_segment_id", [row.id for row, _ in fresh]):
+            by_parent.setdefault(child.parent_segment_id, []).append(child)
+        level = [
+            (child, False) for row, _ in fresh for child in by_parent.get(row.id, [])
+            if (child.deleted_at is None if row.deleted_at is None else child.deleted_at == row.deleted_at)
+        ]
     return found
 
 
@@ -119,7 +126,7 @@ def _copy(
         for row in named.values():
             if row.deleted_at is not None:
                 raise segments._as_http_error(segments.SegmentDeleted(row.id))
-    roots = _roots(named)
+    roots = _roots(db, named)
     source = roots[0]
 
     target_document, target_pass, parent = source.document_id, source.pass_id, None
