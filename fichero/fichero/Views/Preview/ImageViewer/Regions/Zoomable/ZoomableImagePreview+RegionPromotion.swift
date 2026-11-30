@@ -183,7 +183,7 @@ extension ZoomableImagePreview {
             nextDoubtful: { selectNextDoubtful() },
             delete: { deleteSelectedRegions() },
             duplicate: { duplicateSelectedSegments() }, copy: { _ = copySelectedSegments() }, cut: { cutSelectedSegments() },
-            paste: { pasteSegments() }, canPaste: pasteboardHoldsSegments,
+            paste: { pasteSegments() }, canPaste: { pasteboardHoldsSegments },
             join: { combineSelectedRegions() },
             joinRows: { joinLinesInTheSameRow() },
             selectionHasBaselines: selectionHasBaselines, redraw: { redrawSelectedOutlines() },
