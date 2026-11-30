@@ -58,8 +58,7 @@ def account_full_name() -> str | None:
 def private_names(db: Any) -> list[str]:
     """The names a report never carries (manager ruling 2026-11-30, the owner may change it): the person entities of this
     project's knowledge graph and the macOS account's full name. Nothing else, and nothing from the network."""
-    rows = db.execute_fetchall("SELECT canonical_name FROM knowledgeentitys WHERE entity_type = 'person'")
-    names = [r[0] for r in rows if r[0]]
+    names = db.person_entity_names()
     account = account_full_name()
     return [*names, account] if account else names
 

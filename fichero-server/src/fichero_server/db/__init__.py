@@ -4426,6 +4426,11 @@ class Database(DatabaseEmbeddingMixin):
         )
         return row[0] if row and row[0] else None
 
+    def person_entity_names(self) -> list[str]:
+        """The canonical names of this project's knowledge-graph entities of kind person."""
+        rows = self._execute("SELECT canonical_name FROM knowledgeentitys WHERE entity_type = 'person'", {}, fetch="all")
+        return [r[0] for r in rows or [] if r[0]]
+
     def knowledge_entity_ids_scoped_to_documents(self, doc_ids: set[str]) -> set[str]:
         """Entity ids whose ``source_document_ids`` JSON list intersects doc ids."""
         if not doc_ids:
