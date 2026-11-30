@@ -186,7 +186,7 @@ After Stage 0 the lane stands: the benchmark reruns on every adopted reader and 
 - `hands.bench.blind-round-is-scored-once` — **[PARTIAL]** (#5441 → #6968) each quarter a hand is added whose held-out
   pages no configuration has been run on. Its first scoring is stamped blind with the commit it ran at; any later
   scoring of that hand is stamped "not blind", and only blind rows count in a published comparison. *Test:*
-  test_blind_round_once.py (a second scoring of the same hand and version is stamped not blind). **Built:**
+  `fichero-server/tests/unit/scripts/test_blind_round_once.py` (a second scoring of the same hand and version is stamped not blind). **Built:**
   `scripts/blind_hands/blind_round.py` keeps a ledger of scoring rows, stamps each by hand and manifest version, and
   `published` keeps the blind rows. **Not built:** a round writing its rows to the ledger (it waits on the round
   runner, `hands.bench.runs-as-a-standing-job`).
