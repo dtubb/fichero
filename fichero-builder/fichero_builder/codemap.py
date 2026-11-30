@@ -177,3 +177,34 @@ def outlines(binary: str, repo_dir: str, files: list[str], timeout_s: float = 60
         guard.cancel()
         p.kill()
         p.wait()
+
+
+def answers(root, timeout_s: float = 60.0) -> bool:
+    """The copied code-index server answers an MCP initialize and lists `search_symbols` within `timeout_s`
+    (local.speed.worker-starts-with-the-code-index-loaded). False when none is provided, it does not answer, or the tool is missing."""
+    w = wrapper(root)
+    if not w:
+        return False
+    try:
+        p = subprocess.Popen([w], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    except OSError:
+        return False
+    guard = threading.Timer(timeout_s, p.kill)
+    guard.start()
+    try:
+        for msg in ({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {},
+                                                                                    "clientInfo": {"name": "builder", "version": "1"}}},
+                    {"jsonrpc": "2.0", "method": "notifications/initialized"}, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}):
+            p.stdin.write(json.dumps(msg) + "\n")
+            p.stdin.flush()
+        for line in p.stdout:
+            r = json.loads(line)
+            if r.get("id") == 2:
+                return any(t.get("name") == "search_symbols" for t in r["result"]["tools"])
+        return False
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    finally:
+        guard.cancel()
+        p.kill()
+        p.wait()

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import client, journal, models, session, watcher
+from fichero_builder import client, codemap, journal, models, session, watcher
 
 HERE = Path(__file__).resolve().parent
 START = client.scripts_dir() / "harness_start.py"
@@ -46,6 +46,7 @@ class Procs:
     head: Callable[[], str] = lambda: ""      # the worktree's HEAD sha; a DONE line must name it and it must have moved
     tell: Callable[[str, str], None] = lambda pane, words: None  # a word to the worker (Pi: steer; Claude: the hook tells)
     redeliver: Callable[[str, str], None] | None = None  # a message that started no turn: Enter if its words sit in the input box, else typed again; None = tell
+    index_ready: Callable[[object], bool] = lambda root: True  # the code index answers with its tools listed (local.speed.worker-starts-with-the-code-index-loaded)
     sleep: Callable[[float], None] = time.sleep
     now: Callable[[], float] = time.time
 
@@ -113,7 +114,7 @@ def real_procs(home, worktree) -> Procs:
     def read():
         f = newest_session(home, worktree)
         return session.parse_session(f) if f else None
-    return Procs(start=_start, alive=_alive, stop=_stop, read=read, head=lambda: _head(worktree), tell=_tell, redeliver=_redeliver)
+    return Procs(start=_start, alive=_alive, stop=_stop, read=read, head=lambda: _head(worktree), tell=_tell, redeliver=_redeliver, index_ready=codemap.answers)
 
 
 WAITING = re.compile(r"^WAITING:[ \t]*(\S.*)$", re.M)  # #6855: a worker's end line when it needs an answer, not more work
@@ -147,7 +148,20 @@ def hook_turn(name: str, since: float, reg_dir=None) -> str:
 
 
 def reading_of(first_commit: dict | None) -> dict:
-    return first_commit or {"turns_before_first_commit": None, "tokens_before_first_commit": None}
+    return first_commit or {"turns_before_first_commit": None, "tokens_before_first_commit": None, "index_calls_before_first_commit": None}
+
+
+INDEX_RULE = "- Find code with the jcodemunch tools"  # the start of the standing rule's line in a brief (harness.toml [brief].rules)
+GREP_RULE = "- The code index did not answer: find code with git grep -n and read only what you edit."
+
+
+def without_index_rule(brief, worktree, name: str) -> Path:
+    """The brief copied into the worktree as `.builder-brief-<name>-grep.txt` with its code-index rule line replaced by GREP_RULE."""
+    p = Path(brief)
+    lines = p.read_text().split("\n") if p.is_file() else []
+    copy = Path(worktree) / f".builder-brief-{name}-grep.txt"
+    copy.write_text("\n".join(GREP_RULE if ln.startswith(INDEX_RULE) else ln for ln in lines))
+    return copy
 
 
 DONE_INSTRUCTION = "When every item is committed, end your turn with the exact line DONE <short sha of the branch head>."
@@ -266,6 +280,10 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         journal.append("watch", task=name, what="lane-done: the feed was stopped before the session started")
         out(f"{name}: lane-done before the start")
         return "lane-done"
+    if not attach and not procs.index_ready(root):  # no answer from the index server in 60 s: the brief says to grep
+        out(f"{name}: the code index did not answer, the brief tells it to grep")
+        journal.append("watch", task=name, what="code index did not answer before the start; the brief's index rule is replaced by a grep line")
+        brief = without_index_rule(brief, worktree, name)
     pane = attach or procs.start(root, worktree, with_done_line(brief, worktree, name), name, model, tmux_session, **xs)
     journal.append("worker", task=name, pane=pane, model=model, kind=kind, worktree=str(worktree), generation=gen, **label, **({"attached": True} if attach else {}),
                    **started_on)
@@ -299,7 +317,8 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 seen, last_change = key, now
             state = st
         if first_commit is None and base0 and (now_head := procs.head()) and now_head != base0:  # the reading metric: what it took to get to a first commit
-            first_commit = {"turns_before_first_commit": state.get("turns", 0), "tokens_before_first_commit": state.get("tokens", 0)}
+            first_commit = {"turns_before_first_commit": state.get("turns", 0), "tokens_before_first_commit": state.get("tokens", 0),
+                           "index_calls_before_first_commit": session.uses_tools({"tool_calls": {}, **state}, "jcodemunch")["jcodemunch"]}
             journal.append("reading", task=name, generation=gen, **first_commit)
         if not procs.alive(pane):
             end = "gone"
