@@ -1049,6 +1049,8 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
             if getattr(a, "hold_review", False) and not stacked:  # local.speed.one-review-per-stage: the stage's one review (`stage_review`) reads this range with its siblings
                 if since_now:
                     green.write_text(json.dumps({"base": since_now, "files": files, "head": head}))
+                if Path(ladder).is_file():  # the lane's next step overwrites `ladder`: the stage review reads this head's copy
+                    shutil.copyfile(ladder, held_ladder(a.name, head))
                 return {"ok": True, "head": head, "held": True, "out": "held for the stage review", "owed": list(r.get("owed") or [])}
             stage("reviewing")
             if early.get("fut"):  # started beside the ladder: its result
@@ -1086,12 +1088,17 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
         return {"ok": True, "head": head, "out": out, "owed": list(r.get("owed") or [])}
 
 
+def held_ladder(name: str, head: str) -> str:
+    """The copy of a held step's ladder file that the stage review reads (the lane's own `ladder-<name>.json` is the next step's)."""
+    return str(Path(journal.STATE) / f"ladder-{name}-{head[:12]}.json")
+
+
 def stage_review(a, repo: str, branch: str, heads: list[str], reviewer: str) -> dict:
     """local.speed.one-review-per-stage: ONE review of the range from the branch to the stage's last head, then a READY verdict for each
     distinct head's own range, in order, so each step lands by the usual gate. {ok, text}. ponytail: a merge train and a base that moves
     between this review and the landing are not handled; a land refusal then comes back as the step's own block."""
     state = Path(journal.STATE)
-    ladder, verdicts = (str(state / f"{k}-{a.name}.json") for k in ("ladder", "verdicts"))
+    verdicts, ladder = str(state / f"verdicts-{a.name}.json"), held_ladder(a.name, heads[-1])
     model = pick_reviewer(a, repo, branch, heads[-1], reviewer)
     ok, text = do_review(a, repo, heads[-1], ladder, verdicts, model)
     if not ok:

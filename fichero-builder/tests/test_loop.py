@@ -2873,3 +2873,11 @@ def test_a_not_ready_stage_review_waits_while_the_session_writes_the_next_stage(
     lane_["steps"][3]["state"] = "queued"  # the lane is quiet: the verdict is routed to the one step that owns src/b.py
     assert _tick(lane_, fake, chains, handles)
     assert len(fake.sent) == 1 and "src/b.py" in fake.sent[0] and lane_["cursor"] == 1 and lane_["steps"][1]["state"] == "sent"
+
+
+def test_a_refused_landing_after_a_ready_stage_review_leaves_the_cursor_on_the_step_being_written(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": True, "text": "READY"})
+    fake.procs.reconcile = None
+    fake.landed_rc = 1
+    assert _tick(lane_, fake, chains, handles)
+    assert lane_["steps"][0]["state"] == "blocked" and lane_["cursor"] == 3 and lane_["steps"][3]["state"] == "sent"

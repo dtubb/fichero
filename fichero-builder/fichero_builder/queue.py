@@ -742,6 +742,24 @@ def _run_stage(procs: Procs, lane: dict, held: list) -> dict:
         return {"ok": False, "error": True, "text": f"{type(e).__name__}: {e}"}
 
 
+def send_fix(lane: dict, s: dict, text: str, findings: str, why: str, procs: Procs, handles: dict, move) -> None:
+    """One fix round for a step: count it, keep its findings, and put the brief into the lane's live session; with none, write the brief
+    plus the findings as the step's resume brief and queue it (a new session)."""
+    s["rounds"] += 1
+    s["fix_rounds"] = s.get("fix_rounds", 0) + 1
+    s.setdefault("fix_findings", []).append(findings[-1500:])
+    live = handles.get(lane["id"])
+    if live is not None and procs.alive(live):  # the findings into the running session (dev-workflows.run.loop-tell)
+        lane["seq"] += 1
+        procs.send(lane, text)
+        move(s, "sent", f"fix brief, round {s['rounds']}: {why}")
+        return
+    fix = journal.STATE / f"fix-{lane['id']}-{s['step']}-{s['rounds']}.txt"  # gone: a new session on the brief plus the findings
+    fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + text)
+    s["resume_brief"], lane["feed"] = str(fix), ""
+    move(s, "queued", f"fix brief, round {s['rounds']}, in a new session: {why}")
+
+
 def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, push: bool, move, block) -> bool:
     """local.speed.one-review-per-stage: once every step of the first held step's stage is held or landed, ONE review reads the stage's
     range (in the chain pool; inline when `chains` is None). READY lands the held steps in order; a NOT READY sends the earliest step
@@ -786,7 +804,8 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
             x["product"] = bool(procs.touches_product(lane, x["head"]))
             rc, output = (0, "") if x["head"] in done else procs.landed(lane, x["head"], push)  # a fix round's head covers the steps after it
             if rc:
-                lane["cursor"] = idx[x["step"]]
+                if not writing:  # the session is mid-step on a later stage: the cursor stays on that step
+                    lane["cursor"] = idx[x["step"]]
                 block(x, output)
                 return True
             done.add(x["head"])
@@ -813,20 +832,8 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
         every = "\n".join(f"round {i}: {f}" for i, f in enumerate(owner.get("fix_findings", []), 1))
         block(owner, f"fix rounds spent after the stage review: {res['text'][:300]}\nevery finding:\n{every}", red=True)
         return True
-    owner["rounds"] += 1
-    owner["fix_rounds"] = owner.get("fix_rounds", 0) + 1
-    owner.setdefault("fix_findings", []).append(findings[-1500:])
     text = fix_text(owner["step"], "stage review", findings)
-    live = handles.get(lane["id"])
-    if live is not None and procs.alive(live):
-        lane["seq"] += 1
-        procs.send(lane, text)
-        move(owner, "sent", f"fix brief, round {owner['rounds']}: the stage review is not READY")
-        return True
-    fix = journal.STATE / f"fix-{lane['id']}-{owner['step']}-{owner['rounds']}.txt"
-    fix.write_text(Path(owner["brief"]).read_text().rstrip("\n") + "\n\n" + text)
-    owner["resume_brief"], lane["feed"] = str(fix), ""
-    move(owner, "queued", f"fix brief, round {owner['rounds']}, in a new session: the stage review is not READY")
+    send_fix(lane, owner, text, findings, "the stage review is not READY", procs, handles, move)
     return True
 
 
@@ -1458,9 +1465,6 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         return block(s, f"fix rounds spent ({s['fix_rounds']} of [loop].max_rounds): {r['why']}\nladder log: {r.get('evidence', '')}\nevery finding:\n{every}\nlast: {r.get('findings', '')}".strip(), ACTIONS,
                      evidence="", red=True)  # the question file above is the evidence: it lists every round
     if r.get("kind") in ("red", "not-ready", "refused") and not ask and s["rounds"] < ROUNDS and lane.get("kind") != "external":  # external: an alert
-        s["rounds"] += 1
-        s["fix_rounds"] = s.get("fix_rounds", 0) + 1
-        s.setdefault("fix_findings", []).append((r.get("findings") or r["why"])[-1500:])
         move(s, "red", r["why"])  # the failed check is its own state with its rung; the fix brief below moves the step on
         text = split_text(lane["id"], s["step"], r.get("findings") or "")
         if text:
@@ -1468,16 +1472,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             journal.append("queue", lane=lane["id"], step=s["step"], state="split", detail=f"over the file bound: the core stays, the rest goes to {s['part2']}")
         else:
             text = fix_text(s["step"], r["kind"], r.get("findings") or r["why"])
-        live = handles.get(lane["id"])
-        if live is not None and procs.alive(live):  # the findings into the running session (dev-workflows.run.loop-tell)
-            lane["seq"] += 1
-            procs.send(lane, text)
-            move(s, "sent", f"fix brief, round {s['rounds']}: {r['why']}")
-            return True
-        fix = journal.STATE / f"fix-{lane['id']}-{s['step']}-{s['rounds']}.txt"  # gone: a new session on the brief plus the findings
-        fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + text)
-        s["resume_brief"], lane["feed"] = str(fix), ""
-        move(s, "queued", f"fix brief, round {s['rounds']}, in a new session: {r['why']}")
+        send_fix(lane, s, text, r.get("findings") or r["why"], r["why"], procs, handles, move)
         return True
     # an external lane fixes its own reds: send-back (findings to its pane, its next done re-takes); park keeps the lane too
     acts = ("send-back", "retry", "park") if lane.get("kind") == "external" else ACTIONS
