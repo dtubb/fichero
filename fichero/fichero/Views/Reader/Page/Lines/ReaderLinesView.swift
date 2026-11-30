@@ -132,6 +132,8 @@ struct ReaderLineRow: View {
     @Environment(WindowSteps.self) private var windowSteps: WindowSteps?
     @Environment(WindowState.self) private var windowState: WindowState?
     @State private var deleteNote: String?
+    /// The word-confidence layer (#6972): off hides the tint and the legend.
+    @AppStorage("reader.showConfidenceBands") private var showsBands = true
     @Environment(TranscriptionFontStore.self) private var transcriptionFont: TranscriptionFontStore?
     @State private var editor: ReaderLineEditor
     @State private var correcting: Segment?
@@ -277,6 +279,9 @@ struct ReaderLineRow: View {
                 }
             }
             field
+            if showsBands, let bands = editor.shownBands, !editor.isChanged {
+                confidenceLayer(bands)
+            }
             if ReadingTree.discloses(editor.versions), versionsOpen {
                 ReaderLineVersions(roots: editor.versions, countingId: editor.reading?.id, withdrawn: editor.withdrawnIds)
             }
@@ -293,6 +298,16 @@ struct ReaderLineRow: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Each word tinted and marked by its band, then the legend; no fit: no tint, and the legend says so.
+    @ViewBuilder private func confidenceLayer(_ bands: ReaderConfidenceBands) -> some View {
+        if bands.isCalibrated {
+            Text(bands.attributed(editor.shownWords))
+                .font(BundledFonts.shared.font(size: metrics.fontSize, family: transcriptionFont?.family))
+                .accessibilityLabel(bands.words.map { "\($0.text) \($0.band.label)" }.joined(separator: ", "))
+        }
+        Text(bands.legend).font(.caption2).foregroundStyle(.secondary)
     }
 
     @ViewBuilder

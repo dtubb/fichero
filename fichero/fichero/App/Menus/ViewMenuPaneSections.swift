@@ -172,13 +172,18 @@ struct ShowMiniToolbarToggle: View {
 
 // MARK: - Show Withdrawn Readings
 
-/// The Reader's versions tree also lists the readings that were withdrawn, struck through (`ReaderLinesView`).
+/// The Reader's versions tree also lists the readings that were withdrawn, struck through (`ReaderLinesView`); and the
+/// Reader's tint of each word by its calibrated band, with its legend (`hands.calib.four-bands-in-the-reader`).
 struct ShowWithdrawnReadingsToggle: View {
     @AppStorage("reader.showWithdrawnReadings") private var shows = false
+    @AppStorage("reader.showConfidenceBands") private var showsBands = true
 
     var body: some View {
         Toggle(isOn: $shows) {
             Label("Show Withdrawn Readings", systemImage: "strikethrough")
+        }
+        Toggle(isOn: $showsBands) {
+            Label("Show Word Confidence", systemImage: "highlighter")
         }
     }
 }
