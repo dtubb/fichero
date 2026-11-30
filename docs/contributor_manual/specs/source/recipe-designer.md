@@ -777,10 +777,16 @@ from a step (`source.find.choose-a-model-opens-the-finder` (P), `source.onboard.
 - `designer.model.one-resident-local-model` [MISSING] (#6167, #6168) — never two local models loaded at
   once: a stage that needs another local model swaps (or waits for the stage before it) and the run says
   so in words; two stages that choose the same local model share it.
-- `designer.model.where-it-runs-is-part-of-the-choice` [MISSING] (#6173) — where a stage runs (this Mac,
+- `designer.model.where-it-runs-is-part-of-the-choice` [PARTIAL] (#6173) — where a stage runs (this Mac,
   Hugging Face Jobs, a cluster, a cloud model) is chosen in the same chooser as the model, never
   separately; pages leave this Mac only where the project allows and the cap holds, and a place that is
-  not allowed is listed with the reason, never hidden.
+  not allowed is listed with the reason, never hidden. *Built:* each step menu on the plan carries `place` and
+  `places` (this Mac, Hugging Face Jobs; `step_choices._step_places`): a Kraken reading step can use Hugging Face
+  when a token is set, the project and the app allow it and the cap is above $0, else the place is listed with the
+  reason and, for a missing token, the Set Up link (`fix: settings:ai`); every other step lists it as "only a reading
+  step runs there yet". *Not built:* the app's control that shows the list, a cluster and a cloud model in the same
+  list, find-lines on Hugging Face, Statements and Entities choosing Gemini. Test:
+  `fichero-server/tests/unit/recipes/test_step_placed_on_hf_jobs.py`.
 
 ### 8. On every stage page: measured on your pages, measured on the benchmark, compared by itself
 
@@ -1128,11 +1134,13 @@ done for the new reader, as it should. Start's plan gave each step's cost and no
   the model now on it. Measured: `POST /api/recipes/project/steps/use-candidate` set the step's `model` and `card`
   to the new reader and left `model_name` and `model_link` saying the old one, so Ready names a reader the run
   does not use. The plan's run and the run's row said the new reader.
-- `designer.place.one-id-for-a-place` [BROKEN] (#6173, → #6816) — a place has one id on every route. Measured:
+- `designer.place.one-id-for-a-place` [PARTIAL] (#6173, → #6816) — a place has one id on every route. Measured:
   Hugging Face Jobs is `hf-jobs` in a candidate's `places` (`step_choices`), `huggingface-jobs` in
   `POST /api/recipes/project/steps/place` (which refuses `hf-jobs`), and `huggingface` in
   `GET /api/recipes/places`; the step then carries `place: huggingface-jobs` beside `runs_on: this-mac`, and a
   plan with nothing left to run says nothing of why it stays on this Mac.
+  *Built:* a candidate's `places` and the step route now both say `huggingface-jobs`. *Not built:* `GET /api/recipes/places`
+  (the app's permission list) still says `huggingface`; the plan's silence for a step that stays on this Mac.
 - `designer.place.per-step-place-covers-every-place` [MISSING] (#5238, #6173, → #6816) — a step can be put on
   any place the person allowed: this Mac, another Mac of theirs, Hugging Face Jobs, the cluster, a cloud model.
   Today the route takes this Mac or Hugging Face Jobs, for the Read step alone (`recipes/start.py`
