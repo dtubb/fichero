@@ -36,7 +36,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime
 from collections.abc import Mapping
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -100,6 +100,9 @@ from fichero_server.core.off_loop import off_loop
 router = APIRouter(prefix="/segments")
 
 
+BandName = Literal["trusted", "likely", "unsure", "not read"]
+
+
 class ReadingWordBand(BaseModel):
     """One word of a reading: where it is in `content` (`start` to `end`), its raw figure, its probability and its band."""
 
@@ -108,13 +111,13 @@ class ReadingWordBand(BaseModel):
     end: int
     raw: float
     probability: float
-    band: str
+    band: BandName
 
 
 class ReadingBandBound(BaseModel):
     """A band and the lowest probability in it."""
 
-    band: str
+    band: BandName
     lowest: float
 
 
@@ -123,6 +126,7 @@ class ReadingBands(BaseModel):
     out at read time through the newest fit on the reader's card. The reading's own figures are not changed."""
 
     calibrated: bool
+    #: When not calibrated, a reason code the app words: `not_calibrated` or `no_character_confidences`.
     why: str | None = None
     words: list[ReadingWordBand] = Field(default_factory=list)
     fitted_at: str | None = None
@@ -1011,16 +1015,17 @@ def _say_who_read(db: Database, items: list[ReadingRead]) -> None:
 
 
 def _put_bands(items: list[ReadingRead]) -> None:
-    """Each reading with character confidences gets its words' bands from its reader's newest fit."""
+    """Each Kraken reading with character confidences gets its words' bands from its reader's newest fit. A reading by
+    another provider gets none: a card is looked up only for a Kraken reader's name."""
     from fichero_server.training import calibration
 
     fits: dict[str, dict[str, Any] | None] = {}
     for item in items:
-        if not item.char_confidences:
+        if not item.char_confidences or item.producer_provider != "kraken":
             continue
         model = item.producer_model or ""
         if model not in fits:
-            fits[model] = calibration.latest_word_fit(model) if model else None
+            fits[model] = calibration.latest_word_fit(model)
         item.bands = ReadingBands(**calibration.word_bands(item.content, item.char_confidences, fits[model]))
 
 
@@ -1041,7 +1046,7 @@ async def list_segment_readings(
     except Exception as exc:
         raise _as_http_error(exc) from exc
     _say_who_read(db, items)
-    _put_bands(items)
+    await off_loop(_put_bands)(items)  # one card file read per reader
     counting = counting_by_kind(db, segment_id, items)
     if kind is not None:
         # An older kind (`normalized_text`) is answered as the kind at its level, keyed by the kind

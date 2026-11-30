@@ -91916,6 +91916,12 @@
         "properties": {
           "band": {
             "type": "string",
+            "enum": [
+              "trusted",
+              "likely",
+              "unsure",
+              "not read"
+            ],
             "title": "Band"
           },
           "lowest": {
@@ -92686,6 +92692,12 @@
           },
           "band": {
             "type": "string",
+            "enum": [
+              "trusted",
+              "likely",
+              "unsure",
+              "not read"
+            ],
             "title": "Band"
           }
         },

@@ -14,6 +14,8 @@ figure.
 from __future__ import annotations
 
 import math
+import re
+from pathlib import PurePath
 from typing import Any
 
 MIN_LINES = 20
@@ -169,9 +171,13 @@ def band_of(probability: float | None) -> str:
 
 
 def latest_word_fit(model: str) -> dict[str, Any] | None:
-    """The newest fitted row on the Kraken reader's card whose word mapping exists (a refit is a later entry), or None."""
+    """The newest fitted row on the Kraken reader's card whose word mapping exists (a refit is a later entry), or None.
+    A name that is empty, absolute or has a `..` part is not a reader's id: no card is looked for."""
     from fichero_server.training.evaluation import model_evaluations
 
+    parts = PurePath(model).parts
+    if not model or "\0" in model or PurePath(model).is_absolute() or ".." in parts:
+        return None
     for entry in reversed(model_evaluations(model, "kraken")):
         row = entry.get("calibration")
         if row and row.get("fitted") and (row.get("word") or {}).get("mapping"):
@@ -179,22 +185,25 @@ def latest_word_fit(model: str) -> dict[str, Any] | None:
     return None
 
 
+NOT_CALIBRATED = "not_calibrated"
+NO_CHARACTER_CONFIDENCES = "no_character_confidences"
+
+
 def word_bands(text: str, char_confidences: list[float] | None, row: dict[str, Any] | None) -> dict[str, Any]:
     """Each word of a reading with its raw figure, calibrated probability and band, through the row's word mapping.
-    `calibrated` is None and `why` says why when nothing can be given; the reading's own figures are not changed."""
+    When nothing can be given, `calibrated` is False and `why` is a reason code (`NOT_CALIBRATED`,
+    `NO_CHARACTER_CONFIDENCES`); the reading's own figures are not changed."""
     if row is None:
-        return {"calibrated": False, "why": "not calibrated yet", "words": []}
+        return {"calibrated": False, "why": NOT_CALIBRATED, "words": []}
     made = pooled(text, char_confidences) if char_confidences else None
     if made is None:
-        return {"calibrated": False, "why": "this reading has no confidence for each character", "words": []}
-    mapping, cursor, words = row["word"]["mapping"], 0, []
-    for word, score in made[1]:
-        start = text.index(word, cursor)
-        cursor = start + len(word)
+        return {"calibrated": False, "why": NO_CHARACTER_CONFIDENCES, "words": []}
+    mapping, words = row["word"]["mapping"], []
+    for (word, score), found in zip(made[1], re.finditer(r"\S+", text)):
         raw = math.exp(score)
         p = round(calibrated(mapping, raw), 4)
-        words.append({"text": word, "start": start, "end": cursor, "raw": round(raw, 4), "probability": p,
-                      "band": band_of(p)})
+        words.append({"text": word, "start": found.start(), "end": found.end(), "raw": round(raw, 4),
+                      "probability": p, "band": band_of(p)})
     return {"calibrated": True, "why": None, "words": words, "fitted_at": row.get("fitted_at"),
             "ece": row["word"]["report"]["ece"], "method": row["method"],
             "small_sample": bool(row.get("small_sample")),

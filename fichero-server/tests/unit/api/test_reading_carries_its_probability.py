@@ -2,7 +2,7 @@
 probability and band, through the newest fit on its reader's card; the reading's own figures are not changed."""
 from __future__ import annotations
 
-from fichero_server.models import ContentRepresentation
+from fichero_server.models import Artifact, ContentRepresentation
 from fichero_server.training import calibration, evaluation
 from tests.unit.api.test_segment_readings import _artifact, _convert, _converted_segments, _make_doc, _write
 
@@ -15,13 +15,17 @@ def _fit(ece: float, at: str, temperature: float = 1.0) -> dict:
             "word": {"mapping": {"method": "temperature", "temperature": temperature}, "report": {"ece": ece}}}
 
 
-def _reading(db, client, model: str | None):
+def _reading(db, client, model: str, provider: str = "kraken"):
     artifact = _artifact(db, _make_doc(db))
     _convert(client, artifact.id)
     segment = _converted_segments(db, artifact.id)[2]
     made = _write(db, segment, content=TEXT)
     stored = db.get(ContentRepresentation, made.result["id"])
-    db.save(stored.model_copy(update={"char_confidences": CONFIDENCES, "producer_model": model}))
+    made_by = Artifact(document_id=segment.document_id, artifact_type="transcription", provider=provider, model=model,
+                       content=TEXT)
+    db.save(made_by)
+    db.save(stored.model_copy(update={"char_confidences": CONFIDENCES, "producer_model": model,
+                                      "derived_from_artifact_id": made_by.id}))
     return segment
 
 
@@ -54,4 +58,12 @@ def test_a_reader_with_no_fit_has_no_bands_and_says_why(db, client, monkeypatch)
     monkeypatch.setattr(evaluation, "model_evaluations", lambda model, reader: [])
     segment = _reading(db, client, "reader-b")
     bands = _listed(client, segment)["bands"]
-    assert bands["calibrated"] is False and bands["why"] == "not calibrated yet" and bands["words"] == []
+    assert bands["calibrated"] is False and bands["why"] == "not_calibrated" and bands["words"] == []
+
+
+def test_a_card_is_looked_up_only_for_a_kraken_reading_and_a_name_that_stays_in_the_folder(db, client, monkeypatch):
+    asked: list[str] = []
+    monkeypatch.setattr(evaluation, "model_evaluations", lambda model, reader: asked.append(model) or [])
+    assert _listed(client, _reading(db, client, "a-vision-model", provider="qwen"))["bands"] is None
+    assert calibration.latest_word_fit("../../x") is None and calibration.latest_word_fit("/etc/x") is None
+    assert asked == []
