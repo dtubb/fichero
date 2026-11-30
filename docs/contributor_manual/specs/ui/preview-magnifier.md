@@ -89,10 +89,10 @@ pane (`panes.magnifier.per-pane-open-state`, `panes.zoom.sync-across-panes`).
 
 ## Open questions
 
-1. Does the magnifier belong to the **source** or to the **rendition**? A deskewed rendition and
+1. **Ruled** (manager 2026-11-30; the owner may change it): to the source, as `magnifier.per-source-memory` has it: the loupe keeps its place on the page across renditions. Does the magnifier belong to the **source** or to the **rendition**? A deskewed rendition and
    the base page are different pixels — does the loupe follow the source across renditions?
-2. Is the bottom magnifier BAR (`follow-mouse-bar`) still wanted, given the parked loupe works?
-3. Should magnification be absolute (3.0x) or relative to the page's current zoom?
+2. **Ruled** (manager 2026-11-30; the owner may change it): not built: the parked loupe does the job, and `magnifier.follow-mouse-bar` leaves the queue until someone asks for it. Is the bottom magnifier BAR (`follow-mouse-bar`) still wanted, given the parked loupe works?
+3. **Ruled** (manager 2026-11-30; the owner may change it): as built (#4806): one figure, the one the badge states. No second mode is added. Should magnification be absolute (3.0x) or relative to the page's current zoom?
 
 ## References
 

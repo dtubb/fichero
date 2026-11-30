@@ -173,7 +173,7 @@ model's verdict never overrules it. Imported transcriptions (PAGE, ALTO, TEI) ar
 
 ## Open questions for the owner
 
-1. **Does ✓✓✓ (the markup check's third state) mark ground truth?** Recommended: no; it stays a reading aid, and "Mark
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: no; "Mark as Ground Truth" is its own verb. **Does ✓✓✓ (the markup check's third state) mark ground truth?** Recommended: no; it stays a reading aid, and "Mark
    as Ground Truth" is its own verb, so a count in the sidebar is never a guess.
-2. **Names and statements:** is a confirmed entity or an accepted claim ground truth for the tagger and the grammar, or
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: yes, the same mark. **Names and statements:** is a confirmed entity or an accepted claim ground truth for the tagger and the grammar, or
    only for the knowledge graph? Recommended: yes, the same mark, so #5536's names tagger has a set the day it exists.

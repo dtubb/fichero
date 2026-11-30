@@ -381,8 +381,8 @@ involve the company it names. Lessons the tool must carry:
 
 ## Open questions
 
-1. Prototypes per project or shared across a collection (the boxes of one court share Sentencia,
+1. **Ruled** (manager 2026-11-30; the owner may change it): the proposal: per project, promotable to the collection. Prototypes per project or shared across a collection (the boxes of one court share Sentencia,
    Demanda …)? Proposal: per project, promotable to the collection, like models (#5539).
-2. Which thinking model is the default teacher, and the cost ceiling per box before asking.
-3. The base for the student: a layout model (text + boxes + image) or a small vision-language model
+2. **Ruled** (manager 2026-11-30; the owner may change it): no new ceiling. The teacher is the project's chosen large text model; a paid run shows its price before Start and is held by the app's and the project's caps (`compute/training-and-evaluation.md`, ruled 2026-10-10). No paid run starts by default. Which thinking model is the default teacher, and the cost ceiling per box before asking.
+3. **Ruled** (manager 2026-11-30; the owner may change it): not an owner question: the first bake-off on the court box decides, as written. The base for the student: a layout model (text + boxes + image) or a small vision-language model
    — to be decided by the first bake-off on that court box.

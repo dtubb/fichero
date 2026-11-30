@@ -855,17 +855,17 @@ Nothing in the project changes.
 
 ## Open questions (each with a recommendation)
 
-1. **Where does undo live?** *Recommend:* the transfer's record in both projects, the target's audit
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Where does undo live?** *Recommend:* the transfer's record in both projects, the target's audit
    row as the transfer's audit, undo from either (as designed above).
-2. **Aliases in the source pointing at moved items.** Trash them, or leave them broken and say so?
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: to the source's Trash, labelled, back on undo. **Aliases in the source pointing at moved items.** Trash them, or leave them broken and say so?
    *Recommend:* to the source's Trash, labelled and listed, back on undo — a dangling alias in the tree
    is a row that lies; the Trash keeps it recoverable.
-3. **A model the source's recipe uses.** Refuse the move, or move and drop the step's choice?
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: refuse in words and offer a copy. **A model the source's recipe uses.** Refuse the move, or move and drop the step's choice?
    *Recommend:* refuse in words and offer a copy; changing what a recipe step uses is its own audited
    choice (`training.ab.use-this-audited`).
-4. **Undo of a move after the target's copy changed.** *Recommend:* say so; offer "Put back in <source>
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: never discard work done in the target. **Undo of a move after the target's copy changed.** *Recommend:* say so; offer "Put back in <source>
    and keep the copy in <target>"; never discard work done in the target.
-5. **Name already used in the target folder.** *Recommend:* keep the name (folders already allow two
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Name already used in the target folder.** *Recommend:* keep the name (folders already allow two
    items of one name, as `document.duplicate` into a folder does); workflows alone get " 2" because
    their names are looked up.
 6. **Correction episodes (training data) for moved pages.** *Resolved in this spec (2026-10-10):*
@@ -873,9 +873,9 @@ Nothing in the project changes.
    them. The ledger is append-only JSONL (`<package>/episodes/YYYY-MM.jsonl`), so the source's
    lines are not deleted: a `transferred` line names the move, and the source's training export
    leaves out lines whose subject is only in its Trash.
-7. **Copying the same item twice into one project.** *Recommend:* a second, separate copy (the
+7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Copying the same item twice into one project.** *Recommend:* a second, separate copy (the
    Finder's rule); `metadata.transferred_from` lets the result say "already copied here on <date>".
-8. **Pulling from another machine** (dragging from a remote project into this one). *Recommend:* the
+8. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation; it waits on a host per project (#2573). **Pulling from another machine** (dragging from a remote project into this one). *Recommend:* the
    same copy, the far engine packaging; waits on a host per project (#2573).
 9. **Undo durability.** *Decided in this spec, for the maintainer to confirm:* durable across
    restarts from the action history in both projects, while the source items are in its Trash

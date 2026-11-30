@@ -4520,10 +4520,10 @@ A. Answered 2026-11-16: Pydantic models over DuckDB, the journal kept as the eve
 B. **Which work stores ship first.** GitHub public and private share one implementation and exist today; the in-Fichero
    store needs the engine's records and the Researcher front end. [PROPOSED: GitHub first; the in-Fichero store when
    Fichero Researcher starts, behind the interface from day one so no page or verb learns GitHub.]
-1. The stale hours above: are the defaults right, and is `blocked → closed-out after 2 × 48 h unanswered` too eager? [PROPOSED: yes; a closed-out step is an issue with its residue, nothing is lost.]
-2. Does a `retired` lane keep its runs on Compare? [PROPOSED: yes, flagged `retired`; a trial is data.]
+1. **Ruled** (manager 2026-11-30; the owner may change it): the proposal: the defaults stand. The stale hours above: are the defaults right, and is `blocked → closed-out after 2 × 48 h unanswered` too eager? [PROPOSED: yes; a closed-out step is an issue with its residue, nothing is lost.]
+2. **Ruled** (manager 2026-11-30; the owner may change it): the proposal: yes, flagged `retired`. Does a `retired` lane keep its runs on Compare? [PROPOSED: yes, flagged `retired`; a trial is data.]
 3. Answered 2026-11-16: money and tokens are local only, 127.0.0.1, never in an issue or the repository.
-4. Is the work tree one file (`work.json`) replacing `queue.json`, or `queue.json` plus a `milestones` record? [PROPOSED: one file; `queue.json` is read once and migrated with a row.]
+4. **Ruled** (manager 2026-11-30; the owner may change it): the proposal (one path): one file; `queue.json` is read once and migrated. Is the work tree one file (`work.json`) replacing `queue.json`, or `queue.json` plus a `milestones` record? [PROPOSED: one file; `queue.json` is read once and migrated with a row.]
 
 
 ### From `builder-console.md` — Changes to other specs
@@ -4597,14 +4597,14 @@ floors, 5 and 6 are still open; the owner has not ruled on them.
 2. Answered 2026-11-15: yes, on the M4 only, through one narrow sudoers line that allows exactly `py-spy` and nothing
    else. Other machines never get it. Without it the engine time profile is pyinstrument's, which does not see forked
    workers or native frames.
-3. The profiles cannot be attached to a GitHub issue from the CLI: the issue carries the top frames inline and the run id,
+3. **Ruled** (manager 2026-11-30; the owner may change it): that is enough: the top frames inline, the run id, and the trace on the Dev Disk for 30 days. Nothing is pushed to a gist or a release asset. The profiles cannot be attached to a GitHub issue from the CLI: the issue carries the top frames inline and the run id,
    and the trace lives on the M4's Dev Disk for 30 days. Is that enough, or should the nightly also push a `gh gist` /
    release asset per filed issue?
-4. Partly answered 2026-11-15: no daily cap (see the filing rule). Still open: floors for filing (5% of a workload's
+4. **Ruled** (manager 2026-11-30; the owner may change it): the four floors are the first values, tuned after the first three passes. Partly answered 2026-11-15: no daily cap (see the filing rule). Still open: floors for filing (5% of a workload's
    time, 50 MB, 10 MB written, 250 ms hang), to be accepted as the first values and tuned after the first three passes?
-5. Which open HTR test set, if any, is the one corpus beyond the generated fixture; or v1 uses the generated 200-page
+5. **Ruled** (manager 2026-11-30; the owner may change it): none in version 1: the generated 200-page library only. Which open HTR test set, if any, is the one corpus beyond the generated fixture; or v1 uses the generated 200-page
    library only?
-6. The energy dimension on the Mac is CPU time (no per-process energy counter without root; `Energy Log` is iOS-device
+6. **Ruled** (manager 2026-11-30; the owner may change it): acceptable; no iOS device is kept on the M4 for it. The energy dimension on the Mac is CPU time (no per-process energy counter without root; `Energy Log` is iOS-device
    only): acceptable, or should an iOS device live on the M4 for the nightly?
 
 ### From `issues-and-labels.md` — header and intent (as written; status at the time)
@@ -4698,8 +4698,8 @@ never: it finishes one before the next, which is also the Studio's constraint (o
 ### From `issues-and-labels.md` — Open questions
 
 
-1. Does `priority:` survive once every spec has a build order, or is it only for the ops buckets? [PROPOSED: keep]
-2. The `phase:R*` labels: removed when the wide-onboarding build order carries the recipe phases, or kept as a second key? [PROPOSED: removed]
+1. **Ruled** (manager 2026-11-30; the owner may change it): the proposal: kept. Does `priority:` survive once every spec has a build order, or is it only for the ops buckets? [PROPOSED: keep]
+2. **Ruled** (manager 2026-11-30; the owner may change it): the proposal: removed when the wide-onboarding build order carries the phases. The `phase:R*` labels: removed when the wide-onboarding build order carries the recipe phases, or kept as a second key? [PROPOSED: removed]
 
 ### From `performance-sweep-REVIEW.md` — header and intent (as written; status at the time)
 
@@ -4768,10 +4768,10 @@ OVERRULED 2026-11-15: all eight build-order steps are v1 and none is deferred (s
 
 1. ANSWERED 2026-11-15: new `performance-sweep` milestone (see `performance-sweep.md`, Open questions 1).
 2. ANSWERED 2026-11-15: a `sudoers` line for `py-spy` on the M4 only, allowing nothing else (see `performance-sweep.md`, Open questions 2).
-3. Profiles stay on the M4's disk with the run id in the issue, or are pushed somewhere attachable?
+3. **Ruled** (manager 2026-11-30; the owner may change it): they stay on the M4's disk with the run id in the issue (question 3 of the sweep's own list above). Profiles stay on the M4's disk with the run id in the issue, or are pushed somewhere attachable?
 4. PARTLY ANSWERED 2026-11-15: no daily cap; every spot over its floor is filed, deduped by key (see `performance-sweep.md`, Filing rule). Filing floors (5% / 50 MB / 10 MB / 250 ms) still open.
-5. Which open corpus beyond the generated one, if any; and is an iOS device on the M4 wanted for energy?
-6. The nightly window on the M4 (proposed 01:00–05:00) and whether app recordings may be skipped on a locked session.
+5. **Ruled** (manager 2026-11-30; the owner may change it): none, and no iOS device (questions 5 and 6 of the sweep's own list above). Which open corpus beyond the generated one, if any; and is an iOS device on the M4 wanted for energy?
+6. **Ruled** (manager 2026-11-30; the owner may change it): 01:00 to 05:00 as proposed; a recording that cannot be made on a locked session is skipped and the report says so. The nightly window on the M4 (proposed 01:00–05:00) and whether app recordings may be skipped on a locked session.
 
 
 

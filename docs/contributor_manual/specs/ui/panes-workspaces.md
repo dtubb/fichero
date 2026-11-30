@@ -2162,16 +2162,16 @@ workspaces store a `PaneList`, the window is *always* a `PaneList`, the Bool-vis
 
 ## Open questions (for the design lead)
 
-- **Naming.** What do we call editing directly inline within a pane, where each pane may
+- **Ruled** (manager 2026-11-30; the owner may change it): no name is needed: the Reader is always editable and has no edit mode (`source/editable-reader.md`, question 9), so nothing on screen names one. **Naming.** What do we call editing directly inline within a pane, where each pane may
   carry different settings? ("inline edit mode" / "live edit" / something else?)
-- **Richer subject types.** Claims today anchor people / places / organizations (and the
+- **Ruled** (manager 2026-11-30; the owner may change it): the tables and pickers offer the model's whole enum (person, place, organization, event, concept, citation, other). No type is added to the enum until someone asks for one. **Richer subject types.** Claims today anchor people / places / organizations (and the
   model already has event / concept / citation / other). Should the claims tables and
   subject pickers surface the full set — and are there types beyond the current enum the
   creative director wants (objects, works, dates-as-subjects)? (Ties `kg-interactions`
   claim-richness.)
 - **Answered** (this spec section G `panes.link.*`; maintainer 2026-10-04: pane linking by colour chips): A link group shown by colour chips. **Sync granularity.** (ANSWERED 2026-10-04 in section G: a link group, `panes.link.*`.) Is magnifier sync a per-window toggle, a per-pair binding, or a
   per-pane opt-in?
-- **Workspace scope.** Does a saved workspace capture a live selection (these four people)
+- **Ruled** (manager 2026-11-30; the owner may change it): a saved workspace keeps the pane layout and what each pinned pane shows; an unpinned pane follows the selection when the workspace is opened. A live selection is not saved. **Workspace scope.** Does a saved workspace capture a live selection (these four people)
   or only the pane layout, rehydrating selection from context?
 
 ## CD runtime review 2026-09-15 (live build) — split/close not pane-scoped

@@ -27,26 +27,26 @@ Each has a recommended answer; the specs are written to the recommendation and c
    Training?** The recommendation was Step on screen everywhere outside Set Up, with Set Up keeping Stage for a page
    that groups steps; the owner dropped Stage there as well: Set Up's pages are pages of steps. The
    `training-window.*` and `designer.*` ids keep their names.
-4. **How does a project share a recipe?** Recommended: recipes and steps are kept per person, seen from every project;
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **How does a project share a recipe?** Recommended: recipes and steps are kept per person, seen from every project;
    a project that uses one keeps its own copy with a note of where it came from, and takes a newer version only when
    the person clicks Update (the rule `source.recipe.update-is-clicked-not-applied` already gives a followed recipe).
-5. **A Step reused in several recipes: one shared Step, or a copy in each?** Recommended: a copy in each, with Update
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a copy in each. **A Step reused in several recipes: one shared Step, or a copy in each?** Recommended: a copy in each, with Update
    from Library offered when the library's Step changed. A run stays reproducible; editing one recipe never changes
    another.
-6. **Does Set Up stay the place a project's recipe is designed?** Recommended: yes. Set Up asks about the material and
+6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: yes. **Does Set Up stay the place a project's recipe is designed?** Recommended: yes. Set Up asks about the material and
    proposes the recipe; the Recipes window keeps, edits and shares recipes. Set Up's "Open in the editor" opens the
    window.
-7. **Does the bar that runs a chain over the selection stay in the main window?** Recommended: yes; it lists recipes
+7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: it stays in the main window, where it is today. **Does the bar that runs a chain over the selection stay in the main window?** Recommended: yes; it lists recipes
    and steps. **Its name is answered (owner, 2026-11-28):** the unsaved sequence is "Run steps…", and saving it makes
    a Recipe. Where the bar sits is still open.
-8. **What does Settings keep for AI?** Recommended: Allow cloud, the caps (permissions and limits), and one link,
+8. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation; it supersedes the lines of 2026-11-18 that kept the defaults and the download location in Settings (one place for each). **What does Settings keep for AI?** Recommended: Allow cloud, the caps (permissions and limits), and one link,
    "Models & Cluster…". Keys, default models, downloads, the download location and clusters are in the window. (The
    spec lines of 2026-11-18 kept the defaults and the download location in Settings; this would supersede them.)
-9. **Do the sidebar's search results replace the Models window's Found item?** Recommended: yes; results are listed in
+9. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation (one path): yes, Found goes. **Do the sidebar's search results replace the Models window's Found item?** Recommended: yes; results are listed in
    the sidebar under the search field, grouped by where they are, and Found goes.
-10. **One window each, per app or per project?** Recommended: Models & Cluster and Recipes one per app (what they list
+10. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **One window each, per app or per project?** Recommended: Models & Cluster and Recipes one per app (what they list
     is the person's, not a project's; a This Project section follows the front project); Training one per project.
-11. **Order and milestone.** Recommended: Models & Cluster first (its lane is running), then Recipes as a new milestone
+11. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation; the manager places the line in `build-order.md`. **Order and milestone.** Recommended: Models & Cluster first (its lane is running), then Recipes as a new milestone
     `recipes-window` placed beside `workflows`, then Training after its engine stage. The line in `build-order.md` is the
     owner's to place.
 
