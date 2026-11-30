@@ -104,22 +104,6 @@ def test_create_github_release_steps() -> None:
         assert marker in text, f"create-github-release.sh missing step {marker!r}"
 
 
-def test_nightly_release_tracks_daily_prerelease_flow() -> None:
-    text = _script_text(NIGHTLY_RELEASE)
-    assert 'TAG="daily-$TODAY"' in text
-    assert 'TITLE="Nightly $TAG"' in text
-    assert "gh release view" in text
-    assert "gh release edit" in text
-    assert "gh release create" in text
-    assert "--prerelease" in text
-    assert "--clobber" in text
-
-
-# ---------------------------------------------------------------------------
-# Key features present
-# ---------------------------------------------------------------------------
-
-
 def test_build_release_has_dry_run_flag() -> None:
     text = _script_text(BUILD_RELEASE)
     assert "--dry-run" in text
@@ -224,20 +208,13 @@ def test_create_release_has_dry_run_flag() -> None:
     assert "run_or_dry" in text
 
 
-def test_nightly_release_builds_changelog_from_merged_prs() -> None:
+def test_nightly_release_runs_the_stages_in_order_and_never_pushes_main() -> None:
+    """release.nightly.one-command: freeze, pause, disk, version, verify, build, merge, restore, testflight."""
     text = _script_text(NIGHTLY_RELEASE)
-    assert "gh pr list --state merged" in text
-    assert 'merged:>=$TODAY' in text
-    assert "## Merged today" in text
-    assert "_No PRs merged on $TODAY._" in text
-
-
-def test_nightly_release_has_dry_run_and_skip_build_flags() -> None:
-    text = _script_text(NIGHTLY_RELEASE)
-    assert "--dry-run" in text
-    assert "--skip-build" in text
-    assert "run()" in text
-    assert 'run "$DEV" build-all' in text
+    assert "for s in pause disk version verify build merge restore testflight" in text
+    assert "release-all.sh" in text and "gh pr merge" in text
+    assert "git " + "push" not in text, "main is merged by PR, never pushed"
+    assert "nr build-args" in text, "the resume flag comes from the tested rule"
 
 
 def test_build_release_guards_openapi_skip() -> None:
