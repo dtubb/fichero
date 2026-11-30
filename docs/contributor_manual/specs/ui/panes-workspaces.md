@@ -795,7 +795,8 @@ the browse→read flow down the centre.
   `fichero/Tests/Unit/general/Views/Shell/PaneOptionsTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift` (the menu's order the same in every pane, Pin Pane a
   plain entry with an icon, Font under Pane Options, Focus acting on its own pane).
-  *Owner ruling 2026-11-28:* every pane with a parent in its path has ↑ to it, not only Source (`PaneHeadUp`, beside the
+  *Owner ruling 2026-11-28:* every pane with a parent in its path has ↑ to it, not only Source, except that the
+  always-there project's root is never a ↑ target, because selecting it routes back to Sources (`PaneHeadUp`, beside the
   pane menu in the head's far left; the Source head's own ↑ stays beside its page arrows). *Test:*
   `PaneMenuTests::upToTheParentInEveryPane`. The ruling's other parts (a word for the view on the menu button, Focus
   in the menu only) give way to #7103's far-left button with the pane's name and the per-head Focus button (manager
