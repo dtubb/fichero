@@ -201,9 +201,12 @@ extension DocumentStore {
     func applyEngineItemStates(_ states: [String: String], ticket: Int? = nil) {
         // An answer older than the last request made is dropped, so a slow reply cannot undo a newer one.
         if let ticket, ticket != itemStatesTicket { return }
-        let before = engineItemStates
-        for id in before.keys where states[id] == nil { workflowStatusOverrides.removeValue(forKey: id) }
-        for (id, state) in states { workflowStatusOverrides[id] = state == "running" ? .processing : .failed }
+        // A poll that changed nothing writes nothing: each write fires the observers.
+        guard states != engineItemStates else { return }
+        var overrides = workflowStatusOverrides
+        for id in engineItemStates.keys where states[id] == nil { overrides.removeValue(forKey: id) }
+        for (id, state) in states { overrides[id] = state == "running" ? .processing : .failed }
+        if overrides != workflowStatusOverrides { workflowStatusOverrides = overrides }
         engineItemStates = states
     }
 

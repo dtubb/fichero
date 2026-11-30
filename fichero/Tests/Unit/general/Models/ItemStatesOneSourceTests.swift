@@ -77,4 +77,16 @@ struct ItemStatesOneSourceTests {
         store.applyEngineItemStates(["p1": "running"], ticket: 2)
         #expect(store.isDocumentBusy("p1"))
     }
+
+    @Test("a poll with unchanged states makes no assignment")
+    func unchangedPollWritesNothing() {
+        let store = store()
+        store.applyEngineItemStates(["p1": "running", "p5": "failed"])
+        let writes = store.childActivityMemoToken  // bumped by every write to the overrides or the engine states
+        store.applyEngineItemStates(["p1": "running", "p5": "failed"])
+        #expect(store.childActivityMemoToken == writes)
+        store.applyEngineItemStates(["p5": "failed"])
+        #expect(store.childActivityMemoToken != writes)
+        #expect(!store.isDocumentBusy("p1"))
+    }
 }
