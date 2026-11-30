@@ -5,14 +5,14 @@ extension EntityDigestContent {
     /// The Inspector keeps curation; the readable entry lives in the Reader
     /// (#4838). Here: the entry composer's first sentence and "Open in Reader".
     var biographySection: some View {
-        EntityReadableSummaryRow(entityId: entity.id, entityService: entityService)
+        EntityReadableSummary(entityId: entity.id, entityService: entityService)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 /// One summary line drawn from the engine's `sentences[]` plus the button
 /// that puts the whole entry in the Reader. No prose is composed here.
-struct EntityReadableSummaryRow: View {
+struct EntityReadableSummary: View {
     let entityId: String?
     let entityService: EntityService
 
@@ -62,4 +62,19 @@ struct EntityReadableSummaryRow: View {
             }
         }
     }
+}
+
+#Preview("Summary line") {
+    let entry = EntityReadableEntry(
+        entityId: "e1",
+        paragraph: "Ana Reyes wrote the letter.",
+        sentences: [.init(text: "Ana Reyes wrote the letter.", claimIds: ["c1"])]
+    )
+    VStack(alignment: .leading, spacing: 8) {
+        Text("Biography").font(.headline)
+        Text(EntityReadableSummary.line(for: .loaded(entry)) ?? "")
+        Button("Open in Reader") {}
+    }
+    .padding()
+    .frame(width: 320)
 }
