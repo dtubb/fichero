@@ -411,6 +411,11 @@ class StepChoice(BaseModel):
     certainty_bar: Optional[float] = Field(default=None, description=(
         "Correct beside a Kraken reader: Set Up's certainty-bar answer, the lines under it are the ones corrected; null: no bar chosen"))
     turn_on: Optional[StepTurnOn] = None
+    place: str = Field(default="this-mac", description="where the step runs now: `this-mac` or `huggingface-jobs` (the id the route "
+                       "`POST /api/recipes/project/steps/place` takes)")
+    places: list[PlaceOption] = Field(default_factory=list, description=(
+        "where the step can run, beside its model: this Mac and Hugging Face Jobs; a place it cannot use is listed with `why` and "
+        "`fix`, never hidden (`designer.model.where-it-runs-is-part-of-the-choice`)"))
     candidates: list[StepCandidate]
 
 

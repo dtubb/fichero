@@ -125,10 +125,31 @@ def _candidate(card: Any, job: str, *, picked: str | None, recommended: str | No
                          if card.cer_measured_here is not None else "not yet measured on your pages")}
 
 
+def _step_places(step: dict[str, Any], hf: dict[str, str] | None) -> list[dict[str, Any]]:
+    """Where a step can run, in the same chooser as its model (`designer.model.where-it-runs-is-part-of-the-choice`): this Mac,
+    and Hugging Face Jobs listed with the reason when it cannot be used, never hidden. `hf` is `{why, fix}`: why the project or
+    the app cannot send there now ("" when it can) and the link that mends it. Only a Kraken reading step runs there yet."""
+    from fichero_server.recipes.where_it_runs import HF_JOBS, HF_NAME, THIS_MAC, _option
+
+    job = step.get("job")
+    if job != "read-a-line":
+        cannot = f"only a reading step runs on Hugging Face Jobs yet; {_STAGE_WORDS.get(job, job)} runs on this Mac"
+        hf_option = _option(HF_JOBS, HF_NAME, False, why=cannot)
+    elif not _kraken(step):
+        hf_option = _option(HF_JOBS, HF_NAME, False, why="only a Kraken reader runs on Hugging Face Jobs yet, not a vision reader")
+    else:
+        why = (hf or {}).get("why", "")
+        hf_option = _option(HF_JOBS, HF_NAME, not why, needs="a Hugging Face account; the pages leave this Mac", why=why,
+                            fix=(hf or {}).get("fix", ""))
+    return [_option(THIS_MAC, "this Mac", True), hf_option]
+
+
 def step_choices(recipe: dict[str, Any] | None, answers: dict[str, Any] | None, cards: list[Any], *, may_leave: bool,
-                 pages: int | None = None, places_of: Callable[[Any], list[dict[str, Any]]] | None = None) -> list[dict[str, Any]]:
+                 pages: int | None = None, places_of: Callable[[Any], list[dict[str, Any]]] | None = None,
+                 hf: dict[str, str] | None = None) -> list[dict[str, Any]]:
     """One entry per choosable step of `recipe`: its candidates over `cards` (every card the finder knows, local and cloud);
-    `places_of(card)` lists every place the card can run (`where_it_runs.places_it_can_run`), none when not given."""
+    `places_of(card)` lists every place the card can run (`where_it_runs.places_it_can_run`), none when not given. Given `hf`
+    (`{why, fix}`, see `_step_places`), each step also lists where it runs, with `place` the one the person chose."""
     from fichero_server.recipes.discovery import step_candidates
 
     out: list[dict[str, Any]] = []
@@ -163,6 +184,7 @@ def step_choices(recipe: dict[str, Any] | None, answers: dict[str, Any] | None, 
                 picked, chosen_by = UNSURE_ID + on, "person"
         out.append({"step": step.get("id"), "job": job, "name": _STAGE_WORDS.get(job, job), "picked": picked,
                     "chosen_by": chosen_by, "in_plan": True,
+                    "place": step.get("place") or "this-mac", "places": _step_places(step, hf) if hf is not None else [],
                     "wording": UNSURE_WORDS if job == "correct" and kraken_reads else None,
                     "certainty_bar": bar if job == "correct" and kraken_reads else None, "turn_on": None,
                     "candidates": entries})
