@@ -67,3 +67,17 @@ def test_the_route_answers_with_the_engines_states(db):
     _page(db, step, "p0", "running")
     got = asyncio.run(get_item_states.__wrapped__.__wrapped__(db=db))
     assert got.items == {"p0": "running", "folder": "running", "outer": "running"}
+
+
+def test_the_roll_up_reads_the_database_twice_however_many_pages_run(db):
+    step = _folder_of_five(db)
+    for n in range(5):
+        _page(db, step, f"p{n}", "running")
+    reads = []
+    real = db.execute_fetchall
+    db.execute_fetchall = lambda *a, **k: (reads.append(a[0]), real(*a, **k))[1]
+    try:
+        states = jobs.item_states(db)
+    finally:
+        del db.execute_fetchall
+    assert states["outer"] == "running" and len(reads) <= 3

@@ -1079,35 +1079,39 @@ def item_states(db: "Database") -> dict[str, str]:
     listed, `waiting` and `done` are not. A folder takes `running` when anything under it runs, else `failed` when anything
     under it failed."""
     _ensure(db)
+    kinds = ", ".join("?" for _ in RUN_KINDS)
+    # Only subjects that have a running or failed row are ranked, so the scan does not grow with finished page rows.
     rows = db.execute_fetchall(
         "SELECT subject, state FROM (SELECT subject, state, row_number() OVER (PARTITION BY subject "
-        "ORDER BY created_at DESC, id DESC) AS n FROM jobs WHERE kind NOT IN "
-        f"({', '.join('?' for _ in RUN_KINDS)}) AND subject IS NOT NULL) WHERE n = 1 AND state IN ('running', 'failed')",
-        list(RUN_KINDS),
+        f"ORDER BY created_at DESC, id DESC) AS n FROM jobs WHERE kind NOT IN ({kinds}) AND subject IN "
+        f"(SELECT subject FROM jobs WHERE state IN ('running', 'failed') AND kind NOT IN ({kinds}) "
+        "AND subject IS NOT NULL)) WHERE n = 1 AND state IN ('running', 'failed')",
+        list(RUN_KINDS) * 2,
         committed=True,
     )
     own = {subject: state for subject, state in rows}
     if not own:
         return {}
-    known = {
-        doc: parent
-        for doc, parent in db.execute_fetchall(
-            f"SELECT id, parent_id FROM documents WHERE id IN ({', '.join('?' for _ in own)})",
+    # Every ancestor of every listed document, in one query.
+    parents = dict(
+        db.execute_fetchall(
+            "WITH RECURSIVE up(id, parent_id) AS (SELECT id, parent_id FROM documents WHERE id IN "
+            f"({', '.join('?' for _ in own)}) UNION SELECT d.id, d.parent_id FROM documents d JOIN up ON d.id = up.parent_id) "
+            "SELECT id, parent_id FROM up",
             list(own),
             committed=True,
         )
-    }
-    states = {doc: state for doc, state in own.items() if doc in known}
+    )
     rank = {"running": 2, "failed": 1}
+    states = {doc: state for doc, state in own.items() if doc in parents}
     for doc, state in list(states.items()):
         seen = {doc}
-        parent = known[doc]
+        parent = parents[doc]
         while parent and parent not in seen:
             seen.add(parent)
-            if rank[states.get(parent, "failed")] < rank[state] or parent not in states:
+            if rank[state] > rank.get(states.get(parent), 0):
                 states[parent] = state
-            row = db.execute_fetchall("SELECT parent_id FROM documents WHERE id = ?", [parent], committed=True)
-            parent = row[0][0] if row else None
+            parent = parents.get(parent)
     return states
 
 

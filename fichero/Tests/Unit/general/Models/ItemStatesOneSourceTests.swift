@@ -67,4 +67,14 @@ struct ItemStatesOneSourceTests {
         #expect(store.workflowStatusOverrides["folder"] == .failed)
         #expect(store.workflowStatusOverrides["p1"] == nil)
     }
+
+    @Test("an older answer arriving after a newer request is dropped")
+    func olderAnswerIsDropped() {
+        let store = store()
+        store.itemStatesTicket = 2
+        store.applyEngineItemStates(["p1": "running"], ticket: 1)
+        #expect(!store.isDocumentBusy("p1"))
+        store.applyEngineItemStates(["p1": "running"], ticket: 2)
+        #expect(store.isDocumentBusy("p1"))
+    }
 }

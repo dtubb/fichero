@@ -129,6 +129,9 @@ final class DocumentStore {
         }
     }
 
+    /// The number of the latest item-states request; `applyEngineItemStates` drops an answer carrying an older one.
+    @ObservationIgnored var itemStatesTicket = 0
+
     /// Invalidation token for the childActivityCounts memo (2026-08-09 stall
     /// fix): bumps with every override write, alongside `revision` for the
     /// document containers. @ObservationIgnored — the memo is a cache, and

@@ -198,7 +198,9 @@ extension DocumentStore {
     /// Take the engine's item states as the truth (#7119): every working indicator reads them, and the status overlay
     /// follows, so a row whose work ended stops and a failed one shows its red mark. Overrides the engine put there
     /// before and no longer reports are removed.
-    func applyEngineItemStates(_ states: [String: String]) {
+    func applyEngineItemStates(_ states: [String: String], ticket: Int? = nil) {
+        // An answer older than the last request made is dropped, so a slow reply cannot undo a newer one.
+        if let ticket, ticket != itemStatesTicket { return }
         let before = engineItemStates
         for id in before.keys where states[id] == nil { workflowStatusOverrides.removeValue(forKey: id) }
         for (id, state) in states { workflowStatusOverrides[id] = state == "running" ? .processing : .failed }
