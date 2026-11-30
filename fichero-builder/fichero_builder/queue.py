@@ -51,6 +51,7 @@ PARKED: list = []  # the lanes whose worker a cap or a provider refusal parked i
 DISK_HELD: list = []  # the lanes the floor held in this tick; `tick` turns them into one alert, and one more when the floor clears
 STALE_H: list = [dict(stale.HOURS)]  # [loop].stale_hours.<state> over the defaults (builder-console.stale.acted-on)
 SENT_H: list = [3.0]  # [loop].sent_hours: a sent step this old with no row of its own is one alert (retry, park)
+MAX_ROUNDS: list = [3]  # [loop].max_rounds: fix rounds a step is sent in all, across sessions and retries; past it the step is blocked with every finding (#7168)
 BLOCKED_H: list = [4.0]  # [loop].blocked_hours: a blocked step this old is retried once in a fresh session, then parked (#6466)
 _now = time.time  # the tests set the clock
 TRAIN: list = [train.Cfg()]  # [train]: the merge train (local.train.*); re-read at every tick
@@ -1297,8 +1298,16 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             move(s, "red", r["why"])
             move(s, "done", "autofix " + ", ".join(x["class"] for x in res["rows"]) + ": the check runs again, no message to the worker")
             return True
+    capped = s.get("fix_rounds", 0) >= MAX_ROUNDS[0]
+    if r.get("kind") in ("red", "not-ready", "refused") and not ask and capped and lane.get("kind") != "external":
+        # local.speed.rounds-are-capped-per-step: the step's own count, kept across sessions and retries; only a manager's answer clears it
+        every = "\n".join(f"round {i}: {f}" for i, f in enumerate(s.get("fix_findings", []), 1))
+        return block(s, f"fix rounds spent ({s['fix_rounds']} of [loop].max_rounds): {r['why']}\nevery finding:\n{every}\nlast: {r.get('findings', '')}".strip(), ACTIONS,
+                     evidence=r.get("evidence", ""), red=True)
     if r.get("kind") in ("red", "not-ready", "refused") and not ask and s["rounds"] < ROUNDS and lane.get("kind") != "external":  # external: an alert
         s["rounds"] += 1
+        s["fix_rounds"] = s.get("fix_rounds", 0) + 1
+        s.setdefault("fix_findings", []).append((r.get("findings") or r["why"])[-1500:])
         move(s, "red", r["why"])  # the failed check is its own state with its rung; the fix brief below moves the step on
         text = split_text(lane["id"], s["step"], r.get("findings") or "")
         if text:
@@ -1835,6 +1844,8 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
             again = "done" if action == "approve" or (action == "retry" and head_) else "queued"
             said = f"{a.get('what', '')}\n{s.get('why', '')}"
             s.update(state=again, rounds=0, restarts=0, why="")
+            if s.get("fix_rounds", 0) >= MAX_ROUNDS[0]:  # only a manager's answer to the cap's alert sends a capped step again
+                s.pop("fix_rounds"), s.pop("fix_findings", None)
             s.pop("waiting", None)  # the question is answered, retried or approved past: it is not asked again by a later alert
             if action == "retry" and head_ and not moved:  # the same head, the chain again from the failed rung: green rungs stand, no fresh session
                 s["head"], s["retry_rungs"] = head_, True
@@ -2983,7 +2994,7 @@ WAIT_TOLD: set = set()  # (lane, head) whose `waiting-for-worker` row this proce
 BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for them
 
 
-PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "only", "dispatch", "blocked_hours", "sent_hours", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
+PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
 
 
 def code_mark(root="") -> tuple:
@@ -3188,6 +3199,7 @@ def publish_all(root, out=print) -> None:
 def apply_loop_cfg(cfg: dict) -> None:
     global ROUNDS
     ROUNDS = int(cfg.get("rounds", ROUNDS))
+    MAX_ROUNDS[0] = int(cfg.get("max_rounds", MAX_ROUNDS[0]))
     ONLY[0] = tuple(cfg.get("only", ()))
     DISPATCH[0] = tuple(cfg.get("dispatch", ()))
     BLOCKED_H[0] = float(cfg.get("blocked_hours", BLOCKED_H[0]))
@@ -4530,6 +4542,8 @@ def main(a) -> int:
                 for s in lane["steps"]:
                     if s["state"] == "blocked":
                         s.update(state="queued", rounds=0, restarts=0, why="")
+                        if s.get("fix_rounds", 0) >= MAX_ROUNDS[0]:
+                            s.pop("fix_rounds"), s.pop("fix_findings", None)
                         unasked += s["issues"]
             save(lanes)
         journal.append("queue", lane=a.lane, step="-", state=a.action, detail="")

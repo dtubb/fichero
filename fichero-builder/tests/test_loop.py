@@ -2666,3 +2666,25 @@ def test_ending_a_start_kills_every_process_in_its_group():
     p.wait(timeout=10)
     time.sleep(0.2)
     assert subprocess.run(["pgrep", "-g", str(p.pid)], capture_output=True).returncode == 1, "nothing of the group is left"
+
+
+def test_a_step_red_over_two_sessions_is_sent_max_rounds_times_then_parked_with_every_finding_in_one_alert(state, monkeypatch):
+    """local.speed.rounds-are-capped-per-step: the round count is the step's, kept across a manager's retry; the fourth send never happens."""
+    lane(state)
+    monkeypatch.setattr(queue, "ROUNDS", 2)  # per send, as the default
+    assert queue.MAX_ROUNDS[0] == 3, "[loop].max_rounds defaults to 3"
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "red", "why": f"red {n}", "findings": f"finding-{n} failed"} for n in range(1, 8)]})
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    assert len(fake.sent) == 2 and steps()["1.1"]["state"] == "blocked", "two rounds in the first session, the per-send limit"
+    (a,) = _open_alerts()
+    assert cli.main(["alert", a["id"], "retry", "--state", str(state / "s")]) == 0
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    fixes = [t for t in fake.sent if "finding-" in t]
+    assert len(fixes) + len([s for s in fake.starts if s[1] == "1.1"]) >= 3
+    s = steps()["1.1"]
+    assert s["state"] == "blocked" and s["fix_rounds"] == 3, "the third round counted on the step, then no fourth"
+    (b,) = _open_alerts()
+    text = open(b["evidence"]).read()
+    assert "fix rounds spent (3" in b["what"] and [f"finding-{n}" in text for n in (1, 2, 4, 5)] == [True] * 4, "one alert that carries the findings of the three rounds and the last red"
+    assert len([r for r in journal.read() if r.get("state") == "sent" and "fix brief" in r.get("detail", "")]) + len(
+        [r for r in journal.read() if r.get("state") == "queued" and "fix brief" in r.get("detail", "")]) == 3, "three fix briefs in all"
