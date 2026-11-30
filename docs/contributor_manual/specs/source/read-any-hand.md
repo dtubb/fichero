@@ -341,6 +341,10 @@ error by `readers.bakeoff.time-and-memory-beside-error`. Those lines are theirs 
   on its curve and what more lines should buy, from this hand's measured points or, before it has any, the nearest
   hand's: the count of corrected lines, the page error now, and the expected error after a named number more. An
   estimate is labelled as one. *Test (to write):* test_train_offer_curve.py.
+  **Built:** a Train offer says how many more corrected lines or pages it needs before it is offered
+  (`recipes/train_offers.py`, covered by test_train_offers_5660.py). **Not built:** the offer's page error now, the
+  expected error after a named number more lines, the nearest hand's points before a hand has its own, and the
+  "estimate" label; no code reads a measured curve into the offer, and test_train_offer_curve.py does not exist.
 - `hands.app.folder-says-its-trusted-share` — **[GAP]** (#5338 → #6977) a folder's Inspector says what share of its
   lines are in the trusted band at 2%, by reader; search matches an unsure word through its stored alternatives and
   marks the hit as resting on an unsure reading. *Test (to write):* test_trusted_share_of_a_folder.py.
