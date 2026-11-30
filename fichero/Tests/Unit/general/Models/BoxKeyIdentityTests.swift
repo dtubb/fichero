@@ -33,4 +33,15 @@ struct BoxKeyIdentityTests {
     func differentIdsDiffer() {
         #expect(BoxKey(box(id: "a")) != BoxKey(box(id: "b")))
     }
+
+    @Test("a selected line stays selected when an edit moves its outline (vertex drag, then undo)")
+    func selectionSurvivesAnEditOfTheShape() {
+        let before = [box(id: "a", bbox: [0.1, 0.1, 0.2, 0.2]), box(id: "b", bbox: [0.5, 0.5, 0.2, 0.2])]
+        let selection = RegionSelection()
+        selection.select(0, artifactId: "x", documentId: "d", in: before)
+        let dragged = [box(id: "a", bbox: [0.1, 0.1, 0.3, 0.25]), before[1]]
+        #expect(selection.resolvedIndices(in: dragged) == [0], "a vertex drag changed the bbox; the line is still the line")
+        let undone = [before[1], box(id: "a", bbox: [0.1, 0.1, 0.2, 0.2])]
+        #expect(selection.resolvedIndices(in: undone) == [1], "found by id after the refresh reorders the boxes")
+    }
 }
