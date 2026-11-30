@@ -1,7 +1,4 @@
 import Foundation
-#if canImport(AppKit)
-import AppKit
-#endif
 
 /// Duplicate, Copy, Cut and Paste of segments (`source.editor.duplicate-anything`,
 /// `source.editor.copy-cut-paste-segments`, #7111). The rules are pure; the engine makes the copies
@@ -117,19 +114,16 @@ enum SegmentClipboard {
 
     static func duplicateTitle(_ count: Int) -> String { count > 1 ? "Duplicate \(count) Segments" : "Duplicate Segment" }
 
-    #if canImport(AppKit)
     /// The two things Copy writes: the clip as JSON under `pasteboardType`, and the transcription as plain text.
-    static func write(_ clip: Clip, to pasteboard: NSPasteboard = .general) {
+    /// `named` is a private pasteboard (tests); nil is the system clipboard.
+    static func write(_ clip: Clip, named: String? = nil) {
         guard let data = try? JSONEncoder().encode(clip) else { return }
-        pasteboard.clearContents()
-        pasteboard.setData(data, forType: NSPasteboard.PasteboardType(pasteboardType))
-        pasteboard.setString(plainText(clip), forType: .string)
+        PlatformPasteboard.writeData(data, type: pasteboardType, alongside: plainText(clip), named: named)
     }
 
     /// The clip on the pasteboard; nil when it holds no segments.
-    static func read(from pasteboard: NSPasteboard = .general) -> Clip? {
-        guard let data = pasteboard.data(forType: NSPasteboard.PasteboardType(pasteboardType)) else { return nil }
+    static func read(named: String? = nil) -> Clip? {
+        guard let data = PlatformPasteboard.data(type: pasteboardType, named: named) else { return nil }
         return try? JSONDecoder().decode(Clip.self, from: data)
     }
-    #endif
 }
