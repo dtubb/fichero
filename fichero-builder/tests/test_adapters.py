@@ -89,7 +89,7 @@ def test_the_workers_tmpdir_and_pytest_basetemp_reach_the_session_command_not_th
     monkeypatch.setenv("TMPDIR", "/w/work-a/tmp")
     monkeypatch.setenv("PYTEST_ADDOPTS", "--basetemp=/w/work-a/tmp/pytest")
     argv = start_tool.prepare(tmp_path, wt, "do it", tmp_path / "scratch", claude_bin="claude")
-    assert argv[6:10] == ["env", "TMPDIR=/w/work-a/tmp", "PYTEST_ADDOPTS=--basetemp=/w/work-a/tmp/pytest", "claude"]
+    assert argv[6:11] == ["env", "ENABLE_TOOL_SEARCH=false", "TMPDIR=/w/work-a/tmp", "PYTEST_ADDOPTS=--basetemp=/w/work-a/tmp/pytest", "claude"]
 
 
 def _prepare(tmp_path, scratch, **kw):
