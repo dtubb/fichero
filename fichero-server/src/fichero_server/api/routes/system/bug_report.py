@@ -7,11 +7,12 @@ import json
 import os
 import platform
 import subprocess
+from collections.abc import Iterable
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
-from fichero_server.llm.failure import redact
+from fichero_server.llm.failure import names_pattern, redact
 
 
 class BugReportAttachment(BaseModel):
@@ -69,11 +70,12 @@ def _first_sentence(words: str) -> str:
 
 
 def build_report(run: Any, problem_lines: list[str], *, traceback: str | None, env: dict[str, Optional[str]],
-                 where: str | None = None, app: BugReportRequest | None = None, names: list[str] = ()) -> BugReport:
+                 where: str | None = None, app: BugReportRequest | None = None, names: Iterable[str] = ()) -> BugReport:
     """The report for a failed run (`run.failure` set): title, plain-text body and two attachments, every text through `redact`.
     `where`: where the run's calls went, in `activity.summary.where-and-model`'s words; `app`: the calling app's version and
     build; `names`: the person names `redact` takes out (`private_names`). What is not known has no line."""
     failure = run.failure or {}
+    names = names_pattern(names)  # one pattern for the four texts below
     fields: dict[str, Any] = {
         "run_id": run.thread_id, "workflow": run.workflow_name, "step": failure.get("step"),
         "failure": {"kind": failure.get("kind"), "words": failure.get("words"), "exception_type": failure.get("exception_type"),
