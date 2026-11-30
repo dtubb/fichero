@@ -5102,12 +5102,13 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   train that did not run. Today each train fails until the next timed follow: three trains on 2026-11-28. Test:
   fichero-builder/tests/test_train_queue.py (an unknown `[check]` key: one follow, one more start, then one
   alert). (#6589)
-- `local.speed.worker-starts-with-the-code-index-loaded` [GAP] — `builder run` delivers the brief only once the code
+- `local.speed.worker-starts-with-the-code-index-loaded` [OK] (#7171; built 2026-11-30) — `builder run` delivers the brief only once the code
   index's server has answered, with the index's tools in the session's tool list; when it does not answer in 60 s the
   brief goes out with its code-index rule replaced by one line saying to grep. The `reading` row counts the index calls
   made before the first commit. Today the tools are deferred or still connecting at the first turn: 4 index calls in
-  51,057 tool calls since 2026-11-15. Test: an owed test in fichero-builder/tests/test_codemap.py (a server that
-  answers, and one that does not). (#6589)
+  51,057 tool calls since 2026-11-15. The session starts with `ENABLE_TOOL_SEARCH=false`, so the tools are not deferred. The
+  `reading` row's `index_calls_before_first_commit` counts `jcodemunch` calls. Test: fichero-builder/tests/test_codemap.py (a server
+  that answers, and ones that do not). (#6589)
 - `local.speed.cap-parks-at-a-step-boundary` [GAP] — past 90% of `[spend].day_usd` no new step is sent; a session that
   is writing a step goes on to its DONE line or until the day's spend passes the cap by that lane's median cost of a
   step, whichever comes first, and is parked then. Today a cap parks a session mid-step: 158 sessions, 979 USD. Not to
