@@ -445,7 +445,7 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   Built: `fichero-server/src/fichero_server/resources/language_tables/<language>.json`
   holds the joining, place and count words, the leading prepositions and the contractions, and
   `load_language_tables` refuses a file with a missing key or a name other than its language.
-  Not built: frames are not in the files. Test: `test_a_language_is_added_by_a_file_alone` in `fichero-server/tests/unit/knowledge/test_paragraph_tables.py`.
+  Frames are in the files (`frames`, checked by `_check_frames`). Test: `test_a_language_is_added_by_a_file_alone` in `fichero-server/tests/unit/knowledge/test_paragraph_tables.py`.
 - `kg.para.no-table-is-verbatim` — **[OK]** (#4650, → #6842) a sentence in a language
   with no table is the statement's stored subject, verb and object and nothing else, with its
   year in digits in brackets; it joins nothing and takes no word from another language. Built:
@@ -491,7 +491,7 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   short name exists. `referring_expression` is removed. Tests in
   `fichero-server/tests/unit/knowledge/test_paragraph_names.py`: `test_a_short_name_is_always_a_recorded_name`,
   `test_the_last_word_rule_is_gone`.
-- `kg.para.recentre-by-frame` — **[GAP]** (#4837, → #6844) a statement whose object is the
+- `kg.para.recentre-by-frame` — **[OK]** (#4837, → #6844) a statement whose object is the
   page name is said with the page name as subject only when: the verb, folded, has a frame in
   the language's table; what stands before the name in the object is nothing or one of the
   table's prepositions; and what stands after it is nothing or the frame has a slot for it
@@ -501,11 +501,20 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   English frames are drafted by a worker from the project's 50 most frequent verbs and reviewed
   by the owner before they ship (owner ruling 2026-11-21, G6). Test (to write):
   `test_an_object_statement_is_recentred_only_through_a_frame`.
-- `kg.para.frame-needs-agreement` — **[GAP]** (#4837, → #6844) a frame lists the forms it has
+  Built: `_frame_for` finds the frame in the language table's `frames`; `_recentre_pieces` builds the
+  sentence; the clause is `revoiced` and the frame words have the origin `table:<language>:frame:<verb>`.
+  Frames in the files: es nombró, designó, bautizó; en appointed, named, baptised (a worker's draft, not yet
+  reviewed). Tests in `fichero-server/tests/unit/knowledge/test_paragraph_frames.py`:
+  `test_an_object_statement_is_recentred_only_through_a_frame`,
+  `test_a_frame_without_a_slot_keeps_the_true_subject_when_text_follows_the_name`.
+- `kg.para.frame-needs-agreement` — **[OK]** (#4837, → #6844) a frame lists the forms it has
   (one for all, or one per gender and number); a frame with only gendered forms is used only
   when the page name's grammatical gender is held, else the true subject is kept. Measured:
   of four object statements, one is re-centred with no gender held and three with it.
-  Test (to write): `test_a_gendered_frame_waits_for_a_held_gender`.
+  Test: `test_a_gendered_frame_waits_for_a_held_gender` in `test_paragraph_frames.py`.
+  Built: `_frame_for` takes the form for the held gender (`_page_gender`), else the form `any`, else no frame;
+  `test_gender_from_a_name_never_reaches_a_frame` and `test_a_recentred_sentence_follows_the_name_rules_on_the_route`
+  are in the same file.
 - `kg.para.gender-is-evidence` — **[GAP]** (#4837, → #6845) a person's grammatical gender,
   for agreement only, is a value on the name with its basis and source like any other: set by a
   person, or read from an agreeing word the page itself uses of them (a title, an adjective),
