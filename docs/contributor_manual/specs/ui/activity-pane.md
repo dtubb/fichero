@@ -310,7 +310,7 @@ Undo covers Delete and Archive (in session; the engine's two actions are undoabl
   row is gone ends paused with the line above, at the open (`jobs.resume`) and when the lane takes it up (`jobs.JobPaused`,
   `recipes/runner._hold_if_step_run_is_gone`; before, the missing run read as a failed step and the recipe went on to its
   next steps); Continue runs that step again. *Tests:*
-  `fichero-server/tests/unit/jobs/test_failed_is_never_requeued_6584.py` (the acceptance: the open, the lanes left to look),
+  `fichero-server/tests/unit/execution/test_failed_is_never_requeued_6584.py` (the acceptance: the open, the lanes left to look),
   `fichero-server/tests/unit/importers/test_derivative_failures_are_loud_6584.py`,
   `fichero-server/tests/unit/jobs/test_rescan_at_open_holds_for_the_alert_6584.py`,
   `fichero-server/tests/unit/jobs/test_relaunch_resumes_only_running_work_6584.py` (the failed and derivative halves).
