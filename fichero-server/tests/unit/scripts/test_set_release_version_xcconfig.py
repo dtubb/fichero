@@ -250,3 +250,11 @@ def test_a_pinned_version_is_stamped_by_both_release_scripts() -> None:
         text = (REPO_ROOT / "scripts" / name).read_text(encoding="utf-8")
         assert "operator controls" not in text and "not auto-stamping" not in text, name
         assert 'STAMP_ARGS+=("$FICHERO_RELEASE_VERSION")' in text, name
+
+
+def test_release_all_passes_skip_app_build_to_the_dmg_stage_and_keeps_the_staged_build_number() -> None:
+    """release.nightly.resume-from-stage: a resumed run packages the staged app, never rebuilds it."""
+    text = (REPO_ROOT / "scripts" / "release-all.sh").read_text(encoding="utf-8")
+    assert "--skip-app-build) SKIP_APP_BUILD=true" in text
+    assert 'DMG_ARGS+=(--skip-app-build)' in text
+    assert '"$SKIP_APP_BUILD" = true ]; then\n  export FICHERO_BUILD_NUMBER="${FICHERO_BUILD_NUMBER:-$(project_setting CURRENT_PROJECT_VERSION)}"' in text

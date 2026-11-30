@@ -9,7 +9,7 @@ set -euo pipefail
 # Usage:
 #   scripts/release-all.sh [--skip-dmg] [--skip-notarize]
 #                          [--skip-testflight | --skip-mac-testflight | --skip-ios-testflight]
-#                          [--mac-only | --ios-only] [--github] [--draft]
+#                          [--skip-app-build] [--mac-only | --ios-only] [--github] [--draft]
 #                          [--dev | --public | --tier <release|beta|alpha|dev>]
 # Default (no flag) = --dev (owner 2026-11-17: "only push --dev by default"): one dev DMG
 # (ALL features), published as a GitHub PRE-RELEASE on the Sparkle dev channel, no site deploy.
@@ -172,6 +172,7 @@ preflight_codesign_access() {
 
 SKIP_DMG=false
 SKIP_NOTARIZE=false
+SKIP_APP_BUILD=false
 RUN_MAC_TESTFLIGHT=true
 RUN_IOS_TESTFLIGHT=true
 RUN_GITHUB=false
@@ -187,6 +188,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --skip-dmg) SKIP_DMG=true ;;
     --skip-notarize) SKIP_NOTARIZE=true ;;
+    --skip-app-build) SKIP_APP_BUILD=true ;;  # resume a run after the app is built and staged: the DMG stage packages it
     --skip-testflight)
       RUN_MAC_TESTFLIGHT=false
       RUN_IOS_TESTFLIGHT=false
@@ -284,7 +286,9 @@ echo "Sparkle feed: $SPARKLE_FEED_URL"
 # build number is one above BOTH the local stamp and every published build
 # (live appcast + release tags), pinned version or not. A TestFlight-only or
 # publish-only run keeps the build of the DMG it goes with.
-if [ "$SKIP_DMG" = false ]; then
+if [ "$SKIP_DMG" = false ] && [ "$SKIP_APP_BUILD" = true ]; then
+  export FICHERO_BUILD_NUMBER="${FICHERO_BUILD_NUMBER:-$(project_setting CURRENT_PROJECT_VERSION)}"  # the staged app keeps its build number
+elif [ "$SKIP_DMG" = false ]; then
   NEXT_BUILD="$(guard next-build)" || { echo "error: cannot choose a build number (see above)." >&2; exit 1; }
   export FICHERO_BUILD_NUMBER="${FICHERO_BUILD_NUMBER:-$NEXT_BUILD}"
 fi
@@ -566,6 +570,7 @@ if [ "$SKIP_DMG" = false ]; then
     echo
     echo "── DMG [$DMG_TIER → $(basename "$TIER_DMG_PATH")]: build + Developer ID sign ──"
     DMG_ARGS=(--skip-backend)
+    if [ "$SKIP_APP_BUILD" = true ]; then DMG_ARGS+=(--skip-app-build); fi
     # `if`, not `[ … ] && …`. This script is `set -euo pipefail`, so a bare
     # test-and-append whose test fails IS a failing statement and would abort
     # the release the moment somebody passed --skip-notarize.
