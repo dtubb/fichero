@@ -30,6 +30,7 @@ class StandIn:
         self.whoami_status = 200
         self.create_refusal: tuple[int, str] | None = None  # e.g. (402, 'no credits') on starting a job
         self.drop_connection = False  # the next request on a job route is cut off
+        self.on_start: Any = None  # called with (job_id, body) when a job starts: a test's stand-in for the hardware running it
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -76,6 +77,8 @@ class StandIn:
                                           "arguments": body.get("arguments"), "status": {"stage": "RUNNING", "message": None},
                                           "owner": {"id": "u1", "name": path[2], "type": "user"}}
                     outer.logs[job_id] = ["===== Job started =====", "starting"]
+                    if outer.on_start:
+                        outer.on_start(job_id, body)
                     return self._send(outer.jobs[job_id])
                 if path[:2] == ["api", "jobs"] and len(path) == 5 and path[4] == "cancel":
                     outer.finish(path[3], "CANCELED")
