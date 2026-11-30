@@ -62,6 +62,18 @@ Never simplify away validation at a trust boundary or error handling that preven
 Fail loudly: no fallback chains, no default that quietly substitutes a value. A rename is atomic: every caller repointed
 in the same commit.
 
+## Build on what exists
+
+Improve what is there; don't add a second one. Before writing a function, type, view, route, store, client, cache,
+job runner or prompt, search for code that already does the job by what it DOES, not its name (jcodemunch
+search_symbols, find_similar_symbols, search_text) across the whole repository: the app, the engine and the
+builder. Extend or fix that, and move its callers if you must change its shape. If you replace a
+path, delete the old one in the same step, with every caller moved; never leave two. Use what the platform and the standard
+library already give (the OS frameworks and system controls, the language's standard library, the installed
+packages) before writing your own. Logic lives in one place, never copied between layers. A spec change extends the spec that owns the
+behaviour; never start a new spec for something one already covers, and fold any older plan or note it supersedes
+into that spec. Your DONE says what you reused and what you deleted.
+
 ## Prose
 
 - No reassuring words in a docstring, comment, commit or spec line without a test that proves them. State what the code does.

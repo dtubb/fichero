@@ -33,7 +33,7 @@ def test_the_brief_names_the_template_the_issue_the_guards_and_the_proposed_stat
     assert "TEMPLATE-MARKER" in text and "Issue #42: Thing" in text and "THING_WIDGET" in text
     for guard in ("check_spec_behaviors_are_tagged", "check_spec_build_order_shape", "check_specs_have_tests"):
         assert guard in text
-    assert "> **Status: PROPOSED**" in text and "docs/contributor_manual/specs/<area>/" in text and "ONE spec file" in text
+    assert "> **Status: PROPOSED**" in text and "docs/contributor_manual/specs/<area>/" in text and "Build on what exists" in text and "only when no spec covers the area" in text
     assert "opus" in capsys.readouterr().out, "the role's model is printed"
 
 
