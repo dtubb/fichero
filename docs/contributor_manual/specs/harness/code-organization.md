@@ -306,6 +306,58 @@ runs on the builder, not by a sweep: the files a batch adds or moves are judged 
 | generated warnings fixed at source | — | [GAP] same guard + the generator range cap |
 | Python type warnings | — | [GAP] `check_pyright_ratchet` |
 
+### G. Duplicate and dead code (review of 2026-11-30)
+
+A review of both trees at `5e0333fe8e`, asked for by the owner on 2026-11-30: `reviews/2026-11-30-duplicate-and-dead-code.md`
+has the evidence, the ranked table, the owner's questions and the removal batches. Measured there: 58 dead Swift files
+(32 with no reference, 26 reached only by tests; `check_dead_files.py` knows 8 of them); 301 Swift declarations with no
+reference and 280 named only in tests; 7 dead engine modules and 7 built but never wired in; 97 Python symbols with no
+reference and 191 named only in tests; 260 operations that no hand-written code calls; 30 parallel systems. Two lines
+above are measured again: `code-org.dead.no-unused-python` says one module has no reference anywhere, and the count
+is 7; `code-org.folders.python-no-shim-modules` is tagged [OK], and seven modules have that shape today (six under
+`workflows/` since 2026-11-01, and `citations/renderer.py`), because `check_file_placement` judges only the files a
+batch adds. Neither line's text or tag is changed here; the lines below carry what is owed.
+
+- `code-org.dead.swift-declarations-counted` [GAP] — Dead Swift code is counted by declaration (function, property,
+  type), not only by file: a declaration with no reference in the app or its tests is reported with its file, line and
+  extent, against a committed baseline that never rises. Today 301 declarations (3,177 lines) outside the dead files
+  have no reference, and the file guard judges a file by its primary type only. `periphery` gives the number once it
+  runs nightly (`code-org.dead.no-unused-files-swift`); until then a reference-count scan does, with the false
+  positives the review measured (2 of 45, both system protocol witnesses) in its allowlist. Not built (#1945; issue
+  to file). Test (to write): guard `check_swift_dead_declarations_ratchet` with a `--self-test` planting one unused
+  function and one protocol witness.
+- `code-org.dead.tests-only-counted-in-both-trees` [GAP] — Code that only a test reaches is counted in both trees, by
+  symbol. `vulture` runs over source and tests together and cannot see it: of the 191 Python symbols named only in
+  tests, it flags 11. The count (Python 191 symbols; Swift 280 declarations and 26 files) is a committed baseline that
+  never rises; a test seam kept on purpose carries a waiver naming its reason (`code-org.dead.waiver`). Not built
+  (#1945; issue to file). Test (to write): a pytest for the guard `review_dead_code` (a temp tree with one function
+  only a test calls is reported as "tests only", and one with a waiver is not).
+- `code-org.dead.route-names-its-caller` [GAP] — Every operation of the contract is called by the app, by hand-written
+  CLI or MCP code, or carries a reason in the endpoint-coverage known-gaps file; an operation reached only through a
+  generated command or tool is counted apart, against a baseline that never rises. Today 260 operations are of that
+  kind, in 13 route modules where no route has a hand-written caller. Waits for the owner's answer to question 1 of
+  the review (whether a generated command counts as a caller); until then the count is reported and gates nothing.
+  Not built (#7174; issue to file). Test (to write): scripts/check_endpoint_coverage_matrix.py gains the
+  "generated surface only" count with its own baseline, and its `--self-test` a route with no hand-written caller.
+- `code-org.dup.flag-has-a-reader-and-an-end` [GAP] — A feature flag has a reader outside the flag store and its
+  tests, and a flag kept as a way back names the issue that removes it. Today 15 accessors in
+  `FeatureManager+Accessors.swift` have no reader, 6 more are read only by tests, and the two canvas renderer flags
+  default on with no control that changes them; in the engine `FICHERO_STREAM_ELEMENTWISE` is set only by tests and
+  `FICHERO_EMBEDDINGS_INT8` by nothing. Not built (#7174; issue to file). Test (to write): guard
+  `check_feature_flags_have_readers` over `features.yaml`, with a `--self-test` planting a flag nobody reads.
+- `code-org.dup.no-second-copy-of-a-function` [GAP] — A function body of 8 or more lines exists once: exact copies
+  across files (comments and whitespace removed) are counted per tree against a baseline that never rises. Today 65
+  clusters in the app (137 members, 911 lines; 30 of 30 sampled are real copies) and 23 in the engine (58 functions,
+  378 lines; 11 of 12). The looser shape match (names blanked) is a report for the monthly review, never a gate: 8 of
+  30 and 11 of 20 sampled were real. Not built (#7174; issue to file). Test (to write): guard
+  `check_duplicate_functions_ratchet` with a `--self-test` planting two identical functions in two files.
+- `code-org.review.monthly-numbers` [GAP] — The duplicate and dead code review is rerun each month from one command
+  that prints its numbers table (dead files, dead declarations, tests-only symbols, operations with no hand-written
+  caller, duplicate clusters) for the commit it read, so one month is compared with the last. Today the scans were
+  one-off scripts outside the repository. Not built (#7174; issue to file). Test (to write): a pytest for the guard
+  `review_dead_code` (`review_dead_code --numbers` over a temp tree with one planted case of each kind prints a count
+  of one for each).
+
 ## Build order
 
 ### Stage 1 — guards first, then the tree
@@ -388,6 +440,28 @@ runs on the builder, not by a sweep: the files a batch adds or moves are judged 
 - Tests: scripts/check_openapi_route_set_current.py, (to write) `check_python_file_size_ratchet` baseline lowered per module
 - Depends on: 1.3, 2.2
 - Size: M (review lanes P4, one module each)
+
+### Stage 3 — duplicate and dead code (review of 2026-11-30)
+
+The counts first, so nothing rises while the review's removal batches lower it. 3.3 waits for the owner's answer.
+
+#### Step 3.1 — declarations and tests-only code are counted
+- Behaviours: `code-org.dead.swift-declarations-counted`, `code-org.dead.tests-only-counted-in-both-trees`, `code-org.review.monthly-numbers`
+- Tests: (to write) `check_swift_dead_declarations_ratchet --self-test`, a pytest for `review_dead_code`
+- Depends on: 1.3
+- Size: M
+
+#### Step 3.2 — flags have readers, functions exist once
+- Behaviours: `code-org.dup.flag-has-a-reader-and-an-end`, `code-org.dup.no-second-copy-of-a-function`
+- Tests: (to write) `check_feature_flags_have_readers --self-test`, `check_duplicate_functions_ratchet --self-test`
+- Depends on: 3.1
+- Size: S
+
+#### Step 3.3 — a route names its caller
+- Behaviours: `code-org.dead.route-names-its-caller`
+- Tests: scripts/check_endpoint_coverage_matrix.py (the "generated surface only" count and its baseline)
+- Depends on: 3.1
+- Size: S
 
 ## Test matrix
 
