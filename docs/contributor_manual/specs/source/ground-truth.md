@@ -91,12 +91,11 @@ model's verdict never overrules it. Imported transcriptions (PAGE, ALTO, TEI) ar
   person is anyone correcting as they work (the owner, a student, a research assistant), and what they started from does
   not matter: a model's transcription corrected by hand is a person's reading; no figure waits on a paid expert. The
   blind-hands benchmark reads this mark (`hands.truth.reference-is-a-persons-or-says-so`, `source/read-any-hand.md`).
-  *Test (`fichero-server/tests/unit/api/test_ground_truth_is_a_reading.py`):* marking a
-  reading makes the line count for the person set; a model's write never sets the flag. Built: the action
-  `reading.ground_truth` and its route, which store the person and the time, clear the other marks at the same kind and
-  level, refuse a model and undo to the previous mark; a marked counting line has the maker `marked` in
+  Built: the action `reading.ground_truth` and its route, which store the person and the time, clear the other marks at
+  the same kind and level, refuse a model and undo to the previous mark; a marked counting line has the maker `marked` in
   `training/kraken_set.line_makers`. Not built: a correction or a chosen reading marked by that act, the app's control,
-  the page's pass mark marking each of its readings.
+  the page's pass mark marking each of its readings. *Test:* `fichero-server/tests/unit/api/test_ground_truth_is_a_reading.py`
+  (marking a reading makes the line count for the person set; a model's write never sets the flag).
 - `truth.mark.on-a-region` — **[PARTIAL]** (#5525) a region or table segment is marked ground truth the same way; the YOLO set
   (`training/yolo_set.py` `persons_regions`) reads the mark beside provenance `human`. Built: the action
   `segment.ground_truth` (#4947) and its route `POST /api/segments/ground-truth` mark one region or many (a page's regions or a
