@@ -663,6 +663,9 @@
 			);
 			shellPath = /bin/sh;
 			shellScript = (
+				"# Build identity (commit, branch, date, tree state, configuration) for About and the support header (#7107); every configuration, before any early exit below.",
+				"\"${SRCROOT}/../scripts/stamp_build_info_into_app.sh\" \"${BUILT_PRODUCTS_DIR}/${INFOPLIST_PATH}\" \"${CONFIGURATION}\"",
+				"",
 				"# --- App Store configuration (sandboxed engine in Contents/Helpers; #5730, one target, one phase) ---",
 				"mas_embed() {",
 				"# Embed the briefcase-built engine into the App Store app bundle — SANDBOXED.",
