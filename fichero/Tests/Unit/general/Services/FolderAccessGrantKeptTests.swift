@@ -1,0 +1,79 @@
+@testable import Fichero
+import Foundation
+import XCTest
+
+/// #7116: the app asked again and again to grant access to the same folder. A stale bookmark (each Xcode build
+/// has a new signature) must be refreshed, not re-asked; a path under a granted parent needs no new grant; and
+/// the panel names the exact folder and why.
+#if os(macOS)
+@MainActor
+final class FolderAccessGrantKeptTests: XCTestCase {
+    private struct Refused: Error {}
+
+    func testStaleBookmarkIsRefreshedWithoutAPrompt() {
+        let old = Data("old".utf8)
+        let fresh = Data("fresh".utf8)
+        let url = URL(fileURLWithPath: "/Users/Shared/x/Originals")
+        var refreshed: [URL] = []
+        let result = FolderAccessManager.restoredBookmarks(
+            ["/Users/Shared/x/Originals": old],
+            resolve: { _ in (url, true) },
+            refresh: { refreshed.append($0); return fresh }
+        )
+        XCTAssertEqual(refreshed, [url], "the stale bookmark is minted again from the resolved folder")
+        XCTAssertEqual(result.bookmarks, ["/Users/Shared/x/Originals": fresh], "the refreshed bookmark replaces the stale one")
+        XCTAssertEqual(result.folders, [url], "the folder stays granted: nothing is asked")
+    }
+
+    func testStaleBookmarkThatMovedIsStoredUnderItsNewPath() {
+        let moved = URL(fileURLWithPath: "/Users/Shared/x/Moved")
+        let result = FolderAccessManager.restoredBookmarks(
+            ["/Users/Shared/x/Was": Data("old".utf8)],
+            resolve: { _ in (moved, true) },
+            refresh: { _ in Data("fresh".utf8) }
+        )
+        XCTAssertEqual(Set(result.bookmarks.keys), ["/Users/Shared/x/Moved"])
+    }
+
+    func testUnresolvableBookmarkIsDroppedAndAFailedRefreshKeepsNothingStale() {
+        let result = FolderAccessManager.restoredBookmarks(
+            ["/a": Data("1".utf8), "/b": Data("2".utf8)],
+            resolve: { data in
+                if data == Data("1".utf8) { throw Refused() }
+                return (URL(fileURLWithPath: "/b"), true)
+            },
+            refresh: { _ in throw Refused() }
+        )
+        XCTAssertTrue(result.bookmarks.isEmpty)
+        XCTAssertTrue(result.folders.isEmpty)
+    }
+
+    func testPathUnderAGrantedParentNeedsNoNewGrant() {
+        let grants = ["/Users/Shared/x/Documents"]
+        XCTAssertNotNil(FolderAccessManager.coveringGrant(for: "/Users/Shared/x/Documents/a/b.pdf", in: grants))
+        XCTAssertNotNil(FolderAccessManager.coveringGrant(for: "/Users/Shared/x/Documents", in: grants))
+    }
+
+    func testSiblingWithTheSamePrefixIsNotCovered() {
+        XCTAssertNil(FolderAccessManager.coveringGrant(for: "/Users/Shared/x/Documents2/a.pdf", in: ["/Users/Shared/x/Documents"]))
+    }
+
+    func testASymlinkSpellingOfAGrantedFolderIsCovered() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("FicheroTests-grant-\(UUID().uuidString)", isDirectory: true)
+        let real = root.appendingPathComponent("real", isDirectory: true)
+        let link = root.appendingPathComponent("link")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        defer { try? FileManager.default.removeItem(at: root) }
+        XCTAssertNotNil(FolderAccessManager.coveringGrant(for: link.appendingPathComponent("a.pdf").path, in: [real.path]))
+    }
+
+    func testTheAlertNamesTheFolderAndWhy() {
+        let request = LibraryAccessGrant.Request(sourceFolder: URL(fileURLWithPath: "/Users/Shared/x/Box/Marshall"))
+        XCTAssertTrue(request.message.contains("/Users/Shared/x/Box/Marshall"), request.message)
+        XCTAssertTrue(request.message.contains("originals"), "it says why: \(request.message)")
+        XCTAssertEqual(request.directoryURL.path, "/Users/Shared/x/Box/Marshall")
+    }
+}
+#endif
