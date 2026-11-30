@@ -32,11 +32,23 @@ struct ToolbarFollowsContentTests {
 
     @Test("the Activity filter is drawn where the centre shows rows, not over Graph, Visual or the full-size graphs")
     func activityFilter() {
-        #expect(ToolbarFollowsContent.activityFilterShown(showsHead: true, offersCentreViews: true, graphsFull: false, centreIsTable: false))
-        #expect(ToolbarFollowsContent.activityFilterShown(showsHead: false, offersCentreViews: true, graphsFull: false, centreIsTable: true))
-        #expect(!ToolbarFollowsContent.activityFilterShown(showsHead: false, offersCentreViews: true, graphsFull: false, centreIsTable: false))
-        #expect(!ToolbarFollowsContent.activityFilterShown(showsHead: false, offersCentreViews: true, graphsFull: true, centreIsTable: true))
-        #expect(ToolbarFollowsContent.activityFilterShown(showsHead: false, offersCentreViews: false, graphsFull: false, centreIsTable: false))
-        #expect(!ToolbarFollowsContent.activityFilterShown(showsHead: false, offersCentreViews: false, graphsFull: true, centreIsTable: false))
+        #expect(ToolbarFollowsContent.activityFilterShown(
+            showsHead: true, offersCentreViews: true, graphsFull: false, centreIsTable: false
+        ))
+        #expect(ToolbarFollowsContent.activityFilterShown(
+            showsHead: false, offersCentreViews: true, graphsFull: false, centreIsTable: true
+        ))
+        #expect(!ToolbarFollowsContent.activityFilterShown(
+            showsHead: false, offersCentreViews: true, graphsFull: false, centreIsTable: false
+        ))
+        #expect(!ToolbarFollowsContent.activityFilterShown(
+            showsHead: false, offersCentreViews: true, graphsFull: true, centreIsTable: true
+        ))
+        #expect(ToolbarFollowsContent.activityFilterShown(
+            showsHead: false, offersCentreViews: false, graphsFull: false, centreIsTable: false
+        ))
+        #expect(!ToolbarFollowsContent.activityFilterShown(
+            showsHead: false, offersCentreViews: false, graphsFull: true, centreIsTable: false
+        ))
     }
 }
