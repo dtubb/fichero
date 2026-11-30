@@ -207,7 +207,7 @@ a box and how sure it is stay as its stroke (`layers.state.drawn`), not its colo
 - `layers.translation.person-types-one` — **[GAP]** (#5414) a person can type a line's
   translation in the lines mode (a second field under the transcription when the layer is on). It
   is saved as a person's reading of kind `translation`, through the same save action as a
-  transcription edit (one code path, `source/line-editor.md` `source.lineeditor.strip`, #5209).
+  transcription edit (one code path, `source/editable-reader.md` `source.lineeditor.strip`, #5209).
 - `layers.translation.target-direction` — **[GAP]** (#4938) a translation is drawn in its own
   language's script and direction, not the source line's: an English translation of a vertical
   Chinese line reads left to right under (or beside) the column. Today a reading has `language`

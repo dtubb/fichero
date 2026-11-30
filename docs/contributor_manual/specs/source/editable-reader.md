@@ -8,11 +8,12 @@
 > Design-led. **Status: DRAFT — awaiting the design lead's rulings before tests or code.**
 > Written 2026-09-30 from the code and the source-model specs as they stood that day. This spec
 > does NOT restate the editing rules already written in
-> [`segment-editor.md`](segment-editor.md) (`source.textedit.*`),
-> [`line-editor.md`](line-editor.md) (`source.lineeditor.*`) and
+> [`segment-editor.md`](segment-editor.md) (`source.textedit.*`) and
 > [`readings-and-apparatus.md`](readings-and-apparatus.md) (`source.reading.*`). It names them,
 > says what is built, and adds only what #5289 asks for that they do not cover. Where this file
 > and those differ, those win until the design lead rules otherwise.
+> The line editor's spec (`source.lineeditor.*`, #5209, #5211, #5212) was folded into this file on
+> 2026-11-30 (see History); this file is now where those behaviours are defined.
 
 ## Intent (the design)
 
@@ -33,6 +34,27 @@ Lives in: the WebKit Reader (`fichero-server/src/fichero_server/api/templates/do
 `ReaderTextEditRunner.swift`, `ReaderTextEdit.swift`), and the engine's audited actions
 (`representation.create`, `segment.split`, `segment.merge`, `reading_order.place`).
 
+### The line editor: one editor, three homes (from the line editor's spec, #5209, #5211, #5212)
+
+The maintainer, 2026-09-28: transcribing a manuscript means looking at one line of ink and typing what it says,
+then the next line, and the next, without hunting for either. eScriptorium's transcription panel and
+Transkribus's line editor are built around exactly that pairing: the picture of the line, and a field for
+its text, with a key to move on. Fichero already cuts every line's picture (`GET /api/segments/{id}/picture`)
+and already saves a typed line as a person's reading with a stale check and ⌘Z (`ReaderTextEditRunner`).
+The line editor puts the two together.
+
+It is ONE editor with three homes, so the three can never disagree about how a line is saved. It adds no new
+way to WRITE a reading: every home below saves through the Reader's one path.
+
+| Home | Where | Issue |
+|---|---|---|
+| The Segments pane's strip | a column of line pictures, each with its field under it | #5209 |
+| The Preview image | a field opened over the line, on the page itself | #5211 |
+| The Inspector | Edit… on the reading that counts (built, #5201) | #5201 |
+
+It fits the ruled three-column workspace (pane linking rulings, 2026-09-19). The Preview is on one side and
+the Segments strip in the middle, and the Inspector follows the focused line.
+
 ## Prior art / best practices (don't invent from scratch)
 
 - **Descript** (the maintainer's model): the transcript is the editing surface; an edit to the
@@ -43,7 +65,7 @@ Lives in: the WebKit Reader (`fichero-server/src/fichero_server/api/templates/do
   re-measures a word when its text changes. eScriptorium stores one transcription per line per
   "transcription layer", which is this model's set of readings.
 - **PAGE XML and ALTO** carry `TextLine` and `Word` with their own coordinates and text. PAGE
-  allows a `custom` attribute, which `line-editor.md` already uses to mark estimated geometry.
+  allows a `custom` attribute, which `source.lineeditor.estimated-words` below already uses to mark estimated geometry.
 - **Forced alignment** (aligning known text to ink or audio) is the established way to recover
   word positions from a corrected line. It needs a recognition model per script. We do not build
   one here; a proportional estimate that is always labelled as an estimate is the honest floor,
@@ -53,6 +75,20 @@ Lives in: the WebKit Reader (`fichero-server/src/fichero_server/api/templates/do
   We reuse it.
 - What we do differently from a word processor: nothing is overwritten. A correction is a new
   reading that outranks the one it corrects (`source.reading.corrections-are-new`, #5175).
+
+### Conventions taken from eScriptorium and Transkribus
+
+- **The picture sits above its text.** Both tools show the line's image directly above the field that
+  holds its transcription, so the eye moves down, not across. Fichero does the same in the strip.
+- **Return goes to the next line.** Both move the cursor on to the following line when you finish one, so
+  a page is typed without the mouse. Fichero: Return or ↓ at a field's end moves to the next line in the
+  page's reading order, and ↑ at a field's start to the previous. ⇧Return inserts nothing. A line is one
+  line; splitting it is the Reader's Return in the middle of a line, `source.textedit.*`.
+- **A virtual keyboard for what the keyboard lacks.** Both offer a configurable palette of special
+  characters. Fichero offers one per script (below).
+- **The line's own direction.** eScriptorium lays a line out in its script's direction. Fichero lays each
+  field out in the line's RESOLVED direction (`source.editor.labels-in-their-direction`): right to left for
+  Syriac, a column for vertical Han.
 
 ## What is built today (2026-09-30)
 
@@ -87,7 +123,7 @@ Lives in: the WebKit Reader (`fichero-server/src/fichero_server/api/templates/do
 
 ## Behaviors
 
-Tags: [OK] built · [PARTIAL] partly built · [MISSING] not built.
+Tags: [OK] built · [PARTIAL] partly built · [MISSING] not built ([GAP] is the same word, kept on the bullets that came from the line editor's spec).
 
 ### The text is editable wherever it is a reading
 
@@ -127,15 +163,20 @@ Tags: [OK] built · [PARTIAL] partly built · [MISSING] not built.
 
 ### What is not editable, and saying so
 
-- `reader.edit.not-a-reading-is-read-only` [MISSING] (#5289) — the compare view, a workflow run
+- `reader.edit.not-a-reading-is-read-only` [PARTIAL] (#5289) — the compare view, a workflow run
   log, a table and the knowledge lenses are not editable in the Reader.
+  Built in `fichero-server/src/fichero_server/api/routes/system/views.py` (only the Content view is given a
+  line map, and `makeEditable` in `document_view.html` makes a page editable only when it has one); no test
+  pins it.
 - `reader.edit.read-only-says-why` [PARTIAL] (#5289) — typing into text that cannot be edited
   shows one line naming the reason: the engine is out of reach (built), this view compares
   readings, this text is a table, the page's text is being refreshed. Never a beep and never
   nothing.
-- `reader.edit.a-summary-is-the-models` [MISSING] (#5289) — a summary or a conversion is a
+- `reader.edit.a-summary-is-the-models` [PARTIAL] (#5289) — a summary or a conversion is a
   model's product about the text, not a reading of the source. Whether a person may edit one is
   open question 4; until ruled, it is read-only and says so.
+  Built: a summary and a conversion are served with no line map (`views.py`), so neither takes typing; no
+  test pins it. Not built: saying so.
 
 ### Words and their boxes
 
@@ -145,14 +186,26 @@ and `source.lineeditor.estimated-words` (#5212). These add what each kind of wor
 geometry. All of it happens inside the one `representation.create` the edit already is: one
 audit row, one ⌘Z, worked out by the engine.
 
-- `reader.edit.an-unchanged-word-keeps-its-box` [MISSING] (#5289, #5190) — a word whose token is
+- `reader.edit.an-unchanged-word-keeps-its-box` [PARTIAL] (#5289, #5190) — a word whose token is
   untouched by the edit keeps its segment, its measured shape and its reading, and takes its new
   span in the new line text.
-- `reader.edit.a-removed-word-keeps-its-ink` [MISSING] (#5289, #5190) — a word whose text is
+  Built: a word whose tokens the edit left alone is not retired and nothing writes to its segment
+  (`fichero-server/src/fichero_server/models/word_spans.py`, `words_that_leave`).
+  Tests: `fichero-server/tests/unit/models/test_word_spans.py::test_a_deleted_word_leaves_and_its_neighbours_stay`,
+  `fichero-server/tests/unit/api/test_a_word_left_out_of_its_line_is_retired.py::test_a_line_typed_unchanged_retires_nothing_and_a_machines_line_retires_nothing`.
+  Not built: the word's new span is worked out as a token run inside `words_that_leave` and is neither
+  stored nor served.
+- `reader.edit.a-removed-word-keeps-its-ink` [OK] (#5289, #5190) — a word whose text is
   deleted has its reading retired. Its segment and shape stay: the ink is still on the page.
+  Built: `fichero-server/src/fichero_server/models/word_spans.py`, read at read time by
+  `fichero-server/src/fichero_server/api/routes/document/segment_readings.py`.
+  Tests: `fichero-server/tests/unit/api/test_a_word_left_out_of_its_line_is_retired.py::test_the_word_the_edit_took_out_stops_counting_and_undo_brings_it_back`,
+  `::test_the_export_writes_a_retired_word_with_its_shape_and_no_text`.
 - `reader.edit.an-added-word-is-estimated` [MISSING] (#5289, #5212) — a word typed where there
   was none has no box of its own. It is shown laid along the line between its neighbours, by
   its share of the characters, dashed and labelled estimated. It is never stored as a measurement.
+  Was also stated for every word without geometry by `source.lineeditor.estimated-words` below, which holds
+  the layout rule, the engine's mark and the export.
 - `reader.edit.a-corrected-word-keeps-its-box` [MISSING] (#5289) — a word replaced by exactly one
   word (one token for one token) keeps its segment and measured shape and gets a new word reading
   by the person that corrects the old one. **This differs from the default in
@@ -163,26 +216,137 @@ audit row, one ⌘Z, worked out by the engine.
 - `reader.edit.joined-words-are-joined` [MISSING] (#5289) — two words typed as one become one word
   segment whose shape is the two shapes joined, by the same rule `segment.merge` uses for lines.
   The shape stays measured.
-- `reader.edit.an-estimate-can-be-made-real` [MISSING] (#5212) — dragging or reshaping an
-  estimated word gives it a measured shape (`source.lineeditor.estimated-words`).
-- `reader.edit.the-image-follows` [MISSING] (#5289) — after an edit the Source view draws the
+- `source.lineeditor.estimated-words` — **[GAP]** (#5212) a word with text but no geometry of its own is
+  still shown, laid along its line's baseline. Each word gets its share of the line's length by its share
+  of the line's characters, the spaces between words included.
+  - It is drawn DASHED and labelled "estimated" in the Inspector and on hover. It is never drawn as
+    measured.
+  - Dragging it, or any reshape, gives it real geometry through `segment.update`, and it is no longer
+    estimated.
+
+  **Decided here: the ENGINE computes the estimate,** as it computes the box cut when Return splits a line
+  (the precedent: the split's estimated geometry is the engine's, not the app's). So every surface and
+  every export sees the same estimate.
+  - The engine serves estimated words as segments marked `geometry: estimated` in their metadata. It
+    never stores an estimate as a measurement.
+  - PAGE XML carries the mark on the `Word` (`custom="geometry:estimated"`). ALTO and hOCR have nowhere
+    to say it, and the export's loss report names each estimated word.
+
+  The engine half goes to the bugs lane (bugs2). The app half draws what is served.
+  Was also `reader.edit.an-estimate-can-be-made-real` (#5212), this file's earlier one-line statement of the
+  drag; that id is removed and this bullet is the one definition.
+- `reader.edit.the-image-follows` [PARTIAL] (#5289) — after an edit the Source view draws the
   line's words as they now are, without a reload of the page: measured solid, estimated dashed,
   retired hollow.
-- `reader.edit.a-line-without-words-has-none-made` [MISSING] (#5289) — an edit to a line that has
+  Built: after each edit the runner re-reads the page's segments (`SegmentStore.load(documentId:force:)` in
+  `fichero/fichero/Views/Reader/Knowledge/ReaderTextEditRunner.swift`), and the audit row names the words the
+  edit retired (`fichero-server/tests/unit/api/test_a_word_left_out_of_its_line_is_retired.py::test_the_audit_names_the_words_the_edit_retired`).
+  Not built: drawing an estimated word dashed or a retired word hollow; no view draws a word's state.
+- `reader.edit.a-line-without-words-has-none-made` [PARTIAL] (#5289) — an edit to a line that has
   no word segments creates none. Word boxes are kept right; they are not invented.
+  Built in `fichero/fichero/Views/Reader/Knowledge/ReaderTextEdit.swift` (a typed line only ever becomes
+  `representation.create`, which makes no segment); no test pins it on a line that has no words.
 
 ### Structure, undo, other people
 
 - `reader.edit.return-and-backspace` [PARTIAL] (#5001) — Return splits a line and Backspace joins
   two, as built (`source.textedit.return-splits-the-line`, `…backspace-joins-in-reading-order`).
   When the line has word segments the cut falls between words.
-- `reader.edit.one-undo-per-edit` [PARTIAL] (#5001) — a run of typing on one line is one reading,
+- `reader.edit.one-undo-per-edit` [OK] (#5001) — a run of typing on one line is one reading,
   one audit record and one ⌘Z; the word changes it caused come back with it.
-- `reader.edit.someone-elses-edit` [PARTIAL] (#5001) — an edit to a line someone else has changed
+  Built: `fichero/fichero/Views/Reader/Knowledge/ReaderTextEditRunner.swift` (one `readingEdit` is one
+  `representation.create`); the retiring is read from the counting line reading, so the undo brings the words back.
+  Tests: `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift::testARunOfTypingIsOneReadingOneAuditOneUndo`,
+  `fichero-server/tests/unit/api/test_a_word_left_out_of_its_line_is_retired.py::test_the_word_the_edit_took_out_stops_counting_and_undo_brings_it_back`.
+- `reader.edit.someone-elses-edit` [OK] (#5001) — an edit to a line someone else has changed
   since is refused and the person keeps their words (`source.textedit.stale-keeps-your-words`).
-- `reader.edit.typing-never-waits` [MISSING] (#5289) — what is typed shows at once. Saving a line
+  Built: `representation.create` answers 409 to a stale `expected_counting_id`; the Mac bridge answers the page with the
+  words kept (`ReaderTextEdit.staleAnswer` in `fichero/fichero/Views/Reader/Knowledge/ReaderTextEdit.swift`).
+  Tests: `fichero-server/tests/unit/api/test_stale_keeps_your_words.py`,
+  `fichero-server/tests/unit/api/test_reader_stale_keeps_your_words.py::test_a_stale_line_is_held_never_re_sent`,
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift::testATypedLineAgainstAReadingThatNoLongerCountsKeepsTheWordsAndNamesWhatCounts`.
+- `reader.edit.typing-never-waits` [PARTIAL] (#5289) — what is typed shows at once. Saving a line
   redraws that page only, never the whole Reader, on a document of any length. A budget for the
   save is open question 6.
+  Built: the typed text is the page's own text, shown as typed; a saved line is answered with `lineCommitted`
+  and `refreshPage` in `fichero-server/src/fichero_server/api/templates/document_view.html` patches that one page
+  (`fichero-server/tests/unit/api/test_reader_runs_and_empty_lines.py::test_words_being_typed_survive_the_page_being_re_read`).
+  Not built: the 300 ms budget of open question 6 is neither measured nor pinned; no test under
+  `fichero-server/tests/perf/` saves a line on a long document.
+
+### The line editor: a field per line, in three homes (#5209, #5211, #5212)
+
+Moved here from the line editor's spec on 2026-11-30, ids kept. Agent parity is not a second bullet here:
+everything the line editor does is an existing audited action (`representation.create`, `segment.update`), so
+a script or an agent can do it too; the behaviour is `source.editor.agent-parity` in
+[`segment-editor.md`](segment-editor.md), which applies unchanged.
+
+- `source.lineeditor.one-path` — **[PARTIAL]** (#5209) every home saves a line the way the Reader does.
+  - The message is `ReaderTextEdit.Message.edited`, `basedOn` the reading shown, run through
+    `ReaderTextEditRunner`.
+  - One field's run of typing is one `representation.create`, a person's correction of the reading shown.
+  - It is refused when another reading counts now: stale, nothing written, and Keep Mine / Take Theirs /
+    Compare offered as in the Reader.
+  - ⌘Z undoes it.
+
+  No home has a writer of its own. The Inspector's Edit… already does this (#5201, `InspectorReadingEdit`).
+  Built: the Inspector's Edit…, the Reader's Lines row and the Preview's double-click popover all save through
+  `InspectorReadingEdit.save` and `ReaderTextEditRunner`
+  (`fichero/fichero/Views/Inspector/Source/InspectorReadingEditor.swift`, `fichero/fichero/Models/ReaderLines.swift`).
+  Tests: `fichero/Tests/Unit/general/Views/InspectorEditReadingTests.swift::theReadersMessage`,
+  `fichero/Tests/Unit/general/Views/Reader/ReaderLinesTests.swift::anEditSavesThroughTheInspectorsSaveAsAPersonsReading`.
+  Not built: the strip home; and two writers of their own remain: Correct This Line
+  (`fichero/fichero/Views/Segments/CorrectThisLine.swift`, `POST /api/segments/{id}/correct`, no ⌘Z step) and the
+  native page pane's Edit (`reader.edit.no-second-writer`).
+- `source.lineeditor.strip` — **[GAP]** (#5209) the Segments pane's strip lens becomes the line editor.
+  - Each line shows its picture, cut by the engine as the strip already shows it, with an editable field
+    directly under it holding the line's counting reading.
+  - The field is laid out in the line's resolved direction and set in the line's font
+    (`source.fonts.per-script`).
+  - A line with no reading shows an empty field, and typing in it is Type a Reading
+    (`deleting-words-keeps-ink`).
+  - The strip scrolls to keep the focused line in view, and the focused line is the window's selection,
+    so the Preview highlights its box and the Inspector follows (`source.textedit.one-selection`).
+
+  Not built: the Segments pane's strip (`fichero/fichero/Views/Segments/SegmentsPictureGrid.swift`) shows
+  pictures and no field. The same row (a line's picture above its editable reading, in its direction and font,
+  following the selection) is built in the Reader's Lines lens and is defined there: see
+  `reader.lines.image-above-text`, `reader.lines.edit-saves-a-persons-reading` and `reader.lines.follow-direction`
+  in [`../ui/reader-view.md`](../ui/reader-view.md).
+- `source.lineeditor.moves-by-line` — **[PARTIAL]** (#5209) Return or ↓ at a field's end commits the run and
+  moves to the next line of the page's reading order, and ↑ at a field's start moves to the previous one.
+  - The order is the named order shown, else as written.
+  - At the page's last line, Return moves to the next page's first line when the Preview pages there
+    (‹ ›).
+  - Tab is left to the system (focus).
+
+  Built in `fichero/fichero/Views/Reader/Page/Lines/ReaderLinesView.swift` (Return in a line's field saves the
+  run, `onSubmit`); no test pins it. Not built: moving to the next or the previous line's field, the named order,
+  the next page.
+- `source.lineeditor.special-characters` — **[GAP]** (#5209) a palette of the characters the script uses
+  that a keyboard lacks:
+  - MUFI's medieval Latin for Latin pages;
+  - the vowel points and diacritics for Syriac and Hebrew;
+  - a project's own set, which a project can add to.
+
+  It is opened from the field, and a click inserts at the caret. It shows the recently used characters
+  first, and it is drawn in the bundled fonts (`source.fonts.bundled`), so a MUFI character is a glyph,
+  not a box. The macOS Character Viewer stays available.
+- `source.lineeditor.on-the-image` — **[PARTIAL]** (#5211) double-clicking a line on the Preview image, or
+  Return on the selected line, opens a field OVER the line on the page.
+  - The field is placed along the line's baseline, in its direction and its font.
+  - It saves through the one path (`one-path`). Escape cancels it; Return commits and moves to the next
+    line (`moves-by-line`).
+  - A vertical line's field is a column over the column.
+  - Reading mode never opens it. It belongs to Edit Segments, or to a Transcribe preset that turns it on.
+
+  Built: a double-click on a line's box opens a popover holding the line's picture and its editable reading,
+  saved through the one path; that popover is defined as `preview.segment.double-click-popover` in
+  [`../ui/preview-surface.md`](../ui/preview-surface.md) and is not defined again here.
+  Tests: `fichero/Tests/Unit/general/Views/Reader/ReaderLinesTests.swift::aDoubleClickedBoxOpensTheLinesModesRowForItsSegment`.
+  Not built: a field over the line along its baseline, Return on the selected line, Escape, Return moving on, the
+  column field. The double-click's newer rule is `source.editor.right-click-selects-first-double-click-edits`
+  (#6413) in [`segment-editor-crud.md`](segment-editor-crud.md).
 
 ### Comparing readers: the diff lens (#5900)
 
@@ -200,6 +364,105 @@ audit row, one ⌘Z, worked out by the engine.
   fewer than two passes it says so in one line. *Tests:* the baseline choice, the diff marks and the pick call in test, when built: `CompareLensTests`; the
   engine's answer is test, when built: `test_compare_readers_5900`.
 
+## Build order
+
+### Stage 1 — One writer, and saying why
+
+#### Step 1.1 — Every home saves a line through the Reader's runner; no writer of its own is left (#5289)
+- Behaviours: `reader.edit.no-second-writer`, `source.lineeditor.one-path`
+- Tests: fichero/Tests/Unit/general/Views/InspectorEditReadingTests.swift (extended), fichero/Tests/Unit/general/Views/Reader/CorrectThisLineTests.swift (extended)
+- Size: M
+
+#### Step 1.2 — Text that is not a reading takes no typing and one line says why (#5289)
+- Behaviours: `reader.edit.not-a-reading-is-read-only`, `reader.edit.read-only-says-why`, `reader.edit.a-summary-is-the-models`
+- Tests: fichero-server/tests/unit/api/test_reader_line_map.py (extended), fichero-server/tests/unit/api/test_reader_out_of_reach_is_read_only.py (extended)
+- Size: S
+
+#### Step 1.3 — Typing on a line of the Content view, with Return's cut between words (#5001)
+- Behaviours: `reader.edit.content-is-editable-by-line`, `reader.edit.return-and-backspace`
+- Tests: fichero-server/tests/unit/api/test_return_splits_the_line.py (extended), fichero-server/tests/unit/api/test_reader_typing.py (extended), fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended)
+- Size: M
+
+### Stage 2 — Words keep the right boxes (engine)
+
+#### Step 2.1 — An unchanged word keeps its box and takes its span, a corrected word keeps its box, a line without words gains none (#5289)
+- Behaviours: `reader.edit.an-unchanged-word-keeps-its-box`, `reader.edit.a-corrected-word-keeps-its-box`, `reader.edit.a-line-without-words-has-none-made`
+- Tests: the word-box test to write in fichero-server/tests/unit/api/ (the file the Test matrix names), fichero-server/tests/unit/models/test_word_spans.py (extended)
+- Size: M
+
+#### Step 2.2 — One word typed as two is cut; two typed as one are joined (#5289)
+- Behaviours: `reader.edit.a-split-word-is-cut`, `reader.edit.joined-words-are-joined`
+- Tests: the word-box test to write in fichero-server/tests/unit/api/ (the file the Test matrix names)
+- Depends on: 2.1
+- Size: M
+
+#### Step 2.3 — A word without geometry is served as an estimate, marked, exported with the mark, and a drag makes it measured (#5212)
+- Behaviours: `source.lineeditor.estimated-words`, `reader.edit.an-added-word-is-estimated`
+- Tests: the word-box test to write in fichero-server/tests/unit/api/ (the file the Test matrix names), fichero-server/tests/unit/api/test_a_word_left_out_of_its_line_is_retired.py (extended, the export), fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended, the drawing and the drag)
+- Depends on: 2.1
+- Size: M
+
+### Stage 3 — The image and the save
+
+#### Step 3.1 — After an edit the Source view draws measured, estimated and retired words without a reload (#5289)
+- Behaviours: `reader.edit.the-image-follows`
+- Tests: fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended)
+- Depends on: 2.2, 2.3
+- Size: M
+
+#### Step 3.2 — A saved line redraws one page within the budget on a long document (#5289)
+- Behaviours: `reader.edit.typing-never-waits`
+- Tests: fichero-server/tests/unit/api/test_reader_runs_and_empty_lines.py (extended), a load test to write in fichero-server/tests/perf/
+- Depends on: 2.1
+- Size: S
+
+### Stage 4 — Every reading is editable
+
+#### Step 4.1 — A page with text and no line map takes a page-level reading (#5289)
+- Behaviours: `reader.edit.a-page-without-lines-is-editable`
+- Tests: the any-reading test to write in fichero-server/tests/unit/api/ (the file the Test matrix names), fichero-server/tests/unit/api/test_routes_views.py (extended)
+- Depends on: 1.2
+- Size: M
+
+#### Step 4.2 — A translation, and any other reading kind, is edited in place as a new reading (#5289)
+- Behaviours: `reader.edit.translation-is-editable`, `reader.edit.other-readings-are-editable`
+- Tests: the any-reading test to write in fichero-server/tests/unit/api/ (the file the Test matrix names), fichero-server/tests/unit/api/test_routes_views.py (extended)
+- Depends on: 4.1
+- Size: M
+
+#### Step 4.3 — The iPad and iPhone Readers send the same edit messages through the same runner (#5289)
+- Behaviours: `reader.edit.ios-and-ipad`
+- Tests: fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended, through the iOS coordinator)
+- Depends on: 1.1
+- Size: M
+
+### Stage 5 — The line editor's homes
+
+#### Step 5.1 — The Segments strip has a field under each line's picture, and Return and the arrows move line by line (#5209)
+- Behaviours: `source.lineeditor.strip`, `source.lineeditor.moves-by-line`
+- Tests: fichero/Tests/Unit/general/Models/SegmentsPaneTests.swift (extended), fichero/Tests/Unit/general/Views/Reader/ReaderLinesTests.swift (extended)
+- Depends on: 1.1
+- Size: M
+
+#### Step 5.2 — A field opens over the line on the Preview image (#5211)
+- Behaviours: `source.lineeditor.on-the-image`
+- Tests: fichero/Tests/Unit/general/Views/Reader/ReaderLinesTests.swift (extended)
+- Depends on: 5.1
+- Size: M
+
+#### Step 5.3 — A palette inserts the characters the keyboard lacks (#5209)
+- Behaviours: `source.lineeditor.special-characters`
+- Tests: fichero/Tests/Unit/general/Views/InspectorEditReadingTests.swift (extended; the palette's own test to write beside it)
+- Depends on: 5.1
+- Size: M
+
+### Stage 6 — Comparing readers
+
+#### Step 6.1 — The Reader's diff lens shows the ticked passes against a chosen baseline (#5900)
+- Behaviours: `reader.compare.diff-lens`
+- Tests: fichero-server/tests/unit/api/test_compare_readers_5900.py, fichero/Tests/Unit/general/Models/CompareViewTests.swift (extended)
+- Size: M
+
 ## Where the code and the specs disagree
 
 1. `source.textedit.an-edited-line-reads-from-itself` is tagged GAP (#5190) and is built and
@@ -208,7 +471,7 @@ audit row, one ⌘Z, worked out by the engine.
    its own. The native page pane has one.
 3. The source model calls a translation a reading. The engine stores it as an artifact and
    nothing creates a translation reading.
-4. `line-editor.md` has the engine mark estimated words `geometry: estimated`. The one estimate
+4. `source.lineeditor.estimated-words` has the engine mark estimated words `geometry: estimated`. The one estimate
    the engine makes today is marked `cut: estimated`, and the app reads neither.
 5. `ReaderLens.swift` says translation "does not exist" as a lens; it exists as a choice in the
    Page tab's representation menu.
@@ -224,7 +487,7 @@ Tests follow the rulings. This is what would pin the design.
 | Backend (pytest) | y | real files: a PAGE XML page with words, edited, exports words with the right marks | the formats harness |
 | Pure rule (Swift) | y | the read-only reasons; which views are editable | `fichero/Tests/Unit/general/Views/Reader/…` |
 | Availability (Swift) | y | the iOS bridge routes every edit message; the native page pane has no writer of its own | same, through the real coordinator |
-| MCP | y | an agent's edit goes through the same actions (`source.lineeditor.agent-parity`) | `fichero-mcp/tests/test_mcp_generated.py` |
+| MCP | y | an agent's edit goes through the same actions (`source.editor.agent-parity` in `segment-editor.md`) | `fichero-mcp/tests/test_mcp_generated.py` |
 | CLI | n | | |
 | Click-around (XCUITest, Mac) | y | type a word, see the box; ⌘Z, see it back | `fichero/Tests/UI/…` |
 | iPhone (iOS) | y | the edit path on iPhone | `fichero-ui-ios` plan |
@@ -236,7 +499,7 @@ Tests follow the rulings. This is what would pin the design.
 | Audience | Doc leg | This feature? | Lives in |
 |----------|---------|---------------|----------|
 | User | user manual + screenshot | y | the maintainer's manual: editing in the Reader |
-| Contributor | developer docs | y | this spec; `segment-editor.md`; `line-editor.md` |
+| Contributor | developer docs | y | this spec; `segment-editor.md` |
 | AI / agent | MCP tool description | y | the descriptions of `representation.create`, `segment.split`, `segment.merge` |
 | Scripter | CLI `--help` | n | |
 | Reference | capability/endpoint reference | y | generated |
@@ -260,6 +523,16 @@ It is the picture the manual uses.
 |---|---|---|---|---|
 | `reader.readOnlyReason` | the reason itself | none | [MISSING] | [MISSING] |
 | `source.word.<id>` | the word's text | Estimated position / Retired, when so | [MISSING] | [MISSING] |
+
+## Out of scope
+
+From the line editor's spec:
+
+- A second writer for any home. The Reader's runner is the only path.
+- Recognising the line as you type (suggestions from a model). That is a later layer, #2056.
+- Keyboard layouts. The OS switches those; the palette only inserts characters.
+- Word boxes and cut marks on the page. The word layer and its link to the field's selection are
+  `../ui/segment-editor.md` (`segment-editor.word-view`).
 
 ## Open questions for the creative director
 
@@ -289,3 +562,12 @@ It is the picture the manual uses.
    design?
 9. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: no lock. **Always editable, and accidents.** With no mode, a stray key edits a line. Recommended: no
    lock; ⌘Z, the kept earlier reading and the audit trail are the protection.
+
+## History
+
+- 2026-11-30: the line editor's spec (its own file in this directory until then; DRAFT, #5209, #5211, #5212) was
+  folded into this file and deleted. Its six behaviours kept their ids (`source.lineeditor.one-path`, `strip`, `moves-by-line`,
+  `special-characters`, `on-the-image`, `estimated-words`); its seventh, `source.lineeditor.agent-parity`, became
+  a pointer to `source.editor.agent-parity` in `segment-editor.md`; `reader.edit.an-estimate-can-be-made-real`
+  was removed in favour of `source.lineeditor.estimated-words`. Its intent, its conventions and its out-of-scope
+  list are in the sections above.

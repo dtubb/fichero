@@ -707,7 +707,7 @@ asks.
 **Specs that say the same thing twice**
 1. Two files named `segment-editor.md` (`source/`, approved, and `ui/`, draft "awaiting approval"); both define Join,
    the Knife and cutting words. Plus `segment-editor-crud.md`, `segment-actions.md` (65 lines),
-   `segment-representations.md` (says another spec wins), `line-editor.md`. Merge: `ui/segment-editor.md` into
+   `segment-representations.md` (says another spec wins), the line editor's spec (folded into `editable-reader.md` on 2026-11-30). Merge: `ui/segment-editor.md` into
    `source/segment-editor.md` as its Tools chapter, ids kept; `segment-actions.md` into the crud spec;
    `segment-representations.md` to a pointer.
 2. Five training specs each claim the gate or the bake-off: `distillation.md` (the loop and the one gate),
@@ -1319,7 +1319,7 @@ Status words: **built** (behaviours mostly [OK]), **partly built**, **specced** 
 | 4. Cleaning and post-correction | `source/historical-text-normalization.md`, `source/readings-and-apparatus.md` (editorial facts), `source/formats-and-training.md` (TEI) | partly built | **character-level post-correction** (ByT5-class) as a job, with its A/B; add to the registry |
 | 5. Entities, relations, time, place | `kg/*`, `source/historical-text-normalization.md` (dates), `explore/time.md`, `explore/place.md` | partly built | **project gazetteer and canonical name list** (see below) |
 | 6. Grounding and maps | `source/maps-and-georeference.md`, `kg/kg-enrichment.md` | partly built | Wikidata and gazetteer enrichment at project level (below) |
-| 7. Curation and editing | `source/segment-editor.md`, `ui/segment-editor.md` (the tools: merge, knife, reassign, marker, paintbrush, outline from baseline, order, word and character cuts; DRAFT 2026-11-13), `source/line-editor.md`, `source/editable-reader.md`, `safety/*` | partly built | none new |
+| 7. Curation and editing | `source/segment-editor.md`, `ui/segment-editor.md` (the tools: merge, knife, reassign, marker, paintbrush, outline from baseline, order, word and character cuts; DRAFT 2026-11-13), `source/editable-reader.md` (holds the line editor since 2026-11-30), `safety/*` | partly built | none new |
 | 8. Model adaptation | `compute/distillation.md` (the ONE loop for every recipe step: teach, correct, train, evaluate, run anywhere, publish; rewritten 2026-11-19), `compute/jobs-and-fine-tuning.md` (the job, the trainers, publishing), `compute/training-and-evaluation.md` (the sheet, the scorers, the A/B), `ui/models-and-compute-window.md` (its UI, the Models and Cluster window), `compute/remote-compute.md` | partly built for reading a line; specced for the other steps (`reviews/2026-11-19-distil-every-step-review.md`) | **the projects harness and the improvement loop** (below) |
 | 9. Knowledge and search | `kg/*`, `ui/search.md`, `explore/meaning.md`, `explore/networks.md` | partly built | graph embeddings as proposals: fold into `explore/networks.md` |
 | 10. Natural-language generation | `kg/kg-readable-representation.md` | partly built | **summaries that show, not tell** (below) |
