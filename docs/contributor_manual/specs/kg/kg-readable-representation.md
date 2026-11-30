@@ -125,22 +125,14 @@ often the wrong subject; not multilingual.
 
 ### A. Rendering architecture — one renderer, not five
 
-- `kg.read.one-renderer` — **[BROKEN]** (#4832) there are FIVE renderers touching KG
-  claims today, and the spec previously named none of this: (A) `EntityDigestContent
-  .biographySentences` (`EntityDigestView.swift:648-675`) — **LIVE**, the biography the
-  maintainer sees, mounted at `DocumentInspector.swift:207` and
-  `DocumentInspectorEntitiesTab+Rows.swift:58`; (B) `ClaimLine.text` (`ClaimLine.swift:41-61`) —
-  LIVE, the "Source Annotations" rows under the biography, and the one renderer that gets the
-  subject right on the same screen; (C) a JS `claimSummary` in `document_view.html:971-976` —
-  LIVE, the document-level KG web pane; (D) `paragraph.py`'s `render_paragraph_claims` — route
-  `POST /api/kg/render/paragraph` exists, but the Swift wrapper `renderKGParagraph` has ZERO
-  callers; (E) the `readable.py` pipeline (stages 1/2/3/5/6, 2026-09-10, 24 tests) — ZERO callers
-  anywhere outside the file and its own tests. Every `kg.read.*` behavior below that cites a
-  `readable.py` test is describing a module NOBODY SEES — retagged honestly below as
-  "[PARTIAL] — built and tested in the ENGINE, not wired to any view" rather than the tag its
-  test count alone would suggest. Target state: ONE renderer, in the engine (`readable.py`'s
-  successor, the entry composer below); the app draws what it is given; (B)/(C)/(D)'s bespoke
-  loops retire once the Reader rendition (`kg.read.lives-in-reader`) replaces them.
+- `kg.read.one-renderer` — **[PARTIAL]** (#4832) the entity paragraph the app shows is the engine
+  entry composer's `sentences[]` (see `kg.read.lives-in-reader`). Removed: renderer (A)
+  `EntityDigestContent.biographySentences` and the Swift wrapper `renderKGParagraph` (D's
+  caller-less client). Still present, not retired: (B) `ClaimLine.text`, which words the
+  Inspector's statement rows and the claims table; (C) the JS `claimSummary` in
+  `document_view.html`, which words the document-level KG web pane; (D)'s server route
+  `POST /api/kg/render/paragraph` and `render_paragraph_claims`; (E)'s module is now called by the
+  entry route. B and C are statement rows, not paragraphs; moving them to the composer is not done.
 - `kg.read.statements-join-as-sentences` — **[PARTIAL]** (#4852) FIXED in e71bb070b and open until the maintainer confirms it live: the Inspector's text digest is built as one whole sentence per claim from the claim's own subject, verb and object, joined with a space, so ".;" cannot occur; a claim without a complete triple is skipped. Pinned: `fichero/Tests/Unit/general/Views/Inspector/KGSectionGroupingTests.swift` (suite `KGSectionGroupingTests`). What follows describes the defect as found. joining several claim
   statements about one entity into a list must read as sentences, never as fragments glued
   with punctuation that collides with the text's own. Verified on disk: the live source is
@@ -427,26 +419,23 @@ often the wrong subject; not multilingual.
 
 ### D. Ruling 3 — the paragraph lives in the Reader
 
-- `kg.read.lives-in-reader` — **[GAP]** (#4838) today the paragraph lives in the INSPECTOR
-  (`DocumentInspector.swift:207`, `DocumentInspectorEntitiesTab+Rows.swift:58`), not the Reader
-  pane. The click handler that should drive the Source pane is mode-era: `handleOpenClaimSource`
-  (`ContentView+StateEvents.swift:397-446`) sets `sidebarMode` and selects the source document
-  directly, and never reads `ClaimSourceRequest.destination` (`.reader` is set at
-  `ClaimSourceRequest.swift:89`, but nothing in `Views/Shell/ContentView` reads `destination` —
-  confirmed by grep, zero matches). **Confirmed live 2026-09-19 (maintainer test, A3), where a
-  prior pass had only flagged this as a precise check, not yet manually verified**: selecting
-  an entity (reproduced on Antonio Mondragon) shows NOTHING in the Reader or Preview — worse
-  than the predicted "replaces the inspector," it is an empty pane in both, not even the
-  document the entity was found in. The expected behavior, stated without picking a mechanism:
-  something useful should show — the entity's claims list or its readable paragraph. See #4838
-  (this behavior's own tracker) and #4855 (the Statements/Claims duplication below), both
-  commented with this evidence. **Cause, VERIFIED by reading (structural, not a bug in one
-  call site)**: the Preview and Reader document-resolution paths each have three tiers, and all
-  three tiers are DOCUMENT-shaped — none has a branch for a bare entity selection with no
-  document behind it at all, so there is no path to anything to show. #4838 (already cited
-  above) is the fix this structural gap needs. **Cross-spec note:** the exact matrix-row text for
-  `ui/modes-to-panes.md` (code lane's file, not edited here) is given verbatim in this spec's
-  Migration section below, for the maintainer to relay.
+- `kg.read.lives-in-reader` — **[PARTIAL]** (#4838) built, not yet run: the Swift tests below were
+  written and not run (no Xcode build in the worker). Selecting an entity with no document open
+  shows the engine's readable entry in the Reader (`EntityReadableEntryView`, drawn only from
+  `GET /api/kg/entities/{id}/readable` `sentences[]`); with a document open, the Inspector's
+  "Open in Reader" (`KGFocusState.readerEntryEntityId`) shows it. Each sentence is a link; a click
+  selects its first claim that has a source and posts a `ClaimSourceRequest` with destination
+  `.reader`, which `handleOpenClaimSource` reads (`.reader` navigates to the passage; `.preview`
+  and `.both` reveal without moving the selection). The Inspector's biography is one line (the
+  composer's first sentence) plus "Open in Reader"; `biographySentences` and the Inspector's
+  per-sentence "[Edit]" run are deleted — a claim is edited from the Inspector's statements list.
+  Pinned: `fichero/Tests/Unit/general/Views/Inspector/EntityReadableEntryTests.swift`.
+  Not built: a multi-source sentence opens its first claim with a source, not a list of sources.
+  **What the person sees** — *loading*: a progress indicator reading "Reading the entry…" in the
+  Reader, an indicator alone in the Inspector row. *Empty* (no sentences): "This entity has no
+  statements to read yet." in the Reader, "No statements to read yet." in the Inspector. *Error*:
+  "The readable entry could not be loaded: <reason>" in both. A sentence with no claim ids is
+  plain text, not a link; a sentence whose claims have no source does nothing on click.
 - `kg.read.statements-lens-becomes-the-paragraph` — **[BROKEN]** (#4855) no lens should
   describe itself using the OTHER lens's own words — Statements and Claims render the SAME
   `KnowledgeClaim` rows two ways, and today each tooltip claims the other's territory. Verified
