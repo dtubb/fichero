@@ -103,6 +103,34 @@ The ground
   with control points can be laid under the marks, with its transparency adjustable against the
   modern ground; places labelled on it lead to their place entities.
 
+Historical maps the project holds (owner 2026-11-30)
+
+A project may hold scanned historical maps: a plan of the city, a map of the district's estates. A place the sources
+name should be placeable on such a map as well as on a modern one, with control points or without. The pieces exist
+in the source-model set and are drawn here: a map page is a page; a control point is a segment
+(`source.geo.gcp-is-a-segment`); a segment that names a place is tied to its entity
+(`source.geo.place-segment-names-entity`); on a georeferenced map any segment has a world shape
+(`source.geo.world-shape`). The engine has the routes (`api/routes/document/georeference.py`: the transformation,
+`/transform`, a segment's world shape, a page's GeoJSON); the app lists a page's georeferencing passes
+(`Models/InspectorMaking.swift`) and draws no map image under or over anything.
+
+- `explore.place.placed-by-hand-on-a-historical-map` — **[GAP]** (#5032, #4933 → #NEW-14) with a map page open and a
+  place entity chosen, a person puts a point, a line or an area on the map image; it is a place segment on that page
+  tied to the entity, made by one audited action with undo, labelled as placed by a person, with the map page as
+  its evidence; when the map is georeferenced the mark's world shape is worked out through the map's transformation
+  and offered to the entity as one more evidential place with its basis ("placed on <map>") and the map's residual
+  as its uncertainty, never written over a coordinate a person set; when the map is not georeferenced the mark stays
+  a place on that image and gives the entity no coordinates. *Test (to write):* test_place_on_a_map_image.py.
+- `explore.place.unreferenced-map-is-a-ground-of-its-own` — **[GAP]** (#5032, #1755 → #NEW-14) a map page with no
+  control points can still be chosen as the ground of a place map: the marks drawn are the entities that have a
+  place segment on that page, at the segment's position on the image; entities placed nowhere on it are counted
+  beside it (`explore.place.unplaced-is-counted`); nothing is drawn by guessing where a coordinate would fall, and
+  the view says the map is not tied to the earth. *Test (to write):* HistoricalGroundTests.swift.
+- `explore.place.two-grounds-one-selection` — **[GAP]** (#5032 → #NEW-14) a historical ground and the modern ground
+  can be shown side by side or one over the other (`explore.place.historical-map-as-ground`), sharing the selection,
+  the "as of" window and the filters; a mark chosen on one is chosen on the other; a place that is on only one of
+  them is counted on the other. *Test (to write):* HistoricalGroundTests.swift.
+
 Out
 - `explore.place.geojson-out` — **[GAP]** (#5034) the places of any set leave as GeoJSON (and,
   where places change over time, Linked Places format), each feature carrying its dates, basis,
@@ -131,3 +159,19 @@ view shows the entry); load (a project's places gather without a cap).
 
 Still open, not blocking: the ground a place map stands on, and that Apple's map tiles come from
 Apple; places that change, and a gazetteer (now or later?).
+
+Asked on 2026-11-30, for historical maps. Each has options and a lean.
+
+1. **Where do the project's historical maps belong?** Options: (a) here for drawing them as a ground and placing
+   on them, with control points, transformations and formats staying in `../source/maps-and-georeference.md`;
+   (b) a map-view spec of its own (#5128). *Lean:* (a): three lines here and no new spec; the map-view spec is
+   needed only when a map is edited as a map (warping, several sheets, a globe).
+2. **May a map with no control points be used?** Options: (a) yes, as a ground of its own on which places are put by
+   hand, giving no coordinates; (b) no, a map must be georeferenced first. *Lean:* (a). Many plans of the period
+   cannot be tied to the earth honestly, and a historian still wants the buyers' houses on the plan.
+3. **A position worked out through a georeferenced map.** Options: (a) offered to the place as one more evidential
+   place, with the map as its basis and the map's residual as its uncertainty; (b) written as the place's
+   coordinate. *Lean:* (a).
+4. **The default ground for a project of this period.** Options: (a) the plain ground that needs no network;
+   (b) the project's historical map when it has one; (c) Apple's modern map. *Lean:* (b) when a map page is marked
+   as the project's map, else (a). This answers part of the standing question above.
