@@ -26,6 +26,13 @@ struct PaneMenuTests {
         #expect(PaneHeadUp.parent(of: [library, folder, page], canNavigate: true)?.id == "f")
         #expect(PaneHeadUp.parent(of: [library], canNavigate: true) == nil, "the top has nowhere to go up to")
         #expect(PaneHeadUp.parent(of: [library, folder], canNavigate: false) == nil, "a head that cannot navigate")
+        let alwaysThere = PaneCrumb(
+            id: PaneCrumb.libraryPrefix + LibraryManager.globalLibraryId.uuidString, title: "Global", icon: "books.vertical"
+        )
+        #expect(
+            PaneHeadUp.parent(of: [alwaysThere, folder], canNavigate: true) == nil,
+            "the always-there project's root is never a ↑ target: selecting it routes back to Sources"
+        )
         var fixed = library
         fixed.isNavigable = false
         #expect(PaneHeadUp.parent(of: [fixed, folder], canNavigate: true) == nil, "a parent that cannot be shown")
