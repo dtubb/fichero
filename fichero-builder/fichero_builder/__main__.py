@@ -207,6 +207,8 @@ def main(argv=None) -> int:
     nr.add_argument("--root", default=str(Path.cwd())), nr.add_argument("--state"), nr.add_argument("--sha", required=True), nr.add_argument("--night", required=True)
     npf = sub.add_parser("nightly-preflight", help="what would make tonight's nightly red before any build (venv, jail user, ssh, the text); builds and publishes nothing")
     npf.add_argument("--root", default=str(Path.cwd())), npf.add_argument("--state")
+    nst = sub.add_parser("nightly-status", help="the last nights' nightly rows; a red part shows the path of its whole log")
+    nst.add_argument("--state"), nst.add_argument("--nights", type=int, default=3)
     rl = sub.add_parser("release", help="run (or resume) tonight's release stages; a model is started only when a stage is red (#6726)")
     rl.add_argument("--root", default=str(Path.cwd())), rl.add_argument("--state"), rl.add_argument("--run", help="the run id to resume (default: today's date)")
     rl.add_argument("--branch", required=True, help="the branch whose origin head is frozen as the candidate")
@@ -459,6 +461,12 @@ def main(argv=None) -> int:
         bad = nightly.preflight(a.root, nightly.load(rules), rules)
         print("\n".join(f"RED: {b}" for b in bad) or f"nightly preflight green (project venv {nightly.project_venv(a.root)})")
         return 1 if bad else 0
+    if a.cmd == "nightly-status":
+        from fichero_builder import nightly
+
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        print("\n".join(nightly.status(journal.read(), a.nights)) or "no nightly rows")
+        return 0
     if a.cmd == "nightly-run":
         from fichero_builder import nightly, queue
 

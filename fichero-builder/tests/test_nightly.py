@@ -377,3 +377,24 @@ def test_a_red_or_missing_nightly_check_publishes_nothing(state, ci_says):
     assert nightly.run_night(CFG, n.runners, sha, "2026-11-26", n.alerts.append) is False
     assert "publish" not in [c[0] for c in n.calls] and n.texts == []
     assert any("red at ci" in a for a in n.alerts)
+
+
+def test_a_failing_part_leaves_its_whole_log_and_the_row_names_it_and_status_shows_it(state, capsys):
+    whole = "".join(f"line {i}\n" for i in range(500)) + "x.swift:3: error: boom\nTest failed\nResult bundle: /r/x.xcresult\n" + "".join(f"tail {i}\n" for i in range(100))
+    n = Night(dmg=1)
+    n.runners.dmg = lambda sha: (65, whole)
+    assert nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-17", n.alerts.append) is False
+    row = next(r for r in journal.read() if r["state"] == "dmg-red")
+    log = state / "s" / "nightly" / "logs" / "2026-11-17" / "dmg.log"
+    assert row["log"] == str(log) and log.read_text() == whole, "the log is the whole output, not a tail"
+    assert "error: boom" in row["detail"] and "Test failed" in row["detail"] and "x.xcresult" in row["detail"]
+    assert any(r["state"] == "check-green" and r["log"].endswith("check.log") for r in journal.read())
+    assert any(f"dmg-red  log: {log}" in ln for ln in nightly.status(journal.read()))
+
+
+def test_logs_older_than_seven_days_are_deleted(state):
+    for d in ("2026-11-09", "2026-11-10", "2026-11-11", "notadate"):
+        (state / "s" / "nightly" / "logs" / d).mkdir(parents=True)
+    nightly.keep_log("2026-11-17", "check", "ok")
+    left = sorted(p.name for p in (state / "s" / "nightly" / "logs").iterdir())
+    assert left == ["2026-11-11", "2026-11-17", "notadate"]
