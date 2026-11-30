@@ -437,9 +437,10 @@ def _build_cached(db: "Database", builder, cache: dict):
     Both ``build_full_graph`` and ``build_full_cooccurrence`` follow
     the exact same lookup / rebuild / store sequence — only the
     builder function and which cache dict they write to differs.
-    ``builder`` takes the named rows of ``Database.kg_graph_rows`` (the Trash
+    ``builder`` takes the column records of ``Database.query_fields`` (the Trash
     rule of ``trash_visibility`` applied), never models.
     """
+    from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
     from fichero_server.knowledge.trash_visibility import trashed_document_ids, visible_claims, visible_entities
 
     key = str(db.path)
@@ -450,7 +451,15 @@ def _build_cached(db: "Database", builder, cache: dict):
     cached = cache.get(key)
     if cached is not None and cached[0] == signature:
         return cached[1]
-    names, statements = db.kg_graph_rows()
+    names = db.query_fields(
+        KnowledgeEntity,
+        ("id", "canonical_name", "entity_type", "aliases", "curation_state", "source_document_ids"),
+    )
+    statements = db.query_fields(
+        KnowledgeClaim,
+        ("id", "subject_entity_id", "object_entity_id", "entity_ids", "source_document_id", "source_ids",
+         "source_page_label", "epistemic_status", "metadata"),
+    )
     if trashed:
         names, statements = visible_entities(db, names, trashed, claims=statements), visible_claims(db, statements, trashed)
     graph = builder(names, statements)

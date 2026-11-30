@@ -69,24 +69,18 @@ class _FakeDatabase:
         key = getattr(model, "__name__", str(model))
         return list(self._query_payloads.get(key, []))
 
-    def kg_graph_rows(self):
-        """The named rows `Database.kg_graph_rows` returns, made from the payloads."""
-        from fichero_server.db import KgNameRow, KgStatementRow
+    def query_fields(self, model: Any, fields: Any, **_filters: Any) -> list[Any]:
+        """The column records `Database.query_fields` returns, made from the payloads."""
+        from types import SimpleNamespace
 
-        self.queries += 1
-        names = [
-            KgNameRow(e.id, e.canonical_name, e.entity_type, list(e.aliases), "unreviewed", [])
-            for e in self._query_payloads.get("KnowledgeEntity", [])
+        if getattr(model, "__name__", "") == "KnowledgeClaim":
+            self.queries += 1  # a build reads the names and the statements: one build, one count
+        defaults = {"curation_state": "unreviewed", "source_document_ids": [], "source_ids": []}
+        key = getattr(model, "__name__", str(model))
+        return [
+            SimpleNamespace(**{f: getattr(row, f, defaults.get(f)) for f in fields})
+            for row in self._query_payloads.get(key, [])
         ]
-        statements = [
-            KgStatementRow(
-                c.id, getattr(c, "subject_entity_id", None), getattr(c, "object_entity_id", None),
-                list(c.entity_ids), c.source_document_id, [], c.source_page_label,
-                c.epistemic_status, dict(c.metadata),
-            )
-            for c in self._query_payloads.get("KnowledgeClaim", [])
-        ]
-        return names, statements
 
     def get(self, model: Any, row_id: str) -> Any:
         return self._claim_payloads.get(row_id)
