@@ -360,6 +360,44 @@ material) stay lists on a `select` field (`structured.schema.vocabulary-with-map
   how many rows name them, the sum of their amounts per unit system (things only), each number opening to its rows
   (`ontology.browse.is-a-table-of-what-is-used` drawn as a tree). It is also where a tree is edited.
 
+## What the person sees
+
+For the card (section 7) and the trees of categories (section 8). The steps that build these screens are
+`structured-data.md` Steps 4.1 and 5.2.
+
+- **Where it opens.** A card is shown wherever its entity is: in the Inspector when an entity is selected (in the
+  Entities table, on a row's `entity_ref` cell, on a mark of a map or a node of a network), and at the head of the
+  entity's life page in the Reader. The taxonomy browser opens from the sidebar's Categories row under a project,
+  and from a card's category chips. The setup plan that proposes a tree opens in the Recipe Designer's "Describe
+  what you want" step.
+- **A card.** One row per field: its label, its value, the cited words beneath, and a mark for its state (accepted,
+  yours, proposed, the sources do not say). Proposed values sit together under "Proposed, not checked" with Accept,
+  Correct, Reject and Not found. The entity's categories are chips, each saying whether it is proposed and, for a
+  person, whether it is the source's or the researcher's; a field that two categories name is shown once.
+  Selecting a field lights its words in the Source view.
+- **The taxonomy browser.** A tree as a table: each category with the count of entities in it and beneath it, the
+  rows that name them and, for things, the sum of their amounts per unit system; New, Rename, Move, Merge and
+  Retire in the row menu and the pane's toolbar; a category about people shows whose it is.
+- **Empty.** An entity with no kind shows its name and "No kind yet", with Set kind. A kind with no fields shows
+  "This kind asks nothing yet" and opens the kind's editor. A project with no tree shows an empty browser that says
+  no categories exist until you make or accept one, with three ways on: describe what you want, pick a starter
+  tree, or New Category. A category with no members shows 0 and is not hidden.
+- **Loading.** A card draws its stored values at once; a computed field (`rows.count`, `rows.sum:<field>`) shows a
+  loading mark in its own row until the engine answers, and the rest of the card stays usable. While a step is
+  answering a card's questions, the fields being asked say "being read" and keep their last value. The browser's
+  counts load per level as it is opened.
+- **Error.** A field whose question could not be answered says so in its row with the step's reason and a way to
+  ask again; nothing is shown as a value. A refused action says why in words where it was tried: a person given a
+  category of things, a node given an entity's kind, a run's account creating a category. If the engine cannot be
+  reached, the card and the browser keep what they last showed, marked as not current, and no edit is accepted
+  until it is back.
+- **Acceptance.** On a scratch project with one thing, one book and one person from the worked example of
+  `structured-data.md`: selecting the thing shows its card with a proposed category and a cited price; Accept moves
+  both out of "Proposed, not checked" and ⌘Z puts them back; adding the thing to a second category shows the merged
+  fields once; the person's card shows a source's label with its line and refuses a category of things with words;
+  the browser of a new project is empty and offers the three ways on. *Tests (to write):* EntityCardSectionTests.swift,
+  TaxonomyBrowserTests.swift, and a click-around under `fichero/Tests/UI/` when Step 4.1 is specified for the app.
+
 ## Behaviors
 
 - `proto.kind.own-and-inherited-by-level` — **[OK]** (#5365, #6282) a node's effective prototype is
