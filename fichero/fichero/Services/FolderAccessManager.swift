@@ -60,20 +60,6 @@ class FolderAccessManager {
         return Self.coveringGrant(for: url.path, in: grantRoots) != nil
     }
 
-    /// The granted folder that holds `path`, or nil. Compared whole component by whole component (a grant of
-    /// `/a/Docs` does not cover `/a/Docs2`) and by resolved spelling (a symlink or `~` against `/Users`), so a
-    /// path under a granted parent never asks again (#7116). `grants` are already `resolvedPath`s.
-    nonisolated static func coveringGrant(for path: String, in grants: [String]) -> String? {
-        let target = resolvedPath(path)
-        return grants.first { root in
-            return target == root || target.hasPrefix(root.hasSuffix("/") ? root : root + "/")
-        }
-    }
-
-    nonisolated static func resolvedPath(_ path: String) -> String {
-        URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
-    }
-
     /// Source roots already asked about this run — one panel per folder, never
     /// a storm: a 471-page folder whose display images all 404 must produce
     /// ONE ask, not 471 (user, 2026-08-21: "can't we ask for folder access
@@ -544,7 +530,7 @@ class FolderAccessManager {
                 )
                 // The access stays open for the session.
                 let didStart = url.startAccessingSecurityScopedResource()
-                return (url, isStale, didStart)
+                return ResolvedBookmark(url: url, isStale: isStale, didStart: didStart)
             },
             refresh: { url in
                 try url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
@@ -557,64 +543,6 @@ class FolderAccessManager {
         }
         for url in result.folders { logger.info("Restored access to: \(url.path)") }
         for note in result.dropped { logger.error("Bookmark not restored, \(note, privacy: .public)") }
-    }
-
-    /// What `restoredBookmarks` decided: the stored set, the folders now accessible, and a note per problem.
-    struct RestoredBookmarks {
-        var bookmarks: [String: Data]
-        var folders: [URL]
-        var dropped: [String]
-    }
-
-    /// Resolve every stored bookmark, minting a stale one again from where it now resolves (a new build's
-    /// signature makes the old bookmark stale, #7116) and keeping the result in the stored set. A bookmark that
-    /// will not resolve or resolves into the Trash is dropped and named in `dropped`; one that will not refresh
-    /// keeps its stored entry and is named in `dropped` too. Nothing here prompts.
-    nonisolated static func restoredBookmarks(
-        _ stored: [String: Data],
-        resolve: (Data) throws -> (url: URL, isStale: Bool, didStart: Bool),
-        refresh: (URL) throws -> Data
-    ) -> RestoredBookmarks {
-        var bookmarks: [String: Data] = [:]
-        var folders: [URL] = []
-        var dropped: [String] = []
-        for (path, data) in stored {
-            let url: URL
-            let isStale: Bool
-            let didStart: Bool
-            do {
-                (url, isStale, didStart) = try resolve(data)
-            } catch {
-                dropped.append("\(path): does not resolve (\(error.localizedDescription))")
-                continue
-            }
-            // A bookmark that resolves but will not open grants nothing: it stays stored, is named, and is not counted.
-            guard didStart else {
-                bookmarks[path] = data
-                dropped.append("\(path): resolves but its security-scoped access did not open, not granted")
-                continue
-            }
-            if !isStale {
-                bookmarks[path] = data
-                folders.append(url)
-                continue
-            }
-            // NEVER follow a library into the Trash (log audit 2026-08-19): a trashed resolution means the
-            // bookmark is broken, not moved.
-            if url.pathComponents.contains(".Trash") {
-                url.stopAccessingSecurityScopedResource()
-                dropped.append("\(path): resolved into the Trash (\(url.path))")
-                continue
-            }
-            do {
-                bookmarks[url.path] = try refresh(url)
-            } catch {
-                bookmarks[path] = data
-                dropped.append("\(path): stale and not refreshed, kept (\(error.localizedDescription))")
-            }
-            folders.append(url)
-        }
-        return RestoredBookmarks(bookmarks: bookmarks, folders: folders, dropped: dropped)
     }
 
     /// Clear all bookmarks
