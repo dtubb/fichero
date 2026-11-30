@@ -1,5 +1,6 @@
 """dev-workflows.run.nightly-build (#6665): one dev build a night, of one frozen sha.
 
+Each part's whole output is kept as a log file per night (keep_log); its journal row names the path.
 Pure rules first (the night's window, a lane's median land time, the order of the parts), then the real runners that the loop
 hands to `run_night`; the tests give it fakes and a fake clock. Nothing here builds in the loop's own checkout."""
 from __future__ import annotations
