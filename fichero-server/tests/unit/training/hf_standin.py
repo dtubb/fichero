@@ -28,6 +28,8 @@ class StandIn:
         self.started: list[dict[str, Any]] = []
         self.whoami: dict[str, Any] = {"name": ACCOUNT, "type": "user", "auth": {"accessToken": {"role": "write"}}}
         self.whoami_status = 200
+        self.create_refusal: tuple[int, str] | None = None  # e.g. (402, 'no credits') on starting a job
+        self.drop_connection = False  # the next request on a job route is cut off
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -48,6 +50,9 @@ class StandIn:
                     return self._send(outer.whoami, outer.whoami_status)
                 if path == ["api", "jobs", "hardware"]:
                     return self._send(HARDWARE)
+                if outer.drop_connection and path[:2] == ["api", "jobs"] and len(path) >= 3 and path[2] != "hardware":
+                    self.connection.close()
+                    return None
                 if path[:2] == ["api", "jobs"] and len(path) == 3:
                     return self._send(list(outer.jobs.values()))
                 if path[:2] == ["api", "jobs"] and len(path) == 4:
@@ -61,6 +66,8 @@ class StandIn:
             def do_POST(self) -> None:
                 path = self.path.split("?")[0].strip("/").split("/")
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                if path[:2] == ["api", "jobs"] and len(path) == 3 and outer.create_refusal:
+                    return self._send({"error": outer.create_refusal[1]}, outer.create_refusal[0])
                 if path[:2] == ["api", "jobs"] and len(path) == 3:
                     job_id = f"job{len(outer.jobs) + 1:04d}"
                     outer.started.append(body)

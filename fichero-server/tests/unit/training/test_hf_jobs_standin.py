@@ -100,3 +100,29 @@ def test_a_dry_run_says_what_would_start_and_starts_nothing(hub):
     assert standin.started == [] and standin.jobs == {}
     with pytest.raises(ValueError, match="time limit"):
         target.dry_run("job-1", script_args=[], timeout="")
+
+
+def test_no_credits_refuses_the_send_and_starts_nothing(hub):
+    standin, target, _ = hub
+    standin.create_refusal = (402, "no credits")
+    with pytest.raises(Exception, match="402"):
+        _submit(target)
+    assert standin.jobs == {}
+
+
+def test_a_job_that_ran_out_of_time_reads_as_failed_with_the_services_words(hub):
+    standin, target, _ = hub
+    far = _submit(target)
+    standin.finish(far, "ERROR", message="Job timeout")
+    status = target.status(far)
+    assert status.state == hf_jobs.FAILED and "timeout" in status.message
+
+
+def test_a_lost_connection_mid_run_raises_and_the_job_is_still_there_afterwards(hub):
+    standin, target, _ = hub
+    far = _submit(target)
+    standin.drop_connection = True
+    with pytest.raises(Exception):  # noqa: B017 -- the client's own transport error
+        target.statuses("job-1")
+    standin.drop_connection = False
+    assert target.statuses("job-1")[far].state == hf_jobs.RUNNING
