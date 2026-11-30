@@ -179,7 +179,7 @@ involve the company it names. Lessons the tool must carry:
   pages together in order, a group as a labelled region, uncertainty visible. (Accepting arranges the
   folder's canvas in the documents' order, `finddocs.accept-makes-groups`; drawing the proposals before
   they are accepted is the app's next slice.)
-- `finddocs.accept-makes-groups` — **[PARTIAL]** (#5550, #5303) accepting a document makes a group node of
+- `finddocs.accept-makes-groups` — **[OK]** (#5550, #5303) accepting a document makes a group node of
   its pages with its prototype; accepting a group makes a group of documents with a named order;
   audited; undone by Ungroup. **Built 2026-10-07 (engine):** one audited action, `finddocs.accept`
   (`POST /api/find-documents/proposals/{id}/accept`: all, the ones named, or those above
@@ -209,6 +209,9 @@ involve the company it names. Lessons the tool must carry:
   documents still proposed (pages, kind, confidence, reasons) with Accept, Reject and Accept All at least
   95/90/80/70% sure, through the same actions; pinned by `fichero/Tests/Unit/general/Models/FoundDocumentsStoreTests.swift`.
   *Not built: proposals drawn on the canvas (`finddocs.canvas.drawn`).*
+  Was `[PARTIAL]` (re-tagged 2026-11-30): what this line says is built in
+  `fichero-server/src/fichero_server/finddocs/accept.py` and `fichero/fichero/Models/FoundDocumentsStore.swift`
+  and pinned by the tests named above; the one thing not built is `finddocs.canvas.drawn`'s own line.
 - `finddocs.adjust` — **[OK]** (#5550) before accepting, a person can adjust a proposal: split a proposed
   document at a page, join a document to the next, or move a document's first page to the document before
   it or its last page to the document after it. An adjustment changes the stored proposal only (no node in
@@ -381,6 +384,90 @@ involve the company it names. Lessons the tool must carry:
   the canvas are MCP tools and CLI commands from the same routes. **Built 2026-10-07:** the
   `/api/find-documents/*` routes are generated into the MCP (the `find-documents` toolset, on by default)
   and the CLI; the canvas picture is #5568's. *Not seen: an agent driving it end to end on a real box.*
+
+## Build order
+
+A step with no `Depends on` line waits on no other step.
+
+### Stage 1 — Evidence the engine does not read yet
+
+#### Step 1.1 — Case numbers and replies tie documents into a case (#5550)
+- Behaviours: `finddocs.groups.and-order`
+- Tests: fichero-server/tests/unit/finddocs/test_find_documents_known_answer.py (extended), fichero-server/tests/unit/finddocs/test_officials_are_not_parties.py (extended)
+- Size: M
+
+#### Step 1.2 — A leaf seen only as bleed-through is reported and matched to its recto (#5550)
+- Behaviours: `finddocs.leaves-first`
+- Tests: fichero-server/tests/unit/finddocs/test_find_documents_known_answer.py (extended)
+- Size: M
+
+#### Step 1.3 — The look of the page and the surprise at the join are boundary signals (#5550)
+- Behaviours: `finddocs.boundaries.proposed-with-evidence`
+- Tests: fichero-server/tests/unit/finddocs/test_find_documents_known_answer.py (extended), fichero-server/tests/unit/finddocs/test_uncertain_text_is_not_evidence_5675.py (extended)
+- Depends on: 1.2
+- Size: M
+
+#### Step 1.4 — A proposed document's attribute values are filled from its pages and cited (#5550)
+- Behaviours: `finddocs.kinds.prototypes`
+- Tests: fichero-server/tests/unit/finddocs/test_find_documents_to_spec.py (extended)
+- Size: M
+
+#### Step 1.5 — A document copied inside another is proposed as a text range (#5550)
+- Behaviours: `finddocs.inserts-are-ranges`
+- Tests: fichero-server/tests/unit/finddocs/ (to write: test_find_documents_inserts)
+- Depends on: 1.4
+- Size: M
+
+### Stage 2 — Scored against a known answer
+
+#### Step 2.1 — The score reports group agreement, and the app shows it and lets a person switch the auto-accept on (#5550)
+- Behaviours: `finddocs.scored`
+- Tests: fichero-server/tests/unit/finddocs/test_find_documents_score.py (extended), fichero/Tests/Unit/general/Models/FoundDocumentsStoreTests.swift (extended)
+- Depends on: 1.1
+- Size: M
+
+#### Step 2.2 — The method is checked on the conjugate leaves, a public page-stream set and a box a person broke down
+- Behaviours: `finddocs.known-answer-first`
+- Tests: fichero-server/tests/unit/finddocs/test_find_documents_known_answer.py (extended)
+- Depends on: 2.1
+- Size: M
+
+### Stage 3 — Learning from the answers
+
+#### Step 3.1 — A proposal's answers and examples are exported as training examples (#5550)
+- Behaviours: `finddocs.corrections-teach`
+- Tests: fichero-server/tests/unit/finddocs/test_find_documents_adjust.py (extended)
+- Size: S
+
+#### Step 3.2 — A thinking model is asked only about the uncertain joins, kinds and groups (#5550)
+- Behaviours: `finddocs.teacher-on-uncertain`
+- Tests: fichero-server/tests/unit/finddocs/ (to write: test_find_documents_teacher)
+- Depends on: 3.1
+- Size: M
+
+#### Step 3.3 — The project trains its own boundary-and-kind model (#5550)
+- Behaviours: `finddocs.student-model`
+- Tests: fichero-server/tests/unit/finddocs/ (to write: test_find_documents_student_model)
+- Depends on: 2.2, 3.1, 3.2
+- Size: M
+
+### Stage 4 — The canvas, the small screens and agents
+
+#### Step 4.1 — Proposals are drawn on the canvas before they are accepted (#5550)
+- Behaviours: `finddocs.canvas.drawn`
+- Tests: fichero/Tests/Unit/general/Views/Library/ (to write: CanvasProposedDocumentsTests)
+- Size: M
+
+#### Step 4.2 — List on iPhone and iPad shows the proposed documents (#5550)
+- Behaviours: `finddocs.review.items`
+- Tests: fichero/Tests/Unit/general/Models/ProposedDocumentsInItemsTests.swift (extended)
+- Size: S
+
+#### Step 4.3 — An agent gets a picture of the canvas and drives a box end to end (#5568)
+- Behaviours: `finddocs.mcp-cli`
+- Tests: fichero-mcp/tests/test_mcp_generated.py (extended)
+- Depends on: 4.1
+- Size: S
 
 ## Open questions
 
