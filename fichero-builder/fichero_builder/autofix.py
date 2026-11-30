@@ -51,9 +51,21 @@ def _py_only_removed(before: str, after: str) -> bool:
         if not ax or not ay or ax[:2] != ay[:2] or not ALLOWLIST_NAME.search(ax[0]) or type(ax[2]) is not type(ay[2]):
             return False
         old, new = _literal_items(ax[2]), _literal_items(ay[2])
-        if old is None or new is None or len(new) >= len(old) or any(e not in old for e in new):
+        if old is None or new is None or len(new) > len(old):
+            return False
+        lowered = _lowered_counts(ax[2], ay[2])  # #7166: a ratchet count cut to a smaller int is stricter too
+        if any(e not in old and e[0] not in lowered for e in new) or (len(new) == len(old) and not lowered):
             return False
     return True
+
+
+def _lowered_counts(old, new) -> set[str]:
+    """Key dumps of a dict literal's entries that kept their key and went from one int to a smaller non-negative int."""
+    if not (isinstance(old, ast.Dict) and isinstance(new, ast.Dict)) or None in old.keys or None in new.keys:
+        return set()
+    was = {ast.dump(k): v.value for k, v in zip(old.keys, old.values, strict=True) if isinstance(v, ast.Constant) and type(v.value) is int}
+    return {ast.dump(k) for k, v in zip(new.keys, new.values, strict=True)
+            if isinstance(v, ast.Constant) and type(v.value) is int and 0 <= v.value < was.get(ast.dump(k), -1)}
 
 
 def _json_subset(new, old) -> bool:

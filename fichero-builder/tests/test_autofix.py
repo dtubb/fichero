@@ -381,3 +381,23 @@ def test_a_guard_baseline_a_step_only_shrank_judges_the_train_and_a_grown_one_st
             check_tool.drop_tree(lane, tree)
     assert judged(["a.md::x"]) == ((f,), ["a.md::x"]), "shrunk: the step's copy judges"
     assert judged(["a.md::x", "a.md::y", "a.md::z"]) == ((), ["a.md::x", "a.md::y"]), "grown: the pinned copy judges"
+
+
+# #7166: an approved cut of a guard's in-script ratchet counts failed the guards rung, which runs the pinned copy
+def test_a_ratchet_count_only_lowered_in_a_known_literal_is_stricter_and_passes_the_guards_rung(world):
+    counts = "import sys\nKNOWN_COUNTS = {\n    'a.swift': 3,\n    'b.swift': 2,\n}\nsys.exit(0)\n"
+    lane, pinned = world / "lane", world / "pinned"
+    (lane / "scripts" / "check_counts.py").write_text(counts)
+    _g(lane, "add", "."), _g(lane, "commit", "-qm", "counts")
+    _g(lane, "push", "-q", "origin", "HEAD:integration"), _g(pinned, "pull", "-q")
+    ok = counts.replace("'a.swift': 3", "'a.swift': 1").replace("'b.swift': 2,\n", "")
+    assert autofix.allowlist_only_removed("scripts/check_x.py", counts, ok)
+    assert autofix.allowlist_only_removed("scripts/check_x.py", counts, counts.replace("'a.swift': 3", "'a.swift': 0"))
+    assert not autofix.allowlist_only_removed("scripts/check_x.py", counts, counts.replace("'a.swift': 3", "'a.swift': 4")), "a raised count"
+    assert not autofix.allowlist_only_removed("scripts/check_x.py", counts, counts.replace("'a.swift': 3", "'a.swift': -1")), "a negative count"
+    assert not autofix.allowlist_only_removed("scripts/check_x.py", counts, counts.replace("'a.swift'", "'c.swift'")), "a renamed key"
+    assert not autofix.allowlist_only_removed("scripts/check_x.py", counts.replace("KNOWN_COUNTS", "BASELINE"), ok.replace("KNOWN_COUNTS", "BASELINE"))
+    (lane / "scripts" / "check_counts.py").write_text(ok)
+    _g(lane, "commit", "-qam", "lower the counts")
+    cfg = check_tool.load(pinned)
+    assert check_tool.stricter_files(lane, "origin/integration", "HEAD", cfg, pinned) == ("scripts/check_counts.py",)
