@@ -5072,11 +5072,11 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
 
 ### Behaviours
 
-- `local.speed.history-shows-phases-and-runners` [GAP] — the history views (`/api/history`, the console's History page)
+- `local.speed.history-shows-phases-and-runners` [OK] — the history views (`/api/history`, the console's History page)
   carry, for the range asked: each phase of a landed step (queued, writing, said-done, checking, fixing, train, landing)
   with its median and 90th percentile; each check runner with its rung count and rung seconds; and the count of `landed`
   rows whose sha has no `check` row. Today the views have rungs with no runner and no phase, and the review of
-  2026-11-30 could measure none of the three. Test: an owed test in fichero-builder/tests/test_status_page.py (a
+  2026-11-30 could measure none of the three. Test: fichero-builder/tests/test_status_page.py (a
   fixture journal with two steps and two runners gives the three tables). (#6589)
 - `local.speed.rounds-are-capped-per-step` [GAP] — a step's fix rounds are counted on the step across sessions, retries
   and send-backs; when the count passes `[loop].max_rounds` (default 3) the step is not sent again: it is parked with
