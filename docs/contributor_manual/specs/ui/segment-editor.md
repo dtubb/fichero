@@ -1012,7 +1012,7 @@ See section 7.2 below for what exists. The design:
   most of it; none: refused "No line holds this one, so it cannot become a word."). *Not built:* choosing the parent line, and "a
   new parent line". Needs an on-screen check.
 
-- `segment-editor.selection-survives-edits` — **[OK]** (#7111 part 7; owner 2026-11-28) app. A selected shape stays selected through any edit to it: a resize, move, vertex drag or baseline edit, its undo and redo, and the engine's write and the refresh after it. `RegionSelection.resolvedIndices` finds a selected box by its segment id first; it used to match on the box's rect, text and level, so an edit that changed the rect made the key stop matching and the selection was dropped. *Tests:* `BoxKeyIdentityTests.selectionSurvivesAnEditOfTheShape` (a drag, then an undo that reorders the boxes). Needs an on-screen check that the handles stay shown.
+- `segment-editor.selection-survives-edits` — **[OK]** (#7111 part 7; owner 2026-11-28) app. A selected shape stays selected through any edit to it: a resize, move, vertex drag or baseline edit, its undo and redo, and the engine's write and the refresh after it. `RegionSelection.resolvedIndices` finds a selected box by its segment id first; it used to match on the box's rect, text and level, so an edit that changed the rect made the key stop matching and the selection was dropped. *Tests:* `fichero/Tests/Unit/general/Models/BoxKeyIdentityTests.swift` (`selectionSurvivesAnEditOfTheShape`) (a drag, then an undo that reorders the boxes). Needs an on-screen check that the handles stay shown.
 
 - `segment-editor.click-modifiers` — **[PARTIAL]** (#7111 part 8; owner 2026-11-28, Finder's convention) app. The click table, on the canvas and in the outline:
 
@@ -1025,7 +1025,7 @@ See section 7.2 below for what exists. The design:
   | ⌥-drag | draws a new box | — |
   | Control-drag | the lasso | — |
 
-  ⌘ wins when ⌘ and ⇧ are both held. *Built:* the canvas rule (`SegmentSelectionGestures.click`, used by `RegionInteractionLayer.handleTap`); before this ⌘ and ⇧ both toggled. Escape already clears (`clearEphemeralRegionState`). *Not built:* ⌥-click adds a vertex (part 11). *Tests:* `SegmentClickModifierTests.swift`; the outline's modifiers are the system List's and are not tested.
+  ⌘ wins when ⌘ and ⇧ are both held. *Built:* the canvas rule (`SegmentSelectionGestures.click`, used by `RegionInteractionLayer.handleTap`); before this ⌘ and ⇧ both toggled. Escape already clears (`clearEphemeralRegionState`). *Not built:* ⌥-click adds a vertex (part 11). *Tests:* `fichero/Tests/Unit/general/Models/SegmentClickModifierTests.swift`; the outline's modifiers are the system List's and are not tested.
 
 Mac keys (every one is also a Segment menu item; ⌘ chords stay unique across the app):
 
