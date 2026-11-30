@@ -131,7 +131,7 @@ def test_undated_units_come_last_under_their_own_words():
     ]
     sentences = _read(claims)
     assert [s["claim_ids"] for s in sentences] == [["c2"], ["c1"]]
-    assert sentences[1]["text"] == "Sin fecha conocida: Inés Valcárcel vendió un buey."
+    assert sentences[1]["text"] == "Sin fecha conocida: vendió un buey."
     assert sentences[1]["segments"][0]["origin"] == "table:es:undated"
     assert sentences[1]["clauses"][0]["date"] is None
     paragraph = " ".join(s["text"] for s in sentences)

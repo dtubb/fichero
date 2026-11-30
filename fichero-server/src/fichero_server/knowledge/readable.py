@@ -14,7 +14,8 @@ adds the entry/biography-scale stages around it (Reiter & Dale). Built so far:
   3. aggregation            — `aggregate_claims`: collapse claims sharing a subject
      IDENTITY, verb, AND language into distinct objects + place distribution, keeping
      every claim_id for citation. Wired into `render_entry` (#4839/#4649).
-  5. referring expressions  — `referring_expression`: full name first, family name after.
+  5. referring expressions  — `_short_name`, and the name policy of `render_entry_with_mentions`: the page
+     name in full once, then a recorded short name or, where the table allows, no subject.
   6. realisation            — `render_aggregation` / `_render_group_sentence`: phrase an
      Aggregation per language (the verb + objects stay the claim's own words; only the
      conjunction between objects and the place glue are language-table lookups).
@@ -277,25 +278,6 @@ def aggregate_claims(claims: Sequence[KnowledgeClaim]) -> list[Aggregation]:
     return [groups[key] for key in order]
 
 
-def referring_expression(full_name: str, *, first_mention: bool) -> str:
-    """Stage 5 — referring expressions.
-
-    Full name on first mention; the family name thereafter. ponytail: "family name =
-    last whitespace token" is a heuristic that holds for most Spanish/European names
-    in the corpus (e.g. "María de Córdoba" -> "Córdoba"); refine per-language (two
-    Spanish surnames, particles like "de la") if it proves too blunt. Pronoun-level
-    reference (stage 5's finer grain) needs the entity's gender + language and lands
-    with lexicalisation.
-    """
-    name = " ".join(full_name.split())  # collapse whitespace
-    if not name:
-        return ""
-    if first_mention:
-        return name
-    tokens = name.split(" ")
-    return tokens[-1] if len(tokens) > 1 else name
-
-
 # Stage 6 — realisation. A language's words are one JSON file in `resources/language_tables/`
 # (`<language>.json`), read once at import and validated: joining word, place word, count word,
 # leading prepositions and contractions. The verb + objects come from the claim's own SVO (already
@@ -349,6 +331,28 @@ def _check_doubt_words(name: str, doubt: object) -> None:
         raise ValueError(f"{name}: doubt.numbers must be twelve words")
 
 
+_FRAME_GENDERS = ("any", "f", "m")
+
+
+def _check_frames(name: str, frames: object) -> dict[str, dict]:
+    """A table's `frames` maps a verb to `{"rest": bool, "forms": {"any"|"f"|"m": {"verb": words, "by": word}}}`;
+    returned with the verbs folded."""
+    if not isinstance(frames, dict):
+        raise ValueError(f"{name}: frames must be an object")
+    folded: dict[str, dict] = {}
+    for verb, frame in frames.items():
+        forms = frame.get("forms") if isinstance(frame, dict) else None
+        if not isinstance(forms, dict) or not forms or not set(forms) <= set(_FRAME_GENDERS):
+            raise ValueError(f"{name}: frames.{verb}.forms must have forms for any, f or m")
+        if not isinstance(frame.get("rest", False), bool):
+            raise ValueError(f"{name}: frames.{verb}.rest must be true or false")
+        for key, form in forms.items():
+            if not isinstance(form, dict) or not all(isinstance(form.get(k), str) and form[k] for k in ("verb", "by")):
+                raise ValueError(f"{name}: frames.{verb}.forms.{key} must hold `verb` and `by` words")
+        folded[_fold(verb)] = frame
+    return folded
+
+
 def load_language_tables(directory: Path) -> dict[str, dict]:
     """Every `<language>.json` in `directory`, keyed by language; a file with a missing or mistyped
     key, or named for a language other than its own `language` field, raises ValueError."""
@@ -367,6 +371,8 @@ def load_language_tables(directory: Path) -> dict[str, dict]:
             isinstance(k, str) and len(k.split()) == 2 and isinstance(v, str) and v for k, v in contractions.items()
         ):
             raise ValueError(f"{path.name}: contractions must map two words to one")
+        if not isinstance(table.get("subject_may_drop", False), bool):
+            raise ValueError(f"{path.name}: subject_may_drop must be true or false")
         places = table.get("places")
         if places is not None:
             _check_place_words(path.name, places)
@@ -376,8 +382,10 @@ def load_language_tables(directory: Path) -> dict[str, dict]:
         doubt = table.get("doubt")
         if doubt is not None:
             _check_doubt_words(path.name, doubt)
+        frames = _check_frames(path.name, table["frames"]) if "frames" in table else {}
         tables[path.stem] = {
             **table,
+            "frames": frames,
             "prepositions": {_fold(w) for w in prepositions},
             "contractions": {_fold(k): v for k, v in contractions.items()},
         }
@@ -871,12 +879,16 @@ def _place_pieces(claims: list[KnowledgeClaim], lang: str, ids: list[str]) -> li
 
 
 def _trace_group_sentence(
-    agg: "Aggregation", group_claims: list[KnowledgeClaim], entity_id: str, entity_names: list[str]
+    agg: "Aggregation", group_claims: list[KnowledgeClaim], entity_id: str, entity_names: list[str],
+    subject_words: tuple[str, str] | None = None, frame: dict | None = None, page_name: str = "",
 ) -> tuple[str, list[dict], list[dict]]:
     """The sentence of `_render_group_sentence`, with its clauses and segments (offsets within the sentence).
 
     A single claim, or a group with no complete statement, is one clause with all the group's claim ids.
-    A merged group has one clause per unit (`_units`).
+    A merged group has one clause per unit (`_units`). `subject_words` is (words, origin) standing in for the
+    subject piece; empty words leave the subject out and the sentence's next word opens with a capital.
+    A `frame` (`_frame_for`) says a single claim with the page name (`page_name`) as subject (`_recentre_pieces`);
+    its clause is `revoiced`.
     """
     ids = list(agg.claim_ids)
     merged = _merged_pieces(agg, group_claims) if agg.count > 1 else None
@@ -885,12 +897,25 @@ def _trace_group_sentence(
         marks: list[tuple[int, list[KnowledgeClaim], int]] = []
     else:
         pieces, marks = merged
+    name_at = None
+    if frame is not None and merged is None:
+        pieces, name_at = _recentre_pieces(group_claims[0], pieces, frame, page_name)
+    if subject_words is not None:
+        at = name_at if name_at is not None else next(
+            (i for i, p in enumerate(pieces) if p[1] == f"claim:{group_claims[0].id}:{_role_field(group_claims[0], 'subject')}"), None)
+        if at is not None and subject_words[0]:
+            pieces[at] = (subject_words[0], subject_words[1], pieces[at][2])
+        elif at is not None:
+            del pieces[at]
+            marks = [(i - (i > at), m, j - (j > at)) for i, m, j in marks]
+            if at == 0:
+                pieces[0] = (pieces[0][0][:1].upper() + pieces[0][0][1:], *pieces[0][1:])
     text, segments = _join_pieces(pieces)
     spans = [(segments[i]["start"], segments[j]["end"], m) for i, m, j in marks] if len(marks) > 1 else [
         (0, len(text), group_claims)
     ]
     clauses = [
-        _clause(start, end, members, agg.language, entity_id, entity_names, _doubt(members))
+        _clause(start, end, members, agg.language, entity_id, entity_names, _doubt(members), name_at is not None)
         for start, end, members in spans
     ]
     return text, clauses, segments
@@ -898,14 +923,14 @@ def _trace_group_sentence(
 
 def _clause(
     start: int, end: int, members: list[KnowledgeClaim], language: str | None, entity_id: str,
-    entity_names: list[str], doubt: str,
+    entity_names: list[str], doubt: str, revoiced: bool = False,
 ) -> dict:
     return {
         "start": start,
         "end": end,
         "claim_ids": [c.id for c in members],
         "role": _group_role(members, entity_id, entity_names),
-        "revoiced": False,
+        "revoiced": revoiced,
         "state": _group_state(members),
         "doubt": doubt,
         "sources": _sources(members),
@@ -1050,17 +1075,113 @@ def _passage_sentence(
     return text, clauses, segments
 
 
-def _apart_unsure(agg: "Aggregation", group_claims: list[KnowledgeClaim]) -> list[list[KnowledgeClaim]]:
-    """The statements of one group as the sentences that say them: the statements of a unit (`_units`) that is
-    `one_source_unsure` are a sentence of their own, after the rest, so a hedge never lands on a plain object."""
-    if agg.count == 1:
-        return [group_claims]
-    units = [members for _, members in _units(group_claims, agg.language)]
-    apart = [members for members in units if _doubt(members) == "one_source_unsure"]
-    if not apart or len(apart) == len(units):
-        return [group_claims]
-    moved = {c.id for members in apart for c in members}
-    return [[c for c in group_claims if c.id not in moved], *apart]
+# the most units one sentence joins
+MAX_RUN = 4
+
+
+def _units_in_order(claims: list[KnowledgeClaim], order: dict[str, int]) -> list[tuple[int, list[KnowledgeClaim]]]:
+    """The units of `claims` as (place in `order`, statements): statements with the same subject identity
+    (`_subject_identity_key`), verb and language are grouped wherever they stand, and `_units` makes the units
+    of each group; a unit stands at the place of its earliest statement. A group with no statement that has
+    an object is one unit."""
+    groups: dict[tuple, list[KnowledgeClaim]] = {}
+    for claim in sorted(claims, key=lambda c: order[c.id]):
+        key = (_subject_identity_key(claim), _normalize(_claim_verb(claim) or ""), _claim_language(claim))
+        groups.setdefault(key, []).append(claim)
+    result: list[tuple[int, list[KnowledgeClaim]]] = []
+    for (_, _, language), group in groups.items():
+        units = [members for _, members in _units(group, language if language in _TABLES else "en")] or [group]
+        result += [(min(order[c.id] for c in members), members) for members in units]
+    return result
+
+
+def _run_key(members: list[KnowledgeClaim]) -> tuple:
+    """What two neighbouring units share to be one sentence: subject identity, verb, language and doubt."""
+    first = members[0]
+    return (_subject_identity_key(first), _normalize(_claim_verb(first) or ""), _claim_language(first), _doubt(members))
+
+
+def _page_gender(entity: KnowledgeEntity | None) -> str | None:
+    """The grammatical gender ("f" or "m") held on the entity's `metadata["gender"]` as
+    `{value, basis, source}`, for agreement only: basis `set` (a person set it), or basis `read` with a `source`
+    (the page that uses an agreeing word of them). Any other record, and no record, is no gender; it is never
+    read from the name."""
+    held = (entity.metadata or {}).get("gender") if entity else None
+    if not isinstance(held, dict) or held.get("value") not in ("f", "m"):
+        return None
+    if held.get("basis") == "set" or (held.get("basis") == "read" and held.get("source")):
+        return held["value"]
+    return None
+
+
+def _frame_for(claim: KnowledgeClaim, entity_names: list[str], gender: str | None) -> dict | None:
+    """How `claim`, whose object holds the page's name, is said with the page name as subject, or None.
+
+    Needs: the verb's frame in the claim's language table; nothing, or one of the table's prepositions, before the
+    name in the object; nothing after it, or a frame with a `rest` slot; and a form for the held gender (the form
+    `any` needs none). Returns the frame's `verb` and `by` words, the `rest` text and the folded verb."""
+    language = _claim_language(claim)
+    table = _TABLES.get(language or "")
+    verb, obj = _claim_verb(claim), _claim_object(claim)
+    if not table or not verb or not obj:
+        return None
+    folded = _fold(verb)
+    frame = table["frames"].get(folded)
+    form = frame and (frame["forms"].get(gender) if gender else None) or frame and frame["forms"].get("any")
+    if not form:
+        return None
+    for name in sorted((n for n in entity_names if n), key=len, reverse=True):
+        found = re.search(rf"(?<!\w){re.escape(name)}(?!\w)", obj, flags=re.IGNORECASE)
+        if found:
+            break
+    else:
+        return None
+    before, rest = obj[: found.start()].strip(), obj[found.end():].strip()
+    if (before and _fold(before) not in table["prepositions"]) or (rest and not frame.get("rest")):
+        return None
+    return {"verb": form["verb"], "by": form["by"], "rest": rest, "key": folded, "language": language}
+
+
+def _recentre_pieces(claim: KnowledgeClaim, pieces: list[tuple[str, str, list[str]]], frame: dict, name: str) -> tuple[list[tuple[str, str, list[str]]], int]:
+    """`pieces` of the statement with the page name as subject: the name, the frame's words, the rest of the
+    object, the frame's `by` word and the true subject. Returns them and the place of the name piece."""
+    def origin(role: str) -> str:
+        return f"claim:{claim.id}:{_role_field(claim, role)}"
+
+    table_origin = f"table:{frame['language']}:frame:{frame['key']}"
+    out: list[tuple[str, str, list[str]]] = []
+    at = 0
+    for text, o, ids in pieces:
+        if o == origin("subject"):
+            at = len(out)
+            out.append((name, f"claim:{claim.id}:{_role_field(claim, 'object')}", ids))
+        elif o == origin("verb"):
+            out.append((frame["verb"], table_origin, ids))
+        elif o == origin("object"):
+            if frame["rest"]:
+                out.append((frame["rest"], o, ids))
+            out.append((frame["by"], table_origin, ids))
+            out.append((_claim_subject(claim) or "", origin("subject"), ids))
+        else:
+            out.append((text, o, ids))
+    return out, at
+
+
+def _short_name(db, entity: KnowledgeEntity) -> str:
+    """The shortest of the entity's own recorded names (`aliases`) that is made of words of its canonical
+    name, has two words or more and is no other entity's canonical name; the canonical name when none is.
+    Never computed from a token of the name."""
+    full = " ".join(entity.canonical_name.split())
+    words = {_fold(w) for w in full.split()}
+    found = sorted(
+        {" ".join(a.split()) for a in entity.aliases if len(a.split()) >= 2 and {_fold(w) for w in a.split()} <= words},
+        key=lambda a: (len(a), a),
+    )
+    held = db.entity_ids_by_canonical_name(found) if found else {}
+    for name in found:
+        if len(name) < len(full) and all(i == entity.id for i in held.get(name, [])):
+            return name
+    return full
 
 
 def _is_withdrawn(claim: KnowledgeClaim) -> bool:
@@ -1092,10 +1213,10 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
     (`source_languages[0]`; ``None`` when a claim carries none), never translated
     (ruling 4).
 
-    Aggregation (stage 3, #4839/#4649) is now wired in: after ordering, claims are
-    grouped by `aggregate_claims` -- same subject IDENTITY (entity id when known,
-    never mere name-text), same verb, same language -- and each GROUP becomes one
-    sentence. `claim_ids` on a merged sentence lists every contributing claim, in the
+    Aggregation (stage 3, #4839/#4649): after ordering, the statements are units (`_runs`),
+    and units next to each other with the same subject IDENTITY (entity id when known,
+    never mere name-text), verb, language and doubt (`_run_key`) are one sentence,
+    `MAX_RUN` units at most (#6841). `claim_ids` on a merged sentence lists every contributing claim, in the
     order they were merged, so a click can still reach each one; no object is ever
     dropped (`_render_group_sentence`) or reworded (each is the claim's own extracted
     phrase); a merged sentence never claims an order or a causal link between its
@@ -1141,6 +1262,10 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
     cursor = 0
     said_a_date = False
     said_undated = False
+    named = False  # the page name has been said in full
+    after_page = False  # the sentence before had the page name for its subject
+    short = _short_name(db, entity) if entity else ""
+    gender = _page_gender(entity)
     places: list[dict] = []
     # a dispute, or the two halves of one passage, is one sentence at the place of its earlier statement;
     # the other statements are grouped
@@ -1153,19 +1278,42 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
         ((min(order[c.id] for c in pair), 0), list(pair), kind)
         for kind, found in (("dispute", pairs), ("passage", halves)) for pair in found
     ]
-    for agg in aggregate_claims([c for c in claims if c.id not in paired]):
-        parts = _apart_unsure(agg, [by_id[cid] for cid in agg.claim_ids])
-        units += [((order[agg.claim_ids[0]], n), part, "group") for n, part in enumerate(parts)]
-    for _, group_claims, kind in sorted(units, key=lambda u: u[0]):
+    units += [((at, 0), members, "group") for at, members in _units_in_order([c for c in claims if c.id not in paired], order)]
+    # only units next to each other in this order join, `MAX_RUN` at most; a pair's sentence ends a run
+    said: list[tuple[list[KnowledgeClaim], str, int, tuple | None]] = []  # statements, kind, units, run key
+    for _, members, kind in sorted(units, key=lambda u: u[0]):
+        key = _run_key(members) if kind == "group" else None
+        if said and key is not None and said[-1][3] == key and said[-1][2] < MAX_RUN:
+            said[-1] = (said[-1][0] + members, kind, said[-1][2] + 1, key)
+        else:
+            said.append((list(members), kind, 1, key))
+    for group_claims, kind, _, _ in said:
         language = _claim_language(group_claims[0])
         claim_ids = [c.id for c in group_claims]
+        if kind != "group":
+            after_page = False
+        words = None
         if kind == "dispute":
             text, clauses, segments = _dispute_sentence((group_claims[0], group_claims[1]), entity_id, entity_names)
         elif kind == "passage":
             text, clauses, segments = _passage_sentence((group_claims[0], group_claims[1]), entity_id, entity_names)
         else:
             group = aggregate_claims(group_claims)[0]
-            text, clauses, segments = _trace_group_sentence(group, group_claims, entity_id, entity_names)
+            frame = None
+            if entity and len(group_claims) == 1 and _entity_role(group_claims[0], entity_id, entity_names) == "object":
+                frame = _frame_for(group_claims[0], entity_names, gender)
+            if frame or (
+                entity and group_claims[0].subject_entity_id == entity_id
+                and _normalize(_claim_subject(group_claims[0])) == _normalize(entity.canonical_name)
+            ):
+                if named:
+                    hedged = any(_doubt([c]) == "one_source_unsure" for c in group_claims)
+                    drops = after_page and not hedged and (_TABLES.get(language or "") or {}).get("subject_may_drop")
+                    words = ("", "") if drops else (short, f"name:{entity_id}") if short != _claim_subject(group_claims[0]) else None
+                named = True
+            text, clauses, segments = _trace_group_sentence(
+                group, group_claims, entity_id, entity_names, words, frame, entity.canonical_name if entity else "")
+            after_page = bool(frame) or group_claims[0].subject_entity_id == entity_id
         if not text:
             continue
         places.extend(c["place"] for c in clauses if c["place"])
@@ -1174,6 +1322,8 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
         if said_a_date and not said_undated and not dated and undated_words:
             # the first undated sentence after dated ones opens with the table's undated words
             shift = len(undated_words) + 1
+            if kind == "group" and words == ("", ""):  # the capital of a left-out subject follows the prefix
+                text = text[:1].lower() + text[1:]
             text = f"{undated_words} {text}"
             clauses = [{**c, "start": c["start"] + shift, "end": c["end"] + shift} for c in clauses]
             segments = [
@@ -1196,7 +1346,7 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
                 "language": language,
                 "claim_ids": claim_ids,
                 "role": _group_role(group_claims, entity_id, entity_names),
-                "revoiced": False,
+                "revoiced": any(c["revoiced"] for c in clauses),
                 "clauses": [{**c, "start": start + c["start"], "end": start + c["end"]} for c in clauses],
                 "segments": [{**g, "start": start + g["start"], "end": start + g["end"]} for g in segments],
             }
