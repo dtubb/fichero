@@ -164,6 +164,7 @@ struct EntityClickthroughTests {
         #expect(body.contains("claimSourceNavigationState?.request(request)"))
     }
 
+    @Test("the inspector quote is a door, not a query")
     func inspectorQuoteOpensTheSource() throws {
         let block = try AppSource.code("Views/Inspector/Knowledge/EntityKindRow+ClaimBlock.swift")
         let button = try #require(

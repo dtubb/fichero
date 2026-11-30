@@ -19,7 +19,7 @@ struct EntityReadableEntryTests {
 
     @Test("the entry decodes the composer's snake_case sentences and claim ids")
     func decodesSentences() throws {
-        let entry = try EntityReadableEntry.decode(payload)
+        let entry = try JSONDecoder().decode(Components.Schemas.EntityReadableResponse.self, from: payload)
         #expect(entry.entityId == "e1")
         #expect(entry.sentences.map(\.text) == ["A did B.", "C did D."])
         #expect(entry.sentences[1].claimIds == ["c2", "c3"])
@@ -27,14 +27,13 @@ struct EntityReadableEntryTests {
 
     @Test("the Inspector summary line is the composer's first sentence")
     func summaryIsFirstSentence() throws {
-        let entry = try EntityReadableEntry.decode(payload)
-        #expect(entry.summaryLine == "A did B.")
+        let entry = try JSONDecoder().decode(Components.Schemas.EntityReadableResponse.self, from: payload)
         #expect(EntityReadableSummaryView.line(for: .loaded(entry)) == "A did B.")
     }
 
     @Test("no sentences reads as the empty state, a failure carries its message, loading has no line")
     func statesAreNamed() throws {
-        let empty = EntityReadableEntry(entityId: "e", paragraph: "", sentences: [])
+        let empty = Components.Schemas.EntityReadableResponse(entityId: "e", paragraph: "", sentences: [])
         #expect(EntityReadableEntryView.phase(for: .success(empty)) == .empty)
         struct Boom: LocalizedError { var errorDescription: String? { "boom" } }
         #expect(EntityReadableEntryView.phase(for: .failure(Boom())) == .failed("boom"))
@@ -44,7 +43,7 @@ struct EntityReadableEntryTests {
 
     @Test("each sentence with claims is a link; the sentence order is the composer's")
     func sentencesAreLinks() throws {
-        let entry = try EntityReadableEntry.decode(payload)
+        let entry = try JSONDecoder().decode(Components.Schemas.EntityReadableResponse.self, from: payload)
         let runs = EntityReadableEntryView.attributed(entry).runs
         #expect(runs.compactMap(\.link).count == 2)
     }

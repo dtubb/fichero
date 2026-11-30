@@ -26,11 +26,14 @@ struct EntityReadableSummaryView: View {
         case .loading:
             return nil
         case .empty:
-            return "No statements to read yet."
+            return String(localized: "No statements to read yet.", comment: "Inspector biography row when the entity has no statements")
         case .failed(let message):
-            return "The readable entry could not be loaded: \(message)"
+            return String(
+                localized: "The readable entry could not be loaded: \(message)",
+                comment: "Inspector biography row on failure; the argument is the error's description"
+            )
         case .loaded(let entry):
-            return entry.summaryLine
+            return entry.sentences.first?.text
         }
     }
 
@@ -65,10 +68,10 @@ struct EntityReadableSummaryView: View {
 }
 
 #Preview("Summary line") {
-    let entry = EntityReadableEntry(
+    let entry = Components.Schemas.EntityReadableResponse(
         entityId: "e1",
         paragraph: "Ana Reyes wrote the letter.",
-        sentences: [.init(text: "Ana Reyes wrote the letter.", claimIds: ["c1"])]
+        sentences: [.init(text: "Ana Reyes wrote the letter.", start: 0, end: 27, claimIds: ["c1"], role: "main", revoiced: false)]
     )
     VStack(alignment: .leading, spacing: 8) {
         Text("Biography").font(.headline)

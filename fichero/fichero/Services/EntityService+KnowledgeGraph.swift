@@ -225,10 +225,19 @@ extension EntityService {
 
     /// The entry composer's readable entry for one entity (#4832/#4838): the
     /// only prose the app shows for an entity's claims.
-    func entityReadableEntry(_ entityId: String) async throws -> EntityReadableEntry {
-        try EntityReadableEntry.decode(
-            try await endpointData(path: "/api/kg/entities/\(entityId)/readable")
+    func entityReadableEntry(_ entityId: String) async throws -> Components.Schemas.EntityReadableResponse {
+        let response = try await client.api.getEntityReadableApiKgEntitiesEntityIdReadableGet(
+            path: .init(entityId: entityId)
         )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     // #4982: `resetKnowledgeGraph` removed with the server route it called

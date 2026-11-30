@@ -19,14 +19,14 @@ struct EntityReadableEntryView: View {
         case loading
         case empty
         case failed(String)
-        case loaded(EntityReadableEntry)
+        case loaded(Components.Schemas.EntityReadableResponse)
     }
 
     @State private var phase: Phase = .loading
     @State private var claimsById: [String: Components.Schemas.KnowledgeClaim] = [:]
 
     /// The empty/failed copy, pure so a test pins it without mounting.
-    static func phase(for result: Result<EntityReadableEntry, Error>) -> Phase {
+    static func phase(for result: Result<Components.Schemas.EntityReadableResponse, Error>) -> Phase {
         switch result {
         case .success(let entry):
             return entry.sentences.isEmpty ? .empty : .loaded(entry)
@@ -42,9 +42,16 @@ struct EntityReadableEntryView: View {
                 ProgressView("Reading the entry…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .empty:
-                PaneEmptyStateView(reason: "This entity has no statements to read yet.")
+                Text(String(localized: "This entity has no statements to read yet.", comment: "Reader pane when the selected entity has no statements"))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message):
-                PaneEmptyStateView(reason: "The readable entry could not be loaded: \(message)")
+                Text(String(
+                    localized: "The readable entry could not be loaded: \(message)",
+                    comment: "Reader pane on failure; the argument is the error's description"
+                ))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .loaded(let entry):
                 ScrollView {
                     entryText(entry)
@@ -59,7 +66,7 @@ struct EntityReadableEntryView: View {
         .task(id: entityId) { await load() }
     }
 
-    private func entryText(_ entry: EntityReadableEntry) -> some View {
+    private func entryText(_ entry: Components.Schemas.EntityReadableResponse) -> some View {
         // One Text per sentence in a wrapping flow would lose the paragraph;
         // links in one AttributedString keep it a paragraph.
         Text(Self.attributed(entry))
@@ -72,7 +79,7 @@ struct EntityReadableEntryView: View {
     }
 
     /// Sentence `i` carries the link `fichero-sentence://i`.
-    static func attributed(_ entry: EntityReadableEntry) -> AttributedString {
+    static func attributed(_ entry: Components.Schemas.EntityReadableResponse) -> AttributedString {
         var prose = AttributedString()
         for (index, sentence) in entry.sentences.enumerated() {
             if index > 0 { prose += AttributedString(" ") }
@@ -106,7 +113,7 @@ struct EntityReadableEntryView: View {
     }
 
     /// The first claim of the sentence that has a source to go to.
-    private func open(_ sentence: EntityReadableEntry.Sentence) -> Bool {
+    private func open(_ sentence: Components.Schemas.ReadableSentence) -> Bool {
         for claimId in sentence.claimIds {
             guard let claim = claimsById[claimId],
                   let request = ClaimSourceRequest.request(for: claim, destination: .reader)
@@ -120,12 +127,12 @@ struct EntityReadableEntryView: View {
 }
 
 #Preview("Readable entry") {
-    let entry = EntityReadableEntry(
+    let entry = Components.Schemas.EntityReadableResponse(
         entityId: "e1",
         paragraph: "Ana Reyes wrote the letter. Ana Reyes lived in Seville.",
         sentences: [
-            .init(text: "Ana Reyes wrote the letter.", claimIds: ["c1"]),
-            .init(text: "Ana Reyes lived in Seville.", claimIds: ["c2"])
+            .init(text: "Ana Reyes wrote the letter.", start: 0, end: 27, claimIds: ["c1"], role: "main", revoiced: false),
+            .init(text: "Ana Reyes lived in Seville.", start: 28, end: 55, claimIds: ["c2"], role: "main", revoiced: false)
         ]
     )
     ScrollView {

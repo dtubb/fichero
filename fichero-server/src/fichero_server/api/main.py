@@ -3050,7 +3050,6 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (kg_rebuild.router, "/api", ["knowledge-graph"]),
     (kg_triangulation.router, "/api", ["knowledge-graph"]),
     (kg_graph.router, "/api", ["knowledge-graph"]),
-    (kg_render.router, "/api", ["knowledge-graph"]),
     (kg_render.bio_router, "/api", ["knowledge-graph"]),
     (kg_entity_curation.kg_entities_router, "/api", ["knowledge-graph"]),
     (kg_pykeen.router, "/api", ["knowledge-graph"]),
