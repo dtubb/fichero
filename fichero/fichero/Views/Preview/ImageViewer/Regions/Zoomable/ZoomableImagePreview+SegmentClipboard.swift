@@ -83,7 +83,7 @@ extension ZoomableImagePreview {
 
     /// Whether the pasteboard holds copied segments.
     var pasteboardHoldsSegments: Bool {
-        PlatformPasteboard.data(type: SegmentClipboard.pasteboardType) != nil
+        PlatformPasteboard.holds(type: SegmentClipboard.pasteboardType)
     }
 
     /// Runs the call; `answered` comes after the page is read again, so the copies are there to select.

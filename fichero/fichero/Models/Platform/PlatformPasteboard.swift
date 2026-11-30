@@ -50,6 +50,11 @@ enum PlatformPasteboard {
         let pasteboard = named.map { NSPasteboard(name: NSPasteboard.Name($0)) } ?? .general
         return pasteboard.data(forType: NSPasteboard.PasteboardType(type))
     }
+
+    /// Whether the pasteboard holds the custom `type`: its types are read, not its payload.
+    static func holds(type: String) -> Bool {
+        NSPasteboard.general.types?.contains(NSPasteboard.PasteboardType(type)) == true
+    }
 }
 
 #elseif canImport(UIKit)
@@ -80,6 +85,11 @@ enum PlatformPasteboard {
     static func data(type: String, named: String? = nil) -> Data? {
         let pasteboard = named.flatMap { UIPasteboard(name: UIPasteboard.Name($0), create: true) } ?? .general
         return pasteboard.data(forPasteboardType: type)
+    }
+
+    /// Whether the pasteboard holds the custom `type`: its types are read, not its payload.
+    static func holds(type: String) -> Bool {
+        UIPasteboard.general.contains(pasteboardTypes: [type])
     }
 }
 
