@@ -780,6 +780,12 @@ mac_testflight() {
     fail_part "engine re-sign in the archive failed (#3952)"
   fi
 
+  # #7106: the App Store bundle has no Sparkle.framework, so the binary must not load it strongly.
+  if ! python3 "$ROOT_DIR/scripts/check_app_store_binary.py" --app "$MAC_ARCHIVE_PATH"; then
+    echo "error: the archived App Store app would crash at launch (dyld: Sparkle not loaded, #7106)" >&2
+    fail_part "App Store binary links Sparkle strongly or ships it (#7106)"
+  fi
+
   cat > "$MAC_EXPORT_OPTIONS" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
