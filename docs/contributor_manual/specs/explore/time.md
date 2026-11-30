@@ -125,7 +125,7 @@ Storylines and arcs
 
 Transactions along time (owner 2026-11-30)
 - `explore.time.transactions-along-time` — **[GAP]** (#5032 → #NEW-13) the events a table's rows make (a sale, a
-  lease, a valuation; `structured.claims.rows-make-statements-by-rule`) sit on the timeline as spans as wide as
+  lease, a valuation; `structured.claims.second-reading-takes-fields-and-text`) sit on the timeline as spans as wide as
   their date is uncertain, a row taking its heading's day of sale where it states none and saying that it did; the
   rows can be split by any field of the row or of its cards (category of thing, how it left, the acquirer); a bin
   shows the count and, per unit system, the sum; an event with no date is counted in the undated strip. Built today:
@@ -165,6 +165,6 @@ recommendation is given above; the memory cost is the deciding fact).
 
 **Answered** (design lead 2026-10-04, applying the spec's lean): Storylines and arcs follow the spec's recommendation (HTML first), decided by the measured memory cost.
 
-Asked on 2026-11-30: **an entry with no date of its own.** An inventory row is dated by its heading ("on the fourth
-day") or by the document. Options: (a) the row inherits the nearest heading's date, then the document's, shown as
-inherited and as wide as the source is vague; (b) only rows with a date of their own are drawn. *Lean:* (a).
+Taken as leaned on 2026-11-30 (the owner's answers to the things review): a row with no date of its own takes the
+nearest heading's date, then the document's, shown as inherited and as wide as the source is vague
+(`explore.time.transactions-along-time`).

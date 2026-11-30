@@ -324,25 +324,33 @@ from lines, and each step cites the step before it:
 | Step | What runs | What it writes | What it cites | Built today |
 |---|---|---|---|---|
 | 1. Read | the recipe's reading step, line by line | a reading on each line segment | the line | built (`ContentRepresentation.segment_id`, `segment_readings.counting_texts`) |
-| 2. Split into entries | the one splitter, told by the page's prototype how an entry begins | one entry node per inventory item under the page, with the ordered lines it covers | its lines | built for dated diary entries only (`workflows/tools/diary_entries.py` `split_pages_into_entries`, `metadata.lines`) |
+| 2. Cut into entries | the one splitter: a model reads the pages in order and cuts them, with the page kind's rule as a hint where one is given | one entry node per item, with the ordered lines it covers, on one page or several | its lines | built for dated diary entries on one page only (`workflows/tools/diary_entries.py` `split_pages_into_entries`, `metadata.lines`) |
 | 3. Fields | Extract to a table over the entry nodes | each field's value on the entry, with status and words | segment, reading, character span | built (`recipes/table.py` `units`, `extract`, `cite`) |
 | 4. Things, people and places | Link: an `entity_ref` field's name as written becomes a proposal to join an entity | a link from the row to an entity, a person confirms | the row and its field's span | not built (`structured.link.rows-to-an-entity`) |
-| 5. Statements | a rule over the row's accepted fields, no model call | one event with its statements (who, what, how disposed of, for how much, when, where) | the row, and through it the lines | not built |
+| 5. Statements | the statements step, a second reading: it is given the row's fields AND the text the row came from, with as much context as the row needs | one event with its statements (who, what, how disposed of, for how much, when, where) | the row and the lines the words stand on | not built for rows (the statements step reads pages today) |
 | 6. Cards | the entity's own fields, declared by its kind, answered from the lines its rows and mentions rest on | values on the entity with status, words and maker | the lines the answer was read from | not built (`../source/attributes-and-prototypes.md`, section 7) |
 
 No step writes a second copy: a row is an entry node, a value is an attribute with its source, a thing is an entity,
 a statement is a claim, and a card is the entity's attributes.
 
-**The splitter is the diary splitter, told what an entry is.** A prototype that declares `entries: <child kind>`
-(`proto.kind.declared-defaults-for-beneath`) also declares `split`: how the pages of that kind are cut. Three rules
-ship, and a prototype names one: `dated-heading` (today's diary rule), `item-marker` (each entry opens with a word or
-sign the prototype lists, such as an "item" formula or a number), and `value-column` (each entry ends at a line whose
-last token is an amount in the right margin). The model is asked for the cut only where the rule leaves a line
-unassigned, and its cut is a proposal. An entry may run over a page break: it is one node under the page where it
-starts, whose `metadata.lines` name lines of both pages. A person corrects a split where it is drawn: join two
-entries, cut one at a line, move a line to the entry above or below, each one audited action with undo, and a
-corrected split is kept on a re-run (the diary splitter already matches entries on a re-run and updates them in
-place).
+**A model cuts the pages into entries (ruled by the owner, 2026-11-30).** The kind of document is not known in
+advance, so the cut is a reading, not a rule. The one splitter (the diary tool's, made general) gives a model the
+lines of a run of pages in order, with their segment ids, and asks where each entry begins and ends and which lines
+are headings. It works across pages: an entry that runs over a page break, a section that continues for several
+pages, and a heading on an earlier page that governs the rows after it are all cut in one pass, which is how the
+entry over a page break left open by #5601 is handled. A prototype that declares `entries: <child kind>`
+(`proto.kind.declared-defaults-for-beneath`) may also declare `split`, a **hint** given to the model and never a
+gate: `dated-heading` (the diary's), `item-marker` (each entry opens with a word or sign the prototype lists),
+`value-column` (each entry ends at a line whose last token is an amount in the margin). With no kind and no hint the
+model still cuts. Every cut is a proposal a person corrects where it is drawn: join two entries, cut one at a line,
+move a line to the entry above or below, each one audited action with undo; a corrected cut is kept on a re-run (the
+diary splitter already matches entries on a re-run and updates them in place), and the same pages cut by the same
+model with the same hint are never cut twice (`kg.names.never-twice`). An entry is one node under the page where it
+starts, whose `metadata.lines` name the lines of every page it covers.
+
+**A page's embedded text layer (ruled by the owner, 2026-11-30).** A PDF's own text layer is kept as a reading
+that does not count until a person chooses it; a layer that is only a holding library's watermark (the same words
+on every page) may be left out of the readings, and is never deleted from the file.
 
 **A heading is not an entry.** Inventories are organised by room, by kind of good or by day of sale ("in the
 sacristy", "books", "on the fourth day"). A heading line becomes a `group` entry with no value of its own, and the
@@ -354,6 +362,12 @@ pesos") or one large thing listed with its parts (an estate with its house, its 
 the row; the things it lists are each an entity the row points at through a list field, and a thing with parts is one
 entity whose parts are entities joined to it by a `part of` link (`kg.card.parts-are-links`). A price belongs to the
 row, never divided among the things by Fichero.
+
+**Is a thing listed once an entity? A choice of the setup (ruled by the owner, 2026-11-30).** There is no fixed
+rule. The setup plan proposes it from the goal the person described (a project about the things themselves: every
+row's thing is an entity with a card; a project about the buyers: only things that recur or that a person picks),
+the person accepts or changes it, and within that choice the model may decide item by item, saying why; each such
+decision is a proposal like any other link.
 
 **Amounts.** A valuation or a price is a `number` field with a compound unit: the words as written ("3 p 4 r"), the
 value in the unit's smallest part, and the unit system the prototype names (a project table: 1 peso = 8 reales, and
@@ -367,23 +381,32 @@ value the page gives; it is not the status `not_found`, which means the page doe
 from sale and land let at a yearly rent are ordinary rows with different values in this field, and a lease's price
 field carries its period ("per year") as part of the unit.
 
-**People listed among goods.** An inventory of this period may list enslaved people beside objects, with a
-valuation. The row is kept as what it is, the source's act, in the source's words. The entity it points at is a
-**person**, with a person's card and a person's life page; no route files a person under any category of thing, and
-a count or a sum of "goods" leaves these rows out unless the view is asked for them and says so on its face
-(`kg.card.person-is-never-under-thing`, `explore.care.the-record-is-not-the-person`). A person named only by a
-given name, an age or a kinship is kept (`people.record.unnamed-people-are-kept`).
+**People listed among goods are people.** An inventory of this period may list enslaved people beside objects,
+with a valuation. A person listed in an inventory is never a thing. The row is kept as what it is, the source's
+act, in the source's words; the entity it points at is a **person**, always, with a person's card and a person's
+life page; the enslavement is an event the source asserts about that person (who held them, the act, the date, the
+words), not a property of the person and not a category of thing; and a count or a sum of things leaves these rows
+out unless a view asks for them and says so on its face. The rules, the wording and the practice they follow are
+in `../kg/kg-entities-and-statements.md` (section L, "People listed among goods") and `../kg/people-and-lives.md`
+("People held in slavery"). A person named only by a given name, an age or a kinship is kept
+(`people.record.unnamed-people-are-kept`).
 
-**Rows make statements by rule.** The entry's prototype declares which fields are the roles of an event:
-`event: {kind: sale, roles: {acquirer: buyer, thing: what, price: price, date: day_of_sale, place: place}}`. When a
-row's fields are accepted (or, hollow and labelled, while they are proposals), the engine writes one event with its
-statements from them, each statement resting on the row's lines and on the spans its fields cite. No model reads the
-page a second time for the graph, so the table and the graph cannot disagree; correcting a cell corrects the
-statement. Free text in a row (a note that a buyer is leaving for Spain) is read by the existing statements step run
-over the entry's lines.
+**Rows make statements through a second reading (ruled by the owner, 2026-11-30).** The entry's prototype
+declares which fields are the roles of an event:
+`event: {kind: sale, roles: {acquirer: buyer, thing: what, price: price, date: day_of_sale, place: place}}`. The
+graph is not written from the fields alone. The statements step reads each row a second time, given two things: the
+row's fields (with their states) and the original text the row came from, with as much of it as the row needs,
+which may be the whole page or several pages (an entry that spans a page break; a heading on an earlier page that
+names the day of sale or the room). The fields are an input, not the only source: where the text says more than the
+fields hold (a buyer "leaving for Spain", a second party), the step writes that too; where the text and a field
+disagree, both are kept and the row is marked for review, and neither is silently preferred. Each statement rests
+on the row and on the words it was read from. Statements from proposed fields are proposals, drawn hollow and
+labelled, and are never counted with accepted ones. A result is reused: the same row, the same text, the same
+fields and the same model and prompt version are never read twice (`kg.names.never-twice`); a corrected cell or a
+corrected line makes that row's result stale and only that row is read again.
 
 **The worked example.** A page of kind `inventory page`, whose prototype says `entries: inventory entry`,
-`split: item-marker` with the marker "Yten". Four of its lines, invented for this spec:
+and gives the model the hint `split: item-marker` with the marker "Yten". Four of its lines, invented for this spec:
 
 ```
 line 12   En la sacristia
@@ -393,10 +416,10 @@ line 15   Yten una historia en ytaliano, dos tomos, a don N. ...................
 line 16   Yten la hacienda de cacao con su casa, que se arrendo a don M. en ...... 200 p cada año
 ```
 
-| Row (entry) | Lines | what (as written → thing) | category | qty | price | disposal | acquirer | Statements written by rule |
+| Row (entry) | Lines | what (as written → thing) | categories | qty | price | disposal | acquirer | Statements the second reading writes |
 |---|---|---|---|---|---|---|---|---|
 | group "En la sacristia" | 12 | | | | | | | none; `room` inherited by the rows beneath |
-| 1 | 13 | "seis sabanas de ruan" → six sheets (one entity, quantity 6) | textiles and linens › sheets | 6 | 72 r ("9 p") | not stated | not found | one event, kind valuation, with the thing and the amount |
+| 1 | 13 | "seis sabanas de ruan" → six sheets (one entity, quantity 6) | textiles and linens › sheets (were they altar linen, liturgical objects as well) | 6 | 72 r ("9 p") | not stated | not found | one event, kind valuation, with the thing and the amount |
 | 2 | 14 | "un caliz de plata sobredorada" → a chalice | religious and sacred objects › chalices | 1 | not found | withheld from public sale ("no se vendio por ser de la yglesia") | | one event, kind withheld, with the thing and the reason as written |
 | 3 | 15 | "una historia en ytaliano, dos tomos" → a book | books | 2 volumes | 28 r ("3 p 4 r") | sold | "don N." → a person, proposed | one sale: acquirer, thing, price, the heading's day of sale |
 | 4 | 16 | "la hacienda de cacao con su casa" → an estate, with a house as its part | land › estates | 1 | 1600 r per year ("200 p cada año") | leased or rented | "don M." → a person, proposed | one lease: acquirer, thing, yearly rent |
@@ -404,7 +427,7 @@ line 16   Yten la hacienda de cacao con su casa, que se arrendo a don M. en ....
 Every cell opens to its line with the cited words lit. The book's card then asks its own questions (author, title
 as written, language as written, the work it is a copy of), the chalice's card asks what a sacred object's kind
 declares, and the two people's cards collect every row that names them. The same four steps on a muster roll: the
-page's kind says `entries: muster entry`, `split: item-marker` on the running number, the fields are name, rank and
+page's kind says `entries: muster entry`, the hint `split: item-marker` on the running number, the fields are name, rank and
 remarks, the `entity_ref` is the soldier, and the event is a muster with the soldier and the unit as its roles.
 
 **Set up from a description (ruled by the owner, 2026-11-30).** Nobody should have to assemble the above by hand.
@@ -412,13 +435,16 @@ In the Recipe Designer the step "Describe what you want" takes the person's own 
 the aim ("auction inventories; I want each item as a row and to see who bought what") and makes a FULL proposed
 setup from it: the recipe's stages in order (read, split and by which rule, fields, link, statements, cards,
 export); the kinds of entry and of entity with their fields and the question each field asks; the tree of
-categories; the card of each kind; the table's columns; and the defaults (the unit system, the ways a thing can
+categories, made for this project in its own language and from its own material (a Spanish colonial inventory's
+tree is not another archive's), with a small library of generic, language-neutral starter trees offered to pick
+from and never imposed; the card of each kind; whether a thing listed once becomes an entity; the table's columns;
+and the defaults (the unit system, the ways a thing can
 leave, which model runs which stage and where). It is shown as a **plan to accept or edit before anything runs**:
 every part can be changed, removed or added to, each part says what in the description it rests on or that it is a
 default, and what a shipped set already covers is used and named, not rewritten. Until the person accepts, no kind,
 no category, no recipe and no reading exists; accepting writes them in one audited action with one undo, as the
-person's, with the model that proposed them recorded. This is the one way a model's proposal reaches the tree of
-categories: whole, in front of the person, before the project has it. After that the tree is the person's and no
+person's, with the model that proposed them recorded. This is the ONE stated exception to the rule of 2026-11-21 that a model proposes no classes (ruled by the owner,
+2026-11-30), and the one way a model's proposal reaches a tree of categories: whole, in front of the person, before the project has it. After that the tree is the person's and no
 run changes it (`../source/attributes-and-prototypes.md`, section 8).
 
 **Ways out.** The table of entries is the catalogue table with `rows: entries` (`../ui/catalogue-table.md`); the
@@ -649,16 +675,23 @@ over the same rows and events (`../explore/tables-and-counts.md`, `place.md`, `t
 
 ### Entries from lines, and rows that make statements (`structured.entry.*`, `structured.claims.*`; owner 2026-11-30)
 
-- `structured.entry.split-by-the-prototype` — **[PARTIAL]** (#5636, #5467 → #NEW-1) a page whose effective prototype
-  declares `entries` is cut into entry nodes of that child kind by the one splitter, following the prototype's `split`
-  rule (`dated-heading`, `item-marker` with its markers, `value-column`); a model is asked only for lines the rule
-  leaves unassigned and its cut is a proposal; a heading line becomes a `group` entry whose inheriting fields reach
-  the entries beneath it. *Built:* the splitter for dated diary entries, one child node per entry with
-  `node_kind="entry"`, a region and the entry's prototype (`workflows/tools/diary_entries.py`
-  `split_pages_into_entries`), and the table step reading entries under a page (`recipes/table.py` `units`).
-  *Not built:* `split` on a declaration, the two rules other than the dated heading, group entries.
-  *Test (to write):* test_entries_split_by_prototype.py (an inventory page and a muster page, each cut by its
-  prototype's rule with no model call).
+- `structured.entry.model-cuts-pages-with-the-kinds-rule-as-a-hint` — **[PARTIAL]** (#5636, #5467, #5601 → #NEW-1) the
+  one splitter gives a model the lines of a run of pages in order and takes back the entries (first and last line of
+  each, across pages) and the heading lines; a page kind's `split` rule (`dated-heading`, `item-marker` with its
+  markers, `value-column`) is passed to the model as a hint and the cut never fails for want of one; a heading line
+  becomes a `group` entry whose inheriting fields reach the entries beneath it, on later pages too; each cut is a
+  proposal; the same pages, model, prompt version and hint are not cut twice. *Built:* the splitter for dated diary
+  entries on one page, one child node per entry with `node_kind="entry"`, a region and the entry's prototype
+  (`workflows/tools/diary_entries.py` `split_pages_into_entries`), and the table step reading entries under a page
+  (`recipes/table.py` `units`). *Not built:* a cut over several pages, `split` on a declaration, group entries, the
+  no-rerun check. *Test (to write):* test_entries_cut_by_a_model.py (a stub model; an inventory run of three pages
+  with an entry over a break and a heading on the first page, and a muster page as the second record type, each cut
+  with and without a hint).
+- `structured.entry.embedded-text-layer-counts-only-when-chosen` — **[GAP]** (#5636 → #NEW-1) a PDF's embedded text
+  layer is imported as a reading that does not count; it counts only when a person chooses it for a page or a
+  folder; a layer whose text repeats on every page of a file is offered as a watermark to leave out of the readings,
+  one audited action, the file untouched; the splitter and the table step read counting readings only.
+  *Test (to write):* test_embedded_text_layer.py.
 - `structured.entry.cites-its-lines-in-order` — **[PARTIAL]** (#5601 → #NEW-1) an entry names the line segments it
   covers, in reading order, across a page break when it runs over one, and its text is read from those lines'
   counting readings, so a corrected line is the entry's text with no re-run; a page that has lines and no reading
@@ -688,24 +721,36 @@ over the same rows and events (`../explore/tables-and-counts.md`, `place.md`, `t
 - `structured.link.entry-fields-name-cards` — **[GAP]** (#5636 → #NEW-6) an `entity_ref` field of a row (the thing,
   the acquirer, the place) holds the words as written and a link to an entity, proposed by the linking rules of
   `structured.link.rows-to-an-entity` and decided by a person; a list field holds several; the row never creates an
-  entity by itself, and an unlinked name stays a name as written. A thing listed once and never again becomes an
-  entity when a person, or a stated project rule ("every row's thing is an entity"), says so.
+  entity by itself, and an unlinked name stays a name as written. Whether a thing listed once becomes an entity
+  is the setup's choice (`structured.setup.described-makes-a-full-plan`), stored on the project and changeable;
+  within it a model may propose item by item with its reason, and nothing it proposes counts until accepted.
   *Test (to write):* test_entry_fields_link_to_entities.py.
-- `structured.claims.rows-make-statements-by-rule` — **[GAP]** (#5636, #5032 → #NEW-6) a prototype may declare an
-  `event` mapping (the event's kind and which fields fill which roles); from a row's fields the engine writes one
-  event with its statements, with no model call, each resting on the row's lines and its fields' spans; statements
-  from proposed fields are proposals, from accepted fields attested; a corrected, rejected or cleared cell changes
-  or withdraws its statement in the same action; a row whose mapping's required roles are empty writes none and is
-  counted. *Test (to write):* test_rows_make_statements.py (the four-row fixture gives a valuation, a withheld, a
-  sale and a lease; editing the price edits the statement; undo restores both).
+- `structured.claims.second-reading-takes-fields-and-text` — **[GAP]** (#5636, #5032 → #NEW-6) a prototype may declare
+  an `event` mapping (the event's kind and which fields fill which roles); the statements step reads each row with
+  the row's fields and their states AND the text the row came from, widened to the page or to the several pages the
+  row depends on (its own lines over a break, the headings that govern it); it writes one event with its statements,
+  each resting on the row and on the words read; what the text adds beyond the fields is written; a disagreement
+  between the text and a field keeps both and marks the row for review; statements from proposed fields are
+  proposals, hollow and labelled, in no count with accepted ones; a result for the same row, text, fields, model and
+  prompt version is reused and never run again, and a corrected cell or line makes only that row stale; a rejected
+  or cleared cell withdraws what rested on it in the same action. *Test (to write):* test_rows_second_reading.py
+  (the four-row fixture gives a valuation, a withheld, a sale and a lease; a heading on an earlier page gives the
+  day; a second run makes no model call; editing the price re-reads one row; undo restores both).
+- `structured.names.transcribe-a-table` — **[GAP]** (#5636 → #NEW-17) the recipe step tool that transcribes a table
+  drawn on the page into CSV is named "Transcribe a Table" everywhere a person reads it (it was "Extract Table"),
+  as a Tool of a Step in the Recipe, Step, Tool words; "Extract to a Table" is this spec's step alone; the preset's
+  key and saved recipes keep working. Code today: `resources/default_workflows/extract_table.json`,
+  `workflows/tools/table_extract.py`. *Test (to write):* test_transcribe_a_table_name.py.
 
 ### Setup from a description (`structured.setup.*`; ruled by the owner, 2026-11-30)
 
 - `structured.setup.described-makes-a-full-plan` — **[GAP]** (#5636 → #NEW-15) one route takes a description in the
   person's words (and, where they allow it, a sample of the project's pages) and returns one proposed setup and
   writes nothing: the recipe's stages in order with the split rule; the kinds of entry and of entity, each with its
-  fields, types and questions; the tree of categories; the card fields of each kind; the table's columns; the
-  defaults (unit system, the options of each list, the model and place of each stage). Each part names the words
+  fields, types and questions; the trees of categories, of things and where the goal needs them of people, proposed
+  in the project's language from its own material, with the generic starter trees it could pick instead listed
+  beside (none is applied unasked); the card fields of each kind; whether a thing listed once becomes an entity;
+  the table's columns; the defaults (unit system, the options of each list, the model and place of each stage). Each part names the words
   of the description it rests on or is marked a default; a part a shipped set covers reuses that set by key and
   lists only its differences; what the description leaves open is returned as a question, never filled silently.
   The description leaves this Mac only through the one egress gate (`ai.where.one-egress-gate`). The Recipe
@@ -731,9 +776,9 @@ this spec's earlier behaviours (`structured.review.*`, `.scale.*`, `.distil.*`) 
 
 ### Stage 1 — Rows from lines (engine)
 
-#### Step 1.1 — The one splitter follows the prototype's rule; an entry cites its lines in order
-- Behaviours: `structured.entry.split-by-the-prototype`, `structured.entry.cites-its-lines-in-order`, `structured.schema.repeating-groups`
-- Tests: test_entries_split_by_prototype.py (to write), fichero-server/tests/unit/workflows/test_entries_over_lines_5601.py
+#### Step 1.1 — A model cuts a run of pages into entries, the kind's rule a hint; an entry cites its lines in order
+- Behaviours: `structured.entry.model-cuts-pages-with-the-kinds-rule-as-a-hint`, `structured.entry.cites-its-lines-in-order`, `structured.entry.embedded-text-layer-counts-only-when-chosen`, `structured.schema.repeating-groups`
+- Tests: test_entries_cut_by_a_model.py, test_embedded_text_layer.py (to write), fichero-server/tests/unit/workflows/test_entries_over_lines_5601.py
 - Size: M
 
 #### Step 1.2 — A split corrected by hand: join, cut, move a line
@@ -748,6 +793,11 @@ this spec's earlier behaviours (`structured.review.*`, `.scale.*`, `.distil.*`) 
 - Depends on: 1.1
 - Size: M
 
+#### Step 1.4 — "Extract Table" is named "Transcribe a Table"
+- Behaviours: `structured.names.transcribe-a-table`
+- Tests: test_transcribe_a_table_name.py (to write)
+- Size: S
+
 ### Stage 2 — Cards: the prototype on an entity (engine)
 
 #### Step 2.1 — An entity carries a kind and fields through the one resolver; things and works are kinds
@@ -755,15 +805,15 @@ this spec's earlier behaviours (`structured.review.*`, `.scale.*`, `.distil.*`) 
 - Tests: test_entity_card_prototype.py, test_entity_card_values_and_sources.py, test_entity_kinds_things_and_works.py (to write)
 - Size: M
 
-#### Step 2.2 — The taxonomy is the prototype tree under thing; a person is never under it
+#### Step 2.2 — The taxonomy is a tree of kinds; a person is never under a thing
 - Behaviours: `proto.taxonomy.is-the-prototype-tree`, `proto.taxonomy.edits-keep-what-rests-on-them`, `proto.taxonomy.category-is-proposed-and-a-person-accepts`, `ontology.things.categories-are-the-historians`, `kg.card.person-is-never-under-thing`
 - Tests: test_taxonomy_is_the_prototype_tree.py, test_taxonomy_edits.py, test_category_proposals.py, test_person_never_under_thing.py (to write)
 - Depends on: 2.1
 - Size: M
 
-#### Step 2.3 — Rows link to cards, and rows make statements by rule
-- Behaviours: `structured.link.entry-fields-name-cards`, `structured.claims.rows-make-statements-by-rule`, `kg.card.transaction-is-an-event-with-roles`
-- Tests: test_entry_fields_link_to_entities.py, test_rows_make_statements.py (to write)
+#### Step 2.3 — Rows link to cards, and the second reading makes their statements
+- Behaviours: `structured.link.entry-fields-name-cards`, `structured.claims.second-reading-takes-fields-and-text`, `kg.card.transaction-is-an-event-with-roles`
+- Tests: test_entry_fields_link_to_entities.py, test_rows_second_reading.py (to write)
 - Depends on: 1.3, 2.1
 - Size: M
 
@@ -778,6 +828,18 @@ this spec's earlier behaviours (`structured.review.*`, `.scale.*`, `.distil.*`) 
 - Tests: test_book_copy_and_work.py, test_parts_are_links.py (to write)
 - Depends on: 2.2
 - Size: S
+
+#### Step 2.6 — Several categories on one entity; trees about people, labelled whose; memberships as training rows; starter trees offered
+- Behaviours: `proto.taxonomy.several-categories-fields-merged`, `proto.taxonomy.trees-about-people-say-whose`, `proto.taxonomy.accepted-memberships-are-training-rows`, `proto.taxonomy.starter-trees-are-offered-never-imposed`
+- Tests: test_several_categories.py, test_people_categories_say_whose.py, test_membership_training_rows.py, test_starter_trees_offered.py (to write)
+- Depends on: 2.2
+- Size: M
+
+#### Step 2.7 — A person held in slavery: the enslavement is an event the source asserts; person-first wording; no value summed with goods
+- Behaviours: `kg.card.enslavement-is-an-event-the-source-asserts`, `kg.card.person-first-wording-in-every-view-and-export`, `people.care.a-person-held-in-slavery-keeps-their-own-life`, `people.card.label-is-the-sources-or-the-researchers`
+- Tests: test_enslavement_is_an_event.py, test_person_first_wording.py, test_person_keeps_their_life.py, test_label_says_whose.py (to write)
+- Depends on: 2.2, 2.3
+- Size: M
 
 ### Stage 3 — Tables, counts and the spreadsheet (engine)
 
@@ -813,10 +875,9 @@ this spec's earlier behaviours (`structured.review.*`, `.scale.*`, `.distil.*`) 
 - Depends on: 2.3
 - Size: M
 
-#### Step 4.3 — A place put on a historical map by hand; the historical map as a ground of its own
-- Behaviours: `explore.place.placed-by-hand-on-a-historical-map`, `explore.place.unreferenced-map-is-a-ground-of-its-own`, `explore.place.two-grounds-one-selection`
-- Tests: test_place_on_a_map_image.py, HistoricalGroundTests.swift (to write)
-- Size: M
+Historical maps (a place put on a historical map by hand, the historical map as a ground, two grounds with one
+selection) are built in `maps-and-georeference.md`'s Build order, Stage 5, which owns every map step.
+
 ### Stage 5 — Set up from a description
 
 #### Step 5.1 — The plan route: a full proposed setup from a description, writing nothing
@@ -876,49 +937,35 @@ by a person.
 12. **The name "Extract Table".** Recommendation: rename the existing workflow (a table drawn on the
     page) "Transcribe a Table", and keep "Extract to a Table" for this spec's step.
 
-### Asked on 2026-11-30 (inventories and things; each with options and a lean)
+### Ruled by the owner, 2026-11-30 (inventories and things)
 
-13. **How is a page of lines cut into entries?** Options: (a) a rule the prototype names (an item marker, a value
-    column, a dated heading), with a model asked only for the lines the rule leaves over; (b) a model cuts every
-    page and a person corrects; (c) a person draws every entry. *Lean:* (a). A rule is repeatable, costs nothing and
-    can be checked; the pages described show itemised lines with a value column.
-14. **Does the graph come from the rows, or from a second reading of the page?** Options: (a) by rule from the row's
-    fields, no model call, a corrected cell corrects the statement; (b) the statements step reads each entry again;
-    (c) both, reconciled. *Lean:* (a), with the statements step used only for free text in a note. Two extractions of
-    one line are two things to review and can disagree.
-15. **Do proposed fields make proposed statements, or only accepted ones?** Options: (a) proposed fields make
-    proposals, drawn hollow and labelled; (b) nothing reaches the graph until a person accepts the row. *Lean:* (a):
-    a graph that is empty until a thousand rows are accepted is of no use while reviewing; nothing proposed is
-    counted with what is accepted.
-16. **Amounts.** Options: (a) the words as written plus a value in the smallest unit, by a table of units the
-    project owns; (b) the words only, sums left to the spreadsheet; (c) a fixed table shipped with the app.
-    *Lean:* (a), with a starter table for pesos and reales in the shipped inventory set that the project corrects.
-    Who gives the table for another currency or period is the project.
-17. **A thing listed once: an entity, or only a row?** Options: (a) every row's thing becomes an entity by a
-    project rule, so it has a card and a category; (b) only things a person picks, or that recur, become entities;
-    the rest stay words in a cell. *Lean:* (a) for an inventory project (the things are the subject), set per
-    project, default off elsewhere (a muster roll's "remarks" are not things).
-18. **Valuation and sale price.** Options: (a) two fields, never summed together; (b) one amount with a kind.
-    *Lean:* (a).
-19. **A second record type as proof.** Options: (a) the engine fixtures of Step 1.1 include a muster page beside
-    the inventory page from the first commit; (b) the second type waits for the app. *Lean:* (a): it is the only
-    cheap check that nothing is auction-shaped.
-20. **A page's embedded text layer.** Options: (a) kept as a reading that does not count until a person chooses it;
-    (b) used when no other reading exists; (c) dropped when it is only a watermark. *Lean:* (a); a watermark layer
-    is recognised by repeating on every page and is offered for leaving out, never deleted.
+The questions asked that day are answered and removed; the text above is written to the answers.
 
-**Ruled by the owner on 2026-11-30:** the Recipe Designer's "Describe what you want" step makes a full proposed
-setup from the description (stages, kinds and fields, the tree of categories, cards, table columns, defaults),
-shown as a plan to accept or edit before anything runs (`structured.setup.*`). This answers question 4 (a model may
-propose a prototype) for the whole setup, and one question follows from it:
+- A **model** cuts pages into entries, across several pages where an entry or a section runs on; a page kind's rule
+  is a hint to it; a person corrects. This handles the entry over a page break of #5601
+  (`structured.entry.model-cuts-pages-with-the-kinds-rule-as-a-hint`).
+- Rows reach the graph by a **second reading**: the statements step is given the row's fields and the original
+  text with its context; the fields are an input, not the only source; an existing result for the same input and
+  model is reused (`structured.claims.second-reading-takes-fields-and-text`).
+- Proposed fields make proposed statements, hollow and labelled, never counted with accepted ones.
+- Whether a thing listed once is an entity is a choice of the setup, proposed from the goal; the model may decide
+  per item within it (`structured.link.entry-fields-name-cards`).
+- An amount is the words as written plus a typed value in the smallest unit by a conversion table the project owns;
+  valuation and price are two fields, never added (`structured.schema.amount-with-compound-units`).
+- A PDF's embedded text layer is a reading that does not count until chosen; a watermark layer may be left out
+  (`structured.entry.embedded-text-layer-counts-only-when-chosen`).
+- A muster page is in the first step's fixtures as the second record type. The old "Extract Table" is named
+  "Transcribe a Table", a Tool of a Step (`structured.names.transcribe-a-table`); this answers question 12.
+- The Recipe Designer's "Describe what you want" step makes a full proposed setup, shown as a plan to accept or edit
+  before anything runs, and is the one stated exception to the rule that a model proposes no classes
+  (`structured.setup.*`). This answers question 4 for the whole setup.
 
-21. **What may the plan read besides the description?** Options: (a) the description only; (b) the description and
-    a sample of pages the person picks, read on this Mac; (c) as (b), with a cloud model where the project allows.
-    *Lean:* (b) by default, (c) through the egress gate. A plan made without looking at a page will guess the
-    split rule.
+Still open:
 
-Question 12 (the name "Extract Table") has more weight now: an inventory project will meet both "Extract Table" and
-"Extract to a Table" on its first day.
+13. **What may the setup plan read besides the description?** Options: (a) the description only; (b) the
+    description and a sample of pages the person picks, read on this Mac; (c) as (b), with a cloud model where the
+    project allows. *Lean:* (b) by default, (c) through the egress gate. A plan made without looking at a page will
+    guess at the hint for the cut.
 
 ## Requests to other specs (for the manager to route; nothing edited here)
 
