@@ -76,6 +76,8 @@ def _stable(body: dict) -> dict:
         s["id"], s["pass_id"] = tokens[s["id"]], tokens[s["pass_id"]]
         s["document_id"] = tokens[s["document_id"]]
         s["parent_segment_id"] = token(s.get("parent_segment_id"), "seg")
+        if s.get("updated_at"):  # a wall-clock time the engine stamps on every write (abd135bdb9)
+            s["updated_at"] = "2026-09-27T12:00:00Z"
         s["anchor"]["document_id"] = tokens.get(s["anchor"].get("document_id"), s["anchor"].get("document_id"))
         s["box_index"] = per_pass.setdefault(s["pass_id"], 0)
         per_pass[s["pass_id"]] += 1
@@ -297,7 +299,7 @@ SIGNS_FIXTURE = FIXTURES / "mufi_clm13027-38r.signs.json"
 def _stabilizer(ids: dict):
     def stable(value):
         if isinstance(value, dict):
-            return {k: ("2026-09-27T12:00:00Z" if k == "created_at" and v else stable(v)) for k, v in value.items()}
+            return {k: ("2026-09-27T12:00:00Z" if k in ("created_at", "updated_at") and v else stable(v)) for k, v in value.items()}
         if isinstance(value, list):
             return [stable(v) for v in value]
         return ids.get(value, value) if isinstance(value, str) else value
