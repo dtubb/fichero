@@ -491,7 +491,7 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   short name exists. `referring_expression` is removed. Tests in
   `fichero-server/tests/unit/knowledge/test_paragraph_names.py`: `test_a_short_name_is_always_a_recorded_name`,
   `test_the_last_word_rule_is_gone`.
-- `kg.para.recentre-by-frame` — **[OK]** (#4837, → #6844) a statement whose object is the
+- `kg.para.recentre-by-frame` — **[PARTIAL]** (#4837, → #6844) a statement whose object is the
   page name is said with the page name as subject only when: the verb, folded, has a frame in
   the language's table; what stands before the name in the object is nothing or one of the
   table's prepositions; and what stands after it is nothing or the frame has a slot for it
@@ -501,6 +501,7 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   English frames are drafted by a worker from the project's 50 most frequent verbs and reviewed
   by the owner before they ship (owner ruling 2026-11-21, G6). Test (to write):
   `test_an_object_statement_is_recentred_only_through_a_frame`.
+  Not built: the short name in the object of a statement that is not re-centred (the name stays in full there); frames for the 50 most frequent verbs (three per language exist); the owner's review of the frames, which already ship in the tables.
   Built: `_frame_for` finds the frame in the language table's `frames`; `_recentre_pieces` builds the
   sentence; the clause is `revoiced` and the frame words have the origin `table:<language>:frame:<verb>`.
   Frames in the files: es nombró, designó, bautizó; en appointed, named, baptised (a worker's draft, not yet
@@ -515,11 +516,12 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   Built: `_frame_for` takes the form for the held gender (`_page_gender`), else the form `any`, else no frame;
   Tests in `fichero-server/tests/unit/knowledge/test_paragraph_frames.py`: `test_a_gendered_frame_waits_for_a_held_gender`,
   `test_gender_from_a_name_never_reaches_a_frame`, `test_a_recentred_sentence_follows_the_name_rules_on_the_route`.
-- `kg.para.gender-is-evidence` — **[GAP]** (#4837, → #6845) a person's grammatical gender,
+- `kg.para.gender-is-evidence` — **[PARTIAL]** (#4837, → #6845) a person's grammatical gender,
   for agreement only, is a value on the name with its basis and source like any other: set by a
   person, or read from an agreeing word the page itself uses of them (a title, an adjective),
   marked as read and naming that page as its source; never guessed from a given name (owner
   ruling 2026-11-21, G4). Test (to write): `test_gender_is_never_guessed_from_a_name`.
+  Built: `_page_gender` reads a held value only; nothing guesses from a name. Not built: nothing writes the value, so none is ever held. Test in `fichero-server/tests/unit/knowledge/test_paragraph_frames.py`: `test_gender_is_never_guessed_from_a_name`.
 
 ### H. The app, and what stays out
 
@@ -699,7 +701,7 @@ the behaviour's words before the change. Stages 1 to 3 change the engine only.
 
 #### Step 3.4 — Re-centring through frames, with agreement (#6844, #6845)
 - Behaviours: `kg.para.recentre-by-frame`, `kg.para.frame-needs-agreement`, `kg.para.gender-is-evidence`
-- Tests: to write: `test_paragraph_frames.py` in fichero-server/tests/unit/knowledge/
+- Tests: `test_paragraph_frames.py` in fichero-server/tests/unit/knowledge/
 - Depends on: 3.3
 - Size: M
 
