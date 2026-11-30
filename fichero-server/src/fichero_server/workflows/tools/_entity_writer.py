@@ -713,7 +713,6 @@ def _range_from_date_text(
     raw_value: object,
     *,
     basis: EvidenceBasis,
-    confidence: float,
     source_document_id: str,
     source_page_label: Optional[str] = None,
     source_field: Optional[str] = None,
@@ -740,7 +739,6 @@ def _range_from_date_text(
             precision="day",
             label=raw,
             basis=basis,
-            confidence=confidence,
             source_document_id=source_document_id,
             source_page_label=source_page_label,
             source_field=source_field,
@@ -760,7 +758,6 @@ def _range_from_date_text(
             precision="month",
             label=raw,
             basis=basis,
-            confidence=confidence,
             source_document_id=source_document_id,
             source_page_label=source_page_label,
             source_field=source_field,
@@ -780,7 +777,6 @@ def _range_from_date_text(
             precision="year",
             label=raw,
             basis=basis,
-            confidence=confidence,
             source_document_id=source_document_id,
             source_page_label=source_page_label,
             source_field=source_field,
@@ -915,7 +911,6 @@ def _build_attribution_chain(
                 role=AttributionRole.asserter,
                 name=speaker_name,
                 basis=EvidenceBasis.asserted,
-                confidence=0.65,
                 source_excerpt=source_excerpt,
                 order=order,
             )
@@ -930,7 +925,6 @@ def _build_attribution_chain(
                 name=name,
                 label=label,
                 basis=EvidenceBasis.source_anchored,
-                confidence=0.55,
                 source_field=source_field,
                 order=order,
             )
@@ -942,7 +936,6 @@ def _build_attribution_chain(
             document_id=source_document_id,
             label=source_page_label,
             basis=EvidenceBasis.source_anchored,
-            confidence=0.7,
             source_field="KnowledgeClaim.source_document_id",
             order=order,
         )
@@ -955,7 +948,6 @@ def _build_attribution_chain(
                 name=provider,
                 label=model,
                 basis=EvidenceBasis.inferred,
-                confidence=0.5,
                 order=order,
             )
         )
@@ -971,7 +963,7 @@ def derive_evidential_dimensions(
     source_char_start: Optional[int],
     source_char_end: Optional[int],
     source_anchor: Optional[SourceAnchor],
-    confidence: float,
+    confidence: Optional[float],
     asserted_date_values: Optional[list[EvidentialDateRange | dict]] = None,
     asserted_place_values: Optional[list[EvidentialPlace | dict]] = None,
     time_start: Optional[str] = None,
@@ -1021,7 +1013,6 @@ def derive_evidential_dimensions(
             date_value = _range_from_date_text(
                 raw,
                 basis=EvidenceBasis.source_anchored,
-                confidence=0.55,
                 source_document_id=source_document_id,
                 source_page_label=source_page_label,
                 source_field=source_field,
@@ -1071,7 +1062,6 @@ def derive_evidential_dimensions(
                         label=label,
                         geometry_type=PlaceGeometryType.region,
                         basis=EvidenceBasis.source_anchored,
-                        confidence=0.5,
                         source_document_id=source_document_id,
                         source_page_label=source_page_label,
                         source_field=source_field,
@@ -1264,7 +1254,6 @@ def attach_geocoded_places(
                     # INFERRED. See this function's docstring: the manuscript
                     # named a place, it did not give a coordinate.
                     basis=EvidenceBasis.inferred,
-                    confidence=0.5,
                     source_document_id=document_id,
                     source_page_label=claim.source_page_label,
                     rationale=rationale,
@@ -1671,13 +1660,12 @@ def _merge_corroborating_claim(
         incoming.attribution_chain,
     )
     bonus = min(0.2, 0.05 * max(0, canonical.corroboration_count - 1))
-    canonical.confidence = min(
-        1.0,
-        max(canonical.confidence, incoming.confidence) + bonus,
-    )
-    canonical.confidence_source = "corroboration"
-    canonical.evidential_confidence = canonical.confidence
-    canonical.evidential_confidence_source = "corroboration"
+    figures = [v for v in (canonical.confidence, incoming.confidence) if v is not None]
+    if figures:
+        canonical.confidence = min(1.0, max(figures) + bonus)
+        canonical.confidence_source = "corroboration"
+        canonical.evidential_confidence = canonical.confidence
+        canonical.evidential_confidence_source = "corroboration"
     db.save(canonical)
 
     link_id = f"corroborates:{canonical.id}:{incoming.source_document_id}"
@@ -1688,7 +1676,7 @@ def _merge_corroborating_claim(
                 claim_id=canonical.id,
                 related_claim_id=canonical.id,
                 relation_type=ClaimRelationType.corroborates,
-                link_quality=incoming.confidence,
+                **({} if incoming.confidence is None else {"link_quality": incoming.confidence}),
                 evidence=incoming.source_excerpt,
                 metadata={
                     "source_document_id": incoming.source_document_id,
@@ -2286,7 +2274,7 @@ def save_claim(
     source_excerpt: Optional[str] = None,
     source_page_label: Optional[str] = None,
     claim_type: ClaimType = ClaimType.fact,
-    confidence: float = 0.5,
+    confidence: Optional[float] = None,
     metadata: Optional[dict] = None,
     epistemic_status: Optional[EpistemicStatus] = None,
     source_char_start: Optional[int] = None,
@@ -2525,7 +2513,7 @@ def save_claim(
         claim_curation_state = ClaimCurationState.rejected
     elif suppression_action == ClaimSuppressionRuleAction.demote:
         claim_curation_state = ClaimCurationState.rejected
-        claim_confidence = min(confidence, 0.2)
+        claim_confidence = None if confidence is None else min(confidence, 0.2)
 
     # Attribution heuristics (#1123 Phase D): derive speaker / audience /
     # quotation_kind from the claim text + excerpt when not explicitly

@@ -100,11 +100,13 @@ def _scoped_claims(db, scoped_doc_ids: set[str]) -> list[KnowledgeClaim]:
 def _claim_target_state(
     claim: KnowledgeClaim,
     action: ClaimSuppressionRuleAction,
-) -> tuple[ClaimCurationState, float]:
+) -> tuple[ClaimCurationState, float | None]:
     if action == ClaimSuppressionRuleAction.disable:
         return ClaimCurationState.rejected, claim.confidence
     # Existing rows use the same conservative suppression semantics as
     # write-time demotion: mark rejected and cap confidence.
+    if claim.confidence is None:
+        return ClaimCurationState.rejected, None
     return ClaimCurationState.rejected, min(claim.confidence, 0.2)
 
 
@@ -421,7 +423,7 @@ async def merge_dedup_only(
                     }
                     reason = "claim-suppression rule would demote this claim"
             if proposal is None and is_trivial_claim(claim):
-                next_confidence = min(claim.confidence, 0.2)
+                next_confidence = None if claim.confidence is None else min(claim.confidence, 0.2)
                 if (
                     claim.curation_state != ClaimCurationState.rejected
                     or claim.confidence != next_confidence
@@ -478,7 +480,7 @@ async def merge_dedup_only(
                 summary["claims_suppressed"] += 1
 
         if is_trivial_claim(claim):
-            next_confidence = min(claim.confidence, 0.2)
+            next_confidence = None if claim.confidence is None else min(claim.confidence, 0.2)
             if (
                 claim.curation_state != ClaimCurationState.rejected
                 or claim.confidence != next_confidence
