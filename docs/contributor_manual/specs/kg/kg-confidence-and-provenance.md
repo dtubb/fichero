@@ -674,7 +674,7 @@ the behaviour's words before the change.
 
 #### Step 1.1 — The source of a figure is true; unmeasured is absent (#6761)
 - Behaviours: `kg.confidence.source-is-true`, `kg.confidence.no-made-up-figure`, `kg.confidence.model-says-so-is-not-a-figure`
-- Tests: to write: `test_confidence_source_is_true.py` in fichero-server/tests/unit/kg/, `test_no_model_stated_confidence.py` in fichero-server/tests/unit/kg/
+- Tests: fichero-server/tests/unit/kg/test_confidence_source_is_true.py, fichero-server/tests/unit/kg/test_no_model_stated_confidence.py
 - Size: M
 
 #### Step 1.2 — Three questions, three fields: corroboration never raises extraction confidence; a decision is not a number (#6764, #6765)
