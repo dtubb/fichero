@@ -25,6 +25,14 @@ struct LibraryAccessGrant {
             prompt = "Grant Access"
         }
 
+        /// A source folder the app cannot read (#7116): the exact folder, and why it is asked for.
+        init(sourceFolder: URL) {
+            directoryURL = sourceFolder
+            message = "Fichero needs access to \u{201C}\(sourceFolder.path)\u{201D} to show the originals of the "
+                + "pages imported from it. Choose it, or a folder holding it; the choice is remembered."
+            prompt = "Grant Access"
+        }
+
         /// A saved library that is not where it was (`MissingLibraryNotice`): the panel opens at its folder to find it.
         init(missingLibraryURL: URL) {
             directoryURL = missingLibraryURL.deletingLastPathComponent()
