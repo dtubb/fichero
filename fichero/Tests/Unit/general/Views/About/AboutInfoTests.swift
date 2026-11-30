@@ -140,7 +140,7 @@ final class AboutInfoTests: XCTestCase {
             "Build 2b9b216c34 on integration",
             "Built 2026-11-28T09:30:00Z (Dev Local)",
             "Tree: clean",
-            "Server 2026.11.27 (abc1234)",
+            "Server 2026.11.27 (abc1234)"
         ])
     }
 
