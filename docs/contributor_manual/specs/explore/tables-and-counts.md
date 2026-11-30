@@ -127,6 +127,26 @@ Out
   built (`export.one-stream-feeds-every-record-emitter`); CSV, "what is showing", and an app
   command are not.
 
+Counting things (owner 2026-11-30)
+- `explore.count.by-category-rolls-up` — **[GAP]** (#5032 → #NEW-9) a count by kind follows the tree of kinds: a
+  category's number is its own things plus those of every category beneath it, shown beside its own, and the tree
+  can be opened level by level; a thing whose category is only proposed is counted apart; a thing with no category
+  is its own row, never dropped; each number opens to its rows. The table step already reads a kind with those
+  under it (`recipes/table.py` `_kinds_under`); the dataset query's prototype facet does not.
+  *Test (to write):* test_counts_by_category.py.
+- `explore.count.sums-keep-units-apart` — **[GAP]** (#5032, #5546 → #NEW-9) a sum, mean or largest of an amount column
+  is given per unit system and never across two; beside it stand how many rows it covers, how many had no amount
+  ("the page does not say"), how many amounts are proposed and not accepted, and how many could not be read; a
+  valuation column and a price column are never added together; rows whose entity is a person are left out of a sum
+  of things unless the view asks for them and names them. Extends `explore.table.summary-row`.
+  *Test (to write):* test_sums_by_unit.py.
+- `explore.count.cross-table-of-two-fields` — **[GAP]** (#5032 → #NEW-11) from any table a person picks a field for
+  the rows and a field for the columns (category of thing by how it left; acquirer by category; day of sale by
+  category) and a measure (count, or the sum of one amount column in one unit system); every cell opens to its
+  rows; "not stated" and "not found" are a row and a column of their own (`explore.count.missing-is-a-value`); the
+  cross-table exports as it is shown. No cross-table exists in the engine today: the dataset query gives bins and
+  facets of one field (`db/dataset_query.py`). *Test (to write):* test_cross_table.py.
+
 ## How it is drawn (decided per kind; RULED 2026-09-20)
 
 - **Tables, facets, summaries, bars, histograms, grids: native.** The tables exist and Swift
@@ -151,3 +171,8 @@ computed by the engine, bounded).
 ## Open questions for the creative director
 
 Not blocking: how far into distant reading the first version goes.
+
+Asked on 2026-11-30: **sums of money.** Options: (a) per unit system only, with the rows left out counted beside
+the sum; (b) converted to one unit by the project's table and summed. *Lean:* (a) across systems, and (b) only
+inside one system (pesos and reales are one system). And **the cross-table**: built in the engine and shown as a
+table first, a chart later. *Lean:* yes; it is the question "who buys cacao" asked of a table.
