@@ -196,7 +196,7 @@ nonisolated enum SupportLogs {
             freeDisk: freeDiskDescription(),
             date: date,
             buildSha: info["FicheroBuildSHA"] as? String ?? "unknown",
-            buildDetail: AboutInfo.buildDetailLines(info: info, engineVersion: nil, engineCommit: nil)
+            buildDetail: AboutInfo.buildDetailLines(info: info, engineVersion: info["FicheroEmbeddedEngineVersion"] as? String)
         )
     }
 

@@ -131,7 +131,8 @@ struct GeneralSettingsView: View {
             }
             #endif
 
-            let buildLines = AboutInfo.buildDetailLines(info: Bundle.main.infoDictionary ?? [:], engineVersion: nil, engineCommit: nil)
+            let info = Bundle.main.infoDictionary ?? [:]
+            let buildLines = AboutInfo.buildDetailLines(info: info, engineVersion: info["FicheroEmbeddedEngineVersion"] as? String)
             if !buildLines.isEmpty {
                 Section("Build") {
                     ForEach(buildLines, id: \.self) { Text($0).font(.callout.monospaced()).textSelection(.enabled) }

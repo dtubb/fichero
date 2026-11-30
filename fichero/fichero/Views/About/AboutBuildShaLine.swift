@@ -13,7 +13,7 @@ extension AboutInfo {
 struct AboutBuildShaLine: View {
     var body: some View {
         let info = Bundle.main.infoDictionary ?? [:]
-        ForEach(AboutInfo.buildDetailLines(info: info, engineVersion: nil, engineCommit: nil), id: \.self) { line in
+        ForEach(AboutInfo.buildDetailLines(info: info, engineVersion: nil), id: \.self) { line in
             Text(line)
                 .font(.callout.monospaced())
                 .foregroundStyle(.secondary)

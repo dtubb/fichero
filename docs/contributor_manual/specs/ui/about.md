@@ -105,6 +105,16 @@ One line per behavior, each with a stable id and a tag. The id is what a test ci
   so in one line; a file that cannot be read shows the curated list and says why, never silently. *Test:*
   `fichero/Tests/Unit/general/Views/About/GeneratedAcknowledgementsTests.swift`. *Not seen:* the window on a
   build with an embedded engine.
+- `about.build.detail-lines` [OK] — #7107. What the person sees: About lists the build's commit and branch
+  (`Build 2b9b216c34 on integration`), the build date with its configuration (`Built 2026-11-28T09:30:00Z (Dev Local)`),
+  the dirty flag (`Tree: clean` or `Tree: uncommitted changes`) and the engine (the existing `Server` row). The same
+  lines head the Save Logs for Support text and appear in Settings > General under "Build" (with the engine version
+  stamped at embed time). A Release configuration shows the commit only. Outside a git checkout the commit and branch
+  read `unknown`. A bundle with no stamp shows no lines. The engine reports no commit, so none is shown. Stamped by
+  `scripts/stamp_build_info_into_app.sh` into Info.plist. *Test:* `AboutInfoTests.testNonReleaseBuildShows*`,
+  `testDirtyTreeIsNamed`, `testReleaseBuildShowsOnlyTheCommit`, `testOutsideGitTheStampedValuesSayUnknown`,
+  `testSupportHeaderCarriesTheBuildDetail`; `fichero-server/tests/unit/scripts/test_stamp_build_info_7107.py`.
+  *Not seen:* the window in a running Dev Local build.
 - `about.settings.touch-tab` [OK] — on touch platforms About is a Settings tab, not a window.
   `AboutSettingsSurfaceTests.testSettingsViewHostsAboutTabOnTouchPlatforms`.
 - `about.window.single-instance` [OK] — the Mac About window is single-instance, content-sized,

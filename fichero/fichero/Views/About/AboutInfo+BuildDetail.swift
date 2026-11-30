@@ -5,11 +5,11 @@ extension AboutInfo {
     /// keys `scripts/stamp_build_info_into_app.sh` writes. A "Release" configuration shows the commit only (its
     /// version and build number are on the version line); any other configuration also shows branch, build date,
     /// whether the tree had uncommitted changes, and the configuration. The engine row appears only when the
-    /// engine answered with a version.
-    static func buildDetailLines(info: [String: Any], engineVersion: String?, engineCommit: String?) -> [String] {
+    /// engine version is known (the engine reports no commit). Outside a git checkout the stamp reads "unknown" and is shown as such.
+    static func buildDetailLines(info: [String: Any], engineVersion: String?) -> [String] {
         func value(_ key: String) -> String? {
             guard let raw = (info[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !raw.isEmpty, raw != "unknown" else { return nil }
+                  !raw.isEmpty else { return nil }
             return raw
         }
         guard let sha = value("FicheroBuildSHA") else { return [] }
@@ -24,7 +24,7 @@ extension AboutInfo {
             lines.append(dirty == "YES" ? "Tree: uncommitted changes" : "Tree: clean")
         }
         if let engine = engineVersionLine(engineVersion) {
-            lines.append(engine + (engineCommit.flatMap { displayValue($0) == "—" ? nil : " (\($0))" } ?? ""))
+            lines.append(engine)
         }
         return lines
     }
