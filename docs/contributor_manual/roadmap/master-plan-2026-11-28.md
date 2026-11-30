@@ -13,6 +13,67 @@ itself, and fewer than 60 change the app a person sees. In the last 14 days 188 
 fix is not more workers. It is one order, fewer lanes, a channel ladder that says what "finished" means, and a backlog
 triage that stops the count growing.
 
+**Updated 2026-11-29 with the owner's answers of 2026-11-28** (`questions.yaml`). Section 0 lists every answer and where
+it changes this plan; the sections below are edited to match, and section 13 keeps the questions as they were asked.
+
+**The new 1.0 date: planned for on or about Sunday 23 May 2027. The range is late April to mid-July 2027.** It was
+18 April. Four answers moved scope into 1.0 (the Models window searching online for every step, training on Hugging
+Face Jobs and a cluster as well as this Mac, sharing between two Macs as Beta, the Research window as Alpha), the
+macOS floor became 15, and one of the six lanes now rotates through the paused areas. That is about 380 more spec
+lines and issues on 1,520, at five lanes' pace instead of six (section 9). Alpha 1 stays on 20 December; Beta 1, the
+first public beta, moves from 17 to 24 January.
+
+---
+
+## 0. The owner's answers of 2026-11-28, and what each changes
+
+"As recommended" means the plan was already written to it. **Bold** marks an answer that differs from the
+recommendation.
+
+| Q | The answer | Where it changes the plan |
+|---|---|---|
+| 1 | Recipe › Step › Tool. A Step is the graph of Tools (today's workflow, edited on the canvas; the Tools are the editor sidebar's palette). Each Tool has its own instructions (prompt, settings) and typed inputs: a segment, line, word, page, flow or document. "Workflow", "chain" and "node" leave the screen. "Action" stays the engine's undoable edit | 3.3, 3.8; "The words" in the five specs named in section 14, item 7 |
+| 2 | Only "Tool"; a tool made of others says "made of 3 tools" as secondary text | 3.3 |
+| 3 | "Run steps…"; saving the sequence makes a Recipe | 3.3; `ui/workflows.md`, the bar |
+| 4 | **Drop "Stage".** Set Up's pages are pages of steps | 3.1, 3.8; `source/recipe-designer.md` and the windows spec's question 3 |
+| 5 | **An order of trainables: regions, lines, spaCy, the knowledge graph, the kinds of reader. 1.0 does the obvious ones: YOLO, spaCy, Kraken, MLX vision models, Hugging Face.** The others say "cannot be taught yet", with the reason | 1, 2, 4.7, 9 (Phases 3 and 4), 12: more than the two steps the plan had |
+| 6 | As recommended: reading and finding steps have an error measure in 1.0; names, statements and catalogue after (#5545) | none |
+| 7 | As recommended: agreement is shown, labelled "agreement, not accuracy", with a prompt to correct 20 lines; a stated small-sample range replaces the 100-line floor | none (4.2, Phase 3) |
+| 8 | Yes: 1.0 as section 1 defines it, teaching inside it as badged Beta | none; section 1 now also holds what questions 25, 27 and 28 added |
+| 9 | Yes: a public beta at Beta 1, announced on the site only; no wider notice until Beta 2 | the date moves with Beta 1, to 24 January |
+| 10 | The download follows the channel: Alpha until Beta 1, then Beta, then Release at 1.0. The site stays on Dev until channels are switched on | 2.1 |
+| 11 | Nightlies go to Dev. **Alpha goes out about weekly, and Beta when an Alpha is ready and tested** | 2.1, the lane |
+| 12 | Yes, in Phase 1 | 2; the channels spec's "features.yaml moves" |
+| 13 | Yes (2.2): steps and tools carry tiers; `check_recipe` reports them and Start skips a hidden step | 2.2; the channels spec |
+| 14 | **Never by itself.** Only the owner's tick closes a `needs-your-test` issue. They go on the owner's daily test list; the owner's feedback there closes or reopens them; the manager reminds the owner of the ones waiting | 11.1, 11.4, 12 |
+| 15 | Yes, **applied directly, with no read-only first pass.** Each close has a reason comment with evidence and the 10 per cent second-model review. An issue with a residue is retitled and kept | 11.1; section 14, items 8 and 9 |
+| 16 | Yes, in two stages | 11.2; `roadmap.yaml`'s `targets:` is stage 1 |
+| 17 | **No. A spec's issues keep being filed as soon as the spec lands, so it is visible what is coming** | 11.1 ("Stop the inflow" is withdrawn), 9, 11.4 |
+| 18 | Six writing lanes and one spec lane | none |
+| 19 | **Keep the knowledge graph, canvas organise and read-any-hand moving: each has a phase, and one slot of the six rotates through them. The code audit runs behind each phase** | 8, 9 (five lanes on the phase), `roadmap.yaml`'s `rotate:` |
+| 20 | Moot: all six Fable spec lanes ran and landed or are landing; their build steps follow the phases | 8 |
+| 21 | Yes: the Pro is dropped as a check runner | 8 |
+| 22 | **The owner quit the Xcode polish session and handed the `owner-polish` branch and the pane head to the builder (lane `owner-polish`)** | 6 (item 15), 7 (item 7) |
+| 23 | Yes: Find Words Beta, characters Alpha, strokes after 1.0 | none (2, 3.7) |
+| 24 | **Every step: the Models window searches online for every model-running step's models in 1.0** | 1, 2, 4.3, 9 (Phase 3), 12 |
+| 25 | **This Mac, Hugging Face Jobs and a cluster, all in 1.0, with their tiers set in `features.yaml`** | 1, 2, 7, 9 (Phase 4), 11.2 (target 5), 12 |
+| 26 | **macOS 15 now** (the platform-floor spec's question 1); ask again about 14 for the client alone | 1, 7, 9 (Phases 2 and 5) |
+| 27 | **It is close: sharing between two Macs ships in 1.0 as Beta** | 1, 2, 7, 9, 11.2 (target 12), 12 |
+| 28 | **Build the Research window before 1.0, as Alpha** | 1, 2, 7, 9, 11.2 (target 11), 12 |
+| 29 | Yes: one spec lane, in Phases 1 and 2 | none (6) |
+| 30 | **No public roadmap; it stays in the repository** | 2.4, 10 (`roadmap.yaml` has no `public:` block) |
+| site | The website keeps offering the Dev build for now, and changes once channels are switched on | 2.1 |
+| central | Yes, all of it: `AGENTS.md` names this plan as the master order; the builder reads `roadmap.yaml` and `questions.yaml`, with a console page and a live ETA | 10 |
+| platform floor | The Mac floor is macOS 15 for both apps; the iOS floor is 26; no Intel standalone build (the client covers Intel Macs); Xcode Cloud archives and uploads to TestFlight on release tags only, with the engine as a prebuilt bundle, and every test runs on GitHub Actions (`release/platform-floor-and-ci.md`, questions 1, 2, 6 and 7; its 3, 4, 5 and 8 are open) | 1, 7, 9 |
+
+What "in 1.0 as Beta" and "as Alpha" mean here: the area has passed that rung of the ladder by the 1.0 date and is in
+the 1.0 build, shown with its badge to a person who has chosen that channel (2.3, item 2). The Release channel of 1.0
+shows the Release areas only. That is this plan's reading of the answers, and of "badged Beta" in question 8.
+
+One thing the answers leave open: question 1 makes a Step the graph of Tools, and question 2 lets a Tool be made of
+tools. What Compare and Teach take as the unit when a step's graph holds several tools (3.3 assumed "a Step uses one
+Tool") is not answered; 3.6's rule, that the measure belongs to the Step, holds either way.
+
 ---
 
 ## 1. The roadmap on one page
@@ -31,23 +92,26 @@ The ladder is the app's own channels (`harness/release-channels-and-feature-tier
 |---|---|---|---|---|---|
 | **Step 0** | Sat 28 – Mon 30 Nov | Stop, decide, cut | The owner has answered section 13; the builder runs 6 lanes on one phase; the backlog triage has started | nothing | nothing |
 | **Phase 1 — Solid ground** → **Alpha 1** | 1 – 20 Dec (3 weeks) | Segments, runner, Activity; channels switched back on; triage finished | Open a folder of page photos, run Find Regions → Find Lines → Read on 200 pages, quit and relaunch mid-run and it resumes; watch Run → Step → File → Tool in Activity with no wrong spinner; fix lines in the segment editor and the edited lines re-read. Pick "Alpha" in Settings and get the Alpha build | Segment editor, runner, Activity: Dev → Alpha. Library, Reader, Import stay Release | Manual: "Your first project", "Correcting a page". Film: a 3-minute import-to-reading screen recording (private, for testers) |
-| **Phase 2 — One vocabulary, one loop** → **Beta 1** (first public beta) | 21 Dec – 17 Jan (4 weeks, holiday slack) | Recipe › Step › Tool on every screen; Recipes window; Models & Cluster window finished; launch speed | Open the Recipes window, see this project's recipe as Steps, open a Step and see its Tool, change the Tool's model, run that one Step on a selection, see it in Activity under the same names. No screen says "workflow" or "chain" | Segment editor, runner, Activity: Alpha → Beta. Recipes window, Models & Cluster window: Dev → Alpha | Manual: "Recipes, steps and tools", "Activity". Article: "What Fichero is" for the site. Video: the core loop, public |
-| **Phase 3 — Choose and compare** → **Beta 2** | 18 Jan – 14 Feb (4 weeks) | Set Up (the recipe designer), Compare on your pages, the model finder | On a new project, Set Up proposes a recipe with a reason for each model; "Compare on your pages" runs two readers on five of your pages and shows CER where you have corrected lines and says "agreement, not accuracy" where you have not; Use This changes the step; the finder lists only models this Mac can run, with a measured score or "unmeasured" | Set Up, Compare, Models & Cluster, Recipes window: Alpha → Beta. Training: Dev → Alpha | Manual: "Setting up a project", "Choosing a model". Video: Compare |
-| **Phase 4 — Teach** → **Beta 3** (feature freeze) | 15 Feb – 14 Mar (4 weeks) | Training for the two steps that have trainers (Read a Line, Find Regions), measured; search and export made exact; the shell polished | Correct 100 lines, click Teach on Read, a Kraken reader trains on this Mac, comes back as a card with held-out CER beside the reader it replaces, Use This swaps it and Undo swaps it back; search finds what it says; an export re-imports unchanged | Training (reader, regions), Search, Export: → Beta. Set Up, Models, Recipes: Beta holds | Manual: "Teaching a reader", "Finding", "Exporting". Article: local models for archives. Video: Teach |
-| **Phase 5 — A whole app** → **1.0 RC**, then **1.0** | 15 Mar – 11 Apr (4 weeks); 1.0 on or about 18 Apr | Release channel is a whole app (`channel.release-is-a-whole-app`); soak; zero open issues in 1.0 milestones; the manual and the site | On a clean Mac, download from the site on the Release channel, and do Phases 1 to 4's exits with nothing badged, nothing empty, no Dev surface visible | Everything in the 1.0 scope: Beta → Release | The Typst book 1.0, the MkDocs manual, the features-and-channels page, a launch article and a 5-minute film |
-| **After 1.0** | from late April | Knowledge graph, people and concepts, the research window, sharing two Macs, iPhone and iPad, IIIF, clusters, App Store | each gets its own Beta | stay Dev/Alpha/Beta | as each graduates |
+| **Phase 2 — One vocabulary, one loop** → **Beta 1** (first public beta) | 21 Dec – 24 Jan (5 weeks, holiday slack) | Recipe › Step › Tool on every screen; Recipes window; Models & Cluster window finished; launch speed; the macOS 15 floor; sharing's lane starts | Open the Recipes window, see this project's recipe as Steps, open a Step and see its Tool, change the Tool's model, run that one Step on a selection, see it in Activity under the same names. No screen says "workflow" or "chain" | Segment editor, runner, Activity: Alpha → Beta. Recipes window, Models & Cluster window: Dev → Alpha | Manual: "Recipes, steps and tools", "Activity". Article: "What Fichero is" for the site. Video: the core loop, public |
+| **Phase 3 — Choose and compare** → **Beta 2** | 25 Jan – 28 Feb (5 weeks) | Set Up (the recipe designer), Compare on your pages, the model finder searching online for every model-running step | On a new project, Set Up proposes a recipe with a reason for each model; "Compare on your pages" runs two readers on five of your pages and shows CER where you have corrected lines and says "agreement, not accuracy" where you have not; Use This changes the step; the finder lists only models this Mac can run, for any step that runs a model, with a measured score or "unmeasured"; a library shared from one Mac opens on a second | Set Up, Compare, Models & Cluster, Recipes window: Alpha → Beta. Training (this Mac, Hugging Face Jobs), sharing two Macs: Dev → Alpha | Manual: "Setting up a project", "Choosing a model". Video: Compare |
+| **Phase 4 — Teach** → **Beta 3** (feature freeze) | 1 Mar – 18 Apr (7 weeks) | Training for the trainers 1.0 names (YOLO regions, Kraken readers, spaCy names, MLX vision readers), on this Mac, on Hugging Face Jobs and on a cluster, measured; sharing two Macs to Beta; the Research window started; search and export made exact; the shell polished | Correct 100 lines, click Teach on Read, a Kraken reader trains on this Mac, comes back as a card with held-out CER beside the reader it replaces, Use This swaps it and Undo swaps it back; the same training sent to Hugging Face Jobs, or to a cluster, lands as the same card; two Macs share a library; search finds what it says; an export re-imports unchanged | Training (this Mac, Hugging Face Jobs), sharing two Macs, Search, Export: → Beta. Training on a cluster: Dev → Alpha. Set Up, Models, Recipes: Beta holds | Manual: "Teaching a reader", "Finding", "Exporting". Article: local models for archives. Video: Teach |
+| **Phase 5 — A whole app** → **1.0 RC**, then **1.0** | 19 Apr – 16 May (4 weeks); 1.0 on or about 23 May | Release channel is a whole app (`channel.release-is-a-whole-app`); the Research window to Alpha; soak; zero open issues in 1.0 milestones; the manual and the site | On a clean Mac running macOS 15, download from the site on the Release channel, and do Phases 1 to 4's exits with nothing badged, nothing empty, no Dev surface visible; on the Alpha channel, open the Research window and search a library online | Everything in the Release scope: Beta → Release. Teaching and sharing stay Beta, badged. Research window: Dev → Alpha | The Typst book 1.0, the MkDocs manual, the features-and-channels page, a launch article and a 5-minute film |
+| **After 1.0** | from June | Knowledge graph, people and concepts, canvas organise, iPhone and iPad, IIIF, recipe steps at scale on a cluster, App Store, stroke boxes | each gets its own Beta | stay Dev/Alpha/Beta | as each graduates |
 
 **What 1.0 is.** For a historian or archivist with an Apple-silicon Mac and a folder of page photographs or PDFs, mostly
 handwritten. Five workflows polished end to end: (1) bring material in and organise it; (2) set up and run a recipe
 that finds regions and lines and reads them, locally first, cloud only with permission and a cap; (3) correct the
 reading on the page, by segment; (4) watch, stop and resume the work; (5) find text and export it in open formats.
-One more ships in 1.0 **badged Beta** unless Phase 4 finishes early: (6) teach a reader from your corrections.
+Three more are in the 1.0 build below Release (questions 8, 25, 27 and 28): (6) teach a model from your corrections,
+on this Mac or on Hugging Face Jobs, **badged Beta**, and on a cluster, **badged Alpha** (the tiers are proposed
+here and set in `features.yaml`); (7) share a library between two Macs, **badged Beta**; (8) the Research window,
+**badged Alpha**. The Mac floor is macOS 15 and the iOS floor is 26.
 
 **Explicitly not in 1.0** (kept, hidden from Release, badged elsewhere): the knowledge graph and its paragraph, people
-and lives, concepts and terms, reconstruct-the-record, the agentic research window, canvas organise, sharing between
-two Macs, iPhone and iPad (TestFlight beta only), IIIF, cluster and Hugging Face training at scale, the App Store
-build, word/character/stroke boxes beyond Find Words, audio and video tools, agents and automation, the Sequoia
-floor (decided by the `platform-floor` spec), and the builder as a product.
+and lives, concepts and terms, reconstruct-the-record, the research pilot's operations beyond the Research window,
+canvas organise, iPhone and iPad (TestFlight beta only), IIIF, recipe steps at scale on a cluster, the App Store
+build, stroke boxes (characters are Alpha), audio and video tools, agents and automation, an Intel standalone
+build, a public roadmap on the site, and the builder as a product.
 
 **What is parked now to make the dates** is section 8.
 
@@ -63,7 +127,7 @@ at all: there is no entry for the segment editor, Recipes, the Models & Cluster 
 
 Proposed tier of each area at the end of each phase (D Dev, A Alpha, B Beta, R Release; **bold** = climbs that phase):
 
-| Area | Today (real) | Alpha 1 (20 Dec) | Beta 1 (17 Jan) | Beta 2 (14 Feb) | Beta 3 (14 Mar) | 1.0 (Apr) |
+| Area | Today (real) | Alpha 1 (20 Dec) | Beta 1 (24 Jan) | Beta 2 (28 Feb) | Beta 3 (18 Apr) | 1.0 (May) |
 |---|---|---|---|---|---|---|
 | Library, Reader, Import | R (listed) | R | R | R | R | R |
 | Source pane and segment editor (regions, lines) | D | **A** | **B** | B | B | **R** |
@@ -71,10 +135,12 @@ Proposed tier of each area at the end of each phase (D Dev, A Alpha, B Beta, R R
 | Activity (pane, window, the run tree) | B (listed), D (real) | **A** | **B** | B | B | **R** |
 | Image enhancement / prepare | D | D | **A** | **B** | B | **R** |
 | Recipes window (Recipe › Step › Tool, the canvas) | not built | D | **A** | **B** | B | **R** |
-| Models & Cluster window, the finder | D | D | **A** | **B** | B | **R** |
+| Models & Cluster window, the finder (online search for every model-running step) | D | D | **A** | **B** | B | **R** |
 | Set Up (recipe designer), Compare on your pages | D (`wideSetUp`) | D | **A** | **B** | B | **R** |
 | Cloud permission and caps | D | **A** | **B** | B | B | **R** |
-| Training: Read a Line, Find Regions (this Mac) | D (no window) | D | D | **A** | **B** | B (badged) or R |
+| Training on this Mac: YOLO regions, Kraken readers, spaCy names, MLX vision readers | D (no window) | D | D | **A** | **B** | B (badged) |
+| Training on Hugging Face Jobs (proposed tier) | D | D | D | **A** | **B** | B (badged) |
+| Training on a cluster (proposed tier) | D | D | D | D | **A** | A (badged) |
 | Search (keyword, semantic) | R (listed) | R | R | R | **polish** | R |
 | Export and round trip | D | D | D | **A** | **B** | **R** |
 | Panes, sidebar, menus (the shell) | mixed | A | **B** | B | B | **R** |
@@ -82,10 +148,10 @@ Proposed tier of each area at the end of each phase (D Dev, A Alpha, B Beta, R R
 | Character boxes | action only | D | D | D | A | A |
 | Stroke boxes | spec only | — | — | — | — | — |
 | Knowledge graph, paragraph, tables | B (listed) | A | A | A | B | B |
-| Sharing two Macs | D | D | D | A | A | B |
+| Sharing two Macs | D | D | D | **A** | **B** | B (badged) |
 | iPhone / iPad | D (TestFlight) | D | D | A (TestFlight) | A | B (TestFlight) |
-| Research window, canvas organise, people, concepts, IIIF | D | D | D | D | D | A |
-| Training on a cluster or Hugging Face Jobs | D | D | D | D | A | A |
+| Research window | D | D | D | D | D | **A** (badged) |
+| Canvas organise, people, concepts, IIIF | D | D | D | D | D | A |
 | MCP server, CLI | A | A | A | A | B | B |
 
 ### 2.1 What turning channels back on needs (checked against the code)
@@ -95,6 +161,7 @@ Proposed tier of each area at the end of each phase (D Dev, A Alpha, B Beta, R R
 | Tier per feature, generated to Swift, Python and a docs page | **Built** | `features.yaml`; `scripts/gen_feature_tiers.py`; `scripts/check_features_freshness.py`; `docs/reference_manual/features.md`; `fichero-server/src/fichero_server/api/feature_tiers_generated.py` | new rows for the missing areas; the 2026-10-04 moves applied |
 | App hides a feature below the build's tier | **Built** | `FeatureManager+Accessors.swift:96` (rule), `:38-87` (tier from `Info.plist`, fail closed to release) | read the chosen channel, not only the baked tier |
 | Engine hides routes below the tier (404 `feature_tier_gated`) | **Built** | `api/main.py:3079-3142` | nothing for routes; **steps and tools have no tier** (2.2) |
+| What goes out when (questions 10, 11 and "site") | **Not built** | `release-all.sh` posts the dev image only | nightlies to Dev; an Alpha about weekly; a Beta when an Alpha is ready and tested; the site's download stays the Dev build until channels are switched on, then follows the channel: Alpha until Beta 1, Beta until 1.0, then Release |
 | A channel choice in Settings | **Not built** | `channel.the-choice-is-in-settings` [MISSING]; no "channel" in `GeneralSettingsView.swift` | the popup, persistence, Relaunch Now; the General tab moved to Release (it is `beta`) |
 | One binary, tier chosen at run time | **Not built** | `channel.one-shipping-binary`, `.features-follow-the-channel` [MISSING]; five build configurations still bake the tier (`scripts/tier_build_map.sh`) | resolve tier = stored channel, default from `Info.plist` |
 | Sparkle: four channels on one feed | **Half** | `SparkleUpdater.swift:33`: only `dev` or nothing; `scripts/appcast_upsert.py` writes public and dev items | `allowedChannels` = the chosen channel and every more stable one; appcast items tagged alpha/beta/dev |
@@ -104,7 +171,9 @@ Proposed tier of each area at the end of each phase (D Dev, A Alpha, B Beta, R R
 
 This is about 28 `[MISSING]` lines; at 3 to 5 lines a step it is 7 to 9 landings, two lanes for one week, in Phase 1.
 
-### 2.2 Tiers for recipe steps and tools (not built; proposed)
+### 2.2 Tiers for recipe steps and tools (not built; answered yes, question 13)
+
+The lines are in the channels spec as `channel.steps.*` and `channel.tools.*`.
 
 Today neither registry carries a tier. `recipes/jobs.py:32-49` (`Job`) has `since` and `needs_a_model` and nothing
 about readiness; `workflows/types.py:696` (`ToolDef`) has `category`; tools are gated only in groups by
@@ -136,7 +205,7 @@ In the spec: the popup in Settings › General › Software Update with one line
 kept per user; applies at next launch with Relaunch Now; the pane visible on every channel; an empty surface names
 the channel; a client hides what its host does not serve; per-feature switches stay internal.
 
-Missing from the spec (add to it; small):
+These six were missing from the spec; they are in it now as `channel.ux.*`:
 1. **About** shows the channel and build beside the version ("2026.12.20 (812) — Beta"), and links to the popup.
 2. **Badges.** A feature below Release, shown because the person chose a wider channel, carries a small "Alpha" or
    "Beta" capsule: on its window title, its sidebar section, its Settings tab, its menu item, and on a step or tool
@@ -161,8 +230,8 @@ One source already exists: `features.yaml` → `gen_feature_tiers.py` → Swift 
   "in Beta", "in Alpha", "in development"). The site's page (tubb.ca/apps/fichero, an Eleventy build deployed with
   the Netlify CLI) reads that file; the MkDocs manual includes the same table; the Tinderbox master gets it as one
   generated note, and each chapter head carries its feature's badge.
-- The roadmap's public view is `roadmap.yaml` (section 10) reduced to: phase name, theme, what graduates, and a
-  quarter, not a day. No lane names, issue counts, costs or machine names.
+- There is no public roadmap (question 30): `roadmap.yaml` stays in the repository and has no `public:` block. The
+  site and the manual show the feature list by channel, never phases or dates.
 - A guard (`check_docs_publication` already exists) refuses archive names, box ids, places and personal paths in any
   generated public file (owner ruling 2026-11-13). One deleted experiment's docstring named private research
   material; none of it is in these outputs.
@@ -197,6 +266,16 @@ two things a person chooses between, compares and trains against each other have
 has none.
 
 ### 3.3 Recommended: a Tool can be made of Tools
+
+**Answered 2026-11-28 (questions 1 to 4).** On screen: **Recipe › Step › Tool**. A Step is the graph of Tools,
+today's workflow, edited on the canvas, with the Tools in the editor sidebar's palette. Each Tool has its own
+instructions (prompt, settings) and takes typed inputs (a segment, line, word, page, flow or document) joined on the
+canvas. A Tool made of other tools is still called "Tool", with "made of 3 tools" as secondary text; "compound tool"
+is not said on screen. The bar's unsaved sequence is "Run steps…", and saving it makes a Recipe. "Stage" is
+dropped: Set Up's pages are pages of steps. "Workflow", "chain" and "node" leave the screen; "Action" stays the
+engine's undoable edit. So the owner kept the draft's sentence for a Step (alternative B's "a Step runs Tools wired
+together") and took this section's "a Tool can be made of Tools" with it. The text below is the recommendation as
+it was written; where it says a Step uses exactly one Tool, the answer says the Step is the graph.
 
 - **Recipe** — the plan: Steps in order.
 - **Step** — what is asked for, in the researcher's words: "Read the lines". It says what it takes and gives, and
@@ -286,7 +365,7 @@ managing orders is #7109); confidence (the reader or the cut).
 Order: regions and lines are Phase 1. Find Words becomes a real step (a job with a tier) in Phase 2, after the
 vocabulary, so it is born as a Step with a Tool. Characters stay an action until after 1.0. Strokes need a spec first.
 
-### 3.8 Owner decisions in this section
+### 3.8 Owner decisions in this section (answered; see 3.3)
 
 The names (3.3 against B or C); whether "compound tool" is said on screen or only "Tool" with "made of 3 tools"; what
 the bar's unsaved chain is called; whether a Step may hold more than one Tool in parallel (recommended: no; that is a
@@ -349,7 +428,8 @@ Why it is inaccurate (`recipes/discovery.py`, `api/routes/system/recipes.py:1692
 5. Fit is computed for MLX models only (`llm/local_inference.py:193`); others get none; the Fit column is [GAP].
 6. Online search needs egress allowed and a project; otherwise it answers from a cache that refreshes daily.
 7. The search box matches names only (`ModelCandidateRules.swift:68`).
-8. Hugging Face is searched only for steps in `STEP_SEARCHES`; other steps never go online.
+8. Hugging Face is searched only for the readers and the five steps in `STEP_SEARCHES`; other steps never go online. Question 24 puts this in
+   1.0: every step that runs a model is searched online.
 - **Never built:** one search over local models, providers and the Hub (line 315); search by step, script, language
   or period; "Use for…"; the Settings panes were moved in whole (`AISettingsView(placement: .window)`,
   `ModelsPaneView.swift:141`), not redesigned as the 2026-11-24 ruling asked.
@@ -399,6 +479,10 @@ Specs: `compute/distillation.md` 4 OK / 49 not; `jobs-and-fine-tuning.md` 24 / 7
   train → measure → gate → adopt (#6052); trainers for Find Lines, names (#5536), review, statements; cluster
   training (`train_offers.py` says "no training path"); undo of a switch
   (`training-window.switch.never-silent-always-undoable` [GAP]); model versions.
+- **In 1.0 (questions 5 and 25):** the trainers for YOLO regions, Kraken readers, spaCy names and MLX vision readers;
+  this Mac, Hugging Face Jobs and a cluster as places to train. Of those, spaCy names (#5536) and the cluster path
+  are not built, and the vision LoRA has not been trained on real pages. Every other step says "cannot be taught
+  yet", with its reason.
 - **Unmeasured steps:** every step except Read a Line, Read a Page and Find Regions has no error metric in code
   (extraction precision and recall are #5545, spec only).
 
@@ -512,7 +596,8 @@ asks.
     `owner-polish` worktree (#6741). **Rule for this plan:** the pane head (the one menu button, the head's left,
     centre and right, the breadcrumb icons, the markup toolbar) is owner-polish work. No builder lane touches those
     files. The two specs are written as inputs to that session, inventory and recommendations only, and their build
-    steps wait for the owner's result.
+    steps wait for the owner's result. **Answered otherwise on 2026-11-28 evening (question 22):** the owner quit the
+    polish session and handed the `owner-polish` branch and the pane head to the builder, as lane `owner-polish`.
 16. Six Fable spec lanes started or queued today (`platform-floor`, `spec-app-search`, `spec-research`,
     `spec-affordances`, `spec-seg-metadata`, `spec-view-choosers`) while 128 of the last four days' commits were
     already specs and 201 issues are labelled `needs-spec`. Three have been sent. Specs for areas outside the
@@ -537,18 +622,26 @@ Each area stands on the one before.
    unverifiable. Training's card, gate and Use This are Compare's result with one more candidate.
 6. **Search and export late** (Phase 4): they are listed Release today and mostly work; they need exactness and a
    round-trip test, not design.
-7. **The shell** (panes, sidebar, menus) is polished continuously by the owner-polish session and one builder lane
-   that follows it, and closed in Phase 4.
+7. **The shell** (panes, sidebar, menus) is polished continuously by the `owner-polish` lane, which the owner handed
+   to the builder (question 22), and closed in Phase 4.
+8. **Sharing from Phase 2, finished in Phase 4** (question 27). It is close and stands on the library and the
+   engine's start, not on recipes, so its lane runs beside Phases 2 and 3 and reaches Beta at the feature freeze.
+9. **Places to train after the trainers** (question 25). Hugging Face Jobs already trains a Kraken reader, so it
+   climbs with this Mac; a cluster needs the connection and transfer specs built first and reaches Alpha in Phase 4.
+10. **The Research window last** (question 28), in Phases 4 and 5: it is new, its spec has ten open questions, and
+    Alpha asks only that it is built and tested once.
+11. **The macOS 15 floor from Phase 2** (question 26), so every later screen is built once for both systems.
 
-Phases, lanes and issues:
+Phases, lanes and issues (more than six lanes are named in Phases 2 to 5; six write at a time, and one of those
+six slots rotates through the paused areas, section 8):
 
 | Phase | Lanes (max 6 writing) | Milestones and issues in it |
 |---|---|---|
 | 1 | `seg-draw` (#7111 then Find Words prep), `seg-finish` (#7108, #7115, #7034, #7080), `seg-inspector` (#7109); `runner-reliability` (#7112, finish 2 and 3, #6584, #6595, #5933); `activity` (#7118 with the engine tool level, #7119, finish 3); `channels` (new: section 2.1) and `triage` (new: section 11) share the sixth slot; `launch` finishes launch-2 then stops | `source-model` (segment issues), `segment-representations`, `recipes-run`, `activity`, `release-channels`, `engine-startup-lifecycle` |
-| 2 | `vocabulary` (new: labels, specs, Find Words as a step, step and tool tiers), `recipes-window` (new), `models-window` (resume), `lane-ie` (image enhancement finish), `owner-bugs` (was `app-bugs`), one shell lane following owner-polish | `workflows`, `workflow-node-config`, `ai-settings`, `image-enhancement`, `panes-workspaces`, new `recipes-window` |
-| 3 | `set-up` (recipe-designer), `compare`, `models-finder`, `cloud-caps`, `owner-bugs`, `training` (engine: the loop for the two steps) | `recipe-designer`, `readers-measured`, `cloud-permission-and-spend`, `read-any-hand` (measurement only) |
-| 4 | `training-window`, `training` , `search`, `export`, `shell`, `owner-bugs` | `training-window`, `search`, `search-correct-and-fast`, `export-pipeline`, `export-roundtrip`, `library-view-modes`, `sidebar-crud`, `menus-and-commands`, `importer`, `undo-trash-rollback` |
-| 5 | `release` (whole-app test, the lane, promotion), `docs` (manual builder), `owner-bugs` ×2, `perf`, `quality` | `release-and-versioning`, the `Bugs - *` and `Performance - *` buckets, `test-environment-contract`, `ui-test-harness` |
+| 2 | `vocabulary` (new: labels, specs, Find Words as a step, step and tool tiers), `recipes-window` (new), `models-window` (resume), `lane-ie` (image enhancement finish), `owner-bugs` (was `app-bugs`), `owner-polish` (the shell); `sharing` starts; the floor's steps ride in the `channels` lane | `workflows`, `workflow-node-config`, `ai-settings`, `image-enhancement`, new `recipes-window`, new `platform-floor-and-ci` |
+| 3 | `set-up` (recipe-designer), `compare`, `models-finder` (every model-running step), `cloud-caps`, `owner-bugs`, `training` (engine: the loop, and the trainers question 5 names), `sharing` | `recipe-designer`, `readers-measured`, `cloud-permission-and-spend`, `read-any-hand` (measurement only) |
+| 4 | `training-window`, `training` (Hugging Face Jobs, a cluster), `sharing`, `search`, `export`, `shell`, `owner-bugs`; `research` starts | `training-window`, `remote-compute`, `Sharing & Pairing — Dead-Simple UX`, `search`, `search-correct-and-fast`, `export-pipeline`, `export-roundtrip`, `library-view-modes`, `sidebar-crud`, `menus-and-commands`, `importer`, `undo-trash-rollback` |
+| 5 | `release` (whole-app test, the lane, promotion), `research`, `docs` (manual builder), `owner-bugs`, `perf`, `quality` | `research`, new `research-agent`, `release-and-versioning`, the `Bugs - *` and `Performance - *` buckets, `test-environment-contract`, `ui-test-harness` |
 
 ---
 
@@ -564,6 +657,12 @@ check runner (it is already "last"; it is also the manager's machine) and keep t
 **Keep (Phase 1):** `seg-draw`, `seg-finish`, `seg-inspector`, `runner-reliability`, `activity`, and one slot that
 alternates `launch` (finish launch-2), then `channels`, then `triage`. `app-bugs` finishes `swift-base-reds-1` (red
 tests on integration block every train) and then becomes the `owner-bugs` lane, used only for what the owner reports.
+
+**Answered 2026-11-28 (questions 19 to 21).** The knowledge graph, canvas organise and read-any-hand are not
+paused: each keeps a phase, and one slot of the six rotates through their lanes (`roadmap.yaml`'s `rotate:`; a
+lane keeps the slot until it lands a step, runs out of steps or blocks). The code audit runs behind each phase.
+All six Fable spec lanes ran, so the two "hold" rows below are moot, and `spec-research` is no longer after 1.0
+(question 28). The Pro is dropped as a check runner. The table is kept as it was proposed.
 
 **Pause now, with what each resumes for:**
 
@@ -617,6 +716,46 @@ The planned lengths sit between the slow and the middle rate because the real ga
 builder. If Phase 1 runs at the slow rate, every later date moves by about 9 working days; section 10's ETA view is
 what would show that in the first week.
 
+### 9.1 Re-estimated 2026-11-29 with the answers' added scope
+
+The table above is the estimate of 2026-11-28. Two things changed.
+
+**The rate.** One of the six slots rotates through the knowledge graph, canvas organise and read-any-hand (question
+19), so five lanes work the phase: five sixths of 15 / 25 / 40 is **12.5 / 21 / 33** a day. Question 17 keeps a
+spec's issues filed as soon as the spec lands, so the open count will keep rising with every spec; the work below
+is counted by phase scope, and the ETA view's net rate has to be read per phase, not for the whole backlog.
+
+**The scope.** About 380 more lines and issues, counted from the specs' tags on 2026-11-29 and rounded:
+
+| Added | From | About | Goes in |
+|---|---|---|---|
+| Sharing two Macs to Beta (question 27) | `source/sharing-two-macs.md`: 82 lines not `[OK]` of 90 (77 `[PARTIAL]`, so mostly tests owed), 46 steps; 48 open issues in the three sharing milestones | 110 | Phase 2: 30; Phase 3: 40; Phase 4: 40 |
+| Training on Hugging Face Jobs and a cluster, and the trainers question 5 names (questions 5 and 25) | `compute/jobs-and-fine-tuning.md` 72 not `[OK]`; `targets-and-connection.md` 41; `transfer-and-results.md` 40; `hpc-runner-acenet.md` 21. Beta for Hugging Face Jobs, Alpha for a cluster (built and tested once, not every line pinned) | 140 | Phase 3: 30 (spaCy and MLX vision trainers in the engine); Phase 4: 110 |
+| The finder searches online for every model-running step (question 24) | 22 jobs need a model (`recipes/jobs.py`); the readers' search and the five steps in `STEP_SEARCHES` (`recipes/discovery.py`) go online today, so about 16 are added, each with a search, a "can run here" rule and a ranking | 30 | Phase 3 |
+| The Research window to Alpha (question 28) | `ui/research-agent.md`: 50 lines not `[OK]`, 18 steps, 10 owner questions open | 60 | Phase 4: 30; Phase 5: 30 |
+| The macOS 15 floor, no Intel standalone, Xcode Cloud on tags (question 26, the platform-floor answers) | `release/platform-floor-and-ci.md`: 37 lines, 28 steps | 40 | Phase 2: 25; Phase 5: 15 |
+
+| Phase | Work | At 12.5 / 21 / 33 a day | Planned | Dates |
+|---|---|---|---|---|
+| 1 | about 330, unchanged | 26 / 16 / 10 working days | 3 weeks, unchanged | 1 – 20 Dec 2026 |
+| 2 | about 355: 300, the floor 25, sharing 30 | 28 / 17 / 11 | 5 weeks (holidays) | 21 Dec – 24 Jan 2027 |
+| 3 | about 380: 280, the finder 30, sharing 40, trainers 30 | 30 / 18 / 12 | 5 weeks | 25 Jan – 28 Feb |
+| 4 | about 540: 360, training places and trainers 110, sharing 40, research 30 | 43 / 26 / 16 | 7 weeks | 1 Mar – 18 Apr |
+| 5 | about 295: 250, research 30, the floor and Xcode Cloud 15 | 24 / 14 / 9 | 4 weeks | 19 Apr – 16 May |
+| All | about 1,900 (it was 1,520) | 151 / 91 / 58 | 24 weeks (it was 19) | 1.0 on or about 23 May 2027 |
+
+**The range for 1.0.** At the middle rate throughout, 91 working days and one holiday week end in mid-April, and a
+week of release candidate makes it **late April 2027**. At the slow rate throughout, 151 working days end in early
+July: **mid-July 2027**. The fast rate is not a bound: Beta asks two weeks in Alpha and Release two weeks in Beta,
+and the owner's test lists gate every rung, so the calendar cannot shrink to 58 working days. **Planned: on or
+about 23 May 2027.**
+
+Phase 1 keeps its three weeks though that is now the middle rate, with no slack: its scope did not change, and its
+relief is the one section 14 names (move Activity's `[PARTIAL]`-test backfill to Phase 2). Phase 4 is the long one
+and the one to watch: it holds three areas climbing at once (training places, sharing, the shell) and starts a
+fourth. If Phase 3 ends late, the first thing to give is the cluster's Alpha, which can ship in a 1.0.x build
+without moving 1.0; that would be the owner's decision.
+
 ---
 
 ## 10. The roadmap as data the builder runs from
@@ -645,6 +784,9 @@ phases:
 public:                              # what the site and manual may show
   - {phase: phase-1, theme: "Reading and correcting a page", quarter: "2026 Q4"}
 ```
+
+The file exists (`docs/contributor_manual/specs/roadmap.yaml`). It has no `public:` block (question 30), and it has
+`rotate:` (question 19) and `targets:` with `gaps:` (11.2, stage 1).
 
 **Builder changes, as small steps in order** (each one landing):
 
@@ -684,7 +826,7 @@ steps filed as issues ("… Step N.M"). By label: 486 bugs, 334 features, 95 tas
 
 | Class | Estimate | How it is decided | What happens |
 |---|---|---|---|
-| Built, waiting for the owner | 235 (`needs-your-test`) | already labelled | moved onto the phase test lists (section 12). Closed when the owner ticks it, or (owner decision, question 14) when it has shipped in a Beta build for 14 days with no reopen |
+| Built, waiting for the owner | 235 (`needs-your-test`) | already labelled | moved onto the owner's daily test list. Closed only by the owner's tick (question 14): the owner's feedback on the list closes or reopens each, the manager reminds the owner of the ones waiting, and none closes by itself |
 | Already fixed, or a duplicate | 250 to 350 | a landed commit cites it (`Fixes`/`Part of` with the behaviour now `[OK]`), or the title matches a closed issue, or its spec line is `[OK]` with a test | closed with the commit and the test named |
 | Obsolete: superseded by a ruling or a spec | 150 to 200 | the feature it names was retired (modes, the old Settings panes, word readings, per-tier builds), or its milestone is a retired bucket | closed with the ruling or spec line cited |
 | Belongs to a roadmap phase | 900 to 1,050 | its milestone or `spec:` label maps to a phase (11.2) | moved to that phase's milestone |
@@ -700,8 +842,12 @@ sample; any class it disagrees with is redone. The owner sees one page: counts p
 (reopen) for each batch. Anything the triage cannot place is a question, never a guess (the rule `builder milestone`
 already follows). Two days of one lane.
 
-**Stop the inflow.** A spec's build steps are no longer filed as one issue each before their phase: a step becomes an
-issue when its phase starts. That alone removes most of the 37 a day.
+**The inflow stays (question 17, answered no).** A spec's issues keep being filed as soon as the spec lands, so it
+is visible what is coming. The proposal to file a step only when its phase starts is withdrawn. The open count
+therefore rises with every spec, and "zero" is counted per phase (11.4), not on the whole backlog.
+
+**Applied directly (question 15).** There is no read-only first pass: each close carries its reason comment with
+evidence and the 10 per cent second-model review, and an issue with a residue is retitled and kept.
 
 ### 11.2 From 108 milestones to 13
 
@@ -709,21 +855,29 @@ GitHub milestones stay the spec-sized unit the builder reads (`milestone.py` fin
 so the merge is done in two stages: first the mapping in `roadmap.yaml` (no churn; the console groups by phase), then
 the real merge once `builder milestone` selects by the `spec:<slug>` label, which several hundred issues already have.
 
+**Stage 1 is done as data** (question 16): `roadmap.yaml`'s `targets:` lists, for each of the 13, its milestones and
+its specs by path with each spec's milestone, and `gaps:` lists the milestones no spec declares (27) and the specs
+whose milestone the table below does not list (50), each with a proposed home. No GitHub milestone was changed.
+The table is updated for the answers: sharing (target 12) and the Research window (target 11) are due in 1.0 as
+Beta and Alpha, so those two targets belong to phases now, and `remote-compute` moves whole into target 5 with
+training on Hugging Face Jobs and a cluster. Keeping the Research window in target 11 keeps the count at 13; a 14th
+target, `Alpha: Research`, is the alternative if the owner prefers it.
+
 | Target | Takes (open issues today) |
 |---|---|
 | 1 `1.0 Segments and the page` | source-model 208, segment-representations 17, reader-view 29, preview-surface 25, preview-image-editing 9, preview-magnifier 5, reading-markup-annotations 11, reader-overlay-frame-identity 3, editable-reader 1, panes 8 |
 | 2 `1.0 Run and watch` | recipes-run 66, activity 56, engine-startup-lifecycle 28, responsiveness 5, Sidebar & Launch Performance 8, Performance - Engine 18, Performance - SwiftUI 13 |
 | 3 `1.0 Recipes` | workflows 55, workflow-node-config 12, recipe-designer 98, image-enhancement 8 |
 | 4 `1.0 Models` | ai-settings 50, cloud-permission-and-spend 9, readers-measured 11 |
-| 5 `1.0 Teach` | read-any-hand 21 (measurement), training issues now in remote-compute and Later |
-| 6 `1.0 Shell` | panes-workspaces 112, modes-to-panes 22, library-view-modes 80, sidebar-crud 41, menus-and-commands 16, UX - Mac 7, about 5, Keyboard Navigation 1, Library View 2, Inspector View 1, UX - Library & Reading Surface 2 |
+| 5 `1.0 Teach` | read-any-hand 21 (measurement), remote-compute 48, `HF`, `ACENet`, the training issues now in Later; new `training-window` |
+| 6 `1.0 Shell` | affordances-and-commands (41 filed, #7121 to #7161), panes-workspaces 112, modes-to-panes 22, library-view-modes 80, sidebar-crud 41, menus-and-commands 16, UX - Mac 7, about 5, Keyboard Navigation 1, Library View 2, Inspector View 1, UX - Library & Reading Surface 2 |
 | 7 `1.0 In and out` | importer 39, undo-trash-rollback 14, search 17, search-correct-and-fast 10, export-pipeline 15, export-roundtrip 4, historical-text-normalization 19 |
 | 8 `1.0 Release and channels` | release-channels 6, release-and-versioning 12, version-and-contract-integrity 3, xcode-build-configs 4, App - Release & Distribution 3 |
 | 9 `1.0 Quality` | Bugs - * (56), Lint 1, audited-action-layer 22, observable-data-layer 12, write-layer 7, transport-http-uds 14, test-environment-contract 29, ui-testing-strategy 22, ui-test-harness 16, code-organization 6, Testing Overhaul 2 |
 | 10 `Builder` | Builder 80, Developer - Dev Experience 3 |
-| 11 `Beta: Knowledge` | kg-tables 45, kg-readable-representation 27, kg-entity-inspector 18, kg-enrichment 15, kg-confidence-and-provenance 12, kg-rendering 7, kg-store-and-query 5, kg-lenses 3, hermeneutic-layer 4 |
-| 12 `Beta: Sharing and devices` | Sharing & Pairing 45, sharing-people-and-machines 2, Engine - Sharing 1, Engine - Onboarding 2, Engine - Embed iOS 10, iPhone 10 |
-| 13 `After 1.0` | research 44, research-operations 14, people-and-lives 18, concepts-and-terms 17, reconstruct-the-record 10, explore 15, iiif 18, remote-compute 48 (less training), automation 3, applescript 2, docs-citations 6, Mac App Store 3, Later 9, cand 14 11 |
+| 11 `Beta and Alpha: Knowledge and research` (was `Beta: Knowledge`) | research 44, new `research-agent`, kg-tables 45, kg-readable-representation 27, kg-entity-inspector 18, kg-enrichment 15, kg-confidence-and-provenance 12, kg-rendering 7, kg-store-and-query 5, kg-lenses 3, hermeneutic-layer 4 |
+| 12 `Beta: Sharing and devices` (sharing two Macs is due in 1.0) | Sharing & Pairing 45, sharing-people-and-machines 2, Engine - Sharing 1, Engine - Onboarding 2, Engine - Embed iOS 10, iPhone 10 |
+| 13 `After 1.0` | research-operations 14, people-and-lives 18, concepts-and-terms 17, reconstruct-the-record 10, explore 15, iiif 18, the cluster issues of remote-compute that are not training (by `spec:` label at stage 2), automation 3, applescript 2, docs-citations 6, Mac App Store 3, Later 9, cand 14 11 |
 | triaged away | Next release 81, cand 16 12, (none) 235: each issue goes to one of the above |
 
 ### 11.3 Focus: swarm one phase
@@ -735,10 +889,14 @@ batched 3 to 5, and is the only lane allowed outside the phase.
 
 ### 11.4 The burn-down
 
-After triage, about 1,000 issues stand between today and 1.0 (targets 1 to 9), plus the builder's 170.
-At a net 25 a day (range 15 to 40) that is 40 working days (25 to 67): **mid-February to early April**, which is why
-1.0 is set for April with the last phase as slack. Zero means: zero open in the nine 1.0 milestones, zero in no
-milestone, and everything else in `Builder`, the two Beta milestones or `After 1.0` on purpose.
+After triage, about 1,000 issues stood between 2026-11-28 and 1.0 (targets 1 to 9), plus the builder's 170. The
+answers add targets 11 (the Research window's part) and 12 (sharing) and the whole of `remote-compute`: about 140
+more open issues, and with the spec lines not yet filed, the 380 of 9.1. At five lanes' net 21 a day (12.5 to 33)
+the phases of 9.1 follow, and 1.0 is planned for 23 May 2027. Zero means: zero open in the nine 1.0 milestones and
+in the 1.0 scope of targets 11 and 12, zero in no milestone, and everything else in `Builder`, the rest of the two
+Beta targets or `After 1.0` on purpose. Two answers bound it from outside the builder: a `needs-your-test` issue
+closes only by the owner's tick (question 14), so the 235 waiting are cleared at the pace of the daily test list,
+and new specs keep adding issues (question 17).
 
 The console shows (step 1 of section 10): open count per phase over time as stacked lines; opened and closed per
 day; the ETA range per phase and to zero; and the triage's class counts. The History tab is its data source.
@@ -763,25 +921,36 @@ day; the ETA range per phase and to zero; and the triage's class counts. The His
 **Phase 2 (Beta 1)**: the Recipes window opens on this project's recipe; a Step shows its Tool; a compound tool opens
 on the canvas; no screen says workflow or chain; Find Words appears as an Alpha step with a badge; the Models &
 Cluster window lists what this Mac can run with fit for every row; add a model by address; image enhancement from
-all three doors; a fresh Mac on the Beta channel does Phase 1's list.
+all three doors; a fresh Mac on the Beta channel does Phase 1's list; the same build opens and runs on macOS 15.
 
 **Phase 3 (Beta 2)**: Set Up on three new projects (print, a clear hand, a hard hand) proposes a recipe with reasons;
 Compare on five pages with no corrections says "agreement"; after correcting 100 lines it shows CER and WER; Use
 This changes the step and its name; a cloud reader asks for permission and stops at its cap; the finder returns a
-reader for Spanish, Latin and one non-Latin script, each marked measured or unmeasured.
+reader for Spanish, Latin and one non-Latin script, each marked measured or unmeasured; the finder goes online for a
+step with no online search today (Find Lines, for one) and lists what this Mac can run; on the Alpha channel,
+share a library from one Mac and open it on a second.
 
 **Phase 4 (Beta 3)**: Teach a reader on this Mac from 100 corrected lines, with a time estimate, pause and resume;
 the card shows held-out CER beside the old reader; Use This and Undo; draw 30 regions and teach the region finder;
-search for a word you corrected and find it; export a project and import it into an empty one with nothing changed.
+search for a word you corrected and find it; export a project and import it into an empty one with nothing changed;
+send the same reader's training to Hugging Face Jobs with a cost shown before it starts, and it lands as a card;
+teach the names step (spaCy) from corrected names; on the Alpha channel, train on a cluster and get the card back;
+on the Beta channel, two Macs share a library, each sees the other's corrections, and quitting one loses nothing.
 
 **Phase 5 (1.0)**: a clean Mac, the Release channel, the manual open beside it: follow the manual's first four
-chapters and report every place the app and the book differ.
+chapters and report every place the app and the book differ. On the Alpha channel: open the Research window, ask
+the agent for a source, see a result card with where it is held and its licence, Accept one, and stop the agent.
+
+**Every day (question 14):** the daily test list holds the `needs-your-test` issues built since the last one; a tick
+closes an issue, a note reopens it, and nothing on the list closes by itself.
 
 ---
 
 ## 13. Questions for the owner
 
-Each has a recommended answer; the plan is written to the recommendations.
+Each has a recommended answer; the plan was written to the recommendations. **All thirty were answered on
+2026-11-28; section 0 has each answer.** The questions are kept below as they were asked; these were
+answered otherwise than recommended, or with a change: 1, 4, 5, 11, 14, 15, 17, 19, 22, 24, 25, 26, 27, 28 and 30.
 
 **Vocabulary**
 1. Is a Tool allowed to be made of Tools (a compound tool), with a Step using exactly one Tool? **Yes** (3.3).
@@ -848,6 +1017,9 @@ Questions already open in specs that this plan depends on: the eleven in `ui/win
 ---
 
 ## 14. The next 48 hours
+
+Kept as written on 2026-11-28. Item 8's read-only first pass was dropped by question 15's answer, and item 7 is the
+step that made the 2026-11-29 update.
 
 **Today, Saturday 28 November**
 1. The owner reads sections 1, 3 and 13 and answers what they can; unanswered questions take their recommendations.
