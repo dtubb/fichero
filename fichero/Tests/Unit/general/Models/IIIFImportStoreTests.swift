@@ -79,4 +79,36 @@ struct IIIFImportStoreTests {
         #expect(source.countsSentence == "\(1204.formatted()) pages; 3 no longer listed by the source, kept here")
         #expect(IIIFFolderSource.of(Document(id: "plain", docType: .folder, name: "Plain")) == nil)
     }
+
+    @Test("a folder being imported says how far it is; the provider, else the host, is its tooltip")
+    func importingFolderSaysHowFarItIs() throws {
+        let folder = Document(id: "x", docType: .folder, name: "x", metadata: [
+            "iiif_source": AnyCodable("https://iiif.archive.example/x/manifest"),
+            "iiif_importing_done": AnyCodable(40), "iiif_importing_total": AnyCodable(320)
+        ])
+        let source = try #require(IIIFFolderSource.of(folder))
+        #expect(source.importingSentence == "Importing 40 of 320 pages")
+        #expect(source.providerOrHost == "iiif.archive.example")
+        let named = Document(id: "y", docType: .folder, name: "y", metadata: [
+            "iiif_source": AnyCodable("https://iiif.archive.example/y"), "iiif_provider": AnyCodable("The Archive")
+        ])
+        let provided = try #require(IIIFFolderSource.of(named))
+        #expect(provided.providerOrHost == "The Archive" && provided.importingSentence == nil)
+    }
+
+    @Test("a folder from a IIIF source, bound or a collection's child, shows the IIIF icon; a plain folder does not")
+    func iiifFolderIcon() {
+        let bound = Document(id: "a", docType: .folder, name: "a", metadata: ["iiif_source": AnyCodable("https://e.org/m")])
+        let child = Document(id: "b", docType: .folder, name: "b", metadata: ["iiif_type": AnyCodable("Manifest")])
+        let plain = Document(id: "c", docType: .folder, name: "c")
+        #expect(bound.isIIIFFolder && child.isIIIFFolder && !plain.isIIIFFolder)
+        #expect(bound.displaySymbol() == "photo.on.rectangle.angled")
+        #expect(plain.displaySymbol() != "photo.on.rectangle.angled")
+    }
+
+    @Test("the pasted address and the reason make the alert's sentence")
+    func failureSentence() {
+        let failure = IIIFImportFailure(url: "https://e.org/m", reason: "the server did not give it: HTTP 404")
+        #expect(failure.message == "Could not import https://e.org/m: the server did not give it: HTTP 404")
+    }
 }

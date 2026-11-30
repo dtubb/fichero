@@ -50,9 +50,6 @@ struct IIIFImportSheet: View {
                 if let name = target.folderName, target.folderId != nil { Text("The folder shown: \(name)").tag(true) }
             }
             .pickerStyle(.inline)
-            if let refusal = target.store.refusal {
-                Label(refusal, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-            }
             HStack {
                 if target.store.isStarting { ProgressView().controlSize(.small) }
                 Spacer()
@@ -60,10 +57,10 @@ struct IIIFImportSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button("Import") {
                     guard let source else { return }
+                    // The sheet closes when the job starts; a refusal comes back as an alert.
                     Task {
-                        if await target.store.importSource(source, into: intoShownFolder ? target.folderId : nil) {
-                            target.store.isChoosing = false
-                        }
+                        _ = await target.store.importSource(source, into: intoShownFolder ? target.folderId : nil)
+                        target.store.isChoosing = false
                     }
                 }
                 .buttonStyle(.borderedProminent)
@@ -83,6 +80,12 @@ struct IIIFImportPresenter: ViewModifier {
     func body(content: Content) -> some View {
         content
             .focusedSceneValue(\.iiifImport, target)
+            .alert("IIIF import", isPresented: Binding(get: { target?.store.failure != nil },
+                                                     set: { if !$0 { target?.store.failure = nil } })) {
+                Button("OK") { target?.store.failure = nil }
+            } message: {
+                Text(target?.store.failure?.message ?? "")
+            }
             .sheet(isPresented: Binding(get: { target?.store.isChoosing ?? false },
                                         set: { target?.store.isChoosing = $0 })) {
                 if let target { IIIFImportSheet(target: target) }
@@ -110,6 +113,7 @@ struct IIIFFolderInspectorSection: View {
                 } else {
                     Text(source.url).font(.callout).lineLimit(2)
                 }
+                if let importing = source.importingSentence { Text(importing).font(.caption).foregroundStyle(.secondary) }
                 if let counts = source.countsSentence { Text(counts).font(.caption).foregroundStyle(.secondary) }
                 if let rights = source.rights { Text(rights).font(.caption).foregroundStyle(.secondary) }
                 if let store {

@@ -18,6 +18,10 @@ final class IIIFImportStore {
     /// The job the last import or refresh started, for Activity.
     private(set) var startedJobId: String?
     private(set) var refusal: String?
+    /// An import that did not happen or did not finish: the address and why, in words (shown as an alert).
+    var failure: IIIFImportFailure?
+    /// Called when the engine has made the folder and started the job, so the library lists the folder at once.
+    @ObservationIgnored var onStarted: (@MainActor () async -> Void)?
 
     init(client: FicheroClient, folderImports: FolderImportTracker = FolderImportTracker()) {
         self.client = client
@@ -47,16 +51,20 @@ final class IIIFImportStore {
             case .ok(let success):
                 let started = try success.body.json
                 startedJobId = started.jobId
-                watch(jobId: started.jobId, folderId: started.folderId)
+                watch(jobId: started.jobId, folderId: started.folderId, url: url.absoluteString)
+                await onStarted?()
                 return true
-            case .unprocessableContent:
-                refusal = "Fichero could not read \(url.host ?? "that address") as a IIIF manifest or collection."
+            case .unprocessableContent(let error):
+                // The engine's sentence names the address and the reason.
+                let detail = (try? error.body.json)?.detail?.description
+                fail(url: url.absoluteString, reason: detail ?? "it is not a IIIF manifest or collection")
             case .undocumented(let code, let payload):
-                refusal = await EngineErrorDetail.message(from: payload) ?? "Could not start the import (HTTP \(code))."
+                fail(url: url.absoluteString,
+                     reason: await EngineErrorDetail.message(from: payload) ?? "the engine answered HTTP \(code)")
             }
         } catch {
             if error.isCancellationError { return false }
-            refusal = "Could not start the import: \(error.localizedDescription)"
+            fail(url: url.absoluteString, reason: error.localizedDescription)
         }
         return false
     }
@@ -65,9 +73,16 @@ final class IIIFImportStore {
     /// with the job's reason (#7066). The job's state is read from the same Activity route the Activity window uses.
     private static let unreadableLimit = 5
 
-    private func watch(jobId: String, folderId: String) {
+    private func fail(url: String, reason: String) {
+        refusal = reason
+        failure = IIIFImportFailure(url: url, reason: reason)
+    }
+
+    /// `url` is the pasted address of an import: a failed or stopped job then also raises the alert, and the library's
+    /// folder list is read again as the job ends. A refresh passes nil.
+    private func watch(jobId: String, folderId: String, url: String? = nil) {
         folderImports.begin(folderId: folderId)
-        Task { [client, folderImports] in
+        Task { [weak self, client, folderImports] in
             var unreadable = 0
             while !Task.isCancelled {
                 // The job route failing again and again (job pruned, engine restarted, library closed): stop, say so.
@@ -78,11 +93,22 @@ final class IIIFImportStore {
                 if let tree = try? await client.api.getJobTreeApiActivityJobsJobIdGet(path: .init(jobId: jobId)),
                    case .ok(let read) = tree, let job = try? read.body.json {
                     switch job.state {
-                    case "done", "completed", "cancelled":
+                    case "done", "completed":
                         folderImports.finish(folderId: folderId)
+                        await self?.onStarted?()
+                        return
+                    case "cancelled":
+                        folderImports.finish(folderId: folderId)
+                        if let url {
+                            self?.failure = IIIFImportFailure(url: url, reason: "the import was stopped")
+                        }
+                        await self?.onStarted?()
                         return
                     case "failed":
-                        folderImports.fail(folderId: folderId, reason: job.reason ?? "The import failed.")
+                        let why = job.reason.flatMap { $0.isEmpty ? nil : $0 } ?? "The import failed."
+                        folderImports.fail(folderId: folderId, reason: why)
+                        if let url { self?.failure = IIIFImportFailure(url: url, reason: why) }
+                        await self?.onStarted?()
                         return
                     default: unreadable = 0
                     }
@@ -123,6 +149,14 @@ final class IIIFImportStore {
     }
 }
 
+/// An import that failed: the address pasted and the reason.
+struct IIIFImportFailure: Equatable, Identifiable {
+    let url: String
+    let reason: String
+    var id: String { url + reason }
+    var message: String { "Could not import \(url): \(reason)" }
+}
+
 /// What a folder bound to a IIIF source says about it (`metadata.iiif_source` and the refresh's counts), or nil for
 /// a folder that is not bound.
 struct IIIFFolderSource: Equatable {
@@ -131,6 +165,9 @@ struct IIIFFolderSource: Equatable {
     let withdrawn: Int?
     let refreshedAt: String?
     let rights: String?
+    let importingDone: Int?
+    let importingTotal: Int?
+    let provider: String?
 
     static func of(_ document: Document) -> IIIFFolderSource? {
         guard document.docType == .folder,
@@ -141,9 +178,21 @@ struct IIIFFolderSource: Equatable {
             canvases: meta["iiif_canvases"]?.value as? Int,
             withdrawn: meta["iiif_withdrawn"]?.value as? Int,
             refreshedAt: meta["iiif_refreshed_at"]?.value as? String,
-            rights: meta["iiif_rights"]?.value as? String
+            rights: meta["iiif_rights"]?.value as? String,
+            importingDone: meta["iiif_importing_done"]?.value as? Int,
+            importingTotal: meta["iiif_importing_total"]?.value as? Int,
+            provider: meta["iiif_provider"]?.value as? String
         )
     }
+
+    /// "Importing 40 of 320 pages", while the job runs (the engine clears the counts when it ends); nil otherwise.
+    var importingSentence: String? {
+        guard let importingTotal else { return nil }
+        return "Importing \((importingDone ?? 0).formatted()) of \(importingTotal.formatted()) pages"
+    }
+
+    /// The tooltip: who provides it, else the source's host.
+    var providerOrHost: String? { provider ?? URL(string: url)?.host }
 
     /// The counts in words: "1,204 pages; 3 no longer listed by the source".
     var countsSentence: String? {
