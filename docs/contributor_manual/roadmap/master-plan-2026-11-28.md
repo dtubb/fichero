@@ -16,6 +16,23 @@ triage that stops the count growing.
 **Updated 2026-11-29 with the owner's answers of 2026-11-28** (`questions.yaml`). Section 0 lists every answer and where
 it changes this plan; the sections below are edited to match, and section 13 keeps the questions as they were asked.
 
+**Updated 2026-11-30: bottom-up, one tier finished before the next.** The owner ruled that specs are finished from the
+bottom of the app up, and only the foundation lanes get work until their specs are done and their milestones closed. A
+tier is finished when every line is `[OK]`, the spec is APPROVED and each line has a test. The order:
+
+1. **Source model**: documents, pages, the segment store, attributes and kinds (`source/source-model.md`, the source audit).
+2. **Runner**: the job queue, recipe runs, pause and resume, and Activity (`compute/runner-reliability.md`,
+   `ui/activity-pane.md`). A recipe run is one top row in Activity with its steps and the jobs it caused beneath it.
+3. **Segments**: geometry, readings and the segment editor.
+4. **Reading**: read any hand, the readers and ground truth (every model on a step scored on the marked pages).
+5. **Recipes**: the Recipe Designer and recipe runs, in the words recipe › step › tool.
+6. **Structured data, entity cards and the knowledge graph** (`source/structured-data.md`, the things review).
+7. **The rest**: search, export, explore, sharing, iOS.
+
+Alongside: the reds on integration, the owner's bugs and the builder's own speed. The other areas' lanes are held.
+The sections below still describe the 2026-11-28 order; the full rewrite to this order follows the source and runner
+audits.
+
 **The new 1.0 date: planned for on or about Sunday 23 May 2027. The range is late April to mid-July 2027.** It was
 18 April. Four answers moved scope into 1.0 (the Models window searching online for every step, training on Hugging
 Face Jobs and a cluster as well as this Mac, sharing between two Macs as Beta, the Research window as Alpha), the
