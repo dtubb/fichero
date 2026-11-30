@@ -1684,7 +1684,8 @@ async def post_job_bug_report(job_id: str, request: Optional[BugReportRequest] =
         trace = await asyncio.to_thread(engine_log.traceback_for_run, Path(path), job_id)
     _model, where = await _stage_where_and_model(db, job_id)
     return bug_report.build_report(run, [f"{x.timestamp} {x.level} {x.message}" for x in problems.lines], traceback=trace,
-                                   env=await asyncio.to_thread(bug_report.environment), where=where, app=request)
+                                   env=await asyncio.to_thread(bug_report.environment), where=where, app=request,
+                                   names=await asyncio.to_thread(bug_report.private_names, db))
 
 
 @router.put("/jobs/paused", response_model=BackgroundPauseResponse)

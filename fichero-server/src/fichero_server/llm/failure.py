@@ -7,6 +7,8 @@ when it has no type of its own, and what the table does not name is `unexpected`
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 import re
 from typing import Any, Literal, Optional, get_args
 
@@ -93,10 +95,11 @@ _LONG_QUOTED = re.compile(r"(['\"])[^'\"\n]{40,}\1")  # a long quoted string in 
 _URL_SECRET = re.compile(r"(?i)([?&](?:api[_-]?key|key|token|access_token|secret|sig|signature)=)[^&\s'\"]+")
 
 
-def redact(text: str) -> str:
+def redact(text: str, names: Iterable[str] = ()) -> str:
     """Text with what is private taken out: the home folder becomes `~`, every other `/…/` path `<path>`, a bearer header, a key
     shape, a `key=`/`token:` value and a document or page id `<redacted>`, and a long quoted string (a page's text or a model's
-    answer carried in an error message) `<text>`. Order matters: the home folder is named before paths are generalised."""
+    answer carried in an error message) `<text>`, and each of `names` (a person's name, three letters or more, whole, any case)
+    `<name>`. Order matters: the home folder is named before paths are generalised."""
     if not text:
         return ""
     out = _HOME.sub("~", text)
@@ -106,7 +109,10 @@ def redact(text: str) -> str:
     out = _SECRET_WORD.sub(lambda m: f"{m.group(1)}{m.group(2)}<redacted>", out)
     out = _ID_VALUE.sub(lambda m: f"{m.group(1)}{m.group(2)}<redacted>", out)
     out = _LONG_QUOTED.sub(lambda m: f"{m.group(1)}<text>{m.group(1)}", out)
-    return _KEY_SHAPE.sub("<redacted>", out)
+    out = _KEY_SHAPE.sub("<redacted>", out)
+    for name in sorted({n.strip() for n in names if len(n.strip()) >= 3}, key=len, reverse=True):
+        out = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", "<name>", out, flags=re.IGNORECASE)
+    return out
 
 
 # --- the table -------------------------------------------------------------------------------------------------------------

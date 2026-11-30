@@ -49,3 +49,27 @@ def test_the_traceback_reader_finds_the_newest_record_naming_the_run(tmp_path):
     assert traceback_for_run(log, "r-1").endswith("Traceback new")
     assert traceback_for_run(log, "r-9") is None
     assert traceback_for_run(tmp_path / "missing.log", "r-1") is None
+
+
+def test_a_persons_name_the_library_knows_never_reaches_the_report():
+    """Manager ruling 2026-11-30 (the owner may change it): the names redacted are the library's KG person entities and the
+    macOS account's full name, from local data only."""
+    exc = RuntimeError("cannot read the letter of Hernando de Soto sent to Maria Lopez")
+    failure = classify(exc, str(exc), step="Read").model_dump(mode="json")
+    names = ["Hernando de Soto", "Maria Lopez"]
+    report = build_report(_run(failure), ["error Maria Lopez not found"], traceback=None, env={"tier": "dev"}, names=names)
+    everything = "\n".join([report.title, report.body, *(a.text for a in report.attachments)])
+    assert "Hernando" not in everything and "Maria Lopez" not in everything and "<name>" in everything
+    assert redact("a maria lopez wrote", names=names) == "a <name> wrote", "case does not matter"
+    assert redact("Mariana Lopezia", names=names) == "Mariana Lopezia", "only whole names"
+    assert redact("an ab word", names=["ab"]) == "an ab word", "a name under three letters is no name to look for"
+
+
+def test_the_names_come_from_the_library_and_the_account_only(db, monkeypatch):
+    from fichero_server.api.routes.system import bug_report
+
+    db.execute("INSERT INTO knowledgeentitys (id, canonical_name, entity_type) VALUES ('e1', 'Isabel Reyes', 'person'), "
+               "('e2', 'Burgos', 'location')")
+    monkeypatch.setattr(bug_report, "account_full_name", lambda: "Pat Example")
+    names = bug_report.private_names(db)
+    assert "Isabel Reyes" in names and "Pat Example" in names and "Burgos" not in names
