@@ -121,6 +121,17 @@ Out
   is the linked-open-data form of the same network. It is built; claim authorship is absent
   from it today (`export/exporter.md`'s design note), which publishing needs.
 
+Networks of people and things (owner 2026-11-30)
+- `explore.network.joined-by-a-transaction` — **[GAP]** (#5032 → #NEW-13) one of the named edge rules
+  (`explore.network.edge-rule-is-named`) is "joined by a transaction": a person and a thing are joined by each event
+  in which the person acquires or disposes of the thing, drawn as two kinds of node; the same rule can be folded to
+  people only (two people joined when one acquired what the other disposed of, or when both acquired at the same
+  sale) and the view says which folding is on; an edge's weight is the count of events, or the sum of their amounts
+  in ONE unit system named on the view, never a mix; an edge opens its rows and their lines; a person listed among
+  goods is a person node and is never drawn as a thing; proposed events are drawn hollow and are left out of every
+  weight. The engine's graph routes (`api/routes/kg/graph.py`) take no edge rule today.
+  *Test (to write):* test_network_edge_rule_transaction.py.
+
 ## How it is drawn (decided per kind; RULED 2026-09-20)
 
 The network is its own Library view mode, never an arrangement of the Canvas or the Space.
@@ -146,3 +157,8 @@ aggregates, the machine stays useful).
 ## Open questions for the creative director
 
 Not blocking: the default rule for a network's edges.
+
+Asked on 2026-11-30: **the network of an auction.** Options: (a) people and things as two kinds of node, with the
+people-only folding as a switch; (b) people only, joined through what they acquired. *Lean:* (a) as the default: a
+buyer-to-buyer tie through a shared sale is an inference the view should show being made, not start from. And
+whether an edge may be weighted by money: *lean* yes, in one named unit system, counts as the default.
