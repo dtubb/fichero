@@ -232,3 +232,29 @@ def test_a_model_with_no_held_out_pages_is_refused_in_words(client, db, tmp_path
                                                                        "provider": "openrouter"}]})
     assert remote.status_code == 422 and "lines off this Mac, and this evaluation keeps them here" in remote.json()["detail"]
     assert db.execute_fetchone("SELECT COUNT(*) FROM jobs WHERE kind = 'evaluate-models'")[0] == 0
+
+
+def test_a_readers_confidences_are_fitted_on_the_fit_half_and_kept_on_its_evaluation(client, db, tmp_path, project,
+                                                                                     readers, monkeypatch):
+    """hands.calib.fitted-per-hand-and-shown: the row is written on the evaluation entry of the reader's card, with the
+    pages of each half named by the held-out hash; the pairs it was made from are not written on the card."""
+    from fichero_server.training import calibration, held_out
+
+    _base_installed(tmp_path)
+    trained = _trained(client, tmp_path, project, held_out=[d.id for d in project["held"]])
+    readers.trained_path = kraken_runtime.recognition_model_path(trained)
+    for page in project["held"]:
+        held_out.draw_on_correction(db, page.id)
+    monkeypatch.setattr(calibration, "MIN_LINES", 1)
+    sure = lambda text: kraken_runtime.ReadLine(text, char_confidences=[0.9] * len(text))  # noqa: E731
+    monkeypatch.setattr(kraken_runtime, "read_given_lines",
+                        lambda image, model, lines, **kw: [sure(ln["text"]) for ln in lines])
+
+    _run(client, db, candidates=[{"model": trained}], add_out_of_the_box=False)
+
+    (entry,) = client.get("/api/evaluation/scores", params={"model": trained, "reader": "kraken"}).json()["evaluations"]
+    row = entry["calibration"]
+    halves = [held_out.half_of(d.id, held_out.salt(db)) for d in project["held"]]
+    assert row["fit_pages"] == halves.count("fit") and row["report_pages"] == halves.count("report")
+    assert row["fitted_at"] == entry["measured_at"] and row["fit_lines"] + row["report_lines"] > 0
+    assert all("calibration_pairs" not in p for p in entry["per_page"])

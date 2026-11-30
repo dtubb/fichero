@@ -62,6 +62,12 @@ def falls_held_out(page_id: str, salt: str) -> bool:
     return _number(page_id, salt) % SHARE == 0
 
 
+def half_of(page_id: str, salt: str) -> str:
+    """"fit" or "report": the half of the held-out pages a page is in, from a bit of the same hash that is not the one
+    the draw reads, so a page is in one half and the same page is in the same half every time."""
+    return "fit" if (_number(page_id, salt) >> 32) & 1 == 0 else "report"
+
+
 def salt(db: Any) -> str | None:
     """The project's salt, None until its first draw."""
     stored = _read(db)
