@@ -17,7 +17,7 @@ final class FolderAccessGrantKeptTests: XCTestCase {
         var refreshed: [URL] = []
         let result = FolderAccessManager.restoredBookmarks(
             ["/Users/Shared/x/Originals": old],
-            resolve: { _ in (url, true) },
+            resolve: { _ in (url, true, true) },
             refresh: { refreshed.append($0); return fresh }
         )
         XCTAssertEqual(refreshed, [url], "the stale bookmark is minted again from the resolved folder")
@@ -29,7 +29,7 @@ final class FolderAccessGrantKeptTests: XCTestCase {
         let moved = URL(fileURLWithPath: "/Users/Shared/x/Moved")
         let result = FolderAccessManager.restoredBookmarks(
             ["/Users/Shared/x/Was": Data("old".utf8)],
-            resolve: { _ in (moved, true) },
+            resolve: { _ in (moved, true, true) },
             refresh: { _ in Data("fresh".utf8) }
         )
         XCTAssertEqual(Set(result.bookmarks.keys), ["/Users/Shared/x/Moved"])
@@ -52,7 +52,7 @@ final class FolderAccessGrantKeptTests: XCTestCase {
         let url = URL(fileURLWithPath: "/b")
         let result = FolderAccessManager.restoredBookmarks(
             ["/b": old],
-            resolve: { _ in (url, true) },
+            resolve: { _ in (url, true, true) },
             refresh: { _ in throw Refused() }
         )
         XCTAssertEqual(result.bookmarks, ["/b": old])
@@ -63,11 +63,22 @@ final class FolderAccessGrantKeptTests: XCTestCase {
     func testABookmarkResolvingIntoTheTrashIsDroppedAndNamed() {
         let result = FolderAccessManager.restoredBookmarks(
             ["/c": Data("1".utf8)],
-            resolve: { _ in (URL(fileURLWithPath: "/Users/Shared/x/.Trash/c"), true) },
+            resolve: { _ in (URL(fileURLWithPath: "/Users/Shared/x/.Trash/c"), true, true) },
             refresh: { _ in Data("fresh".utf8) }
         )
         XCTAssertTrue(result.bookmarks.isEmpty)
         XCTAssertEqual(result.dropped.count, 1)
+    }
+
+    func testAGrantWhoseAccessDidNotOpenIsNotCounted() {
+        let url = URL(fileURLWithPath: "/Users/Shared/x/Closed")
+        let result = FolderAccessManager.restoredBookmarks(
+            ["/Users/Shared/x/Closed": Data("1".utf8)],
+            resolve: { _ in (url, false, false) },
+            refresh: { _ in Data() }
+        )
+        XCTAssertTrue(result.folders.isEmpty, "no coverage is claimed for a folder that cannot be read")
+        XCTAssertEqual(result.dropped.count, 1, "the failure is named")
     }
 
     func testPathUnderAGrantedParentNeedsNoNewGrant() {
@@ -88,7 +99,7 @@ final class FolderAccessGrantKeptTests: XCTestCase {
         try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
         defer { try? FileManager.default.removeItem(at: root) }
-        XCTAssertNotNil(FolderAccessManager.coveringGrant(for: link.appendingPathComponent("a.pdf").path, in: [real.path]))
+        XCTAssertNotNil(FolderAccessManager.coveringGrant(for: link.appendingPathComponent("a.pdf").path, in: [FolderAccessManager.resolvedPath(real.path)]))
     }
 
     func testTheAlertNamesTheFolderAndWhy() {

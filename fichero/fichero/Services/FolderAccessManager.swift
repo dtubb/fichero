@@ -28,6 +28,8 @@ class FolderAccessManager {
     private let logger = Logger(subsystem: "app.fichero.fichero", category: "FolderAccess")
     private let bookmarksKey = "FolderAccessBookmarks"
     private(set) var accessedFolders: [URL] = []
+    /// `accessedFolders` with symlinks resolved once, when each enters the list, so `hasAccess` resolves only its target.
+    @ObservationIgnored private var grantRoots: [String] = []
 
     /// Route to the RUNNING engine for handing over a freshly-minted bookmark (#3773).
     ///
@@ -55,18 +57,21 @@ class FolderAccessManager {
         }
 
         // Check if under an accessed folder
-        return Self.coveringGrant(for: url.path, in: accessedFolders.map(\.path)) != nil
+        return Self.coveringGrant(for: url.path, in: grantRoots) != nil
     }
 
     /// The granted folder that holds `path`, or nil. Compared whole component by whole component (a grant of
     /// `/a/Docs` does not cover `/a/Docs2`) and by resolved spelling (a symlink or `~` against `/Users`), so a
-    /// path under a granted parent never asks again (#7116).
+    /// path under a granted parent never asks again (#7116). `grants` are already `resolvedPath`s.
     nonisolated static func coveringGrant(for path: String, in grants: [String]) -> String? {
-        let target = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
-        return grants.first { grant in
-            let root = URL(fileURLWithPath: grant).resolvingSymlinksInPath().standardizedFileURL.path
+        let target = resolvedPath(path)
+        return grants.first { root in
             return target == root || target.hasPrefix(root.hasSuffix("/") ? root : root + "/")
         }
+    }
+
+    nonisolated static func resolvedPath(_ path: String) -> String {
+        URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
     }
 
     /// Source roots already asked about this run — one panel per folder, never
@@ -115,7 +120,7 @@ class FolderAccessManager {
     /// it to work if you drag and drop or add things").
     func ensurePersistedGrant(for url: URL) {
         guard !isTransientPath(url) else { return }
-        let covered = Self.coveringGrant(for: url.path, in: accessedFolders.map(\.path)) != nil
+        let covered = Self.coveringGrant(for: url.path, in: grantRoots) != nil
         guard !covered, !promptedSourceRoots.contains(url.path) else { return }
         promptedSourceRoots.insert(url.path)
         requestFolderAccess(request: LibraryAccessGrant.Request(sourceFolder: url)) { granted in
@@ -282,6 +287,7 @@ class FolderAccessManager {
                 // Add to accessed folders
                 if !accessedFolders.contains(url) {
                     accessedFolders.append(url)
+                    grantRoots.append(Self.resolvedPath(url.path))
                 }
                 logger.info("Saved bookmark for: \(url.path)")
             }
@@ -537,14 +543,15 @@ class FolderAccessManager {
                     bookmarkDataIsStale: &isStale
                 )
                 // The access stays open for the session.
-                _ = url.startAccessingSecurityScopedResource()
-                return (url, isStale)
+                let didStart = url.startAccessingSecurityScopedResource()
+                return (url, isStale, didStart)
             },
             refresh: { url in
                 try url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
             }
         )
         accessedFolders.append(contentsOf: result.folders)
+        grantRoots.append(contentsOf: result.folders.map { Self.resolvedPath($0.path) })
         if result.bookmarks != stored {
             UserDefaults.standard.set(result.bookmarks, forKey: bookmarksKey)
         }
@@ -565,7 +572,7 @@ class FolderAccessManager {
     /// keeps its stored entry and is named in `dropped` too. Nothing here prompts.
     nonisolated static func restoredBookmarks(
         _ stored: [String: Data],
-        resolve: (Data) throws -> (url: URL, isStale: Bool),
+        resolve: (Data) throws -> (url: URL, isStale: Bool, didStart: Bool),
         refresh: (URL) throws -> Data
     ) -> RestoredBookmarks {
         var bookmarks: [String: Data] = [:]
@@ -574,10 +581,17 @@ class FolderAccessManager {
         for (path, data) in stored {
             let url: URL
             let isStale: Bool
+            let didStart: Bool
             do {
-                (url, isStale) = try resolve(data)
+                (url, isStale, didStart) = try resolve(data)
             } catch {
                 dropped.append("\(path): does not resolve (\(error.localizedDescription))")
+                continue
+            }
+            // A bookmark that resolves but will not open grants nothing: it stays stored, is named, and is not counted.
+            guard didStart else {
+                bookmarks[path] = data
+                dropped.append("\(path): resolves but its security-scoped access did not open, not granted")
                 continue
             }
             if !isStale {
@@ -610,6 +624,7 @@ class FolderAccessManager {
             url.stopAccessingSecurityScopedResource()
         }
         accessedFolders.removeAll()
+        grantRoots.removeAll()
         UserDefaults.standard.removeObject(forKey: bookmarksKey)
     }
 }
