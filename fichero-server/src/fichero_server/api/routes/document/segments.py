@@ -4601,6 +4601,9 @@ def _action_convert_level(db: Database, params: SegmentConvertLevelParams, ctx: 
             raise HTTPException(status_code=422, detail="A line cannot become a word of itself")
         new_parent = parent.id
 
+    word_parent_ids = {row.parent_segment_id for row in rows if row.kind == "word" and row.parent_segment_id}
+    old_lines = {line.id: line for line in db.query_in(Segment, "id", word_parent_ids)} if word_parent_ids else {}
+
     audit_id = uuid.uuid4().hex
     after_versions = []
     for row in rows:
@@ -4611,7 +4614,7 @@ def _action_convert_level(db: Database, params: SegmentConvertLevelParams, ctx: 
         if params.to_kind == "word":
             row.parent_segment_id = new_parent
         elif was == "word":
-            line = db.get(Segment, row.parent_segment_id) if row.parent_segment_id else None
+            line = old_lines.get(row.parent_segment_id)
             row.parent_segment_id = line.parent_segment_id if line is not None else None
         if params.to_kind == "line" and not row.baseline:
             y = row.bbox_y + row.bbox_h * 2 / 3

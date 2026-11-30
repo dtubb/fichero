@@ -266,7 +266,7 @@ extension ZoomableImagePreview {
                 if let documentId, SegmentShapes.offersChangeKind(selectedSegments(documentId)) {
                     Menu("Change Kind") {
                         ForEach(SegmentShapes.changeKinds(for: selectedSegments(documentId)), id: \.self) { kind in
-                            Button(kind.capitalized) { convertSelected(to: kind) }
+                            Button(SegmentShapes.kindTitle(kind)) { convertSelected(to: kind) }
                         }
                     }
                 }

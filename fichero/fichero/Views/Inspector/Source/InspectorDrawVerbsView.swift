@@ -24,7 +24,7 @@ struct InspectorDrawVerbsView: View {
         if SegmentShapes.offersChangeKind(selected) {
             Menu("Change Kind") {
                 ForEach(SegmentShapes.changeKinds(for: selected), id: \.self) { kind in
-                    Button(kind.capitalized) { change(to: kind) }
+                    Button(SegmentShapes.kindTitle(kind)) { change(to: kind) }
                 }
             }
             .menuStyle(.button)

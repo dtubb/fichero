@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 /// What the polygon and rectangle tools make (#7083): a region, a line or a word, by the person's choice or, until they
 /// choose, by the selection. A baseline is always a line.
@@ -59,6 +60,24 @@ extension SegmentShapes {
         return ["region", "line", "word"].filter { kind in
             selected.allSatisfy { $0.kind.lowercased() == kind || changedKinds(of: $0).contains(kind) }
                 && !selected.allSatisfy { $0.kind.lowercased() == kind }
+        }
+    }
+
+    /// A Change Kind item's title: a literal key per kind, so it is localized.
+    static func kindTitle(_ kind: String) -> LocalizedStringKey {
+        switch kind {
+        case "region": "Region"
+        case "word": "Word"
+        default: "Line"
+        }
+    }
+
+    /// The undo and notice name of a convert-level edit: a literal key per level, so it is localized.
+    static func convertName(to level: String) -> String {
+        switch level {
+        case "region": String(localized: "Convert to Region")
+        case "word": String(localized: "Convert to Word")
+        default: String(localized: "Convert to Line")
         }
     }
 
