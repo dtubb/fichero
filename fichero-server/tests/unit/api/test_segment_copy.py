@@ -1,6 +1,6 @@
 """Duplicate, and Paste of copied or cut segments: a copy keeps its children and their text under new ids.
 
-Spec: docs/contributor_manual/specs/source/segment-editor.md -- `source.editor.duplicate-anything` (`segment.duplicate`:
+Spec: docs/contributor_manual/specs/source/segment-editor.md -- `source.editor.duplicate` (`segment.duplicate`:
 the copy just after its original, offset, with its children and text, named "<name> copy", one undo) and
 `source.editor.copy-cut-paste-segments` (`segment.paste`: the same page, another page at the same page fractions, a
 chosen parent, a point; a cut segment pastes; one undo). Through the real actions and the real undo route.
@@ -175,6 +175,40 @@ def test_a_region_named_with_its_own_line_is_copied_once(db, client):
 
     assert made["root_ids"] == [made["copies"][region]]
     assert len(made["segment_ids"]) == 2
+
+
+def _word_under(db, client, doc, pass_id, line):
+    response = client.post("/api/segments", json={
+        "document_id": doc.id, "pass_id": pass_id, "kind": "word",
+        "anchor": {"document_id": doc.id, "polygon": [[0.1, 0.24], [0.4, 0.24], [0.4, 0.34], [0.1, 0.34]]},
+    })
+    assert response.status_code == 200, response.text
+    row = db.get(Segment, response.json()["id"])
+    row.parent_segment_id = line
+    db.save(row)
+    return row.id
+
+
+def test_parent_child_and_grandchild_selected_are_one_root_and_each_is_copied_once(db, client):
+    doc, pass_id, region, line = _region_with_line(db, client)
+    word = _word_under(db, client, doc, pass_id, line)
+
+    made = _duplicate(db, [word, line, region]).result
+
+    assert made["root_ids"] == [made["copies"][region]]
+    assert sorted(made["copies"]) == sorted([region, line, word])
+    assert len(made["segment_ids"]) == 3
+    assert db.get(Segment, made["copies"][word]).parent_segment_id == made["copies"][line]
+
+
+def test_a_grandchild_named_with_only_its_grandparent_is_not_a_separate_root(db, client):
+    doc, pass_id, region, line = _region_with_line(db, client)
+    word = _word_under(db, client, doc, pass_id, line)
+
+    made = _duplicate(db, [word, region]).result
+
+    assert made["root_ids"] == [made["copies"][region]]
+    assert len(made["segment_ids"]) == 3
 
 
 def test_paste_on_another_page_keeps_the_page_fractions_and_joins_that_pages_pass(db, client):

@@ -43,14 +43,25 @@ class SegmentCutIntoParams(BaseModel):
     expected_versions: dict[str, int] = Field(description="Each named segment's version as last read, {segment_id: version}; a changed one is refused.")
 
 
-def _live_children(db: Any, parent_id: str, kind: str) -> list[Segment]:
-    return [row for row in db.query(Segment, parent_segment_id=parent_id) if row.deleted_at is None and row.kind == kind]
+def _live_children(db: Any, parent_ids: list[str], kind: str) -> dict[str, list[Segment]]:
+    """The live children of each parent that are of `kind`, in one query."""
+    found: dict[str, list[Segment]] = {parent_id: [] for parent_id in parent_ids}
+    for row in db.query_in(Segment, "parent_segment_id", parent_ids):
+        if row.deleted_at is None and row.kind == kind:
+            found[row.parent_segment_id].append(row)
+    return found
 
 
-def _lines_of(db: Any, region: Segment) -> list[Segment]:
-    return _live_children(db, region.id, "line") + [
-        line for inner in _live_children(db, region.id, "region") for line in _lines_of(db, inner)
-    ]
+def _lines_of(db: Any, regions: list[Segment]) -> dict[str, Segment]:
+    """Every live line under the regions, through regions inside regions: one query for lines and one for inner
+    regions at each depth."""
+    lines: dict[str, Segment] = {}
+    level = [region.id for region in regions]
+    while level:
+        for found in _live_children(db, level, "line").values():
+            lines.update({line.id: line for line in found})
+        level = [inner.id for found in _live_children(db, level, "region").values() for inner in found]
+    return lines
 
 
 def _versions(rows: list[Segment]) -> dict[str, Any]:
@@ -78,10 +89,11 @@ def _action_cut_into(db: Any, params: SegmentCutIntoParams, ctx: ActionContext):
     segments._refuse_repeated_ids(params.segment_ids)
     lines: dict[str, Segment] = {}
     words: dict[str, Segment] = {}
+    regions: list[Segment] = []
     for segment_id in params.segment_ids:
         row = segments._live_current_row(db, segment_id, segments._require_expected_version(params.expected_versions, segment_id))
         if row.kind == "region":
-            lines.update({line.id: line for line in _lines_of(db, row)})
+            regions.append(row)
         elif row.kind == "line":
             lines[row.id] = row
         elif row.kind == "word" and params.level == "character":
@@ -90,6 +102,8 @@ def _action_cut_into(db: Any, params: SegmentCutIntoParams, ctx: ActionContext):
             raise HTTPException(status_code=422, detail=f"{segment_id} is already a word: select its line to cut it into words again")
         else:
             raise HTTPException(status_code=422, detail=f"a {row.kind} cannot be cut into {params.level}s: {segment_id}")
+    if regions:
+        lines.update(_lines_of(db, regions))
     if not lines and not words:
         raise HTTPException(status_code=422, detail="the selected regions have no lines to cut")
     no_reading = [
@@ -107,13 +121,15 @@ def _action_cut_into(db: Any, params: SegmentCutIntoParams, ctx: ActionContext):
         replaces_held="Cut again")
     parts: list[tuple[dict, ChangeSpec]] = []
     to_words = list(lines.values())
+    held_words = _live_children(db, list(lines), "word") if params.level == "character" else {}
     if params.level == "character":
-        to_words = [line for line in to_words if not _live_children(db, line.id, "word")]
+        to_words = [line for line in to_words if not held_words[line.id]]
     if to_words:
         parts.append(segments._action_cut_words(db, segments.SegmentCutWordsParams(**_versions(to_words)), ctx))
     if params.level == "character":
-        for line in lines.values():
-            words.update({word.id: word for word in _live_children(db, line.id, "word")})
+        # The words the cut just made are read again; those held before are in `held_words`.
+        for found in _live_children(db, list(lines), "word").values():
+            words.update({word.id: word for word in found})
         parts.append(segments._action_cut_characters(db, segments.SegmentCutCharactersParams(**_versions(list(words.values()))), ctx))
     jobs.end_own_row(db, job_id, "done")
 
@@ -127,7 +143,7 @@ def _action_cut_into(db: Any, params: SegmentCutIntoParams, ctx: ActionContext):
         entries.extend(spec.after["order_entries"])
         left_alone.extend(result["left_alone"])
     # A word made here and then cut is at the version the character cut left it, which is what the undo checks.
-    made = {segment_id: db.get(Segment, segment_id).version for segment_id in made}
+    made = {row.id: row.version for row in db.query_in(Segment, "id", list(made))}
     touched = [*made, *replaced]
     spec = ChangeSpec(
         audit_id=parts[0][1].audit_id,
