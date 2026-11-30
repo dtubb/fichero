@@ -49,8 +49,9 @@ final class RegionSelection {
     }
 
     /// The selected boxes' positions in THIS list: found by identity where the writer recorded it,
-    /// by the raw index only where it did not; a box with a segment id is found by that id. A box the list no longer holds is dropped -- never
-    /// replaced by whatever now sits at its old index, which is the "below and right" of #5020.
+    /// by the raw index only where it did not; a box with a segment id is found by that id.
+    /// A box the list no longer holds is dropped -- never replaced by
+    /// whatever now sits at its old index, which is the "below and right" of #5020.
     func resolvedIndices(in boxes: [OCRGeometryBox]) -> [Int] {
         var out: [Int] = []
         for (position, index) in indices.enumerated() {
