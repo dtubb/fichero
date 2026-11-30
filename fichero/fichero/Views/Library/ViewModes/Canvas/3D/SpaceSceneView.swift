@@ -1029,6 +1029,7 @@ private extension SpaceSceneView {
         case .workNote: return .systemBlue
         case .text:     return .systemGray
         case .link:     return .systemGray
+        case .set:      return .systemTeal
         }
     }
 }

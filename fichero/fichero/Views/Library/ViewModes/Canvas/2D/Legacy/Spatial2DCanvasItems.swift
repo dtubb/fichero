@@ -12,6 +12,7 @@ extension Components.Schemas.CanvasItemKind {
         case .workNote: return "pencil.and.list.clipboard"
         case .text: return "text.alignleft"
         case .link: return "link"
+        case .set: return "square.stack"
         }
     }
 
@@ -23,6 +24,7 @@ extension Components.Schemas.CanvasItemKind {
         case .workNote: return .blue
         case .text: return .secondary
         case .link: return .gray
+        case .set: return .teal
         }
     }
 
@@ -34,6 +36,7 @@ extension Components.Schemas.CanvasItemKind {
         case .workNote: return "Work Note"
         case .text: return "Text"
         case .link: return "Link"
+        case .set: return "Set"
         }
     }
 }
@@ -62,7 +65,7 @@ struct CanvasItemView: View {
         case .link:
             // Drawn as a connector in the edge layer — no chip.
             EmptyView()
-        case .note, .quote, .workNote, .text:
+        case .note, .quote, .workNote, .text, .set:
             card
         }
     }
