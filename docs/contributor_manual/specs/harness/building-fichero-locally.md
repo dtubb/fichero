@@ -5078,11 +5078,11 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   rows whose sha has no `check` row. Today the views have rungs with no runner and no phase, and the review of
   2026-11-30 could measure none of the three. Test: fichero-builder/tests/test_status_page.py (a
   fixture journal with two steps and two runners gives the three tables). (#6589)
-- `local.speed.rounds-are-capped-per-step` [GAP] — a step's fix rounds are counted on the step across sessions, retries
+- `local.speed.rounds-are-capped-per-step` [OK] — a step's fix rounds are counted on the step across sessions, retries
   and send-backs; when the count passes `[loop].max_rounds` (default 3) the step is not sent again: it is parked with
   one alert that carries every finding of its rounds. A manager's answer to that alert is the only thing that sends it
   again. Today the limit is two rounds per send and a send-back sets the count to 0; two steps took 24 and 25 rounds.
-  Test: an owed test in fichero-builder/tests/test_loop.py (a step red four times over two sessions is sent three
+  Test: fichero-builder/tests/test_loop.py (a step red over two sessions is sent three
   times, then parked with one alert). (#6589)
 - `local.speed.repeat-waiting-is-not-retried` [GAP] — a WAITING for a step whose last WAITING is unanswered and names
   the same blocker (the same issue number, commit, file or behaviour id) adds its text to the first alert and parks the
