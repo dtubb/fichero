@@ -2,9 +2,10 @@
 
 Asked for by the owner on 2026-11-30: in the past the project built two systems for one job, kept old code after the
 new code landed, and wrote the same thing several times. This review looks for all of it in the SwiftUI app (`fichero/`)
-and the Python engine (`fichero-server/`, with the CLI and MCP packages beside it). It is a review and a plan. It
-changes no code. The spec lines it adds are in `specs/harness/code-organization.md` under "Duplicate and dead code
-(review of 2026-11-30)", all tagged [GAP].
+and the Python engine (`fichero-server/`, with the CLI and MCP packages beside it). It is a review: the evidence. It
+changes no code. What is owed is in two specs: the removals, the questions and the build order in
+`specs/architecture/one-path.md`, and the counting guards in `specs/harness/code-organization.md` under "Duplicate
+and dead code (review of 2026-11-30)", all tagged [GAP].
 
 Read at `5e0333fe8e` on 2026-11-30. Sizes: 1,890 app Swift files, 300,066 lines; 840 Python source files in the three
 packages, 394,757 lines; 1,362 Swift test files, 166,351 lines; 2,913 Python test files, 488,190 lines; 1,021
@@ -632,116 +633,14 @@ Only where no spec names the path that stays.
 14. Does `ClaimFocusState` fold into `KGFocusState`?
 15. Does the compiled-out in-memory transport (#5271) stay?
 
-## Issues to file
+## Issues and build order
 
-The manager files them. One issue per row; "rows" are the ranked table's.
-
-| # | Title | Rows | Needs an answer first |
-|---:|---|---|---|
-| 1 | Dead Swift files and declarations out: 32 files and 301 declarations nothing references | 1, 2 | Q2 for 7 files |
-| 2 | Dead engine modules out: seven modules, four test files | 3 | no |
-| 3 | Dead engine symbols out: 97 with no reference, 3 unreachable sites, 5 unused parameters | 15, 32 | no |
-| 4 | Code only tests reach, app: 26 files and 280 declarations, each read, deleted with its test or recorded as a seam | 4, 6 | no |
-| 5 | Code only tests reach, engine: 191 symbols, each read, deleted with its test or recorded as a seam | 5 | no |
-| 6 | The dead-code guards see declarations and tests-only code, not only files (`code-org.dead.*` lines of this review) | — | no |
-| 7 | Routes no hand-written code calls: 260 operations, 13 whole modules | 7, 22 | Q1 |
-| 8 | Legacy canvas renderers and their two flags | 8 | Q3 |
-| 9 | Dead scheduler and file-watcher start-up code; a saved schedule fires after a relaunch (bug) | 9 | Q4 for the family |
-| 10 | A chain is a workflow: fold `execution/chaining.py` (#4949 exists; raise it) | 10 | no |
-| 11 | Engine helpers written several times: 26 families | 11 | no |
-| 12 | App duplicates: sibling views, timestamp parsing, repeated helpers | 18 | no |
-| 13 | Mirror types beside generated types: the dead and doubled converters now, a guard with a baseline | 12 | Q5 for the guard |
-| 14 | Hand-written CLI client methods with no caller (29) | 13 | Q6 for the other 81 |
-| 15 | `/api/tasks` status and list routes retire into `/api/activity/jobs` | 14 | no |
-| 16 | Engine tables copied into Swift: 17 sites, the four drifts first | 19 | no |
-| 17 | The second Hugging Face catalogue goes; `ModelPicker` goes | 20, 26 | no |
-| 18 | Shims out, both trees; `code-org.folders.python-no-shim-modules` judged on the whole tree | 23 | no |
-| 19 | Flags with no reader or no second value | 25 | Q11 for the two engine flags |
-| 20 | Three undo logs to one | 21 | Q9 |
-| 21 | One SSRF guard | 28 | Q13 |
-| 22 | Migrations: what runs at launch and at open, and when it may stop | 24 | Q10 |
-| 23 | The engine's dev-worker door and the seven test files that test builder code under engine names | 27 | Q12 |
-| 24 | macOS and iOS coordinator twins share one body | 17 | Q8 |
-| 25 | Unwired modules: finish or drop | 16 | Q7 |
-| 26 | Bugs found on the way: the `APP_STORE` flag name, the unknown run state, `docx`, "Into what" defaults, migrations run twice | — | no |
-| 27 | The monthly rerun: land the scan scripts and the numbers table (#7174) | — | no |
-
-## Build order
-
-Each batch removes about 300 to 800 source lines and changes no behaviour. A batch that would change what a person
-sees is not in this list; it is a fix with its own issue. Every batch is proved by the same four things plus its own
-tests: the contract is byte-identical (`scripts/check_openapi_route_set_current.py`,
-`fichero-server/tests/contracts/`), the app builds, the package's unit tests pass before and after, and the dead-code
-guard's baseline falls and never rises (`scripts/check_dead_files.py`). An engine module deletion also regenerates the
-engine file list (`scripts/regen_engine_embed_filelist.py`).
-
-### Stage 0: the guards, so the count cannot rise while it is lowered
-
-- **0.1 Tests-only and declaration counts.** `check_dead_files.py` counts a reference from `fichero/Tests` separately
-  (already owed by `code-org.dead.test-only-code`), and the 50 dead files it does not know enter its baseline. Proof:
-  `fichero-server/tests/unit/scripts/test_check_dead_files.py`.
-- **0.2 `check_vulture_ratchet`** (already owed by `code-org.dead.no-unused-python`) at confidence 80, baseline 19,
-  plus the reference-count scan of this review as a nightly report with the baselines of "The numbers".
-- **0.3 The monthly scan as one command** (last section).
-
-### Stage 1: no caller anywhere (issues 1, 2, 3)
-
-| Batch | What goes | Source lines | Test lines | Tests that prove nothing a person sees changed |
-|---|---|---:|---:|---|
-| 1.1 | `core/logging.py`, `verification_targets.py`, the empty `fichero_cli/commands/`, the 3 unreachable sites | about 730 | 64 | `fichero-server/tests/unit/core/`, `tests/perf/test_engine_cold_start_perf.py`, `tests/unit/api/test_routes_image_editing.py` |
-| 1.2 | `workflows/state.py`, the dead scheduler and file-watcher start-up code, the five `Database._migrate_*` delegates | about 580 | 0 | `tests/unit/workflows/`, `tests/unit/api/test_routes_schedules.py`, `tests/unit/db/` |
-| 1.3 | `workflows/executor.py` with `test_workflow_executor.py` and two single tests (one commit: the test file imports the module) | 806 | about 1,200 | `tests/unit/jobs/` (119 files), `tests/unit/api/test_routes_chains.py` |
-| 1.4 | `knowledge/graph_reasoning.py`, `knowledge/probabilistic_scorer.py` with their two test files | 615 | 662 | `tests/unit/kg/` graph route tests |
-| 1.5 | Engine symbols with no reference: `workflows/`, `knowledge/`, `formats/`, `fichero_cli/` (45 symbols) | about 530 | 0 | each package's unit tests; `fichero-cli/tests/` |
-| 1.6 | Engine symbols with no reference: `api/`, `llm/`, `models/`, `db/` and the rest (52 symbols); 5 unused parameters | about 410 | 0 | `tests/unit/api/`, `tests/unit/llm/`, `tests/unit/models/`, `tests/unit/db/` |
-| 1.7 | Action library views: `ActionPickerView`, `ActionLibraryView`, `ActionDetailView`, `ActionRowView`, `ActionLibraryService+ActionCreation` | 864 | 0 | `ActionStoreTests`, `ActionLibraryServiceTests`, `ActionInvokeServiceTests` |
-| 1.8 | Bibliography and citation panels: the four `DocumentInspectorInfoTab+…` files | 645 | 0 | `KnowledgeGraphInspectorSectionTests`; the Inspector layout tests |
-| 1.9 | `EntityService+KnowledgeGraph.swift`, `EntityService+Claims.swift` | 579 | 0 | `ClaimStoreRoutingTests`, `KnowledgeGraphInspectorSectionTests` |
-| 1.10 | `PerformanceService` (and its two mount lines), `IntegrationsService+AppSpecific`, `ReadingPaneView+Zoom`, `ContentView+KnowledgeSurface`, `WorkflowNodeCard` with the dead property that builds it, `WorkflowEdgeView+Edges` | about 660 | 0 | `ReaderPageActivationTests`, `WorkflowArchitectureBoundaryTests` |
-| 1.11 | `EntityDetailView+Audit`, `+Metadata`, `+FilterChips` | 591 | 0 | `ClaimSummaryCardTests`, `ClaimDisplayContractTests` |
-| 1.12 | `EntityDetailView+Claims`, `+Notes`, `+Sections`, `EntityKindChartView` | 630 | 0 | the same two |
-| 1.13 to 1.15 | Dead declarations in `Services/` (132, 1,699 lines), three batches by service | about 570 each | 0 | the service's own tests: `ActivityServiceTests`, `BatchStoreTests`, `ImportServiceTests`, `APIClientTests` |
-| 1.16 | Dead declarations in `Models/`, `App/` and the client package (80), with the 15 flag accessors nobody reads cut from `features.yaml` | about 450 | 0 | `FeatureManagerTests`, `FeatureTierFailClosedTests`, `FeatureManagerToolAllowlistTests` |
-| 1.17 | Dead declarations in `Views/` (89) | about 1,010, in two commits | 0 | the feature folder's tests; `AdaptiveShellPolicyTests` |
-| 1.18 | The empty test file, the empty skipped test class, the 3 stale project references (through `scripts/remove-swift-file.rb`, never a hand edit) | under 50 | 11 | the test plans still list every test (`check_test_plans_runnable`) |
-
-After Q2: the eight waived files (986 lines) as one more batch, with `WorkflowArchitectureBoundaryTests` trimmed by
-one line. `AgentConsentSheet.swift` (138 lines) is in no batch: it waits on Q7.
-
-### Stage 2: only tests reach it (issues 4, 5)
-
-Each symbol is read first. A test seam kept on purpose gets a one-line waiver that names its reason
-(`code-org.dead.waiver`); everything else goes with its test in the same commit.
-
-| Batch | What goes | Source lines | Tests that go | Tests that prove nothing changed |
-|---|---|---:|---|---|
-| 2.1 | `EntityDetailView`, `+Biography`, `EntitySourceGroupsView` | 810 | `EntitySourceGroupsLinkTests`; the lines of `ClaimSummaryCardTests`, `ClaimDisplayContractTests` and `OwningLibraryScopeTests` that name them | `KnowledgeGraphInspectorSectionTests` |
-| 2.2 | `ContradictionTriageSheet`, `ClaimReviewQueueSheet`, `HeuristicReviewSheet`, `EntityKindBlock` | 849 | the lines of `ClaimStoreRoutingTests` and `KnowledgeGraphInspectorSectionTests` that name them | `KGFocusStateTests`, `ClaimSourceLandingTests` |
-| 2.3 | `IntegrationsService`, `IntegrationsServiceTypes`, `MCPServer` | 609 | `IntegrationsServiceTypesTests`, `MCPServerTests`; one case of `ServiceHostReconfigurationTests` | `ServiceHostReconfigurationTests` (the other services) |
-| 2.4 | The small test-only models: `SegmentEditCommand`, `SegmentSelection`, `Representation`, `DragDropModel`, `ReaderMark`, `NavigationHistoryManager`, `WorkflowSuggestionPolicy`, `RunFailurePrompt`, `CompareInLineEdit`, `StatsResponse`, `ActivityOneBar`, `RunControls`; `PDFThumbnailView`, `PageImageGrid`, `CatalogueArtifactPreviews` | about 1,050, in two commits | the 15 test files named for them | `SegmentsFilterTests`, `ActivityStateWordsTests`, `PDFHandlingTests` (its other cases) |
-| 2.5 to 2.10 | The 280 test-only declarations by folder: `Services` (982 lines, two batches), `Models` with `App` and the client (938, two), `Views` (1,387, two) | about 550 each | the cases that name them | the folder's remaining tests |
-| 2.11 to 2.17 | The 191 engine symbols by package: `workflows` (1,063 lines, two batches), `db` (535), `llm` (402), `media` and `models` (548), `knowledge`, `remote_read`, `actions`, `api`, `loaders` (775), the rest (668) | about 570 each | the cases that name them; 216 test files name at least one | the package's remaining tests |
-
-### Stage 3: two paths for one job
-
-One step per issue, in this order: the ones a spec already decides first, then the ones that wait for an answer. Each
-is cut into batches of 300 to 800 lines by the worker who takes it; the proof named here is the one that must not
-change.
-
-| Step | What | Waits for | Proof nothing a person sees changed |
-|---|---|---|---|
-| 3.1 | Engine helper families, one family per commit (issue 11) | — | the package's unit tests; `tests/contracts/openapi.json` unchanged; the undo coverage guard for the inverses |
-| 3.2 | App sibling-view duplicates, timestamp parsing onto `parseEngineDate`, repeated helpers (issue 12) | — | `APIClientTests`, `ActivityServiceTests`, `ChainServiceMigrationTests`, `AutomationVerbsMenuTests` |
-| 3.3 | Dead and doubled converters (issue 13) | — | `DocumentModelTests`, `ImportServiceTests`, `BatchStoreTests` |
-| 3.4 | Shims: repoint the 30 `ActionsService` callers, the 3 `AutomationAPIService` callers, the `citations/renderer` caller and the seven engine test files, then delete (issue 18) | — | `ActionStoreTests`, `AutomationVerbsMenuTests`; `tests/unit/workflows/test_check_tool.py` under its new import |
-| 3.5 | `ModelPicker` and the second catalogue (issue 17) | — | `NodeModelListParityTests`, `AISettingsPlacementTests` |
-| 3.6 | The 29 uncalled CLI client methods (issue 14) | — | `fichero-cli/tests/`, `fichero-mcp/tests/test_mcp_generated.py` |
-| 3.7 | `/api/tasks` status and list routes (issue 15): a contract change, so it lands with the generated surfaces regenerated | — | `tests/unit/jobs/test_tasks_on_the_lane.py`, `tests/unit/models/test_background_tasks.py` |
-| 3.8 | Engine tables in Swift, one table per commit; the four drifts are fixes filed apart (issue 16) | — | `ActivityStateWordsTests`, `RunTraceStepStatusTests`, `RecipeSetupStoreTests`, `LooveCoverageCatalogTests`, `EmbeddingModelChoiceTests` |
-| 3.9 | Chains into workflows (issue 10) | — | `tests/unit/api/test_routes_chains.py`; the spec's pin: each entry point "produces the same job tree for the same workflow" |
-| 3.10 | Legacy canvas renderers (issue 8) | Q3 | `Canvas2DProjectionTests`, `Canvas3DCameraProjectionTests`, `CanvasBoardTests`, `CanvasCardFacesTests`, `CanvasArrangementTests` |
-| 3.11 | Routes with no hand-written caller, one route module per commit (issue 7) | Q1 | the contract diff lists exactly the removed operations; generated surfaces regenerated |
-| 3.12 | Undo logs (issue 20), the SSRF guard (21), migrations (22), the dev-worker door (23), platform twins (24), unwired modules (25), engine flags (19) | Q9, Q13, Q10, Q12, Q8, Q7, Q11 | `tests/unit/kg/test_mutations.py`; `tests/unit/security/test_url_security.py`; `tests/unit/db/`; `DocumentKGPaneRouteTests`, `WebContentProcessRecoveryTests` |
+Moved to the spec, so there is one list: `specs/architecture/one-path.md` holds one behaviour line per finding of
+this review (`one-path.<area>.<thing>`, tagged [GAP]), the questions above in the spec's format, and the numbered
+build order (Stage 1 no caller anywhere, Stage 2 only tests reach it, Stage 3 two paths with the survivor named,
+Stage 4 waiting for an answer, Stage 5 the rule for new work). The manager files one issue per step from there. The
+counting guards (this review's Stage 0) are Stage 3 of `specs/harness/code-organization.md`. "Rows" in the spec's
+lines are this review's ranked table, and its evidence stays here.
 
 ## How to rerun this review each month
 
@@ -775,7 +674,7 @@ loaded machine; most of it is reading samples.
 10. **Fill "The numbers" table with last month's column beside this month's.** A count that rose names the batch that
     raised it (`git log --since` on the files).
 
-Steps 4 to 7 were one-off scripts in the worker's scratch folder this time and are not in the repository. Issue 27
+Steps 4 to 7 were one-off scripts in the worker's scratch folder this time and are not in the repository. `code-org.review.monthly-numbers`
 lands them as one command, `scripts/review_dead_code.py --numbers`, so steps 4 to 7 become one line and the nightly can
 print the table. Until then the method above is enough to rebuild them: the Python scan is about 300 lines, the Swift
 scan about 400, the contract scan about 90.
