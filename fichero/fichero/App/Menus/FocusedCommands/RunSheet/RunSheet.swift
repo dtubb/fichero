@@ -68,19 +68,11 @@ struct RunSheet: View {
         running = true
         defer { running = false }
         let request = RunSheetRequest(steps: steps[stepIndex].steps, scope: item.scope, inputReading: reading, model: chosenModel?.id)
-        let started = await store.start(
-            redo: request.redo, documents: request.documents, steps: request.segments == nil ? nil : request.steps,
-            segments: request.segments, inputReading: request.inputReading, model: request.model)
-        guard started else {
-            RunRefusalAlert.show(RunRefusalAlert.words(startError: store.errorMessage, planRefusals: []))
-            return
+        let started = await store.startAndShow(libraryId: library.id, openWindow: openWindow) {
+            await store.start(
+                redo: request.redo, documents: request.documents, steps: request.segments == nil ? nil : request.steps,
+                segments: request.segments, inputReading: request.inputReading, model: request.model)
         }
-        dismiss()
-        #if os(macOS)
-        if let selection = FirstRunWindow.startedRunSelection(jobId: store.startedRunJobId, projectId: library.id) {
-            ActivityWindowSelectionState.shared.select(selection)
-            openWindow(id: ActivityWindowSelectionState.monitorWindowID)
-        }
-        #endif
+        if started { dismiss() }
     }
 }
