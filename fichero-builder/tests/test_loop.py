@@ -2774,3 +2774,59 @@ def test_a_second_turn_that_ends_on_a_command_still_running_is_the_alert_of_toda
     told, steps_, watch = _ended_run(dry_root, [HEALTHY, wait, HEALTHY, again, again, again, again])
     assert len(told) == 2 and told[0] == run.RUNNING_NUDGE.format(sha="aaaa111") and told[1].startswith("Your turn ended without the DONE line")
     assert len(steps_) == 1 and "no DONE" in steps_[0]["waiting"] and len(watch) == 1, "the second such turn is the alert of today"
+
+
+# local.speed.one-review-per-stage (#7175)
+class StageFake(Fake):
+    """A chain that holds a step green on the cheap rungs when [review].per_stage is on, and a recorder for the one stage review."""
+
+    def __init__(self, verdicts=(), **k):
+        super().__init__(**k)
+        self.stage_calls, self.verdicts = [], list(verdicts)
+        self.files = {}
+        self.procs.stage_review = self.stage_review
+        self.procs.step_files = lambda lane, step: self.files.get(step["step"], [])
+
+    def chain(self, lane, step, stage):
+        r = super().chain(lane, step, stage)
+        return {**r, "held": True} if queue.PER_STAGE[0] else r
+
+    def stage_review(self, lane, held):
+        self.stage_calls.append([s["step"] for s in held])
+        return self.verdicts.pop(0) if self.verdicts else {"ok": True, "text": "READY"}
+
+
+def stage_lane(state, per_stage):
+    (state / "b1.3").write_text("brief 1.3")
+    (state / "harness.toml").write_text(state.joinpath("harness.toml").read_text() + f"[review]\nper_stage = {str(per_stage).lower()}\n")
+    queue.load_cfg(state)
+    for n in ("1.1", "1.2", "1.3"):
+        queue.add("m1", "/w/m1", n, str(state / f"b{n}"), [7])
+
+
+def test_a_stage_of_three_steps_has_one_review_and_lands_in_order(state):
+    stage_lane(state, True)
+    fake = StageFake()
+    assert queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None) == 0
+    assert fake.stage_calls == [["1.1", "1.2", "1.3"]], "one review for the three steps"
+    assert fake.landed_calls == [("h1.1", False), ("h1.2", False), ("h1.3", False)]
+    assert {s["state"] for s in queue.load()[0]["steps"]} == {"landed"}
+
+
+def test_a_not_ready_stage_review_sends_only_the_step_that_owns_the_named_file(state):
+    stage_lane(state, True)
+    fake = StageFake(verdicts=[{"ok": False, "text": "src/b.py: a bug in the second step"}])
+    fake.files = {"1.1": ["src/a.py"], "1.2": ["src/b.py"], "1.3": ["src/c.py"]}
+    assert queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None) == 0
+    fixes = [t for t in fake.sent if "stage review" in t]
+    assert len(fixes) == 1 and "src/b.py" in fixes[0] and "Step 1.2" in fixes[0]
+    assert fake.stage_calls == [["1.1", "1.2", "1.3"], ["1.1", "1.2", "1.3"]], "the stage is reviewed again after the fix"
+    assert [h for h, _ in fake.landed_calls] == ["h1.1", "h1.2", "h1.3"]
+
+
+def test_per_stage_off_reviews_no_stage_and_lands_each_step(state):
+    stage_lane(state, False)
+    fake = StageFake()
+    assert queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None) == 0
+    assert fake.stage_calls == []
+    assert fake.landed_calls == [("h1.1", False), ("h1.2", False), ("h1.3", False)]
