@@ -71,7 +71,7 @@ class WorkflowSelection(BaseModel):
     kind: SelectionKind
     ids: list[str] = Field(default_factory=list)
     #: For segments: the reading their text is taken from, `current` or a level or a run id (#7112).
-    input_reading: str | None = None
+    input_reading: str | None = Field(default=None, max_length=200)
 
     @model_validator(mode="after")
     def _check_shape(self) -> "WorkflowSelection":

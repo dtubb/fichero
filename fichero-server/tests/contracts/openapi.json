@@ -112786,6 +112786,7 @@
           },
           "input_reading": {
             "type": "string",
+            "maxLength": 200,
             "nullable": true,
             "title": "Input Reading"
           }

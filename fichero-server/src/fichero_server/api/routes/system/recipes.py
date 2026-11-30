@@ -2610,9 +2610,9 @@ class StartParams(BaseModel):
     steps: list[str] = Field(default_factory=list, description="run these steps alone (`wide.output.run-this-step`)")
     segments: Optional[list[str]] = Field(default=None, description="run the `steps` on these segments alone, at any level "
                                           "(`segment-actions.run-step-on-selection`); `documents` is then their pages")
-    input_reading: Optional[str] = Field(default=None, description="the reading `segments` are read from (`segment-actions.input-reading-is-chosen-and-says-what-it-read`)")
+    input_reading: Optional[str] = Field(default=None, max_length=200, description="the reading `segments` are read from (`segment-actions.input-reading-is-chosen-and-says-what-it-read`)")
     skipped_segments: list[str] = Field(default_factory=list, description="the selected segments left out for lacking `input_reading`, kept on the run")
-    model: Optional[str] = Field(default=None, description="`provider/model` every workflow step of this run uses (`segment-actions.run-sheet-from-the-outline`)")
+    model: Optional[str] = Field(default=None, max_length=300, pattern=r"^[^/\s]+/\S+$", description="`provider/model` every workflow step of this run uses (`segment-actions.run-sheet-from-the-outline`)")
     run_cap_usd: Optional[float] = Field(default=None, ge=0, description="the most this run's cloud calls may cost (`designer.budget.run-cap`)")
     allow_cloud_once: bool = Field(default=False, description="let THIS run's calls go to a cloud model although the project keeps its pages on this Mac (`ai.cloud.one-run-overrides`)")
     over_cap_once: bool = Field(default=False, description="let THIS run's calls go past a cloud spend cap, the spend still booked (`ai.cloud.one-run-overrides`)")

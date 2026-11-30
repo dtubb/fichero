@@ -176,3 +176,17 @@ def test_a_model_that_is_not_provider_slash_name_is_refused_before_any_work(clie
     r = client.post("/api/recipes/project/start", json={"steps": ["read"], "documents": [pages[0].id], "model": "just-a-name"})
 
     assert r.status_code == 422 and "model" in r.text, r.text
+
+
+def test_the_selection_and_start_params_bound_the_input_reading_and_model():
+    from pydantic import ValidationError
+
+    from fichero_server.api.routes.system.recipes import StartParams
+    from fichero_server.workflows.selection import SelectionKind, WorkflowSelection
+
+    with pytest.raises(ValidationError):
+        WorkflowSelection(kind=SelectionKind.segments, ids=["a"], input_reading="x" * 201)
+    with pytest.raises(ValidationError):
+        StartParams(input_reading="x" * 201)
+    with pytest.raises(ValidationError):
+        StartParams(model="no-slash")
