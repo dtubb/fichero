@@ -2881,3 +2881,19 @@ def test_a_refused_landing_after_a_ready_stage_review_leaves_the_cursor_on_the_s
     fake.landed_rc = 1
     assert _tick(lane_, fake, chains, handles)
     assert lane_["steps"][0]["state"] == "blocked" and lane_["cursor"] == 3 and lane_["steps"][3]["state"] == "sent"
+
+
+def test_a_not_ready_stage_review_blocks_while_a_later_stage_is_held(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": False, "text": "src/b.py: a bug"})
+    lane_["steps"][3]["state"] = "held"  # 2.1 finished too: its commits sit on top of stage 1's
+    lane_["cursor"] = 4 if len(lane_["steps"]) > 4 else 3
+    assert _tick(lane_, fake, chains, handles)
+    assert fake.sent == [] and lane_["steps"][2]["state"] == "blocked", "no fix brief that would put its commits under 2.1's head"
+
+
+def test_a_fix_rounds_head_is_carried_only_to_held_steps_of_its_own_stage(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": True, "text": "READY"})
+    s = lane_["steps"]
+    s[1]["head"], s[2]["state"], s[3]["state"] = "fixed", "held", "held"  # 1.2 was fixed; 1.3 (its stage) and 2.1 (the next) are held
+    queue.carry_head(lane_["steps"], 1)
+    assert s[2]["head"] == "fixed" and s[3]["head"] == "h2.1"

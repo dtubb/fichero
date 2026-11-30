@@ -1173,3 +1173,17 @@ def test_a_held_review_step_stops_green_with_no_review_and_no_verdict(chain, mon
     assert r["ok"] and r["held"] and r["head"] == HEAD
     assert [c[0] for c in chain.calls] == ["rebase", "export", "fetch", "check"], "no review, no land"
     assert not (chain.tmp / "s" / "verdicts-n1.json").exists()
+
+
+def test_a_stage_review_removes_the_held_ladder_copies_it_read(chain, monkeypatch, tmp_path):
+    """The held copies of a stage's ladder are removed after its one review, ready or not (no unbounded disk use)."""
+    import types
+    a = types.SimpleNamespace(name="n1")
+    (tmp_path / "s").mkdir(exist_ok=True)
+    heads = ["a" * 40, "b" * 40]
+    for h in heads:
+        Path(work.held_ladder("n1", h)).write_text("{}")
+    monkeypatch.setattr(work, "pick_reviewer", lambda *x: "opus")
+    monkeypatch.setattr(work, "do_review", lambda *x: (False, "no"))
+    assert work.stage_review(a, "repo", "integration", heads, "opus") == {"ok": False, "text": "no"}
+    assert not [p for p in (tmp_path / "s").glob("ladder-n1-*")]

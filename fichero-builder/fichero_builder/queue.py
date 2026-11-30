@@ -734,6 +734,13 @@ def route_findings(text: str, owned: dict[str, list[str]], last: str) -> dict[st
     return {k: "\n\n".join(v) for k, v in out.items()}
 
 
+def carry_head(steps: list, i: int) -> None:
+    """A fix round's head carries the commits of the held steps after it in its own stage; a later stage's held steps keep their heads."""
+    for x in steps[i + 1:]:
+        if x["state"] == "held" and stage_key(x["step"]) == stage_key(steps[i]["step"]):
+            x["head"] = steps[i]["head"]
+
+
 def _run_stage(procs: Procs, lane: dict, held: list) -> dict:
     try:
         return procs.stage_review(lane, held)
@@ -823,6 +830,11 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
         if push and lane["cursor"] >= len(steps) and any(x.get("product") for x in steps):
             (journal.STATE / VERIFY_PENDING).write_text(held[-1]["head"])
         store(lane)
+        return True
+    later = next((x for x in steps if x["state"] == "held" and stage_key(x["step"]) != stage_key(first["step"])), None)
+    if later is not None:  # the fix round's commits would sit under a later stage's held step: that stage's head would cover this stage's landing
+        lane["cursor"] = idx[held[-1]["step"]]
+        block(held[-1], f"the stage review of {stage_key(first['step'])} is not READY while stage {stage_key(later['step'])} is held: {res['text'][:300]}")
         return True
     routed = route_findings(res["text"], {x["step"]: procs.step_files(lane, x) for x in held}, held[-1]["step"])
     owner = next(x for x in held if x["step"] in routed)
@@ -1321,9 +1333,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         journal.append("queue", lane=lane["id"], step=s["step"], state="stale-result", detail=f"the check of {h0[:9]} ended after a newer head took the step: dropped")
         return True
     if r["ok"] and r.get("held") and PER_STAGE[0]:  # cheap rungs green: the step waits for its stage's one review (local.speed.one-review-per-stage)
-        for x in lane["steps"][lane["cursor"] + 1:]:
-            if x["state"] == "held":
-                x["head"] = s["head"]  # a fix round's head carries the commits of the held steps after it
+        carry_head(lane["steps"], lane["cursor"])
         if lane["cursor"] + 1 < len(lane["steps"]):
             lane["cursor"] += 1
         move(s, "held", f"cheap rungs green at {s['head'][:9]}; waits for its stage's review")

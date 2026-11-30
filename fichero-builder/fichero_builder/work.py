@@ -1100,7 +1100,11 @@ def stage_review(a, repo: str, branch: str, heads: list[str], reviewer: str) -> 
     state = Path(journal.STATE)
     verdicts, ladder = str(state / f"verdicts-{a.name}.json"), held_ladder(a.name, heads[-1])
     model = pick_reviewer(a, repo, branch, heads[-1], reviewer)
-    ok, text = do_review(a, repo, heads[-1], ladder, verdicts, model)
+    try:
+        ok, text = do_review(a, repo, heads[-1], ladder, verdicts, model)
+    finally:  # the copies were written for this review only; a fix round writes new ones for its own head
+        for h in dict.fromkeys(heads):
+            Path(held_ladder(a.name, h)).unlink(missing_ok=True)
     if not ok:
         return {"ok": False, "text": text}
     prev = land_tool.resolve_branch(repo, branch)
