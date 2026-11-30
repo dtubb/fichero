@@ -5129,6 +5129,15 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   naming the head, with `resume` and `park` as the answers; a head already on integration raises none, and the alert
   never moves the step. Today the head waits unseen for a `queue resume`. Test:
   `fichero-builder/tests/test_loop_lane_set.py::test_a_paused_lanes_done_head_with_commits_not_on_integration_is_one_alert_a_day`.
+- `local.speed.one-review-per-stage` [GAP] (#7175) — with `[review].per_stage = true` (default false) a step of a worker lane
+  that passes its cheap rungs is `held` and the lane goes on to its next step; when every step of one build-order stage
+  (steps sharing the number before the last dot) is `held` or landed, ONE review reads the stage's whole range, and on READY
+  the steps land in order, each with its own verdict. A NOT READY goes to the step that owns the files its findings name
+  (a finding naming none goes to the stage's last step), through the same fix round and `[loop].max_rounds` cap; the other
+  steps stay held and the stage is reviewed again after the fix. A merge train and a base that moves between the review
+  and the landing are not covered. Today every step has its own review: the review sinks of 2026-11-30. Test:
+  fichero-builder/tests/test_loop.py (three steps of one stage: one review, three landings in order; a finding naming
+  step 1.2's file sends only 1.2; the default off reviews no stage). (#7175)
 - `local.speed.cap-parks-at-a-step-boundary` [GAP] — past 90% of `[spend].day_usd` no new step is sent; a session that
   is writing a step goes on to its DONE line or until the day's spend passes the cap by that lane's median cost of a
   step, whichever comes first, and is parked then. Today a cap parks a session mid-step: 158 sessions, 979 USD. Not to
