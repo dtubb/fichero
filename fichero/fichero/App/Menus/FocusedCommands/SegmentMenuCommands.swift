@@ -19,7 +19,8 @@ struct SegmentMenuTarget {
     var copy: () -> Void = {}
     var cut: () -> Void = {}
     var paste: () -> Void = {}
-    var canPaste = false
+    /// Asked when the menu is validated, never while the pane draws: it reads the pasteboard.
+    var canPaste: () -> Bool = { false }
     let join: () -> Void
     /// Join Lines in the Same Row (⌥⇧⌘J): the selection's lines, or the page's when none is selected, one line per row.
     var joinRows: () -> Void = {}
@@ -107,7 +108,7 @@ struct SegmentMenuContent: View {
         Button("Cut Segments") { target?.cut() }
             .disabled(count == 0)
         Button("Paste Segments") { target?.paste() }
-            .disabled(target?.canPaste != true)
+            .disabled(target?.canPaste() != true)
         Button(Self.joinTitle(count)) { target?.join() }
             .keyboardShortcut("j", modifiers: [.command, .option])
             .disabled(!Self.canJoin(selected: count))
