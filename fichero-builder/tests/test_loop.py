@@ -6,6 +6,7 @@ import json
 import os
 import re
 import time
+from pathlib import Path
 
 import pytest
 
@@ -93,6 +94,24 @@ def test_tell_puts_a_finding_into_the_live_session_and_refuses_with_a_row_when_t
     assert cli.main(["queue", "tell", "--lane", "m1", "--text", "x", "--state", str(state / "s")]) == 1
     assert "no live session" in capsys.readouterr().out
     assert [r["state"] for r in journal.read() if r["event"] == "queue" and r.get("state") in ("told", "tell-refused")] == ["told", "tell-refused"]
+
+
+def test_a_told_text_is_in_the_brief_and_the_retry_brief_a_restarted_session_reads(state):
+    """#7166: a ruling sent by `queue tell` reached only the live session; the restart read the brief and asked again."""
+    lane(state)
+    feed = state / "feed"
+    feed.mkdir()
+    retry = state / "retry-1.1.txt"
+    retry.write_text("brief 1.1\n\nretry note\n")
+    lanes = queue.load()
+    lanes[0].update(feed=str(feed), seq=0)
+    lanes[0]["steps"][0]["resume_brief"] = str(retry)
+    queue.save(lanes)
+    assert cli.main(["queue", "tell", "--lane", "m1", "--text", "RULING: use the 1.2 format", "--state", str(state / "s")]) == 0
+    assert "RULING: use the 1.2 format" in (state / "b1.1").read_text()
+    assert "RULING: use the 1.2 format" in retry.read_text()
+    assert "RULING: use the 1.2 format" in Path(queue.brief_of(queue.load()[0]["steps"][0])).read_text()
+    assert "RULING" not in (state / "b1.2").read_text(), "only the step in hand"
 
 
 def _alerts():
