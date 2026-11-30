@@ -63,7 +63,8 @@ extension ReadingOrderList {
         indicator.clear()
         switch decision(ids, on: targetId) {
         case .into(let regionId):
-            moveLines(OrderDrop.accepted(ids, into: segment(regionId)!, in: pageSegments), into: regionId)
+            guard let region = segment(regionId) else { return false }
+            moveLines(OrderDrop.accepted(ids, into: region, in: pageSegments), into: regionId)
             return true
         case .before(let id):
             return reordered(ids, to: id)

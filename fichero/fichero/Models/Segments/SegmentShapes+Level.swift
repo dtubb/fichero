@@ -69,8 +69,8 @@ extension SegmentShapes {
 
     /// The line a line made a word goes under: the other line holding most of it, nil when none does.
     static func wordParent(for segment: Segment, among segments: [Segment]) -> Segment? {
-        guard let points = segment.anchor.polygon ?? segment.anchor.rect.map({ r in
-            [[r[0], r[1]], [r[0] + r[2], r[1]], [r[0] + r[2], r[1] + r[3]], [r[0], r[1] + r[3]]]
+        guard let points = segment.anchor.polygon ?? segment.anchor.rect.map({ rect in
+            [[rect[0], rect[1]], [rect[0] + rect[2], rect[1]], [rect[0] + rect[2], rect[1] + rect[3]], [rect[0], rect[1] + rect[3]]]
         }) else { return nil }
         return containingRegion(for: points, among: segments.filter { $0.id != segment.id }, kind: "line")
     }
