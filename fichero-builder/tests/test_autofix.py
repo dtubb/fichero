@@ -397,6 +397,8 @@ def test_a_ratchet_count_only_lowered_in_a_known_literal_is_stricter_and_passes_
     assert not autofix.allowlist_only_removed("scripts/check_x.py", counts, counts.replace("'a.swift': 3", "'a.swift': -1")), "a negative count"
     assert not autofix.allowlist_only_removed("scripts/check_x.py", counts, counts.replace("'a.swift'", "'c.swift'")), "a renamed key"
     assert not autofix.allowlist_only_removed("scripts/check_x.py", counts.replace("KNOWN_COUNTS", "BASELINE"), ok.replace("KNOWN_COUNTS", "BASELINE"))
+    assert not autofix.allowlist_only_removed("scripts/check_x.py", counts, counts.replace("'a.swift': 3", "'a.swift': 1, 'a.swift': 5").replace("    'b.swift': 2,\n", "")), "a repeated key: the later, raised count wins"
+    assert not autofix.allowlist_only_removed("scripts/check_x.py", counts, counts.replace("    'a.swift': 3,\n    'b.swift': 2,\n", "    'b.swift': 2,\n    'a.swift': 3,\n")), "a reorder is not a cut"
     (lane / "scripts" / "check_counts.py").write_text(ok)
     _g(lane, "commit", "-qam", "lower the counts")
     cfg = check_tool.load(pinned)

@@ -4525,8 +4525,8 @@ def main(a) -> int:
             p.write_text(text.rstrip("\n") + "\n")
             p.chmod(0o644)
             cur = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else None
-            for f in ([cur["brief"]] + ([cur["resume_brief"]] if cur.get("resume_brief") else [])) if cur else []:  # #7166: a restarted session reads only its brief; the brief first, so the retry brief stays the newer file
-                with open(f, "a") as fh:
+            for f in filter(None, (cur["brief"], cur.get("resume_brief"))) if cur else ():  # #7166: a restarted session reads only its brief; the brief first, so the retry brief stays the newer file
+                with Path(f).open("a", encoding="utf-8") as fh:
                     fh.write(f"\n\nTold to the running session ({p.name}):\n{text.rstrip(chr(10))}\n")
             save(lanes)
         journal.append("queue", lane=a.lane, step="-", state="told", detail=text[:300])
