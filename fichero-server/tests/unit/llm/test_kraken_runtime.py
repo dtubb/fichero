@@ -181,6 +181,7 @@ def test_the_throttle_never_leaks_onto_the_callers_thread(monkeypatch: pytest.Mo
 
     monkeypatch.setattr(kraken_runtime, "is_installed", lambda: True)
     monkeypatch.setattr(kraken_runtime, "assert_memory_available_for_kraken", lambda: None)
+    monkeypatch.setattr(kraken_runtime, "_shim_cross_for_2d", lambda: None)  # the seam under test needs no kraken package
     seen: dict[str, object] = {}
 
     def op() -> str:
