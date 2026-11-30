@@ -234,8 +234,7 @@ extension SegmentEdit {
     }
 
     /// CONVERT TO LINE / CONVERT TO REGION (`segment-editor.convert-level`): each selected segment not already at the level
-    /// `to` takes it, in one `segment.convert_level` and one undo. A segment already there is left out.
-    /// A line made a word goes under `parent`, a line; without one it is refused (`noParentLine`).
+    /// `to` takes it, in one `segment.convert_level` and one undo; a line made a word needs `parent` (`noParentLine`).
     static func convertLevel(_ segments: [Segment], to level: String, parent: Segment? = nil) -> Result<Call, Refusal> {
         let changing = segments.filter { $0.kind != level }
         guard !changing.isEmpty else { return .failure(.tooFew) }
@@ -243,7 +242,9 @@ extension SegmentEdit {
         guard let versions = versions(of: changing) else { return .failure(.versionUnknown) }
         return .success(Call(
             action: "segment.convert_level",
-            params: .convertLevel(SegmentConvertLevelRequest(segmentIds: changing.map(\.id), level: level, expectedVersions: versions, parentSegmentId: parent?.id))
+            params: .convertLevel(SegmentConvertLevelRequest(
+                segmentIds: changing.map(\.id), level: level, expectedVersions: versions, parentSegmentId: parent?.id
+            ))
         ))
     }
 
@@ -341,9 +342,7 @@ struct SegmentConvertLevelRequest: Encodable, Equatable {
     let segmentIds: [String]
     let level: String
     let expectedVersions: [String: Int]
-    /// The line a line becomes a word of; sent only for `word`.
     var parentSegmentId: String?
-
     enum CodingKeys: String, CodingKey {
         case segmentIds = "segment_ids", level = "to_kind", expectedVersions = "expected_versions", parentSegmentId = "parent_segment_id"
     }

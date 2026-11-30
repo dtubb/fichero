@@ -43,7 +43,9 @@ struct OrderDropDecisionTests {
     @Test("a line dropped on another region goes into it; a line dropped on its own region reorders nothing")
     func ontoARegion() {
         #expect(decide(["l1"], on: "r2") == .into("r2"))
-        #expect(decide(["l1"], on: "r1") == .refused("Drop on a region to move rows into it; between rows only reorders rows of the same level."))
+        #expect(decide(["l1"], on: "r1") == .refused(
+            "Drop on a region to move rows into it; between rows only reorders rows of the same level."
+        ))
     }
 
     @Test("a row on itself, a row from another level, and a row off the page are refused in words")
