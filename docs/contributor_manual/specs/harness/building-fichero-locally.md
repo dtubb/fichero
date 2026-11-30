@@ -869,6 +869,12 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
 - `local.nightly.notarize-own-timeout` [OK] (#6589) — `[nightly].notarize_timeout_min` (default 90) is each notarization's own
   budget: `scripts/notarize.sh` submits and polls (never `--wait`) that many minutes, and the DMG part's timeout is the build's two
   hours plus two such budgets (the bundle inside, then the disk image). Tests: `fichero-builder/tests/test_nightly.py::test_notarization_has_its_own_budget_and_polls_never_waits`.
+- `local.nightly.whole-logs` [OK] (#7163) — every nightly part (check, DMG, smoke, publish) keeps its whole output in
+  `<state>/nightly/logs/<YYYY-MM-DD>/<part>.log`, and the part's journal row carries that path in its `log` field. A red row's
+  detail keeps the lines containing ` error: `, `failed` or `.xcresult`, then the output's tail. Night folders older than 7 days
+  are deleted. `builder nightly-status` prints the last nights' rows, and a red part shows the path of its log. Tests:
+  `fichero-builder/tests/test_nightly.py::test_a_failing_part_leaves_its_whole_log_and_the_row_names_it_and_status_shows_it`,
+  `::test_logs_older_than_seven_days_are_deleted`.
 - `local.queue.add-refuses-a-repeated-brief` [OK] (#6589; built 2026-11-25, `queue.repeated_brief` and `queue.continuation`: a continuation lists each step the lane landed since the continued one was first sent, its landed head commit with subject and files; test `fichero-builder/tests/test_queue_verb.py::test_add_refuses_a_repeated_brief_by_name_and_a_continuation_appends_the_landed_and_the_left`) — two steps of one lane never share one brief. `queue add`
   compares the brief's content with the kept brief of every step the lane has, landed or not, and refuses a repeat,
   naming the step that has it. With `--continues <step>` it takes the repeat and appends to the kept copy what a

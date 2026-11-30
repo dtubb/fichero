@@ -171,8 +171,8 @@ class Runners:
 def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> bool:
     """The nightly of one frozen sha: check and DMG together, then the smoke, then the publish and the text, only if all green.
     A red part: nothing is published and ONE alert names the part. Returns whether it published."""
-    def row(state, detail="", **more):
-        journal.append("nightly", state=state, night=night, sha=sha, detail=detail if more.pop("red", False) else detail[-300:], **more)
+    def row(state, detail=""):
+        journal.append("nightly", state=state, night=night, sha=sha, detail=detail[-300:])
     results: dict = {}
 
     def part(name, fn):
@@ -185,7 +185,7 @@ def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str],
             log = str(keep_log(night, name, out))
         except OSError as e:  # a log that cannot be kept is said in the row, never silently dropped
             log, out = "", f"{out}\nlog not kept: {e}"
-        row(f"{name}-{'green' if rc == 0 else 'red'}", red_detail(out) if rc else out, red=bool(rc), log=log)
+        journal.append("nightly", state=f"{name}-{'green' if rc == 0 else 'red'}", night=night, sha=sha, detail=red_detail(out) if rc else out[-300:], log=log)
     first = (("check", r.check), ("dmg", r.dmg)) + ((("ci", lambda s: r.ci(s, night)),) if r.ci else ())  # hosted CI beside the local verify
     ts = [threading.Thread(target=part, args=(n, f)) for n, f in first]
     [t.start() for t in ts]
