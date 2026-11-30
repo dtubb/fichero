@@ -154,39 +154,37 @@ often the wrong subject; not multilingual.
 
 ### B. Ruling 1 — the claim is the unit of editing
 
-- `kg.read.edit-unit-is-the-claim` — **[PARTIAL]** (#4833, BUILT in f58345950/69fba6090; stays
-  open until the maintainer has used it) each sentence in the Inspector's digest AND the
-  biography now carries an explicit "[Edit]" run beside it (`EntityDigestView.swift:264-468`,
-  `"[Edit]"` a real accessible link, not a bare glyph, reachable the same way by keyboard/
-  VoiceOver as the reveal link) that opens the one `InlineClaimEditor` in a popover — the
-  three gaps this line previously named are now closed: (a) the missing edit affordance is
-  built (the "[Edit]" run itself); (b) the subject round-trip is fixed — the subject is now an
-  entity picker sending `subject_entity_id` only when it changed, and the engine
-  (69fba6090) updates `entity_ids`, takes the new entity's canonical name, and regenerates the
-  sentence through `compose_claim_sentence` (the one composer, extracted from the extraction
-  path so both call it); (c) the editor gained `time_start`/`time_end`/`time_precision`,
-  threaded through `ClaimStore.patch` and `EntityService.patchClaim`. Not covered: the claim
-  card's and `EntityKindBlock`'s editor mounts still pass no update callback (save correctly,
-  refresh only on the stream's echo), and the full `EditClaimSheet` now saves through the same path
-  (`ClaimPatchFields.sheet` → `ClaimStore.patch`, one shared payload builder). Pinned:
-  `ClaimPatchFieldsTests.subjectIdSentOnlyOnAChange`, `.dateFieldsTrimmedOrOmitted`,
-  `.inlineNeverSendsASubjectName`, `.sheetTrimsAndSendsTheSubjectName`
-  (`fichero/Tests/Unit/general/Models/ClaimPatchFieldsTests.swift`; the earlier
-  source-scrape suites for the two editors were deleted, and no
-  test now asserts the editors' `onSave` wiring or their rendered date fields), `ClaimStoreTests`
-  (`fichero/Tests/Unit/general/Models/ClaimStoreTests.swift`),
-  `KnowledgeGraphInspectorSectionTests`
-  (`fichero/Tests/Unit/general/Views/Inspector/KnowledgeGraphInspectorSectionTests.swift`),
-  `EntityClickthroughTests`
-  (`fichero/Tests/Unit/general/Views/Inspector/EntityClickthroughTests.swift`).
-- `kg.read.editor-saves-through-the-audited-action` — **[PARTIAL]** (#4833, BUILT in
-  f58345950; stays open until the maintainer has used it) the per-sentence editor's save path
-  (`InlineClaimEditor`) goes through `ClaimStore.patch` — the SAME audited `claim.patch`
-  action (`harness/audited-action-layer.md`), not a second bespoke save call — and `onSave`
-  now receives the claim the SERVER returned (previously the stale pre-edit claim, so nothing
-  showed until a later change-stream echo); the digest, the biography, and the row editor each
-  splice that one returned claim in place, none reloads. Pinned: same four suites as
-  `kg.read.edit-unit-is-the-claim` above.
+- `kg.read.edit-unit-is-the-claim` — **[PARTIAL]** (#4833; stays open until the maintainer has
+  used it) the Inspector's Knowledge digest puts an explicit "[Edit]" run after each sentence
+  (`KnowledgeGraphInspectorSection+Grouping.swift`; a real link, not a bare glyph) that opens
+  the one `InlineClaimEditor` in a popover (`KnowledgeGraphInspectorSection+Views.swift`); the
+  claim row's "Edit S/V/O…" and the claim card open the same editor. The entity biography in
+  `EntityDigestContent+Biography.swift` no longer renders an "[Edit]" run or splices claims: it
+  is one summary line plus "Open in Reader" (`kg.read.lives-in-reader`), and editing happens on
+  the digest's sentences and rows. The subject is an entity picker sending `subject_entity_id`
+  only when it changed; the engine updates `entity_ids`, takes the new entity's canonical name
+  and regenerates the sentence through `compose_claim_sentence`; the editor carries
+  `time_start`/`time_end`/`time_precision` through `ClaimStore.patch` and
+  `EntityService.patchClaim`; `EditClaimSheet` saves through the same builder
+  (`ClaimPatchFields.sheet` → `ClaimStore.patch`). Not covered: the claim card's and
+  `EntityKindBlock`'s editor mounts pass no update callback (they save and refresh on the
+  stream's echo), and no test asserts the digest popover's `onSave` wiring or the editors'
+  rendered date fields. Pinned: `ClaimPatchFieldsTests.subjectIdSentOnlyOnAChange`,
+  `.dateFieldsTrimmedOrOmitted`, `.inlineNeverSendsASubjectName`,
+  `.sheetTrimsAndSendsTheSubjectName` (`fichero/Tests/Unit/general/Models/ClaimPatchFieldsTests.swift`);
+  `KGSectionGroupingTests.editLinkAndUnknownLinks`
+  (`fichero/Tests/Unit/general/Views/Inspector/KGSectionGroupingTests.swift`, the "[Edit]" link
+  resolves to the claim's editor); `KnowledgeGraphInspectorSectionTests.testKGClaimRowEditsSVOInlineNotInASheet`
+  (`fichero/Tests/Unit/general/Views/Inspector/KnowledgeGraphInspectorSectionTests.swift`, a
+  source-text check that the row opens `InlineClaimEditor`); `ClaimStoreTests`
+  (`fichero/Tests/Unit/general/Models/ClaimStoreTests.swift`).
+- `kg.read.editor-saves-through-the-audited-action` — **[PARTIAL]** (#4833; stays open until the
+  maintainer has used it) `InlineClaimEditor` saves through `ClaimStore.patch`, the same audited
+  `claim.patch` action (`harness/audited-action-layer.md`), and `onSave` receives the claim the
+  server returned. The digest (`spliceUpdatedClaim`) and the claim row splice that returned claim
+  in place; there is no biography splice any more. Pinned by the `ClaimPatchFieldsTests` and
+  `ClaimStoreTests` named under `kg.read.edit-unit-is-the-claim`; no test asserts that `onSave`
+  splices the returned claim.
 - `kg.read.edit-affordance-is-legible` — **[GAP, DESIGN]** (#4833) seen live 2026-09-19:
   "[Edit]" as a text run after every sentence is wrong, and the whole paragraph underlined is
   hard to read. Expected, stated as intent not a decided mechanism: an ICON, not a text word,
