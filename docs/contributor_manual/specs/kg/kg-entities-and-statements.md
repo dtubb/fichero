@@ -630,6 +630,73 @@ Requests to other specs (nothing edited there): `kg-entity-inspector.md` and `kg
 `kg.lang.exported-both`; `kg-confidence-and-provenance.md` section K takes the corrected pairs
 as a training-set row kind.
 
+### L. Cards, things, works and transactions (owner 2026-11-30)
+
+The owner's ask: a "social life of things" graph from auction inventories (who bought, sold or leased what, when,
+where, for how much), each thing, book and person with a card of the fields its kind declares, every claim tied to
+its line or words. It is built on this spec's two records and adds none. The path from line segments to rows is
+`../source/structured-data.md`, section 11, with a worked example; the card is
+`../source/attributes-and-prototypes.md`, sections 6 and 7. What this spec owns is below.
+
+- **A card is the entity's fields.** The entity is still the one record of a name (`kg.one.entity-is-the-record`);
+  it gains a kind (a prototype) and typed fields with sources and proposals, as a node has. Section D's person and
+  place fields are the shipped `person` and `place` kinds' declarations. A row of a table points at an entity; it
+  never copies it.
+- **Things come from rows, not from the names step.** The names step asks for people, places, organisations and
+  events (`kg.names.types`); asked to tag every sheet and candle holder on a page as a name it would flood the
+  review lens. A thing enters the graph through the `entity_ref` field of an entry row
+  (`structured.link.entry-fields-name-cards`), typed by the field's declaration, with the row's words as its first
+  mention.
+- **A transaction is an event with roles.** A sale, a lease, a valuation and a withholding from sale are kinds of
+  event the project owns (`ontology.events.kinds-are-the-sections`). The event is a name of type event with a
+  grouping link to its statements (`../kg/reconstruct-the-record.md`, `record.event.groups-statements-and-keeps-contradiction`);
+  each statement puts one entity in one role (the one who acquires, the one who disposes, the thing, an official
+  present), with the day and the place as qualifiers and the **amount as a value**, never a name: the words as
+  written, the amount in its unit system's smallest unit, and a period where given. The statements are written by
+  rule from the row's fields (`structured.claims.rows-make-statements-by-rule`).
+- **A book is a copy; the work is the bibliography's.** The volume in the inventory is a thing with the kind `book`:
+  title as written, author as written, the language the entry says or shows, volumes, format. The work it is a copy
+  of is one `Reference` record (`models/knowledge.py` `Reference`: authors, title, year, a BibTeX record, already
+  first-class and verifiable outside), linked from the copy by a proposal a person confirms; the title as written
+  (often a translation of the original title) stays on the copy and is never replaced by the work's. No second
+  bibliographic record is made.
+- **Parts.** A thing with parts is one entity; each part is an entity with a statement to the whole under the
+  canonical verb `part_of` (`knowledge/_common.py` already folds "part of" and "is part of" to it), resting on the
+  words that list it.
+- **People listed among goods are people.** An entity for an enslaved person is of type person, has a person's
+  card and life page, and is refused any kind beneath `thing`. The row that lists them with a valuation is kept as
+  the source's act; the statement is the source's, with the person in the role the source gives them, and no view
+  words it in Fichero's voice (`ontology.agency.recorded-as-stated-never-asserted`,
+  `explore.care.the-record-is-not-the-person`).
+
+- `kg.card.kinds-reach-things-and-works` — **[GAP]** (#5546, #1678 → #NEW-4) the entity types every route and view
+  read reach the kinds of `ontology.kinds.beyond-people` (object, building, land, image, animal, plant or crop); a
+  thing is created only through a row's `entity_ref` field or by a person, never by the names step; a work is a
+  `Reference`, not a new entity type. Code today: `EntityType` (`models/knowledge.py`) is person, location,
+  organization, event, concept, citation, other. *Test (to write):* test_entity_kinds_things_and_works.py.
+- `kg.card.person-is-never-under-thing` — **[GAP]** (#1678, #4953 → #NEW-5) an entity of type person cannot be given
+  a kind beneath `thing`, and a kind beneath `thing` cannot be given a person, by a person, a run or an import; the
+  refusal says why; counts and sums of things leave rows whose entity is a person out unless the view asks for them
+  and names them on its face. *Test (to write):* test_person_never_under_thing.py.
+- `kg.card.transaction-is-an-event-with-roles` — **[GAP]** (#5032, #3808, #5546 → #NEW-6) a sale, lease, valuation
+  or withholding is an event of a project-owned kind grouping statements that each give one entity one role, with
+  the date and the place as qualifiers and the amount as a typed value (words, amount in the smallest unit, unit
+  system, period); two rows that record the same transaction differently stay side by side in the event. Closes,
+  for amounts, the money half of `kg.names.types`. *Test (to write):* test_rows_make_statements.py.
+- `kg.card.book-copy-and-work` — **[GAP]** (#5636, #5380 → #NEW-8) a book in a row is a thing of kind `book` whose
+  card holds the title, author and language as written, each cited; the work is a `Reference` linked from the copy
+  by a proposal with its reasons (title similarity across languages, author, an authority's record when the
+  project's opt-in allows) that a person confirms or refuses; the copy's words are never overwritten by the work's;
+  several copies may link to one work and the work lists them. *Test (to write):* test_book_copy_and_work.py.
+- `kg.card.parts-are-links` — **[GAP]** (#5636 → #NEW-8) a part is an entity with a `part_of` statement to its whole,
+  resting on the words that list it; the whole's card lists its parts and a part's card names its whole; a price on
+  the whole is never divided among the parts. *Test (to write):* test_parts_are_links.py.
+- `kg.card.shown-and-edited-where-the-entity-is` — **[GAP]** (#1768, #5380 → #NEW-12) the Inspector's entity section,
+  the authority sheet and the head of the life page show the card: each field with its value, the cited words, its
+  state (proposed, accepted, a person's, not found) and its maker; accept, correct, reject and "not found" are the
+  audited attribute actions of `structured.review.one-action-per-answer` on the entity; selecting a field lights
+  its words in the Source view. *Test (to write):* EntityCardSectionTests.swift.
+
 ## Build order
 
 ### Stage 0 — Check what is running today
@@ -883,6 +950,14 @@ of `../source/models-chains-and-projects.md`; the second paragraph is Step 5.1 o
 - Depends on: 9.2
 - Size: S
 
+### Section L — built elsewhere
+
+Section L has no steps here. Its lines are built in `../source/structured-data.md`'s Build order: Step 2.1
+(`kg.card.kinds-reach-things-and-works`), 2.2 (`kg.card.person-is-never-under-thing`), 2.3
+(`kg.card.transaction-is-an-event-with-roles`), 2.5 (`kg.card.book-copy-and-work`, `kg.card.parts-are-links`) and
+4.1 (`kg.card.shown-and-edited-where-the-entity-is`). They wait on Step 1.5 here (the mention is the link) for a
+row's words to count as a thing's mention.
+
 ## Test matrix (legs this surface touches)
 
 | Leg | This surface? | Pins | File |
@@ -931,6 +1006,24 @@ other way changes the lines named.
 5. **A corrected translation whose original is then edited.** *Recommendation:* kept, marked
    stale, never overwritten; the new machine translation is offered beside it
    (`kg.lang.edited-original-makes-it-stale`).
+
+Asked on 2026-11-30, for section L (cards, things, works and transactions). Each has options and a lean.
+
+6. **People listed among goods.** Options: (a) the entity is a person and only a person, the row is kept as the
+   source's act, and counts and sums of things leave such rows out unless the view asks for them and says so;
+   (b) as (a), and such rows are also hidden from the table of entries unless asked for; (c) no special rule.
+   *Lean:* (a). Hiding the rows would hide what the source did. How the table, the exports and the manual word
+   these rows is the owner's to say; the spec only fixes that no route files a person under a thing.
+7. **Where does a thing enter the graph?** Options: (a) only through a row's field, or by a person; (b) the names
+   step also tags objects on any page. *Lean:* (a); (b) on a diary or a letter is a later, separate switch.
+8. **What is the canonical work of a book?** Options: (a) a `Reference`, the bibliographic record the engine already
+   has, so the project's bibliography and the inventory's books are one list; (b) an entity of type `citation`;
+   (c) a new `work` type. *Lean:* (a). One question follows: should a work found only in an inventory appear in
+   the bibliography the historian cites from, or be kept apart by a mark? *Lean:* marked "in the sources", apart.
+9. **An amount on a statement.** Options: (a) a typed value like a date (words, amount, unit system, period);
+   (b) a name of type money. *Lean:* (a), as `kg.names.types` already says money is a value.
+10. **Outside records for books and people** (a library authority, Wikidata). Options: (a) off unless the project
+    turns them on per type, as ruled for names on 2026-10-29; (b) on for books. *Lean:* (a).
 
 ## Rulings
 
