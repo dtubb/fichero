@@ -5135,9 +5135,15 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   the steps land in order, each with its own verdict. A NOT READY goes to the step that owns the files its findings name
   (a finding naming none goes to the stage's last step), through the same fix round and `[loop].max_rounds` cap; the other
   steps stay held and the stage is reviewed again after the fix. A merge train and a base that moves between the review
-  and the landing are not covered. Today every step has its own review: the review sinks of 2026-11-30. Test:
+  and the landing are not covered. While the lane's session is writing a later step, a READY lands the stage without
+  stopping that session or moving the cursor (a refused landing blocks its step the same way), and a NOT READY waits until
+  that step is no longer active. The review reads the ladder file copied when the last held step was held, not the lane's
+  live one. Today every step has its own review: the review sinks of 2026-11-30. Test:
   fichero-builder/tests/test_loop.py (three steps of one stage: one review, three landings in order; a finding naming
-  step 1.2's file sends only 1.2; the default off reviews no stage). (#7175)
+  step 1.2's file sends only 1.2; the default off reviews no stage;
+  test_a_ready_stage_review_lands_the_stage_and_leaves_the_session_writing_the_next_stage,
+  test_a_not_ready_stage_review_waits_while_the_session_writes_the_next_stage and a refused landing while 2.1 is sent
+  keeps the cursor on 2.1). (#7175)
 - `local.speed.cap-parks-at-a-step-boundary` [GAP] — past 90% of `[spend].day_usd` no new step is sent; a session that
   is writing a step goes on to its DONE line or until the day's spend passes the cap by that lane's median cost of a
   step, whichever comes first, and is parked then. Today a cap parks a session mid-step: 158 sessions, 979 USD. Not to
