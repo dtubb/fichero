@@ -157,8 +157,7 @@ GREP_RULE = "- The code index did not answer: find code with git grep -n and rea
 
 def without_index_rule(brief, worktree, name: str) -> Path:
     """The brief copied into the worktree as `.builder-brief-<name>-grep.txt` with its code-index rule line replaced by GREP_RULE."""
-    p = Path(brief)
-    lines = p.read_text().split("\n") if p.is_file() else []
+    lines = Path(brief).read_text().split("\n")
     copy = Path(worktree) / f".builder-brief-{name}-grep.txt"
     copy.write_text("\n".join(GREP_RULE if ln.startswith(INDEX_RULE) else ln for ln in lines))
     return copy
@@ -318,7 +317,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             state = st
         if first_commit is None and base0 and (now_head := procs.head()) and now_head != base0:  # the reading metric: what it took to get to a first commit
             first_commit = {"turns_before_first_commit": state.get("turns", 0), "tokens_before_first_commit": state.get("tokens", 0),
-                           "index_calls_before_first_commit": session.uses_tools({"tool_calls": {}, **state}, "jcodemunch")["jcodemunch"]}
+                           "index_calls_before_first_commit": sum(n for k, n in state.get("tool_calls", {}).items() if "jcodemunch" in k)}
             journal.append("reading", task=name, generation=gen, **first_commit)
         if not procs.alive(pane):
             end = "gone"
