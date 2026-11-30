@@ -408,7 +408,7 @@ extension LibraryManager {
 
     /// Whether `path` is the always-there project's package: the global library's own path, or the engine's `global.fichero`.
     nonisolated static func isAlwaysTherePath(_ path: String, globalPath: String?) -> Bool {
-        path == globalPath || URL(fileURLWithPath: path).lastPathComponent == "global.fichero"
+        path == globalPath || AlwaysThereProject.isPackage(path: path)
     }
 
     /// Close a library AND unregister it from the global known-library

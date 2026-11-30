@@ -5,8 +5,8 @@ import Testing
 struct SegmentBoxesNotFoundTests {
     @Test("a 404 is no rendition; other failures are still failures")
     func only404IsQuiet() {
-        #expect(SegmentService.isNoRendition(SegmentServiceError.unexpectedResponse(404)))
-        #expect(!SegmentService.isNoRendition(SegmentServiceError.unexpectedResponse(500)))
-        #expect(!SegmentService.isNoRendition(SegmentServiceError.serverError("x")))
+        #expect(SegmentServiceError.unexpectedResponse(404).isNotFound)
+        #expect(!SegmentServiceError.unexpectedResponse(500).isNotFound)
+        #expect(!SegmentServiceError.serverError("x").isNotFound)
     }
 }
