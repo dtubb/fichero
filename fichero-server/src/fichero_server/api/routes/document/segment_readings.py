@@ -100,6 +100,38 @@ from fichero_server.core.off_loop import off_loop
 router = APIRouter(prefix="/segments")
 
 
+class ReadingWordBand(BaseModel):
+    """One word of a reading: where it is in `content` (`start` to `end`), its raw figure, its probability and its band."""
+
+    text: str
+    start: int
+    end: int
+    raw: float
+    probability: float
+    band: str
+
+
+class ReadingBandBound(BaseModel):
+    """A band and the lowest probability in it."""
+
+    band: str
+    lowest: float
+
+
+class ReadingBands(BaseModel):
+    """A reading's words with their calibrated probability and band (`hands.calib.four-bands-in-the-reader`), worked
+    out at read time through the newest fit on the reader's card. The reading's own figures are not changed."""
+
+    calibrated: bool
+    why: str | None = None
+    words: list[ReadingWordBand] = Field(default_factory=list)
+    fitted_at: str | None = None
+    ece: float | None = None
+    method: str | None = None
+    small_sample: bool = False
+    bounds: list[ReadingBandBound] = Field(default_factory=list)
+
+
 class ReadingRead(BaseModel):
     """One reading, read either from the representation table or from an
     artifact. The caller cannot tell which — `source.one-store`."""
@@ -127,6 +159,8 @@ class ReadingRead(BaseModel):
     machine_confidence: float | None = None
     char_confidences: list[float] | None = None
     char_positions: list[float] | None = None
+    #: Set only on the readings list, for a reading with character confidences.
+    bands: ReadingBands | None = None
     read_from_rendition_id: str | None = None
     guideline: str | None = None
     corrects_representation_id: str | None = None
@@ -976,6 +1010,20 @@ def _say_who_read(db: Database, items: list[ReadingRead]) -> None:
             item.producer_step = steps[run_id]
 
 
+def _put_bands(items: list[ReadingRead]) -> None:
+    """Each reading with character confidences gets its words' bands from its reader's newest fit."""
+    from fichero_server.training import calibration
+
+    fits: dict[str, dict[str, Any] | None] = {}
+    for item in items:
+        if not item.char_confidences:
+            continue
+        model = item.producer_model or ""
+        if model not in fits:
+            fits[model] = calibration.latest_word_fit(model) if model else None
+        item.bands = ReadingBands(**calibration.word_bands(item.content, item.char_confidences, fits[model]))
+
+
 @router.get("/{segment_id}/readings", response_model=ReadingListResponse)
 async def list_segment_readings(
     segment_id: str,
@@ -993,6 +1041,7 @@ async def list_segment_readings(
     except Exception as exc:
         raise _as_http_error(exc) from exc
     _say_who_read(db, items)
+    _put_bands(items)
     counting = counting_by_kind(db, segment_id, items)
     if kind is not None:
         # An older kind (`normalized_text`) is answered as the kind at its level, keyed by the kind

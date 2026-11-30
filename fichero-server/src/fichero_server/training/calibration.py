@@ -19,6 +19,10 @@ from typing import Any
 MIN_LINES = 20
 SMALL_SAMPLE = 100
 ISOTONIC_FROM = 500
+#: The four bands of a calibrated probability, highest first: `(name, lowest probability in it)`. A word with no
+#: figure is `NOT_READ`. The one table the endpoint and the app's legend read.
+BANDS = (("trusted", 0.95), ("likely", 0.80), ("unsure", 0.0))
+NOT_READ = "not read"
 BINS = 10
 _EPS = 1e-6
 
@@ -155,3 +159,43 @@ def fit_row(fit_lines: list[dict[str, Any]], report_lines: list[dict[str, Any]])
             "line": _fitted([x["line"] for x in fit_lines], [x["line"] for x in report_lines], method),
             "word": _fitted([w for x in fit_lines for w in x["words"]],
                             [w for x in report_lines for w in x["words"]], method)}
+
+
+def band_of(probability: float | None) -> str:
+    """The band of a calibrated probability: `trusted` from 0.95, `likely` from 0.80, else `unsure`; no figure is `not read`."""
+    if probability is None:
+        return NOT_READ
+    return next(name for name, low in BANDS if probability >= low)
+
+
+def latest_word_fit(model: str) -> dict[str, Any] | None:
+    """The newest fitted row on the Kraken reader's card whose word mapping exists (a refit is a later entry), or None."""
+    from fichero_server.training.evaluation import model_evaluations
+
+    for entry in reversed(model_evaluations(model, "kraken")):
+        row = entry.get("calibration")
+        if row and row.get("fitted") and (row.get("word") or {}).get("mapping"):
+            return row
+    return None
+
+
+def word_bands(text: str, char_confidences: list[float] | None, row: dict[str, Any] | None) -> dict[str, Any]:
+    """Each word of a reading with its raw figure, calibrated probability and band, through the row's word mapping.
+    `calibrated` is None and `why` says why when nothing can be given; the reading's own figures are not changed."""
+    if row is None:
+        return {"calibrated": False, "why": "not calibrated yet", "words": []}
+    made = pooled(text, char_confidences) if char_confidences else None
+    if made is None:
+        return {"calibrated": False, "why": "this reading has no confidence for each character", "words": []}
+    mapping, cursor, words = row["word"]["mapping"], 0, []
+    for word, score in made[1]:
+        start = text.index(word, cursor)
+        cursor = start + len(word)
+        raw = math.exp(score)
+        p = round(calibrated(mapping, raw), 4)
+        words.append({"text": word, "start": start, "end": cursor, "raw": round(raw, 4), "probability": p,
+                      "band": band_of(p)})
+    return {"calibrated": True, "why": None, "words": words, "fitted_at": row.get("fitted_at"),
+            "ece": row["word"]["report"]["ece"], "method": row["method"],
+            "small_sample": bool(row.get("small_sample")),
+            "bounds": [{"band": n, "lowest": low} for n, low in BANDS]}
