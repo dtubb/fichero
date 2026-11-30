@@ -28,6 +28,26 @@ struct SharedModelPricing: Equatable {
     // used to be written out here, so it was deleted rather than maintained.
 }
 
+extension SharedModelPricing {
+    /// The catalog's price for one entry; nil when it carries none. In an extension so the struct keeps its
+    /// synthesized memberwise initializer.
+    init?(_ info: ModelInfo) {
+        guard info.inputCostPerMillion > 0 || info.outputCostPerMillion > 0 else { return nil }
+        self.init(inputPerMillion: info.inputCostPerMillion, outputPerMillion: info.outputCostPerMillion)
+    }
+
+    /// The catalog entries of these providers, keyed `provider/model` (the `SharedModelChoice.id`); a provider
+    /// that fails to answer is left out.
+    static func catalog(of providers: Set<String>, from service: ProviderAPIService) async -> [String: ModelInfo] {
+        var entries: [String: ModelInfo] = [:]
+        for provider in providers {
+            guard let infos = try? await service.listAvailableModels(providerType: provider) else { continue }
+            for info in infos { entries["\(provider)/\(info.modelId)"] = info }
+        }
+        return entries
+    }
+}
+
 /// One configured model as any picker surface renders it: the family it
 /// belongs to (`provider`/`model` drive `ModelFamilyMark`), a shortened
 /// display name, the Settings tier it is the default for when it is one, the

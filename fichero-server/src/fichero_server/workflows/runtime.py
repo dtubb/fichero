@@ -163,6 +163,7 @@ def build_initial_state(
         # Never taken from `inputs`: only the runner sets it, from a selection the execute route
         # checked against the workflow's steps (`selection.refuse_unfit_selection`).
         "selected_segment_ids": [],
+        "selected_segment_input_reading": None,
         # Same reason as selected_doc_ids: without an explicit declaration
         # LangGraph drops it when it initialises channels from the State
         # TypedDict, and a force run would silently become an ordinary one.

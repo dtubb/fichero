@@ -70,6 +70,8 @@ class WorkflowSelection(BaseModel):
 
     kind: SelectionKind
     ids: list[str] = Field(default_factory=list)
+    #: For segments: the reading their text is taken from, `current` or a level or a run id (#7112).
+    input_reading: str | None = Field(default=None, max_length=200)
 
     @model_validator(mode="after")
     def _check_shape(self) -> "WorkflowSelection":
@@ -91,6 +93,8 @@ class WorkflowSelection(BaseModel):
                 "container; a client that has already expanded it should say "
                 f"kind={SelectionKind.documents.value} instead."
             )
+        if self.input_reading and self.kind is not SelectionKind.segments:
+            raise ValueError("an input reading is chosen for segments only")
         object.__setattr__(self, "ids", cleaned)
         return self
 

@@ -312,6 +312,8 @@ class State(TypedDict):
     #: A run on segments (#5604): the segment ids pointed at, any level. `selected_doc_ids` then
     #: holds the pages they are on. Declared for the same reason as `selected_doc_ids`.
     selected_segment_ids: list[str]
+    #: The reading each of those segments' text is taken from (`input_reading.choose_readings`); none: the current one (#7112).
+    selected_segment_input_reading: str | None
 
     #: Whether a selected FOLDER is expanded to its file descendants (the
     #: default) or treated as the single work unit. The workflow bar's "This

@@ -1,0 +1,79 @@
+import FicheroAPIClient
+import SwiftUI
+
+/// The run sheet: a step, the reading to read (segments only), a model with its price, and Run. Sends one
+/// `POST /api/recipes/project/start` through `RecipeSetupStore.start`.
+struct RunSheet: View {
+    let item: RunSheetItem
+    let library: LibraryManager.LibraryReference
+    @Environment(AppState.self) private var appState
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var stepIndex = 0
+    @State private var reading: String?
+    @State private var modelId = ""  // "" keeps the recipe's own
+    @State private var catalog: [String: ModelInfo] = [:]
+    @State private var running = false
+
+    private var store: RecipeSetupStore { library.recipeSetupStore }
+    private var steps: [Components.Schemas.RedoStep] { store.redoSteps }
+    @State private var models: [SharedModelChoice] = []
+    private var readings: [RunInputReadingChoice] {
+        RunInputReadingChoice.list(levels: RecipeJobAnswers.normaliseLevels.map { .init(id: $0.id, title: $0.title) })
+    }
+    private var chosenModel: SharedModelChoice? { models.first { $0.id == modelId } }
+
+    var body: some View {
+        Form {
+            Text(item.scope.runOnLine).font(.headline)
+            Picker("Step", selection: $stepIndex) {
+                ForEach(Array(steps.enumerated()), id: \.offset) { Text($0.element.name).tag($0.offset) }
+            }
+            if item.scope.choosesInputReading {
+                Picker("Read", selection: $reading) {
+                    ForEach(readings) { Text($0.title).tag($0.value) }
+                }
+            }
+            Picker("Model", selection: $modelId) {
+                Text("The recipe's own").tag("")
+                ForEach(models) { Text($0.displayName).tag($0.id) }
+            }
+            if let chosenModel {
+                let info = catalog[chosenModel.id]
+                Text(RunSheetCost.line(isLocal: info?.isLocal ?? false, pricing: info.flatMap(SharedModelPricing.init)))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            HStack {
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Run") { Task { await run() } }
+                    .keyboardShortcut(.defaultAction).disabled(running || steps.isEmpty)
+            }
+        }
+        .padding()
+        .frame(minWidth: 380)
+        .task {
+            models = SharedModelListBuilder.build(providers: WorkflowRunProviderCache.shared.providers, tierDefaults: [])
+                .filter { !isModelAliasProviderId($0.provider) }
+        }
+        .task(id: modelId) { await loadPrice() }
+    }
+
+    private func loadPrice() async {
+        guard let choice = chosenModel, catalog[choice.id] == nil else { return }
+        catalog.merge(await SharedModelPricing.catalog(of: [choice.provider], from: appState.providerService)) { $1 }
+    }
+
+    private func run() async {
+        guard steps.indices.contains(stepIndex) else { return }
+        running = true
+        defer { running = false }
+        let request = RunSheetRequest(steps: steps[stepIndex].steps, scope: item.scope, inputReading: reading, model: chosenModel?.id)
+        let started = await store.startAndShow(libraryId: library.id, openWindow: openWindow) {
+            await store.start(
+                redo: request.redo, documents: request.documents, steps: request.segments == nil ? nil : request.steps,
+                segments: request.segments, inputReading: request.inputReading, model: request.model)
+        }
+        if started { dismiss() }
+    }
+}

@@ -22,21 +22,14 @@ struct RunStepAgainOnSelectionMenu: View {
                 ForEach(library.recipeSetupStore.redoSteps, id: \.steps) { step in
                     Button(Self.itemTitle(step: step.name, count: pages.count)) { Task { await run(step.steps, library: library) } }
                 }
+                Divider()
+                Button("Run Step…") { RunSheetPresenter.shared.present(RunSheetScope.selectedPages(pages), libraryId: library.id) }
             }
         }
     }
 
     private func run(_ redo: [String], library: LibraryManager.LibraryReference) async {
         let store = library.recipeSetupStore
-        guard await store.start(redo: redo, documents: pages) else {
-            RunRefusalAlert.show(RunRefusalAlert.words(startError: store.errorMessage, planRefusals: []))
-            return
-        }
-        #if os(macOS)
-        if let selection = FirstRunWindow.startedRunSelection(jobId: store.startedRunJobId, projectId: library.id) {
-            ActivityWindowSelectionState.shared.select(selection)
-            openWindow(id: ActivityWindowSelectionState.monitorWindowID)
-        }
-        #endif
+        _ = await store.startAndShow(libraryId: library.id, openWindow: openWindow) { await store.start(redo: redo, documents: pages) }
     }
 }

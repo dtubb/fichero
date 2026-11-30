@@ -474,11 +474,21 @@ def counting_texts(db: Database, rows: list[Segment], kind: str = "transcription
     return {segment_id: reading.content for segment_id, reading in counting_readings(db, rows, kind).items()}
 
 
+def _counting_at_level(level: str) -> Any:
+    """`counting_of_kind_filter`, narrowed to the answer at `level`."""
+    def answer(db: Database, segment_id: str, items: list[ReadingRead], kind: str, **kwargs: Any) -> CountingAnswer | None:
+        return counting_by_kind_and_level(db, segment_id, items, **kwargs).get((reading_kind_filter(kind)[0], counting_level(level)))
+    return answer
+
+
 def counting_answers(
-    db: Database, rows: list[Segment], kind: str = "transcription",
+    db: Database, rows: list[Segment], kind: str = "transcription", level: str | None = None,
 ) -> dict[str, tuple[ReadingRead, CountingAnswer | None]]:
     """Each row's COUNTING reading AND why it counts, for a row with any reading of `kind` (#6451). Where NONE counts the answer is
     None and the reading is the newest person's (else the newest), so a label can name it ("N readings, none chosen").
+
+    `level` asks for the reading that counts AT that level (`counting_by_kind_and_level`) instead of the kind's: a row with no
+    reading at the level has no answer (#7112).
 
     `counting_readings` is this, narrowed to the rows where one counts. By segment id, for a list of rows at once (#5139).
 
@@ -524,7 +534,7 @@ def counting_answers(
     marked = ground_truth_pass_ids(db, pass_of.values())
     measures = ReadingMeasures(db)
     for segment_id, items in by_segment.items():
-        counted = counting_of_kind_filter(
+        counted = (counting_of_kind_filter if level is None else _counting_at_level(level))(
             db, segment_id, items, kind, rule=rule, choices=choices.get(segment_id, []),
             retired_memo=retired_memo, on_ground_truth=pass_of.get(segment_id) in marked, measures=measures,
             segment=rows_by_id[segment_id],
@@ -537,10 +547,13 @@ def counting_answers(
     return texts
 
 
-def counting_readings(db: Database, rows: list[Segment], kind: str = "transcription") -> dict[str, ReadingRead]:
-    """Each row's COUNTING reading of `kind` (see `counting_answers`); a row where none counts is absent."""
+def counting_readings(
+    db: Database, rows: list[Segment], kind: str = "transcription", level: str | None = None,
+) -> dict[str, ReadingRead]:
+    """Each row's COUNTING reading of `kind`, at `level` when given (see `counting_answers`); a row where none counts is absent."""
     return {
-        segment_id: reading for segment_id, (reading, answer) in counting_answers(db, rows, kind).items() if answer is not None
+        segment_id: reading
+        for segment_id, (reading, answer) in counting_answers(db, rows, kind, level).items() if answer is not None
     }
 
 
