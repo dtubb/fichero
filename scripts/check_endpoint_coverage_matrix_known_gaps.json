@@ -309,7 +309,6 @@
   "POST /api/segments/join-rows": "Join Lines in the Same Row (#7071, segment-editor.join-lines-in-the-same-row): the app runs it as the audited action segment.join_rows through POST /api/actions/invoke (SegmentRowJoiner, SegmentEditRunner), so ⌘Z holds it; this matrix counts a route by its operation name",
   "GET /api/pair/addresses": "the app reads the Mac's addresses from GET /api/pair/sharing since #6554 (one line per address); the CLI still lists them",
   "POST /api/workflow-execution/runs/archive": "the app reaches workflow_run.archive through the generic /api/actions/invoke (one undoable step on the window's stack, #6441), not this route; the route is for the CLI and MCP",
-  "POST /api/activity/models/unload-idle": "the window's model management (#6588): engine first, reached through the generated CLI and MCP; the Models window that calls it is not built yet",
   "GET /api/activity/models/run-settings/{runtime}": "the window's model management (#6588): engine first, reached through the generated CLI and MCP; the Models window that calls it is not built yet",
   "PUT /api/activity/models/run-settings/{runtime}": "the window's model management (#6588): engine first, reached through the generated CLI and MCP; the Models window that calls it is not built yet",
   "POST /api/segments/document/{doc_id}/text-layer": "a PDF page's segments from its text layer (#6664): engine first, reached through the generated CLI; the app's call is not built (segment-editor.pdf.segments-from-the-text-layer is PARTIAL)",
@@ -327,5 +326,7 @@
   "POST /api/segments/ground-truth": "Mark regions as Ground Truth (#4947): engine, CLI and MCP first; the app's Mark as Ground Truth on a region is not built yet",
   "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": "Mark a reading as Ground Truth (#4947): engine, CLI and MCP first; the app's Mark as Ground Truth on a line is not built yet",
   "POST /api/recipes/candidates/bookmark": "keeping a found card (#5460, #6588): engine first, reached through the generated CLI and MCP; the Models window's bookmark glyph that calls it is not built yet",
-  "DELETE /api/recipes/candidates/bookmark": "keeping a found card (#5460, #6588): engine first, reached through the generated CLI and MCP; the Models window's bookmark glyph that calls it is not built yet"
+  "DELETE /api/recipes/candidates/bookmark": "keeping a found card (#5460, #6588): engine first, reached through the generated CLI and MCP; the Models window's bookmark glyph that calls it is not built yet",
+  "POST /api/segments/ground-truth": "Mark regions as Ground Truth (#4947): engine, CLI and MCP first; the app's Mark as Ground Truth on a region is not built yet",
+  "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": "Mark a reading as Ground Truth (#4947): engine, CLI and MCP first; the app's Mark as Ground Truth on a line is not built yet"
 }
