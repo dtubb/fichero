@@ -471,12 +471,18 @@ file, then function.
   The generic canvas item actions leave sets alone: `canvas.item.create` with kind `set`, a change of kind to or
   from `set`, and `canvas.item.delete` of a set each answer 422 and point to `/api/organize/sets`, so a set is
   never made without its label and kind checks or deleted with its `member_of` links left standing. Test:
-  `fichero-server/tests/unit/models/test_canvas_items_keep_sets_apart.py`.
+  `fichero-server/tests/unit/models/test_canvas_items_keep_sets_apart.py`. `canvas.item.update` of a set's text, payload or ends answers 422 the same way (a set is renamed by `set.rename`, which caps the label); test: `test_the_canvas_update_leaves_a_set_label_and_payload_to_set_rename` in the same file.
 - `canvas-organize.order.items` — **[OK]** (→ #5548; engine) a named order over pages and documents is a reading order whose entries point at items (the
   reading-order records widened, one renumbering rule, no second pair of tables); it belongs to a
   set, group or folder; positions are fractions, so placing one item writes one row;
   it carries a kind, an author and a certainty; several orders can hold the same items. Test:
   `fichero-server/tests/unit/models/test_item_orders.py::test_moving_one_item_writes_one_row`.
+  An item order is never of kind `flow` (a flow follows text from line to line): `item_order.create` answers 422
+  (`test_an_item_order_cannot_be_a_flow`). The segment and line actions (`reading_order.place`, `.remove`, `.sequence`,
+  `.move` and the rest that name a segment) answer 422 for an item order
+  (`test_the_segment_and_line_actions_refuse_an_item_order`), and `reading_order.restore_place` answers 422 when the
+  entry names a segment for an item order or an item for an order of segments
+  (`test_restore_place_refuses_an_entry_of_the_wrong_kind_for_its_order`), so an item order never holds an entry without an item.
 - `canvas-organize.order.filed-is-kept` — **[OK]** (→ #5548; engine) no link, set, order, join or
   accepted proposal changes an item's folder or its filed position; *As Filed* is answered from the
   library's sort order and is never stored as an order. Test:

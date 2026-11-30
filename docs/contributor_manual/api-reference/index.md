@@ -1636,6 +1636,7 @@ unknown page, or a stage with no Try, is 404. Read-only.
 `PATCH /api/organize/sets/{set_id}`
 
 - Renames a set; the body is `{"label": ...}`, at most 200 characters.
+  `PATCH /api/canvas/folders/{id}/canvas-items/{item_id}` answers `422` for a set's text, payload or ends; rename it here.
 
 `DELETE /api/organize/sets/{set_id}`
 
@@ -1646,6 +1647,7 @@ unknown page, or a stage with no Try, is 404. Read-only.
 - Makes a named order over pages and documents, owned by a set, group or folder. `422` for the name
   "As Filed", which is the library's own order. A name is at most 200 characters, a kind 64, and a
   certainty is between 0 and 1.
+  `422` for the kind `flow`: a flow orders lines of text, not items.
 
 `GET /api/organize/orders/{order_id}/entries`
 
@@ -1653,6 +1655,8 @@ unknown page, or a stage with no Try, is 404. Read-only.
   1000, `offset`), with `total` and `withheld`. An entry whose item the caller may not read is left out before
   paging and counted in `withheld`; `total` counts the readable entries only.
   `GET /api/reading-orders/{order_id}/entries` answers `422` for an item order.
+  The segment and line actions on `/api/reading-orders` (place, remove, renumber excepted, sequence, move, neighbours,
+  text) answer `422` for an item order, and `reading_order.restore_place` answers `422` for an entry whose kind does not match its order.
 
 `POST /api/organize/orders/{order_id}/place`
 
