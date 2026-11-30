@@ -100,11 +100,11 @@ def test_at_the_freeze_the_integration_head_is_the_candidate_once_a_night(state)
 def test_the_nightly_publishes_and_texts_only_when_every_part_is_green(state):
     n = Night()
     assert nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-17", n.alerts.append) is True
-    assert [c[0] for c in n.calls][-2:] == ["smoke", "publish"] and {c[0] for c in n.calls[:2]} == {"check", "dmg"}
+    assert [c[0] for c in n.calls][-2:] == ["smoke", "publish"] and [c[0] for c in n.calls][:2] == ["check", "dmg"]
     assert n.texts == ["try aaaaaaa"] and n.alerts == []
 
 
-@pytest.mark.parametrize("red, published", [("check", ()), ("dmg", ()), ("smoke", ("check", "dmg")), ("publish", ("check", "dmg", "smoke"))])
+@pytest.mark.parametrize("red, published", [("check", ()), ("dmg", ("check",)), ("smoke", ("check", "dmg")), ("publish", ("check", "dmg", "smoke"))])
 def test_a_red_part_publishes_nothing_and_raises_one_alert_naming_it(state, red, published):
     n = Night(**{red: 1})
     assert nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-17", n.alerts.append) is False
@@ -432,3 +432,39 @@ def test_a_pruned_night_folder_that_another_part_already_removed_is_not_an_error
     real = nightly.shutil.rmtree
     monkeypatch.setattr(nightly.shutil, "rmtree", lambda d, **k: (real(d, **k), real(d, **k)))  # the second part's rmtree finds it gone
     assert nightly.keep_log("2026-11-17", "check", "ok").read_text() == "ok"
+
+
+def test_a_red_check_never_starts_the_dmg(state):
+    n = Night(check=1)
+    assert nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-30", n.alerts.append) is False
+    assert [c[0] for c in n.calls] == ["check"], "the DMG part did not start"
+    assert len(n.alerts) == 1 and "red at check" in n.alerts[0]
+
+
+def test_a_daytime_red_alerts_with_the_commits_since_the_last_green_and_a_green_head_is_not_rerun(state):
+    n = Night()
+    n.runners.commits = lambda last, sha: f"abc1234 fix: {last[:1]}..{sha[:1]}"
+    heads = iter(["1" * 40, "2" * 40, "2" * 40])
+    n.runners.head = lambda: next(heads)
+    day = lambda h: nightly.day_when_due(CFG, n.runners, datetime(2026, 11, 30, h, 5), n.alerts.append, None, [])  # noqa: E731
+    day(7)
+    assert n.calls == [], "not in a daytime hour"
+    day(8)
+    assert n.alerts == [] and [c[1][0] for c in n.calls] == ["1"]
+    n.rc["check"] = 1
+    day(12)
+    assert len(n.alerts) == 1 and "daytime check of 222222222 is red" in n.alerts[0] and "abc1234 fix: 1..2" in n.alerts[0] and "last check" in n.alerts[0]
+    day(12)
+    assert len(n.calls) == 2, "one run per slot"
+
+
+def test_a_green_daytime_check_at_the_frozen_head_is_reused_by_the_night(state):
+    n = Night()
+    n.runners.head = lambda: "a" * 40
+    nightly.day_when_due(CFG, n.runners, datetime(2026, 11, 30, 16, 1), n.alerts.append, None, [])
+    assert [c[0] for c in n.calls] == ["check"]
+    assert nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-30", n.alerts.append) is True
+    assert [c[0] for c in n.calls] == ["check", "dmg", "smoke", "publish"], "the night ran no second check"
+    n2 = Night()
+    assert nightly.run_night(CFG, n2.runners, "b" * 40, "2026-11-30", n2.alerts.append) is True
+    assert [c[0] for c in n2.calls][:2] == ["check", "dmg"], "another head is checked again"
