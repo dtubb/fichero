@@ -829,3 +829,36 @@ def test_a_step_label_another_spec_gave_an_issue_does_not_place_it_on_this_specs
     mine = {"number": 6895, "title": "Builder scale: a model per step kind", "labels": [{"name": "step:11.9"}],
             "body": "Spec: harness/building-fichero-locally.md 'Scale-out'"}
     assert console.own_steps(mine, "Builder", "harness/building-fichero-locally.md") is mine
+
+
+def test_the_history_views_carry_phases_runners_and_hand_landings(tmp_path, monkeypatch):
+    """local.speed.history-shows-phases-and-runners: a fixture journal of two steps and two runners gives the three tables."""
+    from fichero_builder import history
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(history, "_CONN", {})
+
+    def q(ts, step, state):
+        return {"ts": f"2026-11-20T{ts}", "event": "queue", "lane": "a", "step": step, "state": state}
+
+    def rung(ts, runner, secs):
+        return {"ts": f"2026-11-20T{ts}", "event": "activity", "kind": "check", "state": "rung", "rung": "unit", "runner": runner, "seconds": secs, "ok": True}
+    rows = [q("10:00:00", "s1", "queued"), q("10:01:00", "s1", "sent"), q("10:11:00", "s1", "said-done"), q("10:12:00", "s1", "checking"),
+            q("10:22:00", "s1", "train"), q("10:32:00", "s1", "landed"),
+            q("11:00:00", "s2", "queued"), q("11:03:00", "s2", "sent"), q("11:33:00", "s2", "said-done"), q("11:34:00", "s2", "checking"),
+            q("11:44:00", "s2", "train"), q("11:54:00", "s2", "landed"),
+            rung("10:15:00", "m4", 100), rung("10:16:00", "m4", 200), rung("11:35:00", "imac", 50),
+            {"ts": "2026-11-20T10:32:00", "event": "check", "head": "1" * 40, "ok": True},
+            {"ts": "2026-11-20T10:32:30", "event": "landed", "sha": "1" * 40, "step": "done", "ok": True},
+            {"ts": "2026-11-20T11:54:30", "event": "landed", "sha": "2" * 40, "step": "done", "ok": True}]
+    journal.path().write_text("".join(json.dumps(r) + "\n" for r in rows))
+    try:
+        history.update()
+        v = history.views("all")
+    finally:
+        for c in history._CONN.values():
+            c.close()
+    ph = {p["phase"]: p for p in v["phases"]}
+    assert ph["writing"]["n"] == 2 and ph["writing"]["median_s"] == 1200 and ph["writing"]["p90_s"] == 1680, "10 min and 30 min: median 20 min, p90 by interpolation"
+    assert ph["queued"]["median_s"] == 120 and ph["checking"]["median_s"] == 600 and ph["train"]["median_s"] == 600
+    assert {r["runner"]: (r["rungs"], r["seconds"]) for r in v["runners"]} == {"m4": (2, 300), "imac": (1, 50)}
+    assert v["hand_landings"] == 1, "the landed row at sha 2 has no check row"
