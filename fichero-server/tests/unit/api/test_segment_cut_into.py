@@ -130,6 +130,18 @@ def test_a_line_with_no_reading_refuses_the_whole_action_and_is_named(db, client
     assert _words(db, line) == [], "the read line is not cut either"
 
 
+def test_a_line_read_only_in_another_kind_is_not_refused_as_unread(db, client):
+    doc, pass_id, _line_id = _read_line(db, client)
+    other = _line(client, doc, pass_id)
+    registry.invoke(db, "representation.create", {
+        "document_id": doc.id, "segment_id": other, "kind": "translation", "content": TEXT}, _person())
+
+    try:
+        _cut_into(db, [other], "word")
+    except HTTPException as refused:
+        assert not (isinstance(refused.detail, dict) and refused.detail.get("no_reading")), refused.detail
+
+
 def test_the_run_is_one_row_in_activity(db, client):
     _doc, _pass_id, line = _read_line(db, client)
 
