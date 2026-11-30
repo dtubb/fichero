@@ -34,7 +34,7 @@ class TryCost(BaseModel):
 
 
 class PlaceOption(BaseModel):
-    place: str = Field(description="this-mac, hf-jobs, cluster or provider")
+    place: str = Field(description="this-mac, huggingface-jobs, cluster or provider")
     name: str = Field(description="this Mac, Hugging Face Jobs, the cluster's name, or the provider")
     can: bool
     needs: str = ""

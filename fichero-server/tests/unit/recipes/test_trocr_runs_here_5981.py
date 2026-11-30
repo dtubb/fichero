@@ -82,7 +82,7 @@ def test_where_it_runs_says_this_mac_only_with_the_reason_for_the_rest():
     card = discovery._trocr_hub_card(LISTING, "an OCR model (image-to-text)", frozenset({"zh"}))
     got = {o["place"]: o for o in places_it_can_run(card, this_mac_gb=16, hf_ready=True, clusters=["acenet"])}
     assert got["this-mac"]["can"] and "transformers" in got["this-mac"]["needs"]
-    assert not got["hf-jobs"]["can"] and "TrOCR" in got["hf-jobs"]["why"]
+    assert not got["huggingface-jobs"]["can"] and "TrOCR" in got["huggingface-jobs"]["why"]
 
 
 @pytest.mark.asyncio

@@ -25,9 +25,9 @@ def by_place(options):
 def test_a_kraken_reader_runs_on_the_mac_on_hugging_face_and_on_each_cluster():
     kraken = card(pin={"kraken_hf": "a/b"}, size_gb=0.013)
     got = by_place(places_it_can_run(kraken, this_mac_gb=16, hf_ready=True, clusters=["acenet", "other"]))
-    assert list(got) == [("this-mac", "this Mac"), ("hf-jobs", "Hugging Face Jobs"), ("cluster", "acenet"),
+    assert list(got) == [("this-mac", "this Mac"), ("huggingface-jobs", "Hugging Face Jobs"), ("cluster", "acenet"),
                          ("cluster", "other")]
-    assert got[("this-mac", "this Mac")]["can"] and got[("hf-jobs", "Hugging Face Jobs")]["can"]
+    assert got[("this-mac", "this Mac")]["can"] and got[("huggingface-jobs", "Hugging Face Jobs")]["can"]
     acenet = got[("cluster", "acenet")]
     assert acenet["can"] and "#5238" in acenet["blocked"]  # a place it could run; the live send waits for the key
     assert "Kraken" in got[("this-mac", "this Mac")]["needs"]
@@ -35,7 +35,7 @@ def test_a_kraken_reader_runs_on_the_mac_on_hugging_face_and_on_each_cluster():
 
 def test_hugging_face_without_an_account_says_what_to_add():
     got = by_place(places_it_can_run(card(pin={"zenodo": "10.5281/zenodo.1"}), this_mac_gb=16, hf_ready=False, clusters=[]))
-    hf = got[("hf-jobs", "Hugging Face Jobs")]
+    hf = got[("huggingface-jobs", "Hugging Face Jobs")]
     assert not hf["can"] and "Settings" in hf["why"]
 
 
@@ -44,8 +44,8 @@ def test_an_mlx_build_too_big_for_this_mac_says_how_much_it_needs_and_what_this_
     got = by_place(places_it_can_run(big, this_mac_gb=8, hf_ready=True, clusters=["acenet"]))
     mac = got[("this-mac", "this Mac")]
     assert not mac["can"] and "24 GB" in mac["why"] and "8 GB" in mac["why"]
-    assert not got[("hf-jobs", "Hugging Face Jobs")]["can"]
-    assert "MLX" in got[("hf-jobs", "Hugging Face Jobs")]["why"]  # an MLX build runs only on a Mac
+    assert not got[("huggingface-jobs", "Hugging Face Jobs")]["can"]
+    assert "MLX" in got[("huggingface-jobs", "Hugging Face Jobs")]["why"]  # an MLX build runs only on a Mac
 
 
 def test_a_vision_model_with_no_mlx_build_runs_on_hugging_face_and_the_cluster_not_the_mac():
@@ -53,9 +53,9 @@ def test_a_vision_model_with_no_mlx_build_runs_on_hugging_face_and_the_cluster_n
                   runs_on=discovery.REMOTE_RUNS_ON, size_gb=15.5)
     got = by_place(places_it_can_run(remote, this_mac_gb=16, hf_ready=True, clusters=["acenet"]))
     assert not got[("this-mac", "this Mac")]["can"] and "MLX" in got[("this-mac", "this Mac")]["why"]
-    assert got[("hf-jobs", "Hugging Face Jobs")]["can"]
+    assert got[("huggingface-jobs", "Hugging Face Jobs")]["can"]
     assert got[("cluster", "acenet")]["can"] and got[("cluster", "acenet")]["blocked"]
-    assert "GB" in got[("hf-jobs", "Hugging Face Jobs")]["needs"]
+    assert "GB" in got[("huggingface-jobs", "Hugging Face Jobs")]["needs"]
 
 
 def test_a_reader_this_build_cannot_run_names_why_in_every_place():

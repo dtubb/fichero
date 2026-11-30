@@ -238,7 +238,7 @@ def test_each_candidate_lists_every_place_it_can_run(client, project, claude_row
     cloud = next(c for c in candidates if c["runs_on"].startswith("cloud:") and not c["card"].startswith("corrects-unsure:"))
     assert [p["place"] for p in cloud["places"]] == ["provider"] and cloud["places"][0]["name"] == "anthropic"
     kraken = next(c for c in candidates if c["how"] == "kraken")
-    assert [p["place"] for p in kraken["places"]][:2] == ["this-mac", "hf-jobs"] and kraken["places"][0]["can"]
+    assert [p["place"] for p in kraken["places"]][:2] == ["this-mac", "huggingface-jobs"] and kraken["places"][0]["can"]
     assert all(c["places"] for c in candidates), "every candidate says where it can run"
 
 

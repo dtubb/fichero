@@ -236,7 +236,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "a Hugging Face account; Kraken runs in the Job",
@@ -273,7 +273,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "a Hugging Face account; Kraken runs in the Job",
@@ -323,7 +323,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "a Hugging Face account; Kraken runs in the Job",
@@ -360,7 +360,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "a Hugging Face account; Kraken runs in the Job",
@@ -402,7 +402,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "",
@@ -439,7 +439,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "a Hugging Face account; Kraken runs in the Job",
@@ -476,7 +476,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "a Hugging Face account; Kraken runs in the Job",
@@ -526,7 +526,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "",
@@ -576,7 +576,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "",
@@ -689,7 +689,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "",
@@ -731,7 +731,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "",
@@ -781,7 +781,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "",
@@ -836,7 +836,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "",
@@ -878,7 +878,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "",
@@ -920,7 +920,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "",
@@ -962,7 +962,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "",
@@ -1012,7 +1012,7 @@
         "blocked": ""
        },
        {
-        "place": "hf-jobs",
+        "place": "huggingface-jobs",
         "name": "Hugging Face Jobs",
         "can": false,
         "needs": "",

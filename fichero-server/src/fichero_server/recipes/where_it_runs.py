@@ -10,7 +10,7 @@ from typing import Any
 
 from fichero_server.recipes.assemble import Card
 
-THIS_MAC, HF_JOBS, CLUSTER, PROVIDER = "this-mac", "hf-jobs", "cluster", "provider"
+THIS_MAC, HF_JOBS, CLUSTER, PROVIDER = "this-mac", "huggingface-jobs", "cluster", "provider"
 HF_NAME = "Hugging Face Jobs"
 CLUSTER_BLOCKED = ("sending pages from the app to a cluster waits for the app's key and sign-in step (#5238); "
                    "it is not refused for the model")
