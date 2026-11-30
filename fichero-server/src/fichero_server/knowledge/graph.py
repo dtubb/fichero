@@ -24,7 +24,6 @@ on demand or on a refresh schedule.
 
 from __future__ import annotations
 
-import json
 import logging
 from collections import defaultdict
 from dataclasses import dataclass
@@ -438,10 +437,10 @@ def _build_cached(db: "Database", builder, cache: dict):
     Both ``build_full_graph`` and ``build_full_cooccurrence`` follow
     the exact same lookup / rebuild / store sequence — only the
     builder function and which cache dict they write to differs.
-    ``builder`` takes the rows from ``Database.kg_graph_rows`` (already
-    leaving out what rests only on trashed pages), never models.
+    ``builder`` takes the named rows of ``Database.kg_graph_rows`` (the Trash
+    rule of ``trash_visibility`` applied), never models.
     """
-    from fichero_server.knowledge.trash_visibility import trashed_document_ids
+    from fichero_server.knowledge.trash_visibility import trashed_document_ids, visible_claims, visible_entities
 
     key = str(db.path)
     # Knowledge resting on a trashed page is out of view, so the Trash is part of the cache key: sending a page there
@@ -451,105 +450,12 @@ def _build_cached(db: "Database", builder, cache: dict):
     cached = cache.get(key)
     if cached is not None and cached[0] == signature:
         return cached[1]
-    names, statements = visible_graph_rows(*db.kg_graph_rows(), trashed)
+    names, statements = db.kg_graph_rows()
+    if trashed:
+        names, statements = visible_entities(db, names, trashed, claims=statements), visible_claims(db, statements, trashed)
     graph = builder(names, statements)
     cache[key] = (signature, graph)
     return graph
-
-
-def _json_list(value) -> list:
-    if value is None or value == "":
-        return []
-    return value if isinstance(value, list) else json.loads(value)
-
-
-def visible_graph_rows(names: list[tuple], statements: list[tuple], trashed: set[str]) -> tuple[list[tuple], list[tuple]]:
-    """``trash_visibility.visible_claims`` and ``visible_entities`` over the plain rows of ``Database.kg_graph_rows``."""
-    if not trashed:
-        return names, statements
-    live_mentioned: set[str] = set()
-    trash_mentioned: set[str] = set()
-    visible_statements = []
-    for row in statements:
-        sources = set(_json_list(row[5]))
-        if row[4]:
-            sources.add(row[4])
-        hidden = bool(sources) and sources <= trashed
-        (trash_mentioned if hidden else live_mentioned).update(_json_list(row[3]))
-        if not hidden:
-            visible_statements.append(row)
-    visible_names = []
-    for row in names:
-        pages = set(_json_list(row[5]))
-        gone = (
-            row[4] != "verified"
-            and row[0] not in live_mentioned
-            and not (pages - trashed)
-            and (bool(pages) or row[0] in trash_mentioned)
-        )
-        if not gone:
-            visible_names.append(row)
-    return visible_names, visible_statements
-
-
-def _node_attrs(row: tuple) -> dict:
-    return {NODE_NAME: row[1], NODE_TYPE: row[2], NODE_ALIASES: _json_list(row[3])}
-
-
-def _metadata_svo(raw) -> tuple[str, str]:
-    meta = raw if isinstance(raw, dict) else (json.loads(raw) if raw else {})
-    return (meta.get("verb") or "").strip(), (meta.get("object") or "").strip()
-
-
-def build_graph_from_rows(names: list[tuple], statements: list[tuple]) -> nx.MultiDiGraph:
-    """``build_graph`` over the plain rows of ``Database.kg_graph_rows``; the same nodes and edges, no models built."""
-    g = nx.MultiDiGraph()
-    for row in names:
-        g.add_node(row[0], **_node_attrs(row))
-    for claim_id, subject_entity_id, object_entity_id, entity_ids, source_document_id, _ids, page, epistemic, meta in statements:
-        verb, obj_text = _metadata_svo(meta)
-        predicate = verb or "mentions"
-        for subject_id in ([subject_entity_id] if subject_entity_id else _json_list(entity_ids)):
-            if subject_id not in g:
-                continue
-            object_id = object_entity_id if object_entity_id in g else None
-            target = object_id or f"object:{obj_text}" if obj_text else None
-            if target and target not in g:
-                g.add_node(target, **{NODE_NAME: obj_text, NODE_TYPE: "literal"})
-            if target:
-                g.add_edge(
-                    subject_id,
-                    target,
-                    **{
-                        EDGE_CLAIM_ID: claim_id,
-                        EDGE_PREDICATE: predicate,
-                        EDGE_SOURCE_DOC: source_document_id,
-                        EDGE_PAGE_LABEL: page or "",
-                        EDGE_EPISTEMIC: epistemic or "",
-                    },
-                )
-    return g
-
-
-def cooccurrence_graph_from_rows(names: list[tuple], statements: list[tuple]) -> nx.Graph:
-    """``cooccurrence_graph`` over the plain rows of ``Database.kg_graph_rows``."""
-    g = nx.Graph()
-    for row in names:
-        g.add_node(row[0], **{NODE_NAME: row[1], NODE_TYPE: row[2]})
-    docs: dict[str, set[str]] = defaultdict(set)
-    for row in statements:
-        for entity_id in _json_list(row[3]):
-            docs[row[4]].add(entity_id)
-    for entity_set in docs.values():
-        ents = list(entity_set)
-        for i in range(len(ents)):
-            for j in range(i + 1, len(ents)):
-                a, b = ents[i], ents[j]
-                if g.has_edge(a, b):
-                    g[a][b]["weight"] += 1
-                else:
-                    g.add_edge(a, b, weight=1)
-    return g
 
 
 def build_full_graph(db: "Database") -> nx.MultiDiGraph:
@@ -560,7 +466,7 @@ def build_full_graph(db: "Database") -> nx.MultiDiGraph:
     last call. Cuts hot-path latency from 3-5s to ~1ms (signature query)
     on warm cache at 50K claims.
     """
-    return _build_cached(db, build_graph_from_rows, _DIRECTED_CACHE)
+    return _build_cached(db, build_graph, _DIRECTED_CACHE)
 
 
 def build_full_cooccurrence(db: "Database") -> nx.Graph:
@@ -568,7 +474,7 @@ def build_full_cooccurrence(db: "Database") -> nx.Graph:
 
     Library-scoped LRU cache (#990) — see ``build_full_graph``.
     """
-    return _build_cached(db, cooccurrence_graph_from_rows, _COOC_CACHE)
+    return _build_cached(db, cooccurrence_graph, _COOC_CACHE)
 
 
 def invalidate_graph_cache(db: "Database" | None = None) -> None:

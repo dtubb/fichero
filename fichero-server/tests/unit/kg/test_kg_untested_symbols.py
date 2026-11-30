@@ -69,20 +69,20 @@ class _FakeDatabase:
         key = getattr(model, "__name__", str(model))
         return list(self._query_payloads.get(key, []))
 
-    def kg_graph_rows(self) -> tuple[list[tuple], list[tuple]]:
-        """The plain rows `Database.kg_graph_rows` returns, made from the payloads."""
-        import json
+    def kg_graph_rows(self):
+        """The named rows `Database.kg_graph_rows` returns, made from the payloads."""
+        from fichero_server.db import KgNameRow, KgStatementRow
 
         self.queries += 1
         names = [
-            (e.id, e.canonical_name, e.entity_type, json.dumps(e.aliases), "unreviewed", "[]")
+            KgNameRow(e.id, e.canonical_name, e.entity_type, list(e.aliases), "unreviewed", [])
             for e in self._query_payloads.get("KnowledgeEntity", [])
         ]
         statements = [
-            (
+            KgStatementRow(
                 c.id, getattr(c, "subject_entity_id", None), getattr(c, "object_entity_id", None),
-                json.dumps(c.entity_ids), c.source_document_id, "[]", c.source_page_label,
-                c.epistemic_status, json.dumps(c.metadata),
+                list(c.entity_ids), c.source_document_id, [], c.source_page_label,
+                c.epistemic_status, dict(c.metadata),
             )
             for c in self._query_payloads.get("KnowledgeClaim", [])
         ]

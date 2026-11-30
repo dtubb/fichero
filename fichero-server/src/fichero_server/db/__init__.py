@@ -43,7 +43,7 @@ from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from pathlib import Path
 from types import UnionType
-from typing import TYPE_CHECKING, ClassVar, TypeVar, Type, get_origin, get_args, Union, Any, Sequence, cast, Callable, Literal
+from typing import TYPE_CHECKING, NamedTuple, ClassVar, TypeVar, Type, get_origin, get_args, Union, Any, Sequence, cast, Callable, Literal
 
 if TYPE_CHECKING:
     # F821: `unconverted_geometry_scope`'s quoted return annotation names this,
@@ -1067,6 +1067,37 @@ def query_read(db: Any, model: Any, **filters: Any) -> list[Any]:
     """`db.query(model, **filters)`, a read: under a caller's `committed(db)`, of what was committed (#6178)."""
     reads = getattr(db, "_reads_committed_now", None)
     return db.query_committed(model, **filters) if reads is not None and reads() else db.query(model, **filters)
+
+
+class KgNameRow(NamedTuple):
+    """A name's columns the graph reads, under the field names of ``KnowledgeEntity``."""
+
+    id: str
+    canonical_name: str
+    entity_type: str
+    aliases: list
+    curation_state: str
+    source_document_ids: list
+
+
+class KgStatementRow(NamedTuple):
+    """A statement's columns the graph reads, under the field names of ``KnowledgeClaim``."""
+
+    id: str
+    subject_entity_id: str | None
+    object_entity_id: str | None
+    entity_ids: list
+    source_document_id: str | None
+    source_ids: list
+    source_page_label: str | None
+    epistemic_status: str | None
+    metadata: dict
+
+
+def _json_column(value, empty):
+    if value is None or value == "":
+        return empty
+    return json.loads(value) if isinstance(value, str) else value
 
 
 class Database(DatabaseEmbeddingMixin):
@@ -4665,12 +4696,11 @@ class Database(DatabaseEmbeddingMixin):
             fetch="all",
         )
 
-    def kg_graph_rows(self) -> tuple[list[tuple], list[tuple]]:
-        """The columns the cached graph reads, as plain rows and no models: ``(names, statements)``.
+    def kg_graph_rows(self) -> tuple[list["KgNameRow"], list["KgStatementRow"]]:
+        """The columns the cached graph reads, as named rows and no models: ``(names, statements)``.
 
-        names: ``(id, canonical_name, entity_type, aliases, curation_state, source_document_ids)``.
-        statements: ``(id, subject_entity_id, object_entity_id, entity_ids, source_document_id, source_ids,
-        source_page_label, epistemic_status, metadata)``. The list columns are JSON text, as stored.
+        The rows carry the model's field names (``KgNameRow``, ``KgStatementRow``) with the JSON
+        columns decoded, so the graph builders and ``trash_visibility`` read them as they read models.
         """
         names = self._execute(
             "SELECT id, canonical_name, entity_type, aliases, curation_state, source_document_ids FROM knowledgeentitys",
@@ -4681,7 +4711,13 @@ class Database(DatabaseEmbeddingMixin):
             "source_page_label, epistemic_status, metadata FROM knowledgeclaims",
             fetch="all",
         )
-        return list(names), list(statements)
+        return (
+            [KgNameRow(r[0], r[1], r[2], _json_column(r[3], []), r[4], _json_column(r[5], [])) for r in names],
+            [
+                KgStatementRow(r[0], r[1], r[2], _json_column(r[3], []), r[4], _json_column(r[5], []), r[6], r[7], _json_column(r[8], {}))
+                for r in statements
+            ],
+        )
 
     def knowledge_table_signature(self, table_name: str) -> tuple[int, str]:
         """Return ``(count, max_updated_at)`` for cacheable KG tables."""
