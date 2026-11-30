@@ -12,7 +12,7 @@ from contextvars import ContextVar
 import logging
 from enum import Enum
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Any, Callable, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
@@ -591,19 +591,20 @@ def _where_facts(request: Request) -> tuple[float, bool, list[str]]:
     return mac, bool(remote_compute(price=False)["available"]), _cluster_names(request)
 
 
-def _hf_state(answers: dict[str, Any] | None, hf_ready: bool) -> dict[str, str]:
-    """`{why, fix}` for a step's Hugging Face Jobs place (`step_choices._step_places`): why pages cannot go there now, in words
-    ("" when they can), and the link that mends it. The month's spend is checked when the step runs, not here."""
+def _hf_placer(db: Any, answers: dict[str, Any] | None, hf_ready: bool) -> Callable[[bool], dict[str, str | None]]:
+    """The one rule for a step on Hugging Face Jobs, as the chooser asks it: `start.place_on_huggingface` with this project's yes,
+    cap and spend, so the chooser and the plan cannot disagree. A step that could go but has no token says so, with the Set Up link."""
     from fichero_server.recipes.answers import spend_cap
+    from fichero_server.recipes.start import place_on_huggingface
     from fichero_server.recipes.where_it_runs import NO_HF, SET_UP_AI
 
-    if not hf_ready:
-        return {"why": NO_HF, "fix": SET_UP_AI}
-    if not places.may_leave_to(answers, "huggingface"):
-        return {"why": "pages may not leave this Mac for Hugging Face (the project's yes and the app's places)", "fix": ""}
-    if spend_cap(answers) <= 0:
-        return {"why": "set a monthly Hugging Face cap above $0 first", "fix": ""}
-    return {"why": "", "fix": ""}
+    def place(sendable: bool) -> dict[str, str | None]:
+        if sendable and not hf_ready:
+            return {"place": "this-mac", "target": None, "why": NO_HF, "fix": SET_UP_AI}
+        return place_on_huggingface(sendable, pages_may_leave=places.may_leave_to(answers, "huggingface"),
+                                    cap_usd=spend_cap(answers), spent_usd=_hf_spent(db, answers))
+
+    return place
 
 
 def _hf_spent(db: Any, answers: dict[str, Any] | None) -> float:
@@ -2323,7 +2324,7 @@ def _also_rewrites(card: Any) -> Any:
     return card
 
 
-def _step_choices_of(setup: dict[str, Any], *, may_leave: bool, pages: Optional[int] = None,
+def _step_choices_of(db: Any, setup: dict[str, Any], *, may_leave: bool, pages: Optional[int] = None,
                      clusters: list[str] | tuple[str, ...] = ()) -> list[dict[str, Any]]:
     """The plan's per-step candidates over every card the finder knows, local and cloud (`recipes/step_choices.py`). A project
     whose answers cannot be read has none (the plan says why elsewhere)."""
@@ -2342,7 +2343,7 @@ def _step_choices_of(setup: dict[str, Any], *, may_leave: bool, pages: Optional[
     mac_gb, hf_ready = this_mac_memory_gb(), bool(remote_compute(price=False)["available"])  # never the network
     return step_choices(setup["recipe"], setup["answers"], _offered_cards(a), may_leave=may_leave, pages=pages,
                         places_of=lambda c: places_it_can_run(c, this_mac_gb=mac_gb, hf_ready=hf_ready, clusters=clusters),
-                        hf=_hf_state(setup["answers"], hf_ready))
+                        hf=_hf_placer(db, setup["answers"], hf_ready))
 
 
 def _reader_notes(runs: list[dict[str, Any]]) -> list[str]:
@@ -2457,7 +2458,7 @@ def _start_plan(db: Database, folder_id: Optional[str] = None, *, clusters: list
         plan["cloud_cap"]["fewer_pages"] = first_pages_that_fit(db, plan, plan["cloud_cap"], plan["estimate"]["pages"], lambda within: estimate_on(db, plan, material(db, within, memo), within, memo), memo=memo)
     plan["cloud_cap"]["dearest_step"], plan["cloud_cap"]["fixes"] = fixes_for(plan["cloud_cap"], plan["estimate"])
     cap_refusals(plan)
-    plan["step_choices"] = _step_choices_of(setup, may_leave=places.may_leave_to(setup["answers"], "cloud"),
+    plan["step_choices"] = _step_choices_of(db, setup, may_leave=places.may_leave_to(setup["answers"], "cloud"),
                                             pages=plan["estimate"].get("pages"), clusters=clusters)
     plan["bakeoff_offer"] = _bakeoff_offer(db, setup, pages["pages"])
     if within is not None and not pages["pages"]:
