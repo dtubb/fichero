@@ -18,12 +18,6 @@
     "reason": "a model store, not the library: removes one entry from the PyKEEN inference store the engine process holds (`PyKEENInference.delete_model`); the route takes no library database and writes no library row."
   },
   {
-    "file": "fichero-server/src/fichero_server/api/routes/kg/render.py",
-    "function": "render_paragraph",
-    "class": "by-design",
-    "reason": "read-only: composes existing KnowledgeClaim rows into prose via db.get() only, no db.save/delete anywhere in the body \u2014 POST is used because the request body carries a list of claim_ids, not because it mutates."
-  },
-  {
     "file": "fichero-server/src/fichero_server/api/routes/kg/sparql.py",
     "function": "sparql_query",
     "class": "by-design",

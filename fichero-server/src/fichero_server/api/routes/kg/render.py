@@ -5,22 +5,16 @@ from __future__ import annotations
 import logging
 from fichero_server.core.timeutil import utc_now
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from fichero_server.api.library_header import require_library_path
-from fichero_server.api.main import whole_library_reader_only, get_library_database, get_library_database_for_write, read_check
+from fichero_server.api.main import whole_library_reader_only, get_library_database, get_library_database_for_write
 from fichero_server.api.auth import action_context
 from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.db import Database
 from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
 # NOTE: fichero_server.llm is imported inside the one handler that uses it (#3950).
 # It pulls langchain_core (~600 modules) onto the engine startup path.
-from fichero_server.knowledge.paragraph import (
-    ParagraphRenderRequest,
-    ParagraphRenderResponse,
-    render_paragraph_claims,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -50,40 +44,6 @@ router = APIRouter(dependencies=[Depends(whole_library_reader_only)], prefix="/k
 
 # Second router: LLM-driven entity operations under /kg/entities
 bio_router = APIRouter(dependencies=[Depends(whole_library_reader_only)], prefix="/kg/entities", tags=["knowledge-graph"])
-
-
-@router.post(
-    "/paragraph",
-    response_model=ParagraphRenderResponse,
-    summary="Render a deterministic KG paragraph",
-    description=(
-        "Compose KnowledgeClaim rows into deterministic prose with "
-        "bidirectional citation metadata. Consecutive claims sharing the "
-        "same subject and verb are folded into one sentence, while the "
-        "response preserves marker offsets and source provenance for each "
-        "citation."
-    ),
-)
-async def render_paragraph(
-    request: ParagraphRenderRequest,
-    db: Database = Depends(get_library_database),
-    http: Request = None,
-    library_path: str = Depends(require_library_path),
-) -> ParagraphRenderResponse:
-    """Render the supplied claims as a paragraph with citation metadata."""
-
-    claims: list[KnowledgeClaim] = []
-    for claim_id in request.claim_ids:
-        claim = db.get(KnowledgeClaim, claim_id)
-        if claim is None:
-            raise HTTPException(status_code=404, detail=f"Claim not found: {claim_id}")
-        claims.append(claim)
-
-    # the claims' text and source ids go back: the caller must read the pages they rest on (#6320)
-    sources = sorted({c.source_document_id for c in claims if c.source_document_id})
-    if sources:
-        await read_check(http, library_path, db, sources, deep=False)
-    return render_paragraph_claims(claims, style=request.style)
 
 
 # =============================================================================

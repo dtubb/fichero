@@ -262,7 +262,6 @@
   "POST /api/kg/pykeen/train": "job: starts the action `pykeen.train`, whose audit row names the job; not undoable: training writes a model file beside the project and no library row.",
   "POST /api/kg/query/sparql": "no user action to undo; this POST is a read-only query surface",
   "POST /api/kg/rebuild": "job: starts the action `kg.rebuild`, whose audit row names the job; not undoable: it rebuilds the vector store and the triple file from the canonical rows, which it does not change, so there is nothing to take back.",
-  "POST /api/kg/render/paragraph": "no undo registration in current tree",
   "POST /api/kg/review/pairs": "no undo registration in current tree",
   "POST /api/kg/review/pairs/{pair_id}/accept": "no undo registration in current tree",
   "POST /api/kg/review/pairs/{pair_id}/reject": "no undo registration in current tree",
