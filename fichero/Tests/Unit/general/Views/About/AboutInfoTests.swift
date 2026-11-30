@@ -125,4 +125,39 @@ final class AboutInfoTests: XCTestCase {
         )
         XCTAssertTrue(about.contains("Build: 2b9b216c34"))
     }
+
+    // MARK: build detail lines (#7107)
+
+    private func devInfo(dirty: String? = "NO") -> [String: Any] {
+        ["FicheroBuildSHA": "2b9b216c34", "FicheroBuildBranch": "integration",
+         "FicheroBuildDate": "2026-11-28T09:30:00Z", "FicheroBuildDirty": dirty as Any,
+         "FicheroBuildConfiguration": "Dev Local"]
+    }
+
+    func testNonReleaseBuildShowsCommitBranchDateTreeAndConfiguration() {
+        let lines = AboutInfo.buildDetailLines(info: devInfo(), engineVersion: "2026.11.27", engineCommit: "abc1234")
+        XCTAssertEqual(lines, [
+            "Build 2b9b216c34 on integration",
+            "Built 2026-11-28T09:30:00Z (Dev Local)",
+            "Tree: clean",
+            "Server 2026.11.27 (abc1234)",
+        ])
+    }
+
+    func testDirtyTreeIsNamed() {
+        let lines = AboutInfo.buildDetailLines(info: devInfo(dirty: "YES"), engineVersion: nil, engineCommit: nil)
+        XCTAssertTrue(lines.contains("Tree: uncommitted changes"))
+        XCTAssertFalse(lines.contains { $0.hasPrefix("Server") })
+    }
+
+    func testReleaseBuildShowsOnlyTheCommit() {
+        var info = devInfo()
+        info["FicheroBuildConfiguration"] = "Release"
+        XCTAssertEqual(AboutInfo.buildDetailLines(info: info, engineVersion: nil, engineCommit: nil),
+                       ["Build 2b9b216c34"])
+    }
+
+    func testNoStampShowsNothing() {
+        XCTAssertEqual(AboutInfo.buildDetailLines(info: [:], engineVersion: nil, engineCommit: nil), [])
+    }
 }
