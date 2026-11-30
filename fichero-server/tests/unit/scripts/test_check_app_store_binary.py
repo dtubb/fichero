@@ -91,8 +91,8 @@ def test_the_guards_rung_runs_it_with_no_arguments_and_it_skips() -> None:
 
 def test_the_app_store_configuration_does_not_link_sparkle_strongly() -> None:
     text = XCCONFIG.read_text(encoding="utf-8")
-    line = re.search(r"^OTHER_LDFLAGS\[config=App Store\]\s*=\s*(.*)$", text, re.M)
-    assert line, "Version.xcconfig must set OTHER_LDFLAGS[config=App Store] (#7106)"
+    line = re.search(r"^OTHER_LDFLAGS\[config=App Store\]\[sdk=macosx\*\]\s*=\s*(.*)$", text, re.M)
+    assert line, "Version.xcconfig must set OTHER_LDFLAGS[config=App Store][sdk=macosx*] (macOS only: Sparkle is not linked on iOS) (#7106)"
     assert "-weak_framework,Sparkle" in line.group(1)
     assert "-dead_strip_dylibs" in line.group(1)
 

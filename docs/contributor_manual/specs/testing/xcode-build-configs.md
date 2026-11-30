@@ -83,7 +83,7 @@ Cross-cutting invariants (all configs):
   the framework for the `App Store` configuration only (after the frameworks and the engine are embedded), on top
   of the Info.plist key strip. The `Remove Sparkle (App Store)` phase is in the pbxproj (a no-op unless the
   configuration is `App Store`). The build file's `ATTRIBUTES = (Weak, )` does not reach the link (the SPM product loaded Sparkle
-  strongly and dyld aborted before `main`, #7106), so `OTHER_LDFLAGS[config=App Store]` in
+  strongly and dyld aborted before `main`, #7106), so `OTHER_LDFLAGS[config=App Store][sdk=macosx*]` in
   `fichero/Configs/Version.xcconfig` weak-links Sparkle: the load command is LC_LOAD_WEAK_DYLIB, never
   LC_LOAD_DYLIB, so the binary launches with the framework removed. `SparkleUpdater.swift` is gated on `!FICHERO_APP_STORE`, never
   `canImport(Sparkle)` (which is true wherever the package resolves). Still owed: the `App Store` configuration

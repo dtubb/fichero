@@ -14,5 +14,5 @@ CURRENT_PROJECT_VERSION = 22
 // App Store configuration: Sparkle.framework is deleted from the bundle (#5730), so the binary must
 // not load it strongly (#7106). The SPM product ignores the PBXBuildFile Weak attribute, so the link
 // says it here: weak-link Sparkle and drop dylibs nothing references (the updater code is compiled out
-// by FICHERO_APP_STORE). scripts/check_app_store_binary.py checks the built binary.
-OTHER_LDFLAGS[config=App Store] = $(inherited) -Wl,-weak_framework,Sparkle -Wl,-dead_strip_dylibs
+// by FICHERO_APP_STORE). macOS only: Sparkle is not linked on iOS, where -weak_framework would not link. scripts/check_app_store_binary.py checks the built binary.
+OTHER_LDFLAGS[config=App Store][sdk=macosx*] = $(inherited) -Wl,-weak_framework,Sparkle -Wl,-dead_strip_dylibs
