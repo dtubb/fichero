@@ -407,6 +407,20 @@ declares, and the two people's cards collect every row that names them. The same
 page's kind says `entries: muster entry`, `split: item-marker` on the running number, the fields are name, rank and
 remarks, the `entity_ref` is the soldier, and the event is a muster with the soldier and the unit as its roles.
 
+**Set up from a description (ruled by the owner, 2026-11-30).** Nobody should have to assemble the above by hand.
+In the Recipe Designer the step "Describe what you want" takes the person's own description of the material and
+the aim ("auction inventories; I want each item as a row and to see who bought what") and makes a FULL proposed
+setup from it: the recipe's stages in order (read, split and by which rule, fields, link, statements, cards,
+export); the kinds of entry and of entity with their fields and the question each field asks; the tree of
+categories; the card of each kind; the table's columns; and the defaults (the unit system, the ways a thing can
+leave, which model runs which stage and where). It is shown as a **plan to accept or edit before anything runs**:
+every part can be changed, removed or added to, each part says what in the description it rests on or that it is a
+default, and what a shipped set already covers is used and named, not rewritten. Until the person accepts, no kind,
+no category, no recipe and no reading exists; accepting writes them in one audited action with one undo, as the
+person's, with the model that proposed them recorded. This is the one way a model's proposal reaches the tree of
+categories: whole, in front of the person, before the project has it. After that the tree is the person's and no
+run changes it (`../source/attributes-and-prototypes.md`, section 7).
+
 **Ways out.** The table of entries is the catalogue table with `rows: entries` (`../ui/catalogue-table.md`); the
 spreadsheet is the catalogue workbook with an entries sheet and one sheet per kind of card
 (`catalogue-export.md`); counts, the cross-table, the map, the timeline and the network are the Explore set's views
@@ -685,6 +699,28 @@ over the same rows and events (`../explore/tables-and-counts.md`, `place.md`, `t
   counted. *Test (to write):* test_rows_make_statements.py (the four-row fixture gives a valuation, a withheld, a
   sale and a lease; editing the price edits the statement; undo restores both).
 
+### Setup from a description (`structured.setup.*`; ruled by the owner, 2026-11-30)
+
+- `structured.setup.described-makes-a-full-plan` — **[GAP]** (#5636 → #NEW-15) one route takes a description in the
+  person's words (and, where they allow it, a sample of the project's pages) and returns one proposed setup and
+  writes nothing: the recipe's stages in order with the split rule; the kinds of entry and of entity, each with its
+  fields, types and questions; the tree of categories; the card fields of each kind; the table's columns; the
+  defaults (unit system, the options of each list, the model and place of each stage). Each part names the words
+  of the description it rests on or is marked a default; a part a shipped set covers reuses that set by key and
+  lists only its differences; what the description leaves open is returned as a question, never filled silently.
+  The description leaves this Mac only through the one egress gate (`ai.where.one-egress-gate`). The Recipe
+  Designer spec has no such step today (`recipe-designer.md`, section 4c points here).
+  *Test (to write):* test_setup_plan_from_description.py (a stub model; an inventory description gives the six
+  stages, two entry kinds, a tree and a card per kind; the database is unchanged after the call).
+- `structured.setup.plan-is-accepted-or-edited-before-anything-runs` — **[GAP]** (#5636 → #NEW-16) the Recipe
+  Designer shows the proposed setup as a plan: stages, kinds and fields, the tree, the cards and the columns, each
+  editable, removable and addable in place, with what it rests on; nothing runs and nothing is created while it is
+  shown; Accept writes the kinds, the tree and the recipe in one audited action with one undo, each recorded as
+  accepted by the person from a proposal by the named model; Cancel leaves the project as it was; a plan can be
+  asked for again with a changed description, and a project that already has a setup is shown the differences and
+  never overwritten. *Test (to write):* test_setup_plan_accept.py (accept then undo restores an empty project; a
+  second plan on a project with a setup changes nothing until accepted), SetupPlanViewTests.swift.
+
 ## Build order
 
 This build order covers the path of section 11 only (owner 2026-11-30): an inventory from line segments to rows,
@@ -781,6 +817,19 @@ this spec's earlier behaviours (`structured.review.*`, `.scale.*`, `.distil.*`) 
 - Behaviours: `explore.place.placed-by-hand-on-a-historical-map`, `explore.place.unreferenced-map-is-a-ground-of-its-own`, `explore.place.two-grounds-one-selection`
 - Tests: test_place_on_a_map_image.py, HistoricalGroundTests.swift (to write)
 - Size: M
+### Stage 5 — Set up from a description
+
+#### Step 5.1 — The plan route: a full proposed setup from a description, writing nothing
+- Behaviours: `structured.setup.described-makes-a-full-plan`
+- Tests: test_setup_plan_from_description.py (to write)
+- Depends on: 1.3, 2.2
+- Size: M
+
+#### Step 5.2 — The plan in the Recipe Designer: edit, accept as one action, or cancel
+- Behaviours: `structured.setup.plan-is-accepted-or-edited-before-anything-runs`
+- Tests: test_setup_plan_accept.py, SetupPlanViewTests.swift (to write)
+- Depends on: 5.1
+- Size: M
 
 ## Test matrix
 
@@ -857,6 +906,16 @@ by a person.
 20. **A page's embedded text layer.** Options: (a) kept as a reading that does not count until a person chooses it;
     (b) used when no other reading exists; (c) dropped when it is only a watermark. *Lean:* (a); a watermark layer
     is recognised by repeating on every page and is offered for leaving out, never deleted.
+
+**Ruled by the owner on 2026-11-30:** the Recipe Designer's "Describe what you want" step makes a full proposed
+setup from the description (stages, kinds and fields, the tree of categories, cards, table columns, defaults),
+shown as a plan to accept or edit before anything runs (`structured.setup.*`). This answers question 4 (a model may
+propose a prototype) for the whole setup, and one question follows from it:
+
+21. **What may the plan read besides the description?** Options: (a) the description only; (b) the description and
+    a sample of pages the person picks, read on this Mac; (c) as (b), with a cloud model where the project allows.
+    *Lean:* (b) by default, (c) through the egress gate. A plan made without looking at a page will guess the
+    split rule.
 
 Question 12 (the name "Extract Table") has more weight now: an inventory project will meet both "Extract Table" and
 "Extract to a Table" on its first day.

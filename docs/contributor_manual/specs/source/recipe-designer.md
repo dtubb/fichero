@@ -529,6 +529,17 @@ the preparation step (`source.onboard.auto.prepare-damaged-images` (P)), and a p
   `designer.path.caps-proposed-not-written` proposes; it is written only on the person's confirmation of the
   typed figure (section 11b). *Test:* in `test_defaults_table.py` (a proposal writes nothing).
 
+### 4c. Describe what you want (ruled by the owner, 2026-11-30)
+
+A step where the person describes the material and the aim in their own words, and Fichero answers with a full
+proposed setup: the stages, the kinds of entry and of entity with their fields, the tree of categories, the cards,
+the table's columns and good defaults, shown as a plan to accept or edit before anything runs. Its behaviours and
+steps are in `structured-data.md` (`structured.setup.described-makes-a-full-plan`,
+`structured.setup.plan-is-accepted-or-edited-before-anything-runs`; Build order, Stage 5). The pages that follow
+(Choose the Stages and the stage pages) open on what the accepted plan chose and remain where each choice is changed.
+Where this step sits among sections 3 to 5, and whether it is offered to every project or only when asked for, is
+not ruled: it is written here after "How do you want to run this?" and as an offer, never a gate.
+
 ### 5. Choose the Stages
 
 **Exists.** Stages are chosen first; goals are shortcuts; needed stages are ticked and say why; the

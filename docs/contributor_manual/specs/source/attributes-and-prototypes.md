@@ -320,7 +320,10 @@ the kind. Nothing new is stored.
 - **The project owns it.** Categories are made, renamed, moved under another parent, merged and retired by a person
   through the audited classification actions, each undoable. A shipped starter tree (the list above, labels per
   language) is a read-only built-in; the first change copies it (`proto.template.edit-copies-a-builtin`). No run
-  creates, renames or retires a category (`ontology.model-proposes-no-kind`).
+  creates, renames or retires a category in a project (`ontology.model-proposes-no-kind`). The one way a model's
+  proposal reaches the tree, ruled by the owner on 2026-11-30, is the setup plan: the Recipe Designer's "Describe
+  what you want" step proposes the whole setup, tree and cards included, and a person accepts or edits it before
+  anything exists (`structured.setup.described-makes-a-full-plan`); once accepted the tree is the person's.
 - **Edits keep what rests on them.** Renaming keeps the key. Moving a category changes which fields its things
   inherit: a value of a field the new parent chain does not declare is kept on the entity and shown as "no longer
   asked", never dropped. Merging two categories repoints their things and children in one action and remembers the
@@ -437,7 +440,8 @@ the kind. Nothing new is stored.
 - `proto.taxonomy.category-is-proposed-and-a-person-accepts` — **[GAP]** (#5365, #1678 → #NEW-5) a thing's category is
   proposed through `attribute_sources.propose_prototype` by a labelled method (a person's own mapping of a source
   word to a category, applied by rule; or a model, with the words it read) and counts for nothing until accepted;
-  the source's word is kept beside the category; no method creates, renames, moves or retires a category.
+  the source's word is kept beside the category; no method creates, renames, moves or retires a category, the one
+  exception being a setup plan a person accepts (`structured.setup.plan-is-accepted-or-edited-before-anything-runs`).
   *Test (to write):* test_category_proposals.py (a model's account is refused on writing a category to the tree).
 - `proto.taxonomy.browser-is-a-table-with-counts` — **[GAP]** (#5032, #1678 → #NEW-12) a Library view shows the tree
   of kinds with, per kind, the things in it and beneath it, the rows naming them and the sum of their amounts per
@@ -581,9 +585,9 @@ Asked on 2026-11-30, for sections 6 and 7. Each has options and a lean; the sect
    accepted, and never touches the tree; (b) only a person's own word-to-category rule may; (c) only by hand.
    *Lean:* (a) with (b): placing a thousand rows by hand is the work the project is asking not to do, and the tree
    stays the person's.
-5. **May a run propose the tree itself from a sample?** `structured.schema.proposed-from-a-sample` allows a proposed
-   prototype; `ontology.model-proposes-no-kind` forbids a proposed kind. Options: (a) no: a starter tree ships and
-   the person edits it; (b) yes, as a proposal in the editor. *Lean:* (a) for categories of thing; (b) stays for a
-   row's fields, where it is already written.
+5. **May a run propose the tree itself?** *Answered by the owner, 2026-11-30:* yes, in one place. The Recipe
+   Designer's "Describe what you want" step makes a full proposed setup from the description, the tree of
+   categories and the cards among it, shown as a plan to accept or edit before anything runs
+   (`structured.setup.*` in `structured-data.md`). Outside that plan no run touches the tree.
 6. **A shipped starter tree.** Options: (a) ship the ten top categories named in section 7 with labels in Spanish
    and English, read-only, copied on first change; (b) ship nothing. *Lean:* (a).
