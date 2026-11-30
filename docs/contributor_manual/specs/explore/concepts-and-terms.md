@@ -199,7 +199,21 @@ source term the page is built from the sources' own uses. For a historian's conc
 historian accepted as examples, with their definition shown as theirs. The page links to the people and things it is
 about, and they link back (`people.life.moves-between-a-person-a-thing-and-a-word`).
 
-### Views
+### The taxonomy of things is not a concept (owner 2026-11-30)
+
+A project's categories of thing (textiles, furniture, books, sacred objects, and their sub-kinds) could be mistaken
+for concepts. They are not kept here, for three reasons. A concept is defined over **passages**, by seeds and by
+what counts, and the historian marks each passage yes or no; a category of thing is assigned to an **entity**, once.
+A concept is never proposed by a model (`concepts.never-proposed-by-a-model`), while placing a thousand inventory
+rows needs labelled proposals a person accepts. And a category carries its own **fields and questions**, which is
+what a kind is. So the tree lives in `../source/attributes-and-prototypes.md` (section 7) and is the historian's
+type in `../kg/ontological-layer.md`.
+
+What this spec keeps is the other side: the **sources' own words for things** are terms like any other. "Sabanas",
+"caliz", "hacienda" each have a sheet with their written forms, their counts as ranges and their lines. And the two
+sides are shown against each other, as a term is against a concept: for a source word, the categories its things
+were put in; for a category, the source words used for its things. A word that lands in two categories, or a
+category fed by a word nobody expected, is where the historian's sorting and the sources' vocabulary come apart.
 
 All counted, each with its table twin and its settings on its face: the vocabulary of a set (a Library view mode);
 the concordance; use over time as small bars with the denominator strip under them; company as small multiples of
@@ -395,6 +409,7 @@ that rests on a model's readings says so in the footnote itself and cannot be ex
 - `concepts.life.built-from-accepted-examples` — **[GAP]** (#4692 → #NEW-C1) a concept's life page is built from the passages the historian accepted as examples, in the same layout, with the historian's definition shown as theirs; a passage nobody accepted is not counted. *Test (to write):* test_concept_life_payload.py.
 - `terms.category.label-applied-to-a-person-is-a-source-statement` — **[GAP]** (#5340 → #NEW-C2) a source's label for a person ("bruja", "viuda") is stored as a statement by that source about that person, with its stretch, and shown on the person's life page as the source's word; no route or view assigns a category to a person, and no model proposes one. *Test (to write):* test_category_is_a_source_statement.py (a model's account is refused on writing a category to a person).
 - `concepts.category.emic-and-analytic-are-worked-examples` — **[GAP]** (#4692 → #NEW-C2) the sheet for a source term and the sheet for a historian's concept on the same subject (witchcraft, gender) are separate records that never merge; the link between them is the historian's, typed and versioned. *Test (to write):* test_term_and_concept_stay_apart.py.
+- `terms.things.words-and-categories-are-shown-against-each-other` — **[GAP]** (#5032, #1678 → #NEW-11) the sheet of a source word used for things lists the categories of the things it names, and a category's row in the taxonomy table lists the source words used for its things, each with a count (accepted and proposed apart) opening to its rows and lines; no word is merged into a category and no category is renamed to a word. Built in `../source/structured-data.md`, Step 3.3. *Test (to write):* test_words_against_categories.py.
 
 ### F. Correct, measure, distil (the step contract)
 
@@ -621,3 +636,9 @@ concept by a model's account.
 - A source's own label for a person is a term and, applied to a person, that source's statement about them; a
   historian's analytic category is a concept they define; Fichero assigns no category to anyone.
 - A word or a category has a life page in the layout of a person's, with counts as ranges and gaps as unread pages.
+
+## Open questions for the owner (asked 2026-11-30)
+
+1. **Should the taxonomy of things live here after all?** Options: (a) no: it is the tree of kinds, and this spec
+   keeps the sources' words for things and shows the two against each other; (b) yes: categories are concepts whose
+   members are entities. *Lean:* (a), for the three reasons in "The taxonomy of things is not a concept".

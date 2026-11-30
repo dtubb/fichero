@@ -757,9 +757,9 @@ this spec's earlier behaviours (`structured.review.*`, `.scale.*`, `.distil.*`) 
 - Depends on: 3.1
 - Size: M
 
-#### Step 3.3 — Questions about people as counted tables; the cross-table
-- Behaviours: `people.card.counts-are-over-answers-with-their-state`, `explore.count.cross-table-of-two-fields`
-- Tests: test_people_card_counts.py, test_cross_table.py (to write)
+#### Step 3.3 — Questions about people as counted tables; the cross-table; words against categories
+- Behaviours: `people.card.counts-are-over-answers-with-their-state`, `explore.count.cross-table-of-two-fields`, `terms.things.words-and-categories-are-shown-against-each-other`
+- Tests: test_people_card_counts.py, test_cross_table.py, test_words_against_categories.py (to write)
 - Depends on: 2.4, 3.1
 - Size: S
 
