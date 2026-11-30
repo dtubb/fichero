@@ -131,7 +131,7 @@ def views(rng: str = "30", today: str = "") -> dict:
     first = query(f"SELECT {b} b FROM rows WHERE {w} AND ts IS NOT NULL ORDER BY ts LIMIT 1")
     last = query(f"SELECT {b} b FROM rows WHERE {w} AND ts IS NOT NULL ORDER BY ts DESC LIMIT 1")
     if not first:
-        return {"range": rng, "unit": unit, "buckets": [], "landings": [], "cost": {}, "checks": {}, "alerts": {}, "rungs": [], "lanes": []}
+        return {"range": rng, "unit": unit, "buckets": [], "landings": [], "cost": {}, "checks": {}, "alerts": {}, "rungs": [], "lanes": [], "phases": [], "runners": [], "hand_landings": 0}
     buckets = [r["b"] for r in query(f"SELECT strftime(g, '%Y-%m-%d') b FROM generate_series(date_trunc('{unit}', TIMESTAMP '{first[0]['b']}'), "
                                      f"TIMESTAMP '{last[0]['b']}', INTERVAL 1 {unit}) t(g)")]
 
@@ -146,6 +146,16 @@ def views(rng: str = "30", today: str = "") -> dict:
         return {k: [round(v.get(x) or 0, 2) for x in buckets] for k, v in out.items()}
     kind = "regexp_replace(split_part(json_extract_string(raw, '$.what'), ';', 1), '[0-9]+', 'N', 'g')"
     top_kinds = [r["k"] for r in query(f"SELECT {kind} k, count(*) n FROM alerts WHERE {w} GROUP BY k ORDER BY n DESC LIMIT 6")]
+    # a step's phases: each `queue` row's state holds from its ts to the step's next row; only steps with a `landed` row count
+    phase = ("CASE state WHEN 'queued' THEN 'queued' WHEN 'sent' THEN 'writing' WHEN 'said-done' THEN 'said-done' WHEN 'done' THEN 'said-done' "
+             "WHEN 'checking' THEN 'checking' WHEN 'reviewing' THEN 'checking' WHEN 'fixing' THEN 'fixing' WHEN 'red' THEN 'fixing' "
+             "WHEN 'train' THEN 'train' WHEN 'done-not-landed' THEN 'landing' END")
+    phases = query(f"WITH q AS (SELECT lane, step, ts, {phase} p, lead(ts) OVER (PARTITION BY lane, step ORDER BY ts) nxt FROM rows "
+                   f"WHERE event = 'queue' AND step IS NOT NULL AND step <> '-' AND ts IS NOT NULL), "
+                   f"won AS (SELECT DISTINCT lane, step FROM q WHERE EXISTS (SELECT 1 FROM rows r WHERE r.event = 'queue' AND r.state = 'landed' AND r.lane = q.lane AND r.step = q.step AND r.ts >= {since})), "
+                   f"per AS (SELECT p, sum(epoch(nxt) - epoch(ts)) s FROM q JOIN won USING (lane, step) WHERE p IS NOT NULL AND nxt IS NOT NULL AND ts >= {since} GROUP BY lane, step, p) "
+                   f"SELECT p phase, count(*) n, round(median(s), 1) median_s, round(quantile_cont(s, 0.9), 1) p90_s FROM per GROUP BY p")
+    order = ("queued", "writing", "said-done", "checking", "fixing", "train", "landing")
     secs = "COALESCE(seconds, TRY_CAST(json_extract(raw, '$.wall_s') AS DOUBLE))"
     return {
         "range": rng, "unit": unit, "buckets": buckets,
@@ -156,6 +166,10 @@ def views(rng: str = "30", today: str = "") -> dict:
         "rungs": query(f"SELECT json_extract_string(raw, '$.rung') rung, count(*) n, round(avg({secs}), 1) mean, round(quantile_cont({secs}, 0.9), 1) p90, "
                        f"round(100.0 * avg(CASE WHEN ok = false THEN 1 ELSE 0 END), 1) red_pct FROM rows "
                        f"WHERE {w} AND event = 'activity' AND state = 'rung' GROUP BY rung ORDER BY sum({secs}) DESC NULLS LAST"),
+        "phases": sorted(phases, key=lambda r: order.index(r["phase"])),
+        "runners": query(f"SELECT runner, count(*) rungs, round(sum({secs}), 1) AS seconds FROM rows WHERE {w} AND event = 'activity' AND state = 'rung' "
+                         f"AND runner IS NOT NULL GROUP BY runner ORDER BY seconds DESC NULLS LAST"),
+        "hand_landings": query(f"SELECT count(*) n FROM landed l WHERE l.ts >= {since} AND NOT EXISTS (SELECT 1 FROM checks c WHERE json_extract_string(c.raw, '$.head') = l.sha)")[0]["n"],
         "lanes": query(f"SELECT lane, count(*) FILTER (WHERE event = 'queue' AND state = 'landed') landings, round(sum(usd) FILTER (WHERE event = 'cost'), 2) usd, "
                        f"count(*) FILTER (WHERE event = 'queue' AND state = 'red') reds FROM rows WHERE {w} AND lane IS NOT NULL AND lane <> '-' "
                        f"GROUP BY lane HAVING landings > 0 OR usd > 0 ORDER BY landings DESC, usd DESC NULLS LAST"),

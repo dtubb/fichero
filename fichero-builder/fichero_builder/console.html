@@ -566,6 +566,11 @@ function History() {
     </div>
     <h3>Rungs</h3><table><tr><th>rung</th><th>runs</th><th>mean s</th><th>p90 s</th><th>red %</th></tr>
       ${d.rungs.map(r => html`<tr class="row"><td class="mono">${r.rung}</td><td>${r.n}</td><td>${r.mean}</td><td>${r.p90}</td><td>${r.red_pct}</td></tr>`)}</table>
+    <h3>Phases of a landed step</h3><table><tr><th>phase</th><th>steps</th><th>median s</th><th>p90 s</th></tr>
+      ${d.phases.map(p => html`<tr class="row"><td class="mono">${p.phase}</td><td>${p.n}</td><td>${p.median_s}</td><td>${p.p90_s}</td></tr>`)}</table>
+    <h3>Runners</h3><table><tr><th>runner</th><th>rungs</th><th>rung s</th></tr>
+      ${d.runners.map(r => html`<tr class="row"><td class="mono">${r.runner}</td><td>${r.rungs}</td><td>${r.seconds}</td></tr>`)}</table>
+    <p class="muted">${d.hand_landings} landings with no check row at their sha</p>
     <h3>Lanes</h3><table><tr><th>lane</th><th>landings</th><th>cost USD</th><th>red rounds</th></tr>
       ${d.lanes.map(l => html`<tr class="row"><td class="mono">${l.lane}</td><td>${l.landings}</td><td>${l.usd ?? 0}</td><td>${l.reds}</td></tr>`)}</table>`;
 }

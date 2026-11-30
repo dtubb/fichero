@@ -2666,3 +2666,92 @@ def test_ending_a_start_kills_every_process_in_its_group():
     p.wait(timeout=10)
     time.sleep(0.2)
     assert subprocess.run(["pgrep", "-g", str(p.pid)], capture_output=True).returncode == 1, "nothing of the group is left"
+
+
+def test_a_step_red_over_two_sessions_is_sent_max_rounds_times_then_parked_with_every_finding_in_one_alert(state, monkeypatch):
+    """local.speed.rounds-are-capped-per-step: the round count is the step's, kept across a manager's retry; the fourth send never happens."""
+    lane(state)
+    monkeypatch.setattr(queue, "ROUNDS", 2)  # per send, as the default
+    assert queue.MAX_ROUNDS[0] == 3, "[loop].max_rounds defaults to 3"
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "red", "why": f"red {n}", "findings": f"finding-{n} failed", "evidence": "/x/ladder.log"} for n in range(1, 8)]})
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    assert len(fake.sent) == 2 and steps()["1.1"]["state"] == "blocked", "two rounds in the first session, the per-send limit"
+    (a,) = _open_alerts()
+    assert cli.main(["alert", a["id"], "retry", "--state", str(state / "s")]) == 0
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    fixes = [t for t in fake.sent if "finding-" in t]
+    assert len(fixes) + len([s for s in fake.starts if s[1] == "1.1"]) >= 3
+    s = steps()["1.1"]
+    assert s["state"] == "blocked" and s["fix_rounds"] == 3, "the third round counted on the step, then no fourth"
+    (b,) = _open_alerts()
+    assert b["evidence"].endswith("question-m1-1.1.txt"), "the question file, not the last ladder log, is the alert's evidence"
+    text = open(b["evidence"]).read()
+    assert "/x/ladder.log" in text
+    assert "fix rounds spent (3" in b["what"] and [f"finding-{n}" in text for n in (1, 2, 4, 5)] == [True] * 4, "one alert that carries the findings of the three rounds and the last red"
+    assert len([r for r in journal.read() if r.get("state") == "sent" and "fix brief" in r.get("detail", "")]) + len(
+        [r for r in journal.read() if r.get("state") == "queued" and "fix brief" in r.get("detail", "")]) == 3, "three fix briefs in all"
+
+
+def test_a_repeat_waiting_naming_the_same_blocker_is_parked_with_the_first_alert_and_no_retry_session_starts(state, monkeypatch):
+    """local.speed.repeat-waiting-is-not-retried: the blocked-hours retry meets the same wall; its second WAITING adds its text to the first
+    alert's evidence and parks the step, with no second alert."""
+    lane(state)
+    clock = [1_000_000.0]
+    monkeypatch.setattr(queue, "_now", lambda: clock[0])
+    monkeypatch.setattr(queue, "BLOCKED_H", [4.0])
+    fake = Fake()
+    asked = ["the base step 1.0 is not landed: commit abc1234 is not on origin (#7000)", "commit abc1234 is still not on origin; #7000 stays open"]
+    ask = lambda ln: {"moved": False, "waiting": asked[0 if len(_alerts()) == 0 else 1]} if steps()["1.1"]["state"] != "parked" else {"moved": True}  # noqa: E731
+    fake.procs.row = lambda ln: ask(ln) if ln["seq"] in fake.seqs else None
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    (a,) = _alerts()
+    assert steps()["1.1"]["state"] == "blocked" and "abc1234" in a["what"]
+    clock[0] += 5 * 3600
+    starts = len(fake.starts)
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)  # the retry's fresh session asks the same thing
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    assert steps()["1.1"]["state"] == "parked" and len(_alerts()) == 1, "parked, and no second alert"
+    assert "still not on origin" in open(a["evidence"]).read() and "is not landed" in open(a["evidence"]).read(), "the repeat's text is added to the first alert's file"
+    assert len(fake.starts) == starts + 1, "the one retry session is all there is"
+    clock[0] += 9 * 3600
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    assert len(fake.starts) == starts + 1 and len(_alerts()) == 1, "a parked step is not retried"
+
+
+def test_a_waiting_that_names_another_blocker_is_not_a_repeat():
+    assert queue.same_blocker("base #7000 is not landed", "the design call for #7001") is False
+    assert queue.same_blocker("base #7000 is not landed", "still waiting on #7000") is True
+    assert queue.same_blocker("pinned scripts/release-all.sh needs approval", "scripts/release-all.sh again") is True
+    assert queue.same_blocker("local.speed.cap-parks-at-a-step-boundary is unclear", "what does local.speed.cap-parks-at-a-step-boundary mean?") is True
+    assert queue.same_blocker("use and/or here", "and/or there") is False and queue.same_blocker("it defaced the page", "defaced again") is False
+    assert queue.same_blocker("edit docs/a/spec.md first", "docs/a/spec.md still wrong") is True
+    assert queue.same_blocker("which cap?", "which cap?") is False, "no number, commit, file or behaviour id: not named"
+
+
+from test_dry_run import HEALTHY, TOML, _ended_run  # noqa: E402  (the run's fakes: a worker turn that ends with no DONE)
+
+
+@pytest.fixture
+def dry_root(tmp_path, monkeypatch):
+    (tmp_path / "harness.toml").write_text(TOML)
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    monkeypatch.setenv("FICHERO_HARNESS_REG", str(tmp_path / "reg"))
+    return tmp_path
+
+
+def test_a_turn_that_ends_on_a_command_still_running_is_nudged_once_with_no_alert_and_a_second_such_turn_is_an_alert(dry_root):
+    """local.speed.waiting-on-a-running-command-is-nudged: the first such end is one message to run it in the foreground and finish; no alert."""
+    from fichero_builder import run
+    wait = {**HEALTHY, "idle": True, "turns": 2, "last_text": "I started the generator and the full test run; the tests are still running, so I am waiting for them."}
+    told, steps_, watch = _ended_run(dry_root, [HEALTHY, wait, wait, wait, wait, wait])
+    assert told == [run.RUNNING_NUDGE.format(sha="aaaa111")] and "foreground" in told[0]
+    assert steps_ == [] and watch == [], "no alert and no turn-ended row for the first one"
+
+
+def test_a_second_turn_that_ends_on_a_command_still_running_is_the_alert_of_today(dry_root):
+    from fichero_builder import run
+    wait = {**HEALTHY, "idle": True, "turns": 2, "last_text": "I started the generator and the full test run; the tests are still running, so I am waiting for them."}
+    again = {**HEALTHY, "idle": True, "turns": 3, "last_text": "The generator is still running in the background; nothing else yet."}
+    told, steps_, watch = _ended_run(dry_root, [HEALTHY, wait, HEALTHY, again, again, again, again])
+    assert len(told) == 2 and told[0] == run.RUNNING_NUDGE.format(sha="aaaa111") and told[1].startswith("Your turn ended without the DONE line")
+    assert len(steps_) == 1 and "no DONE" in steps_[0]["waiting"] and len(watch) == 1, "the second such turn is the alert of today"

@@ -538,3 +538,57 @@ def test_a_train_that_cannot_run_records_its_error_with_the_path_and_the_traceba
     (row,) = [r for r in journal.read() if r.get("event") == "train" and r.get("result") == "error"]
     assert row["path"] == "/Users/Shared/fichero-pinned/pinned-abc/x"
     assert "Traceback (most recent call last)" in row["traceback"] and "boom" in row["traceback"]
+
+
+def _held_train(tmp):
+    (tmp / "b1").write_text("brief")
+    queue.add("la", "/w/la", "1", str(tmp / "b1"), [1])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=1.0)
+    queue.save(lanes)
+
+
+def test_a_train_whose_rules_do_not_load_follows_the_landed_code_at_once_and_starts_once_more_then_one_alert(world, monkeypatch):
+    """local.speed.train-follows-code-on-a-rules-error: an unknown [check] key: one follow, one more start, then one alert and the step waits."""
+    tmp, _clock = world
+    _held_train(tmp)
+    fake, starts, follows = Fake(), [], []
+    fake.procs.root = str(tmp)
+    monkeypatch.setattr(queue, "follow_landed", lambda root, out=print: follows.append(root) or "followed abc123456")
+    monkeypatch.setattr(queue, "FOLLOWED", [False])
+
+    def refuse(spec, tid, **k):
+        starts.append(tid)
+        raise ValueError("harness.toml [check]: unknown keys ['guards_from_actions']")
+    fake.procs.train_run = refuse
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(fake.procs, None)
+    for t in list(queue.BUILDS):
+        t.join(5)
+    assert follows == [str(tmp)] and len(starts) == 2 and starts[0] == starts[1], "one follow, one more start"
+    assert queue.FOLLOWED[0] is True, "the loop re-execs onto the followed code at once"
+    alerts = [r for r in journal.read() if r["event"] == "alert"]
+    assert len(alerts) == 1 and "could not run" in alerts[0]["what"], "the second failure is one alert"
+    s = queue.load()[0]["steps"][0]
+    assert s["state"] == "train" and not s.get("train_id"), "the step waits for the next train: not landed, not sent back"
+
+
+def test_a_rules_error_the_followed_code_clears_raises_no_alert(world, monkeypatch):
+    tmp, _clock = world
+    _held_train(tmp)
+    fake, starts = Fake(), []
+    fake.procs.root = str(tmp)
+    monkeypatch.setattr(queue, "follow_landed", lambda root, out=print: "followed abc123456")
+    monkeypatch.setattr(queue, "FOLLOWED", [False])
+
+    def once_then_green(spec, tid, **k):
+        starts.append(tid)
+        if len(starts) == 1:
+            raise ValueError("harness.toml [check].parallel: must be a positive integer")  # a bad value, not only an unknown key
+        return train.Result(id=tid, steps=[x["key"] for x in spec], landed=[x["key"] for x in spec], result="green")
+    fake.procs.train_run = once_then_green
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(fake.procs, None)
+    for t in list(queue.BUILDS):
+        t.join(5)
+    assert len(starts) == 2 and not [r for r in journal.read() if r["event"] == "alert"]

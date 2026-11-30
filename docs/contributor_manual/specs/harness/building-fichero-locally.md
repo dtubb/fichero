@@ -5072,33 +5072,33 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
 
 ### Behaviours
 
-- `local.speed.history-shows-phases-and-runners` [GAP] — the history views (`/api/history`, the console's History page)
+- `local.speed.history-shows-phases-and-runners` [OK] — the history views (`/api/history`, the console's History page)
   carry, for the range asked: each phase of a landed step (queued, writing, said-done, checking, fixing, train, landing)
   with its median and 90th percentile; each check runner with its rung count and rung seconds; and the count of `landed`
   rows whose sha has no `check` row. Today the views have rungs with no runner and no phase, and the review of
-  2026-11-30 could measure none of the three. Test: an owed test in fichero-builder/tests/test_status_page.py (a
+  2026-11-30 could measure none of the three. Test: fichero-builder/tests/test_status_page.py (a
   fixture journal with two steps and two runners gives the three tables). (#6589)
-- `local.speed.rounds-are-capped-per-step` [GAP] — a step's fix rounds are counted on the step across sessions, retries
+- `local.speed.rounds-are-capped-per-step` [OK] — a step's fix rounds are counted on the step across sessions, retries
   and send-backs; when the count passes `[loop].max_rounds` (default 3) the step is not sent again: it is parked with
   one alert that carries every finding of its rounds. A manager's answer to that alert is the only thing that sends it
   again. Today the limit is two rounds per send and a send-back sets the count to 0; two steps took 24 and 25 rounds.
-  Test: an owed test in fichero-builder/tests/test_loop.py (a step red four times over two sessions is sent three
+  Test: fichero-builder/tests/test_loop.py (a step red over two sessions is sent three
   times, then parked with one alert). (#6589)
-- `local.speed.repeat-waiting-is-not-retried` [GAP] — a WAITING for a step whose last WAITING is unanswered and names
+- `local.speed.repeat-waiting-is-not-retried` [OK] — a WAITING for a step whose last WAITING is unanswered and names
   the same blocker (the same issue number, commit, file or behaviour id) adds its text to the first alert and parks the
   step; the `[loop].blocked_hours` retry does not start a session for it. Today the retry starts a fresh session that
-  asks again: 7 of the last 25 questions were repeats. Test: an owed test in fichero-builder/tests/test_loop.py (two
+  asks again: 7 of the last 25 questions were repeats. Test: fichero-builder/tests/test_loop.py (two
   WAITING texts naming one commit make one alert and no retry). (#6589)
-- `local.speed.waiting-on-a-running-command-is-nudged` [GAP] — a turn that ends with no DONE line and whose last text
+- `local.speed.waiting-on-a-running-command-is-nudged` [OK] — a turn that ends with no DONE line and whose last text
   says a test, a generator or another command is still running gets one message telling the session to run it in the
   foreground and finish; no alert is written, and a second such turn in the same step is an alert as today. 5 of the
-  last 25 questions were of this kind. Test: an owed test in fichero-builder/tests/test_loop.py (the nudge is sent
+  last 25 questions were of this kind. Test: fichero-builder/tests/test_loop.py (the nudge is sent
   once; the second time is an alert). (#6589)
-- `local.speed.train-follows-code-on-a-rules-error` [GAP] — a train that cannot start because its rules do not load (an
+- `local.speed.train-follows-code-on-a-rules-error` [OK] — a train that cannot start because its rules do not load (an
   unknown key, a bad value) makes the loop follow the landed builder code at once, whatever `[loop].follow_min_s` says,
   and start the train once more; a second failure is one alert and the steps wait. No step is landed or sent back by a
-  train that did not run. Today each train fails until the next timed follow: three trains on 2026-11-28. Test: an owed
-  test in fichero-builder/tests/test_train_queue.py (an unknown `[check]` key: one follow, one more start, then one
+  train that did not run. Today each train fails until the next timed follow: three trains on 2026-11-28. Test:
+  fichero-builder/tests/test_train_queue.py (an unknown `[check]` key: one follow, one more start, then one
   alert). (#6589)
 - `local.speed.worker-starts-with-the-code-index-loaded` [GAP] — `builder run` delivers the brief only once the code
   index's server has answered, with the index's tools in the session's tool list; when it does not answer in 60 s the

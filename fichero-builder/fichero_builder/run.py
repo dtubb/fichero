@@ -117,6 +117,8 @@ def real_procs(home, worktree) -> Procs:
 
 
 WAITING = re.compile(r"^WAITING:[ \t]*(\S.*)$", re.M)  # #6855: a worker's end line when it needs an answer, not more work
+RUNNING = re.compile(r"\bstill (?:running|executing)\b|\bin the background\b", re.I)  # local.speed.waiting-on-a-running-command-is-nudged: a turn's last text saying a command has not finished
+RUNNING_NUDGE = "Your turn ended while a command was still running: run it in the foreground, wait for it, then end your turn with the exact line DONE {sha}"
 DONE = re.compile(r"^DONE ([0-9a-f]{7,40})\b", re.M)  # the brief's end line: DONE <short sha of the branch head>
 HANDOFF_READY = "HANDOFF READY"
 PART_LEFT = re.compile(r"(?m)^PART (\d+) left:[ \t]*(\S.*)$")  # a batch's end lines for parts the worker did not finish: PART 2 left: why
@@ -274,6 +276,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
     base0, first_commit = base, None
     rules_bad = False  # the last read of the rules failed (one alert per spell)
     ended_ticks = 0  # ticks a delivered message's turn ended with no DONE, WAITING or handoff line (local.run.turn-ended-without-done-alerts)
+    running_nudged = False  # the one "run it in the foreground" nudge of this step
     unsaid, nudged = 0, False  # ticks idle with the branch moved and no good DONE line (defect 2: a worker that commits and never says it)
     outstanding, sent_turn = (outstanding if attach else True), -1  # feed: a step is out; and the turn it went in at, so the last step's DONE text is not read as this one's
     # #6589 2026-11-20: a DONE counts only if printed after THIS message was delivered: a prompt arrived since it was sent (the session
@@ -281,11 +284,11 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
     sent = {"prompts": -1, "text": "", "at": started, "words": "", "again": 0}
 
     def step_done(sha: str, moved: bool, **more) -> None:
-        nonlocal outstanding, base, unsaid, nudged, ended_ticks
+        nonlocal outstanding, base, unsaid, nudged, ended_ticks, running_nudged
         journal.append("step", task=name, seq=seq, sha=sha, moved=moved, context=state.get("context", 0), window=spend.window, model=model,
                        **({"left": [{"part": int(n), "why": w[:300]} for n, w in PART_LEFT.findall(state.get("last_text", ""))]} if PART_LEFT.search(state.get("last_text", "")) else {}), **more)
         out(f"{name}: step {seq} {'done at ' + sha[:9] if moved else 'ended with no commit'}")
-        outstanding, base, unsaid, nudged, ended_ticks = False, sha, 0, False, 0
+        outstanding, base, unsaid, nudged, ended_ticks, running_nudged = False, sha, 0, False, 0, False
     while True:
         procs.sleep(tick_s)
         now = procs.now()
@@ -354,7 +357,15 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         ended = (hook_turn(name, sent["at"]) or (state.get("last_text", "") if idle else "")) if feed is not None and outstanding and delivered else ""
         if ended and not DONE.search(ended) and not WAITING.search(ended) and HANDOFF_READY not in ended:
             hd = procs.head()
-            tail, ended_ticks = ended.strip()[-300:], ended_ticks + 1
+            tail = ended.strip()[-300:]
+            if not running_nudged and RUNNING.search(tail) and not tail.endswith("?"):
+                running_nudged = True  # one nudge, no alert row; the next such turn takes the path below
+                words = RUNNING_NUDGE.format(sha=hd[:7])
+                journal.append("watch", task=name, what=f"nudge: {words}")
+                procs.tell(pane, words)
+                sent["at"], sent["text"] = now, state.get("last_text", "")  # the hook's old file and this text say nothing about the reply
+                continue
+            ended_ticks += 1
             if ended_ticks == 1:
                 journal.append("watch", task=name, what=f"turn-ended-no-done: {tail}")
                 if tail.endswith("?"):  # a question: the same ask alert as WAITING, answered by send-back into this session
