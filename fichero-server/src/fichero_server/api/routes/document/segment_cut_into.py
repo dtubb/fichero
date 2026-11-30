@@ -109,7 +109,11 @@ def _action_cut_into(db: Any, params: SegmentCutIntoParams, ctx: ActionContext):
     from fichero_server.api.routes.document import segment_readings
 
     texts = segment_readings.counting_texts(db, list(lines.values()))
-    no_reading = [line.id for line in lines.values() if not texts.get(line.id, "").strip()]
+    # A line with no transcription still counts as read when any other kind counts, as `segment.cut_words` reads it.
+    no_reading = [
+        line.id for line in lines.values() if not texts.get(line.id, "").strip()
+        and not any(text.strip() for _id, text in segments._counting_readings(db, line.id).values())
+    ]
     if no_reading:
         raise HTTPException(status_code=422, detail={
             "message": f"{len(no_reading)} of the lines have no reading yet: read them first", "no_reading": no_reading})
