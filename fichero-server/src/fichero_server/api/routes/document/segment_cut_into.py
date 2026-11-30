@@ -106,10 +106,10 @@ def _action_cut_into(db: Any, params: SegmentCutIntoParams, ctx: ActionContext):
         lines.update(_lines_of(db, regions))
     if not lines and not words:
         raise HTTPException(status_code=422, detail="the selected regions have no lines to cut")
-    no_reading = [
-        line.id for line in lines.values()
-        if not any(text.strip() for _id, text in segments._counting_readings(db, line.id).values())
-    ]
+    from fichero_server.api.routes.document import segment_readings
+
+    texts = segment_readings.counting_texts(db, list(lines.values()))
+    no_reading = [line.id for line in lines.values() if not texts.get(line.id, "").strip()]
     if no_reading:
         raise HTTPException(status_code=422, detail={
             "message": f"{len(no_reading)} of the lines have no reading yet: read them first", "no_reading": no_reading})
