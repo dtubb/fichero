@@ -50,7 +50,7 @@ struct SidebarRowActivityChurnTests {
         withObservationTracking { _ = boxA.inputs } onChange: { toldA = true }
         withObservationTracking { _ = boxB.inputs } onChange: { toldB = true }
 
-        store.workflowStatusOverrides["a1"] = .processing
+        store.applyEngineItemStates(["a1": "running"])
         store.refreshRowActivity()
 
         #expect(toldA && !toldB)

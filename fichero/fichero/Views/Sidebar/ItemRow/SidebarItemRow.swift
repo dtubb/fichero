@@ -193,7 +193,7 @@ struct SidebarItemRow: View {
         // re-renders only the rows whose activity changed (2026-11-17 sidebar churn).
         let inputs = activityBox?.inputs ?? RowActivityBox.Inputs()
         return ContainerActivity.resolve(
-            isSelfProcessing: inputs.isSelfProcessing || doc.status == .processing,
+            isSelfProcessing: inputs.isSelfProcessing,
             busyChildren: inputs.busyChildren,
             totalChildren: inputs.totalChildren
         )

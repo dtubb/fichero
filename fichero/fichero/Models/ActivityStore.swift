@@ -43,6 +43,9 @@ final class ActivityStore: ChangeEventConsumer {
     /// `/changes/stream` event would (#2479). Nil on local hosts, where those
     /// mutations already arrive on the dedicated change stream (no double-apply).
     var changeRouter: (@MainActor (ChangeEvent) -> Void)?
+    /// Takes the engine's per-item states (`GET /api/activity/item-states`, #7119), read whenever the job tree changes.
+    @ObservationIgnored var onItemStates: (@MainActor ([String: String]) -> Void)?
+    @ObservationIgnored private var itemStatesRead = false
 
     // ─── Backend-work surface (#2279) ──────────────────────────────────────────
     /// The most recent in-flight backend task (e.g. an import or batch the engine
@@ -287,7 +290,8 @@ final class ActivityStore: ChangeEventConsumer {
                 if let announce { announce(said) } else { Self.postAnnouncement(said) }
             }
             jobsReadOnce = true
-            if backgroundJobs != snapshot.jobs {
+            let changed = backgroundJobs != snapshot.jobs
+            if changed {
                 rereadTreesOnJobsChange(from: backgroundJobs, to: snapshot.jobs)
                 if Self.aFindDocumentsRunEnded(from: backgroundJobs, to: snapshot.jobs) { findDocumentsRunsEnded += 1 }
                 backgroundJobs = snapshot.jobs
@@ -295,6 +299,10 @@ final class ActivityStore: ChangeEventConsumer {
                 EngineRestartPolicy.runningJobs = snapshot.jobs.filter { $0.state == .running }.count
             }
             await followProjectRun(in: snapshot.jobs)
+            if let onItemStates, changed || !itemStatesRead {
+                onItemStates(try await activityService.itemStates())
+                itemStatesRead = true
+            }
             if let library { setLoadFailure(nil, library: library.id, source: .jobs) }
             jobsPollSucceeded()
         } catch {
