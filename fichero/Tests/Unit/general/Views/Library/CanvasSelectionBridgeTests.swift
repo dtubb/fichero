@@ -175,3 +175,33 @@ struct CanvasSelectionBridgeTests {
     }
 
 }
+
+/// #7114: a click on the Canvas must do what a click in List or Icons does — set the shared
+/// selection, root the Reader/Inspector/Source on the item, and claim pane focus (the Inspector
+/// follows the focused pane; without the claim it kept showing the folder's selection).
+@Suite("A canvas click selects like a list click (#7114)")
+struct CanvasClickOutcomeTests {
+    @Test("one clicked item: the selection and the Reader's document are that item")
+    func singleClick() {
+        let outcome = LibraryView.canvasClickOutcome(forCanvasNodeIds: ["doc:doc-1"])
+        #expect(outcome.selection == ["doc-1"])
+        #expect(outcome.previewDocumentId == "doc-1")
+        #expect(outcome.claimsPaneFocus)
+    }
+
+    @Test("a multi-select sets the whole selection and roots no single document")
+    func multiSelect() {
+        let outcome = LibraryView.canvasClickOutcome(forCanvasNodeIds: ["doc:a", "doc:b"])
+        #expect(outcome.selection == ["a", "b"])
+        #expect(outcome.previewDocumentId == nil)
+        #expect(outcome.claimsPaneFocus)
+    }
+
+    @Test("a click on empty canvas clears the item selection and still claims focus")
+    func emptyClick() {
+        let outcome = LibraryView.canvasClickOutcome(forCanvasNodeIds: [])
+        #expect(outcome.selection.isEmpty)
+        #expect(outcome.previewDocumentId == nil)
+        #expect(outcome.claimsPaneFocus)
+    }
+}

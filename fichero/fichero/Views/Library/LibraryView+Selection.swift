@@ -66,22 +66,34 @@ extension LibraryView {
         Binding(
             get: { Self.canvasNodeIds(forSelection: selection) },
             set: { newNodeIds in
-                selection = Self.librarySelection(forCanvasNodeIds: newNodeIds)
-                // A canvas click must SELECT the document app-wide, exactly like a
-                // grid click — so the preview and inspector follow it and it reads
-                // as selected (Daniel: clicking a document on the 2D canvas doesn't
-                // select it). This bridge wrote only `selection`, so the node
-                // highlighted but nothing rooted the preview — `handleTap` does
-                // that for the grid modes. Root the preview on a SINGLE selected
-                // document, through the SAME seam handleTap uses; a multi-select
-                // marquee (or a clear) leaves the preview where it is, because
-                // there is no one document a range is "about".
-                if let docId = Self.singleSelectedDocumentId(forCanvasNodeIds: newNodeIds),
+                // A canvas click is a click in this pane: the same three effects as `handleTap`
+                // (#7114) — the shared selection, pane focus (the Inspector follows the focused
+                // pane), and the preview rooted through the same seam. A multi-select or a clear
+                // leaves the preview where it is: no one document a range is "about".
+                let outcome = Self.canvasClickOutcome(forCanvasNodeIds: newNodeIds)
+                selection = outcome.selection
+                if outcome.claimsPaneFocus { onRequestFocus() }
+                if let docId = outcome.previewDocumentId,
                    let doc = documents.first(where: { $0.id == docId })
                     ?? documentStore.currentDocuments.first(where: { $0.id == docId }) {
                     previewSelectedDocument(doc)
                 }
             }
+        )
+    }
+
+    /// What a write of `nodeIds` from the canvas does to the window. `nonisolated`: pure, testable off-main.
+    nonisolated struct CanvasClickOutcome: Equatable {
+        let selection: Set<String>
+        let previewDocumentId: String?
+        let claimsPaneFocus: Bool
+    }
+
+    nonisolated static func canvasClickOutcome(forCanvasNodeIds nodeIds: Set<String>) -> CanvasClickOutcome {
+        CanvasClickOutcome(
+            selection: librarySelection(forCanvasNodeIds: nodeIds),
+            previewDocumentId: singleSelectedDocumentId(forCanvasNodeIds: nodeIds),
+            claimsPaneFocus: true
         )
     }
 
