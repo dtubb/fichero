@@ -284,9 +284,6 @@ struct EntityDigestContent: View {
     @State var isLoading = false
     /// Why this entity's stored vector is out of date, from the inspector payload (#5360); nil when current.
     @State private var staleReason: String?
-    /// The claim being edited from a biography sentence's "[Edit]" run (#4833).
-    /// Read/written only from the Biography extension file — internal.
-    @State var editingBiographyClaimId: String?
     /// The engine's readable paragraph, Dev tier only (#4852). Internal: read/written from the Readable extension.
     @State var readable: ReadableEntry?
     @State var readableFailure: String?
@@ -299,7 +296,7 @@ struct EntityDigestContent: View {
                 // 1. Header
                 headerSection
 
-                // 2. Biography (Reconstructed prose)
+                // 2. The entry composer's summary line; the entry itself is in the Reader (#4838)
                 biographySection
 
                 if Self.showsReadableParagraph { readableSection }

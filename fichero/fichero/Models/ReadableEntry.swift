@@ -63,6 +63,9 @@ struct ReadableEntry: Decodable, Equatable {
         return try decoder.decode(ReadableEntry.self, from: data)
     }
 
+    /// The Inspector's one summary line: the engine's first sentence.
+    var summaryLine: String? { sentences.first?.text }
+
     /// The statement ids a citation link names, in the order the sentences cite them.
     var citedClaimIds: [String] { sentences.flatMap(\.claimIds) }
 
