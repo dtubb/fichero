@@ -4975,9 +4975,16 @@ def _loaded_work_queued(keys: list[str], lane: "_Lane") -> bool:
 
 
 def _kraken_pages_in_flight() -> bool:
-    """Whether a Kraken run has a page inside or waiting for its gate: part of what a claim's hold is worked out from."""
+    """Whether a Kraken run has a page inside or waiting for its gate, or a recipe run is going (running, not paused):
+    between two pages of a run Kraken's reader stays loaded and no embed takes its memory (#7187, owner ruling: no
+    embedding during a recipe run; the bulk embed follows the run). Part of what a claim's hold is worked out from."""
     vision = sys.modules.get("fichero_server.workflows.tools.vision_base")
-    return vision is not None and vision._KrakenPageGate.in_flight > 0
+    if vision is not None and vision._KrakenPageGate.in_flight > 0:
+        return True
+    runner = sys.modules.get("fichero_server.execution.runner")
+    return runner is not None and any(
+        state.get("status") in ("accepted", "running") for state in list(runner._running_workflows.values())
+    )
 
 
 def _heavy_switch(loaded: str | None, model: str | None) -> bool:
