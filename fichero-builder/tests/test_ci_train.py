@@ -170,6 +170,8 @@ def test_the_workflow_runs_on_train_branches_and_train_gate_is_green_when_each_t
     assert set(tiers) >= {"engine", "builder", "swift", "contracts"}
     for k in tiers:
         assert "needs.changes.outputs." in wf["jobs"][k]["if"], f"{k} runs only when the diff touches it"
+        if k == "swift" and wf["jobs"][k]["continue-on-error"] is True:
+            continue  # hosted.swift-job-on-xcode-27: report-only until its first runs are read, so never a train's red yet
         assert "refs/heads/train/" in str(wf["jobs"][k]["continue-on-error"]), f"{k}: a train's red is red"
     gate = wf["jobs"]["train-gate"]
     assert set(gate["needs"]) == set(tiers) and gate["if"] == "always()"
