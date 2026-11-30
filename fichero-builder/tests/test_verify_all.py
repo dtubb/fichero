@@ -101,3 +101,25 @@ def test_the_nightly_full_verify_never_waits_on_the_lanes_ladder_slots(world, mo
         t.start()
         t.join(20)
     assert out and out[0]["parts"]["build"]["ok"], "the nightly's build waited on the lanes' ladder slots"
+
+
+def test_a_red_part_prints_every_failed_guards_whole_output_and_the_full_tier_gives_guards_a_longer_timeout(world, monkeypatch, capsys):
+    """#7178: the nightly log of a red verify-all was four lines (each part's last 300 characters); ten guards read red with no reason,
+    most likely time-outs at the per-batch 60 s under the nightly's load."""
+    root, _seen, _ok = world
+    seen = []
+    monkeypatch.setattr(check_tool, "load", lambda r: check_tool.Config(build_paths=("fichero/",)))
+    monkeypatch.setattr(check_tool, "guards", lambda tree, cfg: (seen.append(cfg.guard_timeout_s), {"ok": False, "reason": "", "results": [
+        {"name": "check_a", "ok": True, "stdout_tail": "fine"},
+        {"name": "check_b", "ok": False, "exit_code": 1, "timed_out": True, "seconds": 60, "stdout_tail": "line one\nline two", "stderr_tail": "Traceback boom"}]})[1])
+    from types import SimpleNamespace
+    real = verify.verify
+    monkeypatch.setattr(verify, "verify", lambda r, full=False: real(r, jail_required=False, full=full))
+    assert verify.main(SimpleNamespace(root=root, full=True, build=False)) == 1
+    out = capsys.readouterr().out
+    assert "check_b: exit 1, TIMED OUT after 60 s" in out and "line one\nline two" in out and "Traceback boom" in out and "fine" not in out
+    assert seen == [verify.NIGHTLY_GUARD_TIMEOUT_S]
+    verify.main(SimpleNamespace(root=root, full=False, build=False))
+    assert seen[-1] == check_tool.Config().guard_timeout_s
+    (row, _row2) = [r for r in journal.read() if r["event"] == "verify"]
+    assert "output" not in row["parts"]["guards"]
