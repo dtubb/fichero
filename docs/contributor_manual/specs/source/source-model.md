@@ -1156,6 +1156,16 @@ held; see "Where the staged plan's phases live"):
   teacher model's reasons are kept for training only (`distill.set.keeps-reasons` in
   `compute/distillation.md`), and the rationale of a statement's date or place is the knowledge graph's (`EvidentialDateRange.rationale`,
   `EvidentialPlace.rationale` in `models/knowledge.py`).*
+- `source.store.int-columns-are-bigint` — **[OK]** (#5059, closed) a persisted int field does not cap at INT32: 20 GB of
+  free space saves. Built: the type map emits BIGINT for a Python `int`, and an older library's narrow integer
+  columns are widened when it opens, once, with the rows unchanged and each widened column named in the log; a
+  listed set of counters and bounded ordinals is left narrow, each one judged
+  (`fichero-server/src/fichero_server/db/__init__.py`, `_NARROW_INT_TYPES`). Tests:
+  `fichero-server/tests/unit/db/test_int_columns_are_bigint.py::TestTheTypeMap::test_int_maps_to_bigint`,
+  `::TestTheTypeMap::test_a_fresh_library_stores_the_value_that_failed`,
+  `::TestAnExistingLibraryIsWidenedOnOpen::test_widening_twice_changes_nothing_the_second_time`,
+  `::TestTheRealLibrarySchema::test_no_registered_model_has_a_narrow_int_column`,
+  `::TestTheExemptionListIsCompleteAndJudged::test_the_blocked_set_is_exactly_the_judged_list`.
 
 Where the promises in "What stands on segments" are pinned: search landing on a segment and
 vectors, `source.derived.recomputable` (segments) with `source.search.hit-names-its-segments` and

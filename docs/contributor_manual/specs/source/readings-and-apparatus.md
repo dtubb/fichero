@@ -433,6 +433,15 @@ Readings
   and five more).
   Was `[PARTIAL]` only because #4934 was open when the tags were swept (an `[OK]` under an open issue was
   lowered); #4934 and #5175 are closed and both cited tests are in the tree.
+- `source.reading.a-correction-reaches-the-page-text` — **[PARTIAL]** (#5077) a reading correction on a converted page
+  reaches the Reader: the Reader shows `Document.page_content`, and a correction to a segment's reading updates it.
+  Built: `Document.page_content` is a cache of the page's derived text with one writer, refreshed inside the
+  correcting action; undo puts it back and search is embedded again with the corrected text
+  (`fichero-server/src/fichero_server/actions/page_text_cache.py`). Tests:
+  `fichero-server/tests/unit/api/test_page_content_is_a_cache.py::TestAReadingChangeRefreshesTheCache::test_a_correction_reaches_page_content`,
+  `::test_undo_puts_the_cache_back`, `::test_search_is_re_embedded_with_the_corrected_text`. Not built: a Swift test
+  that a correction made outside the Reader (the Inspector's Edit…, a segment verb) is then what the Reader's pane
+  shows; not seen on screen.
 - `source.reading.kraken-line-is-its-own` — **[OK]** (#5500, 2026-10-11) a line Kraken reads carries
   its own reading and nothing else: the page's text is the read lines joined, and each line's reading is
   exactly its own slice of it, so no line shows its neighbour's words. A line Kraken finds but reads as
@@ -885,7 +894,12 @@ Marks and descriptions
 - Tests: fichero-server/tests/unit/check/test_which_reading_counts_after_the_tie.py (extended)
 - Size: M
 
-#### Step 1.5 — The Inspector's Text section shows which reading a correction corrects (#5153)
+#### Step 1.5 — A correction made outside the Reader is what the Reader's pane then shows (#5077)
+- Behaviours: `source.reading.a-correction-reaches-the-page-text`
+- Tests: fichero-server/tests/unit/api/test_page_content_is_a_cache.py (extended), fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended)
+- Size: S
+
+#### Step 1.6 — The Inspector's Text section shows which reading a correction corrects (#5153)
 - Behaviours: `source.reading.corrections-are-new`
 - Tests: fichero/Tests/Unit/general/Models/InspectorTextReadingTests.swift (extended)
 - Size: S

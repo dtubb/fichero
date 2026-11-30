@@ -443,7 +443,7 @@ targets are at least 44 pt.
   the Pencil. *Tests:* `fichero-server/tests/unit/api/test_segment_create_from_stroke.py`;
   `fichero/Tests/Unit/general/Views/Source/MarkerToolTests.swift`.
   *Built note (#6412):* the Marker sends its stroke to the shown pass (`ocrGeometryPassId`); on a page whose segments are not saved rows yet (an unconverted artifact) it refuses with a logged reason and makes nothing.
-- `segment-editor.paintbrush` — **[PARTIAL]** (→ #4941; app + engine) the Paintbrush paints along a line of ink with a
+- `segment-editor.paintbrush` — **[PARTIAL]** (→ #4941, #6513; app + engine) the Paintbrush paints along a line of ink with a
   finger, the pointer or the Pencil; the painted area is the outline, its centreline is the
   baseline. The app sends the stroke as points with a width each (the slider's; pressure is
   **off by default** and an option in the tool's popover turns it on, owner 2026-11-13); the
@@ -467,6 +467,9 @@ targets are at least 44 pt.
   has a result artifact (it was dropped there before, with a log line only); a page with no saved segments refuses with a
   message on the page. The tool row calls it **Line Brush** ("paint along a line of writing to make a line") and the Brush
   **Select Brush** ("brush over segments to select them").
+  *Not yet (#6513):* `source.editor.paint-fits-a-shape` in `../source/segment-editor.md` describes the same tool with
+  another wire shape (an anchor kind `stroke`, the engine fitting the shape to the ink under it); the two lines are not
+  merged, the owner chooses which stands. What is built is this line's `brush_stroke`.
 
 - `segment-editor.one-tool` — **[OK]** (#6734, owner 2026-11-19) the tool row is one choice: exactly one tool is active
   and shown. The Knife, Marker, Order, Select Brush and Line Brush leave Select empty while chosen (`chooseSegmentTool`);
@@ -841,10 +844,14 @@ See section 7.2 below for what exists. The design:
   that row, and the row shows the insertion line with its circle (`ReadingOrderMove.move`, `OrderListDropReorderTests.swift`).
   *Not built:* the line's indent to a deeper level (a drop lands in the level the list shows), a drop above or below a
   region row (a drop on one nests). Needs an on-screen check.
-- `segment-editor.shortcuts-for-everything` — **[GAP]** (→ #4941; app; refines `source.editor.keyboard-complete`) every
+- `segment-editor.shortcuts-for-everything` — **[GAP]** (→ #4941, #6514; app; refines `source.editor.keyboard-complete`) every
   verb in this file is in the menu bar under Segment with its shortcut, in the context menu of a
   segment, and on the pane head; the map below is the one list, and
   `MenuShortcutUniquenessTests` reads it.
+  *Not built (#6514, "Shortcuts for Show Withdrawn Readings and the new Segments bar buttons ... Check
+  MenuShortcutUniquenessTests before choosing"):* Show Withdrawn Readings has no chord (`ShowWithdrawnReadingsToggle` in
+  `fichero/fichero/App/Menus/ViewMenuPaneSections.swift` carries no `.keyboardShortcut`), and the map below names none
+  for it or for Edit Points and Rename (the Knife has K and Split under pointer ⌘⇧K).
 
 ### iPad and touch
 

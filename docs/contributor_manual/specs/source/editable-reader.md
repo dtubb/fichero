@@ -249,22 +249,13 @@ audit row, one ⌘Z, worked out by the engine.
 
 ### Structure, undo, other people
 
-- `reader.edit.return-and-backspace` [PARTIAL] (#5001) — Return splits a line and Backspace joins
-  two, as built (`source.textedit.return-splits-the-line`, `…backspace-joins-in-reading-order`).
-  When the line has word segments the cut falls between words.
-- `reader.edit.one-undo-per-edit` [OK] (#5001) — a run of typing on one line is one reading,
-  one audit record and one ⌘Z; the word changes it caused come back with it.
-  Built: `fichero/fichero/Views/Reader/Knowledge/ReaderTextEditRunner.swift` (one `readingEdit` is one
-  `representation.create`); the retiring is read from the counting line reading, so the undo brings the words back.
-  Tests: `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift::testARunOfTypingIsOneReadingOneAuditOneUndo`,
-  `fichero-server/tests/unit/api/test_a_word_left_out_of_its_line_is_retired.py::test_the_word_the_edit_took_out_stops_counting_and_undo_brings_it_back`.
-- `reader.edit.someone-elses-edit` [OK] (#5001) — an edit to a line someone else has changed
-  since is refused and the person keeps their words (`source.textedit.stale-keeps-your-words`).
-  Built: `representation.create` answers 409 to a stale `expected_counting_id`; the Mac bridge answers the page with the
-  words kept (`ReaderTextEdit.staleAnswer` in `fichero/fichero/Views/Reader/Knowledge/ReaderTextEdit.swift`).
-  Tests: `fichero-server/tests/unit/api/test_stale_keeps_your_words.py`,
-  `fichero-server/tests/unit/api/test_reader_stale_keeps_your_words.py::test_a_stale_line_is_held_never_re_sent`,
-  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift::testATypedLineAgainstAReadingThatNoLongerCountsKeepsTheWordsAndNamesWhatCounts`.
+Return and Backspace, one undo for a run of typing, and an edit to a line someone else has changed since (#5001)
+are defined once, in `segment-editor.md`: see `source.textedit.return-splits-the-line`,
+`source.textedit.backspace-joins-in-reading-order`, `source.textedit.a-run-of-keys-is-one-action` and
+`source.textedit.stale-keeps-your-words`. The three lines this spec held for them (return-and-backspace,
+one-undo-per-edit, someone-elses-edit) became this pointer on 2026-11-30; their built notes and tests are on those
+four lines.
+
 - `reader.edit.typing-never-waits` [PARTIAL] (#5289) — what is typed shows at once. Saving a line
   redraws that page only, never the whole Reader, on a document of any length. A budget for the
   save is open question 6.
@@ -281,7 +272,7 @@ everything the line editor does is an existing audited action (`representation.c
 a script or an agent can do it too; the behaviour is `source.editor.agent-parity` in
 [`segment-editor.md`](segment-editor.md), which applies unchanged.
 
-- `source.lineeditor.one-path` — **[PARTIAL]** (#5209) every home saves a line the way the Reader does.
+- `source.lineeditor.one-path` — **[PARTIAL]** (#5209, #5201) every home saves a line the way the Reader does.
   - The message is `ReaderTextEdit.Message.edited`, `basedOn` the reading shown, run through
     `ReaderTextEditRunner`.
   - One field's run of typing is one `representation.create`, a person's correction of the reading shown.
@@ -379,7 +370,7 @@ a script or an agent can do it too; the behaviour is `source.editor.agent-parity
 - Size: S
 
 #### Step 1.3 — Typing on a line of the Content view, with Return's cut between words (#5001)
-- Behaviours: `reader.edit.content-is-editable-by-line`, `reader.edit.return-and-backspace`
+- Behaviours: `reader.edit.content-is-editable-by-line`
 - Tests: fichero-server/tests/unit/api/test_return_splits_the_line.py (extended), fichero-server/tests/unit/api/test_reader_typing.py (extended), fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended)
 - Size: M
 

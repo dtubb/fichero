@@ -257,12 +257,23 @@ below rather than folded in on a title match.
   states (a click, a search step, and a scroll all move the SAME focus) is exactly what those
   two behaviors already guarantee for the claim-following case; this issue extends the same
   mechanism to word-level clicks and to search. Not built.
-- `reader.page.inline-transcription-editing` — **[GAP]** (#4375) editing a page's transcription
+- `reader.page.inline-transcription-editing` — **[PARTIAL]** (#4375) editing a page's transcription
   directly in the WebKit reader, in place, rather than requiring a trip to the inspector.
   The issue's own scoping is the honest one: the mechanic (`contenteditable` + the existing
   script bridge) is easy; the integrity work is real (offset remapping for dependent KG/bbox
   spans, the audited save path, concurrent-write watermarking, diplomatic-vs-normalized
   ambiguity). Not built.
+  Was `[GAP]` and "Not built" until 2026-11-30, no longer true since a page that has a line map is typed on in place
+  in the Reader: the served page is `contenteditable` where the engine is in reach
+  (`fichero-server/src/fichero_server/api/templates/document_view.html`), a run of typing on a line is one audited
+  `representation.create` with ⌘Z, and an edit against a reading that no longer counts is refused with the words
+  kept (`fichero/fichero/Views/Reader/Knowledge/ReaderTextEdit.swift`). Tests:
+  `fichero-server/tests/unit/api/test_reader_typing.py::test_typing_in_a_line_is_that_line_and_nothing_else`,
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift` (`testARunOfTypingIsOneReadingOneAuditOneUndo`,
+  `testATypedLineAgainstAReadingThatNoLongerCountsKeepsTheWordsAndNamesWhatCounts`). The rules are the
+  `source.textedit.*` lines in `../source/segment-editor.md` and the homes are in `../source/editable-reader.md`.
+  Not built: a page with text and no lines (`reader.edit.a-page-without-lines-is-editable`); not checked here: the
+  remapping of knowledge and box spans after an edit, and the diplomatic and normalized levels.
 - `reader.page.highlight-layer-precedence` — **[GAP]** (#4355) with several highlight kinds
   now live in the Reader (find-in-page matches, recognized-text bounding boxes, knowledge
   highlights, selection/annotations), which one is visually "in front" should be a function of
@@ -369,7 +380,7 @@ Also waiting on the same not-yet-existing spec, from #248:
 | #1194 | reader-view | `reader.lens.book-view-not-yet-built` | GAP |
 | #4597 | reader-view | `reader.page.selection-scope` | GAP |
 | #4405 | reader-view | `reader.page.word-level-source-and-find` | GAP |
-| #4375 | reader-view | `reader.page.inline-transcription-editing` | GAP |
+| #4375 | reader-view | `reader.page.inline-transcription-editing` | PARTIAL |
 | #4355 | reader-view | `reader.page.highlight-layer-precedence` | GAP |
 | #5466, #5473 | reader-view | `reader.highlight.search-hits-all-lit` | OK |
 | #3805 | reader-view | `reader.page.transcript-wraps-not-clips` | BROKEN |
@@ -395,6 +406,10 @@ recommendation for which one carries the work.
 ## Triaged from the backlog (2026-10-04)
 - `reader.page.selected-page-scope` — **[PARTIAL]** (#4559, #6579) selecting one page of a PDF shows that page in breadcrumb, preview and Reader, and the Reader lists only that page, not the whole document transcript. *Owner 2026-11-13 (#6579): the build is `reader.content.page-only-by-default` below. Built: the transcript tab asks for the selected page alone (`ReaderContentScope.pageIds`, `ReaderContentScopeTests`).*
 - `reader.content-always-present` — **[GAP]** (#1445) Every page always shows a Content area (empty placeholder, never 'No transcript') and it refreshes live after Transcribe; same root cause as #5077.
+  Was: "same root cause as #5077" no longer a cause that is open: a correction now reaches the page text the Reader
+  shows (`source.reading.a-correction-reaches-the-page-text` in `../source/readings-and-apparatus.md`,
+  `fichero-server/tests/unit/api/test_page_content_is_a_cache.py`). Not yet re-checked: this line's own two clauses,
+  the Content area on a page with no text and the refresh after Transcribe.
 - `reader.webcontent-gpu-crash-free-switching` — **[GAP]** (#1615) Switching documents or folders never kills the WebKit GPU process; recovery exists (06a32b50a) but the cause is unproven.
 - `reader.ios.page-fills-pane` — **[GAP]** (#2497) on iPhone the reader page fits the available width with minimal margin, and double-tapping an icon in the library opens the preview (single tap selects).
 - `reader.keyboard.navigate-without-mouse` — **[GAP]** (#3688) in the Reader, keys move between pages, jump by paragraph, move focus between entities/claims and trigger source-reveal, wrapping the WebKit content.

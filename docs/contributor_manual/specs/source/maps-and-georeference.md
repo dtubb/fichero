@@ -449,7 +449,7 @@ The coordinate reference system
   points say it (`fichero-server/tests/unit/api/test_existing_coordinates_declare_wgs84.py::test_a_claim_an_older_build_wrote_reads_back_as_wgs84`,
   `::test_the_claim_route_says_the_crs_and_refuses_another`, `::test_the_geocoder_writes_wgs84_and_says_so`).
   PARTIAL: no screen shows it.
-- `source.geo.proj-at-build` — **[GAP]** (#4933) CRS conversion uses PROJ shipped with the app at
+- `source.geo.proj-at-build` — **[GAP]** (#4933, → #5124) CRS conversion uses PROJ shipped with the app at
   build time and never downloads code at run time.
 
 Places and gazetteers
@@ -658,7 +658,7 @@ Formats
   real files from the Allmaps CLI's tests, MIT). **Mapwarper GCP CSV: not built** -- no real
   export with a licence was found (mapwarper.net states none for its data; NYPL's warper is
   retired), and a format is built on a real file or not at all.
-- `source.geo.world-file-geotiff` — **[GAP]** (#4946) an affine pass exports as a world file with
+- `source.geo.world-file-geotiff` — **[GAP]** (#4946, → #5125) an affine pass exports as a world file with
   its `.prj`, and any pass as a GeoTIFF of the unwarped image with GCP tie points and the CRS.
   **Not built, and why (2026-09-28, maps C6):** no real world file from a georeferencing tool with a
   stated licence was found -- GDAL's one (`autotest/gdrivers/data/png/test.wld`) states no origin, so
@@ -683,7 +683,7 @@ Formats
   Every write is checked against RFC 7946's rules (`models.geo.geojson_problems`, each rule firing in
   a fixture) (`fichero-server/tests/unit/api/test_place_segments_export_as_geojson.py`). PARTIAL:
   place ENTITIES and entity movements are not written yet.
-- `source.geo.geopackage-out` — **[GAP]** (#4946) the same layers export as a GeoPackage in any
+- `source.geo.geopackage-out` — **[GAP]** (#4946, → #5126) the same layers export as a GeoPackage in any
   CRS.
 - `source.geo.linked-places-out` — **[PARTIAL]** (#4946) place entities export as Linked Places Format
   with names, geometries, time spans and gazetteer links.
@@ -697,7 +697,7 @@ Formats
   PARTIAL: one place per call (no whole-library export yet), no screen, and not validated against
   the LPF JSON schema -- its repository states no licence, so the schema is not vendored; each
   geometry is checked against RFC 7946 instead.
-- `source.geo.duckdb-spatial` — **[GAP]** (#4946) spatial questions in the engine use DuckDB
+- `source.geo.duckdb-spatial` — **[GAP]** (#4946, → #5126) spatial questions in the engine use DuckDB
   Spatial shipped at build time, never installed at run time.
 - `source.geo.fixtures-licensed` — **[PARTIAL]** (#4946) every vendored geographic fixture is real
   output from other software with a provenance row naming its source, licence and fetch date, and

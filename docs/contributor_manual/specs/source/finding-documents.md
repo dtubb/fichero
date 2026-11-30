@@ -164,11 +164,14 @@ involve the company it names. Lessons the tool must carry:
   verso and duplicate findings are unchanged. *Test:*
   `fichero-server/tests/unit/finddocs/test_uncertain_text_is_not_evidence_5675.py`.
   *Not built: the look of the page (an image embedding), a language model's surprise at the join.*
-- `finddocs.kinds.prototypes` — **[PARTIAL]** (#5550) each proposed document is matched to a prototype or
+- `finddocs.kinds.prototypes` — **[PARTIAL]** (#5550, #5675) each proposed document is matched to a prototype or
   proposes a new one, and its attribute values are filled from the pages and cited to them. **Built
   2026-10-07 (engine):** the kind is the strongest opening cue's (VISTOS: Sentencia; a salutation:
   Carta or Letter; Telegrama: Cable), else a ruling or closing cue's; it is proposed as a prototype key,
   made on accept when the project has none of that name. *Not built: attribute values filled and cited.*
+  Not built (#5675, noted 2026-11-30): a proposed document for which no kind and no date were found is named
+  "Document" (`fichero-server/src/fichero_server/finddocs/propose.py`); the run the issue reports proposed one
+  92-page document of that name. No line says what such a document is called.
 - `finddocs.groups.and-order` — **[PARTIAL]** (#5550) documents are proposed into groups by shared
   parties, case numbers, dates and replies, each group with an order and its reasons. **Built
   2026-10-07 (engine):** parties are read after "contra", "demandante", "demandado", "v.", a letter's

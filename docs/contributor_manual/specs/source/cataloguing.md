@@ -208,6 +208,12 @@ declarations, the two walks and the templates are `attributes-and-prototypes.md`
 - Depends on: 1.1
 - Size: S
 
+#### Step 1.4 — A Spanish folder description carries no English marker (#6277)
+- Behaviours: `catalogue.description-marker-is-in-its-own-language`
+- Tests: fichero-server/tests/unit/recipes/test_catalogue_promote_scope_arrangement_6267.py (extended)
+- Depends on: 1.1
+- Size: S
+
 ### Stage 2 — Fields that map to the standards and say where a value came from
 
 #### Step 2.1 — A field's declaration carries its ISAD(G) and Dublin Core mapping (#5365)

@@ -1273,6 +1273,12 @@ its basis, and it learns from the project's booked costs (`designer.budget.estim
   `fichero-server/tests/unit/recipes/test_estimate_learns_from_booked_usage_6294.py::test_with_nothing_booked_the_figure_is_assumed`,
   `fichero-server/tests/unit/recipes/test_estimate_learns_from_booked_usage_6294.py::test_booked_pages_replace_the_assumption_with_their_median_and_say_how_many`,
   `fichero-server/tests/unit/recipes/test_estimate_learns_from_booked_usage_6294.py::test_a_page_with_several_rows_counts_once_and_another_model_is_not_mixed_in`.
+  Was: the sentence "A run's own booked cost replaces the assumption for its remaining pages, so a cap set at the
+  estimate lets a run finish" is no longer part of what this [OK] claims since the 2026-11-27 split: it is
+  `designer.budget.running-run-reads-its-booked-cost` [GAP], and the booked figure is read where a plan is made
+  (`fichero-server/src/fichero_server/recipes/cloud_cap.py`, `estimate_on`; the plan route), not by a running run
+  (checked 2026-11-30). The "*Test:*" sentence's "a cap set at the new estimate is not refused" is asserted by none of
+  the three tests named by path.
 - `designer.budget.running-run-reads-its-booked-cost` [GAP] (#6294) — split from
   `designer.budget.estimate-from-booked-usage` (manager 2026-11-27 retag); what that line left: a run's own booked
   cost replacing the assumption for its remaining pages, mid-run, so that a cap set at the estimate lets the run

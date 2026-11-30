@@ -316,6 +316,17 @@ Rules for every format
   (the pass and its segments, the file and checksum it records, not the working pass, nothing
   overwritten). The file itself is kept with its pass and comes back byte for byte
   (`fichero-server/tests/unit/api/test_import_keeps_its_original.py`, #5149).
+- `source.format.import-keeps-its-file` — **[PARTIAL]** (#5149) the imported file (PAGE, ALTO, TEI, hOCR, YOLO) is kept
+  with its pass, shown in the Inspector's Making section, and a person can view it. Built: the pass names its file
+  and `GET /api/segments/passes/{pass_id}/original` gives it back byte for byte
+  (`fichero-server/src/fichero_server/api/routes/document/segments.py`); the Making section offers Show Original on a
+  pass that has one and As Imported… in its export menu
+  (`fichero/fichero/Views/Inspector/Source/Sections/InspectorMakingSection.swift`). Tests:
+  `fichero-server/tests/unit/api/test_import_keeps_its_original.py::test_the_pass_names_its_file_and_the_file_comes_back_byte_for_byte`,
+  `::test_a_pass_not_made_from_a_file_has_no_original`,
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift` (`testExportChoicesOfferWhatTheEngineWritesPerPassAndAsImportedIsTheFile`).
+  Not built: a Swift test that pins Show Original (which passes offer it, and what the sheet shows); not seen in the
+  running app.
 - `source.reading.line-from-its-words` — **[PARTIAL]** (→ #5433, applying the 2026-09-28 ruling that
   word readings retire in favour of LINE readings) a file that brings text only on its WORDS (an
   ALTO `String@CONTENT`, an hOCR `ocrx_word`, a PAGE `Word/TextEquiv` under a line with none of its
@@ -883,6 +894,11 @@ backlog" below. A paired line (`…-in` · `…-out`) is named by both ids.
 - Behaviours: `source.format.everywhere`, `source.format.export-page-as-offers-every-choice`
 - Tests: fichero-mcp/tests/test_mcp_server.py (extended), fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended)
 - Size: M
+
+#### Step 2.4 — A test pins Show Original for a pass made from a kept file (#5149)
+- Behaviours: `source.format.import-keeps-its-file`
+- Tests: fichero-server/tests/unit/api/test_import_keeps_its_original.py (extended), fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended)
+- Size: S
 
 ### Stage 3 — The one stream carries segments
 

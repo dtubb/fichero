@@ -719,7 +719,7 @@ Identity and versions
   has no entries to move.
 
 Shape and images
-- `source.segment.shape-kinds` — **[OK]** (#4925 closed; `test_anchor_shapes.py::TestEachKindStoresAndReadsBack`) a segment's shape is a point, a line, an area or a stretch of
+- `source.segment.shape-kinds` — **[OK]** (#4925 closed; `fichero-server/tests/unit/models/test_anchor_shapes.py::TestEachKindStoresAndReadsBack`) a segment's shape is a point, a line, an area or a stretch of
   time; it may have more than one.
   Built: `SourceAnchor.shapes` (`fichero-server/src/fichero_server/models/anchors.py`, `AnchorShape`)
   is a list of shapes of five kinds: `rect`, `polygon` (closed, three points or more), `path`
@@ -944,7 +944,22 @@ Passes, orders, links
   comparing two passes side by side (`git grep -n -i -E 'comparePasses|PassCompare' -- fichero/fichero`
   finds nothing). Which pass is shown is `source.editor.pass-shown-is-picked` in
   `segment-editor.md`.
-- `source.pass.never-overwrites` — **[OK]** (#4921; pinned by `tests/unit/api/test_segments_write_actions.py::TestPassesNamedAuthoredNeverOverwrite::test_two_passes_keep_separate_segments_second_touches_no_row_of_first`) two layouts of one page are two passes, both kept.
+- `source.pass.never-overwrites` — **[OK]** (#4921, #4993; pinned by `tests/unit/api/test_segments_write_actions.py::TestPassesNamedAuthoredNeverOverwrite::test_two_passes_keep_separate_segments_second_touches_no_row_of_first`) two layouts of one page are two passes, both kept.
+  Built (#4993, closed; "Re-running a vision tool on a hand-edited page fails the run instead of saving a new result"): a
+  rerun on a page a person has edited saves a new result and leaves the edited rows alone; the match that picks a
+  result to overwrite skips converted ones (`fichero-server/src/fichero_server/workflows/tools/vision_base.py`). Tests:
+  `fichero-server/tests/unit/api/test_segment_corrections_survive_a_rerun.py::TestARerunOnAnEditedPage`
+  (`test_the_image_path_saves_a_new_artifact_and_leaves_the_edited_rows_alone`,
+  `test_a_pdf_page_rerun_saves_a_new_artifact_and_says_nothing_failed`).
+- `source.pass.a-person-deletes-a-pass` — **[OK]** (#5227, closed) a person deletes a pass they do not want from the
+  app: the Inspector's Making section offers Delete Pass on a pass, it is one audited `segment.pass_delete`, and ⌘Z
+  brings the pass back. A pass still read from an older result is not offered the button. Built:
+  `PassDeletion` in `fichero/fichero/Models/WorkingPassChoice.swift`, called from
+  `fichero/fichero/Views/Inspector/Source/Sections/InspectorMakingSection.swift`. Tests:
+  `fichero/Tests/Unit/general/Models/PassDeletionTests.swift` (the request's body; which passes are offered),
+  `fichero-server/tests/unit/api/test_segments_write_actions.py::TestPassDeleteAndRestore::test_pass_delete_undo_calls_pass_restore_and_brings_it_back`.
+  No test drives the button in the view. A delete that fails is `affordances.failure.delete-order-alerts` in
+  `../ui/affordances-and-commands.md`.
 - `source.pass.compose-from-layers` — **[GAP]** (#5232, DRAFT for ruling) a person composes a new pass
   from layers of existing passes (regions from one, lines and words from another); its segments
   are new copies, each matched to the segment it came from, and lines sit in the regions that hold
@@ -1011,6 +1026,13 @@ Passes, orders, links
   — it reads `Document.page_content`, and the app contains no reference to the derived-text route at
   all (#5077). Search and export are unverified in either direction. A behaviour naming three
   surfaces needs evidence from those surfaces; a passing engine test is not it.
+  Was: "the Reader is known NOT to -- it reads `Document.page_content`" as a defect, no longer true since
+  `Document.page_content` is a cache of the working pass's derived text with one writer, refreshed by a correction
+  and by choosing another working pass (`fichero-server/src/fichero_server/actions/page_text_cache.py`;
+  `fichero-server/tests/unit/api/test_page_content_is_a_cache.py::TestAReadingChangeRefreshesTheCache::test_a_correction_reaches_page_content`,
+  `::TestAChangeOnAPassNobodyReadsDoesNotDerive::test_choosing_that_pass_as_the_working_pass_does_refresh`). The behaviour's
+  own line is `source.reading.a-correction-reaches-the-page-text` in `readings-and-apparatus.md`. Not checked: search
+  and export.
 - `source.order.named-multiple` — **[OK]** (→ #4930) a source can have several named reading orders,
   each with an author and certainty (`ReadingOrder.certainty`, where `None` means nobody said and
   NOT certainty 0). Two orders hold different sequences over the same segments, deleting one leaves
@@ -1454,6 +1476,21 @@ Storage
   The bulk save joins the caller's transaction and takes the transaction gate before the connection lock, the
   order every other write uses, so an importer's batch does not deadlock against a person's open edit
   (`fichero-server/tests/unit/db/test_db_batch_and_compaction.py::test_save_many_does_not_deadlock_against_an_ambient_transaction_on_another_thread`).
+- `source.store.read-seam-short-reasons-one-edge-tolerance` — **[OK]** (#4955) the follow-ups to the read-only
+  segments seam: a geometry the read rejects gives a short reason, one edge tolerance serves every shape, and a
+  deleted result's boxes are not read. Built: `geometry_problem` carries each error's own first line, not the echoed
+  input (`fichero-server/src/fichero_server/models/segments.py`); a polygon point gets the same edge tolerance as a
+  rectangle (`fichero-server/src/fichero_server/models/anchors.py`); a result has no soft delete, so a deleted one
+  has no row to read. Tests:
+  `fichero-server/tests/unit/api/test_segments_route.py::TestOneBadBoxNeverFailsThePage::test_geometry_problem_is_short_no_echoed_input_no_help_url`,
+  `fichero-server/tests/unit/models/test_anchors.py::TestPolygon::test_polygon_point_within_edge_tolerance_accepted`,
+  `fichero-server/tests/unit/api/test_segments_route.py::TestReadEitherStore::test_deleted_artifact_boxes_are_excluded`.
+  The issue's fourth item, a pass with no usable shapes, is `source.pass.nothing-drawable-never-covers`, which is what
+  keeps #4955 open.
+- `source.store.space-is-reported` — **[GAP]** (#5395) the CLI can say what a library database's space is: today the
+  database grows about 4 MB for each photo transcribed and nothing in the CLI can say what the space is. Not built:
+  no command in `fichero-cli/` reports a database's size or what takes it. The growth itself is
+  `source.words.packed-per-line`.
 - `source.store.never-converted-by-a-migration` — **[OK]** (#4924; pinned by `fichero-server/tests/unit/models/test_store_never_converted_by_a_migration_to_spec.py`) no migration, script, second engine or
   command-line process ever writes a segment record into an existing project; opening a
   project adds empty tables and columns and nothing else. (Replaces
@@ -1653,6 +1690,15 @@ Converting a whole project (ruled 2026-09-20; built after readings are on segmen
   `tests/unit/api/test_conversion_undo_and_refusals.py` (no readings, no delete, and the refusal
   says why). Not yet: the pass's own `text` reads null once its result is gone (its segments carry
   the words), and no app surface offers the delete.
+- `source.convert.nests-by-containment` — **[PARTIAL]** (#5489) a converted result nests by containment (word in line
+  in region), keeps the regions a model found, and has a letter level where the model gives letters. Built: the lines
+  Kraken finds keep its regions as their parents (`parent_box_index`, stored as `parent_segment_id`;
+  `fichero-server/src/fichero_server/llm/kraken_runtime.py`, `fichero-server/src/fichero_server/models/segments.py`),
+  and an imported file's segments nest as the file nests them
+  (`fichero-server/src/fichero_server/api/routes/document/format_import.py`). Tests:
+  `fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py::test_finding_lines_keeps_krakens_regions_as_the_lines_parents`.
+  Not built: nesting for Apple Vision's and a vision model's boxes, which convert flat, and a letter level. The table
+  of producers is in `source-model.md` ("Every output comes into the page").
 
 Representations (from segment-representations.md)
 
@@ -1905,6 +1951,16 @@ step; a behaviour tagged OK is in none.
 #### Step 1.6 — A line's words are one packed row (#5395)
 - Behaviours: `source.words.packed-per-line`
 - Tests: fichero-server/tests/unit/api/ (to write: test_words_are_packed_per_line)
+- Size: M
+
+#### Step 1.7 — The CLI says what a library database's space is (#5395)
+- Behaviours: `source.store.space-is-reported`
+- Tests: fichero-cli/tests/ (to write: test_cli_says_what_the_space_is)
+- Size: S
+
+#### Step 1.8 — A converted result nests word in line in region, and has a letter level (#5489)
+- Behaviours: `source.convert.nests-by-containment`
+- Tests: fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py (extended), fichero-server/tests/unit/api/ (to write: test_conversion_nests_by_containment)
 - Size: M
 
 ### Stage 2 — Pointing and statements
@@ -2193,7 +2249,7 @@ Still open, the representations slice (from the first slice's 'For the owner' li
 - `segments.claims-carry-box-anchor` — **[GAP]** (#970) a claim extracted from transcribed text carries the box/segment it was read from
 - `segment.test.artifact-type-contract-clean` — **[OK]** (#4910) check_artifact_type_contract passes: entity_merge_proposals is produced and queried by name.
   Was tagged GAP (triaged in the first slice's spec). Built: `scripts/check_artifact_type_contract.py` passes on the tree of 2026-11-30 ("every artifact type the client queries is written by some server path"). Tests: `fichero-server/tests/unit/scripts/test_check_artifact_type_contract.py` (the guard can fail, and on the right thing).
-- `geometry.review-word-boxes-on-ink` — **[GAP]** (#4615) word boxes in the Transcription Review artifact sit over the right ink (data-side defect on 9_Hoja_534_Recto).
+- `geometry.review-word-boxes-on-ink` — **[GAP]** (#4615) word boxes in the Transcription Review artifact sit over the right ink (data-side defect on one test page).
 - `source.pass.nothing-drawable-never-covers` **[PARTIAL]** (#4955; the covering half: `test_the_engine_serves_the_drawn_pass.py`; the page saying so, served as `PassRead.shapeless` on the working pass when another pass is drawn: `fichero-server/tests/unit/api/test_pass_nothing_drawable_never_covers_to_spec.py`, written 2026-10-17 and not yet run; owed: the OpenAPI/Swift regen and the app's note): a result whose shapes are all unusable (zero width or height) never hides a lower-ranked result that has boxes to draw, and the page says the chosen result had no usable shapes. (Items 1-3 and the audit-id fix landed in cb304e65a.)
 - `source.store.dense-page-reads-whole-in-bound` **[PARTIAL]** (#4956; the read half: `fichero-server/tests/perf/test_dense_page_whole_read_perf.py`): a dense page (20,000 segments) reads whole, with no filter and cold, in **500 ms, a TARGET** (ruled 2026-10-17; never a measured fact: it is measured by that named perf test on the M4, idle, and the test asserts it only then). One unmeasured run on the busy Pro M1 took 7.2 s, so the read does not meet the target yet and needs work; and moving one box on an already converted page does not re-read every result on that page. Was measured on a real page on 2026-09-27 (the acceptance run; MacBookPro17,1, M1, macOS 27.0, engine from source, median of 5 runs after one discarded cold run, 1-minute load about 15, so void by the trial's rule): listing the segments of the densest test-corpus page (4,525 segments) took 381 ms (max 797 ms), a 20-segment page 20 ms, the library-scoped list paged by 1,000 over 6,739 segments 583 ms, and one line's readings 4.3 ms.
 - `source.pass.keeps-its-own-text` **[GAP]** (#5067): a pass holds its own whole text, even with no lines or with lines that come later, a source may carry several text passes and the person chooses the canonical one, and workflows write their text as a pass, including when they run on lines. (Ruled by the maintainer 2026-10-01.)

@@ -471,4 +471,10 @@ Order: slices 1, 2, 6, 7, 10, 11 and 20 are engine work with no dependency on ea
 parallel lanes with disjoint files; the app slices follow the read (2 → 3).
 
 ## Triaged from the backlog (2026-10-04)
-- `layers.boxes.visible-with-order-numbers` **[GAP]** (#5288): segment boxes are easy to see at a glance on a dark, busy manuscript page, not faint dashes, and the layers menu has an option, off by default and kept per pane, to label each line with its reading-order number and each region with its region order. (Colour by region and reading order is `source.editor.colour.reading-order-gradient` in `source/segment-editor.md`.)
+- `layers.boxes.visible-with-order-numbers` **[PARTIAL]** (#5288): segment boxes are easy to see at a glance on a dark, busy manuscript page, not faint dashes, and the layers menu has an option, off by default and kept per pane, to label each line with its reading-order number and each region with its region order. (Colour by region and reading order is `source.editor.colour.reading-order-gradient` in `source/segment-editor.md`.)
+  Was `[GAP]` until 2026-11-30. Built: each line's reading-order number, drawn on its box under the Show Order Numbers
+  switch (`RegionColours.orderNumbers` in `fichero/fichero/Models/RegionColours.swift`; `showsOrderNumbers` in
+  `fichero/fichero/Views/Preview/ImageViewer/Regions/DocumentOverlay.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/RegionColoursTests.swift` (`orderNumbers`). Not built: a region's own order label
+  (regions and words carry no number); not checked here: whether the switch is off by default and kept per pane, and
+  how the boxes read on a dark page, which needs a look on screen.

@@ -302,6 +302,14 @@ Language and script
   Built: clearing a segment's fact is its own audited action, `segment.facts_clear`
   (`api/routes/document/segments.py`): it names the facts to clear and clears each one's provenance with
   it. No optional field of `segment.update` means "set this to nothing".
+- `source.lang.resolver-reads-the-text` — **[OK]** (#5176, closed) when nothing is stated, the resolver reads the
+  line's own text: an imported Syriac page does not resolve to "English, left to right" by fallback. The letters give
+  the script, said as detected; the script gives the direction; the language is "not determined", naming the script,
+  never guessed from it. A stated script still wins over the letters. Built: `GET /api/source-settings/resolve`.
+  Tests: `fichero-server/tests/unit/api/test_the_resolver_reads_the_text.py::test_a_syriac_line_resolves_syrc_rtl_and_no_guessed_language`,
+  `::test_the_latin_folio_number_resolves_latn_ltr`, `::test_a_stated_script_still_wins_over_the_letters`,
+  `::test_a_line_with_no_text_and_nothing_stated_is_not_determined_never_english`. The direction rungs the Reader and
+  this route share are in `source.dir.per-segment`.
 - `source.lang.cascade` — **[OK]** (→ #4938) language and script inherit downward and can be
   overridden at any level (direction inherits the same way: see `source.dir.per-segment`). The rungs
   are reading → segment → document → project, with a pinned request above all of them; a character
