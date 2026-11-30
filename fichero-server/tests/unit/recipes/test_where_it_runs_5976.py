@@ -68,7 +68,8 @@ def test_a_reader_this_build_cannot_run_names_why_in_every_place():
 def test_a_cloud_reader_runs_at_its_provider_only():
     cloud = card(pin={"cloud": "anthropic", "model": "claude"}, runs_on="cloud:anthropic")
     got = places_it_can_run(cloud, this_mac_gb=16, hf_ready=True, clusters=["acenet"])
-    assert [o["place"] for o in got] == ["provider"] and got[0]["can"]
+    assert [o["place"] for o in got] == ["provider", "huggingface-jobs"] and got[0]["can"]
+    assert not got[1]["can"] and "provider" in got[1]["why"]  # listed with the reason, never hidden (#6406)
 
 
 def test_the_candidate_list_carries_the_options():
@@ -87,3 +88,31 @@ def test_no_option_says_a_size_or_memory_is_not_stated():
     for c in cards_with_no_figures:
         for o in places_it_can_run(c, this_mac_gb=16, hf_ready=True, clusters=["acenet"]):
             assert "not stated" not in o["needs"] + o["why"], o
+
+
+def test_every_reader_lists_hugging_face_jobs_and_a_place_it_cannot_use_says_why_and_what_to_do():
+    """#6406: one rule, the same for every kind of reader: offered, or said in words why not and what to do."""
+    kinds = {
+        "kraken": card(pin={"kraken_hf": "a/b"}),
+        "vlm": card(pin={"hf": "o/vlm", "revision": "main"}, runs_on=discovery.REMOTE_RUNS_ON),
+        "mlx": card(pin={"hf": "mlx-community/x", "revision": "main"}),
+        "trocr": card(pin={"trocr": "x/y"}),
+        "cloud": card(pin={"cloud": "anthropic", "model": "claude"}, runs_on="cloud:anthropic"),
+        "other": card(pin={}),
+    }
+    for kind, c in kinds.items():
+        for ready in (True, False):
+            hf = by_place(places_it_can_run(c, this_mac_gb=16, hf_ready=ready, clusters=[]))[("huggingface-jobs", "Hugging Face Jobs")]
+            assert hf["can"] or hf["why"], (kind, ready)
+            assert not (hf["can"] and hf["why"]), (kind, ready)
+    mlx = by_place(places_it_can_run(kinds["mlx"], this_mac_gb=16, hf_ready=True, clusters=[]))[("huggingface-jobs", "Hugging Face Jobs")]
+    assert "MLX" in mlx["why"] and "transformers" in mlx["why"]
+
+
+def test_with_no_token_the_option_carries_the_set_up_link_and_with_a_token_it_does_not():
+    kraken = card(pin={"kraken_hf": "a/b"})
+    key = ("huggingface-jobs", "Hugging Face Jobs")
+    assert by_place(places_it_can_run(kraken, this_mac_gb=16, hf_ready=False, clusters=[]))[key]["fix"] == "settings:ai"
+    assert by_place(places_it_can_run(kraken, this_mac_gb=16, hf_ready=True, clusters=[]))[key]["fix"] == ""
+    mlx = card(pin={"hf": "mlx-community/x", "revision": "main"})
+    assert by_place(places_it_can_run(mlx, this_mac_gb=16, hf_ready=False, clusters=[]))[key]["fix"] == ""  # a token would not help

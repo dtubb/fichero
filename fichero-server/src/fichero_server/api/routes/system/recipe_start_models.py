@@ -40,6 +40,7 @@ class PlaceOption(BaseModel):
     needs: str = ""
     why: str = Field(default="", description="why it cannot run there, in words")
     blocked: str = Field(default="", description="why the app cannot send there yet, though the model could run there")
+    fix: str = Field(default="", description="what to open to make the place usable: `settings:ai` (add a Hugging Face token); empty when nothing the person can do helps")
 
 
 # =============================================================================

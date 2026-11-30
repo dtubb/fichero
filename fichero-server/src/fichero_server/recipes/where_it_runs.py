@@ -15,10 +15,22 @@ HF_NAME = "Hugging Face Jobs"
 CLUSTER_BLOCKED = ("sending pages from the app to a cluster waits for the app's key and sign-in step (#5238); "
                    "it is not refused for the model")
 NO_HF = "add a Hugging Face token in Settings › AI to run it there"
+#: The link a "what to do" opens: Settings › AI, where the token is added.
+SET_UP_AI = "settings:ai"
 
 
-def _option(place: str, name: str, can: bool, needs: str = "", why: str = "", blocked: str = "") -> dict[str, Any]:
-    return {"place": place, "name": name, "can": can, "needs": needs, "why": why, "blocked": blocked}
+def _option(place: str, name: str, can: bool, needs: str = "", why: str = "", blocked: str = "", fix: str = "") -> dict[str, Any]:
+    return {"place": place, "name": name, "can": can, "needs": needs, "why": why, "blocked": blocked, "fix": fix}
+
+
+def _hf(supported: bool, hf_ready: bool, *, needs: str = "", cannot: str = "") -> dict[str, Any]:
+    """The one Hugging Face Jobs option, the same rule for every reader (#6406): offered; or, for a reader that can run
+    there, held back only by the missing token, with the Set Up link; or, for one that cannot, the reason in words."""
+    if not supported:
+        return _option(HF_JOBS, HF_NAME, False, why=cannot)
+    if not hf_ready:
+        return _option(HF_JOBS, HF_NAME, False, needs=needs, why=NO_HF, fix=SET_UP_AI)
+    return _option(HF_JOBS, HF_NAME, True, needs=needs)
 
 
 def _gb(value: float) -> str:
@@ -50,37 +62,38 @@ def places_it_can_run(card: Card, *, this_mac_gb: float | None, hf_ready: bool,
     kind = _kind(card)
     if kind == "unrunnable":
         why = card.cannot_run_because or "this build cannot run it yet"
-        return [_option(THIS_MAC, "this Mac", False, why=why), _option(HF_JOBS, HF_NAME, False, why=why),
+        return [_option(THIS_MAC, "this Mac", False, why=why), _hf(False, hf_ready, cannot=why),
                 *[_option(CLUSTER, c, False, why=why) for c in clusters]]
     if kind == "cloud":
         provider = card.runs_on.split(":", 1)[1]
-        return [_option(PROVIDER, provider, True, needs="an account and key at the provider; the pages leave this Mac")]
+        return [_option(PROVIDER, provider, True, needs="an account and key at the provider; the pages leave this Mac"),
+                _hf(False, hf_ready, cannot=f"a cloud model runs at its provider ({provider}); Hugging Face Jobs runs open models")]
     size = f"about {_gb(card.size_gb)} to download" if card.size_gb else ""
     if kind == "kraken":
         return [_option(THIS_MAC, "this Mac", True, needs="; ".join(filter(None, ["Kraken, which ships with Fichero", size]))),
-                _option(HF_JOBS, HF_NAME, hf_ready, needs="a Hugging Face account; Kraken runs in the Job",
-                        why="" if hf_ready else NO_HF),
+                _hf(True, hf_ready, needs="a Hugging Face account; Kraken runs in the Job"),
                 *[_option(CLUSTER, c, True, needs="Kraken installed in the job's environment; a login to the cluster",
                           blocked=CLUSTER_BLOCKED) for c in clusters]]
     if kind == "trocr":
         why = "no TrOCR reader runs there yet: the remote reader loads vision-language models and Kraken readers only"
         return [_option(THIS_MAC, "this Mac", True, needs="; ".join(filter(None, ["torch and transformers, which ship with Fichero", size,
                                                        "safetensors download before the run asks"]))),
-                _option(HF_JOBS, HF_NAME, False, why=why), *[_option(CLUSTER, c, False, why=why) for c in clusters]]
+                _hf(False, hf_ready, cannot=why), *[_option(CLUSTER, c, False, why=why) for c in clusters]]
     if kind == "vlm":
         needs = f"a GPU with room for about {_gb(card.size_gb)} of weights" if card.size_gb else "a GPU"
         if card.pin.get("base_model"):
             needs = f"a GPU with room for the adapter's base, {card.pin['base_model']}, and the adapter (the base's size is not listed)"
         return [_option(THIS_MAC, "this Mac", False, why="it has no MLX build, and this Mac runs MLX builds"),
-                _option(HF_JOBS, HF_NAME, hf_ready, needs=needs, why="" if hf_ready else NO_HF),
+                _hf(True, hf_ready, needs=needs),
                 *[_option(CLUSTER, c, True, needs=needs + "; transformers or vLLM", blocked=CLUSTER_BLOCKED)
                   for c in clusters]]
     if kind == "mlx":
         needs = f"{_gb(card.memory_gb)} of unified memory" if card.memory_gb else ""
         fits = not (card.memory_gb and this_mac_gb is not None and card.memory_gb > this_mac_gb)
         why = "" if fits else f"needs {_gb(card.memory_gb)}; this Mac has {_gb(this_mac_gb or 0)}"
-        mlx_only = "an MLX build runs only on a Mac"
+        mlx_only = "an MLX build runs only on a Mac; choose this model's standard (transformers) build to run it on Hugging Face Jobs"
         return [_option(THIS_MAC, "this Mac", fits, needs=needs, why=why),
-                _option(HF_JOBS, HF_NAME, False, why=mlx_only),
+                _hf(False, hf_ready, cannot=mlx_only),
                 *[_option(CLUSTER, c, False, why=mlx_only) for c in clusters]]
-    return [_option(THIS_MAC, "this Mac", True, needs=size)]
+    return [_option(THIS_MAC, "this Mac", True, needs=size),
+            _hf(False, hf_ready, cannot="this reader has no build that runs on Hugging Face Jobs")]
