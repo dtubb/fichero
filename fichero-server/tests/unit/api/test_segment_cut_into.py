@@ -156,3 +156,24 @@ def test_an_unknown_level_is_refused(db, client):
     with pytest.raises(Exception) as refused:
         _cut_into(db, [line], "sentence")
     assert "level" in str(refused.value)
+
+
+def _queries(counts):
+    return counts["query"] + counts["query_in"] + counts["all"]
+
+
+def test_the_no_reading_check_asks_the_same_number_of_questions_for_3_lines_as_for_10(db, client, monkeypatch):
+    from tests.unit.db.test_read_path_queries import _install_query_counter
+
+    doc, pass_id = _page(db, client)
+    lines = [_line(client, doc, pass_id) for _ in range(10)]
+    counts = _install_query_counter(monkeypatch)
+
+    def refused(ids):
+        before = _queries(counts)
+        with pytest.raises(HTTPException) as caught:
+            _cut_into(db, ids, "word")
+        assert caught.value.detail["no_reading"] == ids
+        return _queries(counts) - before
+
+    assert refused(lines[:3]) == refused(lines)

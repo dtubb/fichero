@@ -208,16 +208,19 @@ def _copy(
         copies[old.id] = new
         pairs.append((old, new, is_root))
 
+    from fichero_server.api.routes.document import segment_readings
+
+    counted = segment_readings.counting_readings_of_every_kind(db, [old for old, _new, _is_root in pairs])
     readings: dict[str, str] = {}
     for old, new, is_root in pairs:
         cut_from = new.metadata.get("cut_from_representation_id")
         if cut_from in readings:
             new.metadata["cut_from_representation_id"] = readings[cut_from]
         db.save(new)
-        for kind, (reading_id, content) in segments._counting_readings(db, old.id).items():
-            readings[reading_id] = segments._derived_reading(
-                db, document_id=target_document, segment_id=new.id, kind=kind, content=content, ctx=ctx,
-                derived_from=reading_id,
+        for kind, reading in counted.get(old.id, {}).items():
+            readings[reading.id] = segments._derived_reading(
+                db, document_id=target_document, segment_id=new.id, kind=kind, content=reading.content, ctx=ctx,
+                derived_from=reading.id,
             )
         if not is_root:
             _place_child(db, old, new)

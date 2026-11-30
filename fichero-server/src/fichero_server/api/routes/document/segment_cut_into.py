@@ -110,9 +110,11 @@ def _action_cut_into(db: Any, params: SegmentCutIntoParams, ctx: ActionContext):
 
     texts = segment_readings.counting_texts(db, list(lines.values()))
     # A line with no transcription still counts as read when any other kind counts, as `segment.cut_words` reads it.
+    unread = [line for line in lines.values() if not texts.get(line.id, "").strip()]
+    other_kinds = segment_readings.counting_readings_of_every_kind(db, unread)
     no_reading = [
-        line.id for line in lines.values() if not texts.get(line.id, "").strip()
-        and not any(text.strip() for _id, text in segments._counting_readings(db, line.id).values())
+        line.id for line in unread
+        if not any(reading.content.strip() for reading in other_kinds.get(line.id, {}).values())
     ]
     if no_reading:
         raise HTTPException(status_code=422, detail={
