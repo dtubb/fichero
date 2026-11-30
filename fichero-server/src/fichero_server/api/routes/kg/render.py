@@ -40,8 +40,6 @@ def chat(*args, **kwargs):
     return _impl(*args, **kwargs)
 
 
-router = APIRouter(dependencies=[Depends(whole_library_reader_only)], prefix="/kg/render", tags=["knowledge-graph"])
-
 # Second router: LLM-driven entity operations under /kg/entities
 bio_router = APIRouter(dependencies=[Depends(whole_library_reader_only)], prefix="/kg/entities", tags=["knowledge-graph"])
 

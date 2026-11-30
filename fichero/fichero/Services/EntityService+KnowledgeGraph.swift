@@ -223,10 +223,6 @@ extension EntityService {
         return try ReadableEntry.decode(data)
     }
 
-    func renderKGParagraph(_ body: [String: Any]) async throws -> Data {
-        try await endpointData(path: "/api/kg/render/paragraph", method: "POST", jsonBody: body)
-    }
-
     // #4982: `resetKnowledgeGraph` removed with the server route it called
     // (`POST /api/kg/reset`) — an unaudited, unfiltered, unconfirmed bulk
     // delete of every entity/claim/link, curated or not. This method had no

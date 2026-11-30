@@ -42,9 +42,16 @@ struct EntityReadableEntryView: View {
                 ProgressView("Reading the entry…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .empty:
-                PaneEmptyStateView(reason: "This entity has no statements to read yet.")
+                Text(String(localized: "This entity has no statements to read yet.", comment: "Reader pane when the selected entity has no statements"))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message):
-                PaneEmptyStateView(reason: "The readable entry could not be loaded: \(message)")
+                Text(String(
+                    localized: "The readable entry could not be loaded: \(message)",
+                    comment: "Reader pane on failure; the argument is the error's description"
+                ))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .loaded(let entry):
                 ScrollView {
                     entryText(entry)
@@ -120,12 +127,12 @@ struct EntityReadableEntryView: View {
 }
 
 #Preview("Readable entry") {
-    let entry = EntityReadableEntry(
+    let entry = Components.Schemas.EntityReadableResponse(
         entityId: "e1",
         paragraph: "Ana Reyes wrote the letter. Ana Reyes lived in Seville.",
         sentences: [
-            .init(text: "Ana Reyes wrote the letter.", claimIds: ["c1"]),
-            .init(text: "Ana Reyes lived in Seville.", claimIds: ["c2"])
+            .init(text: "Ana Reyes wrote the letter.", start: 0, end: 27, claimIds: ["c1"], role: "main", revoiced: false),
+            .init(text: "Ana Reyes lived in Seville.", start: 28, end: 55, claimIds: ["c2"], role: "main", revoiced: false)
         ]
     )
     ScrollView {
