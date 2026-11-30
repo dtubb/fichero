@@ -5094,11 +5094,11 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   foreground and finish; no alert is written, and a second such turn in the same step is an alert as today. 5 of the
   last 25 questions were of this kind. Test: fichero-builder/tests/test_loop.py (the nudge is sent
   once; the second time is an alert). (#6589)
-- `local.speed.train-follows-code-on-a-rules-error` [GAP] — a train that cannot start because its rules do not load (an
+- `local.speed.train-follows-code-on-a-rules-error` [OK] — a train that cannot start because its rules do not load (an
   unknown key, a bad value) makes the loop follow the landed builder code at once, whatever `[loop].follow_min_s` says,
   and start the train once more; a second failure is one alert and the steps wait. No step is landed or sent back by a
-  train that did not run. Today each train fails until the next timed follow: three trains on 2026-11-28. Test: an owed
-  test in fichero-builder/tests/test_train_queue.py (an unknown `[check]` key: one follow, one more start, then one
+  train that did not run. Today each train fails until the next timed follow: three trains on 2026-11-28. Test:
+  fichero-builder/tests/test_train_queue.py (an unknown `[check]` key: one follow, one more start, then one
   alert). (#6589)
 - `local.speed.worker-starts-with-the-code-index-loaded` [GAP] — `builder run` delivers the brief only once the code
   index's server has answered, with the index's tools in the session's tool list; when it does not answer in 60 s the
