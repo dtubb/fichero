@@ -12,8 +12,9 @@ private let devLocalLogger = Logger(subsystem: "app.fichero.fichero", category: 
 /// `Configs/DevLocal.xcconfig`), with `FICHERO_PARENT_PID` set to its own pid so the engine exits with it.
 /// Release and Dev Embedded never reach this: they are not `.debugExternal`.
 ///
-/// The app's whole environment goes to the script, so a `FICHERO_LIBRARY_ALLOWED_ROOTS` set by the scheme or an
-/// xcconfig reaches it; the script adds those roots to its defaults and to `rootsFile` (#7104).
+/// Only a named allowlist of the app's environment goes to the script (`allowedEnvironment`: PATH, HOME, TMPDIR,
+/// USER, FICHERO_PYTHON_BIN, FICHERO_LIBRARY_ALLOWED_ROOTS, plus FICHERO_PARENT_PID), so a
+/// `FICHERO_LIBRARY_ALLOWED_ROOTS` set by the scheme or an xcconfig reaches it and Xcode's DYLD_* values do not; the script adds those roots to its defaults and to `rootsFile` (#7104).
 enum DevLocalEngineLauncher {
     struct Launch: Equatable {
         let executable: String

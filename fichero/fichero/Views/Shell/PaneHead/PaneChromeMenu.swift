@@ -164,11 +164,6 @@ struct PaneMenuEntries: View {
         }
     }
 
-    /// The pane in Focus once this pane's Focus entry is chosen: this pane, or none when it was the one in Focus.
-    static func focusing(leaf: UUID?, focused: UUID?) -> UUID? {
-        leaf == focused ? nil : leaf
-    }
-
     private var options: [PaneOption] {
         Self.paneOptions(offersFont: offersFont && fontStore != nil, offersOrder: orderOptions != nil)
     }
@@ -235,7 +230,7 @@ struct PaneMenuEntries: View {
         case .focus:
             // ⌃⌘R from the keyboard; here for the pane it is chosen on (`panes.focus.any-pane-fills-the-screen`).
             Button {
-                windowState?.focusedPaneLeaf = Self.focusing(leaf: leafId, focused: windowState?.focusedPaneLeaf)
+                if let leafId { windowState?.focusedPaneLeaf = Self.focusToggled(leaf: leafId, focused: windowState?.focusedPaneLeaf) }
             } label: {
                 Label(Self.focusTitle(leaf: leafId, focused: windowState?.focusedPaneLeaf), systemImage: "rectangle.inset.filled")
             }

@@ -57,8 +57,8 @@ struct PaneMenuOrderTests {
     @Test("Focus on Pane acts on the pane it is chosen in, and Leave Focus on that same pane")
     func focusActsOnItsOwnPane() {
         let mine = UUID(), other = UUID()
-        #expect(PaneMenuEntries.focusing(leaf: mine, focused: nil) == mine)
-        #expect(PaneMenuEntries.focusing(leaf: mine, focused: other) == mine)
-        #expect(PaneMenuEntries.focusing(leaf: mine, focused: mine) == nil)
+        #expect(PaneMenuEntries.focusToggled(leaf: mine, focused: nil) == mine)
+        #expect(PaneMenuEntries.focusToggled(leaf: mine, focused: other) == mine)
+        #expect(PaneMenuEntries.focusToggled(leaf: mine, focused: mine) == nil)
     }
 }

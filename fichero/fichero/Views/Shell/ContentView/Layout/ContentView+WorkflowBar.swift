@@ -120,7 +120,7 @@ extension ContentView {
                     chatService: chatService
                 )
             }
-            .task {
+            .task(id: appState.isBackendRunning) {
                 // Refresh when the bar appears rather than at launch: the menu
                 // is only consulted here, and a stale tier would offer a model
                 // the user has since changed.
@@ -130,7 +130,8 @@ extension ContentView {
                 // already on, which loses a race with the engine coming up —
                 // the model chip already learned this the hard way, and one
                 // lost race here left the per-step pin menu EMPTY forever.
-                guard await appState.waitForEngineReady() else { return }
+                // Keyed on readiness: the engine is not called before it is up, and the task runs again when it is.
+                guard appState.isBackendRunning else { return }
                 for attempt in 0..<6 {
                     if let loaded = try? await appState.fetchAIDefaults() {
                         cachedAIDefaults = loaded
