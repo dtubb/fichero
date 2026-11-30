@@ -160,4 +160,14 @@ final class AboutInfoTests: XCTestCase {
     func testNoStampShowsNothing() {
         XCTAssertEqual(AboutInfo.buildDetailLines(info: [:], engineVersion: nil, engineCommit: nil), [])
     }
+
+    func testSupportHeaderCarriesTheBuildDetail() {
+        let about = SupportLogs.aboutText(
+            version: "1", build: "2", tier: "dev", osVersion: "27", model: "m", physicalMemory: 1,
+            freeDisk: "1 GB", date: Date(timeIntervalSince1970: 0), buildSha: "2b9b216c34",
+            buildDetail: ["Build 2b9b216c34 on integration", "Tree: clean"]
+        )
+        XCTAssertTrue(about.contains("Build 2b9b216c34 on integration"))
+        XCTAssertTrue(about.contains("Tree: clean"))
+    }
 }

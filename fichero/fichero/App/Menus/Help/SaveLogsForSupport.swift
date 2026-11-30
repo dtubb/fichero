@@ -166,12 +166,13 @@ nonisolated enum SupportLogs {
         physicalMemory: UInt64,
         freeDisk: String,
         date: Date,
-        buildSha: String = "unknown"
+        buildSha: String = "unknown",
+        buildDetail: [String] = []
     ) -> String {
         let memory = ByteCountFormatter.string(fromByteCount: Int64(physicalMemory), countStyle: .memory)
         return """
         Fichero \(version) (\(build))
-        Build: \(buildSha)
+        Build: \(([buildSha] + buildDetail).joined(separator: "\n"))
         Feature tier: \(tier)
         macOS: \(osVersion)
         Model: \(model)
@@ -194,7 +195,8 @@ nonisolated enum SupportLogs {
             physicalMemory: ProcessInfo.processInfo.physicalMemory,
             freeDisk: freeDiskDescription(),
             date: date,
-            buildSha: info["FicheroBuildSHA"] as? String ?? "unknown"
+            buildSha: info["FicheroBuildSHA"] as? String ?? "unknown",
+            buildDetail: AboutInfo.buildDetailLines(info: info, engineVersion: nil, engineCommit: nil)
         )
     }
 
