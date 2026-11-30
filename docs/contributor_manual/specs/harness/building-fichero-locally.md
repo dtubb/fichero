@@ -5084,15 +5084,15 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   again. Today the limit is two rounds per send and a send-back sets the count to 0; two steps took 24 and 25 rounds.
   Test: fichero-builder/tests/test_loop.py (a step red over two sessions is sent three
   times, then parked with one alert). (#6589)
-- `local.speed.repeat-waiting-is-not-retried` [GAP] — a WAITING for a step whose last WAITING is unanswered and names
+- `local.speed.repeat-waiting-is-not-retried` [OK] — a WAITING for a step whose last WAITING is unanswered and names
   the same blocker (the same issue number, commit, file or behaviour id) adds its text to the first alert and parks the
   step; the `[loop].blocked_hours` retry does not start a session for it. Today the retry starts a fresh session that
-  asks again: 7 of the last 25 questions were repeats. Test: an owed test in fichero-builder/tests/test_loop.py (two
+  asks again: 7 of the last 25 questions were repeats. Test: fichero-builder/tests/test_loop.py (two
   WAITING texts naming one commit make one alert and no retry). (#6589)
-- `local.speed.waiting-on-a-running-command-is-nudged` [GAP] — a turn that ends with no DONE line and whose last text
+- `local.speed.waiting-on-a-running-command-is-nudged` [OK] — a turn that ends with no DONE line and whose last text
   says a test, a generator or another command is still running gets one message telling the session to run it in the
   foreground and finish; no alert is written, and a second such turn in the same step is an alert as today. 5 of the
-  last 25 questions were of this kind. Test: an owed test in fichero-builder/tests/test_loop.py (the nudge is sent
+  last 25 questions were of this kind. Test: fichero-builder/tests/test_loop.py (the nudge is sent
   once; the second time is an alert). (#6589)
 - `local.speed.train-follows-code-on-a-rules-error` [GAP] — a train that cannot start because its rules do not load (an
   unknown key, a bad value) makes the loop follow the landed builder code at once, whatever `[loop].follow_min_s` says,
