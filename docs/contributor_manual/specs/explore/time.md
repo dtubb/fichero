@@ -123,6 +123,16 @@ Storylines and arcs
   (born, moved, married, tried, died), as a Reader rendition of that person. Gaps are shown as
   gaps.
 
+Transactions along time (owner 2026-11-30)
+- `explore.time.transactions-along-time` — **[GAP]** (#5032 → #NEW-13) the events a table's rows make (a sale, a
+  lease, a valuation; `structured.claims.rows-make-statements-by-rule`) sit on the timeline as spans as wide as
+  their date is uncertain, a row taking its heading's day of sale where it states none and saying that it did; the
+  rows can be split by any field of the row or of its cards (category of thing, how it left, the acquirer); a bin
+  shows the count and, per unit system, the sum; an event with no date is counted in the undated strip. Built today:
+  the dataset Timeline draws a folder's rows by their date-role attribute (`DatasetTimelineView.swift`); entries of
+  an inventory have no date of their own until the heading's is inherited.
+  *Test (to write):* TransactionTimelineTests.swift.
+
 ## How it is drawn (decided per kind; RULED 2026-09-20)
 
 - **Timeline, bins, life course: native.** Swift Charts already draws the knowledge-graph
@@ -154,3 +164,7 @@ Not blocking: relative dates and claim calendars (extend the claim model now, or
 recommendation is given above; the memory cost is the deciding fact).
 
 **Answered** (design lead 2026-10-04, applying the spec's lean): Storylines and arcs follow the spec's recommendation (HTML first), decided by the measured memory cost.
+
+Asked on 2026-11-30: **an entry with no date of its own.** An inventory row is dated by its heading ("on the fourth
+day") or by the document. Options: (a) the row inherits the nearest heading's date, then the document's, shown as
+inherited and as wide as the source is vague; (b) only rows with a date of their own are drawn. *Lean:* (a).
