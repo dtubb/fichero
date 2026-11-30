@@ -19,6 +19,8 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from _scan_files import scan_rglob
+
 
 def run_otool(binary: Path) -> str:
     return subprocess.run(["otool", "-l", str(binary)], capture_output=True, text=True, check=True).stdout
@@ -46,7 +48,7 @@ def check(app: Path, otool: Callable[[Path], str] = run_otool) -> list[str]:
     app = resolve_app(app)
     problems = []
     contents = app / "Contents"
-    for framework in sorted(contents.rglob("Sparkle.framework")) if contents.is_dir() else []:
+    for framework in sorted(scan_rglob(contents, "Sparkle.framework")) if contents.is_dir() else []:
         problems.append(f"{framework} is in the App Store bundle (App Review 2.4.5(vii))")
     macos = contents / "MacOS"
     binaries = sorted(p for p in macos.iterdir() if p.is_file()) if macos.is_dir() else []
