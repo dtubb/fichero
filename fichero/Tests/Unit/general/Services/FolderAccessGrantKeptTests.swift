@@ -35,17 +35,39 @@ final class FolderAccessGrantKeptTests: XCTestCase {
         XCTAssertEqual(Set(result.bookmarks.keys), ["/Users/Shared/x/Moved"])
     }
 
-    func testUnresolvableBookmarkIsDroppedAndAFailedRefreshKeepsNothingStale() {
+    func testUnresolvableBookmarkIsDroppedAndNamed() {
         let result = FolderAccessManager.restoredBookmarks(
-            ["/a": Data("1".utf8), "/b": Data("2".utf8)],
-            resolve: { data in
-                if data == Data("1".utf8) { throw Refused() }
-                return (URL(fileURLWithPath: "/b"), true)
-            },
-            refresh: { _ in throw Refused() }
+            ["/a": Data("1".utf8)],
+            resolve: { _ in throw Refused() },
+            refresh: { _ in Data() }
         )
         XCTAssertTrue(result.bookmarks.isEmpty)
         XCTAssertTrue(result.folders.isEmpty)
+        XCTAssertEqual(result.dropped.count, 1)
+        XCTAssertTrue(result.dropped[0].hasPrefix("/a:"), result.dropped[0])
+    }
+
+    func testAFailedRefreshKeepsTheStoredEntryAndNamesIt() {
+        let old = Data("old".utf8)
+        let url = URL(fileURLWithPath: "/b")
+        let result = FolderAccessManager.restoredBookmarks(
+            ["/b": old],
+            resolve: { _ in (url, true) },
+            refresh: { _ in throw Refused() }
+        )
+        XCTAssertEqual(result.bookmarks, ["/b": old])
+        XCTAssertEqual(result.folders, [url])
+        XCTAssertEqual(result.dropped.count, 1)
+    }
+
+    func testABookmarkResolvingIntoTheTrashIsDroppedAndNamed() {
+        let result = FolderAccessManager.restoredBookmarks(
+            ["/c": Data("1".utf8)],
+            resolve: { _ in (URL(fileURLWithPath: "/Users/Shared/x/.Trash/c"), true) },
+            refresh: { _ in Data("fresh".utf8) }
+        )
+        XCTAssertTrue(result.bookmarks.isEmpty)
+        XCTAssertEqual(result.dropped.count, 1)
     }
 
     func testPathUnderAGrantedParentNeedsNoNewGrant() {
@@ -70,10 +92,10 @@ final class FolderAccessGrantKeptTests: XCTestCase {
     }
 
     func testTheAlertNamesTheFolderAndWhy() {
-        let request = LibraryAccessGrant.Request(sourceFolder: URL(fileURLWithPath: "/Users/Shared/x/Box/Marshall"))
-        XCTAssertTrue(request.message.contains("/Users/Shared/x/Box/Marshall"), request.message)
+        let request = LibraryAccessGrant.Request(sourceFolder: URL(fileURLWithPath: "/Users/Shared/x/Box/Letters"))
+        XCTAssertTrue(request.message.contains("/Users/Shared/x/Box/Letters"), request.message)
         XCTAssertTrue(request.message.contains("originals"), "it says why: \(request.message)")
-        XCTAssertEqual(request.directoryURL.path, "/Users/Shared/x/Box/Marshall")
+        XCTAssertEqual(request.directoryURL.path, "/Users/Shared/x/Box/Letters")
     }
 }
 #endif

@@ -549,20 +549,30 @@ class FolderAccessManager {
             UserDefaults.standard.set(result.bookmarks, forKey: bookmarksKey)
         }
         for url in result.folders { logger.info("Restored access to: \(url.path)") }
+        for note in result.dropped { logger.error("Bookmark not restored, \(note, privacy: .public)") }
     }
 
     /// Resolve every stored bookmark, minting a stale one again from where it now resolves (a new build's
     /// signature makes the old bookmark stale, #7116) and keeping the result in the stored set. A bookmark that
-    /// will not resolve, resolves into the Trash, or will not refresh is dropped. Nothing here prompts.
+    /// will not resolve or resolves into the Trash is dropped and named in `dropped`; one that will not refresh
+    /// keeps its stored entry and is named in `dropped` too. Nothing here prompts.
     nonisolated static func restoredBookmarks(
         _ stored: [String: Data],
         resolve: (Data) throws -> (url: URL, isStale: Bool),
         refresh: (URL) throws -> Data
-    ) -> (bookmarks: [String: Data], folders: [URL]) {
+    ) -> (bookmarks: [String: Data], folders: [URL], dropped: [String]) {
         var bookmarks: [String: Data] = [:]
         var folders: [URL] = []
+        var dropped: [String] = []
         for (path, data) in stored {
-            guard let (url, isStale) = try? resolve(data) else { continue }
+            let url: URL
+            let isStale: Bool
+            do {
+                (url, isStale) = try resolve(data)
+            } catch {
+                dropped.append("\(path): does not resolve (\(error.localizedDescription))")
+                continue
+            }
             if !isStale {
                 bookmarks[path] = data
                 folders.append(url)
@@ -572,33 +582,18 @@ class FolderAccessManager {
             // bookmark is broken, not moved.
             if url.pathComponents.contains(".Trash") {
                 url.stopAccessingSecurityScopedResource()
+                dropped.append("\(path): resolved into the Trash (\(url.path))")
                 continue
             }
-            guard let fresh = try? refresh(url) else {
-                url.stopAccessingSecurityScopedResource()
-                continue
+            do {
+                bookmarks[url.path] = try refresh(url)
+            } catch {
+                bookmarks[path] = data
+                dropped.append("\(path): stale and not refreshed, kept (\(error.localizedDescription))")
             }
-            bookmarks[url.path] = fresh
             folders.append(url)
         }
-        return (bookmarks, folders)
-    }
-
-    /// The granted folders, for Settings to list.
-    var grantedFolderPaths: [String] {
-        let all = UserDefaults.standard.dictionary(forKey: bookmarksKey) as? [String: Data] ?? [:]
-        return all.keys.sorted()
-    }
-
-    /// Remove one grant: the folder is asked for again the next time it is needed.
-    func removeGrant(path: String) {
-        if let url = accessedFolders.first(where: { $0.path == path }) {
-            url.stopAccessingSecurityScopedResource()
-            accessedFolders.removeAll { $0.path == path }
-        }
-        var all = UserDefaults.standard.dictionary(forKey: bookmarksKey) as? [String: Data] ?? [:]
-        all.removeValue(forKey: path)
-        UserDefaults.standard.set(all, forKey: bookmarksKey)
+        return (bookmarks, folders, dropped)
     }
 
     /// Clear all bookmarks
