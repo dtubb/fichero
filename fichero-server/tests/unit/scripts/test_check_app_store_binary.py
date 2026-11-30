@@ -84,6 +84,11 @@ def test_the_script_exits_nonzero_on_a_missing_app(tmp_path: Path) -> None:
     assert r.returncode != 0
 
 
+def test_the_guards_rung_runs_it_with_no_arguments_and_it_skips() -> None:
+    r = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True)
+    assert r.returncode == 0 and "skipped" in r.stdout
+
+
 def test_the_app_store_configuration_does_not_link_sparkle_strongly() -> None:
     text = XCCONFIG.read_text(encoding="utf-8")
     line = re.search(r"^OTHER_LDFLAGS\[config=App Store\]\s*=\s*(.*)$", text, re.M)

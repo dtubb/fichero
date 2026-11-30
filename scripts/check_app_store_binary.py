@@ -65,8 +65,12 @@ def check(app: Path, otool: Callable[[Path], str] = run_otool) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--app", required=True, type=Path)
+    parser.add_argument("--app", type=Path)
     args = parser.parse_args()
+    if args.app is None:
+        # the guards rung runs every check_*.py with no arguments before any build: no bundle named, nothing to read
+        print("check_app_store_binary: skipped: no build to read (pass --app)")
+        return 0
     problems = check(args.app)
     for p in problems:
         print(f"error: {p}", file=sys.stderr)
