@@ -79,7 +79,7 @@ crops, and under those sheets, shirts, candle holders, chalices. These are **the
 the three lists, and they follow its rules: the project owns them, a person adds, renames, moves and retires them,
 and no model creates or names one. They differ from kinds of event and types of relation in one way: they are a
 tree, and each has questions of its own, so they are stored as the tree of kinds beneath the root kind `thing`
-(`../source/attributes-and-prototypes.md`, section 7), not as a fourth list.
+(`../source/attributes-and-prototypes.md`, section 8), not as a fourth list.
 
 The wall between the lists holds. The inventory's own word for a thing ("sabanas", "un caliz") is the sources'
 category and is kept as written beside the historian's category, never replaced by it. Saying that a source's word
@@ -176,7 +176,7 @@ knowledge-graph browser and is not coming back in that form.
    "proposed by a labelled method", `ontology.kinds.small-closed-set`); (b) it forbids both, and things are placed
    by hand or by the person's own word-to-category rules only. *Lean:* (a).
 2. **Are categories of thing a tree of kinds or a fourth flat list?** *Lean:* a tree of kinds, because each category
-   brings its own questions; asked in full in `../source/attributes-and-prototypes.md`, question 2.
+   brings its own questions; asked in full in `../source/attributes-and-prototypes.md`, question 6.
 3. **Kinds of thing are a closed list changed by a spec change** (`ontology.kinds.beyond-people`): object, building,
    land, image, nature, spiritual being. An inventory also needs book, animal and crop to be told apart. Options:
    (a) they are categories in the project's tree under `thing`, and the closed list stays as it is; (b) the closed

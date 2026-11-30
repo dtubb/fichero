@@ -267,7 +267,7 @@ filter. They are attributes, so they live in this spec and its one value walk, n
   the project's tags; choosing one shows every item with it. Search takes `tag:<name>`.
 - **Shared libraries** carry tags with the item; a person's tag is theirs in the record.
 
-### 6. A card: the prototype on an entity (owner 2026-11-30)
+### 7. A card: the prototype on an entity (owner 2026-11-30)
 
 The owner's question: a diary page becomes its entries, each a record with a kind's fields; can an entity (an
 auctioned object, a buyer, a book) have a record of the same sort, a **card**, with the fields its kind declares,
@@ -308,7 +308,7 @@ machinery with an entity as the holder in place of a node.
   sheets are those kinds' templates. Their text stays in `../kg/kg-entities-and-statements.md`; they are built as
   prototypes, not as columns on the entity table.
 
-### 7. The taxonomy of things is the tree of kinds (owner 2026-11-30)
+### 8. The taxonomy of things is the tree of kinds (owner 2026-11-30)
 
 A project that studies things needs its own categories: textiles and linens, furniture, books, land, religious and
 sacred objects, tools, art, animals, plants and crops; beneath them sub-kinds (sheets, shirts, candle holders,
@@ -524,7 +524,7 @@ the kind. Nothing new is stored.
 
 `catalogue-export.md` stage 1 depends on steps 1.1 to 1.3 here; `../ui/catalogue-table.md` on 2.1.
 
-The card and the taxonomy (sections 6 and 7) have no steps here: their lines are built in `structured-data.md`'s
+The card and the taxonomy (sections 7 and 8) have no steps here: their lines are built in `structured-data.md`'s
 Build order, Steps 2.1 (the card on an entity), 2.2 (the taxonomy), 2.4 (asked fields) and 4.1 (the browser), on
 the resolvers of Stage 1 above.
 
@@ -566,28 +566,28 @@ overriding it; the effective prototype and the origin of every value asserted pe
 4. **Can a recipe step propose tags** (for example, a reader that tags pages "has a map", "damaged")?
    Lean: yes, as proposals the person accepts, like any other attribute a run proposes.
 
-Asked on 2026-11-30, for sections 6 and 7. Each has options and a lean; the sections are written to the lean.
+Asked on 2026-11-30, for sections 7 and 8 (the card and the taxonomy). Each has options and a lean; the sections are written to the lean.
 
-1. **Where does a card live?** Options: (a) on the entity record, which gains a kind and fields through this spec's
+5. **Where does a card live?** Options: (a) on the entity record, which gains a kind and fields through this spec's
    resolvers; (b) a card node per entity in the tree, pointing at the entity; (c) the entity's free metadata, no
    kinds. *Lean:* (a). One record per name is already ruled (`kg.one.entity-is-the-record`); (b) is a second record
    to keep in step, (c) has no questions, no columns and no sources.
-2. **Is the taxonomy the tree of kinds, or a list of terms on a field?** Options: (a) the tree of kinds beneath
+6. **Is the taxonomy the tree of kinds, or a list of terms on a field?** Options: (a) the tree of kinds beneath
    `thing`, so a category brings its own questions and counts roll up; (b) one `category` field with a controlled
    list; (c) concepts of `../explore/concepts-and-terms.md`. *Lean:* (a), with plain descriptors (material, colour,
    condition) as lists. (c) is the wrong owner: a concept is defined over passages and marked yes or no by the
    historian, and no run may propose one.
-3. **One category for a thing, or several?** Options: (a) one, which gives the card its fields, with the engine's
+7. **One category for a thing, or several?** Options: (a) one, which gives the card its fields, with the engine's
    kinds of thing still a set (an image that is an object and a spiritual being); (b) several categories, the card
    showing the union of their fields. *Lean:* (a): counts by category then add up to the whole.
-4. **May a run propose which category a thing is in?** The ruling of 2026-11-21 says a model proposes no classes or
+8. **May a run propose which category a thing is in?** The ruling of 2026-11-21 says a model proposes no classes or
    types. Options: (a) it may propose membership in a category the person made, labelled, counting for nothing until
    accepted, and never touches the tree; (b) only a person's own word-to-category rule may; (c) only by hand.
    *Lean:* (a) with (b): placing a thousand rows by hand is the work the project is asking not to do, and the tree
    stays the person's.
-5. **May a run propose the tree itself?** *Answered by the owner, 2026-11-30:* yes, in one place. The Recipe
+9. **May a run propose the tree itself?** *Answered by the owner, 2026-11-30:* yes, in one place. The Recipe
    Designer's "Describe what you want" step makes a full proposed setup from the description, the tree of
    categories and the cards among it, shown as a plan to accept or edit before anything runs
    (`structured.setup.*` in `structured-data.md`). Outside that plan no run touches the tree.
-6. **A shipped starter tree.** Options: (a) ship the ten top categories named in section 7 with labels in Spanish
+10. **A shipped starter tree.** Options: (a) ship the ten top categories named in section 8 with labels in Spanish
    and English, read-only, copied on first change; (b) ship nothing. *Lean:* (a).

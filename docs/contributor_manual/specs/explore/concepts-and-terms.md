@@ -206,7 +206,7 @@ for concepts. They are not kept here, for three reasons. A concept is defined ov
 what counts, and the historian marks each passage yes or no; a category of thing is assigned to an **entity**, once.
 A concept is never proposed by a model (`concepts.never-proposed-by-a-model`), while placing a thousand inventory
 rows needs labelled proposals a person accepts. And a category carries its own **fields and questions**, which is
-what a kind is. So the tree lives in `../source/attributes-and-prototypes.md` (section 7) and is the historian's
+what a kind is. So the tree lives in `../source/attributes-and-prototypes.md` (section 8) and is the historian's
 type in `../kg/ontological-layer.md`.
 
 What this spec keeps is the other side: the **sources' own words for things** are terms like any other. "Sabanas",

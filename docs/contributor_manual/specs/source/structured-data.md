@@ -328,7 +328,7 @@ from lines, and each step cites the step before it:
 | 3. Fields | Extract to a table over the entry nodes | each field's value on the entry, with status and words | segment, reading, character span | built (`recipes/table.py` `units`, `extract`, `cite`) |
 | 4. Things, people and places | Link: an `entity_ref` field's name as written becomes a proposal to join an entity | a link from the row to an entity, a person confirms | the row and its field's span | not built (`structured.link.rows-to-an-entity`) |
 | 5. Statements | a rule over the row's accepted fields, no model call | one event with its statements (who, what, how disposed of, for how much, when, where) | the row, and through it the lines | not built |
-| 6. Cards | the entity's own fields, declared by its kind, answered from the lines its rows and mentions rest on | values on the entity with status, words and maker | the lines the answer was read from | not built (`../source/attributes-and-prototypes.md`, section 6) |
+| 6. Cards | the entity's own fields, declared by its kind, answered from the lines its rows and mentions rest on | values on the entity with status, words and maker | the lines the answer was read from | not built (`../source/attributes-and-prototypes.md`, section 7) |
 
 No step writes a second copy: a row is an entry node, a value is an attribute with its source, a thing is an entity,
 a statement is a claim, and a card is the entity's attributes.
@@ -419,7 +419,7 @@ default, and what a shipped set already covers is used and named, not rewritten.
 no category, no recipe and no reading exists; accepting writes them in one audited action with one undo, as the
 person's, with the model that proposed them recorded. This is the one way a model's proposal reaches the tree of
 categories: whole, in front of the person, before the project has it. After that the tree is the person's and no
-run changes it (`../source/attributes-and-prototypes.md`, section 7).
+run changes it (`../source/attributes-and-prototypes.md`, section 8).
 
 **Ways out.** The table of entries is the catalogue table with `rows: entries` (`../ui/catalogue-table.md`); the
 spreadsheet is the catalogue workbook with an entries sheet and one sheet per kind of card

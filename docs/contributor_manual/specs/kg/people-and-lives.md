@@ -202,7 +202,7 @@ its line; a gap shows the years with no attestation as unread pages.
 ### The card at the head of a life, and questions asked of many lives (owner 2026-11-30)
 
 A life page opens with the entity's **card**: the fields its kind declares
-(`../source/attributes-and-prototypes.md`, section 6), each a value with its state, its maker and the lines it was
+(`../source/attributes-and-prototypes.md`, section 7), each a value with its state, its maker and the lines it was
 read from. For a person in an inventory project the kind might ask: where the sources say the person was from; an
 office or trade as written; whether a source says they left, and for where; whether a source places them in the city
 after the sale. For a thing: what it is made of; what it was valued at and what it went for; who is said to have had

@@ -636,7 +636,7 @@ The owner's ask: a "social life of things" graph from auction inventories (who b
 where, for how much), each thing, book and person with a card of the fields its kind declares, every claim tied to
 its line or words. It is built on this spec's two records and adds none. The path from line segments to rows is
 `../source/structured-data.md`, section 11, with a worked example; the card is
-`../source/attributes-and-prototypes.md`, sections 6 and 7. What this spec owns is below.
+`../source/attributes-and-prototypes.md`, sections 7 and 8. What this spec owns is below.
 
 - **A card is the entity's fields.** The entity is still the one record of a name (`kg.one.entity-is-the-record`);
   it gains a kind (a prototype) and typed fields with sources and proposals, as a node has. Section D's person and

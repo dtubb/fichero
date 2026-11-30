@@ -143,9 +143,9 @@ Ranked: the first eight change the design; the rest change a default. Each is wr
 options; the lean is given here.
 
 1. **People listed among goods** (`kg/kg-entities-and-statements.md` q6). The entity is a person and only a person; the row is kept as the source's act; counts and sums of things leave such rows out unless a view asks and says so. Lean: yes to all three. How the table, the exports and the manual word these rows is yours to say.
-2. **Where a card lives** (`source/attributes-and-prototypes.md` q1). On the entity record, a card node per entity, or free metadata. Lean: on the entity record.
-3. **May a run propose which category a thing is in?** (`attributes-and-prototypes.md` q4; `kg/ontological-layer.md` q1). The ruling of 2026-11-21 says a model proposes no classes. Lean: it may propose membership in a category you made, labelled, counting for nothing until accepted; it never touches the tree.
-4. **Is the taxonomy the tree of kinds, a list on a field, or a concept?** (`attributes-and-prototypes.md` q2; `explore/concepts-and-terms.md` q1). Lean: the tree of kinds, because each category has its own questions; plain descriptors stay lists; not a concept.
+2. **Where a card lives** (`source/attributes-and-prototypes.md` q5). On the entity record, a card node per entity, or free metadata. Lean: on the entity record.
+3. **May a run propose which category a thing is in?** (`attributes-and-prototypes.md` q8; `kg/ontological-layer.md` q1). The ruling of 2026-11-21 says a model proposes no classes. Lean: it may propose membership in a category you made, labelled, counting for nothing until accepted; it never touches the tree.
+4. **Is the taxonomy the tree of kinds, a list on a field, or a concept?** (`attributes-and-prototypes.md` q6; `explore/concepts-and-terms.md` q1). Lean: the tree of kinds, because each category has its own questions; plain descriptors stay lists; not a concept.
 5. **Does the graph come from the rows by rule, or from a second reading?** (`source/structured-data.md` q14). Lean: by rule from the row's fields, no model call; the statements step only for free-text notes.
 6. **How is a page of lines cut into entries?** (`structured-data.md` q13). Lean: a rule the page's kind names (item marker, value column, dated heading), a model only for lines the rule leaves over, a person correcting.
 7. **A label on a person's card, such as origin** (`kg/people-and-lives.md` q1). Lean: only what a source says, in its word; your own grouping is a separate field marked as yours.
@@ -153,7 +153,7 @@ options; the lean is given here.
 9. **The setup plan and the ruling of 2026-11-21** (`ontological-layer.md` q4). Answered on 2026-11-30: "Describe what you want" proposes a full setup, the tree included, as a plan to accept or edit. Still yours: is that the one stated exception to "no view shows a type a model named", and may the plan read a sample of pages (`structured-data.md` q21)? Lean: yes, and yes on this Mac by default.
 10. **Do proposed fields make proposed statements?** (`structured-data.md` q15). Lean: yes, hollow and labelled, never counted with accepted ones.
 11. **A thing listed once: an entity, or only a row?** (`structured-data.md` q17). Lean: an entity by a project rule in an inventory project; off by default elsewhere.
-12. **One category for a thing, or several?** (`attributes-and-prototypes.md` q3). Lean: one, which gives the card its fields; the engine's kinds stay a set.
+12. **One category for a thing, or several?** (`attributes-and-prototypes.md` q7). Lean: one, which gives the card its fields; the engine's kinds stay a set.
 13. **Amounts** (`structured-data.md` q16; `kg-entities-and-statements.md` q9). Lean: the words as written plus a value in the smallest unit by a table the project owns, a typed value on a statement, never a name.
 14. **Sums of money** (`explore/tables-and-counts.md`). Lean: per unit system only, with the rows left out counted beside the sum; valuation and price never added (`structured-data.md` q18).
 15. **"Who is worth looking into"** (`people-and-lives.md` q2). Lean: tables sorted by a measure you pick; no list or score from Fichero.
@@ -164,7 +164,7 @@ options; the lean is given here.
 20. **Proposed values in the spreadsheet** (`source/catalogue-export.md` q2). The catalogue's names print confirmed only; this leans to every value with a state column and one switch for accepted only.
 21. **Where a cell's source goes in the spreadsheet** (`catalogue-export.md` q1). Lean: the Notas sheet, inline source columns as an option.
 22. **One table for folders, entries and cards?** (`ui/catalogue-table.md` q1; `kg/kg-tables.md`). Lean: one; the Entities table becomes it once cards have columns.
-23. **A shipped starter tree of categories** (`attributes-and-prototypes.md` q6). Lean: ship the ten top categories, Spanish and English labels, copied on first change.
+23. **A shipped starter tree of categories** (`attributes-and-prototypes.md` q10). Lean: ship the ten top categories, Spanish and English labels, copied on first change.
 24. **A page's embedded text layer** (`structured-data.md` q20). Lean: kept as a reading that does not count until chosen; a watermark layer offered for leaving out.
 25. **A second record type as proof, and the name "Extract Table"** (`structured-data.md` q19, q12). Lean: a muster page in the first step's fixtures; rename the old workflow "Transcribe a Table".
 

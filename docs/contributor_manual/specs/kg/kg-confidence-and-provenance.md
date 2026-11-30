@@ -211,7 +211,7 @@ paid model was used).
   `EvidentialPlace.basis`, both with `confidence` and the stretch it came from. Not built: a
   measured figure (section B's rule applies).
 - `kg.confidence.card-answer` — **[GAP]** (#4751, #5636 → #NEW-7) an answer to a field of a row or of a card
-  (owner 2026-11-30; `../source/attributes-and-prototypes.md`, section 6) carries a status (found, not found,
+  (owner 2026-11-30; `../source/attributes-and-prototypes.md`, section 7) carries a status (found, not found,
   illegible, ambiguous), the stretch its words were found on, the model's own figure kept apart and never shown as
   a confidence (`kg.confidence.model-says-so-is-not-a-figure`), and a measured figure only once the project has
   checked answers for that field (`kg.confidence.calibrated-on-the-check-set`); it is never higher than the reading
