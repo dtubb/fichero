@@ -113,6 +113,10 @@ Steps are those of `source/structured-data.md`, "Build order".
     test_network_edge_rule_transaction.py, TransactionTimelineTests.swift.
 14. **A place on a historical map by hand; the historical map as a ground** [4.3]. NEW-14. Tests:
     test_place_on_a_map_image.py, HistoricalGroundTests.swift.
+15. **The plan route: a full proposed setup from a description, writing nothing** [5.1]. Owner ruling 2026-11-30.
+    NEW-15. Tests: test_setup_plan_from_description.py.
+16. **The plan in the Recipe Designer: edit, accept as one action, or cancel** [5.2]. NEW-16. Tests:
+    test_setup_plan_accept.py, SetupPlanViewTests.swift.
 
 ## 5. Issues to file
 
@@ -130,6 +134,8 @@ Steps are those of `source/structured-data.md`, "Build order".
 - NEW-12 The card is shown and edited in the Inspector and on the life page; the taxonomy browser is a table with counts (`kg.card.shown-and-edited-where-the-entity-is`, `proto.taxonomy.browser-is-a-table-with-counts`).
 - NEW-13 A network joined by a transaction, and transactions along the timeline (`explore.network.joined-by-a-transaction`, `explore.time.transactions-along-time`).
 - NEW-14 A place is put on a historical map by hand; a map with or without control points is a ground (`explore.place.placed-by-hand-on-a-historical-map`, `explore.place.unreferenced-map-is-a-ground-of-its-own`, `explore.place.two-grounds-one-selection`).
+- NEW-15 One route makes a full proposed setup from a description and writes nothing (`structured.setup.described-makes-a-full-plan`).
+- NEW-16 The Recipe Designer shows the proposed setup as a plan to edit, accept as one undoable action, or cancel (`structured.setup.plan-is-accepted-or-edited-before-anything-runs`).
 
 ## 6. Open questions for the owner
 
@@ -144,7 +150,7 @@ options; the lean is given here.
 6. **How is a page of lines cut into entries?** (`structured-data.md` q13). Lean: a rule the page's kind names (item marker, value column, dated heading), a model only for lines the rule leaves over, a person correcting.
 7. **A label on a person's card, such as origin** (`kg/people-and-lives.md` q1). Lean: only what a source says, in its word; your own grouping is a separate field marked as yours.
 8. **What is the canonical work of a book?** (`kg-entities-and-statements.md` q8). Lean: the existing bibliographic `Reference`, with works found only in the sources marked apart from the ones you cite.
-9. **May a run propose the tree itself from a sample?** (`attributes-and-prototypes.md` q5). Two existing lines disagree. Lean: no for categories of thing; yes stays for a row's fields.
+9. **The setup plan and the ruling of 2026-11-21** (`ontological-layer.md` q4). Answered on 2026-11-30: "Describe what you want" proposes a full setup, the tree included, as a plan to accept or edit. Still yours: is that the one stated exception to "no view shows a type a model named", and may the plan read a sample of pages (`structured-data.md` q21)? Lean: yes, and yes on this Mac by default.
 10. **Do proposed fields make proposed statements?** (`structured-data.md` q15). Lean: yes, hollow and labelled, never counted with accepted ones.
 11. **A thing listed once: an entity, or only a row?** (`structured-data.md` q17). Lean: an entity by a project rule in an inventory project; off by default elsewhere.
 12. **One category for a thing, or several?** (`attributes-and-prototypes.md` q3). Lean: one, which gives the card its fields; the engine's kinds stay a set.
