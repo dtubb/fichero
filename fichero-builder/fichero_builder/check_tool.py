@@ -67,6 +67,7 @@ class Config:
     build_paths: tuple = ()             # a diff touching these (prefixes) runs the build rung; () = no build rung
     product_paths: tuple = ()           # a landed batch touching these (prefixes) earns the post-landing dev build; () = every landing builds
     build: tuple = ()                   # argv of a build-only compile (never a test run), run in the scratch tree
+    build_ios: tuple = ()               # argv of the unsigned generic-iOS compile the build rung runs after the Mac one, same gate and lock (#7183); () = Mac only
     build_timeout_s: float = 1800
     build_lock: str = ""                # a lock file: one build at a time on the machine ("" = no lock)
     build_tree: str = ""                # a STABLE worktree path the build runs in, so xcodebuild is incremental ("" = the scratch tree)
@@ -168,7 +169,7 @@ def load(root) -> Config:
         whole_tests=dict(c.get("whole_tests", {})), spec_dir=c.get("spec_dir", d.spec_dir), check_paths=tuple(c.get("check_paths", d.check_paths)), red_paths=tuple(c.get("red_paths", d.red_paths)), test_globs=tuple(c.get("test_globs", d.test_globs)),
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
         max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
-        build=tuple(c.get("build", d.build)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s),
+        build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s),
         build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir),
         remote=(c["remote"][0] if c["remote"] else "") if isinstance(c.get("remote"), list) else c.get("remote", d.remote),
@@ -1319,10 +1320,18 @@ def build(root, changed: list[str], cfg: Config) -> dict:
     BEFORE the heavy lock (2026-11-06: a docs-only or harness batch waited hours on the owner's Xcode hold just to learn it builds nothing)."""
     if not cfg.build or not any(f.startswith(cfg.build_paths) for f in changed):
         return {"ok": True, "skipped": True, "results": []}
+    mac = _build_one(root, changed, cfg, tuple(cfg.build), "build")
+    if not mac["ok"] or not cfg.build_ios:
+        return mac
+    ios = _build_one(root, changed, cfg, tuple(cfg.build_ios), "build-ios")  # #7183: an iOS-only error is caught at the train, not at the release
+    return {**ios, "results": [*mac["results"], *ios["results"]]}
+
+
+def _build_one(root, changed: list[str], cfg: Config, cmd: tuple, name: str) -> dict:
     for h in _build_hosts(cfg):
-        if h != "local" and (r := _remote_build(root, replace(cfg, build_remote=h))) is not None and not r.get("remote_env_red"):
+        if h != "local" and (r := _remote_build(root, replace(cfg, build_remote=h), cmd, name)) is not None and not r.get("remote_env_red"):
             return r  # an env-red there (not the code's) builds here, as before
-    return _build_locked(root, changed, cfg)  # ponytail: the remote down under the owner's hold waits here, holding its slot
+    return _build_locked(root, changed, cfg, cmd, name)  # ponytail: the remote down under the owner's hold waits here, holding its slot
 
 
 def _remote_arg(path: str) -> str:
@@ -1543,26 +1552,27 @@ def build_lock_free(cfg: Config) -> bool:
 
 
 @_heavy("xcodebuild (the build rung)")
-def _build_locked(root, changed: list[str], cfg: Config) -> dict:
+def _build_locked(root, changed: list[str], cfg: Config, cmd: tuple = (), name: str = "build") -> dict:
+    cmd = cmd or tuple(cfg.build)
     with build_lock(cfg):  # ~ = the owner's own state dir (review 1 N3); the owner's process takes it, the build itself runs jailed
         src = _stable_build_tree(root, cfg) if cfg.build_tree else str(root)
-        key = _build_key(src, cfg)
+        key = _build_key(src, cfg, cmd)
         if key and (hit := _build_results().get(key)):  # the same fichero/ tree, command and Xcode built green before: reused
             journal.append("check", state="build-reused", rung="build", detail=f"green at {hit.get('head', '?')[:9]} {hit.get('ts', '')}: {key[:12]}")
-            return {"ok": True, "skipped": False, "results": [{"name": "build", "ok": True, "exit_code": 0, "timed_out": False, "seconds": 0,
+            return {"ok": True, "skipped": False, "results": [{"name": name, "ok": True, "exit_code": 0, "timed_out": False, "seconds": 0,
                                                                "stdout_tail": f"reused: the same build key built green at {hit.get('head', '?')[:9]}", "stderr_tail": "", "reused": key}]}
-        log = journal.STATE / "build-logs" / f"build-{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns() % 10**9:09d}.log"  # only a red build writes it; ponytail: never rotated, prune by age if the dir grows
-        r = _run("build", cfg.build, src, cfg.build_timeout_s, cfg, log=log)
+        log = journal.STATE / "build-logs" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns() % 10**9:09d}.log"  # only a red build writes it; ponytail: never rotated, prune by age if the dir grows
+        r = _run(name, cmd, src, cfg.build_timeout_s, cfg, log=log)
         if not r["ok"] and BUILD_DB_LOCKED.search((r.get("stdout_tail") or "") + (r.get("stderr_tail") or "") + (r.get("errors") or "")):
             journal.append("check", state="retry", rung="build", detail="XCBuildData build.db was locked by another build in the same derived dir: re-run once")
             time.sleep(BUILD_RETRY_WAIT_S)
-            r = {**_run("build", cfg.build, src, cfg.build_timeout_s, cfg, log=log.with_suffix(".retry.log")), "retried": True}
-        if not r["ok"] and not r.get("timed_out") and cfg.build_tree and (dd := _derived_dir(cfg)) and not SOURCE_ERROR.search(r.get("errors") or ""):
+            r = {**_run(name, cmd, src, cfg.build_timeout_s, cfg, log=log.with_suffix(".retry.log")), "retried": True}
+        if not r["ok"] and not r.get("timed_out") and cfg.build_tree and (dd := _derived_dir(cfg, cmd)) and not SOURCE_ERROR.search(r.get("errors") or ""):
             # an incremental red can be stale build state, not the code (memory: a stale incremental build): once more from a
             # clean derived dir, and the second result stands (manager 2026-11-03)
             journal.append("check", state="retry", rung="build", detail=f"an incremental build was red: {dd} cleared, built once more from clean")
             _clear_dir(dd)
-            r = {**_run("build", cfg.build, src, cfg.build_timeout_s, cfg, log=log.with_suffix(".clean.log")), "retried": "clean"}
+            r = {**_run(name, cmd, src, cfg.build_timeout_s, cfg, log=log.with_suffix(".clean.log")), "retried": "clean"}
         if r["ok"] and key:
             _build_result_put(key, (_lines(src, "rev-parse", "HEAD") or [""])[0])
     return {"ok": r["ok"], "skipped": False, "results": [r]}
@@ -1624,10 +1634,10 @@ def _stable_build_tree(root, cfg: Config) -> str:
     return str(tree)
 
 
-def _derived_dir(cfg: Config) -> str:
+def _derived_dir(cfg: Config, cmd: tuple = ()) -> str:
     """The build's `-derivedDataPath`, only when it lies under the build tree's own parent (the jail's workroot): never a path
     the owner's Xcode or app uses, never one a clear could reach outside the workroot. '' = no clean retry."""
-    b = list(cfg.build)
+    b = list(cmd or cfg.build)
     d = b[b.index("-derivedDataPath") + 1] if "-derivedDataPath" in b[:-1] else ""
     if not d or not cfg.build_tree:
         return ""

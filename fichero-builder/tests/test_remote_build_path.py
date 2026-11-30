@@ -49,6 +49,20 @@ def test_the_real_path_with_a_space_survives_into_every_remote_command(tmp_path,
         assert part in inner, part
 
 
+def test_the_build_rung_compiles_ios_after_the_mac_and_not_after_a_red_mac(tmp_path, monkeypatch):
+    """#7183: build_ios runs in the same rung, after the Mac build, on its own derived data; a red Mac build stops before it."""
+    ios = ("xcodebuild", "-scheme", "I", "-derivedDataPath", "y", "build")
+    cfg = check_tool.Config(build=BUILD, build_ios=ios, build_paths=("fichero/",), build_remote=f"imac:{LOGICAL}")
+    fake = Fake(monkeypatch, tmp_path)
+    out = check_tool.build(tmp_path, ["fichero/a.swift"], cfg)
+    assert out["ok"] and len(out["results"]) == 2
+    assert [n for n, _ in fake.argvs if n.startswith("build")] == ["build-sync", "build", "build-sync", "build-ios"]
+    assert f"{REAL}/derived-build-ios" in shlex.split(shlex.split(dict(fake.argvs)["build-ios"][-1])[4])
+    red = Fake(monkeypatch, tmp_path, red="error: x.swift:1:1: boom")
+    check_tool.build(tmp_path, ["fichero/a.swift"], cfg)
+    assert not [n for n, _ in red.argvs if n == "build-ios"]
+
+
 def test_the_probe_quotes_the_configured_base_with_a_space(tmp_path, monkeypatch):
     fake = Fake(monkeypatch, tmp_path)
     cfg = check_tool.Config(build=BUILD, build_remote="imac:/Volumes/My Disk/gate")
