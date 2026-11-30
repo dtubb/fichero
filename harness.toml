@@ -462,10 +462,17 @@ boundary = ['/Users/(?!Shared/)[A-Za-z0-9._-]+/', 'sk-ant-[A-Za-z0-9_-]{8,}', 'g
 no_new_steps_at = "22:00"
 freeze_at = "00:00"
 check_runner = "imac:~/code/fichero-worktrees/nightly"  # 24 GB; the M4 is overnight-only and 16 GB hit the gate ceiling
-build_machine = "local"
+build_machine = "local"  # stays local: the dev DMG is signed with the owner's keychain, which no other Mac has (owner 2026-11-30)
 smoke_machine = "imac"  # owner 2026-11-23: the M4 Air is taken away
 publish = "dev"
 check_footprint_mb = 14336  # passed to the verify run as GATE_FOOTPRINT_MB (the kraken two-model test peaks at 9.4 GB)
+
+# local.ci.caps-and-fallback (#7164, owner 2026-11-30). Xcode Cloud: the owner's 26 hours a month less a 2 hour margin. GitHub Actions
+# is treated as free: the repo is public, so standard hosted runners have no minutes cap and actions_minutes_month stays unset.
+# A paid larger-runner label would change that: set actions_minutes_month before using one.
+# train and nightly stay off here; this table only sets the caps they need before they may be turned on.
+[ci]
+xcode_cloud_hours_month = 24
 
 [loop]
 # manager 2026-11-04 (alerts 315, 316): the lanes the loop ticks, named; a lane not here (an old milestone lane in queue.json) never starts.
