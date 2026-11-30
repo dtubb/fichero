@@ -30,7 +30,7 @@ struct LicenceReviewSheet: View {
             if finder.isLoading {
                 ProgressView("Reading the models for this step…").controlSize(.small)
             } else if shown.isEmpty {
-                Text("No model for this step is waiting on a licence. Choose another model with Find a Reader….")
+                Text("No model for this step is waiting on a licence. Choose another model with Change….")
                     .font(.callout)
             }
             List(shown, id: \.id) { candidate in

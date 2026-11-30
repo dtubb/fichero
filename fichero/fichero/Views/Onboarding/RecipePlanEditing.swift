@@ -4,7 +4,7 @@ import SwiftUI
 // Ready: the plan can be edited (#5627, `source.onboard.plan-editable`). A step can be taken out, unless a later
 // step needs what it gives (the engine says which, in `needed_by`); what was taken out is listed with Put Back.
 // The edit is an answer (`answers.removed_jobs`), so the engine leaves the step out of every plan it proposes,
-// Ready saves that plan, and Start runs it. Changing a step's model is the model finder's (Find a Reader…,
+// Ready saves that plan, and Start runs it. Changing a step's model is the model finder's (Change…,
 // `RecipeSetupStore.useCandidate(_:forStep:)`): it sits beside these controls, never in them.
 
 extension RecipeStepsView {

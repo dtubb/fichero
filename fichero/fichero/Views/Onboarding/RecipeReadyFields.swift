@@ -98,8 +98,6 @@ struct RecipeReadyFields: View {
                 RecipeMoneyAndPlaceFields(store: store)
             }
             RecipeStartFields(store: store, onFix: onFix, project: project)
-            if !FeatureManager.shared.isWideSetUpEnabled { OfferedJobsList(store: store) }
-            StepChoiceMenusView(store: store)
             if FeatureManager.shared.isWideSetUpEnabled { ReadyWillRunView(store: store) }
             startRow
         case .checkOnYourPages:

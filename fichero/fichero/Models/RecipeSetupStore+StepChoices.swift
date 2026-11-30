@@ -8,12 +8,6 @@ extension RecipeSetupStore {
         (startPlan?.stepChoices ?? []).map(StepChoiceMenu.init)
     }
 
-    /// Use for This Step on a candidate of the menu; the plan is read again, since the choice changes what Start would run.
-    func choose(_ candidate: StepChoiceMenu.Candidate, forStep step: String) async {
-        await useCard(candidate.card, named: candidate.name, forStep: step)
-        await loadStartPlan(folderId: startPlanFolderId)
-    }
-
     /// Bring a step that is not in the plan in, by Set Up's own answer as the engine names it (`turn_on.answer` / `value`):
     /// set it, propose the recipe again with it, SAVE (PUT; the plan is read from the saved project, so a draft alone
     /// would leave the step "not in the plan"), then read the plan again.
