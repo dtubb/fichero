@@ -283,6 +283,14 @@ error by `readers.bakeoff.time-and-memory-beside-error`. Those lines are theirs 
   test_reading_carries_its_probability.py; ReaderConfidenceBandsTests.swift (written, not compiled or run).
   **Not built:** the next-unsure and previous-unsure keys, the tint on the Reader's page text, and the card showing
   the fit row.
+  **What the person sees.** *Opener:* the legend appears with the first calibrated reading the person opens in the
+  Reader, under that line; until then there is none. *Empty:* no calibrated reading (the reader has no fit): no tint,
+  and the line says "not calibrated yet". *Loading:* the words show untinted until the bands arrive with the
+  readings. *Error:* the bands cannot be fetched: the words show as plain text and one line says the confidence
+  could not be loaded. *Acceptance:* a calibrated reading shows every word in one of the four bands with its mark
+  and the legend (bounds, the fit's date and error); an uncalibrated one shows no tint and says why; a failed fetch
+  shows plain words and one line saying so, never a tint from an earlier reading. *Not built:* the error line (a
+  failed fetch shows the words untinted with no line).
 - `hands.calib.agreement-of-two-readers` — **[GAP]** (#5894 → #6973) where a line reader and a page-level vision
   model both read a page, their agreement per line (aligned by the one scorer) is stored as a second signal and
   fitted as the first is; the two are combined only by a fit on the fit half, never by a constant. A reading for the
