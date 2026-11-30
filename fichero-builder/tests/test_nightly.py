@@ -114,7 +114,7 @@ def test_a_red_part_publishes_nothing_and_raises_one_alert_naming_it(state, red,
 
 def test_the_parts_run_in_clean_trees_at_the_frozen_sha_and_auto_notes_runs_before_the_dmg(monkeypatch, tmp_path):
     seen = []
-    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout: seen.append((machine, script)) or (0, ""))
+    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append((machine, script)) or (0, ""))
     monkeypatch.setattr(nightly.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
     r = nightly.real_runners(tmp_path, CFG, "integration", tmp_path / "s")
     r.check("c" * 40), r.dmg("c" * 40)
@@ -130,7 +130,7 @@ def test_each_part_has_one_fixed_clone_dir_and_a_machines_dir_is_used(monkeypatc
     """No per-process /tmp name: the local parts clone under the state dir, a `host:dir` machine under its dir, a bare host under
     ~/fichero-nightly; the next night replaces the clone (rm -rf first)."""
     seen = []
-    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout: seen.append((machine, script)) or (0, ""))
+    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append((machine, script)) or (0, ""))
     monkeypatch.setattr(nightly.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
     cfg = nightly.Cfg((22, 0), (0, 0), "imac:~/code/fichero-worktrees/nightly", "local", "local", "dev", 14336)
     r = nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s")
@@ -144,7 +144,7 @@ def test_each_part_has_one_fixed_clone_dir_and_a_machines_dir_is_used(monkeypatc
 
 def test_a_smoke_on_another_machine_clones_the_sha_and_copies_the_built_app_over(monkeypatch, tmp_path):
     seen = []
-    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout: seen.append((machine, script)) or (0, ""))
+    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append((machine, script)) or (0, ""))
     monkeypatch.setattr(nightly.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
     cfg = nightly.Cfg((22, 0), (0, 0), "m4", "local", "m4", "dev", 14336)
     nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s").smoke("c" * 40)
@@ -184,7 +184,7 @@ def test_a_failed_clear_is_a_row_and_never_unpublishes_the_night(state):
 
 def test_the_real_clear_removes_the_trees_releases_and_the_loops_old_dmgs_and_the_sizes_are_du(monkeypatch, tmp_path):
     seen = []
-    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout: seen.append((machine, script)) or (0, "1G x"))
+    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append((machine, script)) or (0, "1G x"))
     monkeypatch.setattr(nightly.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
     r = nightly.real_runners(tmp_path, CFG, "integration", tmp_path / "s")
     r.cleanup("c" * 40)
@@ -254,7 +254,7 @@ def test_notarization_has_its_own_budget_and_polls_never_waits(monkeypatch, tmp_
     with pytest.raises(ValueError, match="unknown keys"):
         nightly.load({"nightly": {**ok, "notarise_timeout_min": 120}})
     seen = []
-    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout: seen.append((script, timeout)) or (0, ""))
+    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append((script, timeout)) or (0, ""))
     monkeypatch.setattr(nightly.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
     nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s").dmg("c" * 40)
     script, timeout = seen[0]
@@ -285,7 +285,7 @@ def test_the_local_parts_run_with_the_project_venv_first_and_the_dmg_clone_has_i
     """03:40: "error: project Python not found; create .venv in the main checkout": the DMG part's tree is a plain clone."""
     venv = _venv_root(tmp_path)
     seen = []
-    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout: seen.append((machine, script)) or (0, ""))
+    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append((machine, script)) or (0, ""))
     real = nightly.subprocess.run
     monkeypatch.setattr(nightly.subprocess, "run", lambda argv, **k: real(argv, **k) if argv[0] == "bash"
                         else type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
