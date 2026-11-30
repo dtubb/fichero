@@ -216,7 +216,8 @@ paid model was used).
   a confidence (`kg.confidence.model-says-so-is-not-a-figure`), and a measured figure only once the project has
   checked answers for that field (`kg.confidence.calibrated-on-the-check-set`); it is never higher than the reading
   of the lines it rests on (`record.confidence.capped-by-the-reading`); where the lines an entity rests on give two
-  different answers the status is ambiguous and both are kept with their lines. Built in
+  different answers the status is ambiguous and both are kept with their lines; a field answer is its own kind of
+  proposal under `kg.confidence.two-thresholds-per-kind`, with no line set until a person sets one. Built in
   `../source/structured-data.md`, Step 2.4. *Test (to write):* test_card_answer_confidence.py.
 
 ### C. Where the figure comes from: the project's check set
@@ -874,11 +875,9 @@ Order: the MLX trainer as a job in the local lane with its memory read before it
    found in the repository, its branches or the notes; the nearest are Stages 6 and 7 of
    `kg-entities-and-statements.md` and `../explore/networks.md`. If it is meant to be its own
    spec, this one is written to sit under it.
-6. (Asked 2026-11-30.) **Is a field answer a kind of its own for the trust line?** Each project keeps two
-   thresholds per kind of proposal (`kg.confidence.two-thresholds-per-kind`). Options: (a) "field answer" is one more
-   kind, with no automatic acceptance until a person sets a line per field after seeing checked answers
-   (`structured.review.no-silent-threshold`); (b) field answers follow the statements' line. *Lean:* (a): a price
-   read wrong is a different error from a statement read wrong, and is measured per field.
+Taken as leaned on 2026-11-30 (the owner's answers to the things review; not asked separately): a field answer is
+one more kind of proposal for the trust line, with no automatic acceptance until a person sets a line per field
+after seeing checked answers (`kg.confidence.card-answer`, `structured.review.no-silent-threshold`).
 
 ## Issues filed (milestone kg-confidence-and-provenance)
 

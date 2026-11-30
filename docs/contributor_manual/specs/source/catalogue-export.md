@@ -546,7 +546,10 @@ every kept export. The Word transcript streams one folder at a time into the zip
   Each cell's source (page, line, the cited words, who or what set it, its state) goes to the Notas sheet as one
   row per (entry or entity, column), and beside each field as a source column when the export asks for it
   (`structured.export.csv-source-per-field`). XLSX and the CSV zip carry the same sheets; one switch exports
-  accepted values only. Built in `structured-data.md`, Step 3.2. *Test (to write):* test_workbook_entries_and_cards.py.
+  accepted values only; every value has a state column (accepted, a person's, proposed, the page does not say).
+  A row about a person held in slavery uses the person-first headers of
+  `kg.card.person-first-wording-in-every-view-and-export` and is on the people sheet, never a things sheet. Built in
+  `structured-data.md`, Step 3.2. *Test (to write):* test_workbook_entries_and_cards.py.
 
 ## Build order
 
@@ -645,15 +648,10 @@ workbook is never a fixture.
 
 ## Open questions for the owner
 
-Asked on 2026-11-30, for the entries and card sheets.
-
-1. **Where does a cell's source go in the spreadsheet?** Options: (a) the Notas sheet, one row per cell, with the
-   inline source columns as an option; (b) always a source column beside every field; (c) cell comments.
-   *Lean:* (a): a sheet a historian sorts and filters stays readable, and nothing is lost.
-2. **Proposed values in an export.** The catalogue's names print confirmed entries only (ruled 2026-10-29); the
-   structured-data spec leans to exporting everything with its state. Options: (a) entries and cards export every
-   value with a state column, and one switch gives accepted only; (b) accepted only, always. *Lean:* (a): before
-   review, an inventory of a thousand rows would export empty.
+Ruled by the owner, 2026-11-30, for the entries and card sheets: every value is exported with a state column, and
+one switch gives accepted values only; each cell's source goes on the Notas sheet, with inline source columns an
+option (`catalogue.export.entries-and-card-sheets`). The catalogue sheets' own rule (confirmed names only) is
+unchanged.
 
 None open on the catalogue sheets. Mixed kinds in one scope is decided in `attributes-and-prototypes.md` (ruling 7);
 which names count in a working catalogue is the KG spec's question 2.

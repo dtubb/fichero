@@ -226,12 +226,6 @@ origins and the exported sheet compared cell for cell.
    prototypes (a shared parent) keep kinds on the same columns.
 
 ## Open questions for the owner
-
-Asked on 2026-11-30, for rows that are entries or cards.
-
-1. **One table for folders, entries and cards, or a table each?** Options: (a) one table, the dataset Sheet, given a
-   sort of row; (b) a separate entities table beside `../kg/kg-tables.md`'s. *Lean:* (a), and the Entities table of
-   the graph spec becomes this table with `rows: entities` once the card's columns exist
-   (`kg.tables.entity-columns-from-the-card`).
-2. **A heading of the inventory ("in the sacristy").** Options: (a) a heading over its rows, not a row; (b) a row
-   like the others. *Lean:* (a); it has no value of its own and would spoil every count.
+None open. Ruled by the owner, 2026-11-30: one table for folders, entries and cards; the Entities table becomes it
+once cards have columns (`catalogue.table.rows-are-entries-or-cards`, `kg.tables.entity-columns-from-the-card`).
+Taken as leaned: a heading of an inventory is a heading over its rows, not a row.

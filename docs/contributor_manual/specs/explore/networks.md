@@ -158,7 +158,6 @@ aggregates, the machine stays useful).
 
 Not blocking: the default rule for a network's edges.
 
-Asked on 2026-11-30: **the network of an auction.** Options: (a) people and things as two kinds of node, with the
-people-only folding as a switch; (b) people only, joined through what they acquired. *Lean:* (a) as the default: a
-buyer-to-buyer tie through a shared sale is an inference the view should show being made, not start from. And
-whether an edge may be weighted by money: *lean* yes, in one named unit system, counts as the default.
+Taken as leaned on 2026-11-30 (the owner's answers to the things review): the network of an auction is people and
+things as two kinds of node by default, the people-only folding a switch; an edge may be weighted by a count or by
+a sum in one named unit system (`explore.network.joined-by-a-transaction`).

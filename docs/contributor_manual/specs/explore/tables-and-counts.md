@@ -130,7 +130,8 @@ Out
 Counting things (owner 2026-11-30)
 - `explore.count.by-category-rolls-up` — **[GAP]** (#5032 → #NEW-9) a count by kind follows the tree of kinds: a
   category's number is its own things plus those of every category beneath it, shown beside its own, and the tree
-  can be opened level by level; a thing whose category is only proposed is counted apart; a thing with no category
+  can be opened level by level; an entity in several categories is counted in each and the number of distinct
+  entities is given beside; a thing whose category is only proposed is counted apart; a thing with no category
   is its own row, never dropped; each number opens to its rows. The table step already reads a kind with those
   under it (`recipes/table.py` `_kinds_under`); the dataset query's prototype facet does not.
   *Test (to write):* test_counts_by_category.py.
@@ -172,7 +173,9 @@ computed by the engine, bounded).
 
 Not blocking: how far into distant reading the first version goes.
 
-Asked on 2026-11-30: **sums of money.** Options: (a) per unit system only, with the rows left out counted beside
-the sum; (b) converted to one unit by the project's table and summed. *Lean:* (a) across systems, and (b) only
-inside one system (pesos and reales are one system). And **the cross-table**: built in the engine and shown as a
-table first, a chart later. *Lean:* yes; it is the question "who buys cacao" asked of a table.
+Ruled by the owner, 2026-11-30: sums are made only within one unit system, by the conversion table the project
+owns, with the rows left out counted beside the sum; valuation and price are never added
+(`explore.count.sums-keep-units-apart`). A count on a category includes its sub-kinds, and an entity in several
+categories is counted in each, with the number of distinct entities beside (`explore.count.by-category-rolls-up`).
+Tables are sorted, filtered and cross-cut by any measure the person picks; Fichero writes no score and no list of
+whom to look into (`explore.count.cross-table-of-two-fields`).
