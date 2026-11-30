@@ -71,21 +71,29 @@ leaves it to a confraternity (owner), a record has it carried to another church 
 over it (a party or the thing at issue). One entity, kinds object and spiritual being, four statements, each with
 its source, none of them asserted by Fichero.
 
-## Categories of thing: the historian's, as a tree (owner 2026-11-30)
+## Categories, of things and of people: the historian's, as trees (ruled by the owner, 2026-11-30)
 
-A project that studies things (the goods of an inventory, the stock of a shop, the furnishings of a church) sorts
-them: textiles and linens, furniture, books, land, religious and sacred objects, tools, art, animals, plants and
-crops, and under those sheets, shirts, candle holders, chalices. These are **the historian's types**, the second of
-the three lists, and they follow its rules: the project owns them, a person adds, renames, moves and retires them,
-and no model creates or names one. They differ from kinds of event and types of relation in one way: they are a
-tree, and each has questions of its own, so they are stored as the tree of kinds beneath the root kind `thing`
-(`../source/attributes-and-prototypes.md`, section 8), not as a fourth list.
+A project sorts what it studies. Things: textiles and linens, furniture, books, land, religious and sacred objects,
+and under those sheets, shirts, candle holders, chalices. People: gender, sex, race, class, rank, occupation, injury
+and the like. These are **the historian's types**, the second of the three lists, and they follow its rules: the
+project owns them and a person adds, renames, moves and retires them. They differ from kinds of event and types of
+relation in one way: they are trees, and each category has card fields of its own, so they are stored as trees of
+kinds (`../source/attributes-and-prototypes.md`, section 8), not as a fourth list. An entity may be in several.
 
-The wall between the lists holds. The inventory's own word for a thing ("sabanas", "un caliz") is the sources'
-category and is kept as written beside the historian's category, never replaced by it. Saying that a source's word
-falls under a category is a link the historian makes, with its scope; a labelled method may propose which category
-ONE thing belongs to, and the proposal counts for nothing until accepted. And the tree holds things only: a person
-is never in it, whatever list a source puts them in.
+Four rulings of 2026-11-30 change what this layer said on 2026-11-21:
+
+- **One stated exception to "a model proposes no classes".** The Recipe Designer's "Describe what you want" step
+  may propose a category tree, in the project's own language and material, as part of a setup plan the person
+  accepts or edits before anything runs. Nowhere else does a run propose a class, a type or a structure.
+- **A membership may be proposed; a category may not.** A labelled method may propose that one entity belongs to a
+  category the person made, only where the model can tell; the proposal is in no count until accepted.
+- **Categories about people are the source's or the researcher's, labelled which.** The wall between the lists
+  holds and is now written on every membership: the source's word for a person is the source's claim, cited; the
+  researcher's category is theirs. Fichero decides neither.
+- **A person is never in a tree of things**, whatever list a source puts them in. A person held in slavery is a
+  person, and the enslavement is an event the source asserts (`kg/kg-entities-and-statements.md`, section L).
+
+Accepted memberships are training rows for a classifier later (`proto.taxonomy.accepted-memberships-are-training-rows`).
 
 ## Prior art (what we adopt)
 
@@ -119,7 +127,11 @@ knowledge-graph browser and is not coming back in that form.
   *Test (to write):* test_ontology_kinds.py.
 - `ontology.model-proposes-no-kind` — **[GAP]** (#1678 → #7002) no route lets a model's account create, rename or
   retire a kind of thing, a kind of event or a type of relation, and no view shows a class, type or grouping that a
-  model named. *Test (to write):* test_no_model_writes_a_kind.py.
+  model named. *Test (to write):* test_no_model_writes_a_kind.py. Ruled by the owner on 2026-11-30: one stated
+  exception, the setup plan of the Recipe Designer's "Describe what you want" step, which may propose a category
+  tree for a person to accept or edit before anything runs (`structured.setup.described-makes-a-full-plan`); a
+  proposed MEMBERSHIP in a category a person made is not a proposed class and is allowed, labelled
+  (`proto.taxonomy.category-is-proposed-and-a-person-accepts`).
 - `ontology.relations.one-list-the-person-extends` — **[GAP]** (#1678 → #7005) types of relation between people are
   one list the project owns, each with a name, a direction and its inverse, seeded with parent of, spouse of, child
   of, sibling of, witness for, godparent of, owner of, employer of; the person adds, renames and retires types. A
@@ -148,7 +160,7 @@ knowledge-graph browser and is not coming back in that form.
 - `ontology.kinds.an-entity-has-a-set-of-kinds` — **[GAP]** (#1678 → #NEW-P9) an entity carries a set of kinds, not one value; each kind in the set rests on the statements or mentions that give it, and a kind a person sets is marked as theirs. A model's proposed kind is labelled and counts for nothing until a person accepts it. *Test (to write):* test_entity_kind_is_a_set.py.
 - `ontology.agency.any-kind-fills-the-agent-role` — **[GAP]** (#1678 → #NEW-P9) the agent, actor or doer position of a statement, and either end of a relation, can be filled by an entity of any kind; no route, view or rule refuses an agent because it is not a person, and no ranking, count or view puts persons first. *Test (to write):* test_agent_of_any_kind.py (a statement whose agent is an image, a river and a spirit is stored and read back).
 - `ontology.agency.recorded-as-stated-never-asserted` — **[GAP]** (#1678 → #NEW-P9) a statement with a non-person agent carries the source that states it and is shown as that source's statement; Fichero writes no agency of its own and no sentence in its own voice that an image, a river or a spirit did something. A historian's reading of it is stored in the hermeneutic layer (`hermeneutic.agency.reading-is-the-historians`). *Test (to write):* test_agency_is_attributed_to_its_source.py.
-- `ontology.things.categories-are-the-historians` — **[GAP]** (#1678 → #NEW-5) the categories of thing are the project's own tree, changed only by a person through audited actions; a model's account is refused on creating, renaming, moving, merging or retiring one (a tree proposed by the setup plan exists only once a person accepts it, `structured.setup.plan-is-accepted-or-edited-before-anything-runs`, and is then theirs); a thing's category is shown as the historian's beside the source's word for the thing, each with who set it; a proposal of which category one thing is in is labelled with its method and is absent from every count until accepted; the tree and its counts are read in the one table of `ontology.browse.is-a-table-of-what-is-used`. Built in `../source/structured-data.md`, Step 2.2. *Test (to write):* test_category_proposals.py, test_person_never_under_thing.py.
+- `ontology.things.categories-are-the-historians` — **[GAP]** (#1678 → #NEW-5) the categories of thing and of people are the project's own trees, changed only by a person through audited actions; a model's account is refused on creating, renaming, moving, merging or retiring one (a tree proposed by the setup plan exists only once a person accepts it, `structured.setup.plan-is-accepted-or-edited-before-anything-runs`, and is then theirs); a category is shown as the historian's beside the source's word, each with who set it, and a category about a person says whether it is the source's or the researcher's; a proposal of which category one entity is in is labelled with its method and is absent from every count until accepted; the tree and its counts are read in the one table of `ontology.browse.is-a-table-of-what-is-used`. Built in `../source/structured-data.md`, Step 2.2. *Test (to write):* test_category_proposals.py, test_person_never_under_thing.py.
 
 ## Test matrix
 
@@ -167,23 +179,9 @@ knowledge-graph browser and is not coming back in that form.
   agent of a statement, recorded as its source states it and never asserted by Fichero.
 - Lives of things, of nature and of the spiritual, and of words and concepts, are built in `kg/people-and-lives.md`
   and `explore/concepts-and-terms.md`.
-
-## Open questions for the owner (asked 2026-11-30)
-
-1. **Does the ruling of 2026-11-21 allow a proposal of membership?** The ruling: a model does not propose classes,
-   types or higher-order structures. Options: (a) it forbids a model making or naming a category, and allows a
-   labelled proposal that one thing belongs to a category the person made (as a name's kind may already be
-   "proposed by a labelled method", `ontology.kinds.small-closed-set`); (b) it forbids both, and things are placed
-   by hand or by the person's own word-to-category rules only. *Lean:* (a).
-2. **Are categories of thing a tree of kinds or a fourth flat list?** *Lean:* a tree of kinds, because each category
-   brings its own questions; asked in full in `../source/attributes-and-prototypes.md`, question 6.
-3. **Kinds of thing are a closed list changed by a spec change** (`ontology.kinds.beyond-people`): object, building,
-   land, image, nature, spiritual being. An inventory also needs book, animal and crop to be told apart. Options:
-   (a) they are categories in the project's tree under `thing`, and the closed list stays as it is; (b) the closed
-   list grows. *Lean:* (a).
-4. **The setup plan and the ruling of 2026-11-21.** The owner ruled on 2026-11-30 that the Recipe Designer's
-   "Describe what you want" step proposes a full setup, the tree of categories included, as a plan a person accepts
-   or edits before anything runs. `ontology.model-proposes-no-kind` says no view shows a class, type or grouping a
-   model named. Options: (a) the plan is the one stated exception, and that line gains "outside a setup plan";
-   (b) the plan proposes only kinds of entry and fields, and the tree comes from the shipped starter. *Lean:* (a),
-   as the ruling names the taxonomy; the line's own text is left as it is until the owner says which.
+- (2026-11-30) The setup plan is the one stated exception to the rule that a model proposes no classes; a labelled
+  proposal of membership in a category the person made is allowed and is not counted until accepted.
+- (2026-11-30) Categories are trees of kinds; they apply to people too, as trees the person creates; a category
+  about a person is the source's or the researcher's, labelled which.
+- (2026-11-30, taken as leaned) The engine's closed list of kinds of thing stays as it is; book, animal, crop and
+  the like are categories in a project's own tree.

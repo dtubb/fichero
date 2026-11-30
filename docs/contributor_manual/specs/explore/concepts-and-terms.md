@@ -204,16 +204,21 @@ about, and they link back (`people.life.moves-between-a-person-a-thing-and-a-wor
 A project's categories of thing (textiles, furniture, books, sacred objects, and their sub-kinds) could be mistaken
 for concepts. They are not kept here, for three reasons. A concept is defined over **passages**, by seeds and by
 what counts, and the historian marks each passage yes or no; a category of thing is assigned to an **entity**, once.
-A concept is never proposed by a model (`concepts.never-proposed-by-a-model`), while placing a thousand inventory
-rows needs labelled proposals a person accepts. And a category carries its own **fields and questions**, which is
-what a kind is. So the tree lives in `../source/attributes-and-prototypes.md` (section 8) and is the historian's
-type in `../kg/ontological-layer.md`.
+A concept is never proposed by a model (`concepts.never-proposed-by-a-model`), while a membership in a category
+the person made may be proposed by a labelled method and counts for nothing until accepted (ruled by the owner,
+2026-11-30). And a category carries its own **fields and questions**, which is
+what a kind is. So the trees live in `../source/attributes-and-prototypes.md` (section 8) and are the historian's
+types in `../kg/ontological-layer.md`. The same holds for the trees a project makes about people (gender, rank,
+occupation and the like): they are categories with memberships, each labelled the source's or the researcher's, and
+are not concepts.
 
 What this spec keeps is the other side: the **sources' own words for things** are terms like any other. "Sabanas",
 "caliz", "hacienda" each have a sheet with their written forms, their counts as ranges and their lines. And the two
 sides are shown against each other, as a term is against a concept: for a source word, the categories its things
 were put in; for a category, the source words used for its things. A word that lands in two categories, or a
 category fed by a word nobody expected, is where the historian's sorting and the sources' vocabulary come apart.
+
+### Views
 
 All counted, each with its table twin and its settings on its face: the vocabulary of a set (a Library view mode);
 the concordance; use over time as small bars with the denominator strip under them; company as small multiples of
@@ -636,9 +641,9 @@ concept by a model's account.
 - A source's own label for a person is a term and, applied to a person, that source's statement about them; a
   historian's analytic category is a concept they define; Fichero assigns no category to anyone.
 - A word or a category has a life page in the layout of a person's, with counts as ranges and gaps as unread pages.
-
-## Open questions for the owner (asked 2026-11-30)
-
-1. **Should the taxonomy of things live here after all?** Options: (a) no: it is the tree of kinds, and this spec
-   keeps the sources' words for things and shows the two against each other; (b) yes: categories are concepts whose
-   members are entities. *Lean:* (a), for the three reasons in "The taxonomy of things is not a concept".
+- (Owner, 2026-11-30) A taxonomy is a tree of kinds and is not kept in this spec; this spec keeps the sources' own
+  words and shows them against the categories (`terms.things.words-and-categories-are-shown-against-each-other`).
+- (Owner, 2026-11-30) The rule above that Fichero assigns no category to anyone is amended in one way: a membership
+  of a person in a category the researcher made may be proposed by a labelled method and accepted by a person, and
+  every category about a person says whether it is the source's or the researcher's
+  (`proto.taxonomy.trees-about-people-say-whose`). A concept is still never proposed by a model.

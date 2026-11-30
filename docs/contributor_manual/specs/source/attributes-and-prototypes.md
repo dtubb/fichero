@@ -279,7 +279,8 @@ machinery with an entity as the holder in place of a node.
   organisation, thing, work; `../kg/ontological-layer.md`). It is the same `ClassificationValue` in the same
   `document_prototype` dimension, with the same `parent_key` chain, the same declarations and the same editor. A
   node cannot take an entity's kind nor an entity a node's; the assignment is refused with words.
-- **The entity is the holder.** `KnowledgeEntity` gains what a node has: `prototype_key`, `attributes`, and in its
+- **The entity is the holder (ruled by the owner, 2026-11-30: the card lives on the entity record, one place,
+  versioned, one query for cards and tables).** `KnowledgeEntity` gains what a node has: `prototype_key`, `attributes`, and in its
   metadata `attribute_sources` and `proposed_attributes`, in the same shapes. `resolve_prototype_attributes`
   resolves the declarations, the value walk gives own, default or empty (an entity has no folder above it, so
   nothing is inherited; a part does not inherit from its whole), `attribute_sources` records who set each value
@@ -308,39 +309,56 @@ machinery with an entity as the holder in place of a node.
   sheets are those kinds' templates. Their text stays in `../kg/kg-entities-and-statements.md`; they are built as
   prototypes, not as columns on the entity table.
 
-### 8. The taxonomy of things is the tree of kinds (owner 2026-11-30)
+### 8. Categories are trees of kinds, for things and for people (ruled by the owner, 2026-11-30)
 
-A project that studies things needs its own categories: textiles and linens, furniture, books, land, religious and
-sacred objects, tools, art, animals, plants and crops; beneath them sub-kinds (sheets, shirts, candle holders,
-chalices). Each category has questions of its own (what a book is asked differs from what an estate is asked). That
-is a prototype with a parent: the category tree IS the `parent_key` tree beneath the root kind `thing`, a sub-kind
-inherits its parent's fields and adds its own, and "the questions per category" are the effective declarations of
-the kind. Nothing new is stored.
+A project sorts what it studies. For things: textiles and linens, furniture, books, land, religious and sacred
+objects, tools, art, animals, plants and crops, and beneath them sheets, shirts, candle holders, chalices. For
+people: gender, sex, race, class, rank, occupation, injury and the like, in whatever terms the project's question
+needs. Each is a **tree of kinds**: a category is a prototype with a parent, a sub-kind inherits its parent's
+card fields and adds its own, and "the questions per category" are the effective declarations of the kind. A query
+on a category includes its sub-kinds. Plain descriptors that change nothing about what is asked (colour, condition,
+material) stay lists on a `select` field (`structured.schema.vocabulary-with-mapping`), as the Tema list is.
 
-- **The project owns it.** Categories are made, renamed, moved under another parent, merged and retired by a person
-  through the audited classification actions, each undoable. A shipped starter tree (the list above, labels per
-  language) is a read-only built-in; the first change copies it (`proto.template.edit-copies-a-builtin`). No run
-  creates, renames or retires a category in a project (`ontology.model-proposes-no-kind`). The one way a model's
-  proposal reaches the tree, ruled by the owner on 2026-11-30, is the setup plan: the Recipe Designer's "Describe
-  what you want" step proposes the whole setup, tree and cards included, and a person accepts or edits it before
-  anything exists (`structured.setup.described-makes-a-full-plan`); once accepted the tree is the person's.
-- **Edits keep what rests on them.** Renaming keeps the key. Moving a category changes which fields its things
+- **The person makes the trees; nothing ships into a project.** A category exists because a person made it or
+  accepted it. There is no shipped starter tree. Trees are built in the Recipe Designer: "Describe what you want"
+  proposes a tree in the project's own language and from its own material (a Spanish colonial inventory's tree is
+  not another archive's), as part of the setup plan the person accepts or edits before anything runs
+  (`structured.setup.described-makes-a-full-plan`). A small library of generic, language-neutral starter trees may
+  be OFFERED there to pick from; none is applied unasked. That plan is the ONE stated exception to the rule of
+  2026-11-21 that a model proposes no classes; nowhere else does a run create, rename, move, merge or retire a
+  category (`ontology.model-proposes-no-kind`). Afterwards the person edits the tree through the audited
+  classification actions, each undoable.
+- **Edits keep what rests on them.** Renaming keeps the key. Moving a category changes which fields its members
   inherit: a value of a field the new parent chain does not declare is kept on the entity and shown as "no longer
-  asked", never dropped. Merging two categories repoints their things and children in one action and remembers the
+  asked", never dropped. Merging two categories repoints their members and children in one action and remembers the
   old key. Retiring hides a category from pickers and changes no entity.
-- **Which category a thing is in** is the entity's `prototype_key`, set by a person or proposed by a labelled method
-  and accepted by a person, exactly as a node's kind is (`proto.kind.assign-and-propose-unchanged`). Two labelled
-  methods: a rule the person made ("the source's word *sabanas* is Sheets", a mapping of a source term to a
-  category, theirs, with its scope; `ontology.sources.mapping-is-a-persons-link`), and a model's proposal with the
-  words it read. The source's own word for the thing is always kept beside the category and never replaced by it.
-- **Persons are not in it.** The tree under `thing` holds no person and no kind of person; a person listed in an
-  inventory is a person (`kg.card.person-is-never-under-thing`).
-- **A sub-kind or a tag?** A category that has questions of its own, or that a count should roll up, is a kind in
-  the tree. A plain descriptor with no questions (colour, condition, material) is a `select` field with options
-  (`structured.schema.vocabulary-with-mapping`), as the Tema list is. The test is whether it changes what is asked.
-- **Browsing.** The taxonomy browser is the tree as a table: each kind, how many things are in it and beneath it,
-  how many rows name them, the sum of their amounts per unit system, each number opening to its rows
-  (`ontology.browse.is-a-table-of-what-is-used` drawn as a tree). It is also where the tree is edited.
+- **An entity may be in several categories.** An altar linen is a textile and a liturgical object. The entity holds
+  a set of **memberships**, each `{category, state: proposed | accepted | rejected, by, basis, cites}`; its
+  `prototype_key` stays the kind that says what sort of entity it is (a thing, a person). Its card shows the fields
+  of every category it is in, merged: a field named by two categories is shown once (the declaration of the
+  category they share nearest the root, else of the membership accepted first, and the card says which). A query on
+  any of its categories includes it; a count by category therefore counts memberships, and the table says so beside
+  the total of distinct entities.
+- **A run may propose a membership, never a category.** Membership in a category the person made may be proposed
+  by a labelled method: a rule the person wrote ("the source's word *sabanas* is Sheets"), or a model, only where
+  the model can (it says "cannot tell" and proposes nothing rather than guess). A proposal is labelled proposed and
+  is in no count until a person accepts it. The source's own word is always kept beside the category and never
+  replaced by it.
+- **Categories about people say whose they are.** A membership of a person carries its `basis`: **the source's**
+  (a source applies that word to that person; the words and their line are cited, and the label is that source's
+  claim) or **the researcher's** (the historian's own grouping, marked as theirs, with the passages it rests on).
+  The two are never merged, every view and export that shows one says which it is, and a run's proposal of a
+  researcher's category for a person is shown as a proposal about the researcher's scheme, never as a fact about
+  the person. A person is never placed in a tree of things (`kg.card.person-is-never-under-thing`). This replaces,
+  for memberships a person accepts, the earlier line that Fichero assigns no category to anyone: Fichero still
+  decides nothing; it proposes into the person's own scheme and says whose the category is.
+- **Accepted memberships teach.** Every accepted, corrected and rejected membership is a labelled row (the
+  entity's evidence lines, the category, who decided) for a classifier trained later through the one trainer and
+  adopted only behind the bar (`../compute/distillation.md`, `distill.scale.everyday-corrections-are-data`,
+  `distill.adopt.within-bar`); until one is adopted the proposals come from the chosen model.
+- **Browsing.** The taxonomy browser is a tree as a table: each kind, how many entities are in it and beneath it,
+  how many rows name them, the sum of their amounts per unit system (things only), each number opening to its rows
+  (`ontology.browse.is-a-table-of-what-is-used` drawn as a tree). It is also where a tree is edited.
 
 ## Behaviors
 
@@ -406,7 +424,8 @@ the kind. Nothing new is stored.
   with its origin in words ("set here", "from Caja 12", "default of EAP digital folder", "Fichero
   (<model>)", a person's name), greys an inherited or default value, and lets a person set the node's
   own kind or clear it. Test: fichero/Tests/Unit/general/Views/Inspector/EffectiveAttributesOriginTests.swift.
-- `proto.entity.card-is-the-prototype-on-an-entity` — **[GAP]** (#5365, #5380 → #NEW-4) a prototype declares what it
+- `proto.entity.card-is-the-prototype-on-an-entity` — **[GAP]** (#5365, #5380 → #NEW-4) (ruled 2026-11-30: on the
+  entity record) a prototype declares what it
   describes (a node, or an entity of a named kind of thing); an entity carries a `prototype_key` set or cleared by
   one audited action and resolved by `resolve_prototype_attributes`; assigning a node's kind to an entity, or an
   entity's to a node, is refused with words; no table, artifact or node holds a card apart from the entity. Code
@@ -426,23 +445,48 @@ the kind. Nothing new is stored.
   a re-run asks only entities whose evidence changed. *Test (to write):* test_card_questions_from_evidence.py (a
   thing with two rows: "what did it sell for" is found and cited; "where was it made" is `not_found`; a value the
   lines do not hold is refused).
-- `proto.taxonomy.is-the-prototype-tree` — **[PARTIAL]** (#5365, #1678 → #NEW-5) the project's categories of thing
-  are the prototypes beneath the root kind `thing`, each inheriting its parent chain's fields and adding its own; a
-  thing's category is its `prototype_key`; a starter tree ships as a read-only built-in. *Built:* a prototype with a
-  `parent_key`, declarations merged root to leaf with a cycle refused (`models/node_prototypes.py`
-  `resolve_prototype_attributes`), and the audited create, patch, delete and restore
-  (`api/routes/document/classifications.py`). *Not built:* prototypes that describe an entity, the root kinds, the
-  starter tree.
+- `proto.taxonomy.is-the-prototype-tree` — **[PARTIAL]** (#5365, #1678 → #NEW-5) a project's categories, of things
+  and of people, are prototypes in trees, each inheriting its parent chain's card fields and adding its own; a query,
+  a filter or a count on a category includes every kind beneath it; no tree exists in a project until a person
+  makes or accepts one. *Built:* a prototype with a `parent_key`, declarations merged root to leaf with a cycle
+  refused (`models/node_prototypes.py` `resolve_prototype_attributes`), the audited create, patch, delete and
+  restore (`api/routes/document/classifications.py`), and a kind read with those beneath it in the table step
+  (`recipes/table.py` `_kinds_under`). *Not built:* prototypes that describe an entity, the dataset query including
+  sub-kinds. *Test (to write):* test_taxonomy_is_the_prototype_tree.py.
 - `proto.taxonomy.edits-keep-what-rests-on-them` — **[GAP]** (#5365 → #NEW-5) rename keeps the key; a move to another
   parent keeps every value and shows a value whose field is no longer declared as "no longer asked"; a merge of two
   categories repoints their things and their children in one audited action with one undo and answers the old key;
   retiring hides a category and changes no entity. *Test (to write):* test_taxonomy_edits.py.
-- `proto.taxonomy.category-is-proposed-and-a-person-accepts` — **[GAP]** (#5365, #1678 → #NEW-5) a thing's category is
-  proposed through `attribute_sources.propose_prototype` by a labelled method (a person's own mapping of a source
-  word to a category, applied by rule; or a model, with the words it read) and counts for nothing until accepted;
-  the source's word is kept beside the category; no method creates, renames, moves or retires a category, the one
-  exception being a setup plan a person accepts (`structured.setup.plan-is-accepted-or-edited-before-anything-runs`).
-  *Test (to write):* test_category_proposals.py (a model's account is refused on writing a category to the tree).
+- `proto.taxonomy.category-is-proposed-and-a-person-accepts` — **[GAP]** (#5365, #1678 → #NEW-5) membership of an
+  entity in a category the person made is proposed by a labelled method (a person's own mapping of a source word to
+  a category, applied by rule; or a model, with the words it read, which answers "cannot tell" and proposes nothing
+  where it cannot); a proposal is labelled, is in no count and no export of accepted values, and becomes a
+  membership only when a person accepts it; the source's word is kept beside the category; no method creates,
+  renames, moves, merges or retires a category, the one stated exception being a setup plan a person accepts
+  (`structured.setup.plan-is-accepted-or-edited-before-anything-runs`). *Test (to write):* test_category_proposals.py
+  (a model's account is refused on writing a category to a tree).
+- `proto.taxonomy.several-categories-fields-merged` — **[GAP]** (#5365 → #NEW-18) an entity holds a set of
+  memberships, each with its state, maker, basis and citation; its card is the fields of its kind and of every
+  category it is accepted in, a key declared by two of them shown once with the declaration that won named; a query
+  on any of its categories returns it; a count by category counts memberships and gives the number of distinct
+  entities beside it; removing a membership keeps the values of its fields, shown as "no longer asked".
+  *Test (to write):* test_several_categories.py (an altar linen in textiles and in liturgical objects: both
+  queries return it, the card shows `material` once).
+- `proto.taxonomy.trees-about-people-say-whose` — **[GAP]** (#1678, #5340 → #NEW-18) a membership of a person in a
+  category carries `basis: source` (the source's word for the person, cited to its line, stored and shown as that
+  source's claim) or `basis: researcher` (the historian's own grouping, marked theirs); every payload, view and
+  export that carries a person's category carries the basis; the two are counted apart; a person cannot be given a
+  category in a tree of things. *Test (to write):* test_people_categories_say_whose.py.
+- `proto.taxonomy.accepted-memberships-are-training-rows` — **[GAP]** (#5536, #5404 → #NEW-18) each accepted,
+  corrected or rejected membership is written as a labelled row (the evidence lines, the category, the decision,
+  who decided, person or model) to the one set the trainers read (`../compute/distillation.md`); a membership about
+  a person is in the set only where the project allows it, and a classifier trained from the set proposes
+  memberships only once adopted behind the bar. *Test (to write):* test_membership_training_rows.py.
+- `proto.taxonomy.starter-trees-are-offered-never-imposed` — **[GAP]** (#5365 → #NEW-18) the app carries a small
+  library of generic, language-neutral starter trees; the setup plan and the taxonomy browser offer them to pick
+  from; a new project has no tree until the person accepts a proposed one, picks a starter or makes one by hand; a
+  picked starter is copied into the project and is the person's from then on. *Test (to write):*
+  test_starter_trees_offered.py (a new project lists no category).
 - `proto.taxonomy.browser-is-a-table-with-counts` — **[GAP]** (#5032, #1678 → #NEW-12) a Library view shows the tree
   of kinds with, per kind, the things in it and beneath it, the rows naming them and the sum of their amounts per
   unit system, each number opening to its rows; create, rename, move, merge and retire are done there.
@@ -526,7 +570,8 @@ the kind. Nothing new is stored.
 
 The card and the taxonomy (sections 7 and 8) have no steps here: their lines are built in `structured-data.md`'s
 Build order, Steps 2.1 (the card on an entity), 2.2 (the taxonomy), 2.4 (asked fields) and 4.1 (the browser), on
-the resolvers of Stage 1 above.
+the resolvers of Stage 1 above. Step 2.6 there builds the several categories, the trees about people, the training
+rows and the offered starter trees.
 
 ## Test matrix
 
@@ -554,6 +599,21 @@ overriding it; the effective prototype and the origin of every value asserted pe
    narrow it with a per-scope column choice. The design aim is that kinds share columns through good
    default prototypes (a common parent), so the union is rarely more than the parent's columns.
 
+8. (2026-11-30) The card lives on the entity record: one place, versioned, one query for cards and tables.
+9. (2026-11-30) A taxonomy is a tree of kinds: each category has its own card fields, a query on a category includes
+   its sub-kinds, plain descriptors stay lists.
+10. (2026-11-30) An entity may be in several categories; its card shows the fields of every one, a field named by
+    two shown once; queries on any of them include it.
+11. (2026-11-30) A run may propose a membership in a category the person made, labelled proposed, not counted
+    until accepted, only where the model can; it never invents a category.
+12. (2026-11-30) Categories apply to people too (gender, sex, race, class, rank, occupation, injury and the like),
+    as trees the person creates; a category about a person is the source's or the researcher's and is labelled
+    which; accepted memberships are training data for a classifier later.
+13. (2026-11-30) The setup plan ("describe what you want") is the one stated exception to the 2026-11-21 rule: it
+    may propose a category tree to accept or edit before anything runs; nowhere else proposes classes.
+14. (2026-11-30) No starter tree ships into a project. The plan proposes a tree in the project's language and
+    material; a small library of generic, language-neutral starter trees may be offered, never imposed.
+
 ## Open questions for the owner
 
 1. **Tags on a folder: should its contents show the folder's colour?** Lean: no, as in the Finder; a
@@ -566,28 +626,5 @@ overriding it; the effective prototype and the origin of every value asserted pe
 4. **Can a recipe step propose tags** (for example, a reader that tags pages "has a map", "damaged")?
    Lean: yes, as proposals the person accepts, like any other attribute a run proposes.
 
-Asked on 2026-11-30, for sections 7 and 8 (the card and the taxonomy). Each has options and a lean; the sections are written to the lean.
-
-5. **Where does a card live?** Options: (a) on the entity record, which gains a kind and fields through this spec's
-   resolvers; (b) a card node per entity in the tree, pointing at the entity; (c) the entity's free metadata, no
-   kinds. *Lean:* (a). One record per name is already ruled (`kg.one.entity-is-the-record`); (b) is a second record
-   to keep in step, (c) has no questions, no columns and no sources.
-6. **Is the taxonomy the tree of kinds, or a list of terms on a field?** Options: (a) the tree of kinds beneath
-   `thing`, so a category brings its own questions and counts roll up; (b) one `category` field with a controlled
-   list; (c) concepts of `../explore/concepts-and-terms.md`. *Lean:* (a), with plain descriptors (material, colour,
-   condition) as lists. (c) is the wrong owner: a concept is defined over passages and marked yes or no by the
-   historian, and no run may propose one.
-7. **One category for a thing, or several?** Options: (a) one, which gives the card its fields, with the engine's
-   kinds of thing still a set (an image that is an object and a spiritual being); (b) several categories, the card
-   showing the union of their fields. *Lean:* (a): counts by category then add up to the whole.
-8. **May a run propose which category a thing is in?** The ruling of 2026-11-21 says a model proposes no classes or
-   types. Options: (a) it may propose membership in a category the person made, labelled, counting for nothing until
-   accepted, and never touches the tree; (b) only a person's own word-to-category rule may; (c) only by hand.
-   *Lean:* (a) with (b): placing a thousand rows by hand is the work the project is asking not to do, and the tree
-   stays the person's.
-9. **May a run propose the tree itself?** *Answered by the owner, 2026-11-30:* yes, in one place. The Recipe
-   Designer's "Describe what you want" step makes a full proposed setup from the description, the tree of
-   categories and the cards among it, shown as a plan to accept or edit before anything runs
-   (`structured.setup.*` in `structured-data.md`). Outside that plan no run touches the tree.
-10. **A shipped starter tree.** Options: (a) ship the ten top categories named in section 8 with labels in Spanish
-   and English, read-only, copied on first change; (b) ship nothing. *Lean:* (a).
+The six questions asked on 2026-11-30 for sections 7 and 8 were answered by the owner that day and are removed; the
+answers are rulings 8 to 14 above.
