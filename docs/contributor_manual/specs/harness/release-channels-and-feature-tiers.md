@@ -260,6 +260,109 @@ Tags: [OK] built · [PARTIAL] partly built · [MISSING] not built. Nothing below
   installed only see untagged and `dev` items. The first single build is published once untagged
   so both can reach it; after that update each install is on its binary's default channel.
 
+### The channel in the app (master plan 2026-11-28, section 2.3)
+
+Six lines the plan found missing here. They join the popup, Relaunch Now, the empty surface that names its channel
+and the client that hides what its host does not serve, above.
+
+- `channel.ux.about-shows-the-channel` [MISSING] (#5299) — the About window shows the channel and the build beside
+  the version, as "2026.12.20 (812) — Beta", with a link that opens Settings › General at the Update channel popup.
+- `channel.ux.a-badge-below-release` [MISSING] (#5299) — a feature below Release that is shown because the person
+  chose a wider channel carries a small "Alpha" or "Beta" capsule: on its window title, its sidebar section, its
+  Settings tab, its menu item, and on a step's or a tool's row in a recipe. It is one shared view with one
+  accessibility id. A Release feature carries none, on any channel.
+- `channel.ux.whats-in-this-channel` [MISSING] (#5299) — under the popup, "What's in this channel…" opens the
+  generated feature list (`docs/reference_manual/features.md`'s source) filtered to the channel chosen in the popup,
+  so a person sees what a switch adds before making it.
+- `channel.ux.opting-in-is-one-alert` [MISSING] (#5299) — the first time a person chooses Alpha or Dev, one alert
+  says what may break, that a library is never opened by an older build, and that moving back waits for the more
+  stable channel to catch up (`channel.no-downgrade`). Cancel leaves the channel as it was. It is not shown again
+  for a channel already accepted.
+- `channel.ux.feature-tiers-for-developers` [MISSING] (#5299) — on the Dev channel only, the Debug menu has "Feature
+  Tiers…": every feature with its tier, its internal switch, and the engine's answer for its route, and an override
+  that runs this launch as another channel ("as Release") for testing. The override lasts one launch and is never
+  stored.
+- `channel.ux.a-hidden-feature-reached-by-a-link` [MISSING] (#5299) — a feature the channel hides that is reached
+  anyway (a saved pane, a recipe step, an MCP call) says which channel has it. It is never a blank pane and never a
+  raw 404 shown to the person.
+
+### Steps and tools carry tiers (roadmap question 13, answered yes 2026-11-28; master plan section 2.2)
+
+Today neither registry carries a tier: `recipes/jobs.py` (`Job`) has `since` and `needs_a_model`; `workflows/types.py`
+(`ToolDef`) has `category`; tools are gated only in groups, by `features.yaml` rows such as "Workflow tools audio"
+read in Swift, so the engine and the MCP list every tool whatever the channel.
+
+- `channel.steps.a-job-carries-a-tier` [MISSING] (#5299) — every recipe job is registered with a tier, read from a
+  `steps:` section of `features.yaml`. Registering a job with no tier is refused, the way a job with no
+  `needs_a_model` is refused today.
+- `channel.tools.a-tool-carries-a-tier` [MISSING] (#5299) — every tool definition carries a tier, read from a
+  `tools:` section of `features.yaml`. The generated Swift map, Python map and feature page list steps and tools
+  from that one file.
+- `channel.steps.one-filter-for-every-list` [MISSING] (#5299) — the job registry's list (`all_jobs()`) and the tool
+  registry's reads take the running tier and leave out what is below it. Set Up, the Recipes window, the run sheets,
+  the Run Step menus and the MCP's tool list all read through that one filter, so they show the same set.
+- `channel.steps.shown-with-a-badge-on-wider-channels` [MISSING] (#5299) — on a channel that shows a step or a tool
+  below Release, its row carries the badge of `channel.ux.a-badge-below-release`.
+- `channel.steps.check-recipe-reports-and-never-rewrites` [MISSING] (#5299) — `check_recipe` never deletes or
+  rewrites a recipe because of a tier. For a step whose job is below the channel it adds one sentence, in the style
+  it uses for an unknown job: "step 4 (Find Words) is an Alpha step; this copy is on Beta. Choose Alpha in Settings
+  › General, or remove the step."
+- `channel.steps.start-skips-a-hidden-step` [MISSING] (#5299) — Start skips a step whose job is below the channel,
+  with the reason on its row (as it skips a step that has no model), and the unmet-inputs check then names any later
+  step that needed its output. Results a hidden step made earlier stay visible.
+
+First tiers (the plan's 2.2, with roadmap question 23: Find Words Beta at 1.0, characters Alpha, strokes after 1.0):
+
+| Tier when the sections are first written | Steps and tools |
+|---|---|
+| Beta-bound (Alpha at Alpha 1, with their areas) | `find-regions`, `find-lines`, `read-a-line`, `read-a-page`, `correct`, `put-in-order`, `leave-out`, `prepare-the-image`, `export` |
+| Alpha | Find Words (when it becomes a step, Phase 2) |
+| Dev | `find-signs`, `identify-signs`, `trace-a-drawing`, `transcribe-speech`, `find-a-tables-cells`, `refine-shapes`, the character and stroke cuts |
+
+The plan's 2.2 also proposes grading a model by measurement ("measured on your pages", "measured by its maker",
+"unmeasured"), with Release proposing only the first two as a default. That is not a tier and was not part of the
+answer to question 13; it is not specified here.
+
+### The `features.yaml` moves to make in Phase 1 (roadmap question 12, answered yes 2026-11-28)
+
+`features.yaml` has 56 rows on 2026-11-29 (7 release, 11 beta, 23 alpha, 15 dev). The Phase 1 `channels` lane makes
+these changes, regenerates with `scripts/gen_feature_tiers.py`, and `scripts/check_features_freshness.py` holds the
+outputs equal.
+
+1. **The 2026-10-04 moves, never applied** (`channel.release-is-a-whole-app`). Beta to Release: `workflows`,
+   `providers`, `activity`, `batches`, `workflowToolsFiles`, `settingsGeneralTab`, `libraryAdvancedViews`,
+   `searchAdvancedViews`. Staying at Beta: `knowledgeGraph`, `curation`, `workflowChains`.
+2. **New rows for the areas that have none**, each at the tier the master plan's section 2 gives it at Alpha 1:
+
+   | Area (new row) | Tier at Alpha 1 | Then |
+   |---|---|---|
+   | Source pane and segment editor (regions, lines) | alpha | Beta at Beta 1, Release at 1.0 |
+   | Recipe runner (run, stop, resume, one step on a selection) | alpha | Beta at Beta 1, Release at 1.0 |
+   | Cloud permission and caps | alpha | Beta at Beta 1, Release at 1.0 |
+   | Image enhancement / prepare | dev | Alpha at Beta 1 |
+   | Recipes window | dev | Alpha at Beta 1 |
+   | Models & Cluster window, the finder | dev | Alpha at Beta 1 |
+   | Compare on your pages (Set Up's is `wideSetUp`, which stays dev) | dev | Alpha at Beta 1 |
+   | Export and round trip | dev | Alpha at Beta 2 |
+   | Training on this Mac | dev | Alpha at Beta 2, Beta at Beta 3 |
+   | Training on Hugging Face Jobs (roadmap question 25) | dev | Alpha at Beta 2, Beta at Beta 3 (proposed) |
+   | Training on a cluster (roadmap question 25) | dev | Alpha at Beta 3 (proposed) |
+   | Sharing two Macs (roadmap question 27) | dev | Alpha at Beta 2, Beta at Beta 3 |
+   | Find Words | dev | Alpha at Beta 1, Beta at Beta 3 |
+   | Character boxes | dev | Alpha at Beta 3 |
+   | Canvas organise | dev | after 1.0 |
+
+   The Research window has a row already (`research`, dev); it stays dev until Phase 5 makes it alpha (roadmap
+   question 28).
+3. **Not in Phase 1:** the `steps:` and `tools:` sections (above) are written in Phase 2 with the vocabulary step,
+   when Find Words becomes a step.
+
+One conflict for the owner, not settled here: move 1 puts `activity`, `workflows` and `batches` at Release, as ruled
+on 2026-10-04 so that a Release build is a whole app, while the master plan's section 2 has Activity and the runner
+climb from Alpha at Alpha 1 to Release only at 1.0. Recommended: the ruled moves stand for the existing rows, and
+the ladder governs the new rows; the graduation guard (the plan's section 10, step 7) then applies to every later
+raise.
+
 ### App Store, TestFlight, iOS
 
 - `channel.app-store-has-no-channel` [MISSING] (#5121) — the Mac App Store build links no Sparkle,
@@ -331,9 +434,12 @@ Tests are written after the rulings. This is what would pin the design.
 | Backend (pytest) | y | the engine's route set per tier after the re-grade | `fichero-server/tests/unit/api/test_feature_tier_routing.py` |
 | Backend (pytest) | y | appcast promotion re-tags one item; four channels are not duplicates; build numbers stay monotonic | `tests/unit/scripts/test_appcast_upsert.py`, `test_check_sparkle_update_ready.py` |
 | Backend (pytest) | y | the lane builds one image; the ratchet runs on it | `tests/unit/scripts/test_release_scripts.py` |
-| MCP | n | | |
+| Pure rule (Swift) | y | the badge a feature carries on each channel; none for a Release feature; About's channel text | `fichero/Tests/Unit/general/Models/UpdateChannelTests.swift` |
+| Availability (Swift) | y | the opting-in alert shows once per channel; "Feature Tiers…" is in the Debug menu on Dev only; a hidden feature reached by a link names its channel | `fichero/Tests/Unit/general/Views/Settings/…` |
+| Backend (pytest) | y | a job or a tool with no tier is refused; the one filter leaves out what is below the tier; `check_recipe`'s sentence; Start skips a hidden step and keeps its earlier results | `fichero-server/tests/unit/recipes/test_step_and_tool_tiers.py` (to write) |
+| MCP | y | the tool list leaves out a tool below the engine's tier; a call to one names the channel that has it | `fichero-server/tests/unit/mcp/` (to write) |
 | CLI | n | | |
-| Click-around (XCUITest, Mac) | y | choose a channel, relaunch, a gated feature appears | `fichero/Tests/UI/…` |
+| Click-around (XCUITest, Mac) | y | choose a channel, relaunch, a gated feature appears with its badge | `fichero/Tests/UI/…` |
 | iPhone (iOS) | n | no control on iOS | |
 | iPad | n | no control on iPad | |
 | Load (#4634) | n | | |
@@ -364,6 +470,10 @@ updater running.
 - `settings.general.updateChannel.<release|beta|alpha|dev>` — each choice
 - `settings.general.updateChannel.relaunch` — Relaunch Now
 - `settings.general.checkForUpdatesAutomatically` — the existing toggle
+- `settings.general.updateChannel.whatsInThisChannel` — "What's in this channel…"
+- `channel.badge` — the one badge view, wherever it is drawn
+- `about.channel` — the channel and build text in About
+- `debug.featureTiers` — the Debug menu's "Feature Tiers…"
 
 ## UX completeness
 
@@ -418,6 +528,13 @@ below; 7 and 8 now have answers of their own. See Rulings. Kept for the reasonin
 - 2026-10-04 (maintainer, #4912, #4988, #5068) — The Mac App Store target is restored: the
   `Fichero (App Store)` scheme builds again and its guardrails (`check_mac_app_store_target`)
   stay. This answers #4912's former Future item (`channel.app-store-target-builds`).
+
+- 2026-11-28 (owner, roadmap questions 12 and 13, `../../roadmap/questions.yaml`) — (12) the 2026-10-04 tier moves
+  are applied and the missing areas added to `features.yaml` in Phase 1 ("The `features.yaml` moves to make in
+  Phase 1"); (13) recipe steps and tools carry tiers, `check_recipe` reports them and Start skips a hidden step
+  (`channel.steps.*`, `channel.tools.*`). The same day's answers to roadmap questions 9, 10, 11 and 30 (the public
+  beta, what the download defaults to, nightlies to Dev with Alpha about weekly, no public roadmap) are in the
+  master plan's section 0 and are not yet written into the lines above.
 
 ## Future (ideas, not scheduled)
 - (#256) Promote approved AI surfaces to release once the AI acceptance gate passes; a release-tier decision, not current work.
