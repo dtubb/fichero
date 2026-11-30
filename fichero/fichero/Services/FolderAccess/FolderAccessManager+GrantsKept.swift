@@ -15,7 +15,17 @@ import Foundation
     }
 
     nonisolated static func resolvedPath(_ path: String) -> String {
-        URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
+        // Foundation leaves a path unresolved when its last component does not exist, so resolve the
+        // nearest existing ancestor and re-append the rest.
+        var url = URL(fileURLWithPath: path).standardizedFileURL
+        var tail: [String] = []
+        while !FileManager.default.fileExists(atPath: url.path), url.pathComponents.count > 1 {
+            tail.insert(url.lastPathComponent, at: 0)
+            url = url.deletingLastPathComponent()
+        }
+        var resolved = url.resolvingSymlinksInPath()
+        for part in tail { resolved.appendPathComponent(part) }
+        return resolved.standardizedFileURL.path
     }
 
     /// One stored bookmark as resolved: where it points, whether it is stale, and whether its access opened.
