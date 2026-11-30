@@ -213,14 +213,14 @@ Fallbacks for the iOS-only ones: `navigationSubtitle` left out before 26 (the li
 
 ### Behaviours: the floor
 
-- `floor.probe-compile-counts-the-gap` [GAP] (#5730) — one command compiles the Mac app and the client package at a
+- `floor.probe-compile-counts-the-gap` [PARTIAL] (#5730) — one command compiles the Mac app and the client package at a
   named floor without committing any change and prints the availability errors: how many, and each as file, line and
   API. It sets the deployment target on the build command and, in its own checkout only, the package's `platforms`.
   It runs for macOS 15.0 (and 14.0 on request), and for the iOS Simulator at 26.0 and 18.0. Acceptance: on the tree
   of this spec the macOS 15.0 run lists the 17 places of section 2 or says which of them the reading got wrong; on a
   tree where every place has its fallback it prints 0 and exits 0. Test: `test_floor_probe.py` under
-  `fichero-server/tests/unit/scripts/` (the parser, over a saved build log) (not yet written); the run itself is job
-  `floor-probe` of `hosted.floor-probe-job`.
+  `fichero-server/tests/unit/scripts/` (the parser, over a saved build log); the run itself is job
+  `floor-probe` of `hosted.floor-probe-job`. Built: `scripts/floor_probe.py` reads a build log; the build is the job's. Not proved: no run has been read, so section 2's counts stand.
 - `floor.glass-falls-back-to-material` [GAP] (#5730) — one file holds the fallbacks: `ficheroGlass(in:)` (glass on
   26, `.regularMaterial` in the same shape before), a container that groups glass on 26 and is its content before,
   and `ficheroSafeAreaBar` and the hard scroll edge. Each of the 9 `glassEffect` and 2 `GlassEffectContainer` uses in
@@ -458,9 +458,9 @@ UI automation enabled without a password (G8), which is the GUI session an XCUIT
 - The Python tiers run on Linux in twelve shards, the `macos_only` tests on `macos-26`, the contract tier and the
   builder's suite on Linux; every job is report-only except on a `train/` branch, where job `train-gate` is the one
   check the builder reads.
-- The `swift` job runs on `macos-26`, looks for `/Applications/Xcode_27*.app`, and that image has none (G3): by the
-  workflow's own text it prints "Swift NOT RUN" and skips every step. **No Swift has run on Actions.** One line
-  changes that (`hosted.swift-job-on-xcode-27`).
+- The `swift` job runs on `xcode-27` (it ran on `macos-26` before, an image with no Xcode 27 (G3), where it printed "Swift NOT RUN"
+  and skipped every step), is report-only on every branch including `train/`, and has not run yet. **No Swift has run on Actions.**
+  Its first run is `hosted.swift-job-on-xcode-27`.
 - In `harness.toml`, `[check] actions = ["unit"]` and `actions_timeout_s = 1500` (lines 17 and 18) let the builder take
   the engine's unit tier from the Actions run of a lane's head. It does not in this repository: no file sets
   `[check].always_tests`, so the `unit` rung is off, and there is no `[ci]` table, so the train and nightly checks of
@@ -485,20 +485,20 @@ UI automation enabled without a password (G8), which is the GUI session an XCUIT
 
 ### Behaviours: GitHub Actions
 
-- `hosted.swift-job-on-xcode-27` [GAP] (#6600) — job `swift` of `tests.yml` runs on `xcode-27`, selects the newest
+- `hosted.swift-job-on-xcode-27` [PARTIAL] (#6600) — job `swift` of `tests.yml` runs on `xcode-27`, selects the newest
   `/Applications/Xcode_27*.app`, builds scheme `Fichero (Dev Local)` for testing and runs `FicheroTests`, and writes its
   minutes and peak memory to the job summary. `engine-macos` stays where it is. Acceptance: the first run on
   `integration` is read, and this bullet then records its minutes, its peak memory and whether the build fit in 7 GB;
   if it did not, the bullet says so and the job stays report-only until question 7 is asked again with that number.
   Test: `test_github_ci_files.py` under `fichero-server/tests/unit/scripts/`, the Swift job's shape case with the new
-  label (not yet written).
-- `hosted.floor-probe-job` [GAP] (#6600) — a job `floor-probe`, started by hand with the floor and the platform as
+  label. Built, not yet run: the job is on `xcode-27`, report-only on every branch (`continue-on-error: true`), and its summary has minutes, peak memory and peak swap.
+- `hosted.floor-probe-job` [PARTIAL] (#6600) — a job `floor-probe`, started by hand with the floor and the platform as
   inputs, runs the command of `floor.probe-compile-counts-the-gap` on `xcode-27` and puts the count and the list in the
   job summary; it never fails the workflow. Acceptance: one run for macOS 15.0 is read and its list replaces the
-  table of section 2. Test: the same shape-test file, a case for the job and its inputs (not yet written).
-- `hosted.engine-macos-on-sequoia` [GAP] (#6600) — `engine-macos` runs on `macos-15` as well as `macos-26`, one job
+  table of section 2. Test: the same shape-test file, a case for the job and its inputs. Built, report-only, not yet run: `tests.yml` has the job, gated on a `floor` input.
+- `hosted.engine-macos-on-sequoia` [PARTIAL] (#6600) — `engine-macos` runs on `macos-15` as well as `macos-26`, one job
   each, named for its macOS. Acceptance: the `macos_only` tests have a result on Sequoia, or the job says NOT RUN with
-  uv's reason as it does today. Test: the same file, the `engine-macos` matrix case (not yet written).
+  uv's reason as it does today. Test: the same file, the `engine-macos` matrix case. Built, not yet run: legs `macos-15` and `macos-26`; the Sequoia leg is report-only on every branch.
 - `hosted.launch-on-sequoia` [GAP] (#6600) — the `swift` job uploads the built Fichero.app (ad-hoc signed) as an
   artifact; a job `launch` downloads it on `macos-15`, `macos-26` and `xcode-27`, starts it, and is green when the
   process is alive after 30 seconds, has a window, and left no crash report. Before the floor is 15 the `macos-15` leg

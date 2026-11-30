@@ -116,6 +116,8 @@ it. Spec-change: owner 2026-11-20.
   `Package.resolved` and the Xcode major. It runs on pull requests, integration pushes and by hand, never on a lane push.
   Acceptance: the shape test below. Test:
   `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_package_resolved_and_skips_lane_pushes`.
+  Was: the runner `macos-26` above; the job now runs on `xcode-27` (the hosted image named for its Xcode) and is report-only on every branch, a `train/` branch
+  included: a red Swift build never reaches `train-gate` (`continue-on-error: true`).
 
 ## Xcode Cloud
 
