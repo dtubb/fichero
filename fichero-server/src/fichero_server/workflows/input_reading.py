@@ -30,3 +30,13 @@ def choose_readings(db: Any, segments: list[Any], choice: str | None) -> dict[st
         if row.segment_id not in chosen or row.created_at > chosen[row.segment_id].created_at:
             chosen[row.segment_id] = row
     return chosen
+
+
+def choose_or_refuse(db: Any, segments: list[Any], choice: str | None) -> dict[str, Any]:
+    """`choose_readings`, refusing in words when a chosen reading (not `current`) is on none of the segments."""
+    from fichero_server.workflows.selection import SelectionRefused
+
+    chosen = choose_readings(db, segments, choice)
+    if choice not in (None, CURRENT) and not chosen:
+        raise SelectionRefused(f"none of the {len(segments)} {segments[0].kind} have a {choice} reading")
+    return chosen

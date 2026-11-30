@@ -563,15 +563,12 @@ def segment_work_units(db, segment_ids: list[str], library_path: str,
     """
     from fichero_server.media.region_crops import RegionCropUnavailable  # noqa: PLC0415
     from fichero_server.media.segment_pictures import segment_picture  # noqa: PLC0415
-    from fichero_server.workflows.input_reading import CURRENT, choose_readings  # noqa: PLC0415
-    from fichero_server.workflows.selection import SEGMENT_TARGET_KEY, SelectionRefused, live_segments  # noqa: PLC0415
+    from fichero_server.workflows.input_reading import CURRENT, choose_or_refuse  # noqa: PLC0415
+    from fichero_server.workflows.selection import SEGMENT_TARGET_KEY, live_segments  # noqa: PLC0415
 
     segments = live_segments(db, segment_ids)
-    chosen = choose_readings(db, segments, input_reading)
+    chosen = choose_or_refuse(db, segments, input_reading)
     if input_reading not in (None, CURRENT):
-        if not chosen:
-            level = segments[0].kind
-            raise SelectionRefused(f"none of the {len(segments)} {level} have a {input_reading} reading")
         segments = [s for s in segments if s.id in chosen]
     files: list[str] = []
     documents: list[dict] = []

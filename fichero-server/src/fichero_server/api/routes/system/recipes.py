@@ -2727,24 +2727,27 @@ async def start_project(
                 raise ValueError("Start takes segments, a folder, or some pages: one of them")
             if not request.steps:
                 raise ValueError("a run on segments names the step to run")
-            from fichero_server.workflows.selection import SelectionKind, WorkflowSelection, selection_document_ids
-
-            if request.input_reading and request.input_reading != "current":
-                from fichero_server.workflows.input_reading import choose_readings
-                from fichero_server.workflows.selection import live_segments
-
-                rows = live_segments(db, segments)
-                have = choose_readings(db, rows, request.input_reading)
-                if not have:
-                    raise ValueError(f"none of the {len(rows)} {rows[0].kind} have a {request.input_reading} reading")
-                skipped = [r.id for r in rows if r.id not in have]
-                segments = [r.id for r in rows if r.id in have]
-            documents = selection_document_ids(db, WorkflowSelection(kind=SelectionKind.segments, ids=segments))
             redo = list(dict.fromkeys([*redo, *request.steps]))  # a run on a selection reads what is done: a new pass
 
         from_tries = [0]  # pages that came from a kept try, adopted as Start's first action (`wide.try.start-reuses-a-matching-try`)
 
         def accept_then_start() -> None:  # the accept builds the Start plan: off the loop with the start (#6178)
+            nonlocal documents, segments, skipped
+            if segments:  # reads the selection's rows: off the loop too
+                from fichero_server.workflows.input_reading import choose_or_refuse
+                from fichero_server.workflows.selection import (
+                    SelectionKind,
+                    WorkflowSelection,
+                    live_segments,
+                    selection_document_ids,
+                )
+
+                if request.input_reading and request.input_reading != "current":
+                    rows = live_segments(db, segments)
+                    have = choose_or_refuse(db, rows, request.input_reading)
+                    skipped = [r.id for r in rows if r.id not in have]
+                    segments = [r.id for r in rows if r.id in have]
+                documents = selection_document_ids(db, WorkflowSelection(kind=SelectionKind.segments, ids=segments))
             import fichero_server.api.routes.system.recipe_cloud_cap  # noqa: F401  (registers try.adopt)
             from fichero_server.recipes import adopt, samples
 
@@ -3064,11 +3067,9 @@ def _refuse_unfit_for_segments(db: Database, plan: dict, segments: list[str]) ->
 
 
 def _refuse_model_for(plan: dict, model: str) -> None:
-    """A run's chosen model goes to its workflow steps only; one that is not `provider/model`, or a step with no model to choose, is refused in words."""
+    """A run's chosen model goes to its workflow steps only; a step with no model to choose is refused in words."""
     from fichero_server.recipes.runner import _title_of
 
-    if "/" not in model or not all(part.strip() for part in model.partition("/")[::2]):
-        raise ValueError(f"the model is named provider/model, not {model!r}")
     for card in plan["runs"]:
         if card["card"] != "workflow":
             raise ValueError(f"{_title_of(card)} has no model to choose")
