@@ -33,20 +33,22 @@ for arg in "$@"; do
   esac
 done
 
-# ── 0. Auto-stamp the dated release version ─────────────────────────────────
-# Every release auto-stamps TODAY's date (set-release-version.sh with no arg);
-# a second build the same day bumps a sub-number. Opt out by exporting
-# FICHERO_RELEASE_VERSION (the operator has stamped a specific version already).
-# Channel defaults to the numeric release version; set
-# FICHERO_RELEASE_BETA=1 only for an explicitly requested prerelease suffix.
+# ── 0. Stamp the release version ───────────────────────────────────────────
+# The script always stamps. With FICHERO_RELEASE_VERSION=<ver> it stamps exactly <ver>
+# (set-release-version.sh <ver>); without it, TODAY's date (a second build the same day bumps
+# a sub-number). Channel defaults to the numeric release version; set FICHERO_RELEASE_BETA=1
+# only for an explicitly requested prerelease suffix.
 if [ "$SKIP_APP_BUILD" = true ]; then
   echo "[0/6] Skipping version stamp (--skip-app-build; using already-built app)"
-elif [ -n "${FICHERO_RELEASE_VERSION:-}" ]; then
-  echo "[0/6] FICHERO_RELEASE_VERSION=$FICHERO_RELEASE_VERSION set — operator controls version, not auto-stamping"
 else
-  echo "[0/6] Auto-stamp dated release version"
   STAMP_ARGS=()
-  [ "${FICHERO_RELEASE_BETA:-0}" = "1" ] && STAMP_ARGS+=(--beta)
+  if [ -n "${FICHERO_RELEASE_VERSION:-}" ]; then
+    echo "[0/6] Stamp FICHERO_RELEASE_VERSION=$FICHERO_RELEASE_VERSION"
+    STAMP_ARGS+=("$FICHERO_RELEASE_VERSION")
+  else
+    echo "[0/6] Auto-stamp dated release version"
+    [ "${FICHERO_RELEASE_BETA:-0}" = "1" ] && STAMP_ARGS+=(--beta)
+  fi
   "$ROOT_DIR/scripts/set-release-version.sh" "${STAMP_ARGS[@]+"${STAMP_ARGS[@]}"}"
 fi
 

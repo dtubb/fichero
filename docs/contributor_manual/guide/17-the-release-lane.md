@@ -30,7 +30,7 @@ Developer ID DMG: a Developer ID Application certificate and notarytool credenti
 
 ### DMG signing details
 
-`scripts/build-release-dmg.sh` is the canonical DMG builder. It stamps today’s dated version (`YYYY.MM.DD-beta`; override with `FICHERO_RELEASE_VERSION`), builds the Release app with the embedded engine, and — the load-bearing step — finds every Mach-O inside the staged app (including the embedded engine bundle’s loose `.so`/`.dylib` files), signs each individually with Developer ID, hardened runtime, and a timestamp, and re-seals bundles innermost-out. **Do not replace this with** `codesign --deep` — Apple previously rejected ad-hoc-signed engine libraries. Spot-check before notarizing with `codesign -dv --verbose=4` on the engine binary, a `.so` inside it, and the Sparkle framework: expect a Developer ID authority, `flags=0x10000(runtime)`, and a timestamp.
+`scripts/build-release-dmg.sh` is the canonical DMG builder. It stamps today’s dated version (`YYYY.MM.DD`; with `FICHERO_RELEASE_VERSION` set it stamps exactly that version), builds the Release app with the embedded engine, and — the load-bearing step — finds every Mach-O inside the staged app (including the embedded engine bundle’s loose `.so`/`.dylib` files), signs each individually with Developer ID, hardened runtime, and a timestamp, and re-seals bundles innermost-out. **Do not replace this with** `codesign --deep` — Apple previously rejected ad-hoc-signed engine libraries. Spot-check before notarizing with `codesign -dv --verbose=4` on the engine binary, a `.so` inside it, and the Sparkle framework: expect a Developer ID authority, `flags=0x10000(runtime)`, and a timestamp.
 
 ### Notarize, Sparkle, GitHub, TestFlight
 

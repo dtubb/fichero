@@ -61,7 +61,7 @@ def test_dev_runs_the_projects_script_for_the_dev_tier_without_a_stamp_or_notari
     seen = json.loads((dmg.parent / "Fichero-dev.dmg.seen").read_text())
     assert seen["argv"] == ["--skip-app-build"], "no --notarize-app: a local test build never waits on Apple; packaging reuses the app just built"
     assert seen["env"]["FICHERO_RELEASE_TIER"] == "dev" and seen["env"]["FICHERO_DMG_PATH"] == str(dmg)
-    assert seen["env"]["FICHERO_RELEASE_VERSION"] == "2026.11.1", "the current version: the script's auto-stamp would edit the tree"
+    assert seen["env"]["FICHERO_RELEASE_VERSION"] == "2026.11.1", "the current version: the script stamps exactly this version, not today's date"
     assert seen["env"]["PATH"].split(os.pathsep)[0] == os.path.dirname(sys.executable), "the engine preflight's bare python3 finds the venv"
     assert f"PASSED {dmg}" in capsys.readouterr().out
     r = row()

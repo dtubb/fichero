@@ -300,31 +300,30 @@ echo
 echo "── Preflight: release notes for $NOTES_VERSION (auto-generated when none are hand-written) ──"
 guard auto-notes "$NOTES_VERSION"
 
-# ── Auto-stamp the dated release version (once, up front) ────────────────────
-# Stamp TODAY's date across frontend + backend before any build path runs, so
-# both the DMG and the TestFlight archive carry the same auto-incremented dated
-# version. Opt out by exporting FICHERO_RELEASE_VERSION (operator controls it);
-# channel defaults to the numeric release version. Set FICHERO_RELEASE_BETA=1
-# only for an explicitly requested prerelease suffix. We
-# export FICHERO_RELEASE_VERSION afterward so the nested build-release-dmg.sh
-# sees the version already set and does not re-stamp.
+# ── Stamp the release version (once, up front) ───────────────────────────────
+# Stamp across frontend + backend before any build path runs, so both the DMG and the
+# TestFlight archive carry the same version. FICHERO_RELEASE_VERSION=<ver> stamps exactly <ver>
+# (set-release-version.sh <ver>); without it, TODAY's dated version (channel defaults to the
+# numeric release version; FICHERO_RELEASE_BETA=1 only for an explicitly requested prerelease
+# suffix). After the stamp MARKETING_VERSION and the engine version must both equal it, else the
+# run refuses. FICHERO_RELEASE_VERSION is exported afterward so the nested build-release-dmg.sh
+# stamps the same version again (same build number).
+echo
+STAMP_ARGS=()
 if [ -n "${FICHERO_RELEASE_VERSION:-}" ]; then
-  echo
-  echo "── Version: FICHERO_RELEASE_VERSION=$FICHERO_RELEASE_VERSION set — not auto-stamping the date ──"
-  if [ -n "${FICHERO_BUILD_NUMBER:-}" ]; then
-    sed -i '' -E "s/^CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $FICHERO_BUILD_NUMBER/" \
-      "$ROOT_DIR/fichero/Configs/Version.xcconfig"
-    echo "  build number: $(project_setting CURRENT_PROJECT_VERSION)"
-  fi
+  echo "── Version: stamp FICHERO_RELEASE_VERSION=$FICHERO_RELEASE_VERSION ──"
+  STAMP_ARGS+=("$FICHERO_RELEASE_VERSION")
 else
-  echo
   echo "── Version: auto-stamp dated release ──"
-  STAMP_ARGS=()
   [ "${FICHERO_RELEASE_BETA:-0}" = "1" ] && STAMP_ARGS+=(--beta)
-  "$ROOT_DIR/scripts/set-release-version.sh" "${STAMP_ARGS[@]+"${STAMP_ARGS[@]}"}"
-  # Pin the just-stamped MARKETING_VERSION so downstream scripts don't re-stamp.
-  export FICHERO_RELEASE_VERSION="$(project_setting MARKETING_VERSION)"
 fi
+# A publish-only run keeps the build number of the DMG it goes with.
+if [ "$SKIP_DMG" = true ] && [ -z "${FICHERO_BUILD_NUMBER:-}" ]; then
+  export FICHERO_BUILD_NUMBER="$(project_setting CURRENT_PROJECT_VERSION)"
+fi
+"$ROOT_DIR/scripts/set-release-version.sh" "${STAMP_ARGS[@]+"${STAMP_ARGS[@]}"}"
+export FICHERO_RELEASE_VERSION="$(project_setting MARKETING_VERSION)"
+guard check-stamp "$FICHERO_RELEASE_VERSION" || exit 1
 REL_LABEL="Fichero $FICHERO_RELEASE_VERSION ($(project_setting CURRENT_PROJECT_VERSION))"
 if [ "$SKIP_DMG" = false ]; then
   guard check-build "$(project_setting CURRENT_PROJECT_VERSION)" || exit 1

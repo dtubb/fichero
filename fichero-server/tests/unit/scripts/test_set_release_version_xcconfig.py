@@ -231,3 +231,22 @@ def test_the_stamp_leaves_another_tables_own_version_alone(tmp_path: Path) -> No
     assert 'version = "7.1.1"' in pyproject, "the Kraken wheel pin must survive a release stamp"
     # Both of the app's OWN version lines did move.
     assert pyproject.count('version = "2026.9.21"') == 2, pyproject
+
+
+def test_a_full_version_argument_stamps_exactly_that_version(tmp_path: Path) -> None:
+    """release.nightly.version-always-stamped: FICHERO_RELEASE_VERSION=<ver> is passed as the argument, and a sub-number
+    and -beta in it are kept (the forced same-day count of 1 does not win)."""
+    root = _make_fixture(tmp_path)
+    (root / "RELEASE_NOTES.md").write_text("## 2026.07.31.2-beta\n\n- notes\n", encoding="utf-8")
+    result = _run_stamp(root, "2026.07.31.2-beta")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "MARKETING_VERSION = 2026.07.31.2-beta" in (root / "fichero" / "Configs" / "Version.xcconfig").read_text(encoding="utf-8")
+    assert 'version = "2026.7.31b2"' in (root / "fichero-server" / "pyproject.toml").read_text(encoding="utf-8")
+
+
+def test_a_pinned_version_is_stamped_by_both_release_scripts() -> None:
+    """The 'operator controls version, not auto-stamping' path is gone: a pinned version calls the stamp with it."""
+    for name in ("release-all.sh", "build-release-dmg.sh"):
+        text = (REPO_ROOT / "scripts" / name).read_text(encoding="utf-8")
+        assert "operator controls" not in text and "not auto-stamping" not in text, name
+        assert 'STAMP_ARGS+=("$FICHERO_RELEASE_VERSION")' in text, name
