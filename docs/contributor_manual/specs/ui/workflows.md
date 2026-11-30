@@ -47,6 +47,17 @@
 > run fails, pauses and goes on (`compute/runner-reliability.md`); a recipe run (`source/recipes-run.md`) and its design
 > (`source/recipe-designer.md`); models and places (`ui/models-and-compute-window.md`).
 
+## The words (owner, 2026-11-28)
+
+On screen this surface says **Recipe**, **Step** and **Tool** (`../../roadmap/questions.yaml`, questions 1 to 3;
+the full list is "The words" in `windows-models-recipes-training.md`). What this spec calls a **workflow** is a
+**Step**: a graph of Tools, edited on the canvas. What it calls a **node** is a **Tool**, with its own instructions
+(a prompt, settings) and typed inputs; the editor sidebar's palette lists the Tools; a Tool made of other tools is
+still a "Tool", with "made of 3 tools" as secondary text. What it calls a **chain** is the bar's unsaved sequence,
+**"Run steps…"**; saving it makes a **Recipe**. "Workflow", "chain" and "node" appear on no screen. The `workflows.*`
+ids, the engine's packages and routes and the Swift type names keep their names, and the lines below keep the code's
+words until the vocabulary step of the roadmap's Phase 2 rewords the labels they describe.
+
 ## Intent (the design)
 
 A **workflow** is a saved, named, ordered graph of **tool nodes** — each node one
@@ -367,6 +378,10 @@ refs), `run_comparison.py`/`model_comparison.py` (the Compare Models feature).
   verbs the bar shows is a pure function of the current selection against each
   workflow's server-declared `accepted_inputs`, computed in `WorkflowBarPolicy`
   with no SwiftUI (`WorkflowBar.swift:8-12`). Pinned: `WorkflowBarPolicyTests`.
+- `workflows.bar.unsaved-sequence-is-run-steps` — **[GAP]** (#4797; owner 2026-11-28) the sequence a person
+  assembles in the bar and has not saved is titled "Run steps…"; saving it makes a Recipe; no label, menu item or
+  tooltip of the bar says "chain" or "workflow". *Test (to write):* WorkflowBarWordsTests,
+  theUnsavedSequenceIsRunStepsAndSavingMakesARecipe.
 - `workflows.bar.click-appends-not-runs` — **[PARTIAL]** (implemented,
   unpinned; #4797) clicking a verb appends it to an in-progress chain; running
   is a separate, deliberate action (`WorkflowBar.swift:39-41`).
@@ -605,6 +620,11 @@ Swift, after the Stage 1-3 regeneration. Pure types are verified with a standalo
 - Behaviours: `workflows.canvas.dry-run-button`
 - Tests: fichero/Tests/Unit/general/Workflow/WorkflowDryRunTests.swift (not yet written)
 - Depends on: 2.3
+- Size: S
+
+#### Step 4.7 — The bar's unsaved sequence is "Run steps…"; saving it makes a Recipe (#4797)
+- Behaviours: `workflows.bar.unsaved-sequence-is-run-steps`
+- Tests: fichero/Tests/Unit/general/Workflow/WorkflowBarWordsTests.swift (not yet written)
 - Size: S
 
 ### Stage 5 — Swift: the canvas

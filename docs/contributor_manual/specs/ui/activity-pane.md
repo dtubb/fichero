@@ -43,7 +43,7 @@
 ## Decisions (owner, 2026-11-08, from #6441 and its comments)
 
 1. **Activity is a pane kind**, embeddable in the main view like Library, Reader or Segments; the generic Activity window is that pane plus the existing Inspector.
-2. **One hierarchical table** with disclosure triangles (made exact 2026-11-14: a row's children are WHAT IT WORKS ON, its files or the rows it blocks; steps are the trail cell, versions the Inspector, `activity.pane.children-are-what-it-works-on`); the Inspector on the right shows the selected row.
+2. **One hierarchical table** with disclosure triangles (made exact 2026-11-14: a row's children are WHAT IT WORKS ON, its files or the rows it blocks; steps are the trail cell, versions the Inspector, `activity.pane.children-are-what-it-works-on`); the Inspector on the right shows the selected row. **Superseded in part 2026-11-28 (#7118, "Ruled 2026-11-28" below):** By Run, a run opens to its Steps, a step to its files, a file to its Tools; "steps are the trail cell" no longer holds.
 3. **Several versions of one step are siblings** under the step, never a second tree.
 4. **Group by Run or Group by File** is ONE switch in the pane header over the SAME data; the pane OPENS grouped BY RUN and By File is one switch away (DECIDED by the owner 2026-11-08 15:45); a row shows what runs now and expands to what has run per file; a file expands to its path through the steps (step, model, version, result, time, cost).
 5. **History is kept and filterable** by recipe, step, model, state, date and file.
@@ -692,7 +692,12 @@ the right; the same pane in a main window keeps the table and drops Time, Cost a
 
 **Words.** A **Recipe** has **Steps** in order; a **Step** runs one or more **Tools** wired together (today's workflow; a tool is
 today's node, with its own settings and prompt, `nodeconfig.*`). "Workflow" leaves the screen. "Action" stays the engine's audited,
-undoable change, so the bottom level of the tree is a **Tool**. **This SUPERSEDES the 2026-11-14 reading of decision 2 and of
+undoable change, so the bottom level of the tree is a **Tool**. Made exact by the owner's answers of 2026-11-28
+(`../../roadmap/questions.yaml`, questions 1 to 4; the full list is "The words" in `windows-models-recipes-training.md`): "chain"
+and "node" leave the screen too; a Tool made of other tools is one **Tool** row, with "made of 3 tools" as secondary text; "Stage"
+is dropped, so where this spec's older lines say "stage" or "stage bar" for a run's steps the screen says **Step**. The `activity.*`
+ids and the engine's names keep theirs, and the older lines keep their wording until the vocabulary step of the roadmap's Phase 2
+rewords the labels they describe. **This SUPERSEDES the 2026-11-14 reading of decision 2 and of
 `activity.pane.children-are-what-it-works-on` ("steps are the trail cell"):** By Run discloses a run's steps, then each step's
 files; By File keeps its path through the steps (decision 4); versions stay siblings under the step (decision 3). The data is the
 job tree (`GET /api/activity/jobs/{id}`, MCP `fichero_activity_get_job_tree`), the per-page records (decision 7) and the Recipes

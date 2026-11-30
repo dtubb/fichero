@@ -43,13 +43,23 @@ Under "**Exists**", an id with no mark is [OK]; **(P)** marks PARTIAL, **(G)** G
 
 ## The words (one meaning each)
 
-- **Recipe**: the whole plan for a project: the answers about the material, the path, the chosen stages,
+**Answered by the owner on 2026-11-28** (`../../roadmap/questions.yaml`, questions 1 to 4): on screen a **Recipe**
+has **Steps** and a Step runs **Tools**. **"Stage" is dropped: a Set Up page is a page of steps.** "Workflow",
+"chain" and "node" appear on no screen: what carries a step out is the step's Tools wired together, and a Tool made
+of other tools is still a "Tool", with "made of 3 tools" as secondary text. The `designer.*` ids, the engine's
+`recipes/stages.py` and the route names keep their names. The lines below this section were written before the
+answer and still say "stage", "stage page" and "workflow"; they are read as "a Set Up page of steps" and "the
+step's Tools" until the vocabulary step of the roadmap's Phase 2 rewords them, and no label is to be built from the
+old words.
+
+- **Recipe**: the whole plan for a project: the answers about the material, the path, the chosen steps,
   and for each step its chosen model, place and settings, with the measured results that chose them
   (`source.recipe.is-a-file` (G), `source.recipe.folder-format` (P), `source.recipe.names-models-and-where` (P)).
 - **Step**: one job in the recipe (`find-regions`, `find-lines`, `read-a-line`, `review-lines`,
   `find-names`…), from the job registry (`source.recipe.steps-are-jobs` (P), `source.recipe.jobs-are-a-registry` (P),
   `source.recipe.steps-work-alone-in-order`).
-- **Workflow**: what carries a step out. Every step runs as a workflow of the visual node-editor
+- **Tool** (the engine's word is **workflow** for the wired graph and **node** for one box of it; neither is said
+  on screen): what carries a step out. Every step runs as a workflow of the visual node-editor
   system: `recipes/start.py` maps each job to a shipped workflow preset (`WORKFLOW_FOR_JOB`, `_shipped`,
   `workflows.default_workflows.preset_workflow_id`) and passes the step's provider and model as the
   override (`source.recipe.makes-a-workflow` (P), `source.recipe.start-runs-the-steps`; the editor is
@@ -57,7 +67,7 @@ Under "**Exists**", an id with no mark is [OK]; **(P)** marks PARTIAL, **(G)** G
   `workflows.canvas.locked-preset-is-read-only`, `nodeconfig.model.same-list-as-settings`,
   `nodeconfig.prompt.shows-effective-prompt`). **The recipe and the workflows are one system**: the
   recipe is the plan the person reads and chooses in Set Up; a workflow is how one step of it is wired
-  and run. Choosing a model on a stage page and in the node's config is the same choice (section 6).
+  and run. Choosing a model on a Set Up page and in the Tool's settings is the same choice (section 6).
 - **Candidate**: a model and the place it runs that a step could use; **pick**: the one it does.
 - **Large cloud model**: the on-screen words for what the engine calls a frontier model (Claude, Gemini,
   GPT); "frontier" never appears on a screen.

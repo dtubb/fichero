@@ -17,12 +17,16 @@
 
 Each has a recommended answer; the specs are written to the recommendation and change by one line each.
 
-1. **What is the unit a Step runs called?** Recommended: **Tool**. A Recipe has Steps; a Step runs one or more Tools.
-   The comparison is in "The words" below.
-2. **Does "workflow" stay a word on screen?** Recommended: no. A workflow a person runs alone becomes a Recipe (often of
-   one Step); a workflow's graph is a Step's wiring. The engine's package and route names stay as they are.
-3. **"Stage" or "Step" in Training?** Recommended: Step on screen, everywhere outside Set Up. Set Up keeps Stage for a
-   page that groups steps. The `training-window.*` ids keep their names.
+1. **Answered (owner, 2026-11-28): Tool.** **What is the unit a Step runs called?** Recommended: **Tool**. A Recipe has
+   Steps; a Step runs one or more Tools. The comparison is in "The words" below. A Tool made of other tools is still
+   called "Tool", with "made of 3 tools" as secondary text.
+2. **Answered (owner, 2026-11-28): no.** **Does "workflow" stay a word on screen?** Recommended: no. A workflow a person
+   runs alone becomes a Recipe (often of one Step); a workflow's graph is a Step's wiring. The engine's package and
+   route names stay as they are. "Chain" and "node" leave the screen with it.
+3. **Answered (owner, 2026-11-28): Step everywhere; "Stage" is dropped, in Set Up too.** **"Stage" or "Step" in
+   Training?** The recommendation was Step on screen everywhere outside Set Up, with Set Up keeping Stage for a page
+   that groups steps; the owner dropped Stage there as well: Set Up's pages are pages of steps. The
+   `training-window.*` and `designer.*` ids keep their names.
 4. **How does a project share a recipe?** Recommended: recipes and steps are kept per person, seen from every project;
    a project that uses one keeps its own copy with a note of where it came from, and takes a newer version only when
    the person clicks Update (the rule `source.recipe.update-is-clicked-not-applied` already gives a followed recipe).
@@ -33,7 +37,8 @@ Each has a recommended answer; the specs are written to the recommendation and c
    proposes the recipe; the Recipes window keeps, edits and shares recipes. Set Up's "Open in the editor" opens the
    window.
 7. **Does the bar that runs a chain over the selection stay in the main window?** Recommended: yes; it lists recipes
-   and steps and takes its name from the answer to question 2.
+   and steps. **Its name is answered (owner, 2026-11-28):** the unsaved sequence is "Run steps…", and saving it makes
+   a Recipe. Where the bar sits is still open.
 8. **What does Settings keep for AI?** Recommended: Allow cloud, the caps (permissions and limits), and one link,
    "Models & Cluster…". Keys, default models, downloads, the download location and clusters are in the window. (The
    spec lines of 2026-11-18 kept the defaults and the download location in Settings; this would supersede them.)
@@ -45,7 +50,22 @@ Each has a recommended answer; the specs are written to the recommendation and c
     `recipes-window` placed beside `workflows`, then Training after its engine stage. The line in `build-order.md` is the
     owner's to place.
 
-## The words (question 1)
+## The words (questions 1 to 3, answered 2026-11-28)
+
+On screen, as the owner answered on 2026-11-28 (`../../roadmap/questions.yaml`, questions 1 to 4):
+
+- **Recipe**: the plan, Steps in order.
+- **Step**: one job of the plan. It is the graph of Tools wired together (today's workflow), edited on the canvas.
+- **Tool**: one capability with its own instructions (a prompt, settings) and typed inputs: a segment, line, word,
+  page, flow or document, joined on the canvas (today's node). The editor sidebar's palette lists the Tools.
+- **A Tool made of other tools is still a "Tool"**, with "made of 3 tools" (its count) as secondary text.
+  "Compound tool" is not said on screen.
+- **"Run steps…"** is the unsaved sequence the bar runs over a selection; saving it makes a Recipe.
+- **"Stage" is dropped.** Set Up's pages are pages of steps, and Training says Step.
+- **"Workflow", "chain" and "node" appear on no screen.** "Action" stays the engine's audited, undoable edit, never
+  a run's unit.
+
+The comparison that chose the word Tool:
 
 | Candidate | What it already means here | Verdict |
 |---|---|---|
@@ -56,9 +76,8 @@ Each has a recommended answer; the specs are written to the recommendation and c
 | Operation | A research operation (`research-operations.md`); a Prepare operation (`recipes/prepare_operations.py`). | No. Taken twice. |
 | Node | The box on the canvas that holds a tool. | A drawing word; it stays in the canvas's code, not on screen. |
 
-So, on screen: **Recipe** (the plan: ordered Steps) › **Step** (one job of the plan: Tools wired together, today's
-workflow) › **Tool** (one capability with its settings, today's node). In code nothing is renamed: `recipes/`,
-`workflows/` and `actions/` keep their names and meanings.
+So, on screen: **Recipe** › **Step** › **Tool**, as the list above defines them. In code nothing is renamed:
+`recipes/`, `workflows/` and `actions/` keep their names and meanings, and so does `recipes/stages.py`.
 
 ## The pattern (the layout all three share)
 
