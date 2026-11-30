@@ -14,11 +14,17 @@ figure.
 from __future__ import annotations
 
 import math
+import re
+from pathlib import PurePath
 from typing import Any
 
 MIN_LINES = 20
 SMALL_SAMPLE = 100
 ISOTONIC_FROM = 500
+#: The four bands of a calibrated probability, highest first: `(name, lowest probability in it)`. A word with no
+#: figure is `NOT_READ`. The one table the endpoint and the app's legend read.
+BANDS = (("trusted", 0.95), ("likely", 0.80), ("unsure", 0.0))
+NOT_READ = "not read"
 BINS = 10
 _EPS = 1e-6
 
@@ -155,3 +161,50 @@ def fit_row(fit_lines: list[dict[str, Any]], report_lines: list[dict[str, Any]])
             "line": _fitted([x["line"] for x in fit_lines], [x["line"] for x in report_lines], method),
             "word": _fitted([w for x in fit_lines for w in x["words"]],
                             [w for x in report_lines for w in x["words"]], method)}
+
+
+def band_of(probability: float | None) -> str:
+    """The band of a calibrated probability: `trusted` from 0.95, `likely` from 0.80, else `unsure`; no figure is `not read`."""
+    if probability is None:
+        return NOT_READ
+    return next(name for name, low in BANDS if probability >= low)
+
+
+def latest_word_fit(model: str) -> dict[str, Any] | None:
+    """The newest fitted row on the Kraken reader's card whose word mapping exists (a refit is a later entry), or None.
+    A name that is empty, absolute or has a `..` part is not a reader's id: no card is looked for."""
+    from fichero_server.training.evaluation import model_evaluations
+
+    parts = PurePath(model).parts
+    if not model or "\0" in model or PurePath(model).is_absolute() or ".." in parts:
+        return None
+    for entry in reversed(model_evaluations(model, "kraken")):
+        row = entry.get("calibration")
+        if row and row.get("fitted") and (row.get("word") or {}).get("mapping"):
+            return row
+    return None
+
+
+NOT_CALIBRATED = "not_calibrated"
+NO_CHARACTER_CONFIDENCES = "no_character_confidences"
+
+
+def word_bands(text: str, char_confidences: list[float] | None, row: dict[str, Any] | None) -> dict[str, Any]:
+    """Each word of a reading with its raw figure, calibrated probability and band, through the row's word mapping.
+    When nothing can be given, `calibrated` is False and `why` is a reason code (`NOT_CALIBRATED`,
+    `NO_CHARACTER_CONFIDENCES`); the reading's own figures are not changed."""
+    if row is None:
+        return {"calibrated": False, "why": NOT_CALIBRATED, "words": []}
+    made = pooled(text, char_confidences) if char_confidences else None
+    if made is None:
+        return {"calibrated": False, "why": NO_CHARACTER_CONFIDENCES, "words": []}
+    mapping, words = row["word"]["mapping"], []
+    for (word, score), found in zip(made[1], re.finditer(r"\S+", text)):
+        raw = math.exp(score)
+        p = round(calibrated(mapping, raw), 4)
+        words.append({"text": word, "start": found.start(), "end": found.end(), "raw": round(raw, 4),
+                      "probability": p, "band": band_of(p)})
+    return {"calibrated": True, "why": None, "words": words, "fitted_at": row.get("fitted_at"),
+            "ece": row["word"]["report"]["ece"], "method": row["method"],
+            "small_sample": bool(row.get("small_sample")),
+            "bounds": [{"band": n, "lowest": low} for n, low in BANDS]}

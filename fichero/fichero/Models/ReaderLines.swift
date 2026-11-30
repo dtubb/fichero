@@ -143,6 +143,11 @@ final class ReaderLineEditor {
         draft = segment.text ?? ""
     }
 
+    /// The bands of the reading the row shows, when it has character confidences (#6972).
+    var shownBands: ReaderConfidenceBands? {
+        label?.shown.bands ?? reading?.bands
+    }
+
     /// The words shown before any typing: the counting reading, else the segment's own text.
     var shownWords: String { label?.shown.content ?? reading?.content ?? segment.text ?? "" }
 

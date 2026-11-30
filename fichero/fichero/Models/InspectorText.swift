@@ -39,6 +39,8 @@ struct InspectorText: Equatable {
         /// The reading of this segment it was made FROM (a modernisation of a transcription, a translation of it):
         /// where it hangs in the line's versions tree (`source.editor.reader-line-discloses-its-versions`).
         var derivedFromId: String?
+        /// The words' calibrated probabilities and bands, for a reading with character confidences (#6972).
+        var bands: ReaderConfidenceBands?
 
         /// "gemini-3-flash-preview via OpenRouter": the model's own name (its last path part) and the provider,
         /// each said once; just the one that is known, nil when neither is.

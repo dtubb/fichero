@@ -91912,6 +91912,84 @@
         ],
         "title": "ReaderSimilarity"
       },
+      "ReadingBandBound": {
+        "properties": {
+          "band": {
+            "type": "string",
+            "enum": [
+              "trusted",
+              "likely",
+              "unsure",
+              "not read"
+            ],
+            "title": "Band"
+          },
+          "lowest": {
+            "type": "number",
+            "title": "Lowest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "band",
+          "lowest"
+        ],
+        "title": "ReadingBandBound",
+        "description": "A band and the lowest probability in it."
+      },
+      "ReadingBands": {
+        "properties": {
+          "calibrated": {
+            "type": "boolean",
+            "title": "Calibrated"
+          },
+          "why": {
+            "type": "string",
+            "nullable": true,
+            "title": "Why"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingWordBand"
+            },
+            "type": "array",
+            "title": "Words"
+          },
+          "fitted_at": {
+            "type": "string",
+            "nullable": true,
+            "title": "Fitted At"
+          },
+          "ece": {
+            "type": "number",
+            "nullable": true,
+            "title": "Ece"
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "title": "Method"
+          },
+          "small_sample": {
+            "type": "boolean",
+            "title": "Small Sample",
+            "default": false
+          },
+          "bounds": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingBandBound"
+            },
+            "type": "array",
+            "title": "Bounds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calibrated"
+        ],
+        "title": "ReadingBands",
+        "description": "A reading's words with their calibrated probability and band (`hands.calib.four-bands-in-the-reader`), worked\nout at read time through the newest fit on the reader's card. The reading's own figures are not changed."
+      },
       "ReadingCampaignsResponse": {
         "properties": {
           "representation_id": {
@@ -92424,6 +92502,10 @@
             "nullable": true,
             "title": "Char Positions"
           },
+          "bands": {
+            "$ref": "#/components/schemas/ReadingBands",
+            "nullable": true
+          },
           "read_from_rendition_id": {
             "type": "string",
             "nullable": true,
@@ -92585,6 +92667,51 @@
           "flavor"
         ],
         "title": "ReadingStarted"
+      },
+      "ReadingWordBand": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "title": "End"
+          },
+          "raw": {
+            "type": "number",
+            "title": "Raw"
+          },
+          "probability": {
+            "type": "number",
+            "title": "Probability"
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "trusted",
+              "likely",
+              "unsure",
+              "not read"
+            ],
+            "title": "Band"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "start",
+          "end",
+          "raw",
+          "probability",
+          "band"
+        ],
+        "title": "ReadingWordBand",
+        "description": "One word of a reading: where it is in `content` (`start` to `end`), its raw figure, its probability and its band."
       },
       "ReasonsABRequest": {
         "properties": {

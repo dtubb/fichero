@@ -58,6 +58,7 @@ struct PaneVisibilitySection: View {
             )
             ShowMiniToolbarToggle()
             ShowWithdrawnReadingsToggle()
+            ShowWordConfidenceButton()
             FocusOnPaneButton()
         }
     }

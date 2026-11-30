@@ -36,7 +36,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime
 from collections.abc import Mapping
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -100,6 +100,42 @@ from fichero_server.core.off_loop import off_loop
 router = APIRouter(prefix="/segments")
 
 
+BandName = Literal["trusted", "likely", "unsure", "not read"]
+
+
+class ReadingWordBand(BaseModel):
+    """One word of a reading: where it is in `content` (`start` to `end`), its raw figure, its probability and its band."""
+
+    text: str
+    start: int
+    end: int
+    raw: float
+    probability: float
+    band: BandName
+
+
+class ReadingBandBound(BaseModel):
+    """A band and the lowest probability in it."""
+
+    band: BandName
+    lowest: float
+
+
+class ReadingBands(BaseModel):
+    """A reading's words with their calibrated probability and band (`hands.calib.four-bands-in-the-reader`), worked
+    out at read time through the newest fit on the reader's card. The reading's own figures are not changed."""
+
+    calibrated: bool
+    #: When not calibrated, a reason code the app words: `not_calibrated` or `no_character_confidences`.
+    why: str | None = None
+    words: list[ReadingWordBand] = Field(default_factory=list)
+    fitted_at: str | None = None
+    ece: float | None = None
+    method: str | None = None
+    small_sample: bool = False
+    bounds: list[ReadingBandBound] = Field(default_factory=list)
+
+
 class ReadingRead(BaseModel):
     """One reading, read either from the representation table or from an
     artifact. The caller cannot tell which — `source.one-store`."""
@@ -127,6 +163,8 @@ class ReadingRead(BaseModel):
     machine_confidence: float | None = None
     char_confidences: list[float] | None = None
     char_positions: list[float] | None = None
+    #: Set only on the readings list, for a reading with character confidences.
+    bands: ReadingBands | None = None
     read_from_rendition_id: str | None = None
     guideline: str | None = None
     corrects_representation_id: str | None = None
@@ -976,6 +1014,21 @@ def _say_who_read(db: Database, items: list[ReadingRead]) -> None:
             item.producer_step = steps[run_id]
 
 
+def _put_bands(items: list[ReadingRead]) -> None:
+    """Each Kraken reading with character confidences gets its words' bands from its reader's newest fit. A reading by
+    another provider gets none: a card is looked up only for a Kraken reader's name."""
+    from fichero_server.training import calibration
+
+    fits: dict[str, dict[str, Any] | None] = {}
+    for item in items:
+        if not item.char_confidences or item.producer_provider != "kraken":
+            continue
+        model = item.producer_model or ""
+        if model not in fits:
+            fits[model] = calibration.latest_word_fit(model)
+        item.bands = ReadingBands(**calibration.word_bands(item.content, item.char_confidences, fits[model]))
+
+
 @router.get("/{segment_id}/readings", response_model=ReadingListResponse)
 async def list_segment_readings(
     segment_id: str,
@@ -993,6 +1046,7 @@ async def list_segment_readings(
     except Exception as exc:
         raise _as_http_error(exc) from exc
     _say_who_read(db, items)
+    await off_loop(_put_bands)(items)  # one card file read per reader
     counting = counting_by_kind(db, segment_id, items)
     if kind is not None:
         # An older kind (`normalized_text`) is answered as the kind at its level, keyed by the kind
