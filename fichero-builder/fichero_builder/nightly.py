@@ -143,7 +143,7 @@ def keep_log(night: str, name: str, output: str) -> Path:
         except ValueError:
             continue
         if old:
-            shutil.rmtree(d)
+            shutil.rmtree(d, ignore_errors=True)  # the check, dmg and ci parts prune in parallel threads: one may remove it first
     return f
 
 

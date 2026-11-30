@@ -398,3 +398,10 @@ def test_logs_older_than_seven_days_are_deleted(state):
     nightly.keep_log("2026-11-17", "check", "ok")
     left = sorted(p.name for p in (state / "s" / "nightly" / "logs").iterdir())
     assert left == ["2026-11-11", "2026-11-17", "notadate"]
+
+
+def test_a_pruned_night_folder_that_another_part_already_removed_is_not_an_error(state, monkeypatch):
+    (state / "s" / "nightly" / "logs" / "2026-11-01").mkdir(parents=True)
+    real = nightly.shutil.rmtree
+    monkeypatch.setattr(nightly.shutil, "rmtree", lambda d, **k: (real(d, **k), real(d, **k)))  # the second part's rmtree finds it gone
+    assert nightly.keep_log("2026-11-17", "check", "ok").read_text() == "ok"
