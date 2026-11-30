@@ -377,6 +377,18 @@ def memory_pause_failure(paused: dict, *, step: str | None = None, done: int | N
     return failure
 
 
+def network_pause_failure(paused: dict, *, step: str | None = None, done: int | None = None,
+                          total: int | None = None) -> RunFailure:
+    """The failure a run PAUSED for a dropped connection carries (#6354): paused, not failed; Continue goes on from the first
+    page not done once the network is back."""
+    failure = _build("network", None, None, "", step=step, provider=paused["provider"], done=done, total=total)
+    name = failure.provider or "the provider"
+    failure.words = f"Fichero could not reach {name}, so the run is paused. Nothing was lost."
+    failure.fix = "Check the connection, then Continue; Fichero goes on from the first page not done."
+    failure.actions = [_a("resume")]
+    return failure
+
+
 def with_pages_kept(failure: dict, done: int | None, total: int | None) -> dict:
     """A paused run's served failure, saying how many pages the run finished before it paused
     (`activity.failure.partial-results-kept`): the count on `pages_done`/`pages_total` and in the words. No page done, no words."""

@@ -221,8 +221,10 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   the stub recovers reads pages 4 to 10 only; a bare `RuntimeError` fails that page and the run ends partial.
 - `runner.pause.one-path` — **[PARTIAL]** (#6675, #5933) every pause for a cause goes through
   `execution/cancellation.request_pause` and settles in `_finish_as_paused` with `failure` set; no runner keeps a second
-  paused state. Built: a person's Pause, the cap (`spend._ask_run_to_pause`), a rate limit (`retry._pause_the_run_for`).
-  Not built: `no-credit`, `key-refused`, `network`, `memory` after the hold gives up, `library-closed`; the recipe run parking on
+  paused state. Built: a person's Pause, the cap (`spend._ask_run_to_pause`), a rate limit (`retry._pause_the_run_for`), a dropped
+  connection (`retry._pause_the_run_for_network`, `failure.network_pause_failure`; manager ruling 2026-11-30, the owner may change it:
+  network is a pausing kind, never a failed run; *test:* `fichero-server/tests/unit/llm/test_a_dropped_connection_pauses_the_run_6354.py`).
+  Not built: `no-credit`, `key-refused`, `memory` after the hold gives up, `library-closed`; the recipe run parking on
   the paused step for those causes. *Test:* `fichero-server/tests/unit/llm/test_rate_limit_backs_off_then_pauses_6584.py`
   (extend to each pausing kind).
 - `runner.pause.continue-from-first-not-done` — **[PARTIAL]** (#6569, #6331, #6332) Continue on a paused run re-checks the

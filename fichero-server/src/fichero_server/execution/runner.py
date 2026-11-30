@@ -1495,6 +1495,10 @@ async def _run_workflow_body(
                 from fichero_server.llm.failure import memory_pause_failure  # noqa: PLC0415
 
                 paused_failure = memory_pause_failure(short, step=workflow.name).model_dump(mode="json")
+            elif unreachable := llm_retry.paused_for_network([thread_id]):  # its provider cannot be reached (#6354)
+                from fichero_server.llm.failure import network_pause_failure  # noqa: PLC0415
+
+                paused_failure = network_pause_failure(unreachable, step=workflow.name).model_dump(mode="json")
             elif limited := llm_retry.paused_for_rate_limit([thread_id]):  # paused because its provider is rate-limiting
                 from fichero_server.llm.failure import _build  # noqa: PLC0415
 
