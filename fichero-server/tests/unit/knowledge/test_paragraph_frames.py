@@ -5,11 +5,30 @@ spec: kg-paragraph-realisation (`kg.para.recentre-by-frame`, `kg.para.frame-need
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+import pytest
+
+from fichero_server.knowledge import readable
 from fichero_server.knowledge.readable import _page_gender, render_entry_with_mentions
 from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
 
+DRAFT = Path(__file__).resolve().parents[4] / "docs/contributor_manual/specs/kg/kg-paragraph-frames-draft.json"
 PAGE = "ent-ines"
 FULL = "Inés Valcárcel Soto"
+
+
+@pytest.fixture(autouse=True)
+def _draft_frames(monkeypatch):
+    """The drafted frames are not in the shipped tables (the owner has not reviewed them); these tests load them."""
+    for language, frames in json.loads(DRAFT.read_text(encoding="utf-8")).items():
+        monkeypatch.setitem(readable._TABLES, language, {**readable._TABLES[language], "frames": readable._check_frames(language, frames)})
+
+
+def test_the_shipped_tables_hold_no_frames_until_the_owner_reviews_them(monkeypatch):
+    monkeypatch.undo()
+    assert all(not table["frames"] for table in readable._TABLES.values())
 
 
 class _Db:

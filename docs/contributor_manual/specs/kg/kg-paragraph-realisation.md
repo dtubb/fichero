@@ -445,7 +445,7 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   Built: `fichero-server/src/fichero_server/resources/language_tables/<language>.json`
   holds the joining, place and count words, the leading prepositions and the contractions, and
   `load_language_tables` refuses a file with a missing key or a name other than its language.
-  Frames are in the files (`frames`, checked by `_check_frames`). Test: `test_a_language_is_added_by_a_file_alone` in `fichero-server/tests/unit/knowledge/test_paragraph_tables.py`.
+  The table format has `frames` (checked by `_check_frames`); no shipped table holds any. Test: `test_a_language_is_added_by_a_file_alone` in `fichero-server/tests/unit/knowledge/test_paragraph_tables.py`.
 - `kg.para.no-table-is-verbatim` — **[OK]** (#4650, → #6842) a sentence in a language
   with no table is the statement's stored subject, verb and object and nothing else, with its
   year in digits in brackets; it joins nothing and takes no word from another language. Built:
@@ -479,12 +479,13 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   `test_the_full_name_is_given_once`, `test_a_language_that_keeps_its_subject_uses_the_short_name`,
   `test_the_next_sentence_after_another_subject_uses_the_short_name_never_a_dropped_subject`,
   `test_a_dropped_subject_is_not_said_when_the_sentence_holds_a_hedge`, `test_the_name_is_given_once_on_the_route`.
-- `kg.para.short-name-is-attested` — **[OK]** (#4651, → #6843) the short name is the
+- `kg.para.short-name-is-attested` — **[PARTIAL]** (#4651, → #6843) the short name is the
   shortest of the entity's own recorded names that is made of words of the canonical name, has
   two words or more, and is no other entity's name in the project; with none, the full name.
   It is never computed from a token: `referring_expression` takes the last word, which for a
   Spanish name with two surnames is the mother's. No pronoun is used while no gender is held.
   Test (to write): `test_a_short_name_is_always_a_recorded_name`.
+  Not built: the check that the short name is no other entity's name looks at other entities' canonical names only, not their aliases.
   Built: `_short_name` takes the shortest of the entity's `aliases` made of words of the canonical name, with two
   words or more, that is no other entity's canonical name (`entity_ids_by_canonical_name`); with none, the full
   name; its segment has the origin `name:<entity id>`, and the sentence keeps the claim's own subject when no
@@ -501,18 +502,20 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   English frames are drafted by a worker from the project's 50 most frequent verbs and reviewed
   by the owner before they ship (owner ruling 2026-11-21, G6). Test (to write):
   `test_an_object_statement_is_recentred_only_through_a_frame`.
-  Not built: the short name in the object of a statement that is not re-centred (the name stays in full there); frames for the 50 most frequent verbs (three per language exist); the owner's review of the frames, which already ship in the tables.
+  Not built: the short name in the object of a statement that is not re-centred (the name stays in full there); frames for the 50 most frequent verbs (three per language exist); the owner's review of the drafted frames, so the shipped tables hold none and no page is re-centred today.
   Built: `_frame_for` finds the frame in the language table's `frames`; `_recentre_pieces` builds the
   sentence; the clause is `revoiced` and the frame words have the origin `table:<language>:frame:<verb>`.
-  Frames in the files: es nombró, designó, bautizó; en appointed, named, baptised (a worker's draft, not yet
-  reviewed). Tests in `fichero-server/tests/unit/knowledge/test_paragraph_frames.py`:
+  Drafted frames (es nombró, designó, bautizó; en appointed, named, baptised; a worker's draft, not reviewed) are in
+  `docs/contributor_manual/specs/kg/kg-paragraph-frames-draft.json`, which the loader does not read; the tests load them
+  into the tables, and `test_the_shipped_tables_hold_no_frames_until_the_owner_reviews_them` pins that the shipped ones hold none. Tests in `fichero-server/tests/unit/knowledge/test_paragraph_frames.py`:
   `test_an_object_statement_is_recentred_only_through_a_frame`,
   `test_a_frame_without_a_slot_keeps_the_true_subject_when_text_follows_the_name`.
-- `kg.para.frame-needs-agreement` — **[OK]** (#4837, → #6844) a frame lists the forms it has
+- `kg.para.frame-needs-agreement` — **[PARTIAL]** (#4837, → #6844) a frame lists the forms it has
   (one for all, or one per gender and number); a frame with only gendered forms is used only
   when the page name's grammatical gender is held, else the true subject is kept. Measured:
   of four object statements, one is re-centred with no gender held and three with it.
   Test (to write): `test_a_gendered_frame_waits_for_a_held_gender`.
+  Not built: forms per number; only `any`, `f` and `m` exist.
   Built: `_frame_for` takes the form for the held gender (`_page_gender`), else the form `any`, else no frame;
   Tests in `fichero-server/tests/unit/knowledge/test_paragraph_frames.py`: `test_a_gendered_frame_waits_for_a_held_gender`,
   `test_gender_from_a_name_never_reaches_a_frame`, `test_a_recentred_sentence_follows_the_name_rules_on_the_route`.
