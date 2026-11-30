@@ -310,3 +310,30 @@ def _passless_page(db):
                    status=Status.completed)
     db.save(doc)
     return doc
+
+
+def test_copying_reads_the_readings_with_the_same_number_of_queries_for_3_lines_as_for_10(db, client, monkeypatch):
+    from fichero_server.db import Database
+    from fichero_server.models import ContentRepresentation
+
+    doc, pass_id = _page(db, client)
+    lines = [_line(client, doc, pass_id) for _ in range(10)]
+    for line in lines:
+        _read(db, line, "Anno")
+    asked = []
+    for name in ("query", "query_in"):
+        original = getattr(Database, name)
+
+        def counting(self, model_class, *args, _original=original, **kwargs):
+            if model_class is ContentRepresentation:
+                asked.append(model_class)
+            return _original(self, model_class, *args, **kwargs)
+
+        monkeypatch.setattr(Database, name, counting)
+
+    def reading_queries(ids):
+        before = len(asked)
+        _duplicate(db, ids)
+        return len(asked) - before
+
+    assert reading_queries(lines[:3]) == reading_queries(lines)
