@@ -1713,7 +1713,7 @@ Six requests on the segment editor. Each line is designed, not built; the engine
   linted, not compiled or run, and the click itself (`OrderRowNameLabel`) has no test on a screen; a line's edit is a
   correction, which has no undo step yet.
 - `source.editor.duplicate` — **[PARTIAL]** (#7111; engine + app) ⌘D duplicates the selection (regions, lines, words, characters,
-  or with nothing selected the page's segments) when the segment editor's canvas or outline has the focus; other panes keep
+  or with nothing selected the page's segments **[GAP]** Not built 2026-11-30: with nothing selected Duplicate does nothing) when the segment editor's canvas or outline has the focus; other panes keep
   their own ⌘D. `segment.duplicate` makes each copy just after its original in every order, offset on the page, with its
   children and their text, new ids and the name "<name> copy"; the copies are selected; one undo removes them. Also in the
   context menu and Edit › Segments ▸. A refusal is said in words.
