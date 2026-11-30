@@ -364,6 +364,9 @@ def test_duplicating_a_region_reads_the_reading_orders_with_the_same_number_of_q
             row = db.get(Segment, line)
             row.parent_segment_id = region
             db.save(row)
+            word = db.get(Segment, _line(client, doc, pass_id))
+            word.kind, word.parent_segment_id = "word", line
+            db.save(word)
         before = len(asked)
         _duplicate(db, [region])
         return len(asked) - before

@@ -104,16 +104,24 @@ def _place_child(
     parent) are read once by the caller, not per child."""
     if new.parent_segment_id not in parent_entries:
         parent_entries[new.parent_segment_id] = db.query(ReadingOrderEntry, segment_id=new.parent_segment_id)
+    mine: list[ReadingOrderEntry] = []
+    exact = True
     for parent_entry in parent_entries[new.parent_segment_id]:
         was = was_in.get((parent_entry.order_id, old.id))
         if was is not None:
-            db.save(ReadingOrderEntry(
+            entry = ReadingOrderEntry(
                 order_id=parent_entry.order_id, segment_id=new.id, position=was.position, parent_entry_id=parent_entry.id,
-            ))
+            )
+            db.save(entry)
+            mine.append(entry)
             continue
         order = orders.get(parent_entry.order_id) or db.get(ReadingOrder, parent_entry.order_id)
         if order is not None:
             reading_orders.place_in_page_order(db, order, new)
+            exact = False   # that call writes its own entry, which `mine` does not hold
+    if exact:
+        # This copy's own children find its entries here instead of asking for them again.
+        parent_entries[new.id] = mine
 
 
 def _copy(
