@@ -13124,11 +13124,6 @@
     "ms": 212.6,
     "note": "first recorded run"
   },
-  "test::tests/unit/models/test_kg_paragraph_rendering.py::test_render_paragraph_endpoint_groups_subjects_and_returns_citations": {
-    "commit": "e123a8a43",
-    "ms": 241.4,
-    "note": "first recorded run"
-  },
   "test::tests/unit/models/test_library_item_columns.py::test_columns_are_batched_ordered_and_roll_up_descendants": {
     "commit": "e123a8a43",
     "ms": 336.0,

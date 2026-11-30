@@ -5173,15 +5173,6 @@ def fichero_knowledge_graph_rebuild_kg(
     return _rt.call("POST", "/api/kg/rebuild", json=_rt.body({"triples": triples, "vectors": vectors}))
 
 
-def fichero_knowledge_graph_render_paragraph(
-    *,
-    claim_ids: Annotated[list[Any], Field(description='Claim Ids.')],
-    style: Annotated[Optional[str], Field(description='Supported paragraph render styles. One of: narrative, list, footnoted.')] = None,
-) -> Any:
-    'Render a deterministic KG paragraph\n\nCompose KnowledgeClaim rows into deterministic prose with bidirectional citation metadata. Consecutive claims sharing the same subject and verb are folded into one sentence, while the response preserves marker offsets and source provenance for each citation.\n\nRoute: POST /api/kg/render/paragraph (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/kg/render/paragraph", json=_rt.body({"claim_ids": claim_ids, "style": style}))
-
-
 def fichero_knowledge_graph_candidates(
     *,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
@@ -10509,7 +10500,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_knowledge_graph_sparql_examples", "knowledge-graph", "GET", "/api/kg/query/examples", fichero_knowledge_graph_sparql_examples),
     GeneratedTool("fichero_knowledge_graph_sparql_query", "knowledge-graph", "POST", "/api/kg/query/sparql", fichero_knowledge_graph_sparql_query),
     GeneratedTool("fichero_knowledge_graph_rebuild_kg", "knowledge-graph", "POST", "/api/kg/rebuild", fichero_knowledge_graph_rebuild_kg),
-    GeneratedTool("fichero_knowledge_graph_render_paragraph", "knowledge-graph", "POST", "/api/kg/render/paragraph", fichero_knowledge_graph_render_paragraph),
     GeneratedTool("fichero_knowledge_graph_candidates", "knowledge-graph", "GET", "/api/kg/review/graph-candidates", fichero_knowledge_graph_candidates),
     GeneratedTool("fichero_knowledge_graph_list_labels", "knowledge-graph", "GET", "/api/kg/review/labels", fichero_knowledge_graph_list_labels),
     GeneratedTool("fichero_knowledge_graph_list_pairs", "knowledge-graph", "GET", "/api/kg/review/pairs", fichero_knowledge_graph_list_pairs),

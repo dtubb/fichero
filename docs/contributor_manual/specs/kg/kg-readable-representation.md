@@ -130,8 +130,8 @@ often the wrong subject; not multilingual.
   `EntityDigestContent.biographySentences` and the Swift wrapper `renderKGParagraph` (D's
   caller-less client). Still present, not retired: (B) `ClaimLine.text`, which words the
   Inspector's statement rows and the claims table; (C) the JS `claimSummary` in
-  `document_view.html`, which words the document-level KG web pane; (D)'s server route
-  `POST /api/kg/render/paragraph` and `render_paragraph_claims`; (E)'s module is now called by the
+  `document_view.html`, which words the document-level KG web pane; (D)'s `render_paragraph_claims` helper (its route
+  `POST /api/kg/render/paragraph` is deleted, with its client code); (E)'s module is now called by the
   entry route. B and C are statement rows, not paragraphs; moving them to the composer is not done.
   Was: five renderers (A to E), none of them the entry composer; the Inspector biography was built from claims in the app.
 - `kg.read.statements-join-as-sentences` — **[PARTIAL]** (#4852) FIXED in e71bb070b and open until the maintainer confirms it live: the Inspector's text digest is built as one whole sentence per claim from the claim's own subject, verb and object, joined with a space, so ".;" cannot occur; a claim without a complete triple is skipped. Pinned: `fichero/Tests/Unit/general/Views/Inspector/KGSectionGroupingTests.swift` (suite `KGSectionGroupingTests`). What follows describes the defect as found. joining several claim

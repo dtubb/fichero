@@ -50,10 +50,6 @@ def test_dataset_query_of_a_denied_folder_and_of_the_whole_project(project, call
     assert _every_caller_refused(callers, "/api/documents/dataset/query", {})
 
 
-def test_render_paragraph(project, callers, claim_on_b):
-    assert _every_caller_refused(callers, "/api/kg/render/paragraph", {"claim_ids": [claim_on_b.id]})
-
-
 def test_resolve_source_by_claim_and_by_triple(project, callers, claim_on_b):
     assert _every_caller_refused(callers, "/api/claims/resolve-source", {"claim_id": claim_on_b.id})
     assert _every_caller_refused(callers, "/api/claims/resolve-source",

@@ -10887,27 +10887,6 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
-    @target_app.command("render-a-deterministic-paragraph", hidden=True)
-    @target_app.command("render-paragraph")
-    def kg_render_paragraph_post(
-        ctx: typer.Context,
-        claim_ids: list[str] = typer.Option(..., '--claim-ids', help='Claim Ids. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
-        style: Optional[str] = typer.Option(None, '--style', help='Supported paragraph render styles. One of: narrative, list, footnoted.'),
-    ) -> None:
-        """Render a deterministic KG paragraph (POST /api/kg/render/paragraph)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = "/api/kg/render/paragraph"
-            params = None
-            payload = _build_json_payload({
-                "claim_ids": claim_ids,
-                "style": style,
-            }, {
-                "claim_ids": {'items': {'type': 'string'}, 'type': 'array', 'minItems': 1, 'title': 'Claim Ids', 'x-cli-required': True},
-                "style": {'type': 'string', 'enum': ['narrative', 'list', 'footnoted'], 'title': 'ParagraphStyle', 'description': 'Supported paragraph render styles.', 'x-cli-required': False},
-            }, required=True)
-            return client.request("POST", endpoint_path, params=params, json=payload)
-        invoke(ctx, op_call)
-
     @target_app.command("propose-entity-merge-candidates-from-co-occurrence-overlap", hidden=True)
     @target_app.command("graph-candidates")
     def kg_graph_candidates_get(

@@ -55,12 +55,6 @@
     "issue": 4831
   },
   {
-    "file": "fichero-server/src/fichero_server/api/routes/kg/render.py",
-    "function": "render_paragraph",
-    "class": "by-design",
-    "reason": "read-only: composes existing KnowledgeClaim rows into prose via db.get() only, no db.save/delete anywhere in the body \u2014 POST is used because the request body carries a list of claim_ids, not because it mutates."
-  },
-  {
     "file": "fichero-server/src/fichero_server/api/routes/kg/sparql.py",
     "function": "sparql_query",
     "class": "by-design",

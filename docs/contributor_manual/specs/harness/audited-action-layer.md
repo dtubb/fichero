@@ -198,7 +198,7 @@ parallel pattern to keep.
   - `mutations.py::undo_mutation` is ruled to retire (2026-10-04). It now serves only rows with
     no undoable action behind them (`audit.one-operation-has-one-undo`).
 
-  **The 5 by-design routes:** `render.py::render_paragraph`, `sparql.py`'s
+  **The 4 by-design routes:** `sparql.py`'s
   `sparql_query`/`sparql_query_legacy`, `entity_curation.py::enrich_preview`,
   `predictions.py::generate_heuristic_predictions`.
 

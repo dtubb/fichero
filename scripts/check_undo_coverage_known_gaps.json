@@ -260,7 +260,6 @@
   "POST /api/kg/pykeen/train": "no undo registration in current tree",
   "POST /api/kg/query/sparql": "no user action to undo; this POST is a read-only query surface",
   "POST /api/kg/rebuild": "no undo registration in current tree",
-  "POST /api/kg/render/paragraph": "no undo registration in current tree",
   "POST /api/kg/review/pairs": "no undo registration in current tree",
   "POST /api/kg/review/pairs/{pair_id}/accept": "no undo registration in current tree",
   "POST /api/kg/review/pairs/{pair_id}/reject": "no undo registration in current tree",

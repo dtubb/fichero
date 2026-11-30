@@ -296,7 +296,6 @@
     "/api/kg/query/examples": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/kg/query/sparql": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/kg/rebuild": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
-    "/api/kg/render/paragraph": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/kg/reset": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/kg/review/graph-candidates": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/kg/review/labels": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",

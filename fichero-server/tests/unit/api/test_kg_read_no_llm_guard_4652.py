@@ -47,12 +47,3 @@ def test_readable_route_calls_no_model_and_is_pure(client, db, no_model):
     second = client.get(f"/api/kg/entities/{page.id}/readable")
     assert first.status_code == 200 and first.json()["paragraph"]
     assert first.json() == second.json()
-
-
-def test_paragraph_route_calls_no_model_and_is_pure(client, db, no_model):
-    _, claims = _claims(db)
-    payload = {"claim_ids": [c.id for c in claims]}
-    first = client.post("/api/kg/render/paragraph", json=payload)
-    second = client.post("/api/kg/render/paragraph", json=payload)
-    assert first.status_code == 200 and first.json()["text"]
-    assert first.json() == second.json()
