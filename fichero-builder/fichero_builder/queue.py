@@ -2819,6 +2819,17 @@ def _train_memory(save_it: bool = False) -> None:
         TRAIN_SIZE[0], RECENT[:] = int(d.get("size", 0)), [str(r) for r in d.get("recent", [])][-5:]
 
 
+def _follow_now(root) -> str:
+    """One follow of the landed builder code at once (`follow.now` lifts the [loop].follow_min_s hold); the loop then re-execs at its next tick."""
+    if not root:
+        return ""
+    (journal.STATE / "follow.now").touch()
+    FOLLOWED_AT[0] = time.time()
+    got = follow_landed(root)
+    FOLLOWED[0] = FOLLOWED[0] or got.startswith("followed")
+    return got
+
+
 def train_when_due(procs: Procs, chains: dict | None) -> None:
     """local.train.start: when `[train].min_steps` steps wait, or the oldest has waited `[train].max_wait_min`, one train runs over them
     (a thread; inline when `chains` is None). One at a time; a step's cheap rungs never wait for it."""
@@ -2869,7 +2880,16 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     def run_it():
         t0 = _now()
         try:
-            res = procs.train_run(spec, tid, **({"base": cand} if base_tid else {}))
+            try:
+                res = procs.train_run(spec, tid, **({"base": cand} if base_tid else {}))
+            except ValueError as e:
+                if not (RULES_NEWER.search(str(e)) or str(e).startswith("harness.toml")):  # check_tool.load's refusals all name the file
+                    raise
+                # local.speed.train-follows-code-on-a-rules-error: the rules do not load (an unknown key, a bad value): the landed builder code
+                # is followed now, whatever [loop].follow_min_s says, and the train starts once more; a second failure is the one alert below
+                followed = _follow_now(getattr(procs, "root", "") or "")
+                journal.append("train", id=tid, steps=[x["key"] for x in spec], result="rules-error", detail=str(e)[:300], followed=followed)
+                res = procs.train_run(spec, tid, **({"base": cand} if base_tid else {}))
         except Exception as e:  # noqa: BLE001 - a train that cannot run is a row and an alert; its steps wait again
             # 2026-11-28: "PermissionError: [Errno 1] Operation not permitted" said neither where nor what: the row has both now
             journal.append("train", id=tid, steps=[x["key"] for x in spec], result="error", detail=f"{type(e).__name__}: {e}"[:500],
