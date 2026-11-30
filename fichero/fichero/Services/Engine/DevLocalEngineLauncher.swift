@@ -83,6 +83,11 @@ enum DevLocalEngineLauncher {
         }
     }
 
+    /// The only variables the script and the engine inherit from the app.
+    static let allowedEnvironment: Set<String> = [
+        "PATH", "HOME", "TMPDIR", "USER", "FICHERO_PYTHON_BIN", "FICHERO_LIBRARY_ALLOWED_ROOTS"
+    ]
+
     /// What to run, or nil to start nothing: an engine answers, the socket cannot be probed ("I could not
     /// look" is not "nothing is there", #4400), or this build carries no checkout path.
     static func launch(
@@ -92,7 +97,8 @@ enum DevLocalEngineLauncher {
         environment: [String: String]
     ) -> Launch? {
         guard liveness == .absent || liveness == .stale, let checkout, !checkout.isEmpty else { return nil }
-        var environment = environment
+        // A named allowlist: the app's whole environment carries Xcode's DYLD_* and __XPC_* values.
+        var environment = environment.filter { allowedEnvironment.contains($0.key) }
         environment["FICHERO_PARENT_PID"] = String(parentPID)
         let script = URL(fileURLWithPath: checkout).appending(path: "scripts/start_dev_local_engine.sh").path
         return Launch(executable: "/bin/zsh", arguments: [script], environment: environment)

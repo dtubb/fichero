@@ -24,7 +24,7 @@ struct SegmentsFilterBar: View {
                     .accessibilityIdentifier("segments.filter.count")
             }
             PaneMetadataButton {
-                if let metadata, !Self.metadataSaysNothing(metadata) { metadata } else { Text("Nothing to choose yet") }
+                if let metadata { metadata } else { Text("Nothing to choose yet") }
             }
             // The app's one filter field (#7102): the facets are its menu, as every pane's filter toggles are.
             PaneFilterField(text: $filter.query, accessibilityID: "segments.filter.field") { facetMenu }
@@ -35,9 +35,6 @@ struct SegmentsFilterBar: View {
                 .help("Filter by words or kind; the menu filters by kind, reading, language, script or direction")
         }
     }
-
-    /// Whether the bar's Metadata has no choices and says so.
-    static func metadataSaysNothing(_ metadata: AnyView?) -> Bool { metadata == nil }
 
     /// The Filter's menu: Kind, Reading, Flagged, Low Confidence, Language, Script, Direction.
     @ViewBuilder

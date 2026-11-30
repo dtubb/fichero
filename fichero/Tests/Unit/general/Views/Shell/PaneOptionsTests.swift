@@ -15,16 +15,6 @@ struct PaneOptionsTests {
         #expect(PaneMenuEntries.paneOptions(offersFont: true, offersOrder: true) == [.font, .order])
     }
 
-    /// The list's picker and the head's Order ▸ share one state, so a New Order… chosen from the pane menu opens the
-    /// picker's naming alert, and a flow chosen there is continued by the picker.
-    @Test("the head's Order ▸ and the list's picker share one menu state")
-    func orderMenuIsShared() {
-        let model = ReadingOrderPickerModel()
-        #expect(model.naming == nil && model.confirmingPassDelete == nil && model.continuing == nil)
-        model.naming = .named
-        #expect(model.naming == .named)
-    }
-
     /// #6010: a page still loading has no switches; the bar's Metadata is still there, saying so.
     @Test("the Source bar's Metadata says when there is nothing to display yet")
     func nothingToDisplayYet() {

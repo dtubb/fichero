@@ -89,7 +89,7 @@ extension PaneFilterField where MenuContent == EmptyView {
 /// Present in every bar; its menu may be empty where a view has nothing to show yet.
 struct PaneMetadataButton<MenuContent: View>: View {
     /// The tooltip: what this bar's Metadata chooses.
-    var help = "Metadata: what each row shows"
+    var help: LocalizedStringKey = "Metadata: what each row shows"
     @ViewBuilder var menu: () -> MenuContent
 
     /// The Metadata icon every bar shows (the Items bar's row-attributes menu already used it).

@@ -32,6 +32,15 @@ struct DevLocalEngineLauncherTests {
         #expect(launch?.environment["FICHERO_LIBRARY_ALLOWED_ROOTS"] == "/Volumes/Archive:/tmp/extra")
     }
 
+    @Test("the app's own debugging variables are not handed to the script")
+    func dyldIsNotForwarded() {
+        let launch = DevLocalEngineLauncher.launch(
+            liveness: .absent, checkout: checkout, parentPID: 7,
+            environment: ["DYLD_INSERT_LIBRARIES": "/x/libMainThreadChecker.dylib", "__XPC_DYLD_LIBRARY_PATH": "/x", "HOME": "/h"]
+        )
+        #expect(launch?.environment == ["HOME": "/h", "FICHERO_PARENT_PID": "7"])
+    }
+
     @Test("allowing a folder writes it to the roots file once")
     func allowWritesTheFolderOnce() throws {
         let rootsFile = FileManager.default.temporaryDirectory

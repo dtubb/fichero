@@ -12,10 +12,4 @@ struct SegmentsRowChoicesTests {
         #expect(chooser.extraLensMenu == nil, "Show in Rows or Other Readings is back in the head's view menu")
         #expect(chooser.lenses == SegmentsPane.Lens.allCases)
     }
-
-    @Test("the bottom bar's Metadata holds the row choices it is given, and says so when it has none")
-    func metadataHoldsTheRowChoices() {
-        #expect(SegmentsFilterBar.metadataSaysNothing(nil))
-        #expect(!SegmentsFilterBar.metadataSaysNothing(AnyView(Text("Show in Rows"))))
-    }
 }
