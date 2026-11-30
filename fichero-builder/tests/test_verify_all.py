@@ -114,7 +114,7 @@ def test_a_red_part_prints_every_failed_guards_whole_output_and_the_full_tier_gi
         {"name": "check_b", "ok": False, "exit_code": 1, "timed_out": True, "seconds": 60, "stdout_tail": "line one\nline two", "stderr_tail": "Traceback boom"}]})[1])
     from types import SimpleNamespace
     real = verify.verify
-    monkeypatch.setattr(verify, "verify", lambda r, full=False: real(r, jail_required=False, full=full))
+    monkeypatch.setattr(verify, "verify", lambda r, full=False, as_self=False: real(r, jail_required=False, full=full, as_self=as_self))
     assert verify.main(SimpleNamespace(root=root, full=True, build=False)) == 1
     out = capsys.readouterr().out
     assert "check_b: exit 1, TIMED OUT after 60 s" in out and "line one\nline two" in out and "Traceback boom" in out and "fine" not in out
