@@ -2762,6 +2762,7 @@ def nightly_when_due(procs: Procs, chains: dict | None) -> None:
     if procs.nightly_spawn is not None:
         nightly.adopt(journal.STATE, say)
     nightly.when_due(procs.nightly, procs.nightly_runners, procs.now(), say, chains, BUILDS, spawn=procs.nightly_spawn)
+    nightly.day_when_due(procs.nightly, procs.nightly_runners, procs.now(), say, chains, BUILDS)  # #7180: the daytime full check
 
 
 ONLY: list = [()]  # [loop].only: the lanes the loop ticks; () = every lane in the queue (tests); the verb sets it (manager 2026-11-04)
