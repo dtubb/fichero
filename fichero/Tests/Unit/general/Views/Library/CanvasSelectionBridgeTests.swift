@@ -180,28 +180,42 @@ struct CanvasSelectionBridgeTests {
 /// selection, root the Reader/Inspector/Source on the item, and claim pane focus (the Inspector
 /// follows the focused pane; without the claim it kept showing the folder's selection).
 @Suite("A canvas click selects like a list click (#7114)")
+@MainActor
 struct CanvasClickOutcomeTests {
-    @Test("one clicked item: the selection and the Reader's document are that item")
-    func singleClick() {
-        let outcome = LibraryView.canvasClickOutcome(forCanvasNodeIds: ["doc:doc-1"])
-        #expect(outcome.selection == ["doc-1"])
-        #expect(outcome.previewDocumentId == "doc-1")
-        #expect(outcome.claimsPaneFocus)
+    private func click(_ nodeIds: Set<String>) -> (selection: Set<String>, focusClaims: Int, previews: [String]) {
+        var selection: Set<String> = ["old"]
+        var focusClaims = 0
+        var previews: [String] = []
+        LibraryView.applyCanvasClick(
+            nodeIds,
+            selection: Binding(get: { selection }, set: { selection = $0 }),
+            claimPaneFocus: { focusClaims += 1 },
+            preview: { previews.append($0) }
+        )
+        return (selection, focusClaims, previews)
     }
 
-    @Test("a multi-select sets the whole selection and roots no single document")
+    @Test("one clicked item: the selection and the Reader's document are that item, and the pane is focused")
+    func singleClick() {
+        let r = click(["doc:doc-1"])
+        #expect(r.selection == ["doc-1"])
+        #expect(r.previews == ["doc-1"])
+        #expect(r.focusClaims == 1)
+    }
+
+    @Test("a multi-select sets the whole selection, roots no single document, and claims focus")
     func multiSelect() {
-        let outcome = LibraryView.canvasClickOutcome(forCanvasNodeIds: ["doc:a", "doc:b"])
-        #expect(outcome.selection == ["a", "b"])
-        #expect(outcome.previewDocumentId == nil)
-        #expect(outcome.claimsPaneFocus)
+        let r = click(["doc:a", "doc:b"])
+        #expect(r.selection == ["a", "b"])
+        #expect(r.previews.isEmpty)
+        #expect(r.focusClaims == 1)
     }
 
     @Test("a click on empty canvas clears the item selection and still claims focus")
     func emptyClick() {
-        let outcome = LibraryView.canvasClickOutcome(forCanvasNodeIds: [])
-        #expect(outcome.selection.isEmpty)
-        #expect(outcome.previewDocumentId == nil)
-        #expect(outcome.claimsPaneFocus)
+        let r = click([])
+        #expect(r.selection.isEmpty)
+        #expect(r.previews.isEmpty)
+        #expect(r.focusClaims == 1)
     }
 }
