@@ -440,7 +440,6 @@ class LibraryManager {
             // fan-out. Local hosts keep the dedicated stream as the sole source,
             // so leave the router nil there to avoid double-applying (#3159 emits
             // the folded frames unconditionally, on local as well as remote).
-            self.activityStore.onItemStates = { [weak self] in self?.documentStore.applyEngineItemStates($0) }
             if !self.host.isLocal {
                 // The host turned Sharing off: say so once and close this project (#5731).
                 stream.onSharingStopped = { [weak self] in

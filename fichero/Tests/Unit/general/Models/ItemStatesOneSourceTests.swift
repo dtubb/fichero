@@ -22,14 +22,20 @@ struct ItemStatesOneSourceTests {
 
     /// What each surface shows for `id`: the sidebar box, the Items row, and the busy test the page strip and Source
     /// badge ask.
-    private func surfaces(_ store: DocumentStore, _ id: String, _ document: Document)
-        -> (sidebar: ContainerActivity, items: ContainerActivity, busy: Bool) {
+    private struct Seen {
+        var sidebar: ContainerActivity
+        var items: ContainerActivity
+        var busy: Bool
+    }
+
+    private func surfaces(_ store: DocumentStore, _ id: String, _ document: Document) -> Seen {
         let box = store.rowActivity(for: id)
         store.refreshRowActivity()
         let sidebar = ContainerActivity.resolve(
             isSelfProcessing: box.inputs.isSelfProcessing, busyChildren: box.inputs.busyChildren,
             totalChildren: box.inputs.totalChildren)
-        return (sidebar, LibraryActivityIndicator.activity(for: document, in: store), store.isDocumentBusy(id))
+        return Seen(sidebar: sidebar, items: LibraryActivityIndicator.activity(for: document, in: store),
+                    busy: store.isDocumentBusy(id))
     }
 
     @Test("four pages running and one failed: the working ones spin on every surface, the failed one is red")
