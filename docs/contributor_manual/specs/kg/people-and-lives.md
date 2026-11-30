@@ -199,7 +199,32 @@ healing beside it), the will that leaves it to a confraternity, the record of it
 lawsuit; the network panel lists the confraternity, the church, the parties and the persons healed, each edge with
 its line; a gap shows the years with no attestation as unread pages.
 
-### The stitch bench
+### The card at the head of a life, and questions asked of many lives (owner 2026-11-30)
+
+A life page opens with the entity's **card**: the fields its kind declares
+(`../source/attributes-and-prototypes.md`, section 6), each a value with its state, its maker and the lines it was
+read from. For a person in an inventory project the kind might ask: where the sources say the person was from; an
+office or trade as written; whether a source says they left, and for where; whether a source places them in the city
+after the sale. For a thing: what it is made of; what it was valued at and what it went for; who is said to have had
+it before. The project writes these questions; a run answers them only from the lines this entity's mentions, rows
+and statements rest on, and "the sources do not say" is an answer. The card is fields, not prose
+(`people.bio.no-model-prose` is untouched), an accepted answer is shown at the head, and a proposed one sits in
+"Proposed, not checked" until a person decides. It is the same page for a person, a thing and a book: a thing's
+"biography" is its card, its sections by event kind (valued, sold, leased, withheld, moved), and its network panel.
+
+**What a source calls someone is the source's.** "How many of the buyers were Spanish" is asked of the card field
+that holds what a source says of a person's origin, in the source's word, with its line
+(`ontology.sources.categories-in-their-own-words`). Fichero does not decide who was Spanish. If the historian wants
+their own grouping (born in Spain, born in the Americas, not said), it is a field they fill or a mapping they make
+from the sources' words, marked as theirs (`ontology.sources.mapping-is-a-persons-link`).
+
+**Questions about many lives are counts over one field.** How many are said to be from one place, how many are said
+to have taken goods away, how many are placed in the city afterwards: each is a count over a card field for a set of
+people, shown as four numbers that are never merged (accepted, proposed, the sources do not say, not yet asked),
+each opening to its people and their lines. **Who is worth looking into** is not a list Fichero writes. It is the
+table of people sorted by a measure the historian picks and can read off the column heading: rows acquired, the sum
+of what they paid per unit system, rows of one category (everyone who acquired cacao), the days on which they
+appear. No score, no ranking by a model, no "key people".
 
 Where same-person proposals are decided, fast, with the evidence. Two lives (or three) are laid one above the other
 on one time axis. Between them is the fit: a tie for each thing they share (a co-named person, a place, a role, a
@@ -481,6 +506,21 @@ display are `compute/correct-measure-distil.md`'s; these lines are this step's p
   own proposal. *Test (to write):* test_matcher_refit_gate.py (a refit that is not better is kept and not used; a
   held-out decision is in no fit).
 
+### K. The card, and questions asked of many lives (owner 2026-11-30)
+
+- `people.card.heads-the-life-page` — **[GAP]** (#5340 → #NEW-7) the life page's route returns, before the sections,
+  the entity's card: each field of its kind with its value, state (accepted, a person's, proposed, not found), maker
+  and the stretches it rests on; accepted and person-set fields are shown at the head, proposed ones only under
+  "Proposed, not checked"; the payload holds no sentence a model composed; the same route serves a person, a thing
+  and a book. *Test (to write):* test_life_page_carries_the_card.py.
+- `people.card.counts-are-over-answers-with-their-state` — **[GAP]** (#5032, #5340 → #NEW-11) for a set of people and
+  one card field, one route returns the count of each value as four numbers kept apart (accepted, proposed, the
+  sources do not say, not yet asked), each with the ids of its people and their lines; a table of people can be
+  sorted by a measure named in its heading (rows acquired, sum paid per unit system, rows of a chosen category,
+  days attested); no payload carries a score, a rank or a list of people a model chose.
+  *Test (to write):* test_people_card_counts.py (a fixture of six buyers: two said to be from one place and
+  accepted, one proposed, three not said; the counts are 2, 1, 3, 0 and never 3 or 6).
+
 ## Lines of other specs built here (cited, not copied)
 
 `kg/ontological-layer.md` has no build order of its own. Its lines are built in Step 1.2 and Step 1.5 below, with
@@ -666,6 +706,8 @@ Needs `compute/correct-measure-distil.md` Step 4.1 (the switch rule).
 
 Worked example: a devotional image that heals, is owned, is moved and is sued over. → #NEW-P9
 
+Section K is built in `../source/structured-data.md`'s Build order, Steps 2.4 and 3.3, after Step 2.1 here.
+
 ## Future (not scheduled, not to be cut into issues)
 
 - **The layered record.** The archives as stacked flat sheets with stitches as threads, tilting from and flattening
@@ -706,3 +748,17 @@ link; every line resolves to a stretch.
 - Any kind may be the agent of a statement; the page shows it as its source states it, and the network panel shows
   only the ties the sources record, with no score and no importance order.
 - A source's label for a person is that source's statement about them; Fichero assigns no category to anyone.
+
+## Open questions for the owner (asked 2026-11-30)
+
+1. **A person's origin, or any label, on the card.** Options: (a) the card holds only what a source says, in its
+   word, with its line; the historian's own grouping is a separate field marked as theirs; (b) a run may propose
+   the historian's grouping from the source's word. *Lean:* (a). It keeps the 2026-11-21 rule that Fichero assigns
+   no category to anyone, and the count of "said to be Spanish" still works.
+2. **"Who is worth looking into."** Options: (a) only tables sorted by a measure the historian picks; (b) a list
+   Fichero proposes, with reasons. *Lean:* (a); the network panel already refuses an importance order.
+3. **A thing's life page.** Options: (a) the same page as a person's, headed by the card, with sections by the
+   project's event kinds; (b) a simpler card-only page for things. *Lean:* (a): one page to build and to learn.
+4. **Does the living-people rule ever apply here?** An eighteenth-century inventory names nobody living, but the
+   machinery is general. Options: (a) cards for persons obey the project's years setting like every other proposal;
+   (b) cards are exempt. *Lean:* (a).
