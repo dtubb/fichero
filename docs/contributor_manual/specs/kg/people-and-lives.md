@@ -212,19 +212,33 @@ and statements rest on, and "the sources do not say" is an answer. The card is f
 "Proposed, not checked" until a person decides. It is the same page for a person, a thing and a book: a thing's
 "biography" is its card, its sections by event kind (valued, sold, leased, withheld, moved), and its network panel.
 
-**What a source calls someone is the source's.** "How many of the buyers were Spanish" is asked of the card field
-that holds what a source says of a person's origin, in the source's word, with its line
-(`ontology.sources.categories-in-their-own-words`). Fichero does not decide who was Spanish. If the historian wants
-their own grouping (born in Spain, born in the Americas, not said), it is a field they fill or a mapping they make
-from the sources' words, marked as theirs (`ontology.sources.mapping-is-a-persons-link`).
+**A label on a person's card is the source's, in its word, cited (ruled by the owner, 2026-11-30).** "How many of
+the buyers were Spanish" is asked of the card field that holds what a source says of a person's origin, in the
+source's word, with its line (`ontology.sources.categories-in-their-own-words`). Fichero does not decide who was
+Spanish. The researcher's own grouping (born in Spain, born in the Americas, not said) is a separate field, or a
+membership in a category tree the researcher made, marked as theirs
+(`proto.taxonomy.trees-about-people-say-whose`); a run may propose a membership in the researcher's category, and it
+is labelled a proposal about the researcher's scheme until accepted.
+
+**People held in slavery (ruled by the owner, 2026-11-30).** A person a source lists as property keeps their own
+card and their own life. Their life page is a person's page like any other: names as written, the life band, the
+sections. What was done to them is in those sections as events the sources assert (held by, valued, sold, leased,
+bequeathed, freed), each a line with its source, the holder named as the one who held them, the source's wording
+shown as a quotation. The page is not a page about an owner's property and is not reached only through the
+inventory: the person is found by name, by kin, by place and by every act that names them, and a person with no
+name is found by the words the source uses for them. Kin and ties recorded for them are relations like anyone's.
+The seven rules, the wording rule and the practice they follow are in `kg-entities-and-statements.md`, section L.
 
 **Questions about many lives are counts over one field.** How many are said to be from one place, how many are said
 to have taken goods away, how many are placed in the city afterwards: each is a count over a card field for a set of
 people, shown as four numbers that are never merged (accepted, proposed, the sources do not say, not yet asked),
-each opening to its people and their lines. **Who is worth looking into** is not a list Fichero writes. It is the
-table of people sorted by a measure the historian picks and can read off the column heading: rows acquired, the sum
-of what they paid per unit system, rows of one category (everyone who acquired cacao), the days on which they
-appear. No score, no ranking by a model, no "key people".
+each opening to its people and their lines. **Who is worth looking into** (ruled by the owner, 2026-11-30) is not
+a list Fichero writes. It is the table of people, sorted and filtered by any measure the historian picks and can
+read off the column heading (rows acquired, the sum of what they paid per unit system, rows of one category such as
+everyone who acquired cacao, the days on which they appear), sliced by any field or category, as freely as they
+like. No score, no ranking by a model, no "key people".
+
+### The stitch bench
 
 Where same-person proposals are decided, fast, with the evidence. Two lives (or three) are laid one above the other
 on one time axis. Between them is the fit: a tie for each thing they share (a co-named person, a place, a role, a
@@ -520,6 +534,18 @@ display are `compute/correct-measure-distil.md`'s; these lines are this step's p
   days attested); no payload carries a score, a rank or a list of people a model chose.
   *Test (to write):* test_people_card_counts.py (a fixture of six buyers: two said to be from one place and
   accepted, one proposed, three not said; the counts are 2, 1, 3, 0 and never 3 or 6).
+- `people.card.label-is-the-sources-or-the-researchers` — **[GAP]** (#5340, #1678 → #NEW-19) (ruled by the owner,
+  2026-11-30) a label on a person's card is either what a source says of them, in the source's word, with its line,
+  or the researcher's own grouping in a separate field or category marked as theirs; the card, the tables and the
+  exports show which; a field of the first sort refuses a value with no cited words; counts keep the two apart.
+  *Test (to write):* test_label_says_whose.py.
+- `people.care.a-person-held-in-slavery-keeps-their-own-life` — **[GAP]** (#5340, #4953 → #NEW-19) (ruled by the
+  owner, 2026-11-30) a person a source lists as property has a person's card and life page, reached by name, kin,
+  place and every act that names them; the acts done to them are events in the page's sections with their sources,
+  the holder named in the role of holder; the page's payload has no field that says whose property the person was
+  and no price in its head; an unnamed person is kept under the source's words for them and is never merged with
+  another by rule; every string Fichero writes on the page comes from the person-first table
+  (`kg.card.person-first-wording-in-every-view-and-export`). *Test (to write):* test_person_keeps_their_life.py.
 
 ## Lines of other specs built here (cited, not copied)
 
@@ -706,7 +732,7 @@ Needs `compute/correct-measure-distil.md` Step 4.1 (the switch rule).
 
 Worked example: a devotional image that heals, is owned, is moved and is sued over. → #NEW-P9
 
-Section K is built in `../source/structured-data.md`'s Build order, Steps 2.4 and 3.3, after Step 2.1 here.
+Section K is built in `../source/structured-data.md`'s Build order, Steps 2.4, 2.7 and 3.3, after Step 2.1 here.
 
 ## Future (not scheduled, not to be cut into issues)
 
@@ -748,17 +774,15 @@ link; every line resolves to a stretch.
 - Any kind may be the agent of a statement; the page shows it as its source states it, and the network panel shows
   only the ties the sources record, with no score and no importance order.
 - A source's label for a person is that source's statement about them; Fichero assigns no category to anyone.
-
-## Open questions for the owner (asked 2026-11-30)
-
-1. **A person's origin, or any label, on the card.** Options: (a) the card holds only what a source says, in its
-   word, with its line; the historian's own grouping is a separate field marked as theirs; (b) a run may propose
-   the historian's grouping from the source's word. *Lean:* (a). It keeps the 2026-11-21 rule that Fichero assigns
-   no category to anyone, and the count of "said to be Spanish" still works.
-2. **"Who is worth looking into."** Options: (a) only tables sorted by a measure the historian picks; (b) a list
-   Fichero proposes, with reasons. *Lean:* (a); the network panel already refuses an importance order.
-3. **A thing's life page.** Options: (a) the same page as a person's, headed by the card, with sections by the
-   project's event kinds; (b) a simpler card-only page for things. *Lean:* (a): one page to build and to learn.
-4. **Does the living-people rule ever apply here?** An eighteenth-century inventory names nobody living, but the
-   machinery is general. Options: (a) cards for persons obey the project's years setting like every other proposal;
-   (b) cards are exempt. *Lean:* (a).
+- (2026-11-30) A label on a person's card is only what a source says, in its word, cited; the researcher's own
+  grouping is a separate field or category marked as theirs (`people.card.label-is-the-sources-or-the-researchers`).
+  This amends the last rule above: Fichero still decides no category for anyone; it may propose a membership in a
+  category the researcher made, labelled, and every category about a person says whether it is the source's or
+  the researcher's.
+- (2026-11-30) A person held in slavery is a person, always, with their own card and life; the enslavement is an
+  event the source asserts; wording is person-first; no value is summed with goods
+  (`people.care.a-person-held-in-slavery-keeps-their-own-life`).
+- (2026-11-30) "Who is worth looking into" is tables sorted and filtered by a measure the person picks; no score or
+  list from Fichero (`people.card.counts-are-over-answers-with-their-state`).
+- (2026-11-30, taken as leaned) A thing's life page is the same page as a person's, headed by the card; cards for
+  persons obey the project's living-people setting like every other proposal.
