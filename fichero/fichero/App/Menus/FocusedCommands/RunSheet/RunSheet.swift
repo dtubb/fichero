@@ -39,7 +39,8 @@ struct RunSheet: View {
                 ForEach(models) { Text($0.displayName).tag($0.id) }
             }
             if let chosenModel {
-                Text(RunSheetCost.line(isLocal: catalog[chosenModel.id]?.isLocal ?? false, pricing: catalog[chosenModel.id].flatMap(SharedModelPricing.init)))
+                let info = catalog[chosenModel.id]
+                Text(RunSheetCost.line(isLocal: info?.isLocal ?? false, pricing: info.flatMap(SharedModelPricing.init)))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             HStack {
