@@ -18,6 +18,14 @@
 > ships; Kraken only reads, it is not trained. `export/exporter.md` owns the exporter as a
 > whole, including continuous export to disk (#4640); `importer/importer.md` owns import.
 > This slice owns what the source model needs from them.)
+>
+> Correction 2026-11-30: the status line above says TEI has not landed, and its "Today" list says
+> there is no PageXML, ALTO, TEI, hOCR or YOLO code. Both were true when written and are not now:
+> TEI has its reader and writer (`fichero-server/src/fichero_server/formats/tei.py`, pinned by
+> `fichero-server/tests/unit/formats/test_tei.py`), and the registry holds nine formats
+> (`source.format.first-four`). MEI is still not built. Each behaviour's own tag, re-checked against
+> the code on 2026-11-30, says what is built; the Behaviors heading's "every one is [GAP]" is the
+> same older statement.
 
 ## Intent
 
@@ -285,7 +293,7 @@ Rules for every format
   (`::test_a_txt_with_no_image_of_its_stem_stays_an_ordinary_file`,
   `::test_yolo_labels_named_after_their_image_are_not_read_as_a_transcription`). One file can be
   forced with `fichero import-page DOC FILE --format plain-text`. Both are read only.
-- `source.format.import-is-pass` — **[PARTIAL]** (→ #4943) an import arrives as a new pass with its provenance and
+- `source.format.import-is-pass` — **[OK]** (→ #4943) an import arrives as a new pass with its provenance and
   overwrites nothing. `format.import` writes a pass, its segments, their readings and the file's
   order in four batches; the pass records `import_file` and `import_checksum` (fields slice 1 had
   already put there). Pinned by
@@ -302,6 +310,12 @@ Rules for every format
   tier above every machine pass. Built 2026-10-04, pinned by
   `fichero-server/tests/unit/api/test_an_import_has_no_rank_of_its_own.py` (an import beside a newer
   run, a person's choice, an outside edit from a synced folder that still waits to be chosen).
+  Was `[PARTIAL]` until 2026-11-30, with no unbuilt part named. Built:
+  `fichero-server/src/fichero_server/api/routes/document/format_import.py` (the `format.import`
+  action). Tests: `fichero-server/tests/unit/formats/test_import_into_library.py::TestAnImportArrivesAsAPass`
+  (the pass and its segments, the file and checksum it records, not the working pass, nothing
+  overwritten). The file itself is kept with its pass and comes back byte for byte
+  (`fichero-server/tests/unit/api/test_import_keeps_its_original.py`, #5149).
 - `source.reading.line-from-its-words` — **[PARTIAL]** (→ #5433, applying the 2026-09-28 ruling that
   word readings retire in favour of LINE readings) a file that brings text only on its WORDS (an
   ALTO `String@CONTENT`, an hOCR `ocrx_word`, a PAGE `Word/TextEquiv` under a line with none of its
@@ -499,12 +513,12 @@ what the loss report named), one for each format that goes both ways:
   offers three fixed formats on macOS only (`PageExportRunner.Format` in
   `fichero/fichero/App/Menus/PageExportRunner.swift`): both are
   `source.format.export-page-as-offers-every-choice` below (#5162).
-- `source.format.everywhere` — **[OK]** (→ #4943) import and export work from the app, MCP and the
+- `source.format.everywhere` — **[PARTIAL]** (→ #4943, #5162) import and export work from the app, MCP and the
   command line, with a remote engine. One engine route each way and three thin surfaces over them,
   so no surface has an import or export path of its own.
   **Out**: `GET /api/documents/{id}/export/{format}`, `fichero export page`
   (`fichero-cli/tests/test_export_page_command.py`), `fichero_page_export`
-  (`fichero-mcp/tests/test_mcp_server.py::test_page_export_builds_the_route_and_returns_the_choices_and_losses`).
+  (no test today: see the note of 2026-11-30 at the end of this line).
   **In**: `POST /api/documents/{doc_id}/import`
   (`test_import_into_library.py::TestTheImportRoute`), `fichero import-page DOC FILE`
   (`fichero-cli/tests/test_import_page_command.py`; not an `import` group, which shadowed
@@ -523,6 +537,14 @@ what the loss report named), one for each format that goes both ways:
   (`6a458b251`, whose subject says "the route, the CLI and MCP"). The tag was written from what the
   spec's prose expected rather than from the MCP server, which is the error this programme keeps
   making in different costumes.
+  Was `[OK]` until 2026-11-30. Built: the export route, the CLI's two commands and both MCP tools
+  (`fichero_page_export` is a route-table entry and `fichero_page_import` a function in
+  `fichero-mcp/src/fichero_mcp/server.py`). Not built: a test for the MCP export. The test named
+  above, `test_page_export_builds_the_route_and_returns_the_choices_and_losses`, is no longer in
+  `fichero-mcp/tests/test_mcp_server.py` (`git grep fichero_page_export` finds no test), so
+  nothing pins that the MCP answer carries the choices and the losses. Not built, app half: page
+  export from the File menu on iOS, and an import report for a drop on a pane or a row
+  (`source.format.export-page-as-offers-every-choice`, #5162).
 
 Measured on a library (review of 2026-11-20). Ten real page images in a scratch library: six
 15th-century French manuscript pages, one early-modern Spanish notarial page and three Colombian
@@ -716,7 +738,13 @@ Each format (one import and one export behaviour each)
   caller did not send
   (`fichero-server/tests/unit/api/test_library_keeps_what_the_file_said.py::test_a_one_file_yolo_upload_uses_the_datasets_class_names`,
   `::test_an_upload_never_takes_class_names_from_a_file_it_did_not_send`).
-- `source.format.kraken-in` · `source.format.kraken-out` **[GAP]** (#4946)
+- `source.format.kraken-in` · `source.format.kraken-out` **[PARTIAL]** (#4946)
+  Was `[GAP]` until 2026-11-30. Built, out: a Kraken training set is written as PAGE XML beside
+  each page's photograph, the form `ketos train -f page` reads
+  (`fichero-server/src/fichero_server/training/kraken_set.py`, `export_training_set`). Tests:
+  `fichero-server/tests/unit/training/test_kraken_training_set.py::test_each_page_is_page_xml_beside_its_photograph`.
+  Not built: the ALTO form, line picture plus text in Kraken's own layout, the compiled Arrow file,
+  and reading any of them in (`kraken-in`); none of it is a format in the registry.
 - `source.format.columnar-in` · `source.format.columnar-out` **[GAP]** (#4946)
 - `source.format.geo-in` · `source.format.geo-out` **[PARTIAL]** (#4946, → #5125, #5126) umbrellas for the geographic
   formats; each is specified and tracked in `maps-and-georeference.md`'s Formats behaviours.
@@ -727,32 +755,227 @@ Each format (one import and one export behaviour each)
 - `source.format.pdf-out` — **[GAP]** (#4946) a searchable PDF with text in place and descriptions as alt text.
 
 Training
-- `source.train.set-from-selection` — **[GAP]** (#4947) a training set is made from chosen sources, pass, kinds
+- `source.train.set-from-selection` — **[PARTIAL]** (#4947) a training set is made from chosen sources, pass, kinds
   and readings.
-- `source.train.line-pictures` — **[GAP]** (#4947) line pictures are cut to the polygon and straightened on the
+  Was `[GAP]` until 2026-11-30. Built: `build_training_set` in
+  `fichero-server/src/fichero_server/training/kraken_set.py` makes a set from the pages in a chosen
+  scope (folders reach the pages in their subfolders), from the newest pass read by a named teacher
+  (a model id, or `person` for the lines a person corrected), with named pages held out. Tests:
+  `fichero-server/tests/unit/training/test_kraken_training_set.py::test_each_page_is_page_xml_beside_its_photograph`,
+  `fichero-server/tests/unit/training/test_training_scope_5710.py::test_a_folder_in_scope_reaches_the_pages_in_its_subfolders`.
+  A region set for a layout detector is made from the regions a person drew
+  (`fichero-server/src/fichero_server/training/yolo_set.py`;
+  `fichero-server/tests/unit/training/test_yolo_regions_training.py`). Not built: choosing a pass
+  by name, the kinds, or the kind of reading (the set always writes lines, as written).
+- `source.train.line-pictures` — **[PARTIAL]** (#4947) line pictures are cut to the polygon and straightened on the
   baseline.
+  Was `[GAP]` until 2026-11-30. Built: `crop_line` in `fichero-server/src/fichero_server/llm/line_cut.py`
+  cuts a line to its polygon (what lies outside is painted the paper's colour) and turns it upright by
+  the line's recorded orientation; `fichero-server/src/fichero_server/training/line_pairs.py` writes
+  one such picture per line of a training set. Tests:
+  `fichero-server/tests/unit/training/test_line_pairs.py::test_the_picture_is_the_cut_the_teacher_read`.
+  Not built: straightening on the baseline (a curved line stays curved).
   Not yet: cutting in bulk for a training set is to run as throttled background work through the one
   cropper, `fichero-server/src/fichero_server/media/segment_pictures.py` (`segment_picture`,
   `source.segment.picture-by-shape`), which today is called by the picture route and by
   `fichero-server/src/fichero_server/workflows/tools/sources.py`; no training export calls it.
   A hand-corrected page's words and characters, and how their cuts reach ALTO, PAGE and the training set,
   are `../ui/segment-editor.md` (`segment-editor.export-carries-every-edit`, `segment-editor.corrections-train`).
-- `source.train.human-checked-by-default` — **[GAP]** (#4947) only human-checked readings are included by
+- `source.train.human-checked-by-default` — **[PARTIAL]** (#4947) only human-checked readings are included by
   default; including others is deliberate and is recorded row by row in the set.
-- `source.train.ground-truth` — **[GAP]** (#4947) a fully corrected page can be marked as ground truth.
-- `source.train.measured` — **[GAP]** (#4947) a model's pass can be scored against ground truth by page and by
+  Was `[GAP]` until 2026-11-30. Built: a set whose teacher is `person` holds only the lines a person
+  corrected, and a set read by a model counts in its manifest how many lines a model read and how
+  many a person checked (`fichero-server/src/fichero_server/training/kraken_set.py`). Tests:
+  `fichero-server/tests/unit/training/test_train_on_the_persons_corrections_5700.py::test_the_set_holds_only_the_lines_a_person_corrected`,
+  `fichero-server/tests/unit/training/test_kraken_training_set.py::test_the_manifest_crosses_no_path_and_says_who_read_the_lines`.
+  Not built: `person` as the default (the training routes require a teacher to be named), and the
+  record row by row (the manifest counts lines for the whole set).
+- `source.train.ground-truth` — **[PARTIAL]** (#4947) a fully corrected page can be marked as ground truth.
+  Was `[GAP]` until 2026-11-30. Built: the audited, undoable `segment.pass_ground_truth` action marks
+  a page's pass (`fichero-server/src/fichero_server/api/routes/document/segments.py`). Tests:
+  `fichero-server/tests/unit/recipes/test_import_ground_truth.py::test_marking_afterwards_is_audited_and_undo_unmarks`.
+  Not built: a control in the app. The mark, its grains and its sidebar are specified in
+  `ground-truth.md` (`truth.mark.on-a-page`), which has the build step.
+- `source.train.measured` — **[PARTIAL]** (#4947) a model's pass can be scored against ground truth by page and by
   hand, and the score is kept with the date, model and training set.
-- `source.train.model-lineage` — **[GAP]** (#4947) a pass made by a fine-tuned model names that model, and the
+  Was `[GAP]` until 2026-11-30. Built: the evaluation job reads the held-out pages with each model,
+  scores each page against the pass a person made or marked ground truth, and keeps every evaluation
+  on the model's card, beside the training set the card names
+  (`fichero-server/src/fichero_server/training/evaluation.py`). Tests:
+  `fichero-server/tests/unit/training/test_evaluation_job.py::test_scores_land_on_the_model_and_are_read_back`,
+  `fichero-server/tests/unit/recipes/test_import_ground_truth.py::test_the_evaluation_takes_the_marked_pass_as_its_reference`.
+  Not built: a score by hand.
+- `source.train.model-lineage` — **[PARTIAL]** (#4947) a pass made by a fine-tuned model names that model, and the
   model names the training set it came from.
+  Was `[GAP]` until 2026-11-30. Built: a trained reader lands with a card naming its base, its
+  teacher, its training set's counts, its held-out pages and its job
+  (`fichero-server/src/fichero_server/training/landing.py`). Tests:
+  `fichero-server/tests/unit/training/test_trained_reader_lands.py::test_a_landed_reader_can_be_used_by_name_and_says_where_it_came_from`.
+  Not built: a test that a pass made by a trained reader names it.
 - `source.train.split-by-manuscript` — **[GAP]** (#4947) training, validation and test are split by manuscript.
+  Not yet: the only split is by page. A page is held out of training when the caller names it or
+  when the project's one-in-ten draw falls on it (`fichero-server/src/fichero_server/training/held_out.py`),
+  so a test page can be in a hand the model has seen.
 - `source.train.self-describing` — **[GAP]** (#4947) a training set carries a description in HTR-United's terms.
 - `source.train.rows-keep-context` — **[GAP]** (#4947) each row keeps hand, script, period, source, guideline
   and level.
 - `source.train.sign-pictures` — **[GAP]** (#4947) pictures of characters and declared signs can be exported as
   a labelled set.
-- `source.train.output-is-pass` — **[GAP]** (#4947) a fine-tuned model's output arrives as a new pass and new
+- `source.train.output-is-pass` — **[PARTIAL]** (#4947) a fine-tuned model's output arrives as a new pass and new
   readings.
-- `source.train.projection-only` — **[GAP]** (#4947) a training set is made on demand and is never the record.
+  Was `[GAP]` until 2026-11-30. Built: a landed reader resolves by name like a downloaded one, so a
+  transcription run that names it writes a pass as any reader's run does
+  (`fichero-server/src/fichero_server/training/landing.py`;
+  `fichero-server/tests/unit/training/test_trained_reader_lands.py::test_a_landed_reader_can_be_used_by_name_and_says_where_it_came_from`).
+  Not built: a test of the pass and readings such a run writes.
+- `source.train.projection-only` — **[PARTIAL]** (#4947) a training set is made on demand and is never the record.
+  Was `[GAP]` until 2026-11-30. Built in `fichero-server/src/fichero_server/training/kraken_set.py`
+  (`build_training_set` reads the library and writes files under a directory the caller names, or
+  only counts when given none); no test pins that the library is unchanged by it.
+
+## Build order
+
+The steps cover every behaviour above that is not `[OK]`, and the two lines of "Triaged from the
+backlog" below. A paired line (`…-in` · `…-out`) is named by both ids.
+
+### Stage 1 — An export says what it lost and who made it
+
+#### Step 1.1 — Every writer names what it drops, and hOCR and YOLO say what became of a type and a confidence (#4943)
+- Behaviours: `source.format.loss-report`, `source.format.undeclared-losses-are-declared`, `source.format.kind-raw-out`, `source.format.confidence-out`
+- Tests: fichero-server/tests/unit/core/test_export_names_what_it_drops_6800.py (extended), fichero-server/tests/unit/formats/test_type_and_confidence_reach_the_writers_6801.py (extended)
+- Size: M
+
+#### Step 1.2 — A file says who made each line, an import gives a machine's maker back, and ALTO writes the types
+- Behaviours: `source.format.who-made-it-out`, `source.format.round-trip-through-a-library`, `source.format.alto-out`
+- Tests: fichero-server/tests/unit/core/test_who_made_it_round_trips_6802.py (extended), fichero-server/tests/unit/formats/test_alto.py (extended)
+- Depends on: 1.1
+- Size: M
+
+#### Step 1.3 — A re-import through TEI adds no reading and keeps which reading counts (#6803)
+- Behaviours: `source.format.reimport-adds-no-reading`
+- Tests: fichero-server/tests/unit/formats/test_reimport_adds_no_reading_6803.py (extended)
+- Depends on: 1.2
+- Size: S
+
+#### Step 1.4 — Every name, date and statement of the page is in its TEI (#6805)
+- Behaviours: `source.format.names-in-every-tei`
+- Tests: fichero-server/tests/unit/core/test_export_reads_the_record.py (extended)
+- Size: M
+
+#### Step 1.5 — A page is built once for every format asked for, inside the time target (#6804)
+- Behaviours: `source.format.export-cost`
+- Tests: fichero-server/tests/unit/core/test_page_built_once_in_few_queries_6804.py (extended)
+- Size: S
+
+### Stage 2 — Import and the surfaces
+
+#### Step 2.1 — Words-only hOCR and PAGE files give their lines a reading, and a right-to-left page's text reads in order (#5433)
+- Behaviours: `source.reading.line-from-its-words`
+- Tests: fichero-server/tests/unit/formats/test_a_line_reads_from_its_words.py (extended)
+- Size: S
+
+#### Step 2.2 — A zip or a METS package imports as the folder does, and the app shows the names that paired with nothing (#5132)
+- Behaviours: `source.format.package-folder`, `source.format.foreign-package-in`
+- Tests: fichero-server/tests/unit/importers/test_folder_of_images_and_layout.py (extended), fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift (extended)
+- Size: M
+
+#### Step 2.3 — The MCP page export is pinned, and File › Export Page As offers every format and choice, on iOS too (#5162)
+- Behaviours: `source.format.everywhere`, `source.format.export-page-as-offers-every-choice`
+- Tests: fichero-mcp/tests/test_mcp_server.py (extended), fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended)
+- Size: M
+
+### Stage 3 — The one stream carries segments
+
+#### Step 3.1 — The exporter's record stream carries segments, and restricted material is filtered there once (#4943)
+- Behaviours: `source.format.reuses-the-one-stream`, `source.format.rights-filtered-once`
+- Tests: fichero-server/tests/unit/core/test_export_service.py (extended)
+- Size: M
+
+#### Step 3.2 — W3C annotations and IIIF bring segments in and take them out (#4946)
+- Behaviours: `source.format.w3c-in`, `source.format.w3c-out`
+- Tests: fichero-server/tests/unit/importers/test_iiif_import.py (extended), fichero-server/tests/unit/core/test_export_service.py (extended)
+- Depends on: 3.1
+- Size: M
+
+#### Step 3.3 — The columnar dataset, one row per segment, in, out and round trip (#4946)
+- Behaviours: `source.format.columnar-in`, `source.format.columnar-out`, `source.format.round-trip-columnar`
+- Tests: fichero-server/tests/unit/core/test_export_service.py (extended), fichero-server/tests/unit/formats/ (to write: test_columnar_round_trip)
+- Depends on: 3.1
+- Size: M
+
+#### Step 3.4 — A table segment as CSV or a spreadsheet, each cell pointing back at its segment (#4946)
+- Behaviours: `source.format.table-in`, `source.format.table-out`
+- Tests: fichero-server/tests/unit/formats/ (to write: test_table_csv)
+- Depends on: 3.1
+- Size: M
+
+### Stage 4 — More formats on the harness
+
+#### Step 4.1 — A whole project goes out as a package of images and PAGE XML, with an optional METS file (#4946)
+- Behaviours: `source.format.foreign-package-out`
+- Tests: fichero-server/tests/unit/formats/ (to write: test_package_out)
+- Depends on: 2.2
+- Size: M
+
+#### Step 4.2 — MEI music zones in and out (#4945)
+- Behaviours: `source.format.mei-in`, `source.format.mei-out`
+- Tests: fichero-server/tests/unit/formats/ (to write: test_mei)
+- Size: M
+
+#### Step 4.3 — Kraken's own data: the ALTO form, line picture plus text and the Arrow file, in and out (#4946)
+- Behaviours: `source.format.kraken-in`, `source.format.kraken-out`
+- Tests: fichero-server/tests/unit/training/test_kraken_training_set.py (extended), fichero-server/tests/unit/formats/ (to write: test_kraken_data)
+- Size: M
+
+#### Step 4.4 — The geographic formats still owed, as `maps-and-georeference.md` lists them (#4946)
+- Behaviours: `source.format.geo-in`, `source.format.geo-out`
+- Tests: fichero-server/tests/unit/formats/test_iiif_georef.py (extended)
+- Size: M
+
+#### Step 4.5 — The page as SVG made from its geometry (#4946)
+- Behaviours: `source.format.svg-out`
+- Tests: fichero-server/tests/unit/formats/ (to write: test_svg_out)
+- Size: M
+
+#### Step 4.6 — A searchable PDF with the text in place (#4946)
+- Behaviours: `source.format.pdf-out`
+- Tests: fichero-server/tests/unit/formats/ (to write: test_pdf_out)
+- Size: M
+
+### Stage 5 — Training sets
+
+#### Step 5.1 — A set from a chosen pass, kinds and readings, a person's readings unless asked otherwise (#4947)
+- Behaviours: `source.train.set-from-selection`, `source.train.human-checked-by-default`, `source.train.projection-only`
+- Tests: fichero-server/tests/unit/training/test_kraken_training_set.py (extended), fichero-server/tests/unit/training/test_train_on_the_persons_corrections_5700.py (extended)
+- Size: M
+
+#### Step 5.2 — Each row keeps its context, the set describes itself in HTR-United's terms, and the split is by manuscript (#4947)
+- Behaviours: `source.train.rows-keep-context`, `source.train.self-describing`, `source.train.split-by-manuscript`
+- Tests: fichero-server/tests/unit/training/test_kraken_training_set.py (extended), fichero-server/tests/unit/training/test_held_out_one_in_ten.py (extended)
+- Depends on: 5.1
+- Size: M
+
+#### Step 5.3 — Line pictures straightened on the baseline, and sign pictures as a labelled set (#4947)
+- Behaviours: `source.train.line-pictures`, `source.train.sign-pictures`
+- Tests: fichero-server/tests/unit/training/test_line_pairs.py (extended), fichero-server/tests/unit/training/ (to write: test_sign_picture_set)
+- Size: M
+
+#### Step 5.4 — A page is marked ground truth from the app, and a score is kept by hand as well as by page (#4947)
+- Behaviours: `source.train.ground-truth`, `source.train.measured`
+- Tests: fichero-server/tests/unit/recipes/test_import_ground_truth.py (extended), fichero-server/tests/unit/training/test_evaluation_job.py (extended)
+- Size: M
+
+#### Step 5.5 — A trained reader's run is a pass that names the reader (#4947)
+- Behaviours: `source.train.model-lineage`, `source.train.output-is-pass`
+- Tests: fichero-server/tests/unit/training/test_trained_reader_lands.py (extended)
+- Size: S
+
+### Stage 6 — The test corpus
+
+#### Step 6.1 — Samples for the scripts, layouts and scale the corpus lacks (#5248)
+- Behaviours: `source.format.corpus-fills-the-missing-shapes`
+- Tests: fichero-server/tests/unit/formats/test_real_corpus.py (extended)
+- Size: M
 
 ## Test matrix
 

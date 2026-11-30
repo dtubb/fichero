@@ -282,7 +282,7 @@ Language and script
   `language_is_project_declared` says whether a language value is in BCP 47's private-use range, so
   it can be shown as the project's own (`::TestTheLanguageHalf`).
   Declaring one from a screen is `source.lang.project-script-is-declared-on-a-screen` in
-  `segment-editor-crud.md` (#5158), not built.
+  `segment-editor.md` (#5158), not built.
 - `source.lang.unknown-is-not-unexamined` — **[OK]** (→ #4938) "unknown" and "not yet looked at" are
   different. **This is a rule about CONTROL FLOW and not only about storage**, which is the thing
   a reader of the three states is most likely to miss: examined-and-undetermined must STOP the
@@ -341,7 +341,7 @@ Language and script
   `tests/unit/llm/test_language_cascade_levels.py::TestScriptIsItsOwnFact::test_a_readings_own_script_wins_for_that_reading`
   and, for direction, `tests/unit/llm/test_direction_cascade.py::TestItWalksTheSameRungs::test_a_reading_overrides_its_segment`.
   Showing a reading's own language and script is `source.reading.shows-its-own-language-and-script`
-  in `segment-editor-crud.md` (#5158), not built.
+  in `segment-editor.md` (#5158), not built.
 - `source.lang.many-per-page` — **[OK]** (→ #4938) one page can hold several languages and scripts
   at once. Pinned END TO END rather than in storage alone: three regions of one page are SET to
   three scripts through the real route and READ BACK as three
@@ -412,12 +412,25 @@ Direction
   right-to-left line read from PAGE XML is not reordered on the way in
   (`tests/unit/formats/test_pagexml_read.py`). Bidi is a DISPLAY rule, and the test that matters is
   the one asserting the engine does nothing.
-- `source.dir.ttb-lr` — **[GAP]** (#5173) the direction vocabulary has `ttb-lr` beside `ttb`: `ttb`
+- `source.dir.ttb-lr` — **[PARTIAL]** (#5173) the direction vocabulary has `ttb-lr` beside `ttb`: `ttb`
   is vertical with columns advancing right to left (Chinese, Japanese, Korean; `vertical-rl`), and
   `ttb-lr` is vertical with columns advancing left to right (Mongolian, Manchu, Phags-pa;
   `vertical-lr`). A PAGE file's `textLineOrder` maps into it on import; the direction cascade
   derives it from the script (Mongolian script gives `ttb-lr`) when nothing is stated; the write
   path accepts it and the Reader lays it out. (Ruled 2026-10-04.)
+  Was `[GAP]` until 2026-11-30. Built: three places know `ttb-lr`. Set Up offers it and answers it
+  for Mongolian and Phags-pa (`fichero-server/src/fichero_server/recipes/answers.py`,
+  `SETUP_DIRECTIONS`, `VERTICAL_BY_DEFAULT`); the layout order reads its columns left to right
+  (`fichero-server/src/fichero_server/media/layout_order.py`); and Kraken's segmenter is told
+  `vertical-lr` (`fichero-server/src/fichero_server/llm/kraken_runtime.py`, `KRAKEN_TEXT_DIRECTIONS`).
+  Tests: `fichero-server/tests/unit/recipes/test_language_script_data_5595.py::test_vertical_scripts_default_to_their_columns`,
+  `fichero-server/tests/unit/media/test_layout_order.py::test_right_to_left_pages_take_their_columns_from_the_right`,
+  `fichero-server/tests/unit/recipes/test_lines_found_in_the_projects_direction_5728.py::test_each_direction_is_said_in_kraken_words`.
+  Not built: the value in the write path's vocabulary (`llm/language_policy.py::DIRECTIONS` holds
+  six values, and `ttb-lr` is not one, so a segment or a source cannot be set to it); reading
+  PAGE's `textLineOrder` (no reader in `formats/` reads it); deriving it from the script in the
+  direction cascade; and the Reader, whose page lays out `ttb` as `vertical-rl` and has no
+  `vertical-lr`.
 - `source.dir.reader-lays-out` — **[PARTIAL]** (#4938, #5147) the Reader lays text out in its direction, and
   falls back to reading order plus the shape on the image where it cannot. **App work, and honestly
   untested** — `test_direction_cascade.py` says so in its own header rather than implying coverage.
@@ -505,6 +518,17 @@ Signs
 
   Pinned by `BundledFontsTests` (from the engine's own files) and the engine's route tests. **Still
   PARTIAL:** the PDF page's annotations, and a look in the app on the clm13027 page.
+  Was `GET /view/fonts/{name}` in the note above; today's routes are `GET /api/fonts` (the list, in
+  fallback order) and `GET /api/fonts/{name}` (`font/otf`, behind the engine's auth like thumbnails),
+  in `fichero-server/src/fichero_server/api/routes/system/fonts.py`.
+  Built (taken on 2026-11-30 from `source.text.bundled-fonts` in `segment-editor.md`, which defined
+  this behaviour a second time and is now a pointer here): each font is the upstream file
+  unmodified, with its own OFL text, sha256 and source in `resources/fonts/PROVENANCE.md`, 1.3 MB in
+  all; Noto Sans Syriac covers Estrangela, Western and Eastern. A letter the system fonts lack is
+  drawn by a bundled font before it becomes ⍰ or ▦.
+  Tests: `fichero-server/tests/unit/api/test_bundled_fonts.py` (every MUFI letter of Clm 13027
+  f. 38r, U+F1AC among them, is in Junicode's own cmap; each font draws a letter of its script; the
+  Reader's page declares every face); `fichero/Tests/Unit/general/Models/BundledFontsTests.swift`.
 - `source.fonts.per-script` — **[GAP]** (#5210) a person can choose the font a script is shown in, and the
   choice CASCADES like language and direction.
   - It is a `font` fact, a family name from the bundled fonts or the project's own, keyed by script (e.g.
@@ -572,6 +596,110 @@ Comparison
 - `source.compare.side-by-side` — **[GAP]** (#4939) two sources can be shown side by side with matching
   characters or signs aligned.
 
+## Build order
+
+The steps cover every behaviour above that is not `[OK]`, and `source.dir.above-the-line` from
+"Triaged from the backlog" below.
+
+### Stage 1 — Language and the cascade
+
+#### Step 1.1 — The resolve answer names the segment that gave each fact, and one answer carries a whole page (#4938)
+- Behaviours: `source.lang.cascade-walks-the-parent-segments`
+- Tests: fichero-server/tests/unit/llm/test_language_cascade_levels.py (extended), fichero-server/tests/unit/api/test_source_settings.py (extended)
+- Size: S
+
+#### Step 1.2 — A page is read in the project's language for languages beyond English and Spanish (#5708)
+- Behaviours: `source.lang.project-language-first`
+- Tests: fichero-server/tests/unit/workflows/test_names_read_in_the_projects_language_5708.py (extended), fichero-server/tests/unit/llm/test_lang_detect.py (extended)
+- Size: S
+
+#### Step 1.3 — A language is stated as a BCP 47 tag; waits on the owner's answer about moving the field from names to tags (#5078)
+- Behaviours: `source.lang.registries`
+- Tests: fichero-server/tests/unit/models/test_segment_language_and_script.py (extended), fichero-server/tests/unit/api/test_imported_language_5517.py (extended)
+- Size: M
+
+### Stage 2 — Direction
+
+#### Step 2.1 — `ttb-lr` is a direction a segment and a source can be set to, derived from the script and read from a PAGE file (#5173)
+- Behaviours: `source.dir.ttb-lr`
+- Tests: fichero-server/tests/unit/llm/test_direction_cascade.py (extended), fichero-server/tests/unit/api/test_many_languages_per_page.py (extended), fichero-server/tests/unit/formats/test_pagexml_read.py (extended)
+- Size: M
+
+#### Step 2.2 — The order lines and columns run in is stored above the region, read from PAGE's `textLineOrder` and used by the page text (#5087)
+- Behaviours: `source.dir.per-segment`
+- Tests: fichero-server/tests/unit/api/test_segment_inspect.py (extended), fichero-server/tests/unit/formats/test_pagexml_read.py (extended)
+- Depends on: 2.1
+- Size: M
+
+#### Step 2.3 — The Reader lays out the order lines and columns run in, left-to-right columns included (#5147)
+- Behaviours: `source.dir.reader-lays-out`
+- Tests: fichero-server/tests/unit/api/test_reader_directions.py (extended), fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended)
+- Depends on: 2.1, 2.2
+- Size: M
+
+#### Step 2.4 — Page progression and the Reader's scroll axis take their direction from the cascade (#5006)
+- Behaviours: `source.dir.above-the-line`
+- Tests: fichero-server/tests/unit/api/test_reader_directions.py (extended), fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended)
+- Depends on: 2.3
+- Size: M
+
+### Stage 3 — Signs
+
+#### Step 3.1 — A sign with no code point is placed in a reading by position, gathered with its picture and exported (#4939)
+- Behaviours: `source.sign.in-readings`, `source.sign.gather-instances`, `source.sign.export-honest`
+- Tests: fichero-server/tests/unit/api/test_declared_signs.py (extended)
+- Size: M
+
+#### Step 3.2 — A sign is found by its catalogue number, a sign list is imported, and a reading is marked as a variant (#4939)
+- Behaviours: `source.sign.list-authority`, `source.sign.project-list`, `source.sign.variants`
+- Tests: fichero-server/tests/unit/api/test_declared_signs.py (extended)
+- Size: M
+
+#### Step 3.3 — A sign is declared from the app, the project's sign list has a view, and a sign no font has is shown as its picture (#4939)
+- Behaviours: `source.sign.declared`, `source.sign.shown-as-picture`
+- Tests: fichero/Tests/Unit/general/Models/InspectorSignsTests.swift (extended), fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended)
+- Depends on: 3.1
+- Size: M
+
+### Stage 4 — Fonts
+
+#### Step 4.1 — The PDF page's annotations draw with the bundled fonts (#5210)
+- Behaviours: `source.fonts.bundled`
+- Tests: fichero/Tests/Unit/general/Models/BundledFontsTests.swift (extended)
+- Size: S
+
+#### Step 4.2 — A font chosen for a script is a fact that cascades and is applied wherever a reading is drawn (#5210)
+- Behaviours: `source.fonts.per-script`
+- Tests: fichero-server/tests/unit/api/test_source_settings.py (extended), fichero-server/tests/unit/api/test_bundled_fonts.py (extended), fichero/Tests/Unit/general/Models/BundledFontsTests.swift (extended)
+- Depends on: 4.1
+- Size: M
+
+#### Step 4.3 — A reading records the font it needs, a project carries fonts, and a missing font is said (#4939)
+- Behaviours: `source.font.recorded`, `source.font.missing-is-said`
+- Tests: fichero-server/tests/unit/api/test_bundled_fonts.py (extended), fichero/Tests/Unit/general/Models/BundledFontsTests.swift (extended)
+- Depends on: 4.2
+- Size: M
+
+#### Step 4.4 — A font for a script is found in the open collections and added in one step, its licence shown (#4939)
+- Behaviours: `source.font.find-and-add`
+- Tests: fichero-server/tests/unit/api/test_bundled_fonts.py (extended), fichero/Tests/Unit/general/Models/BundledFontsTests.swift (extended)
+- Depends on: 4.3
+- Size: M
+
+### Stage 5 — Input and comparison
+
+#### Step 5.1 — A searchable palette of a script's characters and the project's signs inserts into a reading (#4939)
+- Behaviours: `source.input.palette`
+- Tests: fichero/Tests/Unit/general/Models/ (to write: SignPaletteTests)
+- Depends on: 3.2
+- Size: M
+
+#### Step 5.2 — Two sources side by side with matching characters or signs aligned (#4939)
+- Behaviours: `source.compare.side-by-side`
+- Tests: fichero-server/tests/unit/api/test_declared_signs.py (extended), fichero/Tests/Unit/general/Models/ (to write: SideBySideCompareTests)
+- Depends on: 3.1
+- Size: M
+
 ## Test matrix
 
 To be filled at approval.
@@ -601,7 +729,7 @@ Most were ruled on 2026-09-19: see "Rulings of 2026-09-19" and "Still open" in
   folded into the owner specs and removed. Held here as `Built, app half` notes: the Inspector's
   Language & script and Signs sections (`source.lang.says-where-from`, `source.sign.declared`,
   `source.sign.gather-instances`). The two rows still with no screen are in
-  `segment-editor-crud.md`, "Engine facts not yet shown".
+  `segment-editor.md`, "Engine facts not yet shown".
 
 ## Triaged from the backlog (2026-10-04)
 - `source.dir.above-the-line` **[GAP]** (#5006): a source's page progression (the next page to the left for a right-to-left bound book), the Reader's scroll axis (sideways for vertical scripts) and a long scroll read along its own axis all take their direction from the cascade, and a person can override them for a source or for a pane.
