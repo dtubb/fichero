@@ -58,7 +58,7 @@ model's verdict never overrules it. Imported transcriptions (PAGE, ALTO, TEI) ar
 1. **One mark, three grains.** Ground truth is marked on a reading (a line: "this reading is right"), on a region or
    table segment ("this shape is right"), or on a page's pass ("every line here is right"). The line mark is the one
    people use; the page mark is a shorthand for every line of the pass; the region mark is for layout training.
-   `source.reading.ground-truth-is-a-reading` ([GAP] #4947) is this line grain.
+   `source.reading.ground-truth-is-a-reading` ([PARTIAL] #4947) is this line grain.
 2. **One rule, one function.** `made_by_a_person` grows to the reading grain and is the ONLY rule: the bake-off, the
    evaluation, every training-set builder and the sidebar's smart folders call it. A model never writes it.
 3. **Shown in the sidebar.** A Ground Truth group under the project holds one smart folder per kind: Lines, Regions,
@@ -85,16 +85,23 @@ model's verdict never overrules it. Imported transcriptions (PAGE, ALTO, TEI) ar
   consumer of "is this right" calls `made_by_a_person` (or its reading-grain sibling); a grep of the engine for a second
   rule finds none. *Test:* `fichero-server/tests/unit/recipes/test_import_ground_truth.py`,
   `fichero-server/tests/unit/training/test_train_on_the_persons_corrections_5700.py` (extend: the three grains, one rule).
-- `truth.mark.on-a-reading` — **[GAP]** (#4947; `source.reading.ground-truth-is-a-reading` owns the data model) a person
+- `truth.mark.on-a-reading` — **[PARTIAL]** (#4947; `source.reading.ground-truth-is-a-reading` owns the data model) a person
   marks a reading as ground truth (`PUT /api/segments/{id}/readings/{reading_id}/ground-truth`, an undoable action with
   the person and the time), and a correction or a chosen reading is marked by that act. Ruled 2026-11-21 (owner): the
   person is anyone correcting as they work (the owner, a student, a research assistant), and what they started from does
   not matter: a model's transcription corrected by hand is a person's reading; no figure waits on a paid expert. The
   blind-hands benchmark reads this mark (`hands.truth.reference-is-a-persons-or-says-so`, `source/read-any-hand.md`).
-  *Test (to write):* marking a
-  reading makes the line count for the person set; a model's write never sets the flag. Not built: needs the reading-grain data model (`source.reading.ground-truth-is-a-reading`); the flag exists only on a pass (`SegmentPass.ground_truth`).
-- `truth.mark.on-a-region` — **[GAP]** (#5525) a region or table segment is marked ground truth the same way; the YOLO set
-  (`training/yolo_set.py` `persons_regions`) reads the mark beside provenance `human`.
+  *Test (`fichero-server/tests/unit/api/test_ground_truth_is_a_reading.py`):* marking a
+  reading makes the line count for the person set; a model's write never sets the flag. Built: the action
+  `reading.ground_truth` and its route, which store the person and the time, clear the other marks at the same kind and
+  level, refuse a model and undo to the previous mark; a marked counting line has the maker `marked` in
+  `training/kraken_set.line_makers`. Not built: a correction or a chosen reading marked by that act, the app's control,
+  the page's pass mark marking each of its readings.
+- `truth.mark.on-a-region` — **[PARTIAL]** (#5525) a region or table segment is marked ground truth the same way; the YOLO set
+  (`training/yolo_set.py` `persons_regions`) reads the mark beside provenance `human`. Built: the action
+  `segment.ground_truth` (#4947) and its route `POST /api/segments/ground-truth` mark one region or many (a page's regions or a
+  selection), store the person and the time, refuse a model and a line, and undo to the previous marks. Not built: the
+  mark on `SegmentRead`, the app's controls. *Test:* `fichero-server/tests/unit/api/test_ground_truth_is_a_region.py`.
 - `truth.mark.on-a-page` — **[PARTIAL]** (#4947; built: `segment.pass_ground_truth`, the route and the undo; not built:
   the app's control) the page's pass mark exists and the Reader's page menu offers it.
 - `truth.mark.imports-are-not-truth` — **[OK]** (#4947) an imported PAGE, ALTO or TEI pass keeps its file's provenance
@@ -125,7 +132,7 @@ model's verdict never overrules it. Imported transcriptions (PAGE, ALTO, TEI) ar
 
 #### Step 1.1 — Ground truth on a reading and a region; one rule for three grains (#4947)
 - Behaviours: `truth.rule.one-function`, `truth.mark.on-a-reading`, `truth.mark.on-a-region`, `truth.mark.on-a-page`
-- Tests: fichero-server/tests/unit/recipes/test_import_ground_truth.py (extended; the reading-grain route's test to write beside it)
+- Tests: fichero-server/tests/unit/recipes/test_import_ground_truth.py (extended), fichero-server/tests/unit/api/test_ground_truth_is_a_reading.py (the reading grain), fichero-server/tests/unit/api/test_ground_truth_is_a_region.py (the region grain)
 - Size: M
 
 ### Stage 2 — The sidebar
