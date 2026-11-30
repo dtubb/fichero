@@ -183,7 +183,7 @@ questions:
     recommended: "Decide from the `platform-floor` spec in Phase 5; assume 26."
     specs: "harness/platform-floor.md (being written)"
     milestone: "release-and-versioning"
-    answer: null
+    answer: "Owner 2026-11-28: macOS 15 now (from the platform-floor spec, Q1); ask again about 14 for the client alone."
   - id: 27
     group: "Scope"
     question: "Sharing between two Macs: out of 1.0?"
@@ -225,7 +225,8 @@ questions:
 # Spec questions waiting for the owner (2026-11-28). Each is answered in its own spec's "Questions for the owner" section, which holds the recommendations.
 spec_questions:
   - spec: docs/contributor_manual/specs/release/platform-floor-and-ci.md
-    open: [1, 2, 3, 4, 5, 6, 7, 8]
+    open: [3, 4, 5, 8]
+    answered: "Owner 2026-11-28: Q1 (and roadmap Q26) the Mac floor is macOS 15 for both apps now; ask again about 14 for the client alone once it exists. Q2 the iOS floor is 26. Q6 no Intel standalone; the client covers Intel Macs. Q7 Xcode Cloud archives and uploads to TestFlight on release tags only, with the engine as a prebuilt bundle; every test runs on GitHub Actions."
     topics: "the Intel Airs reached; iOS floor 26 or 18; Sequoia without Liquid Glass; Apple Intelligence on 15; the client as its own app; an Intel standalone (recommended no); Xcode Cloud for TestFlight on tags only; when hosted checks become required"
   - spec: docs/contributor_manual/specs/ui/research-agent.md
     open: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
