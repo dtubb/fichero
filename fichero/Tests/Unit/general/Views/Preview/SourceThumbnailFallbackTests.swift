@@ -23,6 +23,6 @@ struct SourceThumbnailFallbackTests {
         #expect(!DocumentCanvas.sourceFrame(hasFullImage: false, hasThumbnail: true, failed: true).showsStandInBar)
         #expect(DocumentCanvas.sourceFrame(hasFullImage: false, hasThumbnail: false, failed: false).showsStandInBar)
         #expect(DocumentCanvas.sourceFrame(hasFullImage: false, hasThumbnail: false, failed: true).showsStandInBar)
-        #expect(SourceShowSwitches(wordBoxes: .constant(true), annotations: .constant(true), image: .constant(true)).hasSwitches)
+        #expect(SourceShowSwitches(image: .constant(true), annotations: .constant(true), wordBoxes: .constant(true)).hasSwitches)
     }
 }
