@@ -261,6 +261,14 @@ error by `readers.bakeoff.time-and-memory-beside-error`. Those lines are theirs 
   probability beside the raw figure, and a refit never rewrites a reading: it is a new mapping with its date. This is
   the fit `distill.cascade.calibrated` routes on. *Test (to write):* test_calibration_fit.py (an over-confident fake
   reader is brought within 0.03; the fit never reads the report half).
+  **Built:** `training/calibration.py` pools a Kraken reader's character confidences (word: mean log-probability of
+  its characters; line: mean of its words), fits temperature scaling below 500 fit lines and isotonic from 500 on the
+  fit half's lines, and measures the error and ten-bin table on the report half's; below 20 fit lines no fit is made and
+  the row says how many more lines are needed, and from 20 to 99 it is marked a small sample with its fitted range. The
+  evaluation job writes the row on the reader's evaluation entry. The halves are `held_out.half_of`, a bit of the draw's
+  hash. *Test:* test_calibration_fit.py; test_evaluation_job.py (the row on the card). **Not built:** a reading carrying
+  the probability beside the raw figure (Step 1.3), the card showing the row, the vision readers' confidences, and the
+  report-half-only rule for every other published figure (`hands.heldout.fit-half-and-report-half`).
 - `hands.calib.four-bands-in-the-reader` — **[GAP]** (#5338 → #6972) the Reader tints each word by one of four bands
   of calibrated probability (trusted, likely, unsure, not read), with the bands' bounds and this hand's calibration
   error in the legend; one key moves to the next unsure word and one to the previous; the tint is a layer that can be
