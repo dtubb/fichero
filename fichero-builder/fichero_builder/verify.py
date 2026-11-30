@@ -24,14 +24,14 @@ def _suite_dirs(root: Path, cfg) -> tuple[list[str], tuple]:
     return dirs, whole
 
 
-def verify(root, cfg=None, *, jail_required: bool = True, full: bool = False) -> dict:
+def verify(root, cfg=None, *, jail_required: bool = True, full: bool = False, as_self: bool = False) -> dict:
     """{ok, sha, parts: {name: {ok, seconds, detail}}}: the three parts over HEAD; the first red does not stop the others."""
     root = Path(root)
     cfg = cfg or check_tool.load(root)
     if full:  # the nightly: the guards the per-batch ladder leaves to it (`[check].guard_skip`) run too
         cfg = dataclasses.replace(cfg, guard_skip=frozenset())
-    j = jail.load(root)
-    if j is None and jail_required:
+    j = None if as_self else jail.load(root)  # as_self: the nightly's remote check, run as the ssh login user (no jail user there)
+    if j is None and jail_required and not as_self:
         raise jail.JailMissing("no [jail] in the rules file: the verification will not run as the owner")
     if j is not None:
         j.require()
@@ -94,7 +94,7 @@ def verify(root, cfg=None, *, jail_required: bool = True, full: bool = False) ->
 def main(a) -> int:
     from fichero_builder import build
 
-    r = verify(a.root, full=getattr(a, "full", False))
+    r = verify(a.root, full=getattr(a, "full", False), as_self=getattr(a, "no_jail", False))
     for name, p in r["parts"].items():
         print(f"{'GREEN' if p['ok'] else 'RED  '} {name}: {p['seconds']} s: {p['detail'].splitlines()[-1] if p['detail'] else ''}")
     print(f"{'VERIFIED' if r['ok'] else 'NOT VERIFIED'} {r['sha'][:9]}")

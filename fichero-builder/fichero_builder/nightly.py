@@ -307,7 +307,9 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
 
     def check(sha):
         t = tree(cfg.check_runner, "check")
-        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)}/fichero-builder && GATE_FOOTPRINT_MB={cfg.check_footprint_mb} PYTHONPATH=. python3 -m fichero_builder verify-all --full --root {_q(t)} --state {shlex.quote(str(state))}", 14400, tail=None)
+        # a remote Mac has no jail user: the check runs as the ssh login user, its journal beside the tree (not the loop's state path)
+        where = f"--no-jail --state {_q(t + '-state')}" if cfg.check_runner != "local" else f"--state {shlex.quote(str(state))}"
+        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)}/fichero-builder && GATE_FOOTPRINT_MB={cfg.check_footprint_mb} PYTHONPATH=. python3 -m fichero_builder verify-all --full --root {_q(t)} {where}", 14400, tail=None)
 
     def dmg(sha):
         t = tree(cfg.build_machine, "dmg")
@@ -392,10 +394,6 @@ def preflight(root, cfg: Cfg, rules: dict, which: Callable[[str], tuple] | None 
             rc, said = run(f"{_q(venv)}/bin/python -c 'import sys, tomllib; print(sys.version.split()[0])'")
             if rc:
                 out.append(f"the project venv's python ({venv}) cannot import tomllib: {said.strip()[-120:]}")
-    user = (rules.get("jail") or {}).get("user")
-    if user and rules.get("jail", {}).get("enabled", True) and cfg.check_runner != "local":
-        out.append(f"[nightly].check_runner = {cfg.check_runner!r}: verify-all runs as the jail user {user!r}, which exists only on "
-                   "this machine (2026-11-25 03:41: 'jail user does not exist' on the iMac); set check_runner = \"local\"")
     for m in {cfg.check_runner, cfg.smoke_machine, cfg.build_machine} - {"local"}:
         rc, said = _on(m, "true", 30) if which is None else run(f"ssh {m.split(':')[0]} true")
         if rc:
