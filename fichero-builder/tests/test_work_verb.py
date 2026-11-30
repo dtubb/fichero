@@ -1160,3 +1160,16 @@ def test_a_head_that_merged_origin_and_resolved_the_conflict_is_taken_as_it_is_n
     assert work.do_rebase(scratch.a, "integration") == "", "no new conflict"
     assert _g(scratch.wt, "rev-parse", "HEAD") == head and (scratch.wt / "f").read_text() == "mine and theirs", "taken as it is"
     assert [r for r in journal.read() if r.get("state") == "already-on-base"]
+
+
+def test_a_held_review_step_stops_green_with_no_review_and_no_verdict(chain, monkeypatch):
+    """local.speed.one-review-per-stage: with hold_review the chain ends after the cheap rungs and the base check, starts no review
+    (early or final), runs no land gate, and returns held for the stage's one review."""
+    import types
+    _beside(chain, monkeypatch, red_at="", verdict="READY")
+    monkeypatch.setattr(work, "r_since", lambda repo, branch: (_ for _ in ()).throw(RuntimeError("no git here")))
+    a = types.SimpleNamespace(name="n1", issues=[7], worktree=str(chain.tmp / "wt"), pinned=str(chain.tmp), hold_review=True)
+    r = work.after_run(a, "repo", "integration", "opus")
+    assert r["ok"] and r["held"] and r["head"] == HEAD
+    assert [c[0] for c in chain.calls] == ["rebase", "export", "fetch", "check"], "no review, no land"
+    assert not (chain.tmp / "s" / "verdicts-n1.json").exists()

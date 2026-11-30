@@ -4082,7 +4082,8 @@ def real_procs(root) -> Procs:
                                      train=TRAIN[0].enabled,  # a merge train runs the build and ui rungs once for many steps
                                      owe_whole=TRAIN[0].enabled and TRAIN[0].whole_tests,  # and, with [train].whole_tests, the whole-tests dirs
                                      owe_scans=TRAIN[0].enabled and TRAIN[0].security_perf,  # and, with [train].security_perf, the scanners and perf
-                                     stack_base=(step or {}).get("stack_base", "") if (step or {}).get("stacked_on") else "")
+                                     stack_base=(step or {}).get("stack_base", "") if (step or {}).get("stacked_on") else "",
+                                     hold_review=bool(PER_STAGE[0] and lane.get("kind") != "external" and not (step or {}).get("stacked_on") and not TRAIN[0].enabled))
 
     def model_for(lane) -> tuple[str, dict]:
         """The lane's model from the live harness.toml [models], read at each start (2026-11-28 08:20: builder went to sonnet in the
@@ -4205,6 +4206,17 @@ def real_procs(root) -> Procs:
         if TRAIN[0].enabled and step.get("premerged") is None:  # local.check.conflict-told-at-done for a worker lane: once its head is here
             a.after_fetch = lambda head: mark_conflicts(lane, step, head, premerge(lane, head))
         return work.after_run(a, repo, branch, reviewer, stage=stage)
+
+    def stage_review(lane, held):
+        a = ns(lane, held[-1])
+        a.pinned = work.ensure_pinned(str(root), held[-1]["brief"], land_tool.resolve_branch(repo, branch))
+        return work.stage_review(a, repo, branch, [x["head"] for x in held], reviewer)
+
+    def step_files(lane, step):
+        """The files one step's own commits touch: from the step before it (its head), or the land branch."""
+        i = lane["steps"].index(step)
+        prev = next((x["head"] for x in reversed(lane["steps"][:i]) if x.get("head")), "") or land_tool.resolve_branch(repo, branch)
+        return work.lane_diff(repo, prev, step["head"], "--name-only").split()
 
     def landed(lane, head, push):
         r = subprocess.run(landed_argv(root, lane["id"], head, push), cwd=str(pkg), capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(pkg)})
@@ -4382,7 +4394,7 @@ def real_procs(root) -> Procs:
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",
                  workroot=str(rules.get("jail", {}).get("workroot", "")), blob=blob, root=str(root), jail_gh=bool(rules.get("jail", {}).get("gh")),
-                 inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)))
+                 inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)), stage_review=stage_review, step_files=step_files)
 
 
 PRESUBMIT_TIMEOUT_S = 1200

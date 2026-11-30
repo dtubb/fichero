@@ -959,7 +959,7 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
             def on_rung(name, ok, rungs):
                 # after the last rung before the build (manager 2026-11-04: reviews 199, 207, 263, 275 started after red-on-base, read a
                 # ladder with no guard results, and answered 'no guards ran'): the reviewer sees every guard's result; only the build runs beside it
-                if name == trigger and ok and all(x["ok"] for x in rungs) and "fut" not in early and land_tool.unreviewed(repo, branch, head, verdicts):
+                if name == trigger and ok and not getattr(a, "hold_review", False) and all(x["ok"] for x in rungs) and "fut" not in early and land_tool.unreviewed(repo, branch, head, verdicts):
                     partial = f"{ladder}.partial"
                     # the rungs still to come are named, so the reviewer never reads them as missing (reviews 199 and 207, 2026-11-03)
                     pending = [n for n in check_tool.RUNGS if n not in {x["name"] for x in rungs}]
@@ -1046,6 +1046,10 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
                 carry = (since_now, files, head)
                 step("rebase", True, f"origin/{branch} moved under {head[:9]} before its review: rebasing first ({moved}/{MOVES})")
                 continue
+            if getattr(a, "hold_review", False) and not stacked:  # local.speed.one-review-per-stage: the stage's one review (`stage_review`) reads this range with its siblings
+                if since_now:
+                    green.write_text(json.dumps({"base": since_now, "files": files, "head": head}))
+                return {"ok": True, "head": head, "held": True, "out": "held for the stage review", "owed": list(r.get("owed") or [])}
             stage("reviewing")
             if early.get("fut"):  # started beside the ladder: its result
                 ok, text = early["fut"].result()
@@ -1080,6 +1084,25 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
         if since_now and not stacked:
             green.write_text(json.dumps({"base": since_now, "files": files, "head": head}))
         return {"ok": True, "head": head, "out": out, "owed": list(r.get("owed") or [])}
+
+
+def stage_review(a, repo: str, branch: str, heads: list[str], reviewer: str) -> dict:
+    """local.speed.one-review-per-stage: ONE review of the range from the branch to the stage's last head, then a READY verdict for each
+    distinct head's own range, in order, so each step lands by the usual gate. {ok, text}. ponytail: a merge train and a base that moves
+    between this review and the landing are not handled; a land refusal then comes back as the step's own block."""
+    state = Path(journal.STATE)
+    ladder, verdicts = (str(state / f"{k}-{a.name}.json") for k in ("ladder", "verdicts"))
+    model = pick_reviewer(a, repo, branch, heads[-1], reviewer)
+    ok, text = do_review(a, repo, heads[-1], ladder, verdicts, model)
+    if not ok:
+        return {"ok": False, "text": text}
+    prev = land_tool.resolve_branch(repo, branch)
+    keys = land_tool.commit_keys(repo, prev, heads[-1])
+    shadow = json.loads(land_tool.safe_read(verdicts)).get(land_tool.range_key(keys, prev), {}).get("allow_shadow", [])
+    for h in dict.fromkeys(heads):  # a fix round's head covers the steps after it: one verdict
+        land_tool.write_verdict(verdicts, repo, prev, h, shadow)
+        prev = h
+    return {"ok": True, "text": text}
 
 
 def main(a) -> int:

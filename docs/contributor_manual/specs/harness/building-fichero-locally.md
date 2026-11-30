@@ -5129,7 +5129,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   naming the head, with `resume` and `park` as the answers; a head already on integration raises none, and the alert
   never moves the step. Today the head waits unseen for a `queue resume`. Test:
   `fichero-builder/tests/test_loop_lane_set.py::test_a_paused_lanes_done_head_with_commits_not_on_integration_is_one_alert_a_day`.
-- `local.speed.one-review-per-stage` [GAP] (#7175) — with `[review].per_stage = true` (default false) a step of a worker lane
+- `local.speed.one-review-per-stage` [OK] (#7175; built 2026-11-30) — with `[review].per_stage = true` (default false) a step of a worker lane
   that passes its cheap rungs is `held` and the lane goes on to its next step; when every step of one build-order stage
   (steps sharing the number before the last dot) is `held` or landed, ONE review reads the stage's whole range, and on READY
   the steps land in order, each with its own verdict. A NOT READY goes to the step that owns the files its findings name
