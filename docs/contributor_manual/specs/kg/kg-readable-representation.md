@@ -133,6 +133,7 @@ often the wrong subject; not multilingual.
   `document_view.html`, which words the document-level KG web pane; (D)'s server route
   `POST /api/kg/render/paragraph` and `render_paragraph_claims`; (E)'s module is now called by the
   entry route. B and C are statement rows, not paragraphs; moving them to the composer is not done.
+  Was: five renderers (A to E), none of them the entry composer; the Inspector biography was built from claims in the app.
 - `kg.read.statements-join-as-sentences` — **[PARTIAL]** (#4852) FIXED in e71bb070b and open until the maintainer confirms it live: the Inspector's text digest is built as one whole sentence per claim from the claim's own subject, verb and object, joined with a space, so ".;" cannot occur; a claim without a complete triple is skipped. Pinned: `fichero/Tests/Unit/general/Views/Inspector/KGSectionGroupingTests.swift` (suite `KGSectionGroupingTests`). What follows describes the defect as found. joining several claim
   statements about one entity into a list must read as sentences, never as fragments glued
   with punctuation that collides with the text's own. Verified on disk: the live source is
@@ -431,6 +432,7 @@ often the wrong subject; not multilingual.
   per-sentence "[Edit]" run are deleted — a claim is edited from the Inspector's statements list.
   Pinned: `fichero/Tests/Unit/general/Views/Inspector/EntityReadableEntryTests.swift`.
   Not built: a multi-source sentence opens its first claim with a source, not a list of sources.
+  Was: the paragraph lived in the Inspector and nothing in the Reader showed an entity selection.
   **What the person sees** — *loading*: a progress indicator reading "Reading the entry…" in the
   Reader, an indicator alone in the Inspector row. *Empty* (no sentences): "This entity has no
   statements to read yet." in the Reader, "No statements to read yet." in the Inspector. *Error*:
