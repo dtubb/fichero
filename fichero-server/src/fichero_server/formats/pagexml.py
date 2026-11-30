@@ -34,6 +34,8 @@ from fichero_server.formats.harness import (
     SourcePage,
     maker_by,
     maker_from,
+    orientation_from_file,
+    orientation_to_file,
     xml_id,
 )
 from fichero_server.formats.validation import parse
@@ -444,6 +446,25 @@ def read(data: bytes) -> SourcePage:
                 # has still said it.
                 segment.foreign["readingDirection"] = direction
         custom = (element.get("custom") or "").replace(DERIVED_COORDS_CUSTOM, "").strip()
+        # A text turn (`source.segment.text-orientation`): a region's `orientation` and `readingOrientation`
+        # are two angles that add; a line's is in `custom`, or in an `orientation` a producer wrote anyway.
+        angles = [element.get("orientation"), element.get("readingOrientation")]
+        stated = [float(a) for a in angles if orientation_from_file(a) is not None]
+        if stated:
+            segment.orientation = orientation_from_file(sum(stated))
+        turned = _ORIENTATION_CUSTOM.search(custom)
+        if turned:
+            # `orientation_from_file` takes a correcting angle, the negative of the model's degrees; it is
+            # also the one finite check, so `nan` and `inf` are kept as foreign rather than stored.
+            try:
+                kept = orientation_from_file(-float(turned["degrees"]))
+            except ValueError:
+                kept = None
+            if kept is None:
+                segment.foreign["custom"] = turned.group(0)
+            else:
+                segment.orientation = kept
+            custom = _ORIENTATION_CUSTOM.sub("", custom).strip()
         made = _MAKER_CUSTOM.search(custom)
         if made:
             segment.reading_maker = maker_from(made["by"], unquote(made["name"]))
@@ -539,6 +560,9 @@ def _merge_custom_order(page: SourcePage, indexed: list[tuple[int, int, str]]) -
 #: repeated here so writing PAGE does not load the TEI module).
 _EDITORIAL_FACTS = "editorial:facts"
 _UNCLEAR_CUSTOM = re.compile(r"unclear\s*\{[^}]*\}")
+#: A line's text turn in PAGE's `custom` grammar, because `TextLine` has no `orientation` attribute:
+#: `fichero-orientation {degrees:90;}`, degrees clockwise as the model holds them.
+_ORIENTATION_CUSTOM = re.compile(r"fichero-orientation\s*\{degrees:(?P<degrees>[^;}]*);\}")
 #: Who made a line's first reading, in PAGE's own `custom` grammar: `fichero-maker {by:person; name:Ana%20Ruiz;}`.
 _MAKER_CUSTOM = re.compile(r"fichero-maker\s*\{by:(?P<by>person|machine);\s*name:(?P<name>[^;}]*);\}")
 
@@ -703,6 +727,8 @@ def write(page: SourcePage, report: LossReport) -> bytes:
                     f"PAGE XML has no readingDirection for {segment.direction!r} "
                     "(alternating and follows-baseline are Fichero's own)",
                 )
+        if segment.orientation is not None and element_name == "TextRegion":
+            element.set("orientation", orientation_to_file(segment.orientation))
         if segment.foreign.get(ORDER_NOTE):
             # The file's two statements of order disagreed on import, and one was kept (#5145).
             report.note("reading order", 1, f"{segment.ref}: {segment.foreign[ORDER_NOTE]}")
@@ -730,6 +756,8 @@ def write(page: SourcePage, report: LossReport) -> bytes:
                     report.note(f"a '{fact['kind']}' editorial mark", 1,
                                 "PAGE XML records only `unclear` stretches in `custom`")
             custom = " ".join(filter(None, [custom, *marks]))
+        if segment.orientation is not None and element_name != "TextRegion":
+            custom = " ".join(filter(None, [custom, f"fichero-orientation {{degrees:{segment.orientation:.10g};}}"]))
         if segment.kind_raw and "structure" not in custom:
             # The type the file itself stated keeps its own form (kept in `custom` from import).
             custom = " ".join(filter(None, [custom, f"structure {{type:{segment.kind_raw};}}"]))

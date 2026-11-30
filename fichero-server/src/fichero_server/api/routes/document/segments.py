@@ -18,6 +18,7 @@ own body.
 from __future__ import annotations
 
 import logging
+import math
 import re
 import uuid
 from typing import Any, Literal, Optional
@@ -63,6 +64,8 @@ from fichero_server.models.anchors import (
 )
 from fichero_server.models.knowledge import Annotation, ProvenanceKind
 from fichero_server.models.segments import (
+    effective_orientation,
+    segments_with_ancestors,
     TILE_SIZE,
     PassRead,
     ProvisionalSegmentIdError,
@@ -2507,6 +2510,7 @@ def _copy_version_onto_row(row: Segment, target: "SegmentVersion") -> None:
     row.script_meta = target.script_meta
     row.direction_meta = target.direction_meta
     row.line_progression = target.line_progression
+    row.orientation = target.orientation
     row.doc_kind = f"{row.document_id}:{row.kind}"
     bbox_x, bbox_y, bbox_w, bbox_h, tile = bbox_and_tile_from_anchor(row.anchor)
     row.bbox_x, row.bbox_y, row.bbox_w, row.bbox_h, row.tile = bbox_x, bbox_y, bbox_w, bbox_h, tile
@@ -2623,6 +2627,8 @@ class SegmentAttributeUpdate(BaseModel):
     direction: Optional[str] = None
     #: A region's lines-or-columns succession (ltr, rtl, ttb, btt); refused on any other kind.
     line_progression: Optional[str] = None
+    #: Degrees clockwise the text is turned from upright, on a line or a region (`source.segment.text-orientation`).
+    orientation: Optional[float] = None
 
 
 class SegmentUpdateManyParams(BaseModel):
@@ -2785,6 +2791,15 @@ def _set_line_progression(row: Segment, value: str) -> None:
     row.line_progression = value
 
 
+def _set_orientation(row: Segment, value: float) -> None:
+    """A line's or a region's orientation, taken modulo 360 into [0, 360)."""
+    if row.kind not in ("line", "region"):
+        raise HTTPException(status_code=422, detail=f"orientation is a line's or a region's fact; segment {row.id!r} is a {row.kind}")
+    if not math.isfinite(value):
+        raise HTTPException(status_code=422, detail="orientation must be a finite number of degrees")
+    row.orientation = value % 360
+
+
 @action(
     "segment.update_many",
     SegmentUpdateManyParams,
@@ -2820,6 +2835,8 @@ def _action_segment_update_many(db: Database, params: SegmentUpdateManyParams, c
             row.kind_raw = item.kind_raw
         if item.line_progression is not None:
             _set_line_progression(row, item.line_progression)
+        if item.orientation is not None:
+            _set_orientation(row, item.orientation)
         if item.is_furniture is not None:
             _mark_furniture(row, item.is_furniture, item.left_out_reason)
         # The cascade's facts through the SAME writer `segment.update` uses, so a
@@ -5113,16 +5130,28 @@ class SegmentAddBaselineParams(BaseModel):
     expected_versions: dict[str, int] = Field(description="Each line's version as last read, {segment_id: version}; a changed line is refused.")
 
 
-def proposed_baseline(rect: list[float], direction: str | None) -> list[list[float]]:
+def proposed_baseline(rect: list[float], direction: str | None, orientation: float | None = None) -> list[list[float]]:
     """A baseline through a box in its line's direction, for a person to drag onto the ink: a quarter of the way up
-    from the bottom of a horizontal line (where letters stand), down the middle of a vertical one."""
+    from the bottom of a horizontal line (where letters stand), down the middle of a vertical one.
+
+    `orientation` (`source.segment.text-orientation`) is the degrees clockwise the text is turned on the page: the
+    baseline is worked out upright, in the box's own frame, and carried to the page by that turn.
+    ponytail: the turn is taken to the nearest quarter, as a box says nothing about a tilt; a drawn baseline is exact."""
     x, y, w, h = rect
     if direction in ("ttb", "btt"):
-        top, bottom = [x + w / 2, y], [x + w / 2, y + h]
-        return [top, bottom] if direction == "ttb" else [bottom, top]
-    standing = y + h * 0.75
-    left, right = [x, standing], [x + w, standing]
-    return [right, left] if direction == "rtl" else [left, right]
+        points = [[0.5, 0.0], [0.5, 1.0]]
+        points = points if direction == "ttb" else points[::-1]
+    else:
+        points = [[0.0, 0.75], [1.0, 0.75]]
+        points = points[::-1] if direction == "rtl" else points
+    quarter = round(((orientation or 0) % 360) / 90) % 4
+    turn = (
+        lambda u, v: (u, v),
+        lambda u, v: (1 - v, u),
+        lambda u, v: (1 - u, 1 - v),
+        lambda u, v: (v, 1 - u),
+    )[quarter]
+    return [[x + a * w, y + b * h] for a, b in (turn(u, v) for u, v in points)]
 
 
 @action(
@@ -5157,6 +5186,7 @@ def _action_add_baseline(db: Database, params: SegmentAddBaselineParams, ctx: Ac
     shapes = [row for row in db.query(Segment, pass_id=rows[0].pass_id) if row.deleted_at is None]
     vertical, rungs = _lines_are_vertical(shapes, document), direction_rungs(db, document)
 
+    by_id = segments_with_ancestors(db, wanting)
     audit_id = uuid.uuid4().hex
     after_versions = []
     for row in wanting:
@@ -5164,7 +5194,7 @@ def _action_add_baseline(db: Database, params: SegmentAddBaselineParams, ctx: Ac
         _rid, text = counted.get("transcription") or next(iter(counted.values()), (None, ""))
         direction, _level = _direction_of(row, document, text, vertical, rungs)
         snapshot_segment_version(db, row, deleted=False, actor=ctx.actor, audit_id=audit_id)
-        row.baseline = [[round(x, 6), round(y, 6)] for x, y in proposed_baseline(list(row.anchor.rect), direction)]
+        row.baseline = [[round(x, 6), round(y, 6)] for x, y in proposed_baseline(list(row.anchor.rect), direction, effective_orientation(row, by_id))]
         row.metadata = {**(row.metadata or {}), "baseline": "estimated"}
         db.save(row)
         after_versions.append({"segment_id": row.id, "version": row.version})

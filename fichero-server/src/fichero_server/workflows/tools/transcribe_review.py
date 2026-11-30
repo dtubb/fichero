@@ -339,6 +339,7 @@ async def _review_unsure_lines(prior_text: Any, documents: list, files: list, ll
     from fichero_server.llm.re_ask_lines import re_ask
     from fichero_server.llm.working_lines import in_pixels, working_lines
     from fichero_server.models import Artifact, Document
+    from fichero_server.models.segments import effective_orientation, segments_with_ancestors
     from fichero_server.recipes.cards import lines_per_request_for
 
     library_path = state.get("library_path", "")
@@ -367,7 +368,9 @@ async def _review_unsure_lines(prior_text: Any, documents: list, files: list, ll
         done = (_answered_by(db, str(doc_id), llm_config.provider, llm_config.model)
                 if inputs.get("skip_if_artifact_exists", True) else set())
         already += len(shown & done)
-        asked = [{"id": r.id, "text": texts.get(r.id, ""), "polygon": in_pixels(r, width, height)["polygon"]}
+        by_id = segments_with_ancestors(db, rows.lines)
+        asked = [{"id": r.id, "text": texts.get(r.id, ""), "polygon": in_pixels(r, width, height)["polygon"],
+                  "orientation": effective_orientation(r, by_id)}
                  for r in rows.lines if r.id in shown and r.id not in done]
         if not asked:
             result["results"].append({"file": file_path, "text": "", "value": None,
@@ -603,6 +606,7 @@ async def _re_ask_pages(result: dict[str, Any], artifact_ids: list[str], library
     from fichero_server.llm.re_ask_lines import re_ask
     from fichero_server.llm.working_lines import correct_lines, in_pixels, working_lines
     from fichero_server.models import Artifact, Document
+    from fichero_server.models.segments import effective_orientation, segments_with_ancestors
     from fichero_server.recipes.cards import lines_per_request_for
 
     db = db_manager.get_database(library_path)
@@ -625,7 +629,9 @@ async def _re_ask_pages(result: dict[str, Any], artifact_ids: list[str], library
         left = [r for r in rows.lines if r.id not in answered]
         with Image.open(page.path) as img:
             width, height = rows.page_size(img)
-        asked = [{"id": r.id, "text": texts.get(r.id, ""), "polygon": in_pixels(r, width, height)["polygon"]}
+        by_id = segments_with_ancestors(db, rows.lines)
+        asked = [{"id": r.id, "text": texts.get(r.id, ""), "polygon": in_pixels(r, width, height)["polygon"],
+                  "orientation": effective_orientation(r, by_id)}
                  for r in left]
         cut_from, asked, cut_frame = _lines_on_current_image(db, page, asked, rows.frame)
         got, missing = await re_ask(cut_from, asked, artifact.content or "", llm_config, frame=cut_frame,

@@ -83,3 +83,18 @@ def test_lines_that_all_have_baselines_are_refused(db, client):
     with pytest.raises(HTTPException) as refused:
         _add(db, [drawn])
     assert refused.value.status_code == 422
+
+
+def test_a_line_turned_90_gets_a_baseline_down_the_page_from_its_orientation(db, client):
+    # `source.segment.text-orientation` (#7108): the baseline follows the turn the line states.
+    doc, pass_id = _page(db, client)
+    line = _box_line(client, doc, pass_id, [0.4, 0.2, 0.04, 0.6])
+    row = db.get(Segment, line)
+    row.orientation = 90
+    db.save(row)
+
+    _add(db, [line])
+
+    (x0, y0), (x1, y1) = db.get(Segment, line).baseline
+    assert x0 == pytest.approx(x1) and y1 > y0
+    assert x0 == pytest.approx(0.4 + 0.04 * 0.25)

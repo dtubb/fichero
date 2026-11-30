@@ -99689,6 +99689,11 @@
             "type": "string",
             "nullable": true,
             "title": "Line Progression"
+          },
+          "orientation": {
+            "type": "number",
+            "nullable": true,
+            "title": "Orientation"
           }
         },
         "additionalProperties": false,
@@ -100615,6 +100620,11 @@
             "nullable": true,
             "title": "Line Progression"
           },
+          "orientation": {
+            "type": "number",
+            "nullable": true,
+            "title": "Orientation"
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -101268,6 +101278,11 @@
             "type": "string",
             "nullable": true,
             "title": "Line Progression"
+          },
+          "orientation": {
+            "type": "number",
+            "nullable": true,
+            "title": "Orientation"
           },
           "deleted": {
             "type": "boolean",

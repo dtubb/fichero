@@ -60,7 +60,7 @@ async def re_ask(image_path: str, lines: list[dict[str, Any]], page_answer: str,
 
     async def ask(group: list[dict[str, Any]], reask: bool = False) -> list[str | None] | None:
         async with gate:
-            raw = await llm.vision(images=[_crop_data_uri(page, g["polygon"]) for g in group],
+            raw = await llm.vision(images=[_crop_data_uri(page, g["polygon"], g.get("orientation")) for g in group],
                                    prompt=_prompt([g["text"] for g in group], page_answer, language) + (REASK_NOTE.format(n=len(group)) if reask else ""),
                                    config=line_call_config(config, len(group)))
         return parse_answer(raw, len(group))

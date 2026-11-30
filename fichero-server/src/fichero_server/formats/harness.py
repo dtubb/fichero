@@ -22,6 +22,7 @@ library at all — and no format can quietly learn a second way to write a segme
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Protocol
@@ -97,6 +98,28 @@ def xml_id(raw: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def orientation_to_file(turn: float) -> str:
+    """A text turn (degrees clockwise) as the angle PAGE XML `orientation` and ALTO `ROTATION` carry: the
+    turn's negative, in (-180, 180]. PAGE says the angle to rotate clockwise to correct the skew; ALTO says
+    the degrees the content is turned counter-clockwise; both are `-turn`."""
+    angle = (-turn) % 360
+    if angle > 180:
+        angle -= 360
+    return format(angle, ".10g")
+
+
+def orientation_from_file(value: str | float | None) -> float | None:
+    """The text turn (degrees clockwise, [0, 360)) a file's correcting angle stands for; None for no or a
+    malformed value."""
+    try:
+        angle = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(angle):
+        return None
+    return round((-angle) % 360, 6)
+
+
 @dataclass
 class PageSegment:
     """One segment as a format sees it.
@@ -131,6 +154,10 @@ class PageSegment:
     language: str | None = None
     script: str | None = None
     direction: str | None = None
+    #: Degrees clockwise the text is turned from upright (`Segment.orientation`); None = the
+    #: file said nothing. Both formats that carry it write the angle that corrects it
+    #: (`orientation_to_file`).
+    orientation: float | None = None
     #: The readings, in the order the file gave them, each `(kind, text)`. Several
     #: are expressible (PAGE XML's indexed `TextEquiv`); WHICH ONE COUNTS is not,
     #: which is a loss and is reported rather than guessed.
