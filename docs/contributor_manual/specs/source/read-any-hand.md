@@ -301,11 +301,16 @@ error by `readers.bakeoff.time-and-memory-beside-error`. Those lines are theirs 
 
 ### F. The reader that learns a hand
 
-- `hands.adapter.per-hand-on-the-measured-base` — **[GAP]** (#5337 → #6974) a hand gets an adapter: the
+- `hands.adapter.per-hand-on-the-measured-base` — **[PARTIAL]** (#5337 → #6974) a hand gets an adapter: the
   measured-best base for its script fine-tuned on the hand's corrected lines, trained on this Mac or another place
   (`compute.job.*`), measured on the report half and adopted only past the noise band
   (`source.train.adopt-only-past-the-noise-band`). Its card carries the base, the line count, the curve point it
-  stands at and the calibration fit. *Test (to write):* test_hand_adapter_card.py.
+  stands at and the calibration fit. *Test (to write):* test_hand_adapter_card.py. **Built:** the adoption rule
+  only: `adopt_trained` sets a trained reader on the read step when its CER on the held-out pages beats the
+  downloadable reader's by more than the project's noise band
+  (`fichero-server/tests/unit/training/test_adopt_past_the_noise_band_5700.py`). **Not built:** the adapter card
+  (base, line count, curve point, calibration fit), choosing the measured-best base for a hand's script, and a
+  per-hand adapter; the trained reader is per project.
 - `hands.index.nearest-hand-starts-the-new-one` — **[GAP]** (#5341 → #6975) line pictures are embedded and a new
   hand starts from the adapter of the nearest known hand in the project (and, where shared, beyond it), not from its
   script label; the choice and its distance are on the reading's maker. The same vectors are
