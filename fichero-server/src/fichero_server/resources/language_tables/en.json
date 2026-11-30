@@ -30,5 +30,34 @@
     "inferred": "{date} (date inferred)",
     "undated": "Undated:",
     "months": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+  },
+  "frames": {
+    "appointed": {
+      "rest": true,
+      "forms": {
+        "any": {
+          "verb": "was appointed",
+          "by": "by"
+        }
+      }
+    },
+    "named": {
+      "rest": true,
+      "forms": {
+        "any": {
+          "verb": "was named",
+          "by": "by"
+        }
+      }
+    },
+    "baptised": {
+      "rest": false,
+      "forms": {
+        "any": {
+          "verb": "was baptised",
+          "by": "by"
+        }
+      }
+    }
   }
 }

@@ -331,6 +331,28 @@ def _check_doubt_words(name: str, doubt: object) -> None:
         raise ValueError(f"{name}: doubt.numbers must be twelve words")
 
 
+_FRAME_GENDERS = ("any", "f", "m")
+
+
+def _check_frames(name: str, frames: object) -> dict[str, dict]:
+    """A table's `frames` maps a verb to `{"rest": bool, "forms": {"any"|"f"|"m": {"verb": words, "by": word}}}`;
+    returned with the verbs folded."""
+    if not isinstance(frames, dict):
+        raise ValueError(f"{name}: frames must be an object")
+    folded: dict[str, dict] = {}
+    for verb, frame in frames.items():
+        forms = frame.get("forms") if isinstance(frame, dict) else None
+        if not isinstance(forms, dict) or not forms or not set(forms) <= set(_FRAME_GENDERS):
+            raise ValueError(f"{name}: frames.{verb}.forms must have forms for any, f or m")
+        if not isinstance(frame.get("rest", False), bool):
+            raise ValueError(f"{name}: frames.{verb}.rest must be true or false")
+        for key, form in forms.items():
+            if not isinstance(form, dict) or not all(isinstance(form.get(k), str) and form[k] for k in ("verb", "by")):
+                raise ValueError(f"{name}: frames.{verb}.forms.{key} must hold `verb` and `by` words")
+        folded[_fold(verb)] = frame
+    return folded
+
+
 def load_language_tables(directory: Path) -> dict[str, dict]:
     """Every `<language>.json` in `directory`, keyed by language; a file with a missing or mistyped
     key, or named for a language other than its own `language` field, raises ValueError."""
@@ -360,8 +382,10 @@ def load_language_tables(directory: Path) -> dict[str, dict]:
         doubt = table.get("doubt")
         if doubt is not None:
             _check_doubt_words(path.name, doubt)
+        frames = _check_frames(path.name, table["frames"]) if "frames" in table else {}
         tables[path.stem] = {
             **table,
+            "frames": frames,
             "prepositions": {_fold(w) for w in prepositions},
             "contractions": {_fold(k): v for k, v in contractions.items()},
         }
@@ -856,13 +880,15 @@ def _place_pieces(claims: list[KnowledgeClaim], lang: str, ids: list[str]) -> li
 
 def _trace_group_sentence(
     agg: "Aggregation", group_claims: list[KnowledgeClaim], entity_id: str, entity_names: list[str],
-    subject_words: tuple[str, str] | None = None,
+    subject_words: tuple[str, str] | None = None, frame: dict | None = None, page_name: str = "",
 ) -> tuple[str, list[dict], list[dict]]:
     """The sentence of `_render_group_sentence`, with its clauses and segments (offsets within the sentence).
 
     A single claim, or a group with no complete statement, is one clause with all the group's claim ids.
     A merged group has one clause per unit (`_units`). `subject_words` is (words, origin) standing in for the
     subject piece; empty words leave the subject out and the sentence's next word opens with a capital.
+    A `frame` (`_frame_for`) says a single claim with the page name (`page_name`) as subject (`_recentre_pieces`);
+    its clause is `revoiced`.
     """
     ids = list(agg.claim_ids)
     merged = _merged_pieces(agg, group_claims) if agg.count > 1 else None
@@ -871,8 +897,12 @@ def _trace_group_sentence(
         marks: list[tuple[int, list[KnowledgeClaim], int]] = []
     else:
         pieces, marks = merged
+    name_at = None
+    if frame is not None and merged is None:
+        pieces, name_at = _recentre_pieces(group_claims[0], pieces, frame, page_name)
     if subject_words is not None:
-        at = next((i for i, p in enumerate(pieces) if p[1] == f"claim:{group_claims[0].id}:{_role_field(group_claims[0], 'subject')}"), None)
+        at = name_at if name_at is not None else next(
+            (i for i, p in enumerate(pieces) if p[1] == f"claim:{group_claims[0].id}:{_role_field(group_claims[0], 'subject')}"), None)
         if at is not None and subject_words[0]:
             pieces[at] = (subject_words[0], subject_words[1], pieces[at][2])
         elif at is not None:
@@ -885,7 +915,7 @@ def _trace_group_sentence(
         (0, len(text), group_claims)
     ]
     clauses = [
-        _clause(start, end, members, agg.language, entity_id, entity_names, _doubt(members))
+        _clause(start, end, members, agg.language, entity_id, entity_names, _doubt(members), name_at is not None)
         for start, end, members in spans
     ]
     return text, clauses, segments
@@ -893,14 +923,14 @@ def _trace_group_sentence(
 
 def _clause(
     start: int, end: int, members: list[KnowledgeClaim], language: str | None, entity_id: str,
-    entity_names: list[str], doubt: str,
+    entity_names: list[str], doubt: str, revoiced: bool = False,
 ) -> dict:
     return {
         "start": start,
         "end": end,
         "claim_ids": [c.id for c in members],
         "role": _group_role(members, entity_id, entity_names),
-        "revoiced": False,
+        "revoiced": revoiced,
         "state": _group_state(members),
         "doubt": doubt,
         "sources": _sources(members),
@@ -1084,6 +1114,59 @@ def _page_gender(entity: KnowledgeEntity | None) -> str | None:
     return None
 
 
+def _frame_for(claim: KnowledgeClaim, entity_names: list[str], gender: str | None) -> dict | None:
+    """How `claim`, whose object holds the page's name, is said with the page name as subject, or None.
+
+    Needs: the verb's frame in the claim's language table; nothing, or one of the table's prepositions, before the
+    name in the object; nothing after it, or a frame with a `rest` slot; and a form for the held gender (the form
+    `any` needs none). Returns the frame's `verb` and `by` words, the `rest` text and the folded verb."""
+    language = _claim_language(claim)
+    table = _TABLES.get(language or "")
+    verb, obj = _claim_verb(claim), _claim_object(claim)
+    if not table or not verb or not obj:
+        return None
+    folded = _fold(verb)
+    frame = table["frames"].get(folded)
+    form = frame and (frame["forms"].get(gender) if gender else None) or frame and frame["forms"].get("any")
+    if not form:
+        return None
+    for name in sorted((n for n in entity_names if n), key=len, reverse=True):
+        found = re.search(rf"(?<!\w){re.escape(name)}(?!\w)", obj, flags=re.IGNORECASE)
+        if found:
+            break
+    else:
+        return None
+    before, rest = obj[: found.start()].strip(), obj[found.end():].strip()
+    if (before and _fold(before) not in table["prepositions"]) or (rest and not frame.get("rest")):
+        return None
+    return {"verb": form["verb"], "by": form["by"], "rest": rest, "key": folded, "language": language}
+
+
+def _recentre_pieces(claim: KnowledgeClaim, pieces: list[tuple[str, str, list[str]]], frame: dict, name: str) -> tuple[list[tuple[str, str, list[str]]], int]:
+    """`pieces` of the statement with the page name as subject: the name, the frame's words, the rest of the
+    object, the frame's `by` word and the true subject. Returns them and the place of the name piece."""
+    def origin(role: str) -> str:
+        return f"claim:{claim.id}:{_role_field(claim, role)}"
+
+    table_origin = f"table:{frame['language']}:frame:{frame['key']}"
+    out: list[tuple[str, str, list[str]]] = []
+    at = 0
+    for text, o, ids in pieces:
+        if o == origin("subject"):
+            at = len(out)
+            out.append((name, f"claim:{claim.id}:{_role_field(claim, 'object')}", ids))
+        elif o == origin("verb"):
+            out.append((frame["verb"], table_origin, ids))
+        elif o == origin("object"):
+            if frame["rest"]:
+                out.append((frame["rest"], o, ids))
+            out.append((frame["by"], table_origin, ids))
+            out.append((_claim_subject(claim) or "", origin("subject"), ids))
+        else:
+            out.append((text, o, ids))
+    return out, at
+
+
 def _short_name(db, entity: KnowledgeEntity) -> str:
     """The shortest of the entity's own recorded names (`aliases`) that is made of words of its canonical
     name, has two words or more and is no other entity's canonical name; the canonical name when none is.
@@ -1182,6 +1265,7 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
     named = False  # the page name has been said in full
     after_page = False  # the sentence before had the page name for its subject
     short = _short_name(db, entity) if entity else ""
+    gender = _page_gender(entity)
     places: list[dict] = []
     # a dispute, or the two halves of one passage, is one sentence at the place of its earlier statement;
     # the other statements are grouped
@@ -1215,7 +1299,10 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
             text, clauses, segments = _passage_sentence((group_claims[0], group_claims[1]), entity_id, entity_names)
         else:
             group = aggregate_claims(group_claims)[0]
-            if (
+            frame = None
+            if entity and len(group_claims) == 1 and _entity_role(group_claims[0], entity_id, entity_names) == "object":
+                frame = _frame_for(group_claims[0], entity_names, gender)
+            if frame or (
                 entity and group_claims[0].subject_entity_id == entity_id
                 and _normalize(_claim_subject(group_claims[0])) == _normalize(entity.canonical_name)
             ):
@@ -1224,8 +1311,9 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
                     drops = after_page and not hedged and (_TABLES.get(language or "") or {}).get("subject_may_drop")
                     words = ("", "") if drops else (short, f"name:{entity_id}") if short != _claim_subject(group_claims[0]) else None
                 named = True
-            text, clauses, segments = _trace_group_sentence(group, group_claims, entity_id, entity_names, words)
-            after_page = group_claims[0].subject_entity_id == entity_id
+            text, clauses, segments = _trace_group_sentence(
+                group, group_claims, entity_id, entity_names, words, frame, entity.canonical_name if entity else "")
+            after_page = bool(frame) or group_claims[0].subject_entity_id == entity_id
         if not text:
             continue
         places.extend(c["place"] for c in clauses if c["place"])
@@ -1258,7 +1346,7 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
                 "language": language,
                 "claim_ids": claim_ids,
                 "role": _group_role(group_claims, entity_id, entity_names),
-                "revoiced": False,
+                "revoiced": any(c["revoiced"] for c in clauses),
                 "clauses": [{**c, "start": start + c["start"], "end": start + c["end"]} for c in clauses],
                 "segments": [{**g, "start": start + g["start"], "end": start + g["end"]} for g in segments],
             }

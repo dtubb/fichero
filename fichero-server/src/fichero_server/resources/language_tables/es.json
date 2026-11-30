@@ -31,5 +31,46 @@
     "inferred": "{date} (fecha inferida)",
     "undated": "Sin fecha conocida:",
     "months": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+  },
+  "frames": {
+    "nombró": {
+      "rest": true,
+      "forms": {
+        "m": {
+          "verb": "fue nombrado",
+          "by": "por"
+        },
+        "f": {
+          "verb": "fue nombrada",
+          "by": "por"
+        }
+      }
+    },
+    "designó": {
+      "rest": true,
+      "forms": {
+        "m": {
+          "verb": "fue designado",
+          "by": "por"
+        },
+        "f": {
+          "verb": "fue designada",
+          "by": "por"
+        }
+      }
+    },
+    "bautizó": {
+      "rest": false,
+      "forms": {
+        "m": {
+          "verb": "fue bautizado",
+          "by": "por"
+        },
+        "f": {
+          "verb": "fue bautizada",
+          "by": "por"
+        }
+      }
+    }
   }
 }
