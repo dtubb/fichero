@@ -39,7 +39,7 @@ Reader's lines mode and the canvases all draw.
 loupe/magnifier instrument entirely — this spec never restates its behaviors, only mounts the
 canvas the loupe sits over. `reader-overlay-frame-identity.md` owns keeping a highlight or box
 anchored to the same pixels through a crop/rotate/straighten transform, and
-`segment-representations.md` owns a page's segments and their competing OCR/VLM readings —
+`segments-and-geometry.md` owns a page's segments and their competing OCR/VLM readings —
 both are cited where Preview's own highlight-drawing touches them, never re-specified.
 
 Surfaces: `DocumentCanvas` (`Views/Preview/DocumentCanvas.swift`, "one canonical canvas for

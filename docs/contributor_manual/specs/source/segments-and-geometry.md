@@ -413,7 +413,25 @@ its picture; search entries; **vectors** for finding similar images or text; the
 grammar** of a reading (tokens, parts of speech, lemmas), which are stretches of a reading.
 They are kept with the segment and the reading they came from, with the model and version
 that made them, and are absent, not faked, when they have not been made. (This is what
-`segment-representations.md` calls representations.)
+the first slice's spec called representations.)
+
+**The first slice (2026-09, folded in from the first slice's spec).** That spec read a segment's
+picture and text across the whole spine: backend → inspector (front end) → AI/MCP/CLI → tested →
+exportable (the delivery rule, which `source-model.md` now holds). Its
+`Representation.kind` ∈ { `image-crop`, `text`, `tokens`, `image-vector`, `text-vector`,
+… (extensible: glyph-rep for no-Unicode scripts, layout-features) }. Its plan was to prove the
+spine with the two **cheapest** representations on **existing** data:
+
+1. **backend** `segment.read.representations` returning `image-crop` + `text` for a segment —
+   read-only.
+2. **inspector** `segment.inspector.shows-representations` — the crop + text, anchored.
+3. **MCP + CLI** `segment.mcp.get` / `segment.cli.get` for `image+text`.
+4. **tests** `rep-roundtrip` + `cross-surface` (HARD-GATE).
+5. **export** to ALTO for that segment (now `source.format.*` in `formats-and-training.md`).
+
+No new embedding models, no new schema beyond a representations read-view over what the
+segmenter already persists. Vectors, tokens and versioned re-crops are the next slice. The
+behaviours are under "Representations" in the Behaviors below.
 
 ### Statements
 
@@ -427,9 +445,10 @@ go to its ink.
 
 ### Versions
 
-The first slice's spec (`segment-representations.md`) has its own version behaviours
+The first slice's spec had its own version behaviours
 (`segment.rep.versioned`, `segment.inspector.version-visible`). They are the same records seen
-at the level of a representation; that spec keeps those ids, and this one does not repeat them.
+at the level of a representation; they keep those ids and are under "Representations" in the
+Behaviors below.
 
 Every change to a segment (shape, kind, pass, order, links) is a new version of *that
 segment*, with who, when and why. A segment's history can be read, compared and restored by
@@ -640,9 +659,11 @@ separate segment search.
 
 Identity and versions
 - `source.image.page-region` — **[OK]** (#6187; built 2026-10-29: document metadata `page_region`, `recipes/page_crop.py`) a page image may carry a `page_region` attribute (outline in fractions of the upright image, frame, method, confidence, settings); every shape measured inside it is still stored in the whole image's fractions, so geometry never changes shape when the region is added or redrawn. Defined in `image-enhancement.md`; test: `tests/unit/media/test_find_page.py`.
-- `source.segment.check-lines.asked-in-set-up-per-project` — **[GAP]** (#6185; owner 2026-10-29) the Prepare Images card asks "Check for missed lines and words?" per project and folder, suggested yes when the five-page sample's Find Lines leaves over 3 % ink outside on three of five pages or any sample line reads under 60 % of the page's characters per width, else no; the answer switches the step on in the Start plan (`prep.setup.what-runs-by-itself`).
+- `source.segment.check-lines.asked-in-set-up-per-project` — **[PARTIAL]** (#6185; owner 2026-10-29) the Prepare Images card asks "Check for missed lines and words?" per project and folder, suggested yes when the five-page sample's Find Lines leaves over 3 % ink outside on three of five pages or any sample line reads under 60 % of the page's characters per width, else no; the answer switches the step on in the Start plan (`prep.setup.what-runs-by-itself`).
+  Was tagged GAP. Built: the question (`check_missed_lines` in `fichero-server/src/fichero_server/recipes/stages.py`) and its suggestion from ink outside the lines on three of five sample pages (`fichero-server/src/fichero_server/recipes/prepare_suggest.py`). Tests: `fichero-server/tests/unit/recipes/test_prepare_answers_per_folder.py::test_the_sample_suggests_check_missed_lines_when_three_of_five_leave_ink_outside_the_boxes`. Not built: the characters-per-width test (the suggestion's own words say so), and any step for the answer to switch on (`git grep check_missed_lines -- fichero-server/src fichero/fichero` finds those two files only).
 - `source.segment.check-lines.runs-where-the-reader-runs` — **[GAP]** (#6185; owner 2026-10-29) the checker is a recipe step with the same placement as every other: its card lists this Mac, a cloud provider, a cluster and Hugging Face Jobs as `where_it_runs` does, the app's and the project's places cap it, the per-step override chooses, and the default is the Read step's place and (when that model is a vision model) its model, else the local vision model; a project capped to this Mac sends nothing out and says so.
-- `source.segment.check-lines.ink-outside-measured-free` — **[GAP]** (#6185) after Find Lines, with no model, each page records the fraction of its ink outside every line box (grown by a margin); pages above the project's threshold (default 3 %) are under-segmented and are the check's default scope; the count is shown in Set Up and the figure sorts the Check lens.
+- `source.segment.check-lines.ink-outside-measured-free` — **[PARTIAL]** (#6185) after Find Lines, with no model, each page records the fraction of its ink outside every line box (grown by a margin); pages above the project's threshold (default 3 %) are under-segmented and are the check's default scope; the count is shown in Set Up and the figure sorts the Check lens.
+  Was tagged GAP. Built: the measure itself, `outside_share` in `fichero-server/src/fichero_server/recipes/prepare_suggest.py` (3 %, lines grown by a rim), worked out on the five sample pages for the Set Up suggestion. Tests: `fichero-server/tests/unit/recipes/test_prepare_answers_per_folder.py::test_ink_outside_the_line_boxes_is_the_missed_lines_figure`. Not built: recording the figure on every page after Find Lines, the check's scope, the count in Set Up and the lens sort.
 - `source.segment.check-lines.dropped-words-measured-free` — **[GAP]** (#6185; owner 2026-10-29) with no model, each line records two figures where their inputs exist: the fraction of the line's ink that its Vision word boxes (grown) do not cover, when the word pass ran (`source.words.packed-per-line`); and the reading's characters per 1,000 px of box width against the page's median, plus whether the reading ends more than a word's width short of the box, when the line has a reading. A line over 15 % uncovered ink, under 60 % of the median, or ending short is a dropped-words candidate and puts its page in scope; a page with neither words nor readings records nothing and is scoped by ink-outside alone. On a fixture line whose box covers four of six words both figures flag it.
 - `source.segment.check-lines.model-proposes-missing-lines` — **[GAP]** (#6185, #5404) a vision model is given the working rendition with the found lines drawn on it and the line list with readings, and answers with boxes of text that has no line, each with a reason (marginal note, faint ink, near the ruler, near the border, between lines); each box is a proposed line segment in a new pass named for the checker, with confidence; accept or redraw is a verdict and the accepted line joins the working pass; a page the model calls mostly unlined is offered a page-level read (`read-a-page`, `tie-text-to-lines`) in one press.
 - `source.segment.check-lines.model-proposes-dropped-words` — **[GAP]** (#6185; owner 2026-10-29) the same answer names lines whose box or reading misses words (`dropped words`, the missing words, the extent the box should have); each becomes a proposed correction of that line (its box widened as the existing correct-line route does) with a re-read of the widened line queued on the Read step's model, shown in the Check lens beside the old reading; accept is a verdict that puts the widened line and the new reading in the working pass; reject keeps the old line and never trains. On the four-of-six fixture the proposal widens the box over the two missed words.
@@ -804,7 +825,7 @@ Giving a tool a piece of a page (#5026)
 Structure
 - `source.segment.one-primitive` — **[OK]** (#4921; pinned by `tests/unit/api/test_segments_write_actions.py::TestOnePrimitiveOpenKinds::test_region_line_word_picture_all_segments_unknown_kind_roundtrips_kind_raw_kept`) every level of the ladder, and every non-text thing, is a
   segment with a kind.
-- `source.segment.layout-model-kinds-mapped` — **[GAP]** (#6749; owner 2026-11-19) the regions step labels regions with SegmOnto zone types: a model trained on SegmOnto (a YALTAi YOLO model trained on the LADaS data) is offered beside `yolo-doclaynet-11n` for historical documents, and a DocLayNet-trained model's own labels (Text, Title, Section-header, Table, Picture, Page-header …) are mapped to the nearest SegmOnto zone by one table, the model's own label kept in `kind_raw`; a label with no SegmOnto counterpart stays unmapped and is shown as such, never guessed; test_layout_labels_to_segmonto.py. Region metadata (a note and free key/value fields on a region) is its own line once the owner has chosen, see the segment-representations 'For the owner' list.
+- `source.segment.layout-model-kinds-mapped` — **[GAP]** (#6749; owner 2026-11-19) the regions step labels regions with SegmOnto zone types: a model trained on SegmOnto (a YALTAi YOLO model trained on the LADaS data) is offered beside `yolo-doclaynet-11n` for historical documents, and a DocLayNet-trained model's own labels (Text, Title, Section-header, Table, Picture, Page-header …) are mapped to the nearest SegmOnto zone by one table, the model's own label kept in `kind_raw`; a label with no SegmOnto counterpart stays unmapped and is shown as such, never guessed; test_layout_labels_to_segmonto.py. Region metadata (a note and free key/value fields on a region) is its own line once the owner has chosen, see the representations items under Open questions.
 - `source.segment.open-kinds` — **[OK]** (#4921; pinned by `tests/unit/api/test_segments_write_actions.py::TestOnePrimitiveOpenKinds::test_region_line_word_picture_all_segments_unknown_kind_roundtrips_kind_raw_kept`) kinds come from a standard list a project can extend; a model's
   own label is kept beside the tidy kind.
   Not built: `ANCHOR_GRANULARITIES` (`fichero-server/src/fichero_server/models/anchors.py`, eighteen
@@ -852,7 +873,7 @@ Structure
   `testTheOrderPickerListsNamedOrdersAndAFlowWhoseNextOpensTheNextPage`,
   `testAFlowFromAnEarlierPageIsOfferedAndContinuingItPlacesThisPagesSegmentsAtTheEnd`). The owner
   has not tried it (`source.editor.orders.a-flow-is-made-and-followed-across-pages` in
-  `segment-editor-crud.md`).
+  `segment-editor.md`).
 - `source.segment.furniture` — **[OK]** (#4927; pinned by `fichero-server/tests/unit/api/test_segment_furniture_to_spec.py`, marked through `segment.update`, left out of the derived text, undoable) page furniture is marked, and a reading can leave it out.
 - `source.segment.table-cells` — **[PARTIAL]** (#4928) a table's cells are segments with row, column, spans and
   header kind. **Cells are segments on import since 2026-09-27**, found by a real file: a
@@ -922,7 +943,7 @@ Passes, orders, links
   (`testTheImportedPageSaysHowItWasMadeAndShowsItsOriginal`). Not built, app half (#5156):
   comparing two passes side by side (`git grep -n -i -E 'comparePasses|PassCompare' -- fichero/fichero`
   finds nothing). Which pass is shown is `source.editor.pass-shown-is-picked` in
-  `segment-editor-crud.md`.
+  `segment-editor.md`.
 - `source.pass.never-overwrites` — **[OK]** (#4921; pinned by `tests/unit/api/test_segments_write_actions.py::TestPassesNamedAuthoredNeverOverwrite::test_two_passes_keep_separate_segments_second_touches_no_row_of_first`) two layouts of one page are two passes, both kept.
 - `source.pass.compose-from-layers` — **[GAP]** (#5232, DRAFT for ruling) a person composes a new pass
   from layers of existing passes (regions from one, lines and words from another); its segments
@@ -1031,7 +1052,7 @@ Passes, orders, links
   `ReadingOrderService.neighbours` in `fichero/fichero/Services/ReadingOrderService.swift`;
   `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
   `testTheOrderPickerListsNamedOrdersAndAFlowWhoseNextOpensTheNextPage`). What the owner asked of
-  the order control since is `source.editor.orders.*` in `segment-editor-crud.md`.
+  the order control since is `source.editor.orders.*` in `segment-editor.md`.
 - `source.link.typed` — **[PARTIAL]** (→ #4931; the convergence is **[GAP]** → #5091) a link between
   segments has a type, direction, author and certainty; types come from an extendable list; it is
   the one typed-link record that the existing note, canvas and prediction links converge on, not a
@@ -1246,8 +1267,14 @@ Identity, continued
   `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
   (`testASegmentReferenceURLResolvesToItsPageAndFollowsAMerge`). iOS and saying why a link did not
   open are `source.segment.reference-opens-on-every-device` below (#5164).
-- `source.segment.time-span` — **[GAP]** (#4933) a segment of a recording is a stretch of time (with an area,
+- `source.segment.time-span` — **[PARTIAL]** (#4933) a segment of a recording is a stretch of time (with an area,
   for video) and behaves as any other segment.
+  Was [GAP]. Built: a segment's anchor can hold a `time` shape (`source.segment.shape-kinds`), and a
+  segment that is only a stretch of time is refused a picture. Tests:
+  `fichero-server/tests/unit/models/test_anchor_shapes.py`,
+  `fichero-server/tests/unit/api/test_segment_pictures.py::test_a_time_only_segment_has_no_picture`.
+  Not built: nothing makes, plays or reads a segment of a recording; no test puts a time segment
+  through the write actions, a reading or an order.
 - `source.segment.opening` — **[GAP]** (#4927) a shape drawn across two facing pages belongs to the opening and
   resolves onto each page.
 - `source.image.alignment-points` — **[GAP]** (#4926) two images of one page can be tied by points so shapes
@@ -1381,7 +1408,7 @@ Storage
   mark, support and claim whose rectangle matches a converted box exactly, with the segment id
   it would take, and changes none of them. (Replaces `…conversion-repoints-exact-matches`,
   2026-09-20: there is nowhere lawful to write the id until `source.point.anchor-names-its-segment`.)
-- `source.store.edit-converts-its-page-first` — **[PARTIAL]** (#4924; reading converts nothing, the edit is one audited action with name-based ids, undo keeps the records: `fichero-server/tests/unit/api/test_store_edit_converts_its_page_first_to_spec.py`; owed: ids equal to the whole-project conversion's, once that is built) reading a page never converts it; editing a page
+- `source.store.edit-converts-its-page-first` — **[OK]** (#4924; reading converts nothing, the edit is one audited action with name-based ids, undo keeps the records: `fichero-server/tests/unit/api/test_store_edit_converts_its_page_first_to_spec.py`; was owed and is built: ids equal to the whole-project conversion's, `fichero-server/tests/unit/maintenance/test_project_conversion_resume.py::TestAnEditGetsAheadOfTheQueue`, with `source.store.conversion-ids-repeatable`) reading a page never converts it; editing a page
   that is not yet converted converts it as part of that edit, one audited action, with the
   same ids the whole-project conversion would give it; undo takes back the edit and keeps the
   records. (Replaces `source.store.ids-on-first-edit`: by the ruling of 2026-09-20 this is no
@@ -1627,6 +1654,462 @@ Converting a whole project (ruled 2026-09-20; built after readings are on segmen
   says why). Not yet: the pass's own `text` reads null once its result is gone (its segments carry
   the words), and no app surface offers the delete.
 
+Representations (from segment-representations.md)
+
+Held elsewhere and not repeated here: listing a page's segments (was `segment.read.list`, #4762) is
+`source.seam.read-either-store` above; a representation that was not made reading as absent (was
+`segment.rep.honest-absence`) is `source.derived.recomputable` above; a segment's readings, each with
+its language, script, kind, level and versions (was `segment.read.transcriptions`, #4764, and
+`segment.test.transcription-language`), are `source.reading.set`, `source.reading.kinds`,
+`source.reading.level-recorded` and `source.reading.corrections-are-new` in
+`readings-and-apparatus.md` and `source.lang.reading-overrides` in `languages-scripts-signs.md`; a
+segment's reading written to ALTO or PAGE XML with its shape (was `segment.export.map`, → #4640) is
+`source.format.first-four` and `source.format.export-validated` in `formats-and-training.md`.
+What the first slice built for those four (#4762, #4763, #4764): the list is
+`GET /api/segments/document/{doc_id}` (`fichero-server/tests/unit/api/test_segment_representations_read.py::test_a_pages_segments_are_listed_with_their_place_and_defaults`);
+a kind asked for and not given comes back `available: false` with its reason, and a kind outside the
+list is refused (422) naming the kinds (`fichero-server/tests/unit/api/test_segment_representations_read.py::test_what_cannot_be_given_is_absent_with_its_reason`,
+`fichero-server/tests/unit/api/test_segment_representations_read.py::test_a_kind_nobody_knows_is_refused_naming_the_known_ones`);
+`GET /api/segments/{segment_id}/readings?kind=transcription` lists a segment's transcriptions newest
+first, each with its own language, script, kind, level and maker, and names the one that counts
+(`fichero-server/tests/unit/api/test_segment_transcriptions_read.py::test_two_transcriptions_keep_their_own_language_and_script_newest_first`). Not built: a version
+number on each reading in that list (see the open questions below).
+- `segment.read.representations` — **[OK]** (#4763) for one segment, return its available
+  representations (kind + version + provenance), lazily producing the cheap ones
+  (`image-crop` via existing `_segment_image`; `text` from its transcription).
+  Was [MISSING]. Built: the picture is `GET /api/segments/{segment_id}/picture`
+  (`fichero-server/src/fichero_server/api/routes/document/segment_pictures.py`;
+  `fichero-server/tests/unit/api/test_segment_pictures.py`) and the text is the segment's readings,
+  `GET /api/segments/{segment_id}/readings`
+  (`fichero-server/src/fichero_server/api/routes/document/segment_readings.py`;
+  `fichero-server/tests/unit/api/test_segment_readings.py`).
+  Built: on the segment read, `GET /api/segments/{segment_id}?representations=image-crop,text`. The
+  picture is cut by the segment picture cutter (`media/segment_pictures.py`), and its version is the
+  segment's version it was cut at; the text's version is its reading's place, oldest first, among the
+  segment's transcriptions at its level. Tests:
+  `fichero-server/tests/unit/api/test_segment_representations_read.py::test_the_picture_and_the_text_come_back_with_version_and_maker`,
+  `fichero-server/tests/unit/api/test_segment_representations_read.py::test_a_later_reading_is_a_later_version_of_the_text`.
+- `segment.rep.versioned` — **[GAP]** (#4890) a new crop / new embedding is a NEW version; prior versions
+  are never overwritten (provenance/version slot at finest grain).
+  Not built: no representation is stored, so there is nothing to version: a picture is cut when it
+  is asked for (`source.segment.picture-by-shape`) and no vector names a segment
+  (`source.derived.recomputable`). A reading's versions are `source.reading.corrections-are-new` in
+  `readings-and-apparatus.md`.
+- `segment.inspector.shows-representations` — **[PARTIAL]** (#4765) selecting a segment in the
+  inspector shows its representations (the crop image, the text, which vectors exist) and
+  its transcriptions (with language/script/edition badges).
+  Was [MISSING]. Built: the Inspector and the Segments pane show the engine's cut of the selected
+  segment (`fichero/fichero/Services/SegmentPictureService.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+  `testAStripCellsPictureIsTheEnginesCutOfTheLine`). Not built: a list of which vectors exist (none
+  is kept for a segment). Not checked here: the language, script and level badges on a segment's
+  readings, which belong to `readings-and-apparatus.md`.
+- `segment.inspector.source-anchor` — **[PARTIAL]** (#4890) the crop and text resolve to the same on-page
+  anchor as everything else (reuse the F5 `ClaimSourceRequest` invariant seam).
+  Was [GAP]. Built in `fichero-server/src/fichero_server/media/segment_pictures.py` (the picture is
+  cut from the segment's own anchor); no test pins the crop and the text resolving to one anchor
+  through the `ClaimSourceRequest` seam.
+- `segment.provenance.derived-from-split-page` — **[GAP]** (#1647) when a scanned page is
+  split into two logical pages (a left/right facing-page split), each resulting page's
+  segments must trace `derived_from` back to the ORIGINAL scan, not just to the split
+  half — so a segment's anchor/provenance chain survives a page-split the same way it
+  survives any other derived representation. Includes map-region support (a segment whose
+  source is a map, not running text, still anchors to a region of the original scan).
+- `segment.inspector.version-visible` — **[GAP]** (#4890) when a representation has multiple versions, the
+  inspector shows which version is current and that older ones exist.
+- `segment.overlay.recognized-text-regions` — **[PARTIAL]** (#4418, redirected from the legacy
+  "Preview - Image Editing" milestone while folding `preview-image-editing.md`'s pass 2) the
+  Preview should overlay recognized text regions on BOTH images and PDFs, toggleable and off
+  by default. A PDF with a text layer needs no recognition model at all — PyMuPDF's
+  `get_text()` already returns per-word/block bounding rectangles "for free," and the loader
+  today discards them, keeping only the flat string. Every region must be stored NORMALIZED
+  and page-relative (never in one rendition's raw pixels, since a page has several
+  renditions — original, enhanced, deskewed, split) and must record its OWN provenance (PDF
+  text layer, a model, or a human correction) — this spec's own segment/representation model,
+  not a new one. Selecting a region selects its text and vice versa, through the SAME cursor
+  `reader-overlay-frame-identity.md` and `kg-entity-inspector.md`'s `ClaimSourceRequest` seam
+  already use — explicitly not a third addressing scheme. Not verified as built.
+  Was [GAP]. Built: a PDF page's text layer becomes a pass of region, line and word segments with
+  no model run, at import (`source.convert.a-new-result-is-a-pass-at-once` above) and on request
+  (`POST /api/segments/document/{doc_id}/text-layer`,
+  `segment-editor.pdf.segments-from-the-text-layer` in `../ui/segment-editor.md`;
+  `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py`). Not built: no test pins the
+  overlay being off by default, or a region and its text selecting each other on a PDF
+  (`git grep -l -i textlayer -- fichero/Tests` finds nothing).
+- `segment.overlay.refreshes-when-segmentation-finishes` — **[BROKEN]** (#4890) seen live
+  2026-09-19: the maintainer ran Kraken; it produced bounding boxes, but they did not appear on
+  screen until he clicked the item — the overlay does not refresh on its own when segmentation
+  finishes. **Cause, VERIFIED at the tree (not a hypothesis):** saving an artifact emitted NO
+  change event; the run's only event fired on a document STATUS transition and never named an
+  artifact. **THE THIRD CLAUSE OF THAT CAUSE WAS WRONG** — see the correction below; the app's
+  subscriber existed the whole time. **The engine half is committed,
+  193ce62ef**: one `artifact.updated` event per finished run, naming `artifact_ids` and
+  `document_ids`, fired whether or not a document's status changed — covers every
+  `process_vision` tool. **`align_transcript` is now covered too (2026-09-27), both ways it can
+  run**: the on-demand route `POST /api/artifacts/{id}/align-transcript` emits `artifact.updated`
+  itself, because no run boundary can cover it — there is no run — and the workflow tool now
+  reports its aligned ids under `artifacts`, the one key `collect_created_artifact_ids` reads.
+  It had been returning each `artifact_id` inside `documents`, under a name the collector does
+  not look at, so the artifacts landed silently. Pinned by
+  `test_align_transcript_announces_itself.py` (both ids, fires with no status change, the
+  broadcast comes AFTER the save, and a declined alignment broadcasts nothing) and
+  `test_align_transcript_reports_its_artifacts.py`.
+  **THE APP'S SUBSCRIBER EXISTS AND ALWAYS DID, audited 2026-09-27.** This entry said twice that
+  it did not, and that sent every reader looking on the wrong side of the wire.
+  `ArtifactEntityStore` conforms to `ChangeEventConsumer` with `changeDomains = ["artifact"]`,
+  is registered at `LibraryManager.swift:263`, and bumps a per-document revision for every id in
+  `event.documentIds` — deliberately NOT gated on whether it holds a bundle for that document
+  (ruling of 2026-09-19, quoted in its own comment: a Preview pane showing document X with no
+  Inspector bundle for X would otherwise never refresh). Both overlays observe it through an
+  `artifactEntityRevision` folded into their geometry `.task(id:)` — `ZoomableImagePreviewMac`
+  for images, `PDFPageWithToolbar` for PDF pages — alongside `FocusedArtifact.shared.id`, so
+  either signal re-fires the load.
+
+  **Why the wrong clause looked true for eight days.** The revision path could not fire for
+  Kraken, because `align_transcript` reported its ids under a key the collector never read, so
+  the event carried none. The CLICK path (`FocusedArtifact`) was the only one that could ever
+  work — which is precisely the reported symptom. From outside, "the only thing that refreshes
+  the overlay is clicking the item" is indistinguishable from "there is no subscriber". The
+  diagnosis was right about the symptom and wrong about which side of the wire held the cause,
+  and being wrong in that direction cost more than being vague would have.
+
+  **Tag stays BROKEN**: this was seen fail on a screen, and it is not claimed until the
+  maintainer runs Kraken again and the boxes
+  appear on their own.
+- `segment.kraken.segments-a-pdf-page` — **[PARTIAL]** (#4892) seen live 2026-09-19: the
+  maintainer ran Kraken segmentation on one page of a PDF and it failed, while Apple Vision on
+  the same page worked. Cause, verified in source: the Kraken branch of the shared vision
+  pipeline (`workflows/tools/vision_base.py`) raises "split the PDF into page images first"
+  for any file path ending in `.pdf`, and a PDF's page child resolves to the parent PDF's
+  file, so every PDF page is refused. The Apple Vision and LLM branches render the page
+  themselves. Expected: Kraken segments a PDF page by rendering that page through the SAME
+  page-render seam the other vision modes use and segmenting the render; the geometry is
+  recorded against the page, and its provenance names the render (page index, resolution).
+
+  **THE ENGINE HALF IS BUILT AND PINNED** (audited 2026-09-27): `vision_base.py` has
+  `_render_pdf_page_to_temp_png` and `_KRAKEN_PDF_RENDER_DPI = 300` (matching Apple Vision's,
+  so Kraken is not the lower-fidelity render), and
+  `test_kraken_segments_pdf_page.py` pins every clause of
+  that expectation rather than the happy path alone: the PDF path is never handed to the
+  segmenter, the temp render is cleaned up, the artifact lands on the page AND a separate
+  assertion proves it does not land on the parent PDF, the geometry is normalised and so
+  independent of the render's pixel size and DPI, and the provenance names the render
+  (`metadata["pdf_page_render"] == {"page_index": 0, "dpi": 300}`).
+
+  **[PARTIAL] and not [OK] because this was seen fail on a SCREEN.** A passing engine test is
+  not that evidence, and the behaviour is not claimed until the maintainer runs Kraken on a PDF
+  page in the app and the boxes appear. If they are produced and appear only after clicking the
+  item, that is the overlay behaviour above (#4890) and not this one — two defects on one
+  screen.
+  No manual split step. Not yet checked: whether the refusal reaches the run log as a
+  readable message or only as a failed run.
+- `segment.overlay.artifact-event-covers-every-write-tool` — **[OK]** (→ #4890) every tool that
+  writes an artifact announces it, so an overlay subscriber is not correct for some tools and
+  silently stale for others.
+  **There are TWO ways to be covered, and this entry's list was wrong twice for not saying so.**
+  A tool either reports its ids under the `artifacts` key, which the run boundary's
+  `collect_created_artifact_ids` reads and broadcasts, **or** it emits mid-run itself through
+  `emit_workflow_artifact_changes`. Both are real coverage; the entry had been written from which
+  TOOL the original fix was tested against (`process_vision`), so it named as gaps first three
+  tools that report the key (`merge_geometry`, `similarity`, `catalogue`) and then three more that
+  emit directly (`extract_all`, `extractors`, `import_artifacts`).
+  **Two were genuinely uncovered and were fixed on 2026-09-27**, each needing more than a key
+  because neither captured an artifact id at all:
+  `date_extract` — which already announced the DOCUMENTS whose date columns moved and said nothing
+  about the `dates` artifacts beside them — now records both save sites' ids and emits separately,
+  deliberately not folded into the document emit, because a page whose columns did not move still
+  gets a new artifact and folding them would rebuild this defect's own cause in a new place; and
+  `cleanup`, whose `<key>_clean` replacement now announces itself from inside `_replace_artifact`,
+  the one helper both call sites use, and stays silent when the save failed. Pinned by
+  `test_date_and_cleanup_artifacts_announce_themselves.py`.
+  **`artifact.created` and `artifact.updated` are ONE signal**, which is why the two mechanisms
+  can use different names: dispatch is by DOMAIN — `ChangeEvent.domain` is the prefix before the
+  dot, `LibraryChangeStream` delivers on that, and `ArtifactEntityStore.apply` guards on
+  `event.domain == "artifact"` with no verb filter. The run boundary and the alignment route emit
+  `updated`; the six mid-run emitters default to `created`.
+  **That equivalence is now PINNED** — it holds because dispatch is by domain, and a tidy-up
+  narrowing that guard to one verb would silence six emitters while every other test still passed.
+  `fichero/Tests/Unit/general/Models/ArtifactEntityStoreTests.swift::testArtifactCreatedBumpsTheRevisionToo`,
+  `::testCreatedAndUpdatedAreTheSameSignalForTheSameDocument` (one of each on the same document,
+  asserted as a PAIR because the claim is their equivalence and not either alone) and
+  `::testAnotherDomainsCreatedEventStillBumpsNothing` (the guard that must not be widened while
+  doing the other two — `document.created` is a real event name and the likeliest near miss).
+
+  The sentence this replaces said the equivalence was pinned by nothing and that the cases were
+  owed. Replaced rather than deleted, as it asked to be: a spec that records what it is missing
+  should be able to record that it stopped missing it, in the same place, so the reason the tests
+  exist stays attached to them.
+  The engine half is pinned here: `test_align_transcript_announces_itself.py` and
+  `test_date_and_cleanup_artifacts_announce_themselves.py`, plus
+  `test_align_transcript_reports_its_artifacts.py` for the run-boundary key.
+- `segment.mcp.get` — **[OK]** (#4766) an MCP tool returns a segment with requested
+  representations (`image+text`, or `vector`, or `text`→for-export). An AI can be *given*
+  "these segments with their images" in one call.
+  Was [MISSING]. Built in `fichero-mcp/src/fichero_mcp/openapi_tools_generated.py` as three separate
+  tools (`fichero_segments_get`, `fichero_segments_get_picture`, `fichero_segments_list_readings`).
+  Built: `fichero_segments_get` is generated from the segment read and returns the representations
+  asked for; the picture comes back as its `href`, which `fichero_segments_get_picture` answers as an
+  image. A vector is answered as not available until one is produced. Tests:
+  `fichero-server/tests/unit/api/test_segment_representations_read.py::test_the_route_the_mcp_tool_and_the_command_give_the_same_segment`.
+- `segment.cli.get` — **[OK]** (#4767) the same over the CLI (never curl/DuckDB direct).
+  Was [MISSING]. Built in `fichero-cli/src/fichero_cli/openapi_surface_generated.py` (the generated
+  commands for `GET /api/segments/{segment_id}`, its `/picture` and its `/readings`).
+  Built: `fichero segments get <id> --representations image-crop,text`, generated from the same route.
+  Tests: `fichero-server/tests/unit/api/test_segment_representations_read.py::test_the_route_the_mcp_tool_and_the_command_give_the_same_segment`.
+- `segment.access.consumer-chooses` — **[OK]** (#4766) the consumer names which representations it wants;
+  the server produces/returns only those (an index wants vectors, an agent wants
+  image+text, an exporter wants text).
+  Tests: `fichero-server/tests/unit/api/test_segment_representations_read.py::test_only_what_was_asked_for_is_produced`.
+- `segment.test.rep-roundtrip` — **[GAP]** (#4890) produce → store → read back a representation; version
+  bump retains the prior; absent kind reads as absent.
+- `segment.test.cross-surface` **[OK]** (#4767) (HARD-GATE) — the same segment yields the same anchor +
+  same text from backend, MCP, and CLI (the invariant the constitution requires).
+  Tests: `fichero-server/tests/unit/api/test_segment_representations_read.py::test_the_route_the_mcp_tool_and_the_command_give_the_same_segment`.
+- `segment.test.resource-safety` — **[GAP]** (#4890) vector/crop production is bounded and does not peg the
+  machine (Article 4 resource-safety).
+
+## Build order
+
+Written 2026-11-30 from the tags above. Every behaviour tagged GAP, PARTIAL or BROKEN is in one
+step; a behaviour tagged OK is in none.
+
+### Stage 1 — What was seen wrong, and what the rest stands on
+
+#### Step 1.1 — Boxes appear by themselves when segmentation finishes, on an image and on a PDF page
+- Behaviours: `segment.overlay.refreshes-when-segmentation-finishes`, `segment.kraken.segments-a-pdf-page`
+- Tests: fichero-server/tests/unit/workflows/test_segmentation_change_event_real_shape.py (extended), fichero-server/tests/unit/workflows/test_kraken_segments_pdf_page.py (extended), fichero/Tests/Unit/general/Models/ArtifactEntityStoreTests.swift (extended)
+- Size: S
+
+#### Step 1.2 — Every surface reads the one working pass, and a pass with no shapes says so
+- Behaviours: `source.pass.working`, `source.pass.nothing-drawable-never-covers`
+- Tests: fichero-server/tests/unit/api/test_one_working_pass.py (extended), fichero-server/tests/unit/api/test_pass_nothing_drawable_never_covers_to_spec.py (extended), fichero/Tests/Unit/general/Models/WorkingPassRankingTests.swift (extended)
+- Depends on: 1.1
+- Size: M
+
+#### Step 1.3 — A dense page reads whole inside its bound (#4956)
+- Behaviours: `source.store.dense-page-reads-whole-in-bound`
+- Tests: fichero-server/tests/perf/test_dense_page_whole_read_perf.py (extended)
+- Size: M
+
+#### Step 1.4 — A converted result can be deleted and the page reads the same (#5066)
+- Behaviours: `source.convert.words-move-with-the-boxes`, `source.convert.a-converted-result-can-be-deleted`
+- Tests: fichero-server/tests/unit/maintenance/test_converted_box_origins.py (extended), fichero-server/tests/unit/api/test_conversion_undo_and_refusals.py (extended)
+- Size: M
+
+#### Step 1.5 — A pass keeps its own whole text (#5067)
+- Behaviours: `source.pass.keeps-its-own-text`
+- Tests: fichero-server/tests/unit/api/ (to write: test_a_pass_keeps_its_own_text)
+- Depends on: 1.2
+- Size: M
+
+#### Step 1.6 — A line's words are one packed row (#5395)
+- Behaviours: `source.words.packed-per-line`
+- Tests: fichero-server/tests/unit/api/ (to write: test_words_are_packed_per_line)
+- Size: M
+
+### Stage 2 — Pointing and statements
+
+#### Step 2.1 — A claim names its segment, follows its box and survives a new segmentation
+- Behaviours: `source.statement.on-segment`, `source.point.unpointed-anchor-follows-its-box`, `segments.claims-carry-box-anchor`
+- Tests: fichero-server/tests/unit/api/test_anchor_resolution.py (extended), fichero-server/tests/unit/api/test_segment_statements.py (extended)
+- Size: M
+
+#### Step 2.2 — From a statement to its ink (#4932)
+- Behaviours: `source.statement.both-ways`
+- Tests: fichero/Tests/Unit/general/Models/InspectorStatementsTests.swift (extended)
+- Depends on: 2.1
+- Size: S
+
+#### Step 2.3 — The review result's word boxes sit on their ink (#4615)
+- Behaviours: `geometry.review-word-boxes-on-ink`
+- Tests: fichero-server/tests/unit/workflows/ (to write: test_review_word_boxes_sit_on_their_ink)
+- Size: S
+
+### Stage 3 — What a tool is given
+
+#### Step 3.1 — A tool is given a chosen set of segments, with a stated budget and an optional picture (#5026)
+- Behaviours: `source.tool.scope-is-a-segment-selection`, `source.tool.text-follows-the-working-pass`, `source.tool.budget-reports-itself`, `source.tool.picture-is-optional-and-separate`
+- Tests: fichero-server/tests/unit/workflows/test_a_tool_is_given_the_pages_reading.py (extended), fichero-server/tests/unit/workflows/test_every_page_reading_tool_is_given_the_page.py (extended)
+- Depends on: 1.2
+- Size: M
+
+#### Step 3.2 — Every tool's result names its segments, one call for each model (#5026)
+- Behaviours: `source.tool.results-name-their-segments`, `source.tool.each-model-gets-its-own-call`
+- Tests: fichero-server/tests/unit/workflows/test_tool_results_name_their_segments_to_spec.py (extended)
+- Depends on: 3.1
+- Size: M
+
+#### Step 3.3 — Run on Selection runs a tool on the selected segments only (#5230)
+- Behaviours: `source.tool.run-on-selection`
+- Tests: fichero-server/tests/unit/workflows/ (to write: test_run_on_selection), fichero/Tests/Unit/general/Models/ (to write: RunOnSelectionTests)
+- Depends on: 3.1
+- Size: M
+
+### Stage 4 — Representations (the first slice)
+
+#### Step 4.1 — A segment's representations keep their versions, and producing them is bounded (#4890)
+- Behaviours: `segment.rep.versioned`, `segment.test.rep-roundtrip`, `segment.test.resource-safety`
+- Tests: fichero-server/tests/unit/api/test_segment_representations_read.py (extended)
+- Size: M
+
+#### Step 4.3 — The Inspector shows a segment's representations and their versions (#4765)
+- Behaviours: `segment.inspector.shows-representations`, `segment.inspector.source-anchor`, `segment.inspector.version-visible`
+- Tests: fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended)
+- Depends on: 4.1
+- Size: M
+
+#### Step 4.4 — Vectors, search entries and word-level analysis name their segment (#5547)
+- Behaviours: `source.derived.recomputable`
+- Tests: fichero-server/tests/unit/api/test_segment_pictures.py (extended), fichero-server/tests/unit/db/ (to write: test_derived_things_name_their_segment)
+- Depends on: 4.1
+- Size: M
+
+#### Step 4.5 — Recognised text regions are drawn on images and PDFs, off until asked for (#4418)
+- Behaviours: `segment.overlay.recognized-text-regions`
+- Tests: fichero-server/tests/unit/api/test_pdf_text_layer_segments.py (extended), fichero/Tests/Unit/general/Models/ (to write: TextRegionOverlayTests)
+- Depends on: 1.1
+- Size: M
+
+#### Step 4.6 — A split page's segments trace back to the original scan (#1647)
+- Behaviours: `segment.provenance.derived-from-split-page`
+- Tests: fichero-server/tests/unit/api/ (to write: test_split_page_segments_trace_the_scan)
+- Size: M
+
+### Stage 5 — Tables and forms
+
+#### Step 5.1 — A cell has its row, column, spans and header kind as fields (#4928)
+- Behaviours: `source.segment.table-cells`, `source.table.cell-text-is-lines`
+- Tests: fichero-server/tests/unit/formats/test_transkribus_real_files.py (extended), fichero-server/tests/unit/api/ (to write: test_table_cells_are_segments)
+- Size: M
+
+#### Step 5.2 — Table extraction makes cell segments, and a table reads out as data (#4928)
+- Behaviours: `source.table.extraction-makes-cells`, `source.table.reads-out-as-data`, `source.segment.table-as-data`
+- Tests: fichero-server/tests/unit/workflows/test_tool_results_name_their_segments_to_spec.py (extended), fichero-server/tests/unit/api/ (to write: test_a_table_reads_out_as_data)
+- Depends on: 5.1, 3.2
+- Size: M
+
+#### Step 5.3 — A row of a table feeds the knowledge graph (#4928)
+- Behaviours: `source.table.row-feeds-the-graph`
+- Tests: fichero-server/tests/unit/api/ (to write: test_a_table_row_feeds_the_graph)
+- Depends on: 5.2
+- Size: M
+
+#### Step 5.4 — A table and its cells are drawn in the app
+- Behaviours: `source.table.is-a-segment`
+- Tests: fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended)
+- Depends on: 5.1
+- Size: M
+
+#### Step 5.5 — A form's label and its answer are proposed as a typed link (#4928)
+- Behaviours: `source.form.label-and-answer`
+- Tests: fichero-server/tests/unit/api/test_typed_links.py (extended)
+- Size: S
+
+### Stage 6 — Links, flows and the canvas
+
+#### Step 6.1 — The other link records converge on the one typed link
+- Behaviours: `source.link.typed`
+- Tests: fichero-server/tests/unit/api/test_typed_links.py (extended)
+- Size: M
+
+#### Step 6.2 — A link end can be an entity, and links chain to a depth (#4931)
+- Behaviours: `source.link.end-is-entity`, `source.link.any-depth`
+- Tests: fichero-server/tests/unit/api/test_typed_links.py (extended), fichero/Tests/Unit/general/Models/InspectorLinksTests.swift (extended)
+- Depends on: 6.1
+- Size: M
+
+#### Step 6.3 — A segment is a card on a canvas, and a link drawn there is a typed link (#4931)
+- Behaviours: `source.canvas.segment-as-card`, `source.canvas.links-are-links`
+- Tests: fichero-server/tests/unit/api/ (to write: test_a_segment_is_a_card_on_a_canvas)
+- Depends on: 6.1
+- Size: M
+
+#### Step 6.4 — A flow that crosses passes reads straight through
+- Behaviours: `source.segment.flow`
+- Tests: fichero-server/tests/unit/api/test_document_derived_text.py (extended), fichero-server/tests/unit/api/test_reading_orders.py (extended)
+- Depends on: 1.2
+- Size: M
+
+#### Step 6.5 — A segment link opens on iOS, and says why when it cannot (#5164)
+- Behaviours: `source.segment.reference-opens-on-every-device`
+- Tests: fichero/Tests/Unit/general/Models/SegmentReferenceTests.swift (extended)
+- Size: S
+
+#### Step 6.6 — Readings and marks are carried across from the match review (#5165)
+- Behaviours: `source.segment.carry-from-the-review`
+- Tests: fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended)
+- Size: S
+
+### Stage 7 — Structure beyond the page's ladder
+
+#### Step 7.1 — A segment sits in a logical unit across pages, and a shape can span an opening (#4927)
+- Behaviours: `source.segment.physical-and-logical`, `source.segment.opening`
+- Tests: fichero-server/tests/unit/api/ (to write: test_logical_units_and_openings)
+- Size: M
+
+#### Step 7.2 — A node made from part of a page is a segment with a shape (#4927)
+- Behaviours: `source.segment.node-has-its-region`, `source.segment.structured-from-prototype`
+- Tests: fichero-server/tests/unit/api/ (to write: test_a_node_has_its_region)
+- Depends on: 7.1
+- Size: M
+
+### Stage 8 — Several images, recordings and maps
+
+#### Step 8.1 — Two images of a page are tied by points, and a shape crosses only through them (#4926)
+- Behaviours: `source.image.alignment-points`, `source.segment.no-guessing-across-images`
+- Tests: fichero-server/tests/unit/api/test_gcps_on_another_image.py (extended), fichero-server/tests/unit/api/ (to write: test_image_alignment_points)
+- Size: M
+
+#### Step 8.2 — A rescan strands nothing unsaid, and an image can carry a scale (#4926)
+- Behaviours: `source.image.rescan-strands-nothing-silently`, `source.image.physical-scale`
+- Tests: fichero-server/tests/unit/api/ (to write: test_a_rescan_says_what_did_not_cross)
+- Depends on: 8.1
+- Size: M
+
+#### Step 8.3 — A stretch of a recording is a segment like any other (#4933)
+- Behaviours: `source.segment.time-span`
+- Tests: fichero-server/tests/unit/models/test_anchor_shapes.py (extended), fichero-server/tests/unit/api/test_segments_write_actions.py (extended)
+- Size: M
+
+#### Step 8.4 — Control points, a segment's place in the world and the place it names (#4933)
+- Behaviours: `source.geo.control-points`, `source.geo.segment-to-world`, `source.geo.names-a-place`
+- Tests: fichero-server/tests/unit/api/test_gcps_on_another_image.py (extended)
+- Depends on: 6.2
+- Size: M
+
+### Stage 9 — One pass from several
+
+#### Step 9.1 — A person composes a pass from layers of other passes (#5232)
+- Behaviours: `source.pass.compose-from-layers`, `source.pass.compose-carries-text-through-matches`, `source.pass.compose-keeps-its-sources`
+- Tests: fichero-server/tests/unit/api/ (to write: test_a_pass_is_composed_from_layers)
+- Depends on: 1.2
+- Size: M
+
+### Stage 10 — Lines the segmenter missed
+
+#### Step 10.1 — The two free measures are recorded on every page and line (#6185)
+- Behaviours: `source.segment.check-lines.ink-outside-measured-free`, `source.segment.check-lines.dropped-words-measured-free`
+- Tests: fichero-server/tests/unit/recipes/test_prepare_answers_per_folder.py (extended), fichero-server/tests/unit/recipes/ (to write: test_check_lines_free_measures)
+- Size: M
+
+#### Step 10.2 — The check is asked in Set Up, placed like any step and priced first (#6185)
+- Behaviours: `source.segment.check-lines.asked-in-set-up-per-project`, `source.segment.check-lines.runs-where-the-reader-runs`, `source.segment.check-lines.cost-shown-first`
+- Tests: fichero-server/tests/unit/recipes/test_prepare_answers_per_folder.py (extended), fichero-server/tests/unit/recipes/ (to write: test_check_lines_step)
+- Depends on: 10.1
+- Size: M
+
+#### Step 10.3 — A model proposes missing lines and dropped words, once for each page (#6185)
+- Behaviours: `source.segment.check-lines.model-proposes-missing-lines`, `source.segment.check-lines.model-proposes-dropped-words`, `source.segment.check-lines.never-twice`
+- Tests: fichero-server/tests/unit/recipes/ (to write: test_check_lines_proposals)
+- Depends on: 10.2
+- Size: M
+
+#### Step 10.4 — An accepted proposal trains the segmenter (#6185)
+- Behaviours: `source.segment.check-lines.corrections-train`
+- Tests: fichero-server/tests/unit/recipes/ (to write: test_check_lines_corrections_train)
+- Depends on: 10.3
+- Size: S
+
 ## Test matrix
 
 To be filled at approval. The hard gate will be: the same segment gives the same id, shape,
@@ -1641,6 +2124,14 @@ image and picture from the engine, MCP, the command line and the app.
 - **2026-11-30 (history):** `build-notes-shapes-and-anchor.md` (slice 7, shapes beyond the rectangle,
   #4925) and the vocabulary, tools and worked examples of `source-survey.md` (survey of 2026-09-19)
   that this slice rests on were folded into this spec and removed.
+- **Ruled 2026-10-04 (design lead, applying the spec's own lean):** a representation is both a
+  file payload (like the existing `_segment_image` derivatives) and a metadata row. `Transcription`
+  is already first-class: the passes and their readings on segments are the transcription record (`source-model.md`).
+  (From the first slice's spec, folded in 2026-11-30.)
+- **Answered by what is built (2026-10-04):** ALTO and PAGE XML both export today
+  (`fichero_server/api/routes/document/page_export.py`; `formats/alto.py`, `formats/pagexml.py`).
+  The first slice's question of which standard to export first was answered by
+  `source-model.md`, Rulings 2026-09-19 item 19: PageXML, TEI and ALTO all first.
 
 ## Open questions
 
@@ -1662,6 +2153,13 @@ picture to the shape.
 
 - **Ruled 2026-10-29 (owner, paraphrased), check the lines:** asked per project in Set Up with a suggested default; runs wherever a model can run, through the same placement as the other steps; must catch words dropped inside the reading order, not only marginalia, so a second free measure (uncovered ink inside the line, or characters against width) scopes it beside the ink-outside measure. The default model is the Read step's when it is a vision model, else the local vision model; 3 % ink outside, 15 % uncovered ink and 60 % of the characters-per-width median are the thresholds, each per project. Nothing is open.
 
+Still open, the representations slice (from the first slice's 'For the owner' list, 2026-12-01, #6749):
+- #4890 is cited on eight representations lines (rep.versioned, honest-absence, source-anchor, version-visible, consumer-chooses and four tests) that are not about the Kraken overlay; options: give them issues of their own (lean: one per Step of Stage 4) or leave the citation.
+- The representations slice is DRAFT and awaits approval before any code: approve as it stands (lean: slice-0 is small and built on existing data) or change the slice order.
+- Resource safety and segment export are in no step: export belongs to the Exporter Manager epic (#4640), resource safety waits for vectors; lean: leave both out of this slice.
+- #4764: a reading in the readings list has no version number. The `text` representation reports its reading's place, oldest first, among the segment's transcriptions at its level; options: the readings list reports the same place (lean: nothing new is stored) or a stored number per reading.
+- #6749 region metadata (note, free fields) is a product choice: free key/value fields on the segment (lean: one place, exported in each format's own slot) or a fixed set of fields.
+
 ## History
 
 - **2026-11-30:** the build notes for slices 2 to 6 (the identity and storage build notes: the change stream's
@@ -1681,10 +2179,20 @@ picture to the shape.
   `source.pass.named-authored`, `source.order.next-previous`, `source.link.typed`,
   `source.statement.on-segment`, `source.statement.both-ways`, `source.segment.match-record` and
   `source.segment.citable`. The Inspector's rulings are in `segment-editor.md`.
+- **2026-11-30:** the first slice's spec (segment representations, #4635, epic #4639: reading a
+  segment's picture and text across the engine, the Inspector, MCP, the CLI and export) was folded
+  in and its file removed. Its behaviours keep their `segment.*` ids under "Representations" in the
+  Behaviors, re-tagged against the code; five were already held by another behaviour and were not
+  repeated (`segment.read.list`, `segment.rep.honest-absence`, `segment.read.transcriptions`,
+  `segment.test.transcription-language`, `segment.export.map`; the paragraph at the head of
+  "Representations" names where each is held). Every behaviour that was not built got a step in
+  the build order on the same day.
 
 ## Triaged from the backlog (2026-10-04)
 - `source.tool.each-model-gets-its-own-call` **[GAP]** (#5026): when the same scope goes to more than one model, each model gets its own call, fanned out, never one combined call.
 - `segments.claims-carry-box-anchor` — **[GAP]** (#970) a claim extracted from transcribed text carries the box/segment it was read from
+- `segment.test.artifact-type-contract-clean` — **[OK]** (#4910) check_artifact_type_contract passes: entity_merge_proposals is produced and queried by name.
+  Was [GAP] (triaged in the first slice's spec). Built: `scripts/check_artifact_type_contract.py` passes on the tree of 2026-11-30 ("every artifact type the client queries is written by some server path"). Tests: `fichero-server/tests/unit/scripts/test_check_artifact_type_contract.py` (the guard can fail, and on the right thing).
 - `geometry.review-word-boxes-on-ink` — **[GAP]** (#4615) word boxes in the Transcription Review artifact sit over the right ink (data-side defect on 9_Hoja_534_Recto).
 - `source.pass.nothing-drawable-never-covers` **[PARTIAL]** (#4955; the covering half: `test_the_engine_serves_the_drawn_pass.py`; the page saying so, served as `PassRead.shapeless` on the working pass when another pass is drawn: `fichero-server/tests/unit/api/test_pass_nothing_drawable_never_covers_to_spec.py`, written 2026-10-17 and not yet run; owed: the OpenAPI/Swift regen and the app's note): a result whose shapes are all unusable (zero width or height) never hides a lower-ranked result that has boxes to draw, and the page says the chosen result had no usable shapes. (Items 1-3 and the audit-id fix landed in cb304e65a.)
 - `source.store.dense-page-reads-whole-in-bound` **[PARTIAL]** (#4956; the read half: `fichero-server/tests/perf/test_dense_page_whole_read_perf.py`): a dense page (20,000 segments) reads whole, with no filter and cold, in **500 ms, a TARGET** (ruled 2026-10-17; never a measured fact: it is measured by that named perf test on the M4, idle, and the test asserts it only then). One unmeasured run on the busy Pro M1 took 7.2 s, so the read does not meet the target yet and needs work; and moving one box on an already converted page does not re-read every result on that page. Was measured on a real page on 2026-09-27 (the acceptance run; MacBookPro17,1, M1, macOS 27.0, engine from source, median of 5 runs after one discarded cold run, 1-minute load about 15, so void by the trial's rule): listing the segments of the densest test-corpus page (4,525 segments) took 381 ms (max 797 ms), a 20-segment page 20 ms, the library-scoped list paged by 1,000 over 6,739 segments 583 ms, and one line's readings 4.3 ms.

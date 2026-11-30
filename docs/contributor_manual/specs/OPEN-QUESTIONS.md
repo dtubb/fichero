@@ -91,9 +91,9 @@ All four resolved 2026-09-12 (see spec "Rulings"):
 
 None outstanding (no "Open questions" section in the spec).
 
-### segment-representations.md
+### segments-and-geometry.md (the first slice, segment representations)
 
-_(The spec lives at `source/segment-representations.md`.)_ All three answered 2026-10-04:
+_(Folded into `source/segments-and-geometry.md` on 2026-11-30.)_ All three answered 2026-10-04:
 - [x] Representations = **file payload + metadata row** (design lead).
 - [x] `Transcription` is first-class already: **text lives as readings on segments**, in passes (source-model rulings 2026-09-20).
 - [x] Export target: **ALTO and PAGE XML both export today** (answered by what is built).

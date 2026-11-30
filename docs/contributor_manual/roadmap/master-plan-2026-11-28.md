@@ -707,9 +707,9 @@ asks.
 **Specs that say the same thing twice**
 1. Two files named `segment-editor.md` (`source/`, approved, and `ui/`, draft "awaiting approval"); both define Join,
    the Knife and cutting words. Plus `segment-editor-crud.md`, `segment-actions.md` (65 lines),
-   `segment-representations.md` (says another spec wins), the line editor's spec (folded into `editable-reader.md` on 2026-11-30). Merge: `ui/segment-editor.md` into
+   `segment-representations.md` (said another spec wins; folded into `segments-and-geometry.md` on 2026-11-30), the line editor's spec (folded into `editable-reader.md` on 2026-11-30). Merge: `ui/segment-editor.md` into
    `source/segment-editor.md` as its Tools chapter, ids kept; `segment-actions.md` into the crud spec;
-   `segment-representations.md` to a pointer.
+   `segment-representations.md` to a pointer (done 2026-11-30: folded into `segments-and-geometry.md`).
 2. Five training specs each claim the gate or the bake-off: `distillation.md` (the loop and the one gate),
    `training-and-evaluation.md` ("the one spec for how a person trains, evaluates and chooses"),
    `correct-measure-distil.md` (the step contract), `jobs-and-fine-tuning.md` (trainers and cards),

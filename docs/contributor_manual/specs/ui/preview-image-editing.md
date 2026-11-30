@@ -325,7 +325,7 @@ as *Note*, where it is reached the same way.
 
 ### F. Redirected to an existing spec
 
-- **#4418** ("show recognised text regions on images AND PDFs") → `segment-representations.md`
+- **#4418** ("show recognised text regions on images AND PDFs") → `segments-and-geometry.md`
   as `segment.overlay.recognized-text-regions` — a region/anchor with its own provenance
   (PDF text layer, model, or human correction) is that spec's own subject, not an editing
   operation. The bidirectional region↔text cursor it asks for is explicitly the SAME seam
@@ -398,7 +398,7 @@ read, not a rendered screen):
 ## Milestone
 
 Legacy milestone #168 does not reach zero this pass: of 16 open issues, 6 fit and move onto
-#315, 1 redirects to `segment-representations.md`, 7 are verify-close (evidence posted,
+#315, 1 redirects to `segments-and-geometry.md`, 7 are verify-close (evidence posted,
 left OPEN for the maintainer, none closed here), and 2 go to maintainer triage — 9 remain on
 #168. Not closed.
 
