@@ -6,6 +6,12 @@ enum RunSheetScope: Equatable {
     case segments([String])
     case pages([String])
 
+    /// Outline, canvas or reader: the selected segments; nil when none are selected.
+    static func selectedSegments(_ ids: [String]) -> RunSheetScope? { ids.isEmpty ? nil : .segments(ids) }
+
+    /// Library, sidebar or page strip: the selected pages (and the pages under selected folders); nil when none.
+    static func selectedPages(_ ids: [String]) -> RunSheetScope? { ids.isEmpty ? nil : .pages(ids) }
+
     /// "Run on 3 segments", "Run on 1 page": the count agrees with its noun in the reader's language.
     var runOnLine: String {
         let text = switch self {

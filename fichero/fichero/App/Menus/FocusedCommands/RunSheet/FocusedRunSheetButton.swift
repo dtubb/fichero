@@ -5,11 +5,11 @@ struct FocusedRunSheetButton: View {
     @FocusedValue(\.projectMenu) private var target
 
     var body: some View {
-        let entry = RunSheetEntry.selectedPages(target?.findDocumentsScope ?? [])
+        let scope = RunSheetScope.selectedPages(target?.findDocumentsScope ?? [])
         Button("Run Step…") {
-            if let target { RunSheetPresenter.shared.present(entry, libraryId: target.projectId) }
+            if let target { RunSheetPresenter.shared.present(scope, libraryId: target.projectId) }
         }
         .keyboardShortcut("r", modifiers: [.command, .option])
-        .disabled(target == nil || entry.scope == nil)
+        .disabled(target == nil || scope == nil)
     }
 }

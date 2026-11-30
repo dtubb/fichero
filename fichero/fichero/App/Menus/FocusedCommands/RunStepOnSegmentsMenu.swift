@@ -35,7 +35,7 @@ struct RunStepOnSegmentsMenu: View {
                     }
                 }
                 Divider()
-                Button("Run Step…") { RunSheetPresenter.shared.present(.selectedSegments(ids), libraryId: library.id) }
+                Button("Run Step…") { RunSheetPresenter.shared.present(RunSheetScope.selectedSegments(ids), libraryId: library.id) }
             }
         }
     }

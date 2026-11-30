@@ -6,14 +6,14 @@ import Testing
 struct RunSheetScopeTests {
     @Test("segments and pages")
     func scopes() {
-        #expect(RunSheetEntry.selectedSegments(["a", "b"]).scope == .segments(["a", "b"]))
-        #expect(RunSheetEntry.selectedPages(["p"]).scope == .pages(["p"]))
+        #expect(RunSheetScope.selectedSegments(["a", "b"]) == .segments(["a", "b"]))
+        #expect(RunSheetScope.selectedPages(["p"]) == .pages(["p"]))
     }
 
     @Test("nothing to run on gives no scope")
     func empty() {
-        #expect(RunSheetEntry.selectedSegments([]).scope == nil)
-        #expect(RunSheetEntry.selectedPages([]).scope == nil)
+        #expect(RunSheetScope.selectedSegments([]) == nil)
+        #expect(RunSheetScope.selectedPages([]) == nil)
     }
 
     @Test("the title counts what the run covers, singular for one")

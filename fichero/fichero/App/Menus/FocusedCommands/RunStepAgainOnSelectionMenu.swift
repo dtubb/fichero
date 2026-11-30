@@ -23,7 +23,7 @@ struct RunStepAgainOnSelectionMenu: View {
                     Button(Self.itemTitle(step: step.name, count: pages.count)) { Task { await run(step.steps, library: library) } }
                 }
                 Divider()
-                Button("Run Step…") { RunSheetPresenter.shared.present(.selectedPages(pages), libraryId: library.id) }
+                Button("Run Step…") { RunSheetPresenter.shared.present(RunSheetScope.selectedPages(pages), libraryId: library.id) }
             }
         }
     }
