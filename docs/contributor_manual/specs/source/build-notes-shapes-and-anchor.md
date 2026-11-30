@@ -126,16 +126,16 @@ provisional (`legacy:`) id is allowed (it is a read) but a picture asked across 
 alignment is refused with `RegionCropUnavailable`.
 
 **Tests, by behaviour.**
-- `source.segment.shape-kinds` **[OK]**: a point, a path, a polygon, two polygons, and a time span each
+- Test note for `source.segment.shape-kinds` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail): a point, a path, a polygon, two polygons, and a time span each
   store and read back; the old-rectangle fixture still refuses what it refused; an anchor saved
   before this slice (no `shapes`) still reads and means the same.
-- `source.segment.curved-baseline` **[OK]**: a five-point baseline round-trips; a Kraken line converted
+- Test note for `source.segment.curved-baseline` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail): a five-point baseline round-trips; a Kraken line converted
   in slice 6 keeps its baseline and its polygon.
-- `source.segment.picture-by-shape` **[OK]**: a triangle's picture is transparent outside the triangle;
+- Test note for `source.segment.picture-by-shape` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail): a triangle's picture is transparent outside the triangle;
   a tilted line's picture is level when straightened (the baseline's end points share a row,
   within a pixel); the same options twice return the same stored picture; a version bump makes
   a new one.
-- `source.builds-on-the-anchor` **[OK]** (first step): an agent note sent in the old shape is accepted
+- Test note for `source.builds-on-the-anchor` (the behaviour and its tag live in `source-model.md`; this is the engine detail) (first step): an agent note sent in the old shape is accepted
   and returned unchanged; `AgentNoteSourceAnchor` no longer exists in the code or the contract.
 - Old library: opens twice, no error, nothing rewritten.
 
