@@ -19,12 +19,21 @@ private struct OffersTranscriptionFontKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+/// A pane's own Full Screen, compared by the page it opens (`id`) and not by its closure, so the environment does not
+/// change on every update (#6741).
+struct PaneFullScreenAction: Equatable {
+    let id: String
+    let run: () -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+}
+
 extension EnvironmentValues {
     /// The Layout Order pane's order menu, which Pane Options ▸ Order ▸ holds (#6741); nil for every other pane.
     @Entry var paneOrderOptions: AnyView?
     /// What Full Screen does in a pane with a full-screen view of its own: a Source page opens full screen, as ⌃⌘R
     /// does. Nil: the pane is focused and the window goes full screen.
-    @Entry var paneFullScreenAction: (() -> Void)?
+    @Entry var paneFullScreenAction: PaneFullScreenAction?
 
     /// Whether this pane draws transcription text, so its menu offers the Font choice (#5438).
     var offersTranscriptionFont: Bool {
@@ -238,7 +247,7 @@ struct PaneMenuEntries: View {
         case .fullScreen:
             Button {
                 if let fullScreenAction {
-                    fullScreenAction()
+                    fullScreenAction.run()
                 } else {
                     windowState?.focusedPaneLeaf = leafId
                     #if os(macOS)

@@ -167,7 +167,9 @@ extension ContentView {
         )
         .environment(\.offersTranscriptionFont, true)
         // Full Screen, in the menu only (owner 2026-11-28), opens the page full screen as ⌃⌘R does.
-        .environment(\.paneFullScreenAction, previewFullScreenAction(shown))
+        .environment(\.paneFullScreenAction, shown.flatMap { page in
+            previewFullScreenAction(page).map { PaneFullScreenAction(id: page.id, run: $0) }
+        })
     }
 
     /// The head's View Full Screen (#6560): the shown page or image in the full-window reader; nil where there is none.
