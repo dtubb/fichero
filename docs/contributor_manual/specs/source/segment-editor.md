@@ -970,7 +970,7 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
 - `source.segments-pane.reorders` — **[PARTIAL]** (#4942; Q5) the Segments pane reorders by drag-and-drop and by
   ⌥⌘↑ / ⌥⌘↓ / ⌥⌘⇞ / ⌥⌘⇟ through the same reading-order store and verbs as the Inspector's Order list,
   each change undoable with ⌘Z.
-  *Correction* (read on disk 2026-11-28): the pane's list is `ReadingOrderList`, which reorders by drag and by the keys. *Tests:* `fichero/Tests/Unit/general/Views/ReadingOrderListKeysTests.swift`. The drag is not tested against a real drop.
+  *Correction* (read on disk 2026-11-28): the pane's list is `ReadingOrderList`, which reorders by drag and by the keys. *Tests:* `fichero/Tests/Unit/general/Models/OrderDropDecisionTests.swift`. The drag is not tested against a real drop.
 - `source.segments-pane.views` — **[PARTIAL]** (#4942) the Segments pane shows its segments as a list, a strip or a
   grid of their pictures with their readings.
   *Correction* (read on disk 2026-11-28): List, Strip and Grid exist (`SegmentsPane.Lens`, `fichero/fichero/Views/Segments/SegmentsPictureGrid.swift`). *Tests:* `fichero/Tests/Unit/general/Models/SegmentsPaneTests.swift`. The lens is not saved; what each row shows is `segment-metadata.md`.

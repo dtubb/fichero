@@ -78,8 +78,11 @@ struct ReadingOrderList: View {
     @State var draft = ""
     @FocusState var renameFocused: Bool
     /// The region a drag is over (a drop target) and the row a drop would land above (an insertion line).
-    @State var dropTarget: String?
-    @State var insertBefore: String?
+    @State var indicator = OrderDrop.Indicator()
+    /// The row a drag started on.
+    @State var dragging: String?
+    var dropTarget: String? { indicator.onto }
+    var insertBefore: String? { indicator.before }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -107,11 +110,12 @@ struct ReadingOrderList: View {
                 .onKeyPress(.upArrow, phases: .down) { press in optionMove(.upward, press) ?? extend(-1, press, store: documentStore) }
                 .onKeyPress(.downArrow, phases: .down) { press in optionMove(.downward, press) ?? extend(1, press, store: documentStore) }
                 // Return renames the one selected row in place; a double-click reveals (Step 1.25).
+                // ⌥⌘⇞ / ⌥⌘⇟: to the start / end of the level (the keys of the buttons that were here).
+                .onKeyPress(.pageUp, phases: .down) { press in optionMove(.toStart, press) ?? .ignored }
+                .onKeyPress(.pageDown, phases: .down) { press in optionMove(.toEnd, press) ?? .ignored }
                 .onKeyPress(.return, phases: .down) { _ in beginRename(selection) }
                 // Tab and Shift-Tab indent and outdent the selected rows in the nested list (#6476).
                 .onKeyPress(keys: [.tab, KeyEquivalent("\u{19}")], phases: .down) { press in indent(press) }
-                Divider()
-                keyRow(store)
                 if let refusal = store.lastRefusal {
                     Text(refusal).font(.caption).foregroundStyle(.secondary).padding(4)
                 }
@@ -247,7 +251,8 @@ extension ReadingOrderList {
     /// ⌥↑ / ⌥↓ move the selected line one place, the same call as the Move buttons (Finder keeps plain arrows for the
     /// selection). Nil for any other chord, so the arrows keep their meaning.
     func optionMove(_ step: ReadingOrderMove.Step, _ press: KeyPress) -> KeyPress.Result? {
-        guard press.modifiers == .option, let store, let segmentId = selection else { return nil }
+        guard [.option, .command, [.command, .option]].contains(press.modifiers), let store, let segmentId = selection
+        else { return nil }
         Task { await record(store.move(segmentId, step: step), in: store) }
         return .handled
     }
@@ -329,40 +334,9 @@ extension ReadingOrderList {
     }
 }
 
-// MARK: - Key rows and the step control
+// MARK: - Moves
 
 extension ReadingOrderList {
-    /// The keys, as buttons so they are discoverable and so the shortcuts have a home.
-    func keyRow(_ store: ReadingOrderStore) -> some View {
-        HStack(spacing: 8) {
-            stepButton("arrow.up.to.line", "Move to Start", .toStart, key: .pageUp, store)
-            stepButton("arrow.up", "Move Up", .upward, key: .upArrow, store)
-            stepButton("arrow.down", "Move Down", .downward, key: .downArrow, store)
-            stepButton("arrow.down.to.line", "Move to End", .toEnd, key: .pageDown, store)
-            Spacer()
-        }
-        .buttonStyle(.borderless)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .disabled(selection == nil)
-    }
-
-    func stepButton(
-        _ icon: String, _ title: String, _ step: ReadingOrderMove.Step,
-        key: KeyEquivalent, _ store: ReadingOrderStore
-    ) -> some View {
-        Button {
-            guard let segmentId = selection else { return }
-            Task { await record(store.move(segmentId, step: step), in: store) }
-        } label: {
-            Label(title, systemImage: icon).labelStyle(.iconOnly)
-        }
-        .accessibilityLabel(title)
-        .keyboardShortcut(ReadingOrderListKeys.shortcut(key, listFocused: listFocused))
-        .help("\(title) (⌥⌘\(Self.keyName(key)))")
-        .accessibilityIdentifier("readingOrder.\(title)")
-    }
-
     /// ⌘Z for the move just made.
     func record(_ auditId: String?, in store: ReadingOrderStore) {
         store.registerUndo(auditId: auditId, steps: windowSteps, actionsService: actionStore?.actionsService)
@@ -380,15 +354,6 @@ extension ReadingOrderList {
 
     func segment(_ segmentId: String) -> Segment? {
         segmentService.flatMap { SegmentStore.shared(for: $0).segments(documentId: documentId).first { $0.id == segmentId } }
-    }
-
-    static func keyName(_ key: KeyEquivalent) -> String {
-        switch key {
-        case .upArrow: "↑"
-        case .downArrow: "↓"
-        case .pageUp: "⇞"
-        default: "⇟"
-        }
     }
 }
 
