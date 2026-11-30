@@ -151,15 +151,24 @@ def test_full_round_trip_in_memory_asgi():
     # loaded; alone, attach the middleware here before the app starts, with a fresh token.
     unit_conftest = sys.modules.get("tests.unit.conftest")
     token = getattr(unit_conftest, "_UNIT_TEST_AUTH_TOKEN", None)
+    attached_over = None
     if token is None:
         from fichero_server.api.auth import attach_auth_middleware
 
         token = initialize_token()
+        attached_over = list(app.user_middleware)
         attach_auth_middleware(app, token)
     headers = {"Authorization": f"Bearer {token}"}
-    # TestClient: the sync httpx.Client face over an in-process ASGI app --
-    # lets the in-memory leg share the exact _round_trip the socket legs run.
-    with TestClient(app) as client:
-        docs = _round_trip(client, headers, "inmemory")
+    try:
+        # TestClient: the sync httpx.Client face over an in-process ASGI app --
+        # lets the in-memory leg share the exact _round_trip the socket legs run.
+        with TestClient(app) as client:
+            docs = _round_trip(client, headers, "inmemory")
+    finally:
+        if attached_over is not None:
+            # The enforcing middleware was bound to this app for this test only: take it off, so a
+            # later in-process test sees the suite's auth bypass again (#7172 manager item).
+            app.user_middleware[:] = attached_over
+            app.middleware_stack = None
     # Two distinct documents made the trip (text for search, image for thumbnail).
     assert docs[".txt"] != docs[".png"]
