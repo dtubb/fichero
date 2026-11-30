@@ -777,7 +777,8 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
         return True
     if res["ok"]:
         done: set = set()
-        for x in held:
+        for name in [h["step"] for h in held]:
+            x = next(y for y in steps if y["step"] == name)  # store() swaps an untouched step for the file's copy: read it again by name
             x["product"] = bool(procs.touches_product(lane, x["head"]))
             rc, output = (0, "") if x["head"] in done else procs.landed(lane, x["head"], push)  # a fix round's head covers the steps after it
             if rc:

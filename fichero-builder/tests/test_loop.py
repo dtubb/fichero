@@ -2821,7 +2821,8 @@ def test_a_not_ready_stage_review_sends_only_the_step_that_owns_the_named_file(s
     fixes = [t for t in fake.sent if "stage review" in t]
     assert len(fixes) == 1 and "src/b.py" in fixes[0] and "Step 1.2" in fixes[0]
     assert fake.stage_calls == [["1.1", "1.2", "1.3"], ["1.1", "1.2", "1.3"]], "the stage is reviewed again after the fix"
-    assert [h for h, _ in fake.landed_calls] == ["h1.1", "h1.2", "h1.3"]
+    assert [h for h, _ in fake.landed_calls] == ["h1.1", "h1.2"], "the fix round's head (h1.2) carries step 1.3, so it lands once"
+    assert {s["state"] for s in queue.load()[0]["steps"]} == {"landed"}
 
 
 def test_per_stage_off_reviews_no_stage_and_lands_each_step(state):
