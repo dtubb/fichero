@@ -2831,3 +2831,45 @@ def test_per_stage_off_reviews_no_stage_and_lands_each_step(state):
     assert queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None) == 0
     assert fake.stage_calls == []
     assert fake.landed_calls == [("h1.1", False), ("h1.2", False), ("h1.3", False)]
+
+
+def _mid_step_lane(state, verdict):
+    """Stage 1 (1.1-1.3) held, the lane's session writing 2.1 (`sent`, the cursor on it), the stage's review done with `verdict`."""
+    from concurrent.futures import Future
+    stage_lane(state, True)
+    queue.add("m1", "/w/m1", "2.1", str(state / "b1.1"), [7])
+    lanes = queue.load()
+    lane_ = lanes[0]
+    for s in lane_["steps"]:
+        s["head"] = "h" + s["step"]
+        s["state"] = "held" if s["step"] != "2.1" else "sent"
+    lane_["cursor"] = 3
+    fut = Future()
+    fut.set_result(verdict)
+    fut.heads = ("h1.1", "h1.2", "h1.3")
+    fake = StageFake()
+    fake.files = {"1.1": ["src/a.py"], "1.2": ["src/b.py"], "1.3": ["src/c.py"]}
+    return lane_, fake, {"m1#stage": fut, "pool": None}, {"m1": "live"}
+
+
+def _tick(lane_, fake, chains, handles):
+    def move(s, st, d="", only_head=None):
+        s["state"] = st
+    return queue._stage_tick(lane_, fake.procs, handles, chains, False, move, lambda s, why, red=False: s.update(state="blocked"))
+
+
+def test_a_ready_stage_review_lands_the_stage_and_leaves_the_session_writing_the_next_stage(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": True, "text": "READY"})
+    fake.procs.reconcile = None
+    assert _tick(lane_, fake, chains, handles)
+    assert [s["state"] for s in lane_["steps"]] == ["landed", "landed", "landed", "sent"]
+    assert fake.stops == [] and handles == {"m1": "live"} and lane_["cursor"] == 3, "the session writing 2.1 is not stopped"
+
+
+def test_a_not_ready_stage_review_waits_while_the_session_writes_the_next_stage(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": False, "text": "src/b.py: a bug"})
+    assert not _tick(lane_, fake, chains, handles)
+    assert fake.sent == [] and lane_["cursor"] == 3 and lane_["steps"][3]["state"] == "sent" and "m1#stage" in chains
+    lane_["steps"][3]["state"] = "queued"  # the lane is quiet: the verdict is routed to the one step that owns src/b.py
+    assert _tick(lane_, fake, chains, handles)
+    assert len(fake.sent) == 1 and "src/b.py" in fake.sent[0] and lane_["cursor"] == 1 and lane_["steps"][1]["state"] == "sent"

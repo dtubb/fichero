@@ -82,8 +82,9 @@ def load_cfg(root) -> None:
     if cfg["batch_max"] < 1 or cfg["session_max_steps"] < 1 or not 0 < cfg["session_max_context"] <= 1:
         raise ValueError(f"[queue] batch_max and session_max_steps are at least 1, session_max_context is in (0, 1]: {cfg}")
     CFG.update(cfg)
-    TEST_PYTHON[0] = str((tomllib.loads(f.read_text()).get("check", {}) if f.is_file() else {}).get("python") or "")
-    PER_STAGE[0] = bool((tomllib.loads(f.read_text()).get("review", {}) if f.is_file() else {}).get("per_stage", False))
+    toml = tomllib.loads(f.read_text()) if f.is_file() else {}
+    TEST_PYTHON[0] = str(toml.get("check", {}).get("python") or "")
+    PER_STAGE[0] = bool(toml.get("review", {}).get("per_stage", False))
 
 
 def parts_of(text: str) -> dict[int, tuple[list[int], str]]:
@@ -754,6 +755,7 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
     if any(x["state"] not in ("held", "landed") for x in stage):
         return False
     held = [x for x in stage if x["state"] == "held"]
+    writing = lane["cursor"] < len(steps) and steps[lane["cursor"]]["state"] in ACTIVE  # the lane's session is at work on a later step
     heads, key = tuple(x["head"] for x in held), lane["id"] + "#stage"
     fut = (chains or {}).get(key)
     if fut is None and chains is not None:
@@ -763,6 +765,8 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
     if fut is not None:
         if not fut.done():
             return False
+        if fut.heads == heads and not fut.result().get("ok") and writing:
+            return False  # a not-READY waits until the lane's session is quiet: the fix brief must not land in a session writing a later step
         chains.pop(key)
         if fut.heads != heads:  # a step moved while the review ran: it is read again
             journal.append("queue", lane=lane["id"], step=held[-1]["step"], state="stale-result", detail="the stage review read heads that have moved: dropped")
@@ -792,8 +796,11 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
                 lane["cursor"] += 1
             if procs.reconcile:
                 reconcile_landed(procs, lane, x, x["head"], chains)
-        end_session(lane, held[-1], handles, procs)
-        moved_on(lane, held[-1]["step"])
+        if writing:  # the session is mid-step on a later stage: it is neither stopped nor told it moved on
+            lane["session_steps"] = lane.get("session_steps", 0) + len(held)
+        else:
+            end_session(lane, held[-1], handles, procs)
+            moved_on(lane, held[-1]["step"])
         if push and lane["cursor"] >= len(steps) and any(x.get("product") for x in steps):
             (journal.STATE / VERIFY_PENDING).write_text(held[-1]["head"])
         store(lane)
