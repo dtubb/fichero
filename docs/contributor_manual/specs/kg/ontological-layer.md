@@ -71,6 +71,22 @@ leaves it to a confraternity (owner), a record has it carried to another church 
 over it (a party or the thing at issue). One entity, kinds object and spiritual being, four statements, each with
 its source, none of them asserted by Fichero.
 
+## Categories of thing: the historian's, as a tree (owner 2026-11-30)
+
+A project that studies things (the goods of an inventory, the stock of a shop, the furnishings of a church) sorts
+them: textiles and linens, furniture, books, land, religious and sacred objects, tools, art, animals, plants and
+crops, and under those sheets, shirts, candle holders, chalices. These are **the historian's types**, the second of
+the three lists, and they follow its rules: the project owns them, a person adds, renames, moves and retires them,
+and no model creates or names one. They differ from kinds of event and types of relation in one way: they are a
+tree, and each has questions of its own, so they are stored as the tree of kinds beneath the root kind `thing`
+(`../source/attributes-and-prototypes.md`, section 7), not as a fourth list.
+
+The wall between the lists holds. The inventory's own word for a thing ("sabanas", "un caliz") is the sources'
+category and is kept as written beside the historian's category, never replaced by it. Saying that a source's word
+falls under a category is a link the historian makes, with its scope; a labelled method may propose which category
+ONE thing belongs to, and the proposal counts for nothing until accepted. And the tree holds things only: a person
+is never in it, whatever list a source puts them in.
+
 ## Prior art (what we adopt)
 
 - **Event-centred models of cultural heritage data**: an event has participants in roles, a time-span and a place,
@@ -132,6 +148,7 @@ knowledge-graph browser and is not coming back in that form.
 - `ontology.kinds.an-entity-has-a-set-of-kinds` — **[GAP]** (#1678 → #NEW-P9) an entity carries a set of kinds, not one value; each kind in the set rests on the statements or mentions that give it, and a kind a person sets is marked as theirs. A model's proposed kind is labelled and counts for nothing until a person accepts it. *Test (to write):* test_entity_kind_is_a_set.py.
 - `ontology.agency.any-kind-fills-the-agent-role` — **[GAP]** (#1678 → #NEW-P9) the agent, actor or doer position of a statement, and either end of a relation, can be filled by an entity of any kind; no route, view or rule refuses an agent because it is not a person, and no ranking, count or view puts persons first. *Test (to write):* test_agent_of_any_kind.py (a statement whose agent is an image, a river and a spirit is stored and read back).
 - `ontology.agency.recorded-as-stated-never-asserted` — **[GAP]** (#1678 → #NEW-P9) a statement with a non-person agent carries the source that states it and is shown as that source's statement; Fichero writes no agency of its own and no sentence in its own voice that an image, a river or a spirit did something. A historian's reading of it is stored in the hermeneutic layer (`hermeneutic.agency.reading-is-the-historians`). *Test (to write):* test_agency_is_attributed_to_its_source.py.
+- `ontology.things.categories-are-the-historians` — **[GAP]** (#1678 → #NEW-5) the categories of thing are the project's own tree, changed only by a person through audited actions; a model's account is refused on creating, renaming, moving, merging or retiring one; a thing's category is shown as the historian's beside the source's word for the thing, each with who set it; a proposal of which category one thing is in is labelled with its method and is absent from every count until accepted; the tree and its counts are read in the one table of `ontology.browse.is-a-table-of-what-is-used`. Built in `../source/structured-data.md`, Step 2.2. *Test (to write):* test_category_proposals.py, test_person_never_under_thing.py.
 
 ## Test matrix
 
@@ -150,3 +167,17 @@ knowledge-graph browser and is not coming back in that form.
   agent of a statement, recorded as its source states it and never asserted by Fichero.
 - Lives of things, of nature and of the spiritual, and of words and concepts, are built in `kg/people-and-lives.md`
   and `explore/concepts-and-terms.md`.
+
+## Open questions for the owner (asked 2026-11-30)
+
+1. **Does the ruling of 2026-11-21 allow a proposal of membership?** The ruling: a model does not propose classes,
+   types or higher-order structures. Options: (a) it forbids a model making or naming a category, and allows a
+   labelled proposal that one thing belongs to a category the person made (as a name's kind may already be
+   "proposed by a labelled method", `ontology.kinds.small-closed-set`); (b) it forbids both, and things are placed
+   by hand or by the person's own word-to-category rules only. *Lean:* (a).
+2. **Are categories of thing a tree of kinds or a fourth flat list?** *Lean:* a tree of kinds, because each category
+   brings its own questions; asked in full in `../source/attributes-and-prototypes.md`, question 2.
+3. **Kinds of thing are a closed list changed by a spec change** (`ontology.kinds.beyond-people`): object, building,
+   land, image, nature, spiritual being. An inventory also needs book, animal and crop to be told apart. Options:
+   (a) they are categories in the project's tree under `thing`, and the closed list stays as it is; (b) the closed
+   list grows. *Lean:* (a).
