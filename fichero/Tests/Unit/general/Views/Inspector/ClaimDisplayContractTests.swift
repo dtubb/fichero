@@ -20,7 +20,6 @@ final class ClaimDisplayContractTests: XCTestCase {
     // behaviour change) — `digest` still names the file that owns whichever
     // check reads it, just no longer always the same one.
     private static let digest = "Views/Inspector/Knowledge/EntityDigestView.swift"
-    private static let digestBiography = "Views/Inspector/Knowledge/EntityDigestContent+Biography.swift"
     private static let digestProvenance = "Views/Inspector/Knowledge/EntityDigestContent+Provenance.swift"
 
     // MARK: - Claims group by subject, without repeating it
@@ -92,9 +91,9 @@ final class ClaimDisplayContractTests: XCTestCase {
     /// Selecting a claim navigates, through the SAME cursor the outline,
     /// annotations and artifacts use. Not a second navigation path (#4373).
     func testSelectingAClaimRequestsItsSourceOnTheSharedCursor() throws {
-        let source = try AppSource.text(Self.digestBiography)
+        let source = try AppSource.text("Views/Reader/Knowledge/EntityReadableEntryView.swift")
 
-        XCTAssertTrue(source.contains("ClaimSourceRequest.request(for: claim, destination: .both)"))
+        XCTAssertTrue(source.contains("ClaimSourceRequest.request(for: claim, destination: .reader)"))
         XCTAssertTrue(source.contains("claimSourceNavigationState?.request(request)"))
     }
 
@@ -113,7 +112,7 @@ final class ClaimDisplayContractTests: XCTestCase {
     /// identifier AND vanished when that document was not loaded. A citation
     /// that changes depending on what else is on screen is worse than none.
     func testTheComposedBiographyCarriesNoBracketedFilename() throws {
-        let source = try AppSource.text(Self.digestBiography)
+        let source = try AppSource.text("Views/Reader/Knowledge/EntityReadableEntryView.swift")
 
         XCTAssertFalse(source.contains("[\\(fileName)]"))
         XCTAssertFalse(source.contains("lastPathComponent"))

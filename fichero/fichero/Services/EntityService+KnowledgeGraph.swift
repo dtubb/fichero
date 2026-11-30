@@ -223,8 +223,12 @@ extension EntityService {
         try await endpointData(path: "/api/kg/rebuild", method: "POST", jsonBody: body)
     }
 
-    func renderKGParagraph(_ body: [String: Any]) async throws -> Data {
-        try await endpointData(path: "/api/kg/render/paragraph", method: "POST", jsonBody: body)
+    /// The entry composer's readable entry for one entity (#4832/#4838): the
+    /// only prose the app shows for an entity's claims.
+    func entityReadableEntry(_ entityId: String) async throws -> EntityReadableEntry {
+        try EntityReadableEntry.decode(
+            try await endpointData(path: "/api/kg/entities/\(entityId)/readable")
+        )
     }
 
     // #4982: `resetKnowledgeGraph` removed with the server route it called

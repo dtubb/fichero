@@ -15,115 +15,7 @@ import Testing
 @MainActor
 struct EntityClickthroughTests {
 
-    // MARK: - Biography sentences are claims, not prose soup
-
-    /// `subject` defaults non-nil (#4835 requires a COMPLETE SVO triple via
-    /// `ClaimSummaryCard.svoTriple(for:)`) so existing callers that only care
-    /// about verb/object skip logic keep getting a renderable claim; tests
-    /// that care about the subject pass their own.
-    private func claim(
-        id: String? = "c1", subject: String? = "Andrés", verb: String? = "otorgó", object: String? = "poder"
-    ) -> Components.Schemas.KnowledgeClaim {
-        var value = Components.Schemas.KnowledgeClaim(id: id, text: "t")
-        value.subjectCanonical = subject
-        value.predicateVerb = verb
-        value.objectPhrase = object
-        return value
-    }
-
-    /// #4835: each sentence uses the CLAIM'S OWN subject, never a pronoun and
-    /// never the page entity's name. The second claim's subject deliberately
-    /// differs from the first — proving the fix, since the OLD code would
-    /// have rendered "they compareció ante mí" here regardless of whose
-    /// claim it actually was.
-    @Test("each biography sentence uses the claim's own subject, never a pronoun")
-    func sentencesUseTheClaimsOwnSubject() {
-        let pairs = EntityDigestContent.biographySentences(
-            claims: [
-                claim(id: "a", subject: "Andrés"),
-                claim(id: "b", subject: "Pedro Mosquera", verb: "compareció", object: "ante mí")
-            ]
-        )
-        #expect(pairs.count == 2)
-        #expect(pairs[0].sentence == "Andrés otorgó poder.")
-        #expect(pairs[0].claim.id == "a")
-        #expect(pairs[1].sentence == "Pedro Mosquera compareció ante mí.")
-        #expect(pairs[1].claim.id == "b")
-    }
-
-    @Test("a claim with neither verb nor object produces no sentence")
-    func emptyVerbAndObjectClaimsAreSkippedNotPadded() {
-        let pairs = EntityDigestContent.biographySentences(
-            claims: [claim(id: "empty", verb: nil, object: nil), claim(id: "real")]
-        )
-        #expect(pairs.count == 1)
-        #expect(pairs[0].claim.id == "real")
-    }
-
-    /// #4835: a claim missing its OWN subject is skipped, not rendered with a
-    /// guessed one — `ClaimSummaryCard.svoTriple(for:)` returns `nil` for an
-    /// incomplete triple, which is the honest fallback this reuses rather
-    /// than inventing a second one.
-    @Test("a claim with an empty subject is skipped, not given a guessed one")
-    func emptySubjectClaimsAreSkipped() {
-        let pairs = EntityDigestContent.biographySentences(
-            claims: [claim(id: "no-subject", subject: nil), claim(id: "after")]
-        )
-        #expect(pairs.count == 1)
-        #expect(pairs[0].claim.id == "after")
-    }
-
-    /// #4835's actual bug report: on the OBJECT's own digest page, the claim
-    /// must still say who really did it — never substitute the page entity.
-    @Test("a claim where the page entity is the OBJECT still renders the TRUE subject")
-    func objectSideClaimRendersTrueSubject() {
-        let pairs = EntityDigestContent.biographySentences(
-            claims: [claim(
-                id: "sale", subject: "Andrés Restrepo",
-                verb: "sold the mine to", object: "Pedro Mosquera"
-            )]
-        )
-        #expect(pairs.count == 1)
-        #expect(pairs[0].sentence == "Andrés Restrepo sold the mine to Pedro Mosquera.")
-        #expect(!pairs[0].sentence.hasPrefix("Pedro Mosquera"))
-    }
-
-    @Test("no biography sentence ever falls back to the pronoun 'they'")
-    func noSentenceContainsThePronoun() {
-        let pairs = EntityDigestContent.biographySentences(
-            claims: [
-                claim(id: "a", subject: "Andrés"),
-                claim(id: "b", subject: "Pedro Mosquera", verb: "compareció", object: "ante mí"),
-                claim(id: "c", subject: "María López", verb: "otorgó", object: "testamento")
-            ]
-        )
-        #expect(pairs.allSatisfy { !$0.sentence.contains("they") })
-    }
-
-    /// Source-scan companion to the behavioral tests above: the literal
-    /// string is gone from the function body, not merely unreachable.
-    @Test("biographySentences' body contains no hard-coded pronoun literal")
-    func biographySentencesSourceHasNoHardCodedPronoun() throws {
-        // #4896: biographySentences moved to EntityDigestContent+Biography.swift.
-        let digest = try AppSource.code("Views/Inspector/Knowledge/EntityDigestContent+Biography.swift")
-        let start = try #require(digest.range(of: "static func biographySentences"))
-        let bodyEnd = try #require(digest.range(of: "\n    }", range: start.upperBound..<digest.endIndex))
-        let body = digest[start.upperBound..<bodyEnd.lowerBound]
-        #expect(!body.contains("\"they\""))
-    }
-
     // MARK: - The three repaired click paths call the cursor
-
-    @Test("the biography renders per-sentence claim links, not one dead blob")
-    func biographyIsClickable() throws {
-        // #4896: biographySection moved to EntityDigestContent+Biography.swift.
-        let digest = try AppSource.code("Views/Inspector/Knowledge/EntityDigestContent+Biography.swift")
-        #expect(digest.contains("biographyAttributed"))
-        #expect(digest.contains("OpenURLAction"))
-        // The handler must land on the shared cursor — the same bus the
-        // provenance rows post to — not a second addressing scheme.
-        #expect(digest.contains("claimSourceNavigationState?.request(request)"))
-    }
 
     @Test("the digest header's name leads to every source, like #882's")
     func digestNameFiresScopedSearch() throws {
@@ -272,23 +164,6 @@ struct EntityClickthroughTests {
         #expect(body.contains("claimSourceNavigationState?.request(request)"))
     }
 
-    // MARK: - Corroboration reaches the prose
-
-    @Test("corroboration count reads both key spellings and both types")
-    func corroborationCountReads() throws {
-        var row = Components.Schemas.KnowledgeClaim(id: "c", text: "t")
-        #expect(EntityDigestContent.corroborationCount(of: row) == nil)
-        row.metadata = .init(additionalProperties: try .init(
-            unvalidatedValue: ["corroboration_count": 2]
-        ))
-        #expect(EntityDigestContent.corroborationCount(of: row) == 2)
-        row.metadata = .init(additionalProperties: try .init(
-            unvalidatedValue: ["corroborationCount": "3"]
-        ))
-        #expect(EntityDigestContent.corroborationCount(of: row) == 3)
-    }
-
-    @Test("the inspector quote is a door, not a query")
     func inspectorQuoteOpensTheSource() throws {
         let block = try AppSource.code("Views/Inspector/Knowledge/EntityKindRow+ClaimBlock.swift")
         let button = try #require(
@@ -371,37 +246,5 @@ struct EntityClickthroughTests {
         // the boundary — a subset is the exact bug the services above document.
         #expect(injectionBlock.contains(".environment(entitySearchState)"))
         #expect(injectionBlock.contains(".environment(claimSourceNavigationState)"))
-    }
-
-    // MARK: - #4833: the biography's own per-sentence edit affordance
-
-    /// A biography sentence reaches the SAME inline editor a KG digest
-    /// sentence does, via a second, explicit "[Edit]" link — separate from
-    /// the sentence's own reveal link.
-    @Test("a biography sentence's edit link opens InlineClaimEditor")
-    func biographySentenceEditOpensInlineEditor() throws {
-        // #4896: biographySection moved to EntityDigestContent+Biography.swift.
-        let source = try AppSource.text("Views/Inspector/Knowledge/EntityDigestContent+Biography.swift")
-        #expect(source.contains("claimEditLinkScheme"))
-        #expect(source.contains("editingBiographyClaimId = claimId"))
-        #expect(source.contains("InlineClaimEditor("))
-    }
-
-    /// `onSave` splices the returned claim into this view's own `claims` —
-    /// never a reload; `ClaimStore.patch` does not bump `changeToken` on its
-    /// own, so the existing `.onChange(of: claimStore?.changeToken)` resync
-    /// would not otherwise pick this up.
-    @Test("a biography edit splices the returned claim, not a reload")
-    func biographyEditSplicesRatherThanReloads() throws {
-        // #4896: spliceUpdatedClaim moved to EntityDigestContent+Biography.swift.
-        let source = try AppSource.text("Views/Inspector/Knowledge/EntityDigestContent+Biography.swift")
-        #expect(source.contains("spliceUpdatedClaim(updated)"))
-        let body = try #require(
-            source.components(separatedBy: "func spliceUpdatedClaim(").dropFirst().first
-        )
-        // Bounded by the function's own closing brace, a structural marker.
-        let scope = try #require(body.components(separatedBy: "\n    }").first)
-        #expect(scope.contains("claims[index] = updated"))
-        #expect(!scope.contains("await loadClaims()"), "a patched claim splices — it never re-triggers the network load")
     }
 }

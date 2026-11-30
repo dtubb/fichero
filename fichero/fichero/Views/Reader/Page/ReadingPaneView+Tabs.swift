@@ -24,17 +24,25 @@ extension ReadingPaneView {
     var readerTabContent: some View {
         switch readerCell.readerPageRoute {
         case .documentDriven:
-            switch readerTab {
-            case .page:
-                pageTabContent
-            case .lines:
-                linesTabContent
-            case .disagreement:
-                disagreementTabContent
-            case .knowledge:
-                knowledgeTabContent
-            case .notes:
-                notesTabContent
+            if let entityId = readerEntryEntityId, let service = entryEntityService {
+                // #4838: an entity selection (or the Inspector's "Open in
+                // Reader") shows the engine's readable entry; `.id` remounts
+                // per entity so one entity's text never sits under another.
+                EntityReadableEntryView(entityId: entityId, entityService: service)
+                    .id(entityId)
+            } else {
+                switch readerTab {
+                case .page:
+                    pageTabContent
+                case .lines:
+                    linesTabContent
+                case .disagreement:
+                    disagreementTabContent
+                case .knowledge:
+                    knowledgeTabContent
+                case .notes:
+                    notesTabContent
+                }
             }
         case .runHistory:
             // #4705 "4b-2" (#4741): `readerSubject` (nil for a nothing-
@@ -60,6 +68,14 @@ extension ReadingPaneView {
             // the same rule `.empty` follows above.
             PaneEmptyStateView(reason: "The Reader has no \(surface.rawValue) rendition yet.")
         }
+    }
+
+    /// The entity whose readable entry the Reader shows: the Inspector's
+    /// explicit "Open in Reader", else the focused entity when no document
+    /// is open (#4838).
+    var readerEntryEntityId: String? {
+        kgFocusState.readerEntryEntityId
+            ?? (effectiveDocument == nil ? kgFocusState.focusedEntityId : nil)
     }
 
     /// #4705 "4b-2": dispatches to the SAME component the Preview

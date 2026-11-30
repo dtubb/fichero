@@ -193,12 +193,11 @@ struct ClaimSourceRequestTests {
     /// addressing scheme is the failure this codebase keeps producing.
     @Test("claims drive the shared cursor, not a new one")
     func claimsDriveTheSharedCursor() throws {
-        // #4896: the biography (and its OpenURLAction cursor write) moved to
-        // EntityDigestContent+Biography.swift — a MOVE, not a behavior change.
+        // #4838: the sentence click lives in the Reader's entry view.
         let digest = try Self.codeOnly(
-            Self.appSource("Views/Inspector/Knowledge/EntityDigestContent+Biography.swift"))
+            Self.appSource("Views/Reader/Knowledge/EntityReadableEntryView.swift"))
 
-        #expect(digest.contains("ClaimSourceRequest.request(for: claim, destination: .both)"))
+        #expect(digest.contains("ClaimSourceRequest.request(for: claim, destination: .reader)"))
         #expect(digest.contains("claimSourceNavigationState?.request(request)"))
         // The same seam the outline writes to — not a parallel one.
         let outline = try Self.appSource("Views/Inspector/Source/SourceOutlineView.swift")
@@ -211,10 +210,10 @@ struct ClaimSourceRequestTests {
     /// loaded — a citation that changes with unrelated state.
     @Test("the biography no longer appends an internal filename")
     func biographyDropsTheInternalCitation() throws {
-        // #4896: same move as above — this must scan the file that now holds
-        // the biography composer, or the negative assertions pass vacuously.
+        // Scans the file that now draws the entry, or the negative
+        // assertions pass vacuously.
         let digest = try Self.codeOnly(
-            Self.appSource("Views/Inspector/Knowledge/EntityDigestContent+Biography.swift"))
+            Self.appSource("Views/Reader/Knowledge/EntityReadableEntryView.swift"))
         #expect(!digest.contains("let citation"))
         #expect(!digest.contains("currentDocuments.first("))
     }

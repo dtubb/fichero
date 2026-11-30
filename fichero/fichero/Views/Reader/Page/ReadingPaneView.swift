@@ -82,6 +82,10 @@ struct ReadingPaneView: View {
     @Environment(WorkflowStore.self) var workflowStore: WorkflowStore?
     @Environment(WorkflowExecutionObserver.self) var executionObserver: WorkflowExecutionObserver?
     @Environment(KGFocusState.self) var kgFocusState
+    /// Optional: the Reader mounts in panes that may not carry the service
+    /// (a missing non-optional @Environment traps, #4513). The entity entry
+    /// (#4838) needs it.
+    @Environment(EntityService.self) var entryEntityService: EntityService?
     @Environment(ClaimFocusState.self) var claimFocusState
     // OPTIONAL by house rule (#4513): a reader surface must DEGRADE when a store is absent, never
     // trap. Non-optional here traps ("No Observable object of type …") wherever the reader mounts

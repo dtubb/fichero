@@ -284,9 +284,6 @@ struct EntityDigestContent: View {
     @State var isLoading = false
     /// Why this entity's stored vector is out of date, from the inspector payload (#5360); nil when current.
     @State private var staleReason: String?
-    /// The claim being edited from a biography sentence's "[Edit]" run (#4833).
-    /// Read/written only from the Biography extension file — internal.
-    @State var editingBiographyClaimId: String?
 
     var body: some View {
         ScrollView {
@@ -294,7 +291,7 @@ struct EntityDigestContent: View {
                 // 1. Header
                 headerSection
 
-                // 2. Biography (Reconstructed prose)
+                // 2. The entry composer's summary line; the entry itself is in the Reader (#4838)
                 biographySection
 
                 // 3. Where this entity appears — the actual files.

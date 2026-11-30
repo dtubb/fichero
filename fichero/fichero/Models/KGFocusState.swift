@@ -16,6 +16,11 @@ final class KGFocusState {
     var sourceDocumentId: String?
     var sourcePageLabel: String?
 
+    /// The entity whose readable entry the Reader shows although a document
+    /// is open — set by the Inspector's "Open in Reader" (#4838), cleared by
+    /// any later focus change.
+    var readerEntryEntityId: String?
+
     /// A request to reveal an entity in the full Knowledge Graph force graph
     /// (#3452). Inspector "Show in Graph" affordances call ``requestGraphReveal``;
     /// ContentView watches ``graphRevealRequestToken`` and switches to the
@@ -39,6 +44,7 @@ final class KGFocusState {
             || self.sourceDocumentId != sourceDocumentId
             || self.sourcePageLabel != sourcePageLabel
         else { return }
+        if focusedEntityId != entityId { readerEntryEntityId = nil }
         focusedEntityId = entityId
         focusedClaimId = nil
         self.sourceDocumentId = sourceDocumentId
@@ -75,6 +81,7 @@ final class KGFocusState {
             || sourceDocumentId != nil
             || sourcePageLabel != nil
         else { return }
+        readerEntryEntityId = nil
         focusedEntityId = nil
         focusedClaimId = nil
         sourceDocumentId = nil
