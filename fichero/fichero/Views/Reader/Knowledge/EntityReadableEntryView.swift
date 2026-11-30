@@ -118,3 +118,22 @@ struct EntityReadableEntryView: View {
         return false
     }
 }
+
+#Preview("Readable entry") {
+    let entry = EntityReadableEntry(
+        entityId: "e1",
+        paragraph: "Ana Reyes wrote the letter. Ana Reyes lived in Seville.",
+        sentences: [
+            .init(text: "Ana Reyes wrote the letter.", claimIds: ["c1"]),
+            .init(text: "Ana Reyes lived in Seville.", claimIds: ["c2"])
+        ]
+    )
+    ScrollView {
+        Text(EntityReadableEntryView.attributed(entry))
+            .font(.body)
+            .lineSpacing(6)
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .frame(width: 420, height: 160)
+}
