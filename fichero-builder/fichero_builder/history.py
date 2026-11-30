@@ -152,7 +152,7 @@ def views(rng: str = "30", today: str = "") -> dict:
              "WHEN 'train' THEN 'train' WHEN 'done-not-landed' THEN 'landing' END")
     phases = query(f"WITH q AS (SELECT lane, step, ts, {phase} p, lead(ts) OVER (PARTITION BY lane, step ORDER BY ts) nxt FROM rows "
                    f"WHERE event = 'queue' AND step IS NOT NULL AND step <> '-' AND ts IS NOT NULL), "
-                   f"won AS (SELECT DISTINCT lane, step FROM q WHERE EXISTS (SELECT 1 FROM rows r WHERE r.event = 'queue' AND r.state = 'landed' AND r.lane = q.lane AND r.step = q.step AND r.{w})), "
+                   f"won AS (SELECT DISTINCT lane, step FROM q WHERE EXISTS (SELECT 1 FROM rows r WHERE r.event = 'queue' AND r.state = 'landed' AND r.lane = q.lane AND r.step = q.step AND r.ts >= {since})), "
                    f"per AS (SELECT p, sum(epoch(nxt) - epoch(ts)) s FROM q JOIN won USING (lane, step) WHERE p IS NOT NULL AND nxt IS NOT NULL AND ts >= {since} GROUP BY lane, step, p) "
                    f"SELECT p phase, count(*) n, round(median(s), 1) median_s, round(quantile_cont(s, 0.9), 1) p90_s FROM per GROUP BY p")
     order = ("queued", "writing", "said-done", "checking", "fixing", "train", "landing")
@@ -169,7 +169,7 @@ def views(rng: str = "30", today: str = "") -> dict:
         "phases": sorted(phases, key=lambda r: order.index(r["phase"])),
         "runners": query(f"SELECT runner, count(*) rungs, round(sum({secs}), 1) AS seconds FROM rows WHERE {w} AND event = 'activity' AND state = 'rung' "
                          f"AND runner IS NOT NULL GROUP BY runner ORDER BY seconds DESC NULLS LAST"),
-        "hand_landings": query(f"SELECT count(*) n FROM landed l WHERE {w.replace('ts', 'l.ts', 1)} AND NOT EXISTS (SELECT 1 FROM checks c WHERE json_extract_string(c.raw, '$.head') = l.sha)")[0]["n"],
+        "hand_landings": query(f"SELECT count(*) n FROM landed l WHERE l.ts >= {since} AND NOT EXISTS (SELECT 1 FROM checks c WHERE json_extract_string(c.raw, '$.head') = l.sha)")[0]["n"],
         "lanes": query(f"SELECT lane, count(*) FILTER (WHERE event = 'queue' AND state = 'landed') landings, round(sum(usd) FILTER (WHERE event = 'cost'), 2) usd, "
                        f"count(*) FILTER (WHERE event = 'queue' AND state = 'red') reds FROM rows WHERE {w} AND lane IS NOT NULL AND lane <> '-' "
                        f"GROUP BY lane HAVING landings > 0 OR usd > 0 ORDER BY landings DESC, usd DESC NULLS LAST"),

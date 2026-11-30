@@ -2673,7 +2673,7 @@ def test_a_step_red_over_two_sessions_is_sent_max_rounds_times_then_parked_with_
     lane(state)
     monkeypatch.setattr(queue, "ROUNDS", 2)  # per send, as the default
     assert queue.MAX_ROUNDS[0] == 3, "[loop].max_rounds defaults to 3"
-    fake = Fake(chains={"1.1": [{"ok": False, "kind": "red", "why": f"red {n}", "findings": f"finding-{n} failed"} for n in range(1, 8)]})
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "red", "why": f"red {n}", "findings": f"finding-{n} failed", "evidence": "/x/ladder.log"} for n in range(1, 8)]})
     queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
     assert len(fake.sent) == 2 and steps()["1.1"]["state"] == "blocked", "two rounds in the first session, the per-send limit"
     (a,) = _open_alerts()
@@ -2684,7 +2684,9 @@ def test_a_step_red_over_two_sessions_is_sent_max_rounds_times_then_parked_with_
     s = steps()["1.1"]
     assert s["state"] == "blocked" and s["fix_rounds"] == 3, "the third round counted on the step, then no fourth"
     (b,) = _open_alerts()
+    assert b["evidence"].endswith("question-m1-1.1.txt"), "the question file, not the last ladder log, is the alert's evidence"
     text = open(b["evidence"]).read()
+    assert "/x/ladder.log" in text
     assert "fix rounds spent (3" in b["what"] and [f"finding-{n}" in text for n in (1, 2, 4, 5)] == [True] * 4, "one alert that carries the findings of the three rounds and the last red"
     assert len([r for r in journal.read() if r.get("state") == "sent" and "fix brief" in r.get("detail", "")]) + len(
         [r for r in journal.read() if r.get("state") == "queued" and "fix brief" in r.get("detail", "")]) == 3, "three fix briefs in all"
@@ -2721,6 +2723,8 @@ def test_a_waiting_that_names_another_blocker_is_not_a_repeat():
     assert queue.same_blocker("base #7000 is not landed", "still waiting on #7000") is True
     assert queue.same_blocker("pinned scripts/release-all.sh needs approval", "scripts/release-all.sh again") is True
     assert queue.same_blocker("local.speed.cap-parks-at-a-step-boundary is unclear", "what does local.speed.cap-parks-at-a-step-boundary mean?") is True
+    assert queue.same_blocker("use and/or here", "and/or there") is False and queue.same_blocker("it defaced the page", "defaced again") is False
+    assert queue.same_blocker("edit docs/a/spec.md first", "docs/a/spec.md still wrong") is True
     assert queue.same_blocker("which cap?", "which cap?") is False, "no number, commit, file or behaviour id: not named"
 
 

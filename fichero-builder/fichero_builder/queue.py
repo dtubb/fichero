@@ -1310,8 +1310,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     if r.get("kind") in ("red", "not-ready", "refused") and not ask and capped and lane.get("kind") != "external":
         # local.speed.rounds-are-capped-per-step: the step's own count, kept across sessions and retries; only a manager's answer clears it
         every = "\n".join(f"round {i}: {f}" for i, f in enumerate(s.get("fix_findings", []), 1))
-        return block(s, f"fix rounds spent ({s['fix_rounds']} of [loop].max_rounds): {r['why']}\nevery finding:\n{every}\nlast: {r.get('findings', '')}".strip(), ACTIONS,
-                     evidence=r.get("evidence", ""), red=True)
+        return block(s, f"fix rounds spent ({s['fix_rounds']} of [loop].max_rounds): {r['why']}\nladder log: {r.get('evidence', '')}\nevery finding:\n{every}\nlast: {r.get('findings', '')}".strip(), ACTIONS,
+                     evidence="", red=True)  # the question file above is the evidence: it lists every round
     if r.get("kind") in ("red", "not-ready", "refused") and not ask and s["rounds"] < ROUNDS and lane.get("kind") != "external":  # external: an alert
         s["rounds"] += 1
         s["fix_rounds"] = s.get("fix_rounds", 0) + 1
@@ -1349,7 +1349,7 @@ def pinned_files(diff_path: str) -> list[str]:
         return []
 
 
-BLOCKER = re.compile(r"#\d+|\b[0-9a-f]{7,40}\b|\b[\w.-]+/[\w./-]+|\b[\w-]+\.(?:py|md|sh|toml|swift|json|yml|yaml|html|txt)\b|\blocal\.[\w.-]*[\w-]")  # an issue number, a commit, a file or a behaviour id
+BLOCKER = re.compile(r"#\d+|\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b|[\w./-]+/[\w.-]+\.\w{1,5}\b|\b[\w-]+\.(?:py|md|sh|toml|swift|json|yml|yaml|html|txt)\b|\blocal\.[\w.-]*[\w-]")  # an issue number, a commit, a file or a behaviour id
 
 
 def same_blocker(old: str, new: str) -> bool:
