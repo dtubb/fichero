@@ -12,21 +12,19 @@ private let barLogger = Logger(
 // type-checker's budget — see ContentView+RootLayout.
 extension ContentView {
 
-    /// The document Source shows: the one the Preview head names. Resolved here once per use, not per caller.
-    var shownSourceDocument: Document? {
-        CanvasDocumentPolicy.documentForCanvas(
+    /// Whether Source shows a page (one document that is not a folder): the only content the Markup tools act on
+    /// (`affordances.toolbar.markup-only-on-a-page`). Resolves the shown document (the one the Preview head names) with
+    /// two linear scans, so `detailColumn` reads it once per pass and hands the value to the inset and, through
+    /// `markupPageShown`, to the toolbar.
+    var sourceShowsPage: Bool {
+        let shown = CanvasDocumentPolicy.documentForCanvas(
             selectedDocumentIds: browserSelection,
             documents: selectedDocuments,
             detailDocument: detailDocument,
             inspectorDocument: inspectorDocument
         ) ?? detailDocument
-    }
-
-    /// Whether Source shows a page (one document that is not a folder): the only content the Markup tools act on
-    /// (`affordances.toolbar.markup-only-on-a-page`).
-    var sourceShowsPage: Bool {
-        ToolbarFollowsContent.sourceShowsPage(
-            selectionCount: browserSelection.count, shownIsFolder: shownSourceDocument.map { $0.docType == .folder })
+        return ToolbarFollowsContent.sourceShowsPage(
+            selectionCount: browserSelection.count, shownIsFolder: shown.map { $0.docType == .folder })
     }
 
     /// The bar, or nothing when it is switched off. Attached as a top safe-area
@@ -36,7 +34,7 @@ extension ContentView {
     /// The window-level annotation bar (Daniel, 2026-08-30): same detail-
     /// column scope as the workflow bar, directly under the toolbar.
     @ViewBuilder
-    var annotationBarInset: some View {
+    func annotationBarInset(sourceShowsPage: Bool) -> some View {
         if ToolbarFollowsContent.markupBarShown(chosen: showAnnotationBar, sourceShowsPage: sourceShowsPage) {
             AnnotationBar(
                 showsLabels: showWorkflowBarLabels,

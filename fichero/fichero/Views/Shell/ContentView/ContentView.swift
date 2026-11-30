@@ -399,6 +399,8 @@ struct ContentView: View {
     /// collapses. SwiftUI mutates this as the user navigates the stack.
     @State var preferredCompactColumn: NavigationSplitViewColumn = ContentView.defaultPreferredCompactColumn
     @State var browserSelection: Set<String> = []
+    /// Whether Source shows a page, copied from `detailColumn` for the toolbar (`affordances.toolbar.markup-only-on-a-page`).
+    @State var markupPageShown = false
     @State var sidebarSelectionState = SidebarSelectionState()
 
     // Persisted state (@SceneStorage) - synced via .onAppear and .onChange

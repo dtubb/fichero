@@ -259,6 +259,7 @@ extension ContentView {
     /// this expression in reasonable time").
     @ViewBuilder
     private var detailColumn: some View {
+        let showsPage = sourceShowsPage
         // iOS's search field belongs to this column, whose bar draws its item (#6563).
         iOSToolbarSearchable(detailShellColumn)
             // The capability bar spans the CONTENT and not the sidebar or
@@ -268,7 +269,8 @@ extension ContentView {
             // The annotation bar sits ABOVE the workflow bar (applied after,
             // so it lands outermost — directly under the toolbar). Daniel,
             // 2026-08-30: Preview.app's markup bar, window-scoped.
-            .safeAreaInset(edge: .top, spacing: 0) { annotationBarInset }
+            .safeAreaInset(edge: .top, spacing: 0) { annotationBarInset(sourceShowsPage: showsPage) }
+            .onChange(of: showsPage, initial: true) { _, shown in markupPageShown = shown }
             // No recipe-run strip along the bottom (owner 2026-11-13): a run is Activity's, not the main window's.
             #if os(macOS)
             .toolbar(id: ContentToolbarID.customizableToolbar) { detailToolbarContent }
