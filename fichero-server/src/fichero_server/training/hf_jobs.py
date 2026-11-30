@@ -254,6 +254,16 @@ class HfJobsTarget:
         )
         return info.id
 
+    def dry_run(self, job_key: str, *, script_args: list[str], script: Path = TRAINER, flavor: str = DEFAULT_FLAVOR,
+                timeout: str = DEFAULT_TIMEOUT) -> dict[str, Any]:
+        """What `submit` would start, with nothing started, nothing sent and nothing spent: the script, its arguments, the hardware,
+        the time limit and the hardware's listed price an hour (read from the service, None when unlisted). The person reads
+        this before the real send."""
+        if not timeout:
+            raise ValueError("a Hugging Face Job needs an explicit time limit (the service's default is 30 minutes)")
+        return {"job_key": job_key, "script": str(script), "script_args": list(script_args), "flavor": flavor,
+                "timeout": timeout, "price_per_hour_usd": self.price_per_hour(flavor), "mount": f"{self.bucket} at {MOUNT}"}
+
     def statuses(self, job_key: str) -> dict[str, FarStatus]:
         """Every Job of one Fichero job, in ONE call (`compute.job.poll-is-gentle`): a reading run of a
         hundred shards is not a hundred requests a minute."""
