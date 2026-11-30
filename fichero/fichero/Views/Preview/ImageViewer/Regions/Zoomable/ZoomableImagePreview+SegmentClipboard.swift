@@ -10,7 +10,7 @@ extension View {
     }
 }
 
-/// Duplicate, Copy, Cut and Paste of segments on the shown page (`source.editor.duplicate-anything`,
+/// Duplicate, Copy, Cut and Paste of segments on the shown page (`source.editor.duplicate`,
 /// `source.editor.copy-cut-paste-segments`, #7111): the rules are `SegmentClipboard`'s, each verb is one audited
 /// segment action through `runSegmentEdit`, so each is one ⌘Z.
 extension ZoomableImagePreview {

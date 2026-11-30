@@ -55,7 +55,7 @@ _MEMBERSHIP_ACTIONS = frozenset({
     "segment.uncombine", "segment.restore_version", "segment.restore_versions",
     # A re-parent moves the lines' order entries among their new region's (`segment-editor.reassign-by-drag`).
     "segment.reparent",
-    # A copy with its text (`source.editor.duplicate-anything`, `source.editor.copy-cut-paste-segments`).
+    # A copy with its text (`source.editor.duplicate`, `source.editor.copy-cut-paste-segments`).
     "segment.duplicate", "segment.paste",
     "segment.pass_create", "segment.pass_delete", "segment.pass_restore",
 })
