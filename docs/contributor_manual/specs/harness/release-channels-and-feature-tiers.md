@@ -434,10 +434,10 @@ Tests are written after the rulings. This is what would pin the design.
 | Backend (pytest) | y | the engine's route set per tier after the re-grade | `fichero-server/tests/unit/api/test_feature_tier_routing.py` |
 | Backend (pytest) | y | appcast promotion re-tags one item; four channels are not duplicates; build numbers stay monotonic | `tests/unit/scripts/test_appcast_upsert.py`, `test_check_sparkle_update_ready.py` |
 | Backend (pytest) | y | the lane builds one image; the ratchet runs on it | `tests/unit/scripts/test_release_scripts.py` |
-| Pure rule (Swift) | y | the badge a feature carries on each channel; none for a Release feature; About's channel text | `fichero/Tests/Unit/general/Models/UpdateChannelTests.swift` |
+| Pure rule (Swift) | y | the badge a feature carries on each channel; none for a Release feature; About's channel text | UpdateChannelTests, the first row's file |
 | Availability (Swift) | y | the opting-in alert shows once per channel; "Feature Tiers…" is in the Debug menu on Dev only; a hidden feature reached by a link names its channel | `fichero/Tests/Unit/general/Views/Settings/…` |
-| Backend (pytest) | y | a job or a tool with no tier is refused; the one filter leaves out what is below the tier; `check_recipe`'s sentence; Start skips a hidden step and keeps its earlier results | `fichero-server/tests/unit/recipes/test_step_and_tool_tiers.py` (to write) |
-| MCP | y | the tool list leaves out a tool below the engine's tier; a call to one names the channel that has it | `fichero-server/tests/unit/mcp/` (to write) |
+| Backend (pytest) | y | a job or a tool with no tier is refused; the one filter leaves out what is below the tier; `check_recipe`'s sentence; Start skips a hidden step and keeps its earlier results | a new engine unit test beside the recipes tests (to write) |
+| MCP | y | the tool list leaves out a tool below the engine's tier; a call to one names the channel that has it | a new engine unit test beside the MCP tests (to write) |
 | CLI | n | | |
 | Click-around (XCUITest, Mac) | y | choose a channel, relaunch, a gated feature appears with its badge | `fichero/Tests/UI/…` |
 | iPhone (iOS) | n | no control on iOS | |
@@ -471,8 +471,8 @@ updater running.
 - `settings.general.updateChannel.relaunch` — Relaunch Now
 - `settings.general.checkForUpdatesAutomatically` — the existing toggle
 - `settings.general.updateChannel.whatsInThisChannel` — "What's in this channel…"
-- `channel.badge` — the one badge view, wherever it is drawn
-- `about.channel` — the channel and build text in About
+- `feature.tierBadge` — the one badge view, wherever it is drawn
+- `about.channelAndBuild` — the channel and build text in About
 - `debug.featureTiers` — the Debug menu's "Feature Tiers…"
 
 ## UX completeness

@@ -624,7 +624,7 @@ Swift, after the Stage 1-3 regeneration. Pure types are verified with a standalo
 
 #### Step 4.7 — The bar's unsaved sequence is "Run steps…"; saving it makes a Recipe (#4797)
 - Behaviours: `workflows.bar.unsaved-sequence-is-run-steps`
-- Tests: fichero/Tests/Unit/general/Workflow/WorkflowBarWordsTests.swift (not yet written)
+- Tests: WorkflowBarWordsTests (to write)
 - Size: S
 
 ### Stage 5 — Swift: the canvas
