@@ -456,6 +456,28 @@ final class SegmentStoreTests: XCTestCase {
         )
     }
 
+    /// `source.segment.live-during-a-run` (#7115): the engine says a page of a running recipe became segments with one
+    /// `segment.converted` event. The page the Source pane holds open draws its boxes from that event alone: no `load`
+    /// is called here after the event, only `apply`.
+    func testAConvertedPageEventFillsAnOpenPageWithoutAReload() async throws {
+        let store = Self.storeWithMockTransport()
+        Self.stubSuccess(documentId: "doc-1", passes: [], segments: [])
+        await store.load(documentId: "doc-1")
+        XCTAssertTrue(store.segments(documentId: "doc-1").isEmpty)
+
+        Self.stubSuccess(
+            documentId: "doc-1",
+            passes: [Self.passJSON(id: "pass-run", documentId: "doc-1")],
+            segments: [Self.segmentJSON(id: "line-1", documentId: "doc-1", passId: "pass-run", boxIndex: 0, text: "a line")]
+        )
+        store.apply(try changeEvent(type: "segment.converted", documentIds: ["doc-1"]))
+
+        for _ in 0..<200 where store.segments(documentId: "doc-1").isEmpty {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(store.segments(documentId: "doc-1").map(\.id), ["line-1"])
+    }
+
     func testAnEventNamingHeldSegmentsPatchesThoseAndDoesNotReload() throws {
         let event = try changeEvent(
             type: "segment.updated", documentIds: ["doc-1"], segmentIds: ["seg-2"]
