@@ -195,7 +195,7 @@ AUTO_RULES = {
                                       "named has the same diff from its base (patch-id) at both heads: commits only added elsewhere, or a rebase "
                                       "whose range-diff of those files is empty; any other approval kind never carries",
     "allowlist-entries-only-removed": "a pinned guard's allowlist (a top-level literal named KNOWN/ALLOW/BASELINE/EXEMPT/DEBT, or a "
-                                      "known-gaps/allowlist JSON) that only lost entries, every other statement identical, makes the guard "
+                                      "known-gaps/allowlist JSON) that only lost entries or had an entry's int count cut, every other statement identical, makes the guard "
                                       "stricter: not a pinned-file refusal, and the ladder judges with head's copy of that file (2026-11-14)",
     "guard-data-added-routes": "a guard-data stop on a *_known_gaps.json keyed by routes resolves itself when the batch only ADDS entries "
                                "(no key removed, no existing text changed), each added key is a route in [check].routes_file at head, and "
