@@ -11892,6 +11892,50 @@
         }
       }
     },
+    "/api/reading-at-scale/dry-run": {
+      "post": {
+        "tags": [
+          "reading-at-scale"
+        ],
+        "summary": "What a read on Hugging Face Jobs would send and cost, with nothing sent or queued",
+        "description": "The same refusals as a start (403 without the yes, 412 without a token, 422 for a reader that cannot go), then the\nimage, script, inputs, hardware, time limit, price and longest run. Nothing is queued, sent or spent.",
+        "operationId": "dry_run_reading_at_scale_api_reading_at_scale_dry_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadAtScaleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Dry Run Reading At Scale Api Reading At Scale Dry Run Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/reading-at-scale/jobs/{job_id}": {
       "get": {
         "tags": [

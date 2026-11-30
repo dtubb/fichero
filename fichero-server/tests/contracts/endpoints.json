@@ -9777,6 +9777,16 @@
         "response_model": "ReadingStarted"
       },
       {
+        "method": "POST",
+        "path": "/reading-at-scale/dry-run",
+        "operation_id": "dry_run_reading_at_scale_api_reading_at_scale_dry_run_post",
+        "summary": "What a read on Hugging Face Jobs would send and cost, with nothing sent or queued",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "ReadAtScaleRequest",
+        "response_model": null
+      },
+      {
         "method": "GET",
         "path": "/reading-at-scale/jobs/{job_id}",
         "operation_id": "reading_job_status_api_reading_at_scale_jobs__job_id__get",

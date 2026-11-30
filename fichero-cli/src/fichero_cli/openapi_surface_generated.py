@@ -14217,6 +14217,66 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("what-a-read-on-hugging-face-jobs-would-send-and-cost-with-nothing-sent-or-queued", hidden=True)
+    @target_app.command("dry-run")
+    def reading_at_scale_dry_run_post(
+        ctx: typer.Context,
+        base_model: Optional[str] = typer.Option(None, '--base-model', help='`vlm` only: the card is a PEFT adapter on this base model (a Hub repo); the Job loads the base, then the adapter on it (#5977).'),
+        card: str = typer.Option(..., '--card', help='The reader: a Kraken reader id, a trained vision model (`fichero-trained/<name>`, its Hugging Face build), or a Hub repo.'),
+        expected_pages_per_second: Optional[float] = typer.Option(None, '--expected-pages-per-second', help="A pilot's measured rate: the estimate of GPU-hours the Inspector sets beside what it took."),
+        flavor: Optional[str] = typer.Option(None, '--flavor', help='Hugging Face hardware for each shard (ignored on a cluster). Default: "t4-small".'),
+        language: Optional[str] = typer.Option(None, '--language', help='Language.'),
+        longest: Optional[int] = typer.Option(None, '--longest', help='Pixels on the longer side each image is read at. Default: 2000.'),
+        max_in_flight: Optional[int] = typer.Option(None, '--max-in-flight', help='Shards running at once. Default: 10.'),
+        pages_may_leave: Optional[bool] = typer.Option(None, '--pages-may-leave/--no-pages-may-leave', help="The person's yes for these pages (or their IIIF addresses) to go to Hugging Face. Default: false."),
+        parent_job_id: Optional[str] = typer.Option(None, '--parent-job-id', help='The recipe step that sends this run: the run shows under it in Activity (`activity.remote-under-its-step`).'),
+        pass_name: Optional[str] = typer.Option(None, '--pass-name', help='Pass Name.'),
+        reader: Optional[str] = typer.Option(None, '--reader', help='`kraken` (a Kraken reader on this Mac) or `vlm` (a vision model). Default: "kraken".'),
+        scope_ids: list[str] = typer.Option(..., '--scope-ids', help='Folders or pages to read: images here, or pages imported by reference over IIIF. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
+        shard_size: Optional[int] = typer.Option(None, '--shard-size', help='Shard Size. Default: 50.'),
+        target: Optional[str] = typer.Option(None, '--target', help='Where the shards run: `huggingface-jobs`, or the id of a Slurm cluster set up in Settings (Compute). Default: "huggingface-jobs".'),
+        timeout: Optional[str] = typer.Option(None, '--timeout', help='Each shard\'s time limit; always sent. Default: "2h".'),
+    ) -> None:
+        """What a read on Hugging Face Jobs would send and cost, with nothing sent or queued (POST /api/reading-at-scale/dry-run)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/reading-at-scale/dry-run"
+            params = None
+            payload = _build_json_payload({
+                "base_model": base_model,
+                "card": card,
+                "expected_pages_per_second": expected_pages_per_second,
+                "flavor": flavor,
+                "language": language,
+                "longest": longest,
+                "max_in_flight": max_in_flight,
+                "pages_may_leave": pages_may_leave,
+                "parent_job_id": parent_job_id,
+                "pass_name": pass_name,
+                "reader": reader,
+                "scope_ids": scope_ids,
+                "shard_size": shard_size,
+                "target": target,
+                "timeout": timeout,
+            }, {
+                "base_model": {'type': 'string', 'nullable': True, 'title': 'Base Model', 'description': '`vlm` only: the card is a PEFT adapter on this base model (a Hub repo); the Job loads the base, then the adapter on it (#5977).', 'x-cli-required': False},
+                "card": {'type': 'string', 'title': 'Card', 'description': 'The reader: a Kraken reader id, a trained vision model (`fichero-trained/<name>`, its Hugging Face build), or a Hub repo.', 'x-cli-required': True},
+                "expected_pages_per_second": {'type': 'number', 'exclusiveMinimum': True, 'nullable': True, 'title': 'Expected Pages Per Second', 'description': "A pilot's measured rate: the estimate of GPU-hours the Inspector sets beside what it took.", 'minimum': 0.0, 'x-cli-required': False},
+                "flavor": {'type': 'string', 'title': 'Flavor', 'description': 'Hugging Face hardware for each shard (ignored on a cluster).', 'default': 't4-small', 'x-cli-required': False},
+                "language": {'type': 'string', 'nullable': True, 'title': 'Language', 'x-cli-required': False},
+                "longest": {'type': 'integer', 'maximum': 10000.0, 'minimum': 256.0, 'title': 'Longest', 'description': 'Pixels on the longer side each image is read at.', 'default': 2000, 'x-cli-required': False},
+                "max_in_flight": {'type': 'integer', 'maximum': 500.0, 'minimum': 1.0, 'title': 'Max In Flight', 'description': 'Shards running at once.', 'default': 10, 'x-cli-required': False},
+                "pages_may_leave": {'type': 'boolean', 'title': 'Pages May Leave', 'description': "The person's yes for these pages (or their IIIF addresses) to go to Hugging Face.", 'default': False, 'x-cli-required': False},
+                "parent_job_id": {'type': 'string', 'nullable': True, 'title': 'Parent Job Id', 'description': 'The recipe step that sends this run: the run shows under it in Activity (`activity.remote-under-its-step`).', 'x-cli-required': False},
+                "pass_name": {'type': 'string', 'nullable': True, 'title': 'Pass Name', 'x-cli-required': False},
+                "reader": {'type': 'string', 'title': 'Reader', 'description': '`kraken` (a Kraken reader on this Mac) or `vlm` (a vision model).', 'default': 'kraken', 'x-cli-required': False},
+                "scope_ids": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Scope Ids', 'description': 'Folders or pages to read: images here, or pages imported by reference over IIIF.', 'x-cli-required': True},
+                "shard_size": {'type': 'integer', 'maximum': 10000.0, 'minimum': 1.0, 'title': 'Shard Size', 'default': 50, 'x-cli-required': False},
+                "target": {'type': 'string', 'title': 'Target', 'description': 'Where the shards run: `huggingface-jobs`, or the id of a Slurm cluster set up in Settings (Compute).', 'default': 'huggingface-jobs', 'x-cli-required': False},
+                "timeout": {'type': 'string', 'title': 'Timeout', 'description': "Each shard's time limit; always sent.", 'default': '2h', 'x-cli-required': False},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
     @target_app.command("a-run-s-shards-and-what-landed", hidden=True)
     @target_app.command("job-status")
     def reading_at_scale_job_status_get(

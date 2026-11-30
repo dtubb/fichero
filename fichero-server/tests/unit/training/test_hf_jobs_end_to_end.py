@@ -80,3 +80,28 @@ def test_a_step_read_on_huggingface_runs_through_the_real_client_and_lands_under
     row = read_job.remote_row(status)
     assert status["far_state"] == "done" and row["shards"] == "2 of 2 shards" and row["pages_landed"] == 3
     assert json.loads(jobs.read_job(db, job_id)["detail"])["shards"]["0"]["state"] == "landed"
+
+
+def test_a_dry_run_of_a_read_says_what_would_be_sent_and_sends_and_queues_nothing(db, tmp_path, monkeypatch, hub):
+    standin, target = hub
+    monkeypatch.setattr(read_job, "resolve_step", lambda request, bucket: {
+        "reader": "vlm", "card": request.card, "model": "/work/models/student", "prompt": "Read the line.",
+        "lines_per_call": 1, "language": "es"})
+    photos = Path(db.path).parent / "files"
+    photos.mkdir(parents=True, exist_ok=True)
+    folder = Document(name="Folder", doc_type=DocType.folder)
+    db.save(folder)
+    for i in range(3):
+        Image.new("RGB", (300, 400)).save(photos / f"p{i}.jpg")
+        db.save(Document(name=f"p{i}.jpg", doc_type=DocType.file, file_type=FileType.image, path=str(photos / f"p{i}.jpg"),
+                         parent_id=folder.id, sequence=i))
+    request = ReadAtScaleRequest(scope_ids=[folder.id], reader="vlm", card="fichero-trained/sergio", shard_size=2,
+                                 pages_may_leave=True, flavor="t4-small", timeout="2h", max_in_flight=1)
+    plan = read_job.dry_run(db, request, target_factory=lambda: target)
+    assert plan["image"].startswith("ghcr.io/") and plan["script"] == "runner.py" and plan["sent"] is False
+    assert plan["inputs"]["pages"] == 3 and plan["inputs"]["shards"] == 2 and plan["inputs"]["package_bytes"] > 0
+    assert plan["flavor"] == "t4-small" and plan["price_per_hour_usd"] and plan["longest_hours"] == 4
+    assert standin.started == [] and not (tmp_path / "buckets").exists()
+    assert db.execute_fetchone("SELECT count(*) FROM jobs")[0] == 0
+    with pytest.raises(read_job.PagesMayNotLeave):
+        read_job.dry_run(db, request.model_copy(update={"pages_may_leave": False}), target_factory=lambda: target)

@@ -143,6 +143,20 @@ async def start_reading_at_scale(
     return ReadingStarted(**result.result)
 
 
+@router.post("/dry-run", summary="What a read on Hugging Face Jobs would send and cost, with nothing sent or queued")
+async def dry_run_reading_at_scale(request: ReadAtScaleRequest, db: Database = Depends(get_library_database)) -> dict[str, Any]:
+    """The same refusals as a start (403 without the yes, 412 without a token, 422 for a reader that cannot go), then the
+    image, script, inputs, hardware, time limit, price and longest run. Nothing is queued, sent or spent."""
+    try:
+        return _read_job().dry_run(db, request)
+    except _read_job().PagesMayNotLeave as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except _refusals()[0] as exc:
+        raise HTTPException(status_code=412, detail=str(exc)) from exc
+    except (_refusals()[1], ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @router.get("/jobs/{job_id}", response_model=ReadingJobStatus, summary="A reading run's shards and what landed")
 async def reading_job_status(job_id: str, db: Database = Depends(get_library_database)) -> ReadingJobStatus:
     try:

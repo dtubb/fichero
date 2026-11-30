@@ -6737,6 +6737,28 @@ def fichero_reading_at_scale_start(
     return _rt.call("POST", "/api/reading-at-scale", json=_rt.body({"base_model": base_model, "card": card, "expected_pages_per_second": expected_pages_per_second, "flavor": flavor, "language": language, "longest": longest, "max_in_flight": max_in_flight, "pages_may_leave": pages_may_leave, "parent_job_id": parent_job_id, "pass_name": pass_name, "reader": reader, "scope_ids": scope_ids, "shard_size": shard_size, "target": target, "timeout": timeout}))
 
 
+def fichero_reading_at_scale_dry_run(
+    *,
+    base_model: Annotated[Optional[str], Field(description='`vlm` only: the card is a PEFT adapter on this base model (a Hub repo); the Job loads the base, then the adapter on it (#5977).')] = None,
+    card: Annotated[str, Field(description='The reader: a Kraken reader id, a trained vision model (`fichero-trained/<name>`, its Hugging Face build), or a Hub repo.')],
+    expected_pages_per_second: Annotated[Optional[float], Field(description="A pilot's measured rate: the estimate of GPU-hours the Inspector sets beside what it took.")] = None,
+    flavor: Annotated[Optional[str], Field(description='Hugging Face hardware for each shard (ignored on a cluster). Default: "t4-small".')] = None,
+    language: Annotated[Optional[str], Field(description='Language.')] = None,
+    longest: Annotated[Optional[int], Field(description='Pixels on the longer side each image is read at. Default: 2000.')] = None,
+    max_in_flight: Annotated[Optional[int], Field(description='Shards running at once. Default: 10.')] = None,
+    pages_may_leave: Annotated[Optional[bool], Field(description="The person's yes for these pages (or their IIIF addresses) to go to Hugging Face. Default: false.")] = None,
+    parent_job_id: Annotated[Optional[str], Field(description='The recipe step that sends this run: the run shows under it in Activity (`activity.remote-under-its-step`).')] = None,
+    pass_name: Annotated[Optional[str], Field(description='Pass Name.')] = None,
+    reader: Annotated[Optional[str], Field(description='`kraken` (a Kraken reader on this Mac) or `vlm` (a vision model). Default: "kraken".')] = None,
+    scope_ids: Annotated[list[Any], Field(description='Folders or pages to read: images here, or pages imported by reference over IIIF.')],
+    shard_size: Annotated[Optional[int], Field(description='Shard Size. Default: 50.')] = None,
+    target: Annotated[Optional[str], Field(description='Where the shards run: `huggingface-jobs`, or the id of a Slurm cluster set up in Settings (Compute). Default: "huggingface-jobs".')] = None,
+    timeout: Annotated[Optional[str], Field(description='Each shard\'s time limit; always sent. Default: "2h".')] = None,
+) -> Any:
+    'What a read on Hugging Face Jobs would send and cost, with nothing sent or queued\n\nThe same refusals as a start (403 without the yes, 412 without a token, 422 for a reader that cannot go), then the\nimage, script, inputs, hardware, time limit, price and longest run. Nothing is queued, sent or spent.\n\nRoute: POST /api/reading-at-scale/dry-run (toolset `reading-at-scale`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/reading-at-scale/dry-run", json=_rt.body({"base_model": base_model, "card": card, "expected_pages_per_second": expected_pages_per_second, "flavor": flavor, "language": language, "longest": longest, "max_in_flight": max_in_flight, "pages_may_leave": pages_may_leave, "parent_job_id": parent_job_id, "pass_name": pass_name, "reader": reader, "scope_ids": scope_ids, "shard_size": shard_size, "target": target, "timeout": timeout}))
+
+
 def fichero_reading_at_scale_job_status(
     *,
     job_id: Annotated[str, Field(description='Job Id')],
@@ -10660,6 +10682,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_providers_check_api_key_status", "providers", "GET", "/api/providers/{provider_type}/api-key/status", fichero_providers_check_api_key_status),
     GeneratedTool("fichero_providers_test_connection", "providers", "POST", "/api/providers/{provider_type}/test", fichero_providers_test_connection),
     GeneratedTool("fichero_reading_at_scale_start", "reading-at-scale", "POST", "/api/reading-at-scale", fichero_reading_at_scale_start),
+    GeneratedTool("fichero_reading_at_scale_dry_run", "reading-at-scale", "POST", "/api/reading-at-scale/dry-run", fichero_reading_at_scale_dry_run),
     GeneratedTool("fichero_reading_at_scale_job_status", "reading-at-scale", "GET", "/api/reading-at-scale/jobs/{job_id}", fichero_reading_at_scale_job_status),
     GeneratedTool("fichero_reading_at_scale_cancel_job", "reading-at-scale", "POST", "/api/reading-at-scale/jobs/{job_id}/cancel", fichero_reading_at_scale_cancel_job),
     GeneratedTool("fichero_reading_at_scale_catch_up_job", "reading-at-scale", "POST", "/api/reading-at-scale/jobs/{job_id}/catch-up", fichero_reading_at_scale_catch_up_job),

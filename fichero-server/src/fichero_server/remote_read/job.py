@@ -155,13 +155,9 @@ def cluster_target(cluster_id: str) -> Callable[[], Any]:
     return refuse
 
 
-def start(db: Any, request: ReadAtScaleRequest, *, started_by: str,
-          target_factory: Callable[[], Any] | None = None, stage: tuple[str, ...] = ("read",)) -> dict[str, Any]:
-    """Queue the run. `stage`: the steps each page goes through where it runs (`package.STAGES`): a recipe sends its
-    lines and its read placed at one place as one stage (`compute.recipe.fuse-same-place-steps`)."""
+def _refuse_unless_it_may_go(db: Any, request: ReadAtScaleRequest, stage: tuple[str, ...]) -> None:
+    """The refusals before anything is queued or built: the yes, the app's places, the project, the scope, the stage, the parent."""
     from fichero_server.remote_read.package import STAGES, NotSendable
-
-    from fichero_server.training.hf_jobs import HfJobsTarget
 
     if not request.pages_may_leave:
         where = "Hugging Face" if request.target == TARGET else f"the cluster {request.target}"
@@ -180,6 +176,52 @@ def start(db: Any, request: ReadAtScaleRequest, *, started_by: str,
         parent = jobs.read_job(db, request.parent_job_id)
         if parent is None or parent["kind"] not in STEP_KINDS:
             raise ValueError(f"parent_job_id {request.parent_job_id!r} is not a step job of this library")
+
+
+def dry_run(db: Any, request: ReadAtScaleRequest, *, target_factory: Callable[[], Any] | None = None,
+            stage: tuple[str, ...] = ("read",)) -> dict[str, Any]:
+    """What `start` + `run` would send, with nothing queued, sent or spent: the same refusals as a start, the package built in
+    a scratch folder and thrown away, then the image, the script, the inputs, the hardware, the time limit, the price and
+    the longest the run could take at the shard limit. The person reads this before the real send."""
+    import tempfile
+
+    from fichero_server.remote_read.package import RUNNER, ReadStep, build_read_package
+    from huggingface_hub._jobs_api import DEFAULT_UV_IMAGE  # what `run_uv_job` runs in unless told otherwise
+
+    from fichero_server.training.hf_jobs import HfJobsTarget, job_root
+
+    _refuse_unless_it_may_go(db, request, stage)
+    target = (target_factory or (HfJobsTarget if request.target == TARGET else cluster_target(request.target)))()
+    step = resolve_step(request, bucket=getattr(target, "bucket", None))
+    with tempfile.TemporaryDirectory(prefix="fichero-dry-run-") as scratch:
+        made = build_read_package(
+            db, job_id="dry-run", scope_ids=request.scope_ids, out_dir=Path(scratch) / "pkg", shard_size=request.shard_size,
+            longest=request.longest, library_root=Path(db.path).parent, stage=tuple(stage),
+            step=ReadStep(**{k: v for k, v in step.items() if k in ReadStep.__dataclass_fields__}))
+        size = sum(f.stat().st_size for f in (Path(scratch) / "pkg").rglob("*") if f.is_file())
+    shards, seconds = len(made.shards), _timeout_seconds(request.timeout)
+    waves = -(-shards // request.max_in_flight)
+    root = job_root("<job>")
+    return {"target": request.target, "image": DEFAULT_UV_IMAGE, "script": RUNNER.name, "reader": step["reader"], "card": request.card,
+            "inputs": {"pages": len(made.sources), "shards": shards, "skipped": made.skipped, "package_bytes": size},
+            "flavor": request.flavor, "timeout": request.timeout, "price_per_hour_usd": target.price_per_hour(request.flavor),
+            "max_in_flight": request.max_in_flight, "longest_hours": waves * seconds / 3600,
+            "script_args": ["--package", f"{root}/data", "--shard", "<n>", "--out", f"{root}/out"],
+            "sent": False}
+
+
+def _timeout_seconds(text: str) -> int:
+    """`2h`, `90m`, `30s` or bare seconds."""
+    return int(text[:-1]) * {"h": 3600, "m": 60, "s": 1}[text[-1]] if text[-1] in "hms" else int(text)
+
+
+def start(db: Any, request: ReadAtScaleRequest, *, started_by: str,
+          target_factory: Callable[[], Any] | None = None, stage: tuple[str, ...] = ("read",)) -> dict[str, Any]:
+    """Queue the run. `stage`: the steps each page goes through where it runs (`package.STAGES`): a recipe sends its
+    lines and its read placed at one place as one stage (`compute.recipe.fuse-same-place-steps`)."""
+    from fichero_server.training.hf_jobs import HfJobsTarget
+
+    _refuse_unless_it_may_go(db, request, stage)
     target = (target_factory or (HfJobsTarget if request.target == TARGET else cluster_target(request.target)))()
     # no token (or key): refused here, by name
     step = resolve_step(request, bucket=getattr(target, "bucket", None))
