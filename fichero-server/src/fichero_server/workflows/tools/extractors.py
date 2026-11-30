@@ -1742,18 +1742,6 @@ def _build_alias_index(db) -> list[tuple[str, str]]:
     return pairs
 
 
-def _object_ids_by_name(alias_pairs: list[tuple[str, str]]) -> dict[str, str]:
-    """Lowered name -> entity id from the section's alias pairs, one pass.
-
-    Names the index leaves out (shorter than `_MIN_ALIAS_LENGTH`, on the
-    stoplist) are absent, so an object spelled as one stays a literal.
-    """
-    ids: dict[str, str] = {}
-    for name_lower, entity_id in alias_pairs:
-        ids.setdefault(name_lower, entity_id)
-    return ids
-
-
 def _scan_for_mentioned_entities(
     text: str,
     alias_pairs: list[tuple[str, str]],
@@ -2580,7 +2568,6 @@ def _write_kg_rows(
     except Exception as exc:
         logger.warning("alias index build failed: %s", exc)
         alias_pairs = []
-    alias_ids = _object_ids_by_name(alias_pairs)
 
     # Event grounding guard (#1114 issue 3) — drop items whose event
     # name has no content token in the source text. Operates only on
@@ -3251,7 +3238,6 @@ def _write_kg_rows(
                 svo_subject=stem,
                 svo_verb=slug_verb(verb) if verb else None,
                 svo_object=obj or None,
-                object_name_ids=alias_ids,
                 # Provider attribution + confidence + language (#1113).
                 provider=base_provider_label,
                 model=claim_model_label,
@@ -3331,7 +3317,6 @@ def _write_kg_rows(
                     svo_subject=None,
                     svo_verb=slug_verb(verb) if verb else None,
                     svo_object=obj or None,
-                    object_name_ids=alias_ids,
                     provider=base_provider_label,
                     model=claim_model_label,
                     language=detected_language,
@@ -3485,7 +3470,6 @@ def _write_kg_rows(
             svo_subject=canonical,
             svo_verb=slug_verb(verb) if verb else None,
             svo_object=obj or None,
-            object_name_ids=alias_ids,
             # English display normalizations (#4494 follow-up) — display only.
             predicate_verb_en=predicate_verb_en,
             object_phrase_en=object_phrase_en,
