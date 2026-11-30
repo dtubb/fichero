@@ -39,6 +39,7 @@ from fichero_server.models.reading_orders import (
     OrderNeedsRenumbering,
     ReadingOrder,
     ReadingOrderEntry,
+    ReadingOrderKind,
     midpoint,
 )
 from fichero_server.models.typed_links import TypedLink
@@ -219,6 +220,11 @@ def _action_item_order_create(db: Database, params: ItemOrderCreateParams, ctx: 
         raise HTTPException(
             status_code=422,
             detail="As Filed is the library's own order and is never stored; pick another name",
+        )
+    if params.kind.strip() == ReadingOrderKind.flow.value:
+        raise HTTPException(
+            status_code=422,
+            detail="a flow follows text from one line to the next, so it cannot order items; pick another kind",
         )
     document_id = _owner_document_id(db, params.owner_kind, params.owner_id)
     order = ReadingOrder(

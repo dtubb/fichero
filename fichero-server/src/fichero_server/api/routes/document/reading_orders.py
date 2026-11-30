@@ -71,6 +71,17 @@ def _live_order(db: Database, order_id: str) -> ReadingOrder:
     return row
 
 
+def _segment_order(db: Database, order_id: str) -> ReadingOrder:
+    """A live order of segments: an item order holds pages and documents, so a segment or line action refuses it."""
+    row = _live_order(db, order_id)
+    if row.owner_kind is not None:
+        raise HTTPException(
+            status_code=422,
+            detail=f"{order_id} is an order of items, not of segments; use the item order actions",
+        )
+    return row
+
+
 def seeded_entries(order_id: str, rows: list[Segment]) -> list[ReadingOrderEntry]:
     """Entries for `rows` (already in page order): a row whose parent segment is in `rows` sits UNDER the
     parent's entry, positions counted among its siblings. A flat seed listed a line twice in the app, under
@@ -308,7 +319,7 @@ def order_for_text(db: Database, order_id: str) -> ReadingOrder:
     missing order the same way: a text assembled from an order nobody can read
     back would be a page whose sequence has no record.
     """
-    return _live_order(db, order_id)
+    return _segment_order(db, order_id)
 
 
 # ---------------------------------------------------------------------------
@@ -443,7 +454,7 @@ def _action_order_place(db: Database, params: ReadingOrderPlaceParams, ctx: Acti
     everything after it.
     """
     assert_not_provisional(params.segment_id, what="segment_id")
-    order = _live_order(db, params.order_id)
+    order = _segment_order(db, params.order_id)
 
     segment = db.get(Segment, params.segment_id)
     if segment is None or segment.deleted_at is not None:
@@ -563,7 +574,7 @@ def _action_order_remove(db: Database, params: ReadingOrderRemoveParams, ctx: Ac
     entry = db.get(ReadingOrderEntry, params.entry_id)
     if entry is None:
         raise HTTPException(status_code=404, detail=f"Entry not found: {params.entry_id}")
-    order = _live_order(db, entry.order_id)
+    order = _segment_order(db, entry.order_id)
 
     before_state = {
         "entry_id": entry.id,
@@ -743,7 +754,7 @@ def _action_order_renumber(
     together) silently breaks undo in a different action. The test
     `TestRenumberingIsOrderPreserving` is what would catch that.
     """
-    order = _live_order(db, params.order_id)
+    order = _segment_order(db, params.order_id)
     rows = list(db.query(ReadingOrderEntry, order_id=order.id))
     by_level: dict[str | None, list[ReadingOrderEntry]] = {}
     for row in rows:
@@ -808,7 +819,7 @@ def _action_order_sequence(db: Database, params: ReadingOrderSequenceParams, ctx
     """Order by clicking (`segment-editor.order-by-clicking`): the clicked segments read in click order, first at their
     level or right after `after_segment_id`; the rest keep their relative order around them. The level is numbered
     1, 2, 3 ... again. ONE action for the whole sequence, one undo (never one per click)."""
-    order = _live_order(db, params.order_id)
+    order = _segment_order(db, params.order_id)
     by_segment = {row.segment_id: row for row in db.query(ReadingOrderEntry, order_id=order.id)}
     wanted = list(dict.fromkeys(params.segment_ids + ([params.after_segment_id] if params.after_segment_id else [])))
     missing = [segment_id for segment_id in wanted if segment_id not in by_segment]
@@ -860,7 +871,7 @@ def _action_order_sequence(db: Database, params: ReadingOrderSequenceParams, ctx
 def _action_order_restore_positions(db: Database, params: ReadingOrderRestorePositionsParams, ctx: ActionContext):
     """The inverse of `reading_order.sequence`: entries put back at the positions recorded. An entry since removed is
     skipped (its own undo brings it back where it was)."""
-    order = _live_order(db, params.order_id)
+    order = _segment_order(db, params.order_id)
     before: dict[str, float] = {}
     for entry_id, position in params.positions.items():
         row = db.get(ReadingOrderEntry, entry_id)
@@ -926,7 +937,7 @@ def _action_order_move(db: Database, params: ReadingOrderMoveParams, ctx: Action
     """A drag in the segment list (`segment-editor.list-drag-reorder`): the dragged segments' entries move to a place
     under a parent, keeping their relative order; the target level is numbered 1, 2, 3 ... again. All or nothing,
     ONE action, one undo."""
-    order = _live_order(db, params.order_id)
+    order = _segment_order(db, params.order_id)
     by_segment = {row.segment_id: row for row in db.query(ReadingOrderEntry, order_id=order.id)}
     moved_ids = list(dict.fromkeys(params.segment_ids))
     named = moved_ids + [s for s in (params.parent_segment_id, params.after_segment_id) if s]
@@ -986,7 +997,7 @@ def _action_order_move(db: Database, params: ReadingOrderMoveParams, ctx: Action
 )
 def _action_order_restore_places(db: Database, params: ReadingOrderRestorePlacesParams, ctx: ActionContext):
     """The inverse of `reading_order.move`: entries put back at the positions and parents recorded."""
-    order = _live_order(db, params.order_id)
+    order = _segment_order(db, params.order_id)
     in_order = {row.id: row for row in db.query(ReadingOrderEntry, order_id=order.id)}
     for entry_id, place in params.places.items():
         if place.parent_entry_id is not None and (place.parent_entry_id == entry_id or place.parent_entry_id not in in_order):
@@ -1206,7 +1217,7 @@ async def order_neighbours(
     """
     if not order_id:
         raise _as_http_error(OrderNotNamed())
-    _live_order(db, order_id)
+    _segment_order(db, order_id)
 
     entry = next(
         (row for row in db.query(ReadingOrderEntry, order_id=order_id)

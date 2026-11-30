@@ -112,3 +112,43 @@ def test_an_item_order_lists_its_entries_paged_and_the_segment_route_refuses_it(
     with pytest.raises(HTTPException) as refused:
         asyncio.run(list_order_entries(order, parent_entry_id=None, db=db))
     assert refused.value.status_code == 422
+
+
+def test_an_item_order_cannot_be_a_flow(db):
+    folder = _node(db, DocType.folder, "f")
+    with pytest.raises(HTTPException) as refused:
+        _order(db, folder, "lines", "flow")
+    assert refused.value.status_code == 422
+    assert "flow" in refused.value.detail
+
+
+def test_the_segment_and_line_actions_refuse_an_item_order(db):
+    folder = _node(db, DocType.folder, "f")
+    page = _node(db, DocType.page, "p", folder.id)
+    line = _segment(db, page, 0.1)
+    order = _order(db, folder)["order_id"]
+    placed = _run(db, "item_order.place", {"order_id": order, "item_id": page.id, "at_end": True})
+    for action, params in (
+        ("reading_order.place", {"order_id": order, "segment_id": line.id}),
+        ("reading_order.remove", {"entry_id": placed["entry_id"]}),
+    ):
+        with pytest.raises(HTTPException) as refused:
+            _run(db, action, params)
+        assert refused.value.status_code == 422, action
+    assert [e.item_id for e in db.query(ReadingOrderEntry, order_id=order)] == [page.id]
+
+
+def test_the_entries_route_answers_a_segment_flow_with_a_refusal_not_a_500(db):
+    import asyncio
+
+    from fichero_server.api.routes.document.organize import item_order_entries
+
+    folder = _node(db, DocType.folder, "f")
+    page = _node(db, DocType.page, "p", folder.id)
+    line = _segment(db, page, 0.1)
+    flow = _run(db, "reading_order.create", {
+        "document_id": page.id, "pass_id": line.pass_id, "name": "lines", "kind": "flow"})["order_id"]
+    _run(db, "reading_order.place", {"order_id": flow, "segment_id": line.id})
+    with pytest.raises(HTTPException) as refused:
+        asyncio.run(item_order_entries(flow, None, limit=10, offset=0, x_fichero_library_path=None, db=db))
+    assert refused.value.status_code == 422
