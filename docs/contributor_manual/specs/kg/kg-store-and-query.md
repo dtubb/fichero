@@ -240,10 +240,9 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
   from the link table's rows (ids and counts) and the names' id, name and type, never by
   hydrating every statement into a model: 4.4 s and about 1 GB at 50,000 statements today, for a
   graph of 12,500 nodes and 67,000 edges; 20 s and 8.5 GB at 500,000. Built: `build_full_graph`
-  and `build_full_cooccurrence` read plain column rows (`Database.kg_graph_rows`) and build the
-  graph from them (`knowledge/graph.py::build_graph`, fed named rows), so no `KnowledgeClaim` or
-  `KnowledgeEntity` is made; the cold build at 50,000 statements measured 2.0 s on the perf
-  case. Not built: it reads the statements table's columns (ids, JSON lists, metadata), not the
+  and `build_full_cooccurrence` read plain column records (`Database.query_fields`) and build the
+  graph from them (`knowledge/graph.py::build_graph`), so no `KnowledgeClaim` or
+  `KnowledgeEntity` is made; the time is not re-measured on this path. Not built: it reads the statements table's columns (ids, JSON lists, metadata), not the
   link table, and memory is not measured. Pinned: `tests/unit/kg/test_graph.py::TestCachedGraphFromRows`.
   *Test:* a case in `test_kg_graph_build_perf.py`
   (not yet written).
