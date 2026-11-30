@@ -7,6 +7,9 @@
 > pinning test cited by name in the test's docstring.
 > Status: APPROVED — creative director ratified; shipped.
 
+
+> Tags and colour labels on sidebar rows, and the sidebar's Tags section, are specified in `../source/attributes-and-prototypes.md`, section 6 (`proto.app.tags-shown-everywhere`, `proto.tags.find-and-filter`).
+
 ## Intent (the design)
 
 The sidebar IS the library's file tree. Users create, rename, move, and delete

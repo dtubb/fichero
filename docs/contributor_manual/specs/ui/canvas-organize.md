@@ -18,6 +18,9 @@
 > `canvas-organize.*`.
 > Tags: [OK] built · [PARTIAL] exists in part / not wired · [GAP] not built · [BROKEN] seen fail.
 
+
+> Tags and colour labels on canvas cards are specified in `../source/attributes-and-prototypes.md`, section 6 (`proto.app.tags-shown-everywhere`).
+
 ## Intent
 
 A researcher in a box of loose papers keeps finding the same things: two halves of one sheet; the

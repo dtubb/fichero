@@ -14,6 +14,9 @@
 > Tags: **[OK]** behaves this way today · **[PARTIAL]** implemented, not fully verified/tested
 > · **[BROKEN]** regression, code contradicts the line · **[GAP]** intended, never built.
 
+
+> Tags and colour labels on item-list rows are specified in `../source/attributes-and-prototypes.md`, section 6 (`proto.app.tags-shown-everywhere`).
+
 ## Intent (the design)
 
 This spec is the OTHER axis from `modes-to-panes.md`. That spec rules that everything the

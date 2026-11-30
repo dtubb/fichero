@@ -238,6 +238,35 @@ over, and an accepted proposal is the person's. A run reads the effective protot
 works on (so the Catalogue stage's optional fields are the folder's effective declarations, and a
 table extraction asks the questions of the unit's effective prototype), never only the node's own key.
 
+### 6. Tags and colour labels: attributes everyone sees (owner 2026-11-30)
+
+A person marks items the way the Finder does: a coloured label and any number of named tags, seen
+wherever the item shows (the sidebar, an item list, the canvas, the Inspector) and usable to find and
+filter. They are attributes, so they live in this spec and its one value walk, not in a second system.
+
+- **A tag is a project word with an optional colour.** The project keeps its tag list (name, colour,
+  order) beside its prototypes' vocabularies. The colours are the Finder's seven (red, orange,
+  yellow, green, blue, purple, grey) drawn with the system colours, so they read the same in light
+  and dark mode. A new project starts with the seven colour tags, named for their colours in the
+  project's language, as the Finder does; a person renames them, adds more, or removes one.
+- **An item's tags are one attribute, `tags`**, a list of tag names, on any node: a folder, a
+  document, a page, a region. It is set through the audited action layer (one `node.set_tags`
+  action: add, remove, replace), so it is undoable, shows in the record of who set what, and reaches
+  the app, the CLI and the MCP tools through the one generated route. A run never sets tags unless a
+  recipe step is told to propose them, and a proposal is the person's only when accepted (section 5).
+- **The colour label is the item's first coloured tag**, as in the Finder: no separate colour field.
+- **Tags do not pass down by default.** A tag on a folder marks the folder, not what is inside it (the
+  Finder's rule). Filtering by a folder's tag can include what is inside it on request.
+- **The star stays as it is** (`is_starred` on a document; a star at a place on the page is a region
+  mark). It is not a tag.
+- **Where they show.** Sidebar and item-list rows: the coloured dots trailing the name, overlapping
+  when there are several, as in the Finder. Canvas cards: the same dots in the card's corner, plus a
+  thin tinted edge in the label colour. Inspector: a token field of tags with completion from the
+  project's list. Context menu and Edit menu: "Tags..." with the seven colour circles on one line, as
+  the Finder's menu has, and the item's current tags checked. The sidebar gains a Tags section listing
+  the project's tags; choosing one shows every item with it. Search takes `tag:<name>`.
+- **Shared libraries** carry tags with the item; a person's tag is theirs in the record.
+
 ## Behaviors
 
 - `proto.kind.own-and-inherited-by-level` — **[OK]** (#5365, #6282) a node's effective prototype is
@@ -303,6 +332,34 @@ table extraction asks the questions of the unit's effective prototype), never on
   (<model>)", a person's name), greys an inherited or default value, and lets a person set the node's
   own kind or clear it. Test: fichero/Tests/Unit/general/Views/Inspector/EffectiveAttributesOriginTests.swift.
 
+- `proto.tags.project-list-with-colours` — **[GAP]** (#7182; owner 2026-11-30) a project has a tag list
+  (name, optional colour from the Finder's seven, order); a new project starts with the seven colour
+  tags named in the project's language; a tag can be renamed (every item follows), added, removed
+  (removed from every item, undoable). Test: test_project_tags (to write).
+- `proto.tags.one-attribute-on-any-node` — **[PARTIAL]** (#7182; owner 2026-11-30) `tags` is one list
+  attribute on a folder, document, page or region, set only through the audited `node.set_tags`
+  action (add, remove, replace; undoable; recorded with who set it); the existing `tags` lists on
+  notes and markup are the same words from the same project list, not a second vocabulary. Exists:
+  `tags` fields on notes, workflows and markup in `models/__init__.py`; nothing on folders, documents
+  or pages. Test: test_node_set_tags (to write).
+- `proto.tags.label-is-first-coloured-tag` — **[GAP]** (#7182; owner 2026-11-30) an item's colour label is
+  its first coloured tag; there is no other colour field. Test: in test_node_set_tags (to write).
+- `proto.tags.not-inherited` — **[GAP]** (#7182; owner 2026-11-30) a folder's tag is not a value of what is
+  inside it; a tag filter includes the folder's contents only when asked. Test:
+  test_tag_filter (to write).
+- `proto.tags.find-and-filter` — **[GAP]** (#7182; owner 2026-11-30) the items route filters by one or more
+  tags; search takes `tag:<name>`; the sidebar's Tags section lists the project's tags with counts.
+  Test: test_tag_filter (to write).
+- `proto.app.tags-shown-everywhere` — **[GAP]** (#7182; owner 2026-11-30) sidebar rows, item-list rows and
+  canvas cards show the item's tag dots trailing the name (overlapped when several, as in the Finder);
+  a canvas card also gets a thin edge in its label colour; light and dark mode both read; VoiceOver
+  reads the tag names. Test: TagDotsTests (to write).
+- `proto.app.tags-menu-and-inspector` — **[GAP]** (#7182; owner 2026-11-30) the context menu and Edit menu
+  have "Tags..." with the seven colour circles on one line and the current tags checked (several
+  selected items: a tag shows as on, off or mixed); the Inspector has a token field with completion
+  from the project's list; both call `node.set_tags` and undo with Command-Z. Test:
+  TagsMenuTests (to write).
+
 ## Build order
 
 ### Stage 1 — The two walks in the engine
@@ -332,6 +389,22 @@ table extraction asks the questions of the unit's effective prototype), never on
 - Tests: fichero/Tests/Unit/general/Views/Inspector/EffectiveAttributesOriginTests.swift
 - Depends on: 2.1
 - Size: S
+
+### Stage 3 — Tags and colour labels (owner 2026-11-30)
+#### Step 3.1 — The project's tag list and the one tags action
+- Behaviours: `proto.tags.project-list-with-colours`, `proto.tags.one-attribute-on-any-node`, `proto.tags.label-is-first-coloured-tag`
+- Tests: test_project_tags (to write), test_node_set_tags (to write)
+- Size: M
+#### Step 3.2 — Find and filter by tag
+- Behaviours: `proto.tags.not-inherited`, `proto.tags.find-and-filter`
+- Tests: test_tag_filter (to write)
+- Depends on: 3.1
+- Size: S
+#### Step 3.3 — Tags in the sidebar, the item list, the canvas, the menu and the Inspector
+- Behaviours: `proto.app.tags-shown-everywhere`, `proto.app.tags-menu-and-inspector`
+- Tests: TagDotsTests (to write), TagsMenuTests (to write)
+- Depends on: 3.2
+- Size: M
 
 `catalogue-export.md` stage 1 depends on steps 1.1 to 1.3 here; `../ui/catalogue-table.md` on 2.1.
 
@@ -363,4 +436,12 @@ overriding it; the effective prototype and the origin of every value asserted pe
 
 ## Open questions for the owner
 
-None open.
+1. **Tags on a folder: should its contents show the folder's colour?** Lean: no, as in the Finder; a
+   filter can include a folder's contents on request (`proto.tags.not-inherited`).
+2. **Should Fichero write its tags onto the original files on disk** (the Finder's own tags), so a
+   tag set here shows in the Finder too, and read Finder tags at import? Lean: read at import, never
+   write; the library's copy is Fichero's, the original is the person's.
+3. **The star: keep it separate, or make "Starred" one of the tags?** Lean: keep it separate, as
+   today (one path for each: the star is a mark, a tag is a word).
+4. **Can a recipe step propose tags** (for example, a reader that tags pages "has a map", "damaged")?
+   Lean: yes, as proposals the person accepts, like any other attribute a run proposes.
