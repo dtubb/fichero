@@ -1229,6 +1229,11 @@ landed again. One row in `GET /api/activity/jobs`, on the remote lane. Refused, 
 without `pages_may_leave: true` (403), without a Hugging Face token (412), or with a reader that cannot
 run off this Mac (422). Through the audited, non-undoable action `reading.start_at_scale`.
 
+`POST /api/reading-at-scale/dry-run` takes the same body as a start and answers what a start would send, with nothing
+queued, sent or spent: `image`, `script`, `script_args`, `inputs` (pages, shards, skipped, package bytes), `flavor`,
+`timeout`, `price_per_hour_usd`, `max_in_flight` and `longest_hours`. The refusals are a start's: 403 without the yes or
+where the app's places say no, 412 without a Hugging Face token, 422 for a reader that cannot run off this Mac.
+
 `GET /api/reading-at-scale/jobs/{job_id}` follows it: `state`, the `reason` in words, the shard
 `counts` (pending, submitted, landed, failed), each failed shard's reason and last lines, the
 `package` (sources, shards, pages skipped and why) and the `landing` counts. For a run on Hugging Face,
