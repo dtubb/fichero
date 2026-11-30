@@ -89970,7 +89970,7 @@
           "place": {
             "type": "string",
             "title": "Place",
-            "description": "this-mac, hf-jobs, cluster or provider"
+            "description": "this-mac, huggingface-jobs, cluster or provider"
           },
           "name": {
             "type": "string",
@@ -89996,6 +89996,12 @@
             "type": "string",
             "title": "Blocked",
             "description": "why the app cannot send there yet, though the model could run there",
+            "default": ""
+          },
+          "fix": {
+            "type": "string",
+            "title": "Fix",
+            "description": "what to open to make the place usable: `settings:ai` (add a Hugging Face token); empty when nothing the person can do helps",
             "default": ""
           }
         },
@@ -106730,6 +106736,20 @@
           "turn_on": {
             "$ref": "#/components/schemas/StepTurnOn",
             "nullable": true
+          },
+          "place": {
+            "type": "string",
+            "title": "Place",
+            "description": "where the step runs now: `this-mac` or `huggingface-jobs` (the id the route `POST /api/recipes/project/steps/place` takes)",
+            "default": "this-mac"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceOption"
+            },
+            "type": "array",
+            "title": "Places",
+            "description": "where the step can run, beside its model: this Mac and Hugging Face Jobs; a place it cannot use is listed with `why` and `fix`, never hidden (`designer.model.where-it-runs-is-part-of-the-choice`)"
           },
           "candidates": {
             "items": {
