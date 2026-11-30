@@ -9,8 +9,8 @@
 > code makes them pass. **Status: DRAFT.** A slice of the source model: read `source-model.md`
 > first (the rulings and the words), then `segments-and-geometry.md` (the segment this slice
 > extends). This file is the data-model home for georeferencing that `ui/library-view-modes.md`
-> says is missing (#5120). It owns **no screen**: the map view is left to a future UI spec (see
-> "Out of scope"). Every behaviour below is **[GAP]** with its issue unless it says otherwise.
+> says is missing (#5120). It owned no screen until 2026-11-30; by the owner's ruling of that day the map
+> surface is specified here ("The map surface") and the spec has a Build order. Every behaviour below is **[GAP]** with its issue unless it says otherwise.
 
 ## Intent
 
@@ -301,7 +301,7 @@ further real file from a different producer (a Mapwarper or QGIS export under a 
 licence) is still wanted, so one producer's reading of the format is not the only one tested.
 Each vendored file gets a row in `tests/unit/formats/fixtures/PROVENANCE.md`.
 
-## Out of scope (left to a future map-view UI spec)
+## Out of scope (left to a future map-view UI spec; narrowed by the ruling of 2026-11-30, see "The map surface")
 
 - The **map view**: placing GCPs by clicking on the scan and on a basemap, the side-by-side
   editor, residuals shown on the map, opacity and swipe.
@@ -684,6 +684,44 @@ Formats
   output from other software with a provenance row naming its source, licence and fetch date, and
   none is under a non-commercial or share-alike licence.
 
+### The map surface (ruled by the owner, 2026-11-30)
+
+The owner's ruling: this spec is to be DONE, screen included. A historical map is laid over a contemporary map by
+control points, and items and entities are linked to locations on either. So the map surface is no longer left to a
+future spec (#5128 is built here); what was "Out of scope" above is in scope except the 3D globe and serving warped
+tiles to others, which stay out. Details ruled the same day: a map with no control points is still a ground, for
+placing by hand, and gives no coordinates; a position reached through a georeferenced map is evidence, never
+written as the coordinate; the default ground is the project's historical map when one is marked, else the offline
+plain ground.
+
+What exists (read 2026-11-30): the engine's routes for a pass's transformation, transforming points, a segment's
+world shape and a page's GeoJSON (`api/routes/document/georeference.py`), with the IIIF and Allmaps round trip
+tested; in the app, a list of a page's georeferencing passes (`Models/InspectorMaking.swift`) and two MapKit maps
+that draw pins (`DatasetMapView.swift`, `KGMapView.swift`); no view draws a map image under or over anything, and
+no action makes a control point or a place segment by a click.
+
+- `source.geo.control-points-placed-on-scan-and-ground` — **[GAP]** (#5128, #4933 → #NEW-20) with a map page open
+  beside the contemporary ground, a person makes a control point by a click on the scan and a click on the ground
+  (or by typing coordinates with their CRS); each is a point segment in a georeferencing pass, one audited action
+  with undo; moving, retyping and withdrawing one are the same; the transformation is worked out again after each
+  change and every point shows its residual in the unit of the ground; points a machine proposed arrive unchosen
+  and are chosen or dismissed one by one; with fewer points than the transformation type needs the view says how
+  many are missing and draws no overlay. *Test (to write):* ControlPointEditorTests.swift,
+  test_control_point_actions.py.
+- `source.geo.overlay-drawn-over-the-contemporary-map` — **[GAP]** (#1755, #5128 → #NEW-20) a georeferenced map page is
+  drawn over the contemporary ground through its transformation, inside its mask, with a transparency control and a
+  swipe; several sheets can be shown at once, each switched on and off; the overlay is drawn on this Mac from the
+  project's own image and nothing is sent anywhere; with the plain ground it works with no network. This is the 2D
+  half of `source.geo.map-view-georeference-overlay`; the globe stays out. *Test (to write):* MapOverlayTests.swift
+  (the four corners of a fixture sheet land within its residual of their known coordinates).
+- `source.geo.items-and-entities-link-to-locations-on-either-map` — **[GAP]** (#5128, #4933 → #NEW-14) any item (a
+  page, an entry row, a folder) and any entity can be linked to a location on the contemporary ground (a point, a
+  line or an area with its CRS) or on a historical map image (a place segment on that page), by one audited action
+  with undo from the map or from the item's Inspector; the item lists its locations with which map each is on, who
+  set it and its basis; choosing one shows it on the map and choosing a mark selects the item everywhere; a
+  location on a georeferenced image also gives a world shape as evidence, and one on an image with no control
+  points gives none. *Test (to write):* test_locations_on_either_map.py, LocationLinkTests.swift.
+
 ## Changes this spec asks of other specs
 
 For the archive lane to apply; this file edits none of them. **Applied 2026-09-27**, all seven. The link-end request became a new behaviour, `source.link.end-is-entity` [GAP]. The point shape was already built (#4925), so it became a pointer.
@@ -709,6 +747,107 @@ For the archive lane to apply; this file edits none of them. **Applied 2026-09-2
   note that place reconciliation is specified in this file.
 - **`ui/library-view-modes.md`**, around lines 352-355 and 444: the data model for #1755 now has a
   home (this file); the map **surface** is still homeless until a map-view UI spec exists.
+
+## Build order
+
+Ruled by the owner on 2026-11-30: this spec is to be done, and it had no build order. This is the one build order
+for every map step (the place map's lines in `../explore/place.md` are built here too); a source audit that also
+covers this spec amends this section and adds no second one. Every `source.geo.*` line tagged PARTIAL says in its
+own text what is built and what is left; its step is finishing what is left, against the tests that line names.
+Engine before app; formats last.
+
+### Stage 1 — Control points, the pass and the transformation (engine)
+
+#### Step 1.1 — A control point is a segment in a pass, corrected alone; the mask; machine points unchosen
+- Behaviours: `source.geo.gcp-is-a-segment`, `source.geo.gcp-corrected-alone`, `source.geo.georef-is-a-pass`, `source.geo.mask`, `source.geo.machine-gcps-unchosen`
+- Tests: the tests each line names
+- Size: M
+
+#### Step 1.2 — The transformation is derived, typed and reports residuals; points measured on another image
+- Behaviours: `source.geo.transform-is-derived`, `source.geo.transformation-type`, `source.geo.residuals`, `source.geo.gcp-other-image`
+- Tests: the tests each line names
+- Depends on: 1.1
+- Size: M
+
+#### Step 1.3 — Any segment's world shape, and what lies outside the mask
+- Behaviours: `source.geo.world-shape`, `source.geo.outside-the-mask`
+- Tests: the tests each line names
+- Depends on: 1.2
+- Size: S
+
+### Stage 2 — The coordinate reference system is always said (engine)
+
+#### Step 2.1 — Explicit on the way in, WGS 84 in store, declared on what exists, unknown said
+- Behaviours: `source.geo.crs-explicit`, `source.geo.crs-stored-as-wgs84`, `source.geo.crs-exchange-default`, `source.geo.crs-unknown`, `source.geo.crs-declared-on-existing`
+- Tests: the tests each line names
+- Size: M
+
+#### Step 2.2 — PROJ and spatial queries shipped with the app
+- Behaviours: `source.geo.proj-at-build`, `source.geo.duckdb-spatial`
+- Tests: the tests each line names; a build test that the bundle converts a point with no network (to write)
+- Depends on: 2.1
+- Size: M
+
+### Stage 3 — Places and gazetteers (engine)
+
+#### Step 3.1 — A segment names a place; gazetteer candidates, the typed link and its query
+- Behaviours: `source.geo.place-segment-names-entity`, `source.geo.gazetteer-authorities`, `source.geo.gazetteer-candidates`, `source.geo.gazetteer-typed-record`, `source.geo.gazetteer-query`
+- Tests: the tests each line names
+- Size: M
+
+#### Step 3.2 — Gazetteers offline; a geocoder's hit is not an identity
+- Behaviours: `source.geo.gazetteer-offline`, `source.geo.geocoder-is-not-identity`
+- Tests: the tests each line names
+- Depends on: 3.1
+- Size: S
+
+### Stage 4 — Places over time, and places described in words (engine)
+
+#### Step 4.1 — Names and geometries with dates; a boundary from a map; the date a map depicts
+- Behaviours: `source.geo.names-over-time`, `source.geo.geometry-over-time`, `source.geo.boundary-from-map`, `source.geo.map-depicts-date`
+- Tests: the tests each line names
+- Depends on: 1.3, 3.1
+- Size: M
+
+#### Step 4.2 — Relative places and historical units
+- Behaviours: `source.geo.relative-place`, `source.geo.historical-units`
+- Tests: the tests each line names
+- Depends on: 4.1
+- Size: S
+
+### Stage 5 — The map surface (app, on the routes of stages 1 to 3)
+
+#### Step 5.1 — Control points placed on the scan and on the ground; the overlay drawn over the contemporary map
+- Behaviours: `source.geo.control-points-placed-on-scan-and-ground`, `source.geo.overlay-drawn-over-the-contemporary-map`, `source.geo.map-view-georeference-overlay`
+- Tests: ControlPointEditorTests.swift, MapOverlayTests.swift, test_control_point_actions.py (to write)
+- Depends on: 1.3, 2.1
+- Size: M
+
+#### Step 5.2 — Items and entities linked to locations on either map; a place put on a historical map by hand; the historical map as a ground
+- Behaviours: `source.geo.items-and-entities-link-to-locations-on-either-map`, `explore.place.placed-by-hand-on-a-historical-map`, `explore.place.unreferenced-map-is-a-ground-of-its-own`, `explore.place.two-grounds-one-selection`, `explore.place.historical-map-as-ground`
+- Tests: test_locations_on_either_map.py, test_place_on_a_map_image.py, LocationLinkTests.swift, HistoricalGroundTests.swift (to write)
+- Depends on: 5.1, 3.1
+- Size: M
+
+### Stage 6 — Formats in and out (engine)
+
+#### Step 6.1 — IIIF georeference in and out; control point tables
+- Behaviours: `source.geo.iiif-georef-in`, `source.geo.iiif-georef-out`, `source.geo.gcp-tables`
+- Tests: the tests each line names
+- Depends on: 1.2
+- Size: M
+
+#### Step 6.2 — World file and GeoTIFF; KML
+- Behaviours: `source.geo.world-file-geotiff`, `source.geo.kml`
+- Tests: a round trip of a vendored file per format (to write)
+- Depends on: 6.1, 2.2
+- Size: M
+
+#### Step 6.3 — GeoJSON, GeoPackage and Linked Places out; every fixture licensed
+- Behaviours: `source.geo.geojson-out`, `source.geo.geopackage-out`, `source.geo.linked-places-out`, `source.geo.fixtures-licensed`
+- Tests: the tests each line names; a GeoPackage read back by a standard reader (to write)
+- Depends on: 2.2, 4.1
+- Size: M
 
 ## Test matrix
 
@@ -736,7 +875,9 @@ For the archive lane to apply; this file edits none of them. **Applied 2026-09-2
 
 ## Accessibility identifiers and UX completeness
 
-None: this slice has no screen. The future map-view UI spec owns them.
+The map surface (ruled 2026-11-30) has a screen: its accessibility identifiers and the UX completeness list are
+owed with Step 5.1 of the Build order and are written when that step is specified for the app. The rest of this
+slice has no screen.
 
 ## Open questions for the creative director
 

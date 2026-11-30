@@ -630,6 +630,123 @@ Requests to other specs (nothing edited there): `kg-entity-inspector.md` and `kg
 `kg.lang.exported-both`; `kg-confidence-and-provenance.md` section K takes the corrected pairs
 as a training-set row kind.
 
+### L. Cards, things, works and transactions (owner 2026-11-30)
+
+The owner's ask: a "social life of things" graph from auction inventories (who bought, sold or leased what, when,
+where, for how much), each thing, book and person with a card of the fields its kind declares, every claim tied to
+its line or words. It is built on this spec's two records and adds none. The path from line segments to rows is
+`../source/structured-data.md`, section 11, with a worked example; the card is
+`../source/attributes-and-prototypes.md`, sections 7 and 8. What this spec owns is below.
+
+- **A card is the entity's fields, on the entity record (ruled by the owner, 2026-11-30).** The entity is still the one record of a name (`kg.one.entity-is-the-record`);
+  it gains a kind (a prototype) and typed fields with sources and proposals, as a node has. Section D's person and
+  place fields are the shipped `person` and `place` kinds' declarations. A row of a table points at an entity; it
+  never copies it.
+- **Things come from rows, not from the names step.** The names step asks for people, places, organisations and
+  events (`kg.names.types`); asked to tag every sheet and candle holder on a page as a name it would flood the
+  review lens. A thing enters the graph through the `entity_ref` field of an entry row
+  (`structured.link.entry-fields-name-cards`), typed by the field's declaration, with the row's words as its first
+  mention.
+- **A transaction is an event with roles.** A sale, a lease, a valuation and a withholding from sale are kinds of
+  event the project owns (`ontology.events.kinds-are-the-sections`). The event is a name of type event with a
+  grouping link to its statements (`../kg/reconstruct-the-record.md`, `record.event.groups-statements-and-keeps-contradiction`);
+  each statement puts one entity in one role (the one who acquires, the one who disposes, the thing, an official
+  present), with the day and the place as qualifiers and the **amount as a value**, never a name: the words as
+  written, the amount in its unit system's smallest unit by the project's own conversion table, and a period where
+  given. The statements are written by the statements step's second reading of the row, which is given the row's
+  fields and the text the row came from (`structured.claims.second-reading-takes-fields-and-text`).
+- **A book is a copy; the work is the bibliography's.** The volume in the inventory is a thing with the kind `book`:
+  title as written, author as written, the language the entry says or shows, volumes, format. The work it is a copy
+  of is one `Reference` record (`models/knowledge.py` `Reference`: authors, title, year, a BibTeX record, already
+  first-class and verifiable outside), linked from the copy by a proposal a person confirms; the title as written
+  (often a translation of the original title) stays on the copy and is never replaced by the work's. No second
+  bibliographic record is made. A work found only in the sources is marked "in the sources" and is kept apart
+  from the works the researcher cites (ruled by the owner, 2026-11-30).
+- **Parts.** A thing with parts is one entity; each part is an entity with a statement to the whole under the
+  canonical verb `part_of` (`knowledge/_common.py` already folds "part of" and "is part of" to it), resting on the
+  words that list it.
+- **People listed among goods (ruled by the owner, 2026-11-30).** An inventory of this period may list enslaved
+  people beside objects, with a valuation. The rules, each a line a test holds:
+  1. **A person is a person, always.** The entity is of type person, with a person's card and a person's life page
+     (`../kg/people-and-lives.md`). A person listed in an inventory is never a thing, is never given a category of
+     thing, and is never drawn, counted or exported as one.
+  2. **Enslavement is something done to a person, recorded as the source asserts it.** It is an event of a
+     project-owned kind (held in slavery, valued, sold, leased, bequeathed, freed) with the person in the role
+     "the person held" and, where the source gives them, who held them, the act, the date, the place and the amount,
+     each resting on the source's words. It is never a field of the person, never a kind of person and never a
+     status that outlives the event that asserts it: the person's status is stated per event, so a person held in
+     one act and freed in a later one has both, in order.
+  3. **The source's words are quoted, not adopted.** The row keeps the source's wording as a quotation with its
+     line. Fichero's own labels, headings, column names, sentences and exports use person-first wording ("enslaved
+     person", "a person held in slavery by ...", "the person who claimed ownership") and never the source's nouns
+     for a person as its own.
+  4. **"Enslaved person" is the source's claim.** Where a view or an export says a person was enslaved, it says
+     which source says so and cites it, like any category about a person (`proto.taxonomy.trees-about-people-say-whose`).
+  5. **Names are kept.** Every form of the person's name is kept as written, including a name given by the one who
+     held them; a person with no name in the source is kept, described by the source's words for them, never
+     dropped and never merged with another unnamed person by rule (`people.record.unnamed-people-are-kept`).
+  6. **No value summed with goods.** A valuation or a price the source puts on a person is recorded on the event,
+     as the source's statement. It is left out of every sum, mean and total of things, and a view that sums it at
+     all does so only when asked, apart, and says on its face what it is.
+  7. **The row stays.** The inventory's row is kept as the source's act and is not hidden: hiding it would hide
+     what was done.
+
+  *Practice this follows, and what was used.* People-first wording and naming the violence plainly: the
+  community-sourced guide "Writing about Slavery? Teaching about Slavery? This Might Help" (initiated by
+  P. Gabrielle Foreman with senior scholars of slavery). Describing records so that enslaved people can be found
+  by name, keeping the creator's term available as a quotation beside the describer's term: the Duke University
+  Rubenstein Library technical services guidelines for the description of slavery and enslaved people, and the
+  anti-racist description resources of Archives for Black Lives in Philadelphia. Status as something that holds
+  within an event and changes from event to event, never a fixed attribute of a person: the Enslaved.org ontology
+  (Shimizu, Hitzler and others, "The Enslaved Ontology: Peoples of the Historic Slave Trade", Journal of Web
+  Semantics, 2020) and its person metadata, where "person status" belongs to the person's part in an event. Each was
+  read on 2026-11-30 in summary; the wording of Fichero's own labels is to be checked against the first before the
+  manual section is written.
+
+- `kg.card.kinds-reach-things-and-works` — **[GAP]** (#5546, #1678 → #NEW-4) the entity types every route and view
+  read reach the kinds of `ontology.kinds.beyond-people` (object, building, land, image, animal, plant or crop); a
+  thing is created only through a row's `entity_ref` field or by a person, never by the names step; a work is a
+  `Reference`, not a new entity type. Code today: `EntityType` (`models/knowledge.py`) is person, location,
+  organization, event, concept, citation, other. *Test (to write):* test_entity_kinds_things_and_works.py.
+- `kg.card.person-is-never-under-thing` — **[GAP]** (#1678, #4953 → #NEW-5) an entity of type person cannot be given
+  a kind beneath `thing`, and a kind beneath `thing` cannot be given a person, by a person, a run or an import; the
+  refusal says why; counts and sums of things leave rows whose entity is a person out unless the view asks for them
+  and names them on its face. *Test (to write):* test_person_never_under_thing.py.
+- `kg.card.enslavement-is-an-event-the-source-asserts` — **[GAP]** (#1678, #5340 → #NEW-19) (ruled by the owner,
+  2026-11-30) that a person was held in slavery, valued, sold, leased, bequeathed or freed is an event of a
+  project-owned kind whose statements give the person the role of the person held and, where the source gives
+  them, the holder, the act, the date, the place and the amount, each resting on the source's words; no field,
+  kind or category of the person stores it; the person's status is read from their events in date order, with the
+  source of each; an amount on such an event is in no sum, mean or total of things, and a view that totals such
+  amounts does so only when asked and says what it totals. *Test (to write):* test_enslavement_is_an_event.py (a
+  person valued in one row and freed in a later act has two events and no status field; the sum of the inventory's
+  goods is unchanged by the row).
+- `kg.card.person-first-wording-in-every-view-and-export` — **[GAP]** (#4953, #5340 → #NEW-19) (ruled by the owner,
+  2026-11-30) every label, heading, column name, generated sentence and exported header that Fichero writes about
+  a person held in slavery is person-first and comes from one table of wordings in the engine, per language; the
+  source's own words appear only as a quotation with its citation; a statement that a person was enslaved is
+  shown with the source that asserts it; one test reads every string of the table and every export header against
+  a list of words Fichero may not use in its own voice. *Test (to write):* test_person_first_wording.py.
+- `kg.card.transaction-is-an-event-with-roles` — **[GAP]** (#5032, #3808, #5546 → #NEW-6) a sale, lease, valuation
+  or withholding is an event of a project-owned kind grouping statements that each give one entity one role, with
+  the date and the place as qualifiers and the amount as a typed value (words, amount in the smallest unit, unit
+  system, period); two rows that record the same transaction differently stay side by side in the event. Closes,
+  for amounts, the money half of `kg.names.types`. *Test (to write):* test_rows_second_reading.py.
+- `kg.card.book-copy-and-work` — **[GAP]** (#5636, #5380 → #NEW-8) a book in a row is a thing of kind `book` whose
+  card holds the title, author and language as written, each cited; the work is a `Reference` linked from the copy
+  by a proposal with its reasons (title similarity across languages, author, an authority's record when the
+  project's opt-in allows) that a person confirms or refuses; a `Reference` first met in a source carries the mark
+  "in the sources" and is listed apart from the references the researcher cites until they cite it; the copy's words are never overwritten by the work's;
+  several copies may link to one work and the work lists them. *Test (to write):* test_book_copy_and_work.py.
+- `kg.card.parts-are-links` — **[GAP]** (#5636 → #NEW-8) a part is an entity with a `part_of` statement to its whole,
+  resting on the words that list it; the whole's card lists its parts and a part's card names its whole; a price on
+  the whole is never divided among the parts. *Test (to write):* test_parts_are_links.py.
+- `kg.card.shown-and-edited-where-the-entity-is` — **[GAP]** (#1768, #5380 → #NEW-12) the Inspector's entity section,
+  the authority sheet and the head of the life page show the card: each field with its value, the cited words, its
+  state (proposed, accepted, a person's, not found) and its maker; accept, correct, reject and "not found" are the
+  audited attribute actions of `structured.review.one-action-per-answer` on the entity; selecting a field lights
+  its words in the Source view. *Test (to write):* EntityCardSectionTests.swift.
+
 ## Build order
 
 ### Stage 0 — Check what is running today
@@ -883,6 +1000,15 @@ of `../source/models-chains-and-projects.md`; the second paragraph is Step 5.1 o
 - Depends on: 9.2
 - Size: S
 
+### Section L — built elsewhere
+
+Section L has no steps here. Its lines are built in `../source/structured-data.md`'s Build order: Step 2.1
+(`kg.card.kinds-reach-things-and-works`), 2.2 (`kg.card.person-is-never-under-thing`), 2.3
+(`kg.card.transaction-is-an-event-with-roles`), 2.5 (`kg.card.book-copy-and-work`, `kg.card.parts-are-links`), 2.7
+(`kg.card.enslavement-is-an-event-the-source-asserts`, `kg.card.person-first-wording-in-every-view-and-export`) and
+4.1 (`kg.card.shown-and-edited-where-the-entity-is`). They wait on Step 1.5 here (the mention is the link) for a
+row's words to count as a thing's mention.
+
 ## Test matrix (legs this surface touches)
 
 | Leg | This surface? | Pins | File |
@@ -931,6 +1057,25 @@ other way changes the lines named.
 5. **A corrected translation whose original is then edited.** *Recommendation:* kept, marked
    stale, never overwritten; the new machine translation is offered beside it
    (`kg.lang.edited-original-makes-it-stale`).
+
+The five questions asked on 2026-11-30 for section L are answered (below, Rulings) and removed.
+
+## Rulings
+
+**Owner, 2026-11-30** (things-1; relayed, in this spec's words):
+- A person listed among goods is a person, always; the row is kept as the source's act; counts and sums of things
+  leave such rows out unless a view asks and says so; enslavement is an event the source asserts about the person;
+  Fichero's wording is person-first; the seven rules of section L hold (`kg.card.person-is-never-under-thing`,
+  `kg.card.enslavement-is-an-event-the-source-asserts`, `kg.card.person-first-wording-in-every-view-and-export`).
+- The card lives on the entity record (`proto.entity.card-is-the-prototype-on-an-entity`).
+- Rows reach the graph by a second reading that takes the fields and the original text; proposed fields make
+  proposed statements, never counted with accepted ones (`structured.claims.second-reading-takes-fields-and-text`).
+- A book's canonical work is the existing bibliographic `Reference`; a work found only in the sources is marked
+  apart from the works the researcher cites (`kg.card.book-copy-and-work`).
+- An amount on a statement is a typed value (words, the amount in the smallest unit by the project's table, the
+  unit system, a period), never a name.
+- Taken as leaned, not asked: a thing enters the graph through a row's field or by a person, not through the names
+  step; outside records for books and people stay off unless the project turns them on per type.
 
 ## Rulings
 
