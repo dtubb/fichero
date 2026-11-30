@@ -1000,25 +1000,15 @@ See section 7.2 below for what exists. The design:
   Preview's context menu and the Inspector's head) arms the polygon tool at the Line level; with one line selected, Add Word does
   the same at the Word level; the shape drawn inside the selection goes into it. Neither is offered for any other selection.
   *Tests:* `fichero/Tests/Unit/general/Views/Segments/SegmentDrawLevelTests.swift` (`addVerbs`, `parents`). Needs an on-screen check.
-- `segment-editor.change-kind` — **[OK]** (→ #7083; app) Change Kind (Edit › Segments ▸, the Preview's context menu and the
-  Inspector's head) makes the selected regions lines or the selected lines regions: one `segment.convert_level`, one ⌘Z. It is
-  not offered for words. *Tests:* `fichero/Tests/Unit/general/Views/Segments/SegmentDrawLevelTests.swift` (`changeKind`, `changeKindOffered`); the call is `SegmentEdit.convertLevel`
-  (`fichero/Tests/Unit/general/Views/Preview/SegmentConvertLevelTests.swift`). Needs an on-screen check.
-
-- `segment-editor.selection-survives-edits` — **[OK]** (#7111 part 7; owner 2026-11-28) app. A selected shape stays selected through any edit to it: a resize, move, vertex drag or baseline edit, its undo and redo, and the engine's write and the refresh after it. `RegionSelection.resolvedIndices` finds a selected box by its segment id first; it used to match on the box's rect, text and level, so an edit that changed the rect made the key stop matching and the selection was dropped. *Tests:* `BoxKeyIdentityTests.selectionSurvivesAnEditOfTheShape` (a drag, then an undo that reorders the boxes). Needs an on-screen check that the handles stay shown.
-
-- `segment-editor.click-modifiers` — **[PARTIAL]** (#7111 part 8; owner 2026-11-28, Finder's convention) app. The click table, on the canvas and in the outline:
-
-  | Gesture | Canvas | Outline |
-  |---|---|---|
-  | click | selects only that shape (a region with its lines) | selects only that row |
-  | ⌘-click | toggles the shape in or out; on a selected shape it deselects | toggles the row (the List's own) |
-  | ⇧-click | extends: adds the shape, never removes (Finder's icon view) | extends by the range of rows (the List's own, Finder's list view) |
-  | click on empty canvas, Escape | clears the selection (a click with ⌘ or ⇧ held does not) | — |
-  | ⌥-drag | draws a new box | — |
-  | Control-drag | the lasso | — |
-
-  ⌘ wins when ⌘ and ⇧ are both held. *Built:* the canvas rule (`SegmentSelectionGestures.click`, used by `RegionInteractionLayer.handleTap`); before this ⌘ and ⇧ both toggled. Escape already clears (`clearEphemeralRegionState`). *Not built:* ⌥-click adds a vertex (part 11). *Tests:* `SegmentClickModifierTests.swift`; the outline's modifiers are the system List's and are not tested.
+- `segment-editor.change-kind` — **[PARTIAL]** (→ #7083, #7111 part 10; app) Change Kind (Edit › Segments ▸, the
+  Preview's context menu and the Inspector's head) is one `segment.convert_level`, one ⌘Z. Which kind becomes which: a region
+  becomes a line, a line a region or a word, a word a line; nothing else (said in words). A line becomes a word of the line
+  named by `parent_segment_id`, keeping its polygon and text; a word becomes a line under the region its line sits in, with a
+  baseline along the lower third when it has none. A region that holds lines, a line that holds words (becoming a word) and a
+  word that holds characters are refused: "This line holds N words; move or delete them first (id)". *Built:* the engine
+  half (`test_segment_convert_level.py`: each allowed change and its undo, the refusals). *Not built:* the app offering Change
+  Kind for words, a way to choose the parent line, and "a new parent line" (`SegmentShapes.changedKind` and
+  `offersChangeKind` still stop at regions and lines; `SegmentConvertLevelRequest` has no parent field). Needs an on-screen check.
 
 Mac keys (every one is also a Segment menu item; ⌘ chords stay unique across the app):
 
