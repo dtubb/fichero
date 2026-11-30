@@ -42,9 +42,10 @@ def test_test_workflow_runs_on_prs_to_integration_report_only_with_a_cached_uv_e
     assert doc["on"]["pull_request"]["branches"] == ["integration"]
     assert set(doc["on"]["push"]["branches"]) == {"lane-*", "integration", "train/**"}, "lane, integration and merge-train pushes run it"
     jobs = doc["jobs"]
-    assert set(jobs) == {"changes", "engine", "engine-macos", "contracts", "builder", "swift", "train-gate"}
-    tiers = ("engine", "engine-macos", "contracts", "builder", "swift")
+    assert set(jobs) == {"changes", "engine", "engine-macos", "contracts", "builder", "swift", "floor-probe", "train-gate"}
+    tiers = ("engine", "engine-macos", "contracts", "builder")
     assert all("train/" in jobs[n]["continue-on-error"] for n in tiers), "report-only except on a train branch"
+    assert jobs["swift"]["continue-on-error"] is True and jobs["floor-probe"]["continue-on-error"] is True, "hosted Swift jobs start as report, never required"
     assert "enable-cache: true" in (ROOT / ".github/workflows/tests.yml").read_text()
 
 
@@ -69,11 +70,14 @@ def test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_packa
     """ci.swift-on-actions: the app scheme's build and unit tests (never the UI plans), on the newest macOS runner."""
     swift = _workflow("tests.yml")["jobs"]["swift"]
     assert swift["if"] == "needs.changes.outputs.swift == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/integration' || startsWith(github.ref, 'refs/heads/train/'))", "the Macs own Swift for lane checks"
-    assert swift["runs-on"] == "macos-26"
+    assert swift["runs-on"] == "xcode-27", "the only hosted image with Xcode 27 (hosted.swift-job-on-xcode-27)"
     steps = _steps(swift)
+    assert "SWIFT_JOB_START" in steps["Start the memory sampler"]["run"]
+    summary = steps["Minutes and peak memory"]
+    assert summary["if"] == "always()" and "GITHUB_STEP_SUMMARY" in summary["run"] and "peak memory" in summary["run"]
     select = steps["Select Xcode"]["run"]
     assert "xcode-select -s" in select and "Swift NOT RUN" in select and "exit 0" in select and "available=false" in select
-    gated = [s for s in swift["steps"] if s.get("name") not in ("Select Xcode", None)]
+    gated = [s for s in swift["steps"] if s.get("name") not in ("Select Xcode", "Start the memory sampler", "Minutes and peak memory", None)]
     assert gated and all(s["if"] == "steps.xcode.outputs.available == 'true'" for s in gated), "no Xcode: the rest is skipped, not red"
     cache = steps["DerivedData and SwiftPM cache"]
     assert cache["uses"].startswith("actions/cache@") and "swiftpm/Package.resolved" in cache["with"]["key"]
@@ -134,7 +138,10 @@ def test_the_python_tiers_run_on_linux_with_the_unit_tier_in_twelve_shards_and_m
         names = [s.get("name") for s in jobs[name]["steps"]]
         assert names.index("Install the bundle's own requires") == names.index("Install the engine") + 1, name
     mac = jobs["engine-macos"]
-    assert mac["runs-on"].startswith("macos-") and "-m macos_only" in _steps(mac)["macOS-only tests"]["run"]
+    assert mac["runs-on"] == "${{ matrix.os }}" and mac["strategy"]["matrix"]["os"] == ["macos-15", "macos-26"], "a result on Sequoia and on 26"
+    assert mac["strategy"]["fail-fast"] is False and mac["name"] == "engine-macos (${{ matrix.os }})"
+    assert mac["continue-on-error"].startswith("${{ matrix.os != 'macos-26' ||"), "the Sequoia leg is report-only on every branch"
+    assert "-m macos_only" in _steps(mac)["macOS-only tests"]["run"]
     install = _steps(mac)["Install the engine"]
     assert "NOT RUN" in install["run"] and "exit 0" in install["run"] and "available=false" in install["run"]
     assert _steps(mac)["macOS-only tests"]["if"] == "steps.install.outputs.available == 'true'", "no install: the tests are skipped, not red"
@@ -179,3 +186,24 @@ def test_macos_only_is_a_registered_marker_that_skips_off_darwin_with_its_reason
     assert any(m.startswith("macos_only") for m in markers)
     text = (ROOT / "fichero-server" / "tests" / "conftest.py").read_text()
     assert 'get_closest_marker("macos_only")' in text and 'sys.platform != "darwin"' in text and '"macOS only: "' in text
+
+
+def test_the_floor_probe_is_started_by_hand_with_floor_and_platform_changes_no_file_and_never_fails_the_run():
+    """hosted.floor-probe-job: inputs on workflow_dispatch; the deployment target is a build setting; a report-only job on xcode-27."""
+    doc = _workflow("tests.yml")
+    inputs = doc["on"]["workflow_dispatch"]["inputs"]
+    assert set(inputs) == {"floor", "platform"} and inputs["platform"]["options"] == ["macos", "ios-simulator"]
+    probe = doc["jobs"]["floor-probe"]
+    assert probe["runs-on"] == "xcode-27" and probe["continue-on-error"] is True
+    assert probe["if"] == "github.event_name == 'workflow_dispatch' && inputs.floor != ''", "no probe unless a person gives a floor"
+    assert "floor-probe" not in doc["jobs"]["train-gate"]["needs"]
+    run = _steps(probe)["Compile at the floor"]["run"]
+    assert "MACOSX_DEPLOYMENT_TARGET=$FLOOR" in run and "IPHONEOS_DEPLOYMENT_TARGET=$FLOOR" in run and "project.pbxproj" not in run
+    assert "|| true" in run and "scripts/floor_probe.py" in _steps(probe)["Count what is missing"]["run"]
+
+
+def test_no_hosted_job_touches_the_project_file_a_scheme_or_package_resolved():
+    text = (ROOT / ".github/workflows/tests.yml").read_text()
+    code = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
+    assert "pbxproj" not in code and ".xcscheme" not in code, "build settings go on the command line"
+    assert "git add" not in code and "git commit" not in code

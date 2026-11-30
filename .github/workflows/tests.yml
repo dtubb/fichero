@@ -14,6 +14,16 @@ on:
   push:
     branches: ['lane-*', 'integration', 'train/**']
   workflow_dispatch:
+    inputs:
+      floor:
+        description: 'Floor probe: the deployment target to compile at (15.0, 14.0, 26.0, 18.0); empty = no probe'
+        required: false
+        default: ''
+      platform:
+        description: 'Floor probe: the platform'
+        type: choice
+        options: [macos, ios-simulator]
+        default: macos
 
 permissions:
   contents: read
@@ -106,13 +116,19 @@ jobs:
   # The macos_only tests run on the Macs whatever this job says. When the engine cannot be installed on the hosted macOS
   # runner (no wheel for it, GitHub run 45666948572), the job says NOT RUN with the reason and is not red: a NOT RUN is
   # not a green either. Kept so it runs again by itself once it can install.
+  # Two legs, one per macOS (hosted.engine-macos-on-sequoia): macos-26 as before, macos-15 (Sequoia) new and always report-only
+  # (a red there never reaches train-gate) until the owner moves the floor's checks to required.
   engine-macos:
-    name: engine-macos (macos_only tests)
-    runs-on: macos-26
+    name: engine-macos (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     needs: changes
     if: needs.changes.outputs.engine == 'true'
-    continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
+    continue-on-error: ${{ matrix.os != 'macos-26' || !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red for macos-26 only: train-gate reads it
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -192,15 +208,23 @@ jobs:
     name: Swift build and unit tests
     needs: changes
     if: needs.changes.outputs.swift == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/integration' || startsWith(github.ref, 'refs/heads/train/'))
-    runs-on: macos-26
+    runs-on: xcode-27  # the image named for its Xcode: macOS 27, Xcode 27.x, arm64, 7 GB (hosted.swift-job-on-xcode-27)
     timeout-minutes: 90
-    continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
+    continue-on-error: true  # report-only until its first runs are read (hosted.swift-job-on-xcode-27); never a train's red
     env:
       XCODE_MAJOR: '27'  # the project's LastUpgradeCheck and deployment targets are 27: an older Xcode cannot build it
       DERIVED: ${{ github.workspace }}/.ci/DerivedData
       PACKAGES: ${{ github.workspace }}/.ci/SourcePackages
     steps:
       - uses: actions/checkout@v7
+      - name: Start the memory sampler
+        run: |
+          echo "SWIFT_JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+          (while true; do
+             vm_stat | awk -v t="$(sysctl -n hw.memsize)" '/page size of/ {ps=$8} /Pages (free|inactive|speculative)/ {gsub("\\.","",$NF); f+=$NF} END {print int((t - f*ps)/1048576)}' >> "$RUNNER_TEMP/mem_used_mb.txt"
+             sysctl -n vm.swapusage | awk '{gsub("M","",$6); print int($6)}' >> "$RUNNER_TEMP/swap_used_mb.txt"
+             sleep 5
+           done) >/dev/null 2>&1 &
       - name: Select Xcode
         id: xcode
         run: |
@@ -237,6 +261,54 @@ jobs:
           xcodebuild test-without-building -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
             -only-testing:FicheroTests -destination 'platform=macOS' -derivedDataPath "$DERIVED" \
             -clonedSourcePackagesDirPath "$PACKAGES" CODE_SIGNING_ALLOWED=NO | tail -n 200
+      - name: Minutes and peak memory
+        if: always()
+        run: |
+          mins=$(( ($(date +%s) - ${SWIFT_JOB_START:-$(date +%s)}) / 60 ))
+          mem=$(sort -n "$RUNNER_TEMP/mem_used_mb.txt" 2>/dev/null | tail -1)
+          swap=$(sort -n "$RUNNER_TEMP/swap_used_mb.txt" 2>/dev/null | tail -1)
+          {
+            echo "### Swift job on macOS $(sw_vers -productVersion)"
+            echo "- minutes: ${mins}"
+            echo "- peak memory in use: ${mem:-unknown} MB of $(( $(sysctl -n hw.memsize) / 1048576 )) MB"
+            echo "- peak swap in use: ${swap:-unknown} MB"
+            echo "- Xcodes on the image: $(ls -d /Applications/Xcode*.app 2>/dev/null | xargs -n1 basename | tr '\n' ' ')"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # hosted.floor-probe-job: started by hand with a floor and a platform. Compiles at that floor and changes no file in the
+  # tree: the deployment target is a build setting on the command line, and the client package's `platforms` is edited in this
+  # run's own checkout only. The count and the list of places go to the job summary. Report-only: it never fails the workflow.
+  floor-probe:
+    name: floor-probe (${{ inputs.platform }} ${{ inputs.floor }})
+    if: github.event_name == 'workflow_dispatch' && inputs.floor != ''
+    runs-on: xcode-27
+    timeout-minutes: 90
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select Xcode
+        run: |
+          app="$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$app/Contents/Developer"
+          xcodebuild -version
+      - name: Compile at the floor
+        env:
+          FLOOR: ${{ inputs.floor }}
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          if [ "$PLATFORM" = "macos" ]; then
+            dest='platform=macOS'; setting="MACOSX_DEPLOYMENT_TARGET=$FLOOR"
+            sed -i '' -E "s/\.macOS\(\"[0-9.]+\"\)/.macOS(\"$FLOOR\")/" fichero/fichero-api-client/Package.swift
+          else
+            dest='generic/platform=iOS Simulator'; setting="IPHONEOS_DEPLOYMENT_TARGET=$FLOOR"
+            sed -i '' -E "s/\.iOS\(\"[0-9.]+\"\)/.iOS(\"$FLOOR\")/" fichero/fichero-api-client/Package.swift
+          fi
+          xcodebuild build -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -destination "$dest" \
+            -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO "$setting" > "$RUNNER_TEMP/build.log" 2>&1 || true
+      - name: Count what is missing
+        run: |
+          echo "### Floor probe: ${{ inputs.platform }} ${{ inputs.floor }}" >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/floor_probe.py "$RUNNER_TEMP/build.log" --markdown >> "$GITHUB_STEP_SUMMARY" || true
 
   train-gate:
     name: train-gate
