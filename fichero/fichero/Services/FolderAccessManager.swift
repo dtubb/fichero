@@ -552,6 +552,13 @@ class FolderAccessManager {
         for note in result.dropped { logger.error("Bookmark not restored, \(note, privacy: .public)") }
     }
 
+    /// What `restoredBookmarks` decided: the stored set, the folders now accessible, and a note per problem.
+    struct RestoredBookmarks {
+        var bookmarks: [String: Data]
+        var folders: [URL]
+        var dropped: [String]
+    }
+
     /// Resolve every stored bookmark, minting a stale one again from where it now resolves (a new build's
     /// signature makes the old bookmark stale, #7116) and keeping the result in the stored set. A bookmark that
     /// will not resolve or resolves into the Trash is dropped and named in `dropped`; one that will not refresh
@@ -560,7 +567,7 @@ class FolderAccessManager {
         _ stored: [String: Data],
         resolve: (Data) throws -> (url: URL, isStale: Bool),
         refresh: (URL) throws -> Data
-    ) -> (bookmarks: [String: Data], folders: [URL], dropped: [String]) {
+    ) -> RestoredBookmarks {
         var bookmarks: [String: Data] = [:]
         var folders: [URL] = []
         var dropped: [String] = []
@@ -593,7 +600,7 @@ class FolderAccessManager {
             }
             folders.append(url)
         }
-        return (bookmarks, folders, dropped)
+        return RestoredBookmarks(bookmarks: bookmarks, folders: folders, dropped: dropped)
     }
 
     /// Clear all bookmarks
