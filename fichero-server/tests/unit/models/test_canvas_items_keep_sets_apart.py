@@ -39,3 +39,15 @@ def test_the_canvas_delete_leaves_a_set_to_set_delete(db):
     assert refused.value.status_code == 422
     assert db.get(CanvasItem, made) is not None
     assert all(lk.deleted_at is None for lk in db.query(TypedLink, to_id=made))
+
+
+@pytest.mark.parametrize("change", [{"text": "renamed"}, {"payload": {"x": 1}}])
+def test_the_canvas_update_leaves_a_set_label_and_payload_to_set_rename(db, change):
+    folder = _node(db, DocType.folder, "f")
+    made = _run(db, "set.create", {"folder_id": folder.id, "label": "s", "set_kind": "free"})["set_id"]
+    before = db.get(CanvasItem, made).model_dump(mode="json")
+    with pytest.raises(HTTPException) as refused:
+        _run(db, "canvas.item.update", {"folder_id": folder.id, "item_id": made, **change})
+    assert refused.value.status_code == 422
+    assert db.get(CanvasItem, made).model_dump(mode="json") == before
+    assert _run(db, "set.rename", {"set_id": made, "label": "renamed"})["label"] == "renamed"

@@ -579,8 +579,11 @@ def update_canvas_item_impl(
         raise KeyError(item_id)
     if req.kind not in (None, item.kind) and CanvasItemKind.set in (item.kind, req.kind):
         _refuse_a_set("re-kind")
+    changes = req.model_dump(exclude_unset=True)
+    if item.kind == CanvasItemKind.set and changes.keys() - {"kind"}:
+        _refuse_a_set("change the label or payload of")
     before = item.model_dump(mode="json")
-    for name, value in req.model_dump(exclude_unset=True).items():
+    for name, value in changes.items():
         setattr(item, name, value)
     item.updated_at = utc_now()
     db.save(item)
