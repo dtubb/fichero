@@ -267,6 +267,78 @@ filter. They are attributes, so they live in this spec and its one value walk, n
   the project's tags; choosing one shows every item with it. Search takes `tag:<name>`.
 - **Shared libraries** carry tags with the item; a person's tag is theirs in the record.
 
+### 6. A card: the prototype on an entity (owner 2026-11-30)
+
+The owner's question: a diary page becomes its entries, each a record with a kind's fields; can an entity (an
+auctioned object, a buyer, a book) have a record of the same sort, a **card**, with the fields its kind declares,
+filled from the sources with confidence and citations? Yes, and with no second record system: a card is this spec's
+machinery with an entity as the holder in place of a node.
+
+- **One tree of kinds.** A prototype says what it describes: `describes: node` (today's meaning, the default) or
+  `describes: entity`, and for an entity which of the engine's kinds of thing it is a kind of (person, place,
+  organisation, thing, work; `../kg/ontological-layer.md`). It is the same `ClassificationValue` in the same
+  `document_prototype` dimension, with the same `parent_key` chain, the same declarations and the same editor. A
+  node cannot take an entity's kind nor an entity a node's; the assignment is refused with words.
+- **The entity is the holder.** `KnowledgeEntity` gains what a node has: `prototype_key`, `attributes`, and in its
+  metadata `attribute_sources` and `proposed_attributes`, in the same shapes. `resolve_prototype_attributes`
+  resolves the declarations, the value walk gives own, default or empty (an entity has no folder above it, so
+  nothing is inherited; a part does not inherit from its whole), `attribute_sources` records who set each value
+  and holds proposals, and `machine_may_set` keeps a run off a person's value. The card is not a table, an artifact
+  or a node beside the entity: `kg.one.entity-is-the-record` stays true, the record gains fields.
+- **Three sorts of field on a card**, all declared the same way:
+  1. **stated**: a person fills it (a comment, a corrected display form);
+  2. **asked**: the declaration has `ask`, and a run answers it from the entity's own evidence (below);
+  3. **computed**: the declaration has a `source` from a fixed vocabulary that reads the entity's record and stores
+     nothing: `names.as_written`, `rows.count`, `rows.first_date`, `rows.last_date`, `rows.sum:<field>` (per unit
+     system, never across), `statements.count:<event kind>`. Read-only everywhere, like a folder's computed columns.
+- **Asked from the entity's own evidence.** For an asked field the run is given the lines the entity's mentions,
+  linked rows and statements rest on, with their segment ids, and nothing else: no other page, no outside source.
+  The answer is `{value, words, status, confidence}` as for a row (`structured.extract.schema-constrained`), the
+  words are found on those lines and cited to a segment and a span, and "the sources do not say" is the status
+  `not_found`, which is the expected answer to most questions about where a thing was made or who owned it before.
+  An answer is a proposal until a person accepts it. Nothing from a model's general knowledge is ever a value: a
+  fact from an outside authority arrives only as that authority's claim, labelled, through a confirmed link
+  (`kg.authority.data-comes-in-as-claims-with-their-source`).
+- **A row and a card are two holders, not two systems.** The entry node holds what one line of one source says
+  (this sheet, 9 pesos, to this buyer). The card holds what the project knows of the thing or the person across
+  every line that names it. A row points at its cards through `entity_ref` fields
+  (`structured.link.entry-fields-name-cards`); a card lists its rows.
+- **What it retires.** The person and place fields the graph spec declared one by one (`kg.attr.person-fields`,
+  `kg.attr.place-fields`) are the declarations of the shipped `person` and `place` kinds; the Personas and Lugares
+  sheets are those kinds' templates. Their text stays in `../kg/kg-entities-and-statements.md`; they are built as
+  prototypes, not as columns on the entity table.
+
+### 7. The taxonomy of things is the tree of kinds (owner 2026-11-30)
+
+A project that studies things needs its own categories: textiles and linens, furniture, books, land, religious and
+sacred objects, tools, art, animals, plants and crops; beneath them sub-kinds (sheets, shirts, candle holders,
+chalices). Each category has questions of its own (what a book is asked differs from what an estate is asked). That
+is a prototype with a parent: the category tree IS the `parent_key` tree beneath the root kind `thing`, a sub-kind
+inherits its parent's fields and adds its own, and "the questions per category" are the effective declarations of
+the kind. Nothing new is stored.
+
+- **The project owns it.** Categories are made, renamed, moved under another parent, merged and retired by a person
+  through the audited classification actions, each undoable. A shipped starter tree (the list above, labels per
+  language) is a read-only built-in; the first change copies it (`proto.template.edit-copies-a-builtin`). No run
+  creates, renames or retires a category (`ontology.model-proposes-no-kind`).
+- **Edits keep what rests on them.** Renaming keeps the key. Moving a category changes which fields its things
+  inherit: a value of a field the new parent chain does not declare is kept on the entity and shown as "no longer
+  asked", never dropped. Merging two categories repoints their things and children in one action and remembers the
+  old key. Retiring hides a category from pickers and changes no entity.
+- **Which category a thing is in** is the entity's `prototype_key`, set by a person or proposed by a labelled method
+  and accepted by a person, exactly as a node's kind is (`proto.kind.assign-and-propose-unchanged`). Two labelled
+  methods: a rule the person made ("the source's word *sabanas* is Sheets", a mapping of a source term to a
+  category, theirs, with its scope; `ontology.sources.mapping-is-a-persons-link`), and a model's proposal with the
+  words it read. The source's own word for the thing is always kept beside the category and never replaced by it.
+- **Persons are not in it.** The tree under `thing` holds no person and no kind of person; a person listed in an
+  inventory is a person (`kg.card.person-is-never-under-thing`).
+- **A sub-kind or a tag?** A category that has questions of its own, or that a count should roll up, is a kind in
+  the tree. A plain descriptor with no questions (colour, condition, material) is a `select` field with options
+  (`structured.schema.vocabulary-with-mapping`), as the Tema list is. The test is whether it changes what is asked.
+- **Browsing.** The taxonomy browser is the tree as a table: each kind, how many things are in it and beneath it,
+  how many rows name them, the sum of their amounts per unit system, each number opening to its rows
+  (`ontology.browse.is-a-table-of-what-is-used` drawn as a tree). It is also where the tree is edited.
+
 ## Behaviors
 
 - `proto.kind.own-and-inherited-by-level` — **[OK]** (#5365, #6282) a node's effective prototype is
@@ -331,6 +403,46 @@ filter. They are attributes, so they live in this spec and its one value walk, n
   with its origin in words ("set here", "from Caja 12", "default of EAP digital folder", "Fichero
   (<model>)", a person's name), greys an inherited or default value, and lets a person set the node's
   own kind or clear it. Test: fichero/Tests/Unit/general/Views/Inspector/EffectiveAttributesOriginTests.swift.
+- `proto.entity.card-is-the-prototype-on-an-entity` — **[GAP]** (#5365, #5380 → #NEW-4) a prototype declares what it
+  describes (a node, or an entity of a named kind of thing); an entity carries a `prototype_key` set or cleared by
+  one audited action and resolved by `resolve_prototype_attributes`; assigning a node's kind to an entity, or an
+  entity's to a node, is refused with words; no table, artifact or node holds a card apart from the entity. Code
+  today: `KnowledgeEntity` (`models/knowledge.py`) has no `prototype_key` and no `attributes`.
+  *Test (to write):* test_entity_card_prototype.py.
+- `proto.entity.values-and-sources-as-on-a-node` — **[GAP]** (#5600 → #NEW-4) an entity's field values live in its
+  `attributes`, each with its source and its proposals in the shapes `workflows/attribute_sources.py` gives a node;
+  a run never writes over a person's value; the entity's effective attributes return per key `{value, origin:
+  here|default|empty, source}`; a computed field (`names.as_written`, `rows.count`, `rows.first_date`,
+  `rows.last_date`, `rows.sum:<field>`, `statements.count:<event kind>`) is resolved on read and stored nowhere.
+  *Test (to write):* test_entity_card_values_and_sources.py.
+- `proto.entity.questions-answered-from-the-evidence` — **[GAP]** (#5636, #5340 → #NEW-7) a step answers a card's
+  asked fields from the lines the entity's mentions, linked rows and statements rest on and from nothing else; each
+  answer has a value, the words found on those lines (cited to a segment, a reading and a span), a status (found,
+  not found, illegible, ambiguous) and the model's self-report kept apart; an answer whose words are on none of
+  those lines is kept with `anchor: none` and reviewed first; every answer is a proposal until a person accepts it;
+  a re-run asks only entities whose evidence changed. *Test (to write):* test_card_questions_from_evidence.py (a
+  thing with two rows: "what did it sell for" is found and cited; "where was it made" is `not_found`; a value the
+  lines do not hold is refused).
+- `proto.taxonomy.is-the-prototype-tree` — **[PARTIAL]** (#5365, #1678 → #NEW-5) the project's categories of thing
+  are the prototypes beneath the root kind `thing`, each inheriting its parent chain's fields and adding its own; a
+  thing's category is its `prototype_key`; a starter tree ships as a read-only built-in. *Built:* a prototype with a
+  `parent_key`, declarations merged root to leaf with a cycle refused (`models/node_prototypes.py`
+  `resolve_prototype_attributes`), and the audited create, patch, delete and restore
+  (`api/routes/document/classifications.py`). *Not built:* prototypes that describe an entity, the root kinds, the
+  starter tree.
+- `proto.taxonomy.edits-keep-what-rests-on-them` — **[GAP]** (#5365 → #NEW-5) rename keeps the key; a move to another
+  parent keeps every value and shows a value whose field is no longer declared as "no longer asked"; a merge of two
+  categories repoints their things and their children in one audited action with one undo and answers the old key;
+  retiring hides a category and changes no entity. *Test (to write):* test_taxonomy_edits.py.
+- `proto.taxonomy.category-is-proposed-and-a-person-accepts` — **[GAP]** (#5365, #1678 → #NEW-5) a thing's category is
+  proposed through `attribute_sources.propose_prototype` by a labelled method (a person's own mapping of a source
+  word to a category, applied by rule; or a model, with the words it read) and counts for nothing until accepted;
+  the source's word is kept beside the category; no method creates, renames, moves or retires a category.
+  *Test (to write):* test_category_proposals.py (a model's account is refused on writing a category to the tree).
+- `proto.taxonomy.browser-is-a-table-with-counts` — **[GAP]** (#5032, #1678 → #NEW-12) a Library view shows the tree
+  of kinds with, per kind, the things in it and beneath it, the rows naming them and the sum of their amounts per
+  unit system, each number opening to its rows; create, rename, move, merge and retire are done there.
+  *Test (to write):* TaxonomyBrowserTests.swift.
 
 - `proto.tags.project-list-with-colours` — **[GAP]** (#7182; owner 2026-11-30) a project has a tag list
   (name, optional colour from the Finder's seven, order); a new project starts with the seven colour
@@ -408,6 +520,10 @@ filter. They are attributes, so they live in this spec and its one value walk, n
 
 `catalogue-export.md` stage 1 depends on steps 1.1 to 1.3 here; `../ui/catalogue-table.md` on 2.1.
 
+The card and the taxonomy (sections 6 and 7) have no steps here: their lines are built in `structured-data.md`'s
+Build order, Steps 2.1 (the card on an entity), 2.2 (the taxonomy), 2.4 (asked fields) and 4.1 (the browser), on
+the resolvers of Stage 1 above.
+
 ## Test matrix
 
 To be filled at approval. Fixture: a scratch project (`seed_test_library.py`) with a box of kind
@@ -445,3 +561,29 @@ overriding it; the effective prototype and the origin of every value asserted pe
    today (one path for each: the star is a mark, a tag is a word).
 4. **Can a recipe step propose tags** (for example, a reader that tags pages "has a map", "damaged")?
    Lean: yes, as proposals the person accepts, like any other attribute a run proposes.
+
+Asked on 2026-11-30, for sections 6 and 7. Each has options and a lean; the sections are written to the lean.
+
+1. **Where does a card live?** Options: (a) on the entity record, which gains a kind and fields through this spec's
+   resolvers; (b) a card node per entity in the tree, pointing at the entity; (c) the entity's free metadata, no
+   kinds. *Lean:* (a). One record per name is already ruled (`kg.one.entity-is-the-record`); (b) is a second record
+   to keep in step, (c) has no questions, no columns and no sources.
+2. **Is the taxonomy the tree of kinds, or a list of terms on a field?** Options: (a) the tree of kinds beneath
+   `thing`, so a category brings its own questions and counts roll up; (b) one `category` field with a controlled
+   list; (c) concepts of `../explore/concepts-and-terms.md`. *Lean:* (a), with plain descriptors (material, colour,
+   condition) as lists. (c) is the wrong owner: a concept is defined over passages and marked yes or no by the
+   historian, and no run may propose one.
+3. **One category for a thing, or several?** Options: (a) one, which gives the card its fields, with the engine's
+   kinds of thing still a set (an image that is an object and a spiritual being); (b) several categories, the card
+   showing the union of their fields. *Lean:* (a): counts by category then add up to the whole.
+4. **May a run propose which category a thing is in?** The ruling of 2026-11-21 says a model proposes no classes or
+   types. Options: (a) it may propose membership in a category the person made, labelled, counting for nothing until
+   accepted, and never touches the tree; (b) only a person's own word-to-category rule may; (c) only by hand.
+   *Lean:* (a) with (b): placing a thousand rows by hand is the work the project is asking not to do, and the tree
+   stays the person's.
+5. **May a run propose the tree itself from a sample?** `structured.schema.proposed-from-a-sample` allows a proposed
+   prototype; `ontology.model-proposes-no-kind` forbids a proposed kind. Options: (a) no: a starter tree ships and
+   the person edits it; (b) yes, as a proposal in the editor. *Lean:* (a) for categories of thing; (b) stays for a
+   row's fields, where it is already written.
+6. **A shipped starter tree.** Options: (a) ship the ten top categories named in section 7 with labels in Spanish
+   and English, read-only, copied on first change; (b) ship nothing. *Lean:* (a).
