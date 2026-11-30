@@ -169,6 +169,8 @@ that "flashes," and clicks that "land on the wrong row" all trace back to.
   item-level state, which is a smaller instance of the same "server must say enough for a client
   to stay correct without recomputing" problem) rather than restating it.
 
+- `observable.segments-appear-as-written` — **[PARTIAL]** (#7115) a producer of a page's segments during a run (the engine's conversion of each new result) publishes its change event as it writes that page, with the library path set, never once at the end of the run and never silently dropped for want of a library. The same behaviour as `source.segment.live-during-a-run`, seen from the stream. *Test:* `fichero-server/tests/unit/api/test_segments_event_per_page_7115.py`. The activity stream's per-page "working" state is not built.
+
 ## Redirect, not folded here
 
 - **#4348** ("Artifact vanishes when the server connection drops mid-run") — **verify-close, not
