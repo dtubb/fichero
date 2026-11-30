@@ -71,7 +71,7 @@ extension LibraryView {
                 // pane), and the preview rooted through the same seam. A multi-select or a clear
                 // leaves the preview where it is: no one document a range is "about".
                 let outcome = Self.canvasClickOutcome(forCanvasNodeIds: newNodeIds)
-                selection = outcome.selection
+                selection = Self.librarySelection(forCanvasNodeIds: newNodeIds)  // == outcome.selection
                 if outcome.claimsPaneFocus { onRequestFocus() }
                 if let docId = outcome.previewDocumentId,
                    let doc = documents.first(where: { $0.id == docId })
