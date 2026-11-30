@@ -190,3 +190,17 @@ def test_the_selection_and_start_params_bound_the_input_reading_and_model():
         StartParams(input_reading="x" * 201)
     with pytest.raises(ValidationError):
         StartParams(model="no-slash")
+
+
+def test_a_level_reads_the_reading_that_counts_at_that_level_not_the_newest(db, pages):
+    """A person's choice at the modernised level beats a newer machine modernised reading (`source.reading.counts-per-level`)."""
+    from fichero_server.models.readings import ReadingChoice
+    from fichero_server.workflows.input_reading import choose_readings
+
+    first, _, _ = _three_lines(db, pages)
+    mine = _reading(db, first, "modern by a person", level="modernised", run_id="run-person")
+    _reading(db, first, "modern by a machine, newer", level="modernised", run_id="run-machine")
+    db.save(ReadingChoice(document_id=first.document_id, segment_id=first.id, kind="transcription",
+                          representation_id=mine.id, chosen_by="person"))
+
+    assert choose_readings(db, [first], "modernised")[first.id].id == mine.id

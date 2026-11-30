@@ -16,16 +16,13 @@ def choose_readings(db: Any, segments: list[Any], choice: str | None) -> dict[st
     `id`, `content` and `provisional` (a reading still held by an artifact has no row to name as a source)."""
     from fichero_server.api.routes.document.segment_readings import counting_readings
     from fichero_server.models import ContentRepresentation
-    from fichero_server.models.readings import canonical_reading_level, counting_level
+    from fichero_server.models.readings import canonical_reading_level
 
     if not choice or choice == CURRENT:
         return counting_readings(db, segments)
-    level = canonical_reading_level(choice)
-    chosen: dict[str, Any] = {}
-    for row in db.query_in(ContentRepresentation, "segment_id", [s.id for s in segments]):
-        if row.kind != "transcription" or row.retracted_at:
-            continue
-        if counting_level(row.level) != level and choice not in (row.producer_run_id, row.id):
+    chosen = counting_readings(db, segments, level=canonical_reading_level(choice))  # the reading that counts at that level
+    for row in db.query_in(ContentRepresentation, "segment_id", [s.id for s in segments]):  # a run or reading id names its own
+        if row.kind != "transcription" or row.retracted_at or choice not in (row.producer_run_id, row.id):
             continue
         if row.segment_id not in chosen or row.created_at > chosen[row.segment_id].created_at:
             chosen[row.segment_id] = row
