@@ -275,6 +275,14 @@ error by `readers.bakeoff.time-and-memory-beside-error`. Those lines are theirs 
   turned off and is never the only signal (a mark as well as a colour). A reader with no fit shows no bands and says
   why. *Test (to write):* ReaderConfidenceBandsTests.swift (band from probability; no fit, no tint; the next-unsure
   command's order).
+  **Built:** `GET /api/segments/{id}/readings` gives a reading with character confidences `bands`: each word with its
+  raw figure, its probability through the newest fitted word mapping on the reader's card and its band (trusted from
+  0.95, likely from 0.80, else unsure; one table in `training/calibration.py`), with the fit's date, its error and the
+  bounds; no fit gives `calibrated: false` and "not calibrated yet". The Reader's Lines mode tints each word, marks it
+  with an underline, shows the legend, and View > Show Word Confidence turns the layer off. *Test:*
+  test_reading_carries_its_probability.py; ReaderConfidenceBandsTests.swift (written, not compiled or run).
+  **Not built:** the next-unsure and previous-unsure keys, the tint on the Reader's page text, and the card showing
+  the fit row.
 - `hands.calib.agreement-of-two-readers` — **[GAP]** (#5894 → #6973) where a line reader and a page-level vision
   model both read a page, their agreement per line (aligned by the one scorer) is stored as a second signal and
   fitted as the first is; the two are combined only by a fit on the fit half, never by a constant. A reading for the
