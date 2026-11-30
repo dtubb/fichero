@@ -6,7 +6,7 @@ import FicheroAPIClient
 import Foundation
 import Testing
 
-/// Spec: docs/contributor_manual/specs/source/segment-editor.md -- `source.editor.duplicate-anything` and
+/// Spec: docs/contributor_manual/specs/source/segment-editor.md -- `source.editor.duplicate` and
 /// `source.editor.copy-cut-paste-segments`. One `segment.duplicate` or `segment.paste` for the selection's roots, the two
 /// pasteboard types, the parent a paste goes under, and the chords following the focus. What breaks without these: a
 /// region's lines copied twice, ⌘C taken from a text field in another pane, or another app pasting nothing.

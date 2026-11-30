@@ -1,6 +1,6 @@
 import Foundation
 
-/// Duplicate, Copy, Cut and Paste of segments (`source.editor.duplicate-anything`,
+/// Duplicate, Copy, Cut and Paste of segments (`source.editor.duplicate`,
 /// `source.editor.copy-cut-paste-segments`, #7111). The rules are pure; the engine makes the copies
 /// (`segment.duplicate`, `segment.paste`), so the pasteboard names the segments and carries their boxes and text for
 /// another app to read.
