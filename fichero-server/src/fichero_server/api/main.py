@@ -936,6 +936,23 @@ def _gate_multiuser_env() -> None:
         startup_warnings.note("multiuser-gate", type(exc).__name__)
 
 
+def _verify_app_audit_chain_at_start() -> None:
+    """Walk the app's account-audit chain once at engine start and log a break (#5792). Never stops startup."""
+    from fichero_server import startup_warnings
+    from fichero_server.actions.audit_chain import verify_app_audit_chain
+    from fichero_server.db.app import get_app_db
+
+    try:
+        result = verify_app_audit_chain(get_app_db())
+    except Exception as exc:  # the walk must not stop the engine; the audit route answers the same question
+        logger.warning("could not verify the app audit chain: %s", exc)
+        startup_warnings.note("app-audit-chain", type(exc).__name__)
+        return
+    if not result.ok:
+        logger.error("app audit chain does not verify: %s at row %s (%s)", result.status, result.broken_audit_id, result.reason)
+        startup_warnings.note("app-audit-chain", result.status)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup and shutdown events."""
@@ -1046,6 +1063,7 @@ async def lifespan(app: FastAPI):
         _collapse_duplicate_providers()
         _api_stamp("app db open + provider seed/collapse complete")
         _gate_multiuser_env()
+        _verify_app_audit_chain_at_start()
 
     async def _app_db_task() -> None:
         try:

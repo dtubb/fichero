@@ -50,6 +50,16 @@
         "response_model": "UndoSetResponse"
       },
       {
+        "method": "GET",
+        "path": "/actions/audit/verify",
+        "operation_id": "verify_audit_chains_api_actions_audit_verify_get",
+        "summary": "Verify Audit Chains",
+        "path_params": [],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "AuditVerificationResponse"
+      },
+      {
         "method": "POST",
         "path": "/actions/audit/{audit_id}/undo",
         "operation_id": "undo_action_api_actions_audit__audit_id__undo_post",

@@ -48281,6 +48281,29 @@
         }
       }
     },
+    "/api/actions/audit/verify": {
+      "get": {
+        "tags": [
+          "actions",
+          "actions"
+        ],
+        "summary": "Verify Audit Chains",
+        "description": "Walk the project's audit chain and the app's account-audit chain and report each.",
+        "operationId": "verify_audit_chains_api_actions_audit_verify_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditVerificationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/actions/audit/{audit_id}/undo": {
       "post": {
         "tags": [
@@ -57202,6 +57225,49 @@
         "title": "AttributionStep",
         "description": "One actor in a claim attribution chain."
       },
+      "AuditChainStatus": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "ok, ok_legacy, tampered, truncated or anchor_missing"
+          },
+          "checked": {
+            "type": "integer",
+            "title": "Checked",
+            "description": "Rows walked before the walk ended"
+          },
+          "broken_audit_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Broken Audit Id",
+            "description": "The first row that does not verify"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "title": "Reason"
+          },
+          "anchored": {
+            "type": "boolean",
+            "title": "Anchored",
+            "description": "Whether the chain's recorded head and length were compared"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "status",
+          "checked",
+          "anchored"
+        ],
+        "title": "AuditChainStatus",
+        "description": "One audit chain's verification: the walk of its rows, from `verify_audit_chain`."
+      },
       "AuditLogEntry": {
         "properties": {
           "id": {
@@ -57288,6 +57354,30 @@
           "count"
         ],
         "title": "AuditLogResponse"
+      },
+      "AuditVerificationResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "description": "Both chains verify"
+          },
+          "library": {
+            "$ref": "#/components/schemas/AuditChainStatus",
+            "description": "This project's action audit chain"
+          },
+          "app": {
+            "$ref": "#/components/schemas/AuditChainStatus",
+            "description": "The app's account, invite and session audit chain (#5792)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "library",
+          "app"
+        ],
+        "title": "AuditVerificationResponse"
       },
       "AuthIdentityClient": {
         "properties": {
