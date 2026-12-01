@@ -8393,9 +8393,10 @@ def fichero_segments_undelete(
 def fichero_segments_get(
     *,
     segment_id: Annotated[str, Field(description='Segment Id')],
+    representations: Annotated[Optional[str], Field(description="The representations to return with the segment, separated by commas: image-crop, text, tokens, image-vector, text-vector. `image-crop` is the segment's picture, cut on asking; `text` is the transcription that counts. Only the kinds named are produced. Unset: none.")] = None,
 ) -> Any:
-    'Get Segment\n\nThe live row for `segment_id`, resolving through `resolve_segment`\nwhen it has been forwarded (and saying so) -- never a silent\nsubstitution.\n\nRoute: GET /api/segments/{segment_id} (toolset `segments`; reads).'
-    return _rt.call("GET", f"/api/segments/{segment_id}")
+    'Get Segment\n\nThe live row for `segment_id`, resolving through `resolve_segment`\nwhen it has been forwarded (and saying so) -- never a silent\nsubstitution. With `representations`, the kinds named come back beside it\n(`segment.read.representations`).\n\nRoute: GET /api/segments/{segment_id} (toolset `segments`; reads).'
+    return _rt.call("GET", f"/api/segments/{segment_id}", params={"representations": representations})
 
 
 def fichero_segments_update(

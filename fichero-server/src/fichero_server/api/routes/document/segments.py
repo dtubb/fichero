@@ -40,6 +40,13 @@ from fichero_server.api.routes.document.segment_conversion import (
 )
 from fichero_server.api.library_header import optional_library_path
 from fichero_server.api.routes.document.segment_inspect_rows import SegmentInspectRead, inspect_selection
+from fichero_server.api.routes.document.segment_representations import (
+    KNOWN_KINDS,
+    SegmentRepresentation,
+    UnknownRepresentationKind,
+    representations_of,
+    wanted_kinds,
+)
 from fichero_server.api.main import get_library_database, get_library_database_for_write, readable_documents
 from fichero_server.core.timeutil import utc_now
 from fichero_server.db import Database
@@ -7050,23 +7057,42 @@ class SegmentDetailResponse(BaseModel):
     #: The ids merged into this segment, directly or through a segment merged into it, and not put back by an undo
     #: since (`segment-editor.provenance-on-every-segment`).
     merged_from: list[str] = []
+    #: One answer for each kind named in `representations`, in the order asked; empty when none was asked for
+    #: (`segment.access.consumer-chooses`). A kind that cannot be given is listed as not available, with the reason.
+    representations: list[SegmentRepresentation] = []
 
 
 @router.get("/{segment_id}", response_model=SegmentDetailResponse)
 async def get_segment(
     segment_id: str,
+    representations: Optional[str] = Query(
+        None,
+        description=(
+            "The representations to return with the segment, separated by commas: "
+            f"{', '.join(KNOWN_KINDS)}. `image-crop` is the segment's picture, cut on asking; `text` is the "
+            "transcription that counts. Only the kinds named are produced. Unset: none."
+        ),
+    ),
     db: Database = Depends(get_library_database),
 ) -> SegmentDetailResponse:
     """The live row for `segment_id`, resolving through `resolve_segment`
     when it has been forwarded (and saying so) -- never a silent
-    substitution."""
+    substitution. With `representations`, the kinds named come back beside it
+    (`segment.read.representations`)."""
     _assert_not_provisional_http(segment_id, what="segment_id")
+    try:
+        kinds = wanted_kinds(representations)
+    except UnknownRepresentationKind as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     row = db.get(Segment, segment_id)
     if not row:
         raise HTTPException(status_code=404, detail=f"Segment not found: {segment_id}")
     if row.deleted_at is None:
         [read] = _with_texts(db, [row], [segment_read_from_row(row)])
-        return SegmentDetailResponse(segment=read, resolved_from_forwarding=False, merged_from=merged_from(db, row))
+        return SegmentDetailResponse(
+            segment=read, resolved_from_forwarding=False, merged_from=merged_from(db, row),
+            representations=representations_of(db, row, read, kinds),
+        )
 
     resolved = resolve_segment(db, segment_id)
     live_id = primary_live_segment_id(resolved)
@@ -7084,4 +7110,5 @@ async def get_segment(
         resolved_from_forwarding=(live_id != segment_id),
         trail=resolved.trail,
         merged_from=merged_from(db, live_row),
+        representations=representations_of(db, live_row, read, kinds),
     )
