@@ -1817,15 +1817,22 @@ def _held_for_inputs(cards: list[dict[str, Any]], steps: list[dict[str, Any]], i
     a page that an earlier step this one takes from failed on, or is itself waiting on, is held back, named for the step
     that failed it. A card queued before cards declared their inputs takes from every card before it."""
     card = cards[index]
-    kinds = {k for take in card["takes"] for k in take.split("|")} if "takes" in card else None
+    before = list(zip(cards[:index], steps[:index]))
     waiting: dict[str, str] = {}
-    for c, s in zip(cards[:index], steps[:index]):
-        if kinds is not None and not kinds.intersection(c.get("gives") or ()):
-            continue
-        for page in s.get("failed_ids") or []:
-            waiting.setdefault(page, ", ".join(c["steps"]))
-        for page, cause in (s.get("waiting_on") or {}).items():
-            waiting.setdefault(page, cause)
+    if "takes" not in card:
+        groups = [before]
+    else:  # per take, as `_blocked` reads it: a page waits for a take only when every step giving it held or failed the page
+        groups = [[(c, s) for c, s in before if set(take.split("|")).intersection(c.get("gives") or ())] for take in card["takes"]]
+    for givers in groups:
+        stuck: dict[str, str] = {}
+        for c, s in givers:
+            for page in s.get("failed_ids") or []:
+                stuck.setdefault(page, ", ".join(c["steps"]))
+            for page, cause in (s.get("waiting_on") or {}).items():
+                stuck.setdefault(page, cause)
+        for page, cause in stuck.items():
+            if all(page in (s.get("failed_ids") or ()) or page in (s.get("waiting_on") or {}) for _c, s in givers):
+                waiting.setdefault(page, cause)
     held = {d: waiting[d] for d in documents if d in waiting}
     return [d for d in documents if d not in held], held
 
