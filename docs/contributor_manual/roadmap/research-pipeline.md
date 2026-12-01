@@ -1,7 +1,7 @@
 # The research pipeline: Fichero's roadmap
 
 The maintainer's plan for what Fichero does, end to end, from an image to a published edition
-(2026-10-03). It is the map the specs are written against: `../specs/SPEC-PLAN.md` says, stage by
+(2026-10-03). It is the map the specs are written against: `master-plan-2026-11-28.md`, section 16 (was `specs/SPEC-PLAN.md`), says, stage by
 stage, which spec covers each part, what is built, and which specs are still to write. The tools
 and models named here are the candidates the field offers today; the specs decide what Fichero
 actually uses, cheapest and local first (`../specs/source/models-chains-and-projects.md`).
