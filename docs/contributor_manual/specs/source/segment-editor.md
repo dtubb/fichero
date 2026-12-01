@@ -746,6 +746,7 @@ The editor
   `fichero/fichero/Views/Reader/Knowledge/ReaderTextEdit.swift`; pinned by
   `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
   (`testTheReadersEditSplitAndJoinMessagesBecomeTheirActions`).
+  Route: `POST /api/segments/split`.
 - `source.textedit.backspace-joins-in-reading-order` — **[PARTIAL]** (#5001) Backspace at a line's start joins it to the line
   before it in the reading order, in one action, keeping the earlier line's id; refused with
   the reason across regions or passes. **`segment.merge` is the primitive, and as of 2026-09-27
@@ -769,6 +770,7 @@ The editor
   `fichero/fichero/Views/Reader/Knowledge/ReaderTextEdit.swift`; pinned by
   `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
   (`testTheReadersEditSplitAndJoinMessagesBecomeTheirActions`). Not yet: a run from the screen.
+  Route: `POST /api/segments/merge`.
 - `source.textedit.deleting-words-keeps-ink` — **[PARTIAL]** (#5001; #5190) removing text is a new reading without those words;
   no segment is deleted by it; a segment that has no reading, or an emptied line, is shown as such; deleting a segment is a separate, named command.
   **Page half built (2026-09-28):** an emptied line is a new, empty reading through
@@ -1706,6 +1708,7 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   (`testTheSegmentsPaneListsOpensReordersAndSelectsTheImportedPagesSegments`,
   `testTheOrderPickerListsNamedOrdersAndAFlowWhoseNextOpensTheNextPage`). Not built: setting an
   order by clicking segments in turn on the page. Built: an order is also set by clicking segments in turn with the Order tool, sent as one `reading_order.sequence` (`fichero/fichero/Models/SegmentEdit+Tools.swift`; `fichero/Tests/Unit/general/Views/Source/OrderToolTests.swift`; `fichero-server/tests/unit/api/test_reading_order_renumber_by_clicks.py`), so 'not built: clicking segments in turn' is out of date. Not built: clicking into a named order other than the pass's as-written one.
+  Route: `GET /api/reading-orders/{order_id}/entries`.
 - `source.editor.draw-link` — **[PARTIAL]** (#4941) dragging from one segment to another makes a typed link. Built: a typed link from the first to the second of two selected segments, from the Inspector's Link menu, one `typed_link.create` (`fichero/fichero/Views/Inspector/Source/Sections/InspectorLinksSection.swift`). Tests: `fichero/Tests/Unit/general/Models/InspectorLinksTests.swift`; `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift::testTheLinksSectionReadsALinkFromThisEndLinksTwoLinesAndCopiesTheReference`. Not built: dragging from one segment to another on the page.
 - `source.editor.match-across-passes` — **[PARTIAL]** (#4941) a segment in one pass can be matched to one in
   another. Built: the engine proposes, accepts and rejects a match between segments (`fichero-server/src/fichero_server/api/routes/document/segments.py`, the `/matches` routes; `fichero-server/tests/unit/api/test_a_pages_matches_can_be_listed.py`), and the Segments pane lists a page's proposed matches with Accept and Reject (`fichero/fichero/Views/Segments/SegmentsGatheredList.swift`; no Swift test of that list was found). Not built: a verb in the editor that matches one selected segment to one in another pass.

@@ -490,6 +490,7 @@ Places and gazetteers
   `::test_choosing_what_was_rejected_withdraws_the_rejection`). PARTIAL: no screen, and a
   gazetteer's records have no refresh yet -- only Wikidata, VIAF and LoC are fetched; Pleiades,
   TGN, GeoNames and WHG records arrive as recorded snapshots.
+  Route: `POST /api/kg/entity-curation/authority/refresh`.
 - `source.geo.gazetteer-typed-record` — **[PARTIAL]** (#4933) a chosen gazetteer link is a typed,
   queryable record with maker, certainty and time, not a dict in entity metadata, and several
   chosen links to different gazetteers are allowed.

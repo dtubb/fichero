@@ -679,6 +679,7 @@ Identity and versions
   statement is never copied: the same claim gains one more place it rests on;
   undoing the carry removes the copies; a match that is not one-to-one carries no reading and
   says so.
+  Route: `POST /api/segments/carry`.
 - `source.segment.versioned-alone` — **[OK]** (#4923; pinned by `tests/unit/api/test_segments_versions.py::TestVersionedAlone::test_three_updates_leave_three_versions_and_touch_nothing_else`) one segment's history can be read, compared and restored
   without touching others.
   Built: a segment's state comes back by one path, its `SegmentVersion` rows (each a copy of the segment as it
@@ -695,6 +696,7 @@ Identity and versions
   `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
   `testALinesHistoryShowsWhatEachChangeDidAndRestoreSendsTheCheckedCall`). Not built, app half
   (#5163): comparing two versions side by side.
+  Route: `GET /api/segments/{segment_id}/versions`.
 - `source.segment.audit-carries-no-text` — **[OK]** (#4922, #4923; pinned by `fichero-server/tests/unit/api/test_segments_matches_forwarding.py::test_no_action_audit_payload_contains_reading_text` and `fichero-server/tests/unit/api/test_segments_versions.py::test_update_and_restore_version_audit_payloads_carry_no_reading_text`) the audit record of a segment action holds ids, kinds, version
   numbers and shapes, and never the text of a reading; a typed `reason` or `note` longer than 200 characters is
   refused (`::test_a_note_over_200_characters_is_refused`). The record sits inside the tamper-evident chain, which
@@ -944,6 +946,7 @@ Passes, orders, links
   comparing two passes side by side (`git grep -n -i -E 'comparePasses|PassCompare' -- fichero/fichero`
   finds nothing). Which pass is shown is `source.editor.pass-shown-is-picked` in
   `segment-editor.md`.
+  Route: `POST /api/segments/passes`.
 - `source.pass.never-overwrites` — **[OK]** (#4921, #4993; pinned by `tests/unit/api/test_segments_write_actions.py::TestPassesNamedAuthoredNeverOverwrite::test_two_passes_keep_separate_segments_second_touches_no_row_of_first`) two layouts of one page are two passes, both kept.
   Built (#4993, closed; "Re-running a vision tool on a hand-edited page fails the run instead of saving a new result"): a
   rerun on a page a person has edited saves a new result and leaves the edited rows alone; the match that picks a
@@ -1059,6 +1062,7 @@ Passes, orders, links
   with `OrderNeedsRenumbering`, and the audited `reading_order.renumber` rewrites that one order's
   positions and keeps the sequence
   (`fichero-server/tests/unit/api/test_reading_orders.py::TestPositions`, `::TestRenumberingIsOrderPreserving`).
+  Route: `POST /api/reading-orders`.
 - `source.order.next-previous` — **[OK]** (→ #4930) next and previous are always asked of a named
   order — there is deliberately NO next-segment call without one
   (`fichero-server/tests/unit/api/test_reading_orders.py::TestNeighbours::test_there_is_no_next_segment_call_without_an_order`),
@@ -1075,6 +1079,7 @@ Passes, orders, links
   `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
   `testTheOrderPickerListsNamedOrdersAndAFlowWhoseNextOpensTheNextPage`). What the owner asked of
   the order control since is `source.editor.orders.*` in `segment-editor.md`.
+  Route: `GET /api/reading-orders/{order_id}/neighbours`.
 - `source.link.typed` — **[PARTIAL]** (→ #4931; the convergence is **[GAP]** → #5091) a link between
   segments has a type, direction, author and certainty; types come from an extendable list; it is
   the one typed-link record that the existing note, canvas and prediction links converge on, not a
@@ -1107,6 +1112,7 @@ Passes, orders, links
   `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
   (`testTheLinksSectionReadsALinkFromThisEndLinksTwoLinesAndCopiesTheReference`). Not built:
   drawing a link on the page (`source.editor.draw-link` in `segment-editor.md`).
+  Route: `POST /api/links`, `GET /api/links/types`.
 - `source.link.end-is-entity` — **[GAP]** (#4931, → #5123) a link end can be a knowledge-graph
   **entity**, so a segment that names a place can name the place entity itself. Asked by
   `maps-and-georeference.md`. `LinkEndKind` today is `segment`, `note`, `document`, `claim` and
@@ -2254,6 +2260,7 @@ Still open, the representations slice (from the first slice's 'For the owner' li
 - `source.store.dense-page-reads-whole-in-bound` **[PARTIAL]** (#4956; the read half: `fichero-server/tests/perf/test_dense_page_whole_read_perf.py`): a dense page (20,000 segments) reads whole, with no filter and cold, in **500 ms, a TARGET** (ruled 2026-10-17; never a measured fact: it is measured by that named perf test on the M4, idle, and the test asserts it only then). One unmeasured run on the busy Pro M1 took 7.2 s, so the read does not meet the target yet and needs work; and moving one box on an already converted page does not re-read every result on that page. Was measured on a real page on 2026-09-27 (the acceptance run; MacBookPro17,1, M1, macOS 27.0, engine from source, median of 5 runs after one discarded cold run, 1-minute load about 15, so void by the trial's rule): listing the segments of the densest test-corpus page (4,525 segments) took 381 ms (max 797 ms), a 20-segment page 20 ms, the library-scoped list paged by 1,000 over 6,739 segments 583 ms, and one line's readings 4.3 ms.
 - `source.pass.keeps-its-own-text` **[GAP]** (#5067): a pass holds its own whole text, even with no lines or with lines that come later, a source may carry several text passes and the person chooses the canonical one, and workflows write their text as a pass, including when they run on lines. (Ruled by the maintainer 2026-10-01.)
 - `source.segment.reference-opens-on-every-device` **[GAP]** (#5164): a fichero:segment link opens its page with the segment selected on iOS as on the Mac, and a link that cannot be resolved says why instead of only beeping. (Links section 13494cbb7 and the macOS handler e041b2882 landed; `source.link.any-depth` and `source.form.label-and-answer` stay owed.)
+  Route: `GET /api/segments/{segment_id}/reference`.
 - `source.segment.carry-from-the-review` **[GAP]** (#5165): after accepting a proposed match in the Segments pane, the person can carry its readings and marks across from the same list, and the head's count updates as soon as a match is reviewed. (Review itself landed in fca401334.)
 - `source.tool.run-on-selection` **[GAP]** (#5230): one Run on Selection… (Segment menu, right-click, the Inspector for one segment) runs a segment-scoped tool on just the selected lines, words or regions: transcribe (VLM, Kraken, Apple Vision) writes a machine reading on each, word segmentation and line detection write child segments under each. One ⌘Z per run, a pre-run estimate for the selection, and never over a person's reading.
 - `source.words.packed-per-line` **[GAP]** (#5395): Apple Vision's word boxes are kept and the word pass keeps running, but a line's words are stored as one packed row per line with integer coordinates, not one row per word, so a photo's words no longer cost about 2 MB; the words still read back with their boxes for showing later. (Ruled 2026-10-04.)

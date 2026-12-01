@@ -131,6 +131,7 @@ against their sources before approval.)
   `fichero/fichero/Models/InspectorRights.swift`, `fichero/fichero/Services/RightsService.swift`). Tests:
   `fichero/Tests/Unit/general/Models/InspectorRightsTests.swift`. Not built: the app cannot enter holders, consent
   or conditions, cannot restrict to named readers (it cannot list accounts), and has no section on the project itself.
+  Route: `POST /api/rights`.
 - `source.rights.tighten-only` — **[OK]** (→ #4953) a record passes downward; a lower level may restrict further
   and never loosen. `effective_rights` combines every live record from the library down: restricted if ANY
   record restricts, readers the INTERSECTION of each restricting record's names, model use the STRICTEST
@@ -138,6 +139,7 @@ against their sources before approval.)
   silently ignored (`fichero-server/tests/unit/api/test_rights_records.py::TestItPassesDownAndOnlyTightens::test_a_lower_record_narrows_who_may_see_and_cannot_widen_it`,
   `::TestItPassesDownAndOnlyTightens::test_an_unrestricted_record_below_does_not_lift_a_restriction_above`,
   `::TestItPassesDownAndOnlyTightens::test_model_use_takes_the_strictest_and_a_looser_record_is_refused_out_loud`).
+  Route: `GET /api/rights/effective`.
 - `source.rights.who-acts` — **[PARTIAL]** (#4953) owners and editors set rights records, restrict and redact; only
   the owner can purge. **Built:** setting and restricting, through the existing write check (a record's
   target is a write target, so a viewer is refused before the action runs:

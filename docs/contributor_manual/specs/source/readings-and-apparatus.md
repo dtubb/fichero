@@ -342,6 +342,7 @@ Readings
   `::TestRefusals::test_a_provisional_reading_id_is_refused_as_a_correction_target`). A create's audit row
   holds the reading's id and a digest of its text, never the text
   (`::TestTheAuditChainCarriesNoText::test_a_create_audits_an_id_and_a_digest_never_the_words`).
+  Route: `POST /api/content-representations`.
 - `source.reading.follows-split-and-merge` — **[OK]** (#4934; engine; pinned by `tests/unit/api/test_readings_across_split_and_merge.py::TestSplittingALineWithAReading::test_with_no_span_given_the_reading_stays_on_the_kept_part`) splitting or merging a segment that has readings says what
   happens to them in the same action. Split: each part may name the stretch of the reading it takes
   (a character span; a malformed span is refused, not clamped); with none given the reading stays on
@@ -673,6 +674,7 @@ Hands and ink
   `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
   `testEverythingInHandBIsGatheredWithEachLineAndItsJudgement`). Not built: editing a hand's date,
   place, style or notes from the app.
+  Route: `POST /api/hands`, `GET /api/hands`.
 - `source.hand.attributed` — **[PARTIAL]** (#4935) a segment or campaign names its hand, with certainty and the
   author of the judgement; rival attributions coexist. **Segments: built** (`hand.attribute`, certainty 0–1,
   the judge as `created_by`; a second judgement never replaces the first --
@@ -688,6 +690,7 @@ Hands and ink
   `fichero/Tests/Unit/general/Models/InspectorHandsTests.swift`;
   `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
   (`testTheHandsSectionShowsTheAttributionAndWithdrawsItUndoably`).
+  Route: `POST /api/hands/attributions`.
 - `source.hand.not-provenance` — **[OK]** (#4935) the Inspector shows who wrote the ink and who made the record
   as two separate facts. **The engine keeps them apart** (the attribution names the hand; its `created_by` and
   `provenance_kind` name who judged -- `test_hands.py::test_the_hand_is_not_who_made_the_record`); the Inspector

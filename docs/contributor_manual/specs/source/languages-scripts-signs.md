@@ -332,6 +332,7 @@ Language and script
   `GET /api/source-settings/resolve`, answers language, script, direction and encoding with the
   rung that answered, for one selection (`::TestTheResolveRead`); a segment list carries what is
   SET on each segment, not what resolves.
+  Route: `PUT /api/source-settings`.
 - `source.lang.says-where-from` — **[OK]** (→ #4938) a shown value says which level it came from
   (`LanguageResolution.level`, the same `LEVEL_*` constants `language_meta` stores). Tested by
   `tests/unit/llm/test_language_cascade_levels.py::TestTheLevelIsTheRungTheAnswerCameFrom::test_a_fallback_reports_the_rung_it_came_from_not_the_one_that_asked`.

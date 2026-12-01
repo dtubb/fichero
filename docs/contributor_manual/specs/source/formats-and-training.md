@@ -233,6 +233,7 @@ Rules for every format
   `fichero-server/tests/unit/formats/test_tei.py::TestTheRoundTripHolds`). The registry loads nine
   formats on first use (`fichero-server/src/fichero_server/formats/__init__.py`, `_registry`);
   that the list is data is pinned by `fichero-server/tests/unit/formats/test_harness.py::TestTheRegistryIsData`.
+  Route: `GET /api/formats`.
 - `source.format.package-folder` — **[PARTIAL]** (→ #5132) a folder exported by eScriptorium or
   Transkribus, meaning page images with a PAGE XML, ALTO or hOCR file for each, dropped onto Fichero
   gives **pages carrying their passes**. It does not give a text document of raw XML beside each
