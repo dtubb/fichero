@@ -173,8 +173,11 @@ def test_version_xcconfig_is_unquoted_and_complete() -> None:
         for line in xcconfig.splitlines()
         if " = " in line and not line.lstrip().startswith("//")
     )
-    assert set(settings) == {"MARKETING_VERSION", "CURRENT_PROJECT_VERSION"}
-    for value in settings.values():
+    # The App Store weak-link flag (#7106) is the one other setting the file carries.
+    app_store_flag = "OTHER_LDFLAGS[config=App Store][sdk=macosx*]"
+    assert set(settings) == {"MARKETING_VERSION", "CURRENT_PROJECT_VERSION", app_store_flag}
+    for key in ("MARKETING_VERSION", "CURRENT_PROJECT_VERSION"):
+        value = settings[key]
         assert value == value.strip()
         assert '"' not in value
     assert settings["CURRENT_PROJECT_VERSION"].isdigit()
