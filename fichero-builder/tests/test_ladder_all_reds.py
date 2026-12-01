@@ -322,3 +322,29 @@ def test_security_contract_current_and_the_since_guards_keep_their_green_when_th
     assert "since-guards" not in after("app/V.swift")
     assert "security" not in after("srv/x.py")
     assert "security" not in after("scripts/gitleaks.toml"), "the scanner's own config is an input"
+
+
+def test_a_step_whose_new_tests_are_swift_only_defers_its_red_on_base_to_the_train(monkeypatch, tmp_path):
+    """#6589 gains-auto, rule red-on-base-swift-tests-to-train (#6893): when every test file the diff adds is a Swift file under
+    [check].swift_test_dir, neither "no test file changed" nor NOT RED ON BASE is raised; one `auto` row names the rule and the files,
+    and the train's Swift tests judge. Off, or with a new Python test, the refusals stand."""
+    from fichero_builder import journal
+    from fichero_builder.check_tool import Config
+    rows = []
+    monkeypatch.setattr(journal, "append", lambda *a, **k: rows.append((a, k)))
+    monkeypatch.setattr(check_tool, "pytest_rung", lambda *a, **k: {"ok": True, "remote": "imac", "stdout_tail": "1 passed"})
+    monkeypatch.setattr(check_tool, "green_runs", lambda *a, **k: {"ok": True, "stdout_tail": "", "name": "pytest"})
+    monkeypatch.setattr(check_tool, "_git", lambda *a, **k: {"ok": True, "stdout_tail": "abc\n", "stderr_tail": ""})
+    added = ["fichero/Tests/Unit/AFeatureTests.swift", "fichero/Sources/A.swift"]
+    monkeypatch.setattr(check_tool, "_lines", lambda root, *a: added if "--diff-filter=A" in a else [])
+    monkeypatch.setattr(check_tool, "already_built_files", lambda *a, **k: set())
+    monkeypatch.setattr(check_tool, "data_only", lambda *a, **k: False)
+    monkeypatch.setattr(check_tool, "_mkdtemp", lambda *a, **k: str(tmp_path / "base"))
+    on = Config(swift_test_dir="fichero/Tests/Unit", auto=("red-on-base-swift-tests-to-train",))
+    assert check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, [], on)["ok"], "no Python test: the train judges"
+    assert check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, ["x/test_a.py"], on)["ok"], "a changed Python test passing on base: deferred"
+    auto = [k for a, k in rows if a == ("auto",)]
+    assert len(auto) == 2 and auto[0]["rule"] == "red-on-base-swift-tests-to-train" and "AFeatureTests.swift" in auto[0]["detail"]
+    assert not check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, [], Config(swift_test_dir="fichero/Tests/Unit"))["ok"], "off: refused"
+    added.append("x/test_new.py")
+    assert not check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, ["x/test_new.py"], on)["ok"], "a new Python test owes its red"
