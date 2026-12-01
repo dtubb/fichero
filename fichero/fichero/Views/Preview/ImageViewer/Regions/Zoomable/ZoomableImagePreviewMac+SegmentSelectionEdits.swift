@@ -147,7 +147,9 @@ extension ZoomableImagePreview {
         let parent = level == "word"
             ? SegmentShapes.wordParent(forSelection: selected, among: segmentEditStore?.segments(documentId: documentId) ?? []) : nil
         runSegmentEdit(
-            SegmentEdit.convertLevel(selected, to: level, parent: parent), documentId: documentId, name: SegmentShapes.convertName(to: level)
+            SegmentEdit.convertLevel(selected, to: level, parent: parent),
+            documentId: documentId,
+            name: SegmentShapes.convertName(to: level)
         )
     }
 
