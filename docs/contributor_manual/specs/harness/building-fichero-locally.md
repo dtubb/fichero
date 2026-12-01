@@ -1109,7 +1109,7 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
   (after Dependabot's Monday run) when `[deps].enabled = true`; absent, the job is off. A Python bump changes every manifest
   together: the queued brief tells the worker to run `builder deps-sync --tree . pkg:from:to ...`, which rewrites the package's
   version on every line of `fichero-server/pyproject.toml` (`[project].dependencies` and both briefcase `requires` lists) and
-  `fichero-server/requirements.txt`, a second run changing nothing, then to regenerate `uv.lock` with `uv lock`.
+  `fichero-server/requirements.txt`, a second run changing nothing, then to regenerate `uv.lock` with `uv lock` (ruled by the manager).
   Tests: `fichero-builder/tests/test_deps.py`, `fichero-builder/tests/test_deps_manifests.py` (ultralytics 8.4.175 -> 8.4.220, then
   `scripts/check_requirements_matches_pyproject.py` exits 0).
 - `local.github-sync.milestones-follow-plan` [OK] (owner 2026-12-01; built 2026-12-01) — `builder github-sync [--apply]` (a dry run
