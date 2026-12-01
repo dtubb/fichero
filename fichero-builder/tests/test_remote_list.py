@@ -193,3 +193,23 @@ def test_every_listed_gate_dir_gets_a_runner_row_even_with_the_slot_count_off(tm
     assert len([r for r in journal.read() if r["event"] == "runner"]) == 4, "not again within RUNNER_ROW_S"
     queue.count_slots(tmp_path, probe=probe, now=1000.0 + queue.RUNNER_ROW_S)
     assert len([r for r in journal.read() if r["event"] == "runner"]) == 8
+
+
+def test_a_red_on_the_first_runner_that_names_no_test_and_no_source_error_reruns_once_on_another_runner(world, tmp_path, monkeypatch):
+    """#6589 gains-auto: a red whose tail names no test (`::test_`, `FAILED`) and no source error (an Error with a file:line) is the
+    runner's trouble: it reruns once on another runner before it counts, one `runner-retry` row. A red naming a test or a source error
+    on the first runner counts at once."""
+    ran, alerts, state = world
+    monkeypatch.setattr(check_tool, "RED_STOOD", set())
+    check_tool._KEY[0] = "check e..f"
+    check_tool.SLOT[0] = 0
+    for tail, retried in (("Connection to imac closed by remote host.\nexit 255", True),
+                          ("FAILED tests/test_a.py::test_x - assert 1 == 2", False),
+                          ("pkg/a.py:3: in <module>\nE   ImportError: cannot import name 'b'", False)):
+        ran.clear()
+        state["remote_res"] = {"imac:~/g": {**RED, "stdout_tail": tail}}
+        res = check_tool._run("pytest", ["x"], tmp_path, 5, CFG, remote=True)
+        assert res["ok"] is retried and ran == (["imac:~/g", "air:~/g"] if retried else ["imac:~/g"]), tail
+    rows = [r for r in journal.read() if r["event"] == "runner-retry"]
+    assert len(rows) == 1 and rows[0]["first"] == "imac:~/g" and rows[0]["retried"] == "air:~/g" and rows[0]["ok"] is True
+    check_tool._KEY[0] = ""

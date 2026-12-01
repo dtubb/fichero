@@ -148,7 +148,8 @@ def test_the_head_run_and_the_base_runs_start_on_different_runners_at_the_same_t
     def fake_remote(name, argv, root, timeout_s, cfg, extra, cwd, remote=""):
         started[name + ("-head" if str(root).endswith("/headtree") else "-base")] = remote
         both.wait()  # a run that waited for the other one (the same runner's lock) would time out here
-        return {"name": name, "ok": str(root).endswith("/headtree"), "exit_code": 0, "stdout_tail": "", "stderr_tail": "", "argv": [], "seconds": 0, "remote": remote}
+        ok = str(root).endswith("/headtree")  # the base red names its test, as pytest's does (a red naming none is runner trouble, #6589)
+        return {"name": name, "ok": ok, "exit_code": 0, "stdout_tail": "" if ok else "FAILED t_test.py::test_a", "stderr_tail": "", "argv": [], "seconds": 0, "remote": remote}
 
     head_tree, base_tree = tmp_path / "headtree", tmp_path / "basetree"
     head_tree.mkdir()

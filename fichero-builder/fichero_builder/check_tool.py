@@ -809,7 +809,8 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
             break
     if res is None:
         res = _local(name, argv, root, timeout_s, cfg, extra, cwd)
-    if runners and not res.get("ok") and used != runners[0] and _KEY[0] not in RED_STOOD:  # the first choice did not run it
+    # the first choice did not run it, or its red names no test and no source error (#6589: runner trouble)
+    if runners and not res.get("ok") and (used != runners[0] or runner_trouble(res)) and _KEY[0] not in RED_STOOD:
         for rem in runners:
             if rem == used:
                 continue
@@ -821,6 +822,16 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
                     RED_STOOD.add(_KEY[0])  # 2026-11-27 18:34-18:38: six retries in four minutes, every one red again
                 return again if again.get("ok") else res
     return res
+
+
+NAMES_A_TEST = re.compile(r"::test_|\bFAILED\b")
+NAMES_A_SOURCE_ERROR = re.compile(r"(?s)(?:[\w./-]+\.\w+:\d+|File \"[^\"]+\", line \d+).*\w*Error\b|\w*Error\b.*(?:[\w./-]+\.\w+:\d+|File \"[^\"]+\", line \d+)")
+
+
+def runner_trouble(res: dict) -> bool:
+    """A red whose tail names no test (`::test_`, `FAILED`) and no source error (an Error with a file:line): the runner's, not the code's."""
+    tail = f"{res.get('stdout_tail') or ''}\n{res.get('stderr_tail') or ''}"
+    return not NAMES_A_TEST.search(tail) and not NAMES_A_SOURCE_ERROR.search(tail) and not SOURCE_ERROR.search(tail)
 
 
 def _local(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, log=None) -> dict:
