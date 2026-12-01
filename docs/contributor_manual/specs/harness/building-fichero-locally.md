@@ -1477,6 +1477,15 @@ Spec-change: manager (owner asked 2026-11-26 for hosted CI in the flow).
   until `builder rung-stats --flow` shows, over the last seven days of `report` rows, that CI's 90th percentile is
   under `wait_min` and that it disagreed with the local result on at most one train in twenty; `--flow` prints that
   line once report rows exist. Tests: `fichero-builder/tests/test_ci_train.py::test_in_report_mode_the_train_lands_on_its_local_rungs_and_records_each_check_and_its_agreement`, `fichero-builder/tests/test_ci_train.py::test_in_required_mode_a_green_local_train_with_a_red_or_missing_check_does_not_land`, `fichero-builder/tests/test_ci_train.py::test_required_is_refused_until_seven_days_of_report_rows_meet_the_time_and_agreement_bars`. Serves: reliable.
+- `local.ci.train-swift-compared-in-report` [OK] (#6589; built 2026-12-01; off with [ci]; the switch to `required` for Swift is the owner's, after a week of agreement) — with `[ci].train` set, the train's
+  journal row's `ci` gains `swift`: the verdict of the tests workflow's `Swift build and unit tests` job on the hosted
+  macOS image (`xcode-27`: macOS 27, Xcode 27) at the candidate, beside the verdict of the train's own `build` and
+  `swift-tests` rungs. Each side is green when both its build and its tests passed, red when one failed, and not run
+  when they were skipped (the image has no Xcode 27), the job did not run (the candidate touches no Swift) or the API
+  could not be reached; `agreed` is set only when both ran, with the hosted job's minutes. The local result decides the
+  train. The History view counts, over its range, the trains whose Swift verdicts agreed, disagreed and were not
+  compared. UI tests (the `ui` rung), the DMG, signing and anything needing a GUI session do not run on the hosted
+  image. Tests: `fichero-builder/tests/test_ci_train.py::test_in_report_mode_the_trains_swift_verdicts_hosted_and_local_are_both_recorded`, `fichero-builder/tests/test_history_index.py::test_the_history_view_counts_the_trains_swift_verdicts_agreed_disagreed_and_not_compared`. Serves: reliable.
 - `local.ci.red-is-retried-once-and-judged-against-base` [OK] (#6589; built 2026-11-26; off with [ci]) — a required check that fails is sorted before
   it counts. Infrastructure (no runner acquired, a cancelled or timed-out job, a failure in a set-up step before any
   test ran): its failed jobs are re-run once; a second such failure is not run, with one alert, and
