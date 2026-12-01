@@ -236,6 +236,28 @@ def git_ignored(paths) -> set[str]:
     return {line.strip().rstrip("/") for line in result.stdout.splitlines() if line.strip()}
 
 
+def git_ok() -> bool:
+    """Whether ROOT is a git checkout git can answer for. A check runner's copy is not."""
+    return subprocess.run(
+        ["git", "-C", str(ROOT), "rev-parse", "--is-inside-work-tree"],
+        capture_output=True, text=True, check=False,
+    ).returncode == 0
+
+
+def stale_entries(legacy: set[str], reasoned: dict[str, str], absent, git_ok: bool) -> list[str]:
+    """Exact allowlist entries that no longer excuse anything.
+
+    With git, `missing()` reports every named gitignored path, so an entry not in `absent`
+    is one no doc names or one that is tracked again. Without git, `git_ignored` answers
+    nothing and a gitignored path that happens to be on this disk drops out of `absent`
+    while docs still name it: that entry cannot be judged here, so it is not reported.
+    """
+    stale = sorted((legacy | {k for k in reasoned if not k.endswith("/")}) - set(absent))
+    if not git_ok:
+        stale = [p for p in stale if not (ROOT / p).exists()]
+    return stale
+
+
 def is_git_ignored(path: str) -> bool:
     return subprocess.run(
         ["git", "-C", str(ROOT), "check-ignore", "-q", path],
@@ -320,9 +342,7 @@ def main() -> int:
     # that is gitignored by design is not "back" just because no doc cites it this week.
     # Exact gitignored entries are NOT exempt any more: `missing()` now reports a named
     # gitignored path on every checkout, so one absent from `absent` is one no doc names.
-    stale = sorted(
-        (legacy | {k for k in reasoned if not k.endswith("/")}) - set(absent)
-    )
+    stale = stale_entries(legacy, reasoned, absent, git_ok())
 
     if "--list" in argv:
         print(f"absent paths named in docs ({len(absent)}):\n")

@@ -132,3 +132,26 @@ class TestBothGuardsPassNow:
             cwd=ROOT, capture_output=True, text=True, check=False,
         )
         assert result.returncode == 0, result.stdout + result.stderr
+
+
+class TestACopyWithoutGitReportsNoStaleEntryForAPathOnDisk:
+    """A check runner's copy of the tree has no git, so `git_ignored` answers nothing and a
+    gitignored path that is on that disk (`build`, `.claude`) is not in `absent`. Whether its
+    allowlist entry is stale cannot be told there, and it was reported as stale (2026-12-01)."""
+
+    def test_without_git_an_entry_on_disk_is_not_stale(self, tmp_path, monkeypatch):
+        (tmp_path / "build").mkdir()
+        monkeypatch.setattr(docs_paths, "ROOT", tmp_path)
+        stale = docs_paths.stale_entries({"build", "gone"}, {"old/": "why", "also-gone": "why"}, {}, git_ok=False)
+        assert stale == ["also-gone", "gone"]
+
+    def test_with_git_an_entry_no_doc_names_is_stale_whether_or_not_it_is_on_disk(self, tmp_path, monkeypatch):
+        (tmp_path / "build").mkdir()
+        monkeypatch.setattr(docs_paths, "ROOT", tmp_path)
+        stale = docs_paths.stale_entries({"build", "gone"}, {"old/": "why"}, {"gone": ["a.md"]}, git_ok=True)
+        assert stale == ["build"]
+
+    def test_a_tree_that_is_not_a_git_checkout_says_so(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(docs_paths, "ROOT", tmp_path)
+        monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+        assert docs_paths.git_ok() is False
