@@ -453,3 +453,39 @@ def test_guards_not_listed_in_actions_or_too_few_found_run_locally_with_nothing_
     for cfg in (check_tool.Config(guard_glob="scripts/check_*.py"), check_tool.Config(actions=("guards",), guard_glob="scripts/check_*.py", min_guards=9)):
         check_tool.guards_from_actions(tmp_path, "h" * 40, "p" * 40, "integration", cfg, tree, None, local, lambda: {}, "x")
     assert len(ran) == 2 and ran[1].min_guards == 9, "too few guards is the local rung's blind red, never a hosted green"
+
+
+# --- local.ci.train-swift-compared-in-report ---------------------------------------------------------------------------------
+
+def _swift_job(build="success", tests="success", seconds=1800):
+    return {"id": 51, "name": "Swift build and unit tests", "conclusion": "success", "seconds": seconds,
+            "steps": [{"name": "Select Xcode", "conclusion": "success"}, {"name": "Build (scheme Dev Local, macOS)", "conclusion": build},
+                      {"name": "Swift unit tests", "conclusion": tests}]}
+
+
+def _swift_res(build=True, tests=True):
+    res = green_res()
+    res.rungs = [{"name": "build", "ok": build, "phase": "train"}, *([{"name": "swift-tests", "ok": tests, "phase": "train"}] if build else []),
+                 {"name": "swift-tests", "ok": True, "phase": "bisect"}]
+    return res
+
+
+@pytest.mark.parametrize("hosted,local,want", [
+    (("success", "success"), (True, True), {"hosted": "green", "local": "green", "agreed": True}),
+    (("success", "failure"), (True, True), {"hosted": "red", "local": "green", "agreed": False}),
+    (("failure", "skipped"), (False, True), {"hosted": "red", "local": "red", "agreed": True}),
+    (("skipped", "skipped"), (True, True), {"hosted": "not-run", "local": "green", "agreed": None}),
+    (None, (True, True), {"hosted": "not-run", "local": "green", "agreed": None}),
+])
+def test_in_report_mode_the_trains_swift_verdicts_hosted_and_local_are_both_recorded(state, hosted, local, want):
+    """The Swift job of tests.yml on the hosted macOS runner beside the train's own build and swift-tests rungs: green only when its
+    build and test steps both succeeded, red when one failed, not run when they were skipped (no Xcode 27 on the image) or the job did
+    not run (the candidate touches no Swift); agreed only when both ran. The local result stands either way."""
+    cfg = ci.Cfg(train="report", xcode_cloud_hours_month=25)
+    checks = [check("train-gate", "success", cid=3)] + ([check("Swift build and unit tests", "success", cid=4, run_id="77")] if hosted else [])
+    h = FakeHosted({"cand": [checks]}, jobs_of={"77": [_swift_job(*hosted)]} if hosted else {})
+    clock = Clock()
+    res = ci.land_on_checks(_swift_res(*local), cfg, h, "base", lambda m: None, clock=clock, sleep=clock.sleep)
+    assert res.result == "green" and res.landed == ["a/1", "b/2"], "report mode: the local result stands"
+    assert {k: res.ci["swift"][k] for k in want} == want
+    assert res.ci["swift"]["minutes"] == (30.0 if hosted else 0)

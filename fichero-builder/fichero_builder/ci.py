@@ -412,7 +412,7 @@ def land_on_checks(res, cfg: Cfg, h: Hosted | None, base: str, alert: Callable[[
     if cfg.train == "report" or not local_green:
         v = judge(h, res.candidate, base, cfg, alert, push_base=lambda: h.push(base, branch(res.id) + "-base"), clock=clock, sleep=sleep)
         res.ci = {"mode": cfg.train, "checks": v.checks, "minutes": v.minutes, "fallback": v.fallback,
-                  "agreed": None if v.fallback or v.timeout else v.ok == local_green, "flaky": v.flaky}
+                  "agreed": None if v.fallback or v.timeout else v.ok == local_green, "flaky": v.flaky, "swift": swift_compared(h, res)}
         return res
     v = judge(h, res.candidate, base, cfg, alert, push_base=lambda: h.push(base, branch(res.id) + "-base"), clock=clock, sleep=sleep)
     res.ci = {"mode": "required", "checks": v.checks, "minutes": v.minutes, "fallback": v.fallback, "flaky": v.flaky, "cases": v.cases}
@@ -435,6 +435,34 @@ def land_on_checks(res, cfg: Cfg, h: Hosted | None, base: str, alert: Callable[[
     res.bisect.append("hosted CI is red on cases green on the base: " + ", ".join(v.cases)[:300])
     alert(f"the merge train {res.id} is red on hosted CI: {', '.join(v.cases)[:200]}; its steps wait again")
     return res
+
+
+SWIFT_JOB = "Swift build and unit tests"  # tests.yml's job on the hosted macOS image (xcode-27); its steps below are the train's two Swift rungs
+SWIFT_STEPS = ("Build (scheme Dev Local, macOS)", "Swift unit tests")
+
+
+def _verdict(concl: list[str]) -> str:
+    return "red" if "failure" in concl or False in concl else "green" if concl and all(c in ("success", True) for c in concl) else "not-run"
+
+
+def swift_compared(h: Hosted, res) -> dict:
+    """local.ci.train-swift-compared-in-report: the candidate's Swift build and tests on the hosted macOS runner beside the train's own
+    `build` and `swift-tests` rungs. Each side is green (both ran and passed), red (one failed) or not-run (a step skipped: the image
+    has no Xcode 27; the job did not run: the candidate touches no Swift; the API was down). `agreed` only when both ran."""
+    hosted, minutes, why = "not-run", 0, ""
+    try:
+        mine = [c for c in h.checks(res.candidate) if c["name"] == SWIFT_JOB and c["status"] == "completed"]
+        if mine and (run := max(mine, key=lambda c: c["id"]).get("run_id")):
+            job = next((j for j in h.jobs(run) if j["name"] == SWIFT_JOB), None)
+            if job:
+                steps = {s["name"]: s["conclusion"] for s in job.get("steps", [])}
+                hosted, minutes = _verdict([steps.get(n, "") for n in SWIFT_STEPS]), round(job.get("seconds", 0) / 60, 1)
+    except Down as e:
+        why = f"the GitHub API could not be reached: {e}"
+    train_rows = {r["name"]: r.get("ok") for r in res.rungs if r.get("phase") == "train" and r.get("name") in ("build", "swift-tests")}
+    local = "red" if False in train_rows.values() else _verdict([train_rows.get("build"), train_rows.get("swift-tests")])
+    return {"hosted": hosted, "local": local, "agreed": None if "not-run" in (hosted, local) else hosted == local, "minutes": minutes,
+            **({"why": why} if why else {})}
 
 
 def failing(out: str) -> list[str]:

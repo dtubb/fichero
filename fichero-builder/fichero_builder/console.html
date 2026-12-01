@@ -571,6 +571,7 @@ function History() {
     <h3>Runners</h3><table><tr><th>runner</th><th>rungs</th><th>rung s</th></tr>
       ${d.runners.map(r => html`<tr class="row"><td class="mono">${r.runner}</td><td>${r.rungs}</td><td>${r.seconds}</td></tr>`)}</table>
     <p class="muted">${d.hand_landings} landings with no check row at their sha</p>
+    <p class="muted">Train Swift, hosted macOS beside the Macs: ${d.ci_swift.agreed} agreed, ${d.ci_swift.disagreed} disagreed, ${d.ci_swift.not_compared} not compared</p>
     <h3>Lanes</h3><table><tr><th>lane</th><th>landings</th><th>cost USD</th><th>red rounds</th></tr>
       ${d.lanes.map(l => html`<tr class="row"><td class="mono">${l.lane}</td><td>${l.landings}</td><td>${l.usd ?? 0}</td><td>${l.reds}</td></tr>`)}</table>`;
 }
