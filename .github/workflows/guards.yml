@@ -57,8 +57,7 @@ jobs:
           # overlay: to here
       - uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
-          cache-dependency-glob: fichero-server/uv.lock
+          enable-cache: false  # the batch's own code runs in this job: nothing it writes may be saved in the land branch's cache scope
           python-version: '3.12'
       - name: Install the engine
         working-directory: fichero-server
