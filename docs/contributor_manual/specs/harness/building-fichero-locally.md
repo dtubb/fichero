@@ -3222,6 +3222,28 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   crash. Tests: `fichero-builder/tests/test_mcp_server.py::test_the_server_speaks_initialize_and_lists_the_consoles_reads_and_controls_as_tools`, `::test_each_read_tool_returns_what_the_consoles_function_returns`, `::test_a_control_tool_runs_the_pages_verb_and_writes_the_same_console_row_as_who_mcp`, `::test_an_unknown_tool_a_missing_argument_and_a_refused_control_are_error_results_never_a_crash`, `::test_the_mcp_verb_serves_stdio_on_the_roots_state`.
 
 
+- `builder-console.machines.panel` [OK] (#6589; owner 2026-12-01: does the console show which machines are up and working?) — the main page
+  carries a Machines panel, served by `GET /api/machines` from the journal's `runner` rows (the newest per runner) and the running check
+  rungs, through one filtered incremental read (`journal.read_cached` with `markers`: a line that names none of the events the view reads is
+  never parsed). Per host: up or down and since when (the start of its current streak of rows), and per gate dir (a slot) its cores, load per
+  core, free RAM, swap used (the runner probe reads `vm.swapusage`), free disk on the work path, whether the loop counts it as a slot or why
+  not (`check_tool.runner_slots`' reason: load, RAM, disk, unreachable, no row), and the lane, rung and minutes of the ladder that runs in it.
+  Tests: `fichero-builder/tests/test_fleet.py::test_machines_shows_each_host_up_or_down_since_when_with_its_numbers_and_why_a_slot_is_withheld`, `::test_a_fit_runner_counts_and_a_held_ladder_slot_shows_its_lane_and_minutes`, `::test_probe_reads_swap_used_when_the_runner_says_it`, `::test_the_page_has_a_machines_panel_on_the_main_view_and_the_console_serves_its_read`.
+- `builder-console.mcp.fast-reads` [OK] (#6589; owner 2026-12-01: an easier way to query the builder via MCP) — `builder mcp` adds reads a manager
+  calls instead of reading the journal, each from `fleet.py` and each under 2 s on a 120 MB journal (the first call scans it once, the next ones
+  parse only the new bytes): `now` (landed today with its issues, the last train and its age, steps by state, writers in use against the lanes limit,
+  the last drain row, open alerts; it replaces the earlier `now`, whose lanes-and-slots view stays the page's `/api/now`), `machines` (the panel's
+  document), `lane <id>` (its flags and each step's state, why and age; an unknown lane is an error result naming the lanes), `why_waiting` (each lane's
+  current step that is not moving, with its why and flags), `trains` (the last ten) and `landings_per_day` (the last 14 days).
+  Tests: `fichero-builder/tests/test_fleet.py::test_now_lane_and_why_waiting_read_the_queue_and_the_rows`, `::test_the_reads_answer_in_under_two_seconds_on_a_big_journal`, `fichero-builder/tests/test_mcp_server.py::test_the_server_speaks_initialize_and_lists_the_consoles_reads_and_controls_as_tools`.
+- `builder-console.mcp.manager-controls` [GAP] (#6589; owner 2026-12-01: the MCP grows to everything a manager does by hand) — `builder mcp` also
+  offers each control a manager runs by hand today, each through the verb the page's button or the command line runs and each writing the same
+  `console` row with who `mcp`: answer an alert (exists: `alert_answer`); queue `add`, `move`, `drop`, `tell` and `resume`; set a per-tick key
+  (the keys `harness.toml` lists as per-tick); runner on or off and its slots; the snowball order; and land by hand with the re-pin as one call.
+  A control that would change a protected file or a behaviour's acceptance text is refused in words. Acceptance: each control, called with a
+  fixture queue, runs its verb and writes one `console` row with who `mcp`; a refused one returns an error result and writes a `refused` row;
+  land-by-hand then re-pin is one call whose result names both outcomes. Tests (to write): `fichero-builder/tests/test_mcp_controls.py`.
+
 ### From `performance-sweep.md` — Sources — what is measured, with what, where
 
 
@@ -5615,6 +5637,25 @@ The steps of "Speed and cost", the yardstick first, then the cheapest. 12.6 and 
 - Tests: fichero-builder/tests/test_loop_lane_set.py
 - Depends on: 12.3
 - Size: S
+
+### Stage 13 — the builder's MCP does what a manager does by hand (owner 2026-12-01)
+
+#### Step 13.1 — the Machines panel and the fast reads
+- Behaviours: `builder-console.machines.panel`, `builder-console.mcp.fast-reads`
+- Tests: fichero-builder/tests/test_fleet.py, fichero-builder/tests/test_mcp_server.py
+- Size: M
+
+#### Step 13.2 — queue and alert controls over MCP
+- Behaviours: `builder-console.mcp.manager-controls`
+- Tests: fichero-builder/tests/test_mcp_controls.py
+- Depends on: 13.1
+- Size: M
+
+#### Step 13.3 — per-tick keys, runners, the snowball order, land by hand with the re-pin
+- Behaviours: `builder-console.mcp.manager-controls`
+- Tests: fichero-builder/tests/test_mcp_controls.py
+- Depends on: 13.2
+- Size: M
 
 ### From `dev-workflows.md` — Build order (history; Step headings demoted so `builder steps` files only this spec's steps)
 
