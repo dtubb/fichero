@@ -3231,8 +3231,8 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   Tests: `fichero-builder/tests/test_fleet.py::test_machines_shows_each_host_up_or_down_since_when_with_its_numbers_and_why_a_slot_is_withheld`, `::test_a_fit_runner_counts_and_a_held_ladder_slot_shows_its_lane_and_minutes`, `::test_probe_reads_swap_used_when_the_runner_says_it`, `::test_the_page_has_a_machines_panel_on_the_main_view_and_the_console_serves_its_read`.
 - `builder-console.mcp.fast-reads` [OK] (#6589; owner 2026-12-01: an easier way to query the builder via MCP) — `builder mcp` adds reads a manager
   calls instead of reading the journal, each from `fleet.py` and each under 2 s on a 120 MB journal (the first call scans it once, the next ones
-  parse only the new bytes): `now` (landed today with its issues, the last train and its age, steps by state, writers in use against the lanes limit,
-  the last drain row, open alerts; it replaces the earlier `now`, whose lanes-and-slots view stays the page's `/api/now`), `machines` (the panel's
+  parse only the new bytes): `now_summary` (landed today with its issues, the last train and its age, steps by state, writers in use against the lanes limit,
+  the last drain row, open alerts; `now` stays the console's lanes-and-slots view, the page's `/api/now`), `machines` (the panel's
   document), `lane <id>` (its flags and each step's state, why and age; an unknown lane is an error result naming the lanes), `why_waiting` (each lane's
   current step that is not moving, with its why and flags), `trains` (the last ten) and `landings_per_day` (the last 14 days).
   Tests: `fichero-builder/tests/test_fleet.py::test_now_lane_and_why_waiting_read_the_queue_and_the_rows`, `::test_the_reads_answer_in_under_two_seconds_on_a_big_journal`, `fichero-builder/tests/test_mcp_server.py::test_the_server_speaks_initialize_and_lists_the_consoles_reads_and_controls_as_tools`.

@@ -98,13 +98,13 @@ def test_the_reads_answer_in_under_two_seconds_on_a_big_journal(tmp_path, monkey
     monkeypatch.setattr(mcp_server.queue, "load", lambda: lanes)
     monkeypatch.setattr(fleet, "machines_now", lambda root: fleet.machines(fleet.rows(), _cfg(remotes=("imac:~/gate",)), now))
     timings = {}
-    for tool, args in (("now", {}), ("machines", {}), ("lane", {"id": "a"})):
+    for tool, args in (("now_summary", {}), ("machines", {}), ("lane", {"id": "a"})):
         t0 = time.time()
         res = mcp_server.call(tool, args)
         timings[tool] = round(time.time() - t0, 2)
         assert not res["isError"], res
     t0 = time.time()
-    mcp_server.call("now", {})
+    mcp_server.call("now_summary", {})
     assert time.time() - t0 < 0.5, "the second call parses only the new bytes"
     assert max(timings.values()) < 2.0, timings
     with capsys.disabled():

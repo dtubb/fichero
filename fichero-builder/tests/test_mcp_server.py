@@ -48,7 +48,7 @@ def test_the_server_speaks_initialize_and_lists_the_consoles_reads_and_controls_
         "not json")
     assert init["result"]["protocolVersion"] == "2025-06-18" and init["result"]["capabilities"] == {"tools": {}} and init["result"]["serverInfo"]["name"]
     tools = {t["name"]: t for t in listed["result"]["tools"]}
-    assert sorted(tools) == sorted(["status", "lanes", "alerts", "now", "machines", "lane", "why_waiting", "trains", "landings_per_day", "review_list", "thread", "lane_pause", "lane_resume", "alert_answer", "review_verdict", "message_manager"])
+    assert sorted(tools) == sorted(["status", "lanes", "alerts", "now", "now_summary", "machines", "lane", "why_waiting", "trains", "landings_per_day", "review_list", "thread", "lane_pause", "lane_resume", "alert_answer", "review_verdict", "message_manager"])
     assert all(t["description"] and t["inputSchema"]["type"] == "object" for t in tools.values()) and tools["alert_answer"]["inputSchema"]["required"] == ["id", "action"]
     assert pong == {"jsonrpc": "2.0", "id": 3, "result": {}}, "a notification gets no reply; ping gets an empty result"
     assert bad["error"]["code"] == -32601 and parse["error"]["code"] == -32700 and parse["id"] is None
@@ -59,7 +59,8 @@ def test_each_read_tool_returns_what_the_consoles_function_returns(state, monkey
     assert json.loads(_call("status")[1]) == {"lanes": [{"lane": "a"}], "spend_today_usd": 1.5}
     assert json.loads(_call("lanes")[1]) == [{"lane": "a"}]
     assert json.loads(_call("alerts")[1]) == json.loads(json.dumps(console.alerts_view(journal.read()))) and json.loads(_call("alerts")[1])["count"] == 1
-    assert json.loads(_call("now")[1])["steps_by_state"] == {"queued": 1}
+    assert [x["lane"] for x in json.loads(_call("now")[1])["lanes"]] == ["a"]
+    assert json.loads(_call("now_summary")[1])["steps_by_state"] == {"queued": 1}
     assert [i["id"] for i in json.loads(_call("review_list")[1])["items"]] == ["c"]
     assert json.loads(_call("thread")[1]) == {"messages": []}
 
