@@ -867,7 +867,6 @@ def test_the_history_views_carry_phases_runners_and_hand_landings(tmp_path, monk
 def test_a_slow_status_recompute_never_blocks_a_request_once_an_answer_exists(monkeypatch):
     """local.speed.console-status-never-waits: past the TTL a request gets the last answer with its age at once; one thread recomputes."""
     monkeypatch.setattr(console, "_STATUS", {"at": 0.0, "data": None})
-    monkeypatch.setattr(console, "_STATUS_BUSY", [False])
     gate, calls = threading.Event(), []
 
     def slow(*a, **k):

@@ -1180,9 +1180,6 @@ _STATUS_LOCK = threading.Lock()
 STATUS_TTL_S = 3.0
 
 
-_STATUS_BUSY = [False]  # a background recompute is running
-
-
 def _status_recompute() -> dict:
     data = api_status(rows_of(ROOT), queue.load())
     _STATUS.update(data=data, at=time.time())
@@ -1190,13 +1187,12 @@ def _status_recompute() -> dict:
 
 
 def _status_background() -> None:
-    try:
-        with _STATUS_LOCK:
-            _status_recompute()
+    try:  # the caller took _STATUS_LOCK without waiting; this thread gives it back
+        _status_recompute()
     except Exception as e:  # noqa: BLE001 - a row, never a dead thread; the last answer keeps being served
         journal.append("console", who="status", verb="recompute", state="ended", ok=False, rc=1, detail=str(e)[-500:])
     finally:
-        _STATUS_BUSY[0] = False
+        _STATUS_LOCK.release()
 
 
 def status_cached() -> dict:
@@ -1210,8 +1206,7 @@ def status_cached() -> dict:
     age = time.time() - _STATUS["at"]
     if age <= STATUS_TTL_S:
         return d
-    if not _STATUS_BUSY[0]:
-        _STATUS_BUSY[0] = True
+    if _STATUS_LOCK.acquire(blocking=False):  # one recompute in flight; a request that finds the lock taken just serves the stale answer
         threading.Thread(target=_status_background, daemon=True).start()
     return {**d, "status_age_s": round(age, 1)}
 
