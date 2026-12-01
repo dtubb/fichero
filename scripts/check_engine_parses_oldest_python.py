@@ -27,8 +27,11 @@ def oldest_minor(pyproject: Path = PYPROJECT) -> int:
 
 
 def unparsable(src: Path, minor: int) -> list[str]:
+    files = sorted(src.rglob("*.py"))
+    if not files:
+        raise SystemExit(f"FAIL: no .py files under {src}")
     bad = []
-    for path in sorted(src.rglob("*.py")):
+    for path in files:
         try:
             ast.parse(path.read_bytes(), str(path), feature_version=(3, minor))
         except (SyntaxError, ValueError) as exc:
