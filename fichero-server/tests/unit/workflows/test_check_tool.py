@@ -909,6 +909,9 @@ def test_scratch_dirs_are_removed_through_the_jail_when_one_is_set(tmp_path, mon
         def argv(self, argv, cwd=None, env=None):
             calls.append(list(argv))
             return argv
+
+        def is_self(self):
+            return False
     monkeypatch.setattr(ct, "_JAIL", FakeJail())
     d = tmp_path / "scratch"
     d.mkdir()
