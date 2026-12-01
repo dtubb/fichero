@@ -63,8 +63,13 @@ exportable = not done. Every behavior below names which spine segment it lands o
   reading's place, oldest first, among the segment's transcriptions at its level. Pinned by
   `fichero-server/tests/unit/api/test_segment_representations_read.py::test_the_picture_and_the_text_come_back_with_version_and_maker`
   and `::test_a_later_reading_is_a_later_version_of_the_text`.
-- `segment.read.transcriptions` [MISSING] (#4764) — a segment's transcriptions, each carrying
-  language/script/edition/version, newest-version resolvable.
+- `segment.read.transcriptions` [PARTIAL] (#4764) — a segment's transcriptions, each carrying
+  language/script/edition/version, newest-version resolvable. Built:
+  `GET /api/segments/{segment_id}/readings?kind=transcription` lists them newest first, each with
+  its own language, script, kind and level (the edition, per the note at the top) and maker, and
+  names the one that counts. Pinned by
+  `fichero-server/tests/unit/api/test_segment_transcriptions_read.py::test_two_transcriptions_keep_their_own_language_and_script_newest_first`.
+  Not built: a version number on each reading in that list (see "For the owner").
 - `segment.rep.versioned` — **[GAP]** (#4890) a new crop / new embedding is a NEW version; prior versions
   are never overwritten (provenance/version slot at finest grain).
 - `segment.rep.honest-absence` — **[OK]** (#4763) a representation that hasn't been produced is reported as
@@ -225,8 +230,9 @@ exportable = not done. Every behavior below names which spine segment it lands o
 ### D. Tests (the pinning layer — this is what makes it real)
 - `segment.test.rep-roundtrip` — **[GAP]** (#4890) produce → store → read back a representation; version
   bump retains the prior; absent kind reads as absent.
-- `segment.test.transcription-language` — **[GAP]** (#4890) two transcriptions on one segment with different
-  language/script both resolve; the segment default doesn't clobber a transcription's own.
+- `segment.test.transcription-language` — **[OK]** (#4764) two transcriptions on one segment with different
+  language/script both resolve; the segment default doesn't clobber a transcription's own. Pinned by
+  `fichero-server/tests/unit/api/test_segment_transcriptions_read.py::test_two_transcriptions_keep_their_own_language_and_script_newest_first`.
 - `segment.test.cross-surface` **[OK]** (#4767) (HARD-GATE) — the same segment yields the same anchor +
   same text from backend, MCP, and CLI (the invariant the constitution requires). Pinned by
   `fichero-server/tests/unit/api/test_segment_representations_read.py::test_the_route_the_mcp_tool_and_the_command_give_the_same_segment`.
@@ -291,6 +297,7 @@ slice-0 proves the pattern and the creative director approves.
 - #4890 is cited on eight lines in this spec (rep.versioned, honest-absence, source-anchor, version-visible, consumer-chooses and four tests) that are not about the Kraken overlay; options: give them issues of their own (my pick: one per Step above) or leave the citation.
 - This spec is DRAFT and awaits approval before any code: approve as it stands (my pick, slice-0 is small and built on existing data) or change the slice order.
 - Resource safety and segment export are in no step: export belongs to the Exporter Manager epic (#4640), resource safety waits for vectors; my pick: leave both out of this slice.
+- #4764: a reading in the readings list has no version number. The `text` representation reports its reading's place, oldest first, among the segment's transcriptions at its level; options: the readings list reports the same place (my pick, nothing new is stored) or a stored number per reading.
 - #6749 region metadata (note, free fields) is a product choice: free key/value fields on the segment (my pick, one place, exported in each format's own slot) or a fixed set of fields.
 
 ## Rulings
