@@ -61,10 +61,10 @@ def load(root) -> Cfg:
                   "owner_words": tuple(d.get("owner_words", Cfg.owner_words))})
 
 
-def gh_run(gh: str, root, run, *args, check: bool = True) -> str:
-    """One `gh` call from `root`; stdout, or RuntimeError with the stderr tail (unless check is False)."""
+def gh_run(gh: str, root, run, *args) -> str:
+    """One `gh` call from `root`; stdout, or RuntimeError with the stderr tail."""
     r = run([gh, *args], cwd=str(root), capture_output=True, text=True)
-    if r.returncode and check:
+    if r.returncode:
         raise RuntimeError(f"gh {' '.join(args[:3])} failed: {(r.stderr or r.stdout or '').strip()[-300:]}")
     return r.stdout
 

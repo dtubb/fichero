@@ -36,6 +36,8 @@ BATCH_MARK = re.compile(r"<!-- sync-alerts: ([\d,]+) -->")
 EXTRACT_MARK = re.compile(r"<!-- sync-extraction: (.+?) -->")
 DEP_MARK = "<!-- sync-dep-pr: {n} -->"
 WINDOW_DAYS = 7
+SECURITY_MILESTONE = "security"
+BATCH_MIN, BATCH_MAX = 3, 5  # alerts per security issue
 MS_API = "repos/{owner}/{repo}/milestones"
 
 
@@ -43,9 +45,6 @@ MS_API = "repos/{owner}/{repo}/milestones"
 class Cfg:
     enabled: bool = False
     every_s: int = 3600
-    security_milestone: str = "security"
-    batch_min: int = 3
-    batch_max: int = 5
     security_lane: str = ""  # the standing lane that takes the oldest open batch when idle ('' = none)
     security_worktree: str = ""
 
@@ -56,14 +55,10 @@ def load(root) -> Cfg:
     d = root_cfg.get("github_sync", {})
     lane = str(d.get("security_lane", ""))
     workroot = root_cfg.get("jail", {}).get("workroot")
-    tree = str(d.get("security_worktree") or (f"{workroot}/wt-{lane}" if lane and workroot else ""))
-    c = Cfg(bool(d.get("enabled", False)), int(d.get("every_s", 3600)), str(d.get("security_milestone", "security")),
-            int(d.get("batch_min", 3)), int(d.get("batch_max", 5)), lane, tree)
+    tree = f"{workroot}/wt-{lane}" if lane and workroot else ""
     if lane and not tree:
-        raise ValueError("harness.toml [github_sync]: security_lane needs security_worktree or [jail].workroot")
-    if not 1 <= c.batch_min <= c.batch_max:
-        raise ValueError(f"harness.toml [github_sync]: batch_min {c.batch_min} and batch_max {c.batch_max} must satisfy 1 <= min <= max")
-    return c
+        raise ValueError("harness.toml [github_sync]: security_lane needs [jail].workroot")
+    return Cfg(bool(d.get("enabled", False)), int(d.get("every_s", 3600)), lane, tree)
 
 
 # ---- 1. milestones -----------------------------------------------------------------------------------------------------------
@@ -153,7 +148,7 @@ def plan_batches(alerts: list[dict], open_batches: list[dict], cfg: Cfg) -> dict
     new = []
     for rule in sorted(by_rule):
         group, i = by_rule[rule], 0
-        for size in chunk(len(group), cfg.batch_min, cfg.batch_max):
+        for size in chunk(len(group), BATCH_MIN, BATCH_MAX):
             new.append(group[i:i + size])
             i += size
     return {"new": new, "close": close}
@@ -220,8 +215,8 @@ class Gh:
     def __init__(self, root, gh="gh", run=subprocess.run):
         self.root, self.gh, self.run = Path(root), gh, run
 
-    def __call__(self, *args, check=True) -> str:
-        return gh_watch.gh_run(self.gh, self.root, self.run, *args, check=check)
+    def __call__(self, *args) -> str:
+        return gh_watch.gh_run(self.gh, self.root, self.run, *args)
 
     def lines(self, *args) -> list[dict]:
         return [json.loads(x) for x in self(*args).splitlines() if x.strip()]
@@ -312,7 +307,7 @@ def main_run(root, *, gh: str = "gh", apply: bool = False, out=print, run=subpro
                     g("api", "-X", "POST", MS_API, "-f", f"title={r['title']}", "-f", f"description={r['description']}", *due)
                 else:
                     g("api", "-X", "PATCH", f"{MS_API}/{r['number']}", "-f", f"description={r['description']}", *due)
-    for t in sorted(set(milestones) - set(lines) - {cfg.security_milestone}):
+    for t in sorted(set(milestones) - set(lines) - {SECURITY_MILESTONE}):
         out(f"not in the plan (left as it is): milestone {t!r} ({milestones[t].get('state')}, {milestones[t].get('open_issues')} open)")
     # 2. code scanning
     alerts = fetch_alerts(g)
@@ -321,17 +316,17 @@ def main_run(root, *, gh: str = "gh", apply: bool = False, out=print, run=subpro
     bp = plan_batches(alerts, open_batches, cfg)
     errors = fetch_extraction(g)
     filed = {m.group(1): r["number"] for r in sec_rows if (m := EXTRACT_MARK.search(r.get("body") or ""))}
-    if (bp["new"] or set(errors) - set(filed)) and cfg.security_milestone not in milestones:
-        say(f"create milestone {cfg.security_milestone!r}")
+    if (bp["new"] or set(errors) - set(filed)) and SECURITY_MILESTONE not in milestones:
+        say(f"create milestone {SECURITY_MILESTONE!r}")
         if apply:
-            g("api", "-X", "POST", MS_API, "-f", f"title={cfg.security_milestone}")
+            g("api", "-X", "POST", MS_API, "-f", f"title={SECURITY_MILESTONE}")
     for b in bp["new"]:
         title, body, rule = batch_issue(b)
         say(f"file {title}")
         if apply:
             for lb in ("security", rule):
                 ensure_label(g, lb)
-            g("issue", "create", "--title", title, "--body", body, "--label", "security", "--label", rule, "--milestone", cfg.security_milestone)
+            g("issue", "create", "--title", title, "--body", body, "--label", "security", "--label", rule, "--milestone", SECURITY_MILESTONE)
     for n in bp["close"]:
         say(f"close #{n}: all its alerts are closed")
         if apply:
@@ -342,7 +337,7 @@ def main_run(root, *, gh: str = "gh", apply: bool = False, out=print, run=subpro
         say(f"file {title}")
         if apply:
             ensure_label(g, "security")
-            g("issue", "create", "--title", title, "--body", body, "--label", "security", "--milestone", cfg.security_milestone)
+            g("issue", "create", "--title", title, "--body", body, "--label", "security", "--milestone", SECURITY_MILESTONE)
     for cat in sorted(set(filed) - set(errors)):
         say(f"close #{filed[cat]}: the newest CodeQL analysis of {cat!r} reports no extraction error")
         if apply:

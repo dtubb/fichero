@@ -219,7 +219,7 @@ def test_a_codeql_extraction_error_is_one_issue_per_category_and_closes_when_the
 
 
 def test_the_security_lane_takes_the_oldest_open_batch_only_when_idle_and_never_twice(root):
-    (root / "harness.toml").write_text(TOML + 'security_lane = "security"\nsecurity_worktree = "/w/wt-security"\n')
+    (root / "harness.toml").write_text(TOML + 'security_lane = "security"\n[jail]\nworkroot = "/w"\n')
     batches = [{"number": 52, "title": "later", "body": "<!-- sync-alerts: 20 -->"}, {"number": 50, "title": "oldest", "body": "<!-- sync-alerts: 1,2,3 -->"}]
     queued = []
     def enq(lane, tree, step, path):
