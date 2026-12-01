@@ -1,5 +1,7 @@
 # Phase 0 report — `building-fichero-locally.md` (2026-11-18)
 
+> Moved 2026-12-01 from `specs/harness/` (a report, not a spec; `reviews/2026-12-01-spec-map.md`). A bare spec file name below is a file in `../specs/harness/`.
+
 > **Decision (supervising manager, 2026-11-18 evening): go on to Phase 1, beside the Fichero work.** Phase 0 did what it was asked:
 > the one spec holds every harness behaviour under its id (none lost, no tag changed), the guards are green, the twelve questions are answered
 > with evidence, and the GitHub merge runs from a planned batch with an undo list. Stage 1 is the cheapest real step toward local models
@@ -24,7 +26,7 @@ Branch `harness-phase0-2026-11-18` on top of `origin/integration` `b56999b271`:
 3. Sixteen `local.*` behaviours that repeated an existing id were cut (review § 5); the survivors carry the new sentences. The Build order is
    nine stages and 28 `#### Step N.M` headings `builder steps` can file. The dev-workflows Behaviour tests table gained its 35 missing rows.
 4. The GitHub batch is planned, not run (below). `builder triage --milestones --dry` was run with its journal redirected to a scratch folder.
-5. The review is beside the spec: `building-fichero-locally-REVIEW.md`.
+5. The review is beside this report: `2026-11-18-building-fichero-locally-review.md`.
 
 ## Before and after
 

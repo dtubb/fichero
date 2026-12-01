@@ -237,8 +237,6 @@ targets:
       harness/agent-profiles.md: "Builder"
       harness/builder-console.md: "Builder"
       harness/builder-mac-app.md: "Builder"
-      harness/building-fichero-locally-PHASE0-REPORT.md: null
-      harness/building-fichero-locally-REVIEW.md: null
       harness/building-fichero-locally.md: "Builder"
       harness/deterministic-conductor.md: "Builder"
       harness/dev-orchestration-harness.md: "Builder"
@@ -347,8 +345,6 @@ gaps:
   specs_without_a_milestone:
     - {spec: ai/cloud-permission-and-spend.md, why: "no Milestone line", target: models, proposed: "cloud-permission-and-spend (build-order.md already names this spec for it; the spec lacks the line)"}
     - {spec: export/public-site.md, why: "declares `public-site`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
-    - {spec: harness/building-fichero-locally-PHASE0-REPORT.md, why: "no Milestone line", target: builder, proposed: "none: a report"}
-    - {spec: harness/building-fichero-locally-REVIEW.md, why: "no Milestone line", target: builder, proposed: "none: a review"}
     - {spec: harness/github-ci.md, why: "declares `harness`, which the plan's 11.2 does not list", target: quality, proposed: "test-environment-contract"}
     - {spec: harness/surfaces-from-openapi.md, why: "declares `SwiftUI/Engine - OpenAPI`, which the plan's 11.2 does not list", target: quality, proposed: "version-and-contract-integrity (target release-and-channels) if its issues are contract drift; else keep the bucket"}
     - {spec: kg/kg-entities-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
