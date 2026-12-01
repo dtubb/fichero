@@ -1100,12 +1100,39 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
 - `local.deps.weekly` [OK] (owner-approved 2026-11-25; built 2026-11-25) — `builder deps` reads the open Dependabot pull requests
   against the land branch with the manager's gh (workers hold none) and judges each by its required checks only. A grouped
   minor/patch bump or a GitHub Actions bump (its tag moves, majors included: the green checks ran the new action) whose
-  required checks are all green is squash-merged, one `deps` row. A major-version bump or one with a red required check is
-  never merged: it becomes step `dep-<n>` on the `[deps].lane` lane, its brief built from the pull request (each package from
-  -> to, the release-notes links, the failing required check names). Checks still running, no required check, or an ungrouped
+  required checks are all green is squash-merged, one `deps` row. A major-version bump is held (one `hold` row): never merged
+  and never queued, its issue is `builder github-sync`'s (`local.github-sync.deps-majors`). A bump with a red required check
+  is never merged: it becomes step `dep-<n>` on the `[deps].lane` lane, its brief built from the pull request (each package
+  from -> to, the release-notes links, the failing required check names). Checks still running, no required check, or an ungrouped
   minor bump waits (one row); a pull request against another base is left alone; a land branch named main refuses the run.
   `--dry-run` prints what it would do and changes nothing. The loop runs it once on `[deps].day` at or after `[deps].hour`
   (after Dependabot's Monday run) when `[deps].enabled = true`; absent, the job is off. Tests: `fichero-builder/tests/test_deps.py`.
+- `local.github-sync.milestones-follow-plan` [OK] (owner 2026-12-01; built 2026-12-01) — `builder github-sync [--apply]` (a dry run
+  without --apply, printing each change as `would ...`) puts every milestone of build-order.md's "In order" list in step with the
+  plan, with the manager's gh. The first line of its description is `Tier N · step M` (N the place of the roadmap.yaml phase that
+  holds it, M its place in the order); its due date is today plus the open issues of it and of every milestone before it, divided
+  by the landing rate (`landed` rows with step `done` in the last 7 days, over 7). With no landing in 7 days no due date is
+  touched and the run says so. A plan milestone missing on GitHub is created; a GitHub milestone not in the plan is listed and
+  never closed or changed; a closed one is left alone. `--apply` writes `docs/contributor_manual/roadmap/milestones-export.json`
+  (title, state, description of each plan milestone). The guard `scripts/check_milestones_match_plan.py` reads that export, never
+  gh, and fails when a plan milestone is missing from it or its description does not start with the plan's line (no export file:
+  it passes and says so). Tests: `fichero-builder/tests/test_github_sync.py`.
+- `local.github-sync.security-batches` [OK] (owner 2026-12-01; built 2026-12-01) — the open code-scanning alerts become issues in
+  the `security` milestone (created if absent), one per batch of 3 to 5 alerts of one rule, labels `security` and the rule, never
+  one issue per alert (a rule with fewer open alerts gets one batch of that size; more than 5 are split into near-equal batches).
+  The issue body ends with `<!-- sync-alerts: <numbers> -->`: an alert stays in the batch it was put in, so a second pass files
+  nothing again, and an issue none of whose alerts is open is closed with a comment. Tests: the same file.
+- `local.github-sync.deps-majors` [OK] (owner 2026-12-01; built 2026-12-01) — a Dependabot pull request against the land branch with
+  a major bump of a package (not a GitHub Actions bump) becomes one issue labelled `dependencies`, with each package from -> to and
+  the release-notes links, marked `<!-- sync-dep-pr: <n> -->` so it is filed once, and held for the manager: `builder deps` merges
+  or queues nothing for it. Minor and patch groups stay `builder deps`'s (`local.deps.weekly`). Tests: the same file and `test_deps.py`.
+- `local.github-sync.loop` [OK] (owner 2026-12-01; built 2026-12-01) — with `[github_sync].enabled = true` the loop runs
+  `builder github-sync --apply` every `[github_sync].every_s` (3600) in a background thread; a failed pass is a `github-sync` row
+  with state `error`, never the loop's death. Each pass writes one `github-sync` row (next milestone, its due date, security
+  batches open, alerts open, Dependabot PRs waiting, landing rate). Tests: the same file.
+- `local.github-sync.now` [OK] (owner 2026-12-01; built 2026-12-01) — the console's `/api/now` (and so the MCP `now` tool) carries
+  `github`: the newest pass's next milestone and due date, security batches open and Dependabot PRs waiting, `{}` before the
+  first pass; the console's Now page shows it on one line. Tests: the same file.
 - `local.github.watch` [OK] (owner ruling 2026-11-25: watching GitHub is the builder's job, not a manager habit; built
   2026-11-25) — `builder github-watch` and a loop job every `[github_watch].every_s` (600) when `[github_watch].enabled = true`
   (absent, off), with the manager's gh only. The tests workflow on the land branch: its newest completed run (a cancelled one
