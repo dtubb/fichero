@@ -107,5 +107,5 @@ def test_the_not_run_retry_uses_the_other_runner_of_build_remotes_and_a_held_sea
     rung.last = {}
     res = train.Result(id="t", steps=["a"])
     res.landed = ["a"]
-    with pytest.raises(train.OutOfTime):
-        train.search(res, [{"key": "a", "head": "h1"}], ["A.b()"], lambda heads: ("c", {}), rung, lambda *a: True)
+    out = train.search(res, [{"key": "a", "head": "h1"}], ["A.b()"], lambda heads: ("c", {}), rung, lambda *a: True)
+    assert out.result == "cancelled" and out.again == ["a"] and not out.back and out.rungs[-1]["held"]

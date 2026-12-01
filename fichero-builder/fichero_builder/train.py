@@ -114,11 +114,16 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
             flaky_passed(t0)
         return res
     except OutOfTime as e:
-        res = e.args[0]
-        res.again, res.result = [s["key"] for s in steps if s["key"] not in res.back], "timeout" if len(e.args) < 3 else "cancelled"
-        res.bisect.append(f"stopped: past the train's time limit ({'%.0f' % (clock() - e.args[1])} s in)" if len(e.args) < 3
-                          else f"cancelled {'%.0f' % (clock() - e.args[1])} s in: {e.args[2]}")
-        return res
+        return _stopped(e, steps, clock)
+
+
+def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
+    """The train's end on OutOfTime: `timeout` past the deadline, `cancelled` with a reason; every step not sent back waits again."""
+    res = e.args[0]
+    res.again, res.result = [s["key"] for s in steps if s["key"] not in res.back], "timeout" if len(e.args) < 3 else "cancelled"
+    res.bisect.append(f"stopped: past the train's time limit ({'%.0f' % (clock() - e.args[1])} s in)" if len(e.args) < 3
+                      else f"cancelled {'%.0f' % (clock() - e.args[1])} s in: {e.args[2]}")
+    return res
 
 
 def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate=None, touches=None, side_by_side=False) -> Result:
@@ -328,8 +333,11 @@ def search(res: Result, steps: list[dict], new: list[str], merge: Callable, rung
             if not ok:
                 return name, out
         return None
-    return _swift_search(res, keep, frozenset(new), "hosted CI: " + ", ".join(new), ["whole-tests"], merge, rung, res.id, clock, deadline, t_start,
-                         lambda h: touches("whole-tests", h, frozenset(new)), run, name="whole-tests")
+    try:
+        return _swift_search(res, keep, frozenset(new), "hosted CI: " + ", ".join(new), ["whole-tests"], merge, rung, res.id, clock, deadline, t_start,
+                             lambda h: touches("whole-tests", h, frozenset(new)), run, name="whole-tests")
+    except OutOfTime as e:
+        return _stopped(e, steps, clock)
 
 
 def _named_heads(out: str) -> set:

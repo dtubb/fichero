@@ -57,7 +57,7 @@ def test_a_command_timeout_or_a_failed_job_does_not_mark_the_host(state, monkeyp
     monkeypatch.setattr(subprocess, "run", slow)
     assert check_tool._ssh("imac", "tar", 600).returncode == 255
     assert check_tool._host_marked("imac") is False, "the command ran out of its own budget; the host connected"
-    cfg = check_tool.Config() if hasattr(check_tool, "Config") else None
+    cfg = check_tool.Config()
     monkeypatch.setattr(check_tool, "_runners", lambda c: [])
     check_tool._remote_down(cfg, "guard batch: exit 1", "imac:/x")
     assert check_tool._host_marked("imac") is False, "a failed job or a full disk is not a connect failure"
