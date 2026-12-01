@@ -97,7 +97,7 @@ def _prepare(ssh, host: str, rdir: str, spec: TreeSpec) -> dict:
             if s and _git(src, "cat-file", "-e", f"{s}^{{commit}}").returncode:
                 raise OSError(f"{s[:12]} is not a commit in {src}: nothing to send to {host}")
     probe_script = (f"cd {shlex.quote(gate)} && {{ [ -d repo/.git ] || git init -q repo; }} && cd repo && "
-                    'git rev-parse -q --verify HEAD >/dev/null || echo "empty"; '
+                    '[ -n "$(git for-each-ref --count=1)" ] || echo "empty"; '  # the clone's HEAD never exists; a seeded one holds refs/builder/seed
                     f"for s in {' '.join(wanted)} {shlex.quote(spec.since) if spec.since else 'HEAD'}; do "
                     'git cat-file -e "$s^{commit}" 2>/dev/null || echo "missing $s"; done')
 

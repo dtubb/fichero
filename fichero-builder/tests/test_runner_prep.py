@@ -177,3 +177,17 @@ def test_a_failed_seed_names_the_real_stderr_not_the_command(world):
     with pytest.raises(OSError, match="seeding the clone failed: .*no-such-remote") as e:
         check_tool._ship(tree, cfg)
     assert len(str(e.value).split("failed: ", 1)[1]) <= 300
+
+
+def test_a_seeded_clone_is_not_seeded_again_even_when_origin_is_unreachable(world):
+    root, pinned, gate, base, head, cfg, sent = world
+    t1 = check_tool._scratch_tree(root, head, pinned, cfg, lazy=True, since=base)
+    check_tool._ship(t1, cfg)
+    check_tool._drop_remote(cfg)
+    g(root, "remote", "set-url", "origin", str(gate / "no-such-remote"))
+    (root / "src" / "m.py").write_text("x = 3\n")
+    g(root, "commit", "-qam", "next")
+    t2 = check_tool._scratch_tree(root, g(root, "rev-parse", "HEAD"), pinned, cfg, lazy=True, since=head)
+    check_tool._ship(t2, cfg)
+    assert not any("no-such-remote" in s for s, _n in sent), "no fetch from origin on the second ship"
+    check_tool._drop_remote(cfg)
