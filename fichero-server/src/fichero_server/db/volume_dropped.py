@@ -83,7 +83,7 @@ def outage(db_path: str | Path, exc: BaseException) -> LibraryVolumeNotReachable
         logger.error('The engine can\'t reach the disk of the library "%s" (an external drive may have disconnected): %s',
                      name, str(exc).splitlines()[0][:200])
     failure_ledger.note(AREA, name, "IOException",
-                        sentence=f'The engine can\'t reach the disk of the library "{name}"')
+                        sentence=f'The engine can\'t reach the disk of the library "{name}"', at_once=True)
     return LibraryVolumeNotReachable(name)
 
 
