@@ -2332,6 +2332,9 @@ def contract_types(repo, base: str, head: str, changed: list[str]) -> set | None
 
 def other_runner(cfg: Config) -> str:
     """Another build runner than [check].build_remote, for one retry (a `[check].remote` entry); the same one when there is no other."""
+    hosts = _build_hosts(cfg)
+    if len(hosts) > 1:  # [check].build_remotes: the second runner of the list
+        return hosts[1]
     return next((r for r in _runners(cfg) if r != cfg.build_remote), cfg.build_remote)
 
 

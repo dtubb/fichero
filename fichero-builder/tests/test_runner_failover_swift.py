@@ -94,3 +94,18 @@ def test_between_the_night_hours_the_night_runners_come_first():
     assert check_tool._build_hosts(cfg, hour=23) == check_tool._build_hosts(cfg, hour=3) == ("local", "m4:~/g")
     assert check_tool._build_hosts(cfg, hour=12) == ("m4:~/g", "local")
     assert check_tool._build_hosts(replace(cfg, night_hours=()), hour=23) == ("m4:~/g", "local")
+
+
+def test_the_not_run_retry_uses_the_other_runner_of_build_remotes_and_a_held_search_rung_holds_the_train(state):
+    cfg = check_tool.Config(build_remote="imac:~/g", build_remotes=("imac:~/g", "m4:~/g"))
+    other = check_tool.other_runner(cfg)
+    assert other == "m4:~/g"
+    assert check_tool._build_hosts(replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=())) == ("m4:~/g",)
+
+    def rung(name, cand, only=()):
+        return None, "no build runner reachable"
+    rung.last = {}
+    res = train.Result(id="t", steps=["a"])
+    res.landed = ["a"]
+    with pytest.raises(train.OutOfTime):
+        train.search(res, [{"key": "a", "head": "h1"}], ["A.b()"], lambda heads: ("c", {}), rung, lambda *a: True)
