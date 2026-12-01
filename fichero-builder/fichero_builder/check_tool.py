@@ -75,6 +75,8 @@ class Config:
     build_remote: str = ""              # "host:dir": the build rung runs on that Mac (its own derived data under dir), off the owner's;
                                         # unreachable = the build here, as before ("" = here)
     build_remotes: tuple = ()           # "host:dir" entries or "local", tried in order for the Swift tests and the build rung; empty = (build_remote,)
+    night_hours: tuple = ()             # (from, to) hours of the day (e.g. 22, 7): between them `night_build_remotes` replaces build_remotes
+    night_build_remotes: tuple = ()     # the runners tried at night, e.g. ("local", "m4:~/g"): this Mac first while nobody works on it
     local_fallback: bool = False        # the "local" entry may build on this Mac (under the build lock and the disk floor)
     local_min_free_gb: float = 20       # less free than this on this Mac: the local fallback does not run
     routes_file: str = ""               # an OpenAPI JSON at head whose paths are the engine's routes (the guard-data-added-routes rule)
@@ -167,7 +169,7 @@ def load(root) -> Config:
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
         max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
         build=tuple(c.get("build", d.build)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s),
-        build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
+        build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir),
         remote=(c["remote"][0] if c["remote"] else "") if isinstance(c.get("remote"), list) else c.get("remote", d.remote),
         remotes=tuple(c["remote"]) if isinstance(c.get("remote"), list) else d.remotes, remote_python=c.get("remote_python", d.remote_python),
@@ -2358,8 +2360,14 @@ def swift_selectors(names, target: str) -> list[str]:
 NOT_IN_PLAN = re.compile(r"isn.t a member of the specified test plan or scheme")  # xcodebuild refusing a selector: the builder's error, not a runner's
 
 
-def _build_hosts(cfg: Config) -> tuple:
-    """The build runners in the order tried: `[check].build_remotes`, else the single `build_remote`, else none. "local" is this Mac."""
+def _build_hosts(cfg: Config, hour: int | None = None) -> tuple:
+    """The build runners in the order tried: between `[check].night_hours` the `night_build_remotes`, else `build_remotes`, else the single
+    `build_remote`, else none. "local" is this Mac. ponytail: "the other runners are busy" is not detected; the night order is fixed."""
+    if cfg.night_hours and cfg.night_build_remotes:
+        a, b = cfg.night_hours
+        h = time.localtime().tm_hour if hour is None else hour
+        if (a <= h < b) if a < b else (h >= a or h < b):
+            return tuple(cfg.night_build_remotes)
     return tuple(cfg.build_remotes) or ((cfg.build_remote,) if cfg.build_remote else ())
 
 

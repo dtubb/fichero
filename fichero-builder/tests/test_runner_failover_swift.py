@@ -86,3 +86,10 @@ def test_a_down_smoke_machine_falls_to_the_next_with_a_gui_then_local_and_the_pr
     (tmp_path / "scripts" / "find_project_python.sh").write_text("echo /v/bin/python")
     monkeypatch.setenv("FICHERO_NIGHTLY_TEXT_TO", "x")
     assert nightly.preflight(tmp_path, base, {}, which=lambda s: (255, "timed out") if s.startswith("ssh imac") else (0, "3.12")) == []
+
+
+def test_between_the_night_hours_the_night_runners_come_first():
+    cfg = check_tool.Config(build_remotes=("m4:~/g", "local"), night_hours=(22, 7), night_build_remotes=("local", "m4:~/g"))
+    assert check_tool._build_hosts(cfg, hour=23) == check_tool._build_hosts(cfg, hour=3) == ("local", "m4:~/g")
+    assert check_tool._build_hosts(cfg, hour=12) == ("m4:~/g", "local")
+    assert check_tool._build_hosts(replace(cfg, night_hours=()), hour=23) == ("m4:~/g", "local")
