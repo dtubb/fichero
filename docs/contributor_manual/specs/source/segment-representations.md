@@ -142,7 +142,7 @@ exportable = not done. Every behavior below names which spine segment it lands o
   **THE ENGINE HALF IS BUILT AND PINNED** (audited 2026-09-27): `vision_base.py` has
   `_render_pdf_page_to_temp_png` and `_KRAKEN_PDF_RENDER_DPI = 300` (matching Apple Vision's,
   so Kraken is not the lower-fidelity render), and
-  `fichero-server/tests/unit/workflows/test_kraken_segments_pdf_page.py` pins every clause of
+  `test_kraken_segments_pdf_page.py` pins every clause of
   that expectation rather than the happy path alone: the PDF path is never handed to the
   segmenter, the temp render is cleaned up, the artifact lands on the page AND a separate
   assertion proves it does not land on the parent PDF, the geometry is normalised and so
@@ -235,6 +235,45 @@ Prove the spine with the two **cheapest** representations on **existing** data:
 No new embedding models, no new schema beyond a representations read-view over what the
 segmenter already persists. Vectors/tokens/vers’d re-crops are the next slice, once
 slice-0 proves the pattern and the creative director approves.
+
+## Build order
+
+### Stage 1 — Read a segment and its pictures (engine first)
+#### Step 1.1 — List a page's segments and read their representations (#4762, #4763)
+- Behaviours: `segment.read.list`, `segment.read.representations`, `segment.rep.honest-absence`
+- Tests: test_segment_representations_read.py
+- Size: M
+#### Step 1.2 — Transcriptions with language, script, edition and version (#4764)
+- Behaviours: `segment.read.transcriptions`, `segment.test.transcription-language`, `segment.rep.versioned`
+- Tests: test_segment_transcriptions_read.py
+- Depends on: 1.1
+- Size: M
+#### Step 1.3 — The consumer chooses (#4766, #4767)
+- Behaviours: `segment.access.consumer-chooses`, `segment.mcp.get`, `segment.cli.get`, `segment.test.cross-surface`
+- Tests: test_segment_get_tool.py, test_segment_get.py
+- Depends on: 1.2
+- Size: M
+
+### Stage 2 — Show it
+#### Step 2.1 — Inspector shows a segment's representations (#4765)
+- Behaviours: `segment.inspector.shows-representations`, `segment.inspector.source-anchor`, `segment.inspector.version-visible`
+- Tests: SegmentRepresentationsInspectorTests.swift
+- Depends on: 1.3
+- Size: M
+#### Step 2.2 — Overlay refresh and PDF regions (#4890, #4892, #4418)
+- Behaviours: `segment.overlay.refreshes-when-segmentation-finishes`, `segment.kraken.segments-a-pdf-page`, `segment.overlay.recognized-text-regions`
+- Tests: test_kraken_pdf_page.py, OCRGeometryOverlayRefreshTests.swift
+- Size: M
+#### Step 2.3 — Split pages trace back to the original scan (#1647)
+- Behaviours: `segment.provenance.derived-from-split-page`
+- Tests: test_split_page_derived_from.py
+- Size: S
+
+## For the owner
+- #4890 is cited on eight lines in this spec (rep.versioned, honest-absence, source-anchor, version-visible, consumer-chooses and four tests) that are not about the Kraken overlay; options: give them issues of their own (my pick: one per Step above) or leave the citation.
+- This spec is DRAFT and awaits approval before any code: approve as it stands (my pick, slice-0 is small and built on existing data) or change the slice order.
+- Resource safety and segment export are in no step: export belongs to the Exporter Manager epic (#4640), resource safety waits for vectors; my pick: leave both out of this slice.
+- #6749 region metadata (note, free fields) is a product choice: free key/value fields on the segment (my pick, one place, exported in each format's own slot) or a fixed set of fields.
 
 ## Rulings
 
