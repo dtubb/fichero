@@ -1,0 +1,72 @@
+"""dev-workflows.runner-failover (owner 2026-12-01): the build runners are a list tried in order; the Swift tests never turn red because
+a runner is unreachable: the next runner takes them, then this Mac when allowed, else the train is held (cancelled, every step waits
+again) with one alert."""
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+
+from fichero_builder import check_tool, journal, train
+
+GREEN = {"ok": True, "skipped": False, "results": [{"name": "test", "ok": True, "exit_code": 0, "stdout_tail": "Executed 3 tests, with 0 failures", "stderr_tail": ""}]}
+CFG = check_tool.Config(swift_tests=("xb", "test"), build_remote="imac:~/g", build_remotes=("m4:~/g", "imac:~/g"))
+
+
+@pytest.fixture
+def state(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    return tmp_path
+
+
+def _remote(monkeypatch, up: dict, tried: list):
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None):
+        tried.append(cfg.build_remote)
+        return up.get(cfg.build_remote)
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+
+
+def test_build_remotes_is_a_list_the_single_key_still_reads(tmp_path):
+    (tmp_path / "harness.toml").write_text('[check]\nbuild_remotes = ["m4:~/g", "imac:~/g", "local"]\nbuild_remote = "m4:~/g"\nlocal_fallback = true\n')
+    c = check_tool.load(tmp_path)
+    assert c.build_remotes == ("m4:~/g", "imac:~/g", "local") and c.local_fallback
+    assert check_tool._build_hosts(check_tool.Config(build_remote="a:~/g")) == ("a:~/g",)
+    assert check_tool._build_hosts(check_tool.Config()) == ()
+
+
+def test_swift_tests_use_the_next_build_runner_when_the_first_is_unreachable_never_not_run(state, monkeypatch):
+    tried = []
+    _remote(monkeypatch, {"imac:~/g": GREEN}, tried)
+    r = check_tool.swift_tests(state, CFG)
+    assert r["ok"] and not r.get("not_run")
+    assert tried == ["m4:~/g", "imac:~/g", "imac:~/g"], "build-for-testing falls to the iMac, and the tests run on the same runner"
+
+
+def test_every_build_runner_down_is_a_held_not_run_with_one_alert_across_ticks(state, monkeypatch):
+    tried = []
+    _remote(monkeypatch, {}, tried)
+    a = check_tool.swift_tests(state, CFG)
+    b = check_tool.swift_tests(state, CFG)
+    assert a["not_run"] and a["runner_down"] and not a["ok"] and b["runner_down"]
+    assert len([x for x in journal.read() if x.get("event") == "alert"]) == 1
+
+
+def test_local_is_the_last_fallback_when_allowed(state, monkeypatch):
+    tried, here = [], []
+    real_here = check_tool._swift_here
+    _remote(monkeypatch, {}, tried)
+    monkeypatch.setattr(check_tool, "_swift_here", lambda root, cfg, cmd, t: here.append(cmd[-1]) or GREEN)
+    cfg = replace(CFG, build_remotes=("m4:~/g", "local"), local_fallback=True)
+    assert check_tool.swift_tests(state, cfg)["ok"]
+    assert tried == ["m4:~/g"] and here == ["build-for-testing", "test-without-building"]
+    assert real_here(state, replace(cfg, local_fallback=False), ("x",), None) is None, "never unless [check].local_fallback is on"
+
+
+def test_a_train_whose_swift_rung_was_held_ends_cancelled_and_every_step_waits_again(state):
+    def rung(name, cand, only=()):
+        rung.last = {"held": "no build runner reachable"}
+        return False, "NOT RUN"
+    rung.last = {}
+    res = train.run_train([{"key": "a", "head": "h1"}, {"key": "b", "head": "h2"}], merge=lambda heads: ("c", {}), rung=rung,
+                          rungs_for=lambda h: ["swift-tests"], tid="t1")
+    assert res.result == "cancelled" and res.again == ["a", "b"] and not res.back

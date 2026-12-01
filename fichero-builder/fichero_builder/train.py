@@ -142,7 +142,10 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
             _stop(res, t_start, deadline, clock)
             t0 = clock()
             ok, out = rung(name, on)
+            held = (getattr(rung, "last", None) or {}).get("held")  # read before _row clears rung.last
             res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), phase, on))
+            if held:
+                raise OutOfTime(res, t_start, held)
             if not ok:
                 return name, out
         return None
@@ -756,6 +759,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             check_tool._jail_exit()
             if tree:
                 check_tool.drop_tree(repo, tree)
+        if r.get("runner_down"):  # every build runner is unreachable: the train is held, never red
+            rung.last = {**rung.last, "held": r.get("held") or "no build runner reachable"}
         row = (r.get("results") or [{}])[0]
         out = (r.get("stdout_tail") or row.get("errors") or row.get("stdout_tail") or "")[-3000:]
         if name == "swift-tests" and not r.get("ok") and not r.get("not_run"):

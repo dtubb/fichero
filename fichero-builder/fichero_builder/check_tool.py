@@ -74,6 +74,9 @@ class Config:
     daily_builds: dict = field(default_factory=dict)  # {name: xcodebuild argv}: once a day on build_remote, never here (#6390)
     build_remote: str = ""              # "host:dir": the build rung runs on that Mac (its own derived data under dir), off the owner's;
                                         # unreachable = the build here, as before ("" = here)
+    build_remotes: tuple = ()           # "host:dir" entries or "local", tried in order for the Swift tests and the build rung; empty = (build_remote,)
+    local_fallback: bool = False        # the "local" entry may build on this Mac (under the build lock and the disk floor)
+    local_min_free_gb: float = 20       # less free than this on this Mac: the local fallback does not run
     routes_file: str = ""               # an OpenAPI JSON at head whose paths are the engine's routes (the guard-data-added-routes rule)
     generated: tuple = ()               # generated files a rebase may re-bake itself (the contract identity): never hand-merged
     rebake: tuple = ()                  # argv run in the worktree to re-bake them from the merged sources ("{python}" = [check].python)
@@ -164,7 +167,7 @@ def load(root) -> Config:
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
         max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
         build=tuple(c.get("build", d.build)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s),
-        build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
+        build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir),
         remote=(c["remote"][0] if c["remote"] else "") if isinstance(c.get("remote"), list) else c.get("remote", d.remote),
         remotes=tuple(c["remote"]) if isinstance(c.get("remote"), list) else d.remotes, remote_python=c.get("remote_python", d.remote_python),
@@ -1313,8 +1316,9 @@ def build(root, changed: list[str], cfg: Config) -> dict:
     BEFORE the heavy lock (2026-11-06: a docs-only or harness batch waited hours on the owner's Xcode hold just to learn it builds nothing)."""
     if not cfg.build or not any(f.startswith(cfg.build_paths) for f in changed):
         return {"ok": True, "skipped": True, "results": []}
-    if cfg.build_remote and (r := _remote_build(root, cfg)) is not None and not r.get("remote_env_red"):
-        return r  # an env-red there (not the code's) builds here, as before
+    for h in _build_hosts(cfg):
+        if h != "local" and (r := _remote_build(root, replace(cfg, build_remote=h))) is not None and not r.get("remote_env_red"):
+            return r  # an env-red there (not the code's) builds here, as before
     return _build_locked(root, changed, cfg)  # ponytail: the remote down under the owner's hold waits here, holding its slot
 
 
@@ -2354,6 +2358,29 @@ def swift_selectors(names, target: str) -> list[str]:
 NOT_IN_PLAN = re.compile(r"isn.t a member of the specified test plan or scheme")  # xcodebuild refusing a selector: the builder's error, not a runner's
 
 
+def _build_hosts(cfg: Config) -> tuple:
+    """The build runners in the order tried: `[check].build_remotes`, else the single `build_remote`, else none. "local" is this Mac."""
+    return tuple(cfg.build_remotes) or ((cfg.build_remote,) if cfg.build_remote else ())
+
+
+def _swift_here(root, cfg: Config, cmd: tuple, timeout_s: float | None) -> dict | None:
+    """A Swift test command on this Mac, the last build runner (`"local"` in `[check].build_remotes`). None unless `[check].local_fallback`
+    is on, or when this Mac has less than `local_min_free_gb` free. One heavy job at a time under the build lock, in the stable build tree
+    with its derived data beside it; the row is shaped like `_remote_build`'s."""
+    if not cfg.local_fallback or not cfg.build_tree:
+        return None
+    tree = Path(cfg.build_tree)
+    tree.parent.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(tree.parent).free / 2**30 < cfg.local_min_free_gb:
+        journal.append("check", state="build-local-down", rung="swift-tests", detail=f"under {cfg.local_min_free_gb:g} GiB free on this Mac")
+        return None
+    argv = [str(tree.parent / "derived-local") if a == "derived" else a for a in cmd]
+    with build_lock(cfg):
+        src = _stable_build_tree(root, cfg)
+        r = _run("test", tuple(argv), src, timeout_s or cfg.build_timeout_s, cfg, log=journal.STATE / "build-logs" / f"test-{time.strftime('%Y%m%d-%H%M%S')}-local.log")
+    return {"ok": r["ok"], "skipped": False, "results": [r]}
+
+
 def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None) -> dict:
     """The Swift unit tests (not a per-step rung; the merge train runs it once per train): `[check].swift_tests` with build-for-testing,
     then test-without-building, on `[check].build_remote` in the runner's one kept DerivedData. A test target that does not compile
@@ -2364,7 +2391,8 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
 
     if not cfg.swift_tests:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].swift_tests", "results": []}
-    if not cfg.build_remote:
+    hosts = _build_hosts(cfg)
+    if not hosts:
         return not_run("no [check].build_remote: the Swift tests never run on the manager's Mac")
     if only and cfg.swift_test_target:
         asked, only = list(only), swift_selectors(only, cfg.swift_test_target)
@@ -2372,9 +2400,17 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
             return not_run("no -only-testing selector could be read from the names", ", ".join(asked)[:300])
     t0 = time.time()
     base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")  # the runner's kept dir is put in by _remote_build
-    b = _remote_build(root, cfg, (*base, "build-for-testing"), "test", reuse=False, timeout_s=timeout_s)
+    def on(h: str, cmd: tuple, limit):
+        return _swift_here(root, cfg, cmd, limit) if h == "local" else _remote_build(root, replace(cfg, build_remote=h), cmd, "test", reuse=False, timeout_s=limit)
+
+    host, b = "", None
+    for host in hosts:
+        if (b := on(host, (*base, "build-for-testing"), timeout_s)) is not None:
+            break
     if b is None:
-        return not_run("the build runner is unreachable")
+        why = f"no build runner reachable ({', '.join(hosts)}): the Swift tests wait; the train is held, not red"
+        _rung_alert("swift-tests", why)
+        return {**not_run("every build runner is unreachable", ", ".join(hosts)), "runner_down": True, "held": why}
     if b.get("remote_env_red"):
         return not_run("the runner could not build (not a compile error)", b["results"][0].get("stderr_tail") or "")
     if not b["ok"]:
@@ -2382,7 +2418,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         return {"ok": False, "skipped": False, "stdout_tail": "RED: the test target does not compile\n" + (row.get("errors") or row.get("stdout_tail") or "")[-3000:],
                 "stderr_tail": row.get("stderr_tail") or "", "results": [row]}
     left = None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0))
-    t = _remote_build(root, cfg, (*base, *(f"-only-testing:{x}" for x in only), "test-without-building"), "test", reuse=False, timeout_s=left)
+    t = on(host, (*base, *(f"-only-testing:{x}" for x in only), "test-without-building"), left)
     if t is None:
         return not_run("the build runner became unreachable")
     said = "\n".join((x.get("stderr_tail") or "") + (x.get("stdout_tail") or "") for x in t.get("results") or [])
