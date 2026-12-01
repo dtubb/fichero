@@ -260,6 +260,8 @@ def _swift_search(res, keep, new, tail, rest_names, merge, rung, tid, clock, dea
         t0 = clock()
         ok, out = rung(name, c, only=sorted(new))
         res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), "search", c))
+        if ok is None:  # held: no runner, never a red
+            raise OutOfTime(res, t_start, out)
         res.bisect.append(f"{s['key']} alone, {f'the {len(new)} new case(s)' if new else 'the suites its diff affects'}: {'green' if ok else 'red'}")
         if not ok:
             culprit = s
@@ -272,6 +274,8 @@ def _swift_search(res, keep, new, tail, rest_names, merge, rung, tid, clock, dea
         t0 = clock()
         ok, out = rung(name, res.candidate, only=sorted(new))
         res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), "flaky", res.candidate))
+        if ok is None:
+            raise OutOfTime(res, t_start, out)
         res.bisect.append(f"the {len(new)} new case(s) again on the full candidate: {'green: flaky' if ok else 'red'}")
         if ok:
             flaky_add(sorted(new), tid)
@@ -319,6 +323,8 @@ def search(res: Result, steps: list[dict], new: list[str], merge: Callable, rung
             t0 = clock()
             ok, out = rung(name, on)
             res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), phase, on))
+            if ok is None:
+                raise OutOfTime(res, t_start, out)
             if not ok:
                 return name, out
         return None
@@ -344,6 +350,8 @@ def _row(rung, name: str, ok, out: str, seconds: float, phase: str, on: str) -> 
     """One rung row of the train: what the rung said about itself (`rung.last`: the Swift selection, the base run's seconds), and a
     red's last lines, so a slow or red train can be read from the journal alone (2026-11-26: a 1651 s swift-tests row said nothing)."""
     row = {"name": name, "ok": bool(ok), "seconds": seconds, "phase": phase, "on": on, **(getattr(rung, "last", None) or {})}
+    if ok is None:
+        row["held"] = True
     if hasattr(rung, "last"):
         rung.last = {}
     if not ok:
@@ -748,7 +756,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             if name == "swift-tests" and r.get("not_run") and "could not run the tests" in (r.get("stdout_tail") or ""):
                 other = check_tool.other_runner(cfg)  # train-20261126-192626: one NOT RUN in the search ended the train; once more elsewhere
                 journal.append("train", id=tid, state="swift-not-run-retry", runner=other, detail=(r.get("stdout_tail") or "")[:200])
-                r = check_tool.swift_tests(tree, replace(cfg, build_remote=other), sel or (), left())
+                r = check_tool.swift_tests(tree, replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=()), sel or (), left())
         finally:
             check_tool._jail_exit()
             if tree:
