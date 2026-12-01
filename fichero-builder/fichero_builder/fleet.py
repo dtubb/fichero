@@ -118,12 +118,6 @@ def open_alerts(rs: list[dict]) -> list[dict]:
             if r.get("event") == "alert" and r.get("id") and r.get("id") not in answered]
 
 
-def alerts(rs: list[dict]) -> dict:
-    """The open alerts and their count by kind (the first word of `what`)."""
-    o = open_alerts(rs)
-    return {"count": len(o), "by_kind": dict(Counter(str(a.get("what") or "").split(" ")[0] or "?" for a in o)), "open": o[-50:]}
-
-
 def trains(rs: list[dict], n: int = 10) -> list[dict]:
     keys = ("id", "ts", "steps", "candidate", "result", "landed", "again", "extra_runs")
     return [{k: r.get(k) for k in keys} for r in rs if r.get("event") == "train"][-n:]

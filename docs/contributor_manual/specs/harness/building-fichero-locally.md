@@ -3242,7 +3242,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   (the keys `harness.toml` lists as per-tick); runner on or off and its slots; the snowball order; and land by hand with the re-pin as one call.
   A control that would change a protected file or a behaviour's acceptance text is refused in words. Acceptance: each control, called with a
   fixture queue, runs its verb and writes one `console` row with who `mcp`; a refused one returns an error result and writes a `refused` row;
-  land-by-hand then re-pin is one call whose result names both outcomes. Tests (to write): `fichero-builder/tests/test_mcp_controls.py`.
+  land-by-hand then re-pin is one call whose result names both outcomes. Tests (to write): `test_mcp_controls.py` in fichero-builder/tests/.
 
 ### From `performance-sweep.md` — Sources — what is measured, with what, where
 
@@ -5647,13 +5647,13 @@ The steps of "Speed and cost", the yardstick first, then the cheapest. 12.6 and 
 
 #### Step 13.2 — queue and alert controls over MCP
 - Behaviours: `builder-console.mcp.manager-controls`
-- Tests: fichero-builder/tests/test_mcp_controls.py
+- Tests: test_mcp_controls.py in fichero-builder/tests/ (to write)
 - Depends on: 13.1
 - Size: M
 
 #### Step 13.3 — per-tick keys, runners, the snowball order, land by hand with the re-pin
 - Behaviours: `builder-console.mcp.manager-controls`
-- Tests: fichero-builder/tests/test_mcp_controls.py
+- Tests: test_mcp_controls.py in fichero-builder/tests/ (to write)
 - Depends on: 13.2
 - Size: M
 
