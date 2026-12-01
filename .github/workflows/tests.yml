@@ -15,6 +15,12 @@ on:
     branches: ['lane-*', 'integration', 'train/**']
   workflow_dispatch:
     inputs:
+      head:
+        description: 'The batch head (40-hex sha) the builder asks about; empty = the dispatched ref'
+        default: ''
+      key:
+        description: 'The builder key in the run name; empty = GitHub names the run'
+        default: ''
       floor:
         description: 'Floor probe: the deployment target to compile at; none = no probe'
         type: choice
@@ -29,9 +35,14 @@ on:
 permissions:
   contents: read
 
+run-name: ${{ inputs.key && format('tests {0}', inputs.key) || '' }}
+
+# local.ci.dispatch-never-cancelled: a run the builder dispatches for a sha has a group of its own per sha, so no push and no
+# dispatch of another sha cancels it; only the push trigger cancels the run before it on the same ref, and never on
+# integration, where a running pass finishes (the engine and Swift jobs outlast the gap between pushes).
 concurrency:
-  group: tests-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/integration' }}  # integration: a running pass finishes (the engine takes ~25 min, pushes come faster); only the newest waiting run is kept
+  group: ${{ github.event_name == 'workflow_dispatch' && format('tests-sha-{0}', inputs.head || github.sha) || format('tests-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref != 'refs/heads/integration' }}
 
 jobs:
   changes:
@@ -45,6 +56,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.head }}  # empty: the event's own commit
           fetch-depth: 0
       - id: tiers
         run: |
@@ -61,24 +73,26 @@ jobs:
 
   # The Python tiers run on Linux (ci.python-tiers): Apple-only dependencies carry a darwin marker, so the same uv.lock
   # syncs here, and a test that needs macOS itself is marked macos_only, skipped here with its reason and run by
-  # engine-macos. The engine unit tier is split into twelve jobs by test file, weighed by test count
-  # (scripts/ci_shard_tests.py). Python is the engine's own 3.12 (the repo's .python-version): a runner's default
+  # engine-macos. The engine unit tier is split into eighteen jobs by test file, weighed by the perf ratchet's stored test
+  # times (scripts/ci_shard_tests.py), so each job's tests take about the same time and the tier ends in about one job's time. Python is the engine's own 3.12 (the repo's .python-version): a runner's default
   # (3.14 on Linux, 3.15 on macOS) is not what ships, and onnxruntime has no 3.15 wheel.
   # Each pytest run: --timeout=300 per test (pytest-timeout, in the dev extra) with the gates' thread method, so a hang
   # ends the run with every thread's stack instead of the job's limit; -rfE names each failure in the summary.
   engine:
-    name: engine (${{ matrix.shard }}/12)
+    name: engine (${{ matrix.shard }}/18)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     needs: changes
     if: needs.changes.outputs.engine == 'true'
     continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -110,8 +124,8 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: fichero-server
         run: |
-          paths="$(python3 ../scripts/ci_shard_tests.py tests/unit ${{ matrix.shard }} 12)"
-          echo "shard ${{ matrix.shard }}/12: $(echo $paths | wc -w) files"
+          paths="$(python3 ../scripts/ci_shard_tests.py tests/unit ${{ matrix.shard }} 18)"
+          echo "shard ${{ matrix.shard }}/18: $(echo $paths | wc -w) files"
           uv run --frozen pytest $paths -q -rfE -p no:cacheprovider -m 'not macos_only' --timeout=300 --timeout-method=thread
 
   # The macos_only tests run on the Macs whatever this job says. When the engine cannot be installed on the hosted macOS
@@ -132,6 +146,8 @@ jobs:
         os: [macos-15, macos-26]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -165,6 +181,8 @@ jobs:
     continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -195,6 +213,8 @@ jobs:
     continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -218,6 +238,8 @@ jobs:
       PACKAGES: ${{ github.workspace }}/.ci/SourcePackages
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
       - name: Start the memory sampler
         run: |
           echo "SWIFT_JOB_START=$(date +%s)" >> "$GITHUB_ENV"

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Print the test paths of one CI shard (ci.python-tiers): `ci_shard_tests.py TESTS_DIR SHARD TOTAL`.
 
-Every test_*.py file under TESTS_DIR is an entry, weighed by the tests it defines (its `def test_` lines, at least one).
-The entries are dealt to TOTAL shards, heaviest first, each to the shard with the least weight so far; ties go to the lowest
-shard. Every file lands in exactly one shard, so the shards together are the whole tier, and a new file or folder joins a
+Every test_*.py file under TESTS_DIR is an entry, weighed in milliseconds by the stored timings: the perf ratchet's `test::`
+rows in TESTS_DIR's parent's perf_baseline.json (each test's best time on the Macs, kept for every test at or above the
+ratchet's noise floor), plus the floor for each test the file defines (its `def test_` lines, at least one), since a test
+with no row ran under the floor. No baseline file is an error, never an even split. The entries are dealt to TOTAL shards,
+heaviest first, each to the shard with the least weight so far; ties go to the lowest shard. Every file lands in exactly one shard, so the shards together are the whole tier, and a new file or folder joins a
 shard without anyone editing the workflow. Files, not folders: one folder (workflows) holds a fifth of the tier and made its
 shard twice as long as the others (GitHub run 45666948572)."""
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -15,19 +18,29 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _scan_files import scan_rglob  # noqa: E402  (hidden folders, a nested worktree among them, are never walked)
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fichero-server" / "tests"))
+from perf_ratchet import NOISE_FLOOR_MS  # noqa: E402  (stdlib only: the floor under which the ratchet keeps no row)
+
 _TEST = re.compile(r"^\s*(?:async\s+)?def test_", re.MULTILINE)
 
 
-def entries(root: Path) -> list[tuple[str, int]]:
+def entries(root: Path) -> list[tuple[str, float]]:
+    rootdir = root.resolve().parent.parent  # the pytest rootdir the ratchet's node ids are relative to
+    recorded: dict[str, float] = {}
+    for key, row in json.loads((root.parent / "perf_baseline.json").read_text(encoding="utf-8")).items():
+        if key.startswith("test::") and "ms" in row:
+            path = key.removeprefix("test::").split("::", 1)[0]
+            recorded[path] = recorded.get(path, 0.0) + row["ms"]
     out = []
     for p in sorted(scan_rglob(root, "test_*.py")):
         if "__pycache__" not in p.parts:
-            out.append((str(p), max(1, len(_TEST.findall(p.read_text(encoding="utf-8", errors="replace"))))))
+            n = max(1, len(_TEST.findall(p.read_text(encoding="utf-8", errors="replace"))))
+            out.append((str(p), recorded.get(p.resolve().relative_to(rootdir).as_posix(), 0.0) + n * NOISE_FLOOR_MS))
     return out
 
 
-def shards(items: list[tuple[str, int]], total: int) -> list[list[str]]:
-    load, out = [0] * total, [[] for _ in range(total)]
+def shards(items: list[tuple[str, float]], total: int) -> list[list[str]]:
+    load, out = [0.0] * total, [[] for _ in range(total)]
     for path, n in sorted(items, key=lambda x: (-x[1], x[0])):
         i = load.index(min(load))
         load[i] += n

@@ -65,7 +65,7 @@ it. Spec-change: owner 2026-11-20.
 
   | Job | Runner | What it runs |
   |---|---|---|
-  | `engine` (twelve, `engine (1/12)`..`engine (12/12)`) | ubuntu-latest | the engine's `tests/unit` tier without `macos_only`, split by test file: `scripts/ci_shard_tests.py` deals every `test_*.py` under `tests/unit` to twelve shards, each file weighed by its `def test_` count, heaviest first to the lightest shard, so the shards together are the whole tier, are even by test count, and a new file or folder needs no workflow edit; each shard has a 30-minute job limit; shard 1 also runs the `check_spec_*` guards from the repo root as its `Spec guards` step, and its `Unit tests` step runs even when a guard is red |
+  | `engine` (eighteen, `engine (1/18)`..`engine (18/18)`) | ubuntu-latest | the engine's `tests/unit` tier without `macos_only`, split by test file: `scripts/ci_shard_tests.py` deals every `test_*.py` under `tests/unit` to eighteen shards, each file weighed by the stored timings (the perf ratchet's `test::` rows in `tests/perf_baseline.json`, its best time per test at or above the ratchet's noise floor, plus the floor for each `def test_` in the file, since a test with no row ran under it; no baseline file is an error), heaviest first to the lightest shard, so the shards together are the whole tier, are even by recorded time, and a new file or folder needs no workflow edit; each shard has a 15-minute job limit; shard 1 also runs the `check_spec_*` guards from the repo root as its `Spec guards` step, and its `Unit tests` step runs even when a guard is red |
   | `engine-macos` | macos-26 | exactly the `macos_only` tests of `tests/unit` and `tests/contracts`; when the engine does not install on the hosted runner, the `Install the engine` step says `NOT RUN:` with uv's reason in a notice and the job ends without red, and the tests are skipped (a NOT RUN is not a green; the Macs run these tests either way) |
   | `contracts` | ubuntu-latest | the engine's `tests/contracts` without `macos_only` |
   | `builder` | ubuntu-latest | the builder's own suite (stdlib plus pytest, uv's cache keyed on `fichero-builder/pyproject.toml`) |
@@ -94,10 +94,11 @@ it. Spec-change: owner 2026-11-20.
   download per lock. The integration and perf tiers need models, libraries and a quiet machine and stay on the Macs.
   Acceptance: `tests.yml` has one job per tier it runs, named for the tier, each with a cached uv on Python 3.12, none
   gated off a trigger; the Linux jobs exclude `macos_only` and `engine-macos` runs only it or says NOT RUN; the shards
-  cover the tier once and are even by test count; every pytest run has the per-test timeout. Tests:
+  cover the tier once and are even by recorded time; every pytest run has the per-test timeout. Tests:
   `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_each_python_tier_is_its_own_job_with_cached_uv_and_the_engine_job_keeps_the_steps_the_builder_reads`,
-  `::test_the_python_tiers_run_on_linux_with_the_unit_tier_in_twelve_shards_and_macos_runs_only_the_macos_only_tests`,
+  `::test_the_python_tiers_run_on_linux_with_the_unit_tier_in_eighteen_shards_and_macos_runs_only_the_macos_only_tests`,
   `::test_the_shards_together_are_the_whole_unit_tier_each_entry_once`,
+  `::test_a_file_weighs_its_recorded_test_times_plus_the_noise_floor_per_test_and_a_missing_baseline_is_refused`,
   `::test_apple_only_dependencies_carry_a_darwin_marker_so_the_lock_syncs_on_linux`,
   `::test_macos_only_is_a_registered_marker_that_skips_off_darwin_with_its_reason`.
   *Not proved:* a green Linux run of the engine shards. Run 45676804358 (the first complete one, every shard inside its
@@ -180,14 +181,14 @@ Still the design and not built (the `ci.builder-reads-actions` bullet below is w
   `[check].actions_timeout_s` (default 1500) is how long it waits. For a listed rung, in the loop with the loop's credentials
   (a worker never calls it): once the land boundary patterns (`[land].boundary`) have no hit over `since..head` and the `security` row shows gitleaks ran over the batch with no new finding (whatever `[check.security].enforce` says; a skipped, not-run or refused `security` row blocks it), the batch head is force-pushed to `refs/heads/lane-<lane>` on origin, where `<lane>` is the lane the loop is checking (`do_check` passes it down; never the HEAD of the engine repo, which judges every lane), and only when the head is the tip of that lane's `work-<lane>` ref (`tests.yml`
   runs its Python jobs on that push; `ci.Hosted.push`), then `ci.wait` polls the check runs of exactly that sha (the commit's `check-runs` endpoint)
-  until all twelve `engine (N/12)` check runs are `completed`; they must belong to one Actions run, whose jobs are read through `ci.Hosted.jobs` for the conclusions of the
-  step `Unit tests` (rung `unit`) of every `engine (N/12)` job (the `contracts` and `builder` jobs are not read). The rung is green only
-  when all twelve jobs are present and each `Unit tests` step is `success`; fewer than twelve jobs is no usable run. The jobs are `continue-on-error`, so the run's own conclusion
+  until all eighteen `engine (N/18)` check runs are `completed`; they must belong to one Actions run, whose jobs are read through `ci.Hosted.jobs` for the conclusions of the
+  step `Unit tests` (rung `unit`) of every `engine (N/18)` job (the `contracts` and `builder` jobs are not read). The rung is green only
+  when all eighteen jobs are present and each `Unit tests` step is `success`; fewer than eighteen jobs is no usable run. The jobs are `continue-on-error`, so the run's own conclusion
   is never read. A green step is the rung's green and its row says `from GitHub run <id>`; a red step is the rung's red, with the
   tail of `gh run view <id> --job <job> --log-failed` of each red job (`ci.Hosted.failed_log`) as the fix brief. No finished run of that sha within the timeout, a run for another sha,
   no `gh`, no network, a boundary hit, a `security` row that is not a clean gitleaks scan (nothing is pushed), a failed push, a bad reply, no lane named, a lane name that is no branch name, a head that is not the tip of `work-<lane>`: the rung runs on the Macs as before and the
   journal gets one `check` row (`state = actions-local`) with the reason, and `unit` runs the selected tests on the Macs. Acceptance (a fake `gh`, a local bare origin; tests in
-  `fichero-builder/tests/test_actions_rungs.py`): a green run (twelve `engine (N/12)` jobs) supplies the rung and the head is on origin; a red `Unit tests` step
+  `fichero-builder/tests/test_actions_rungs.py`): a green run (eighteen `engine (N/18)` jobs) supplies the rung and the head is on origin; a red `Unit tests` step
   in any one shard is the rung's red with the failing lines; eleven shards, no run, a run for another sha, a run `in_progress` and a `gh` that exits non-zero each run locally with the head already on the bare origin (the push comes before the wait); a rung
   not listed, no lane named, a head that is not the tip of `work-<lane>`, a lane name that is no branch name, a boundary hit, and a `security` row that is report-only with a gitleaks finding, skipped as not required, not run or missing each run locally and leave the bare origin without the head (nothing is pushed). A red already on the base is not told apart: the rung reads the whole engine tier of the head's run with no comparison against the base, so until the tier has a green Linux run (see *Not proved* under `ci.python-tiers`) a `unit` red may be a base red, and the fix brief carries the failing lines for the reader to judge. With the engine repo's HEAD on another lane's branch, only `lane-<lane>` of the checked lane is pushed. With no `[check].always_tests` the `unit` rung is off locally, and Actions does not turn it on: `local()` answers (the rung's skip) and nothing is pushed, whatever `[check].actions` lists. Built: the push and the `unit` rung (`guards` always runs locally), off in this repository: no `.toml` here sets `[check].always_tests`, so the `unit` rung is skipped and never reads Actions; not built: reading the security
   scanners and CodeQL alerts from Actions, and a real run against GitHub (nothing here has run `gh` for real yet).
@@ -202,7 +203,7 @@ Still the design and not built (the `ci.builder-reads-actions` bullet below is w
 
 | Rung | Where it runs |
 | --- | --- |
-| `unit` (engine `tests/unit`) | Actions `Unit tests` step of all twelve `engine` jobs when `[check].actions` lists `unit` and `[check].always_tests` is set (it is not in this repository, so the rung is skipped); no usable run: the selected tests run on the Macs |
+| `unit` (engine `tests/unit`) | Actions `Unit tests` step of all eighteen `engine` jobs when `[check].actions` lists `unit` and `[check].always_tests` is set (it is not in this repository, so the rung is skipped); no usable run: the selected tests run on the Macs |
 | `guards` (every `scripts/check_*.py`) | the Macs, against the pinned copy; the Actions `Spec guards` step is not the rung |
 | `ready`, `diff-bound`, `red-on-base`, `contract-current`, `since-guards` | the Macs |
 | `security` (bandit, semgrep, gitleaks, osv-scanner) | the Macs; `security.yml` is not read yet |
