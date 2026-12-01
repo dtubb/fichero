@@ -2115,6 +2115,11 @@ step; a behaviour tagged OK is in none.
 - Depends on: 7.1
 - Size: M
 
+#### Step 7.3 — A layout model's region labels are mapped to SegmOnto zones (#6749)
+- Behaviours: `source.segment.layout-model-kinds-mapped`
+- Tests: fichero-server/tests/unit/workflows/ (to write: test_layout_labels_to_segmonto)
+- Size: M
+
 ### Stage 8 — Several images, recordings and maps
 
 #### Step 8.1 — Two images of a page are tied by points, and a shape crosses only through them (#4926)
