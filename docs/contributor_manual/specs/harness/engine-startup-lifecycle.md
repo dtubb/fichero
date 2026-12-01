@@ -180,7 +180,9 @@ very engine spawn those tests exist to exercise.
   `applicationWillTerminate`; no `WindowGroup`/scene owns or triggers it. Pinned:
   `StartupWorkGateTests` ("engine spawn is triggered from the AppDelegate, not a window .task",
   "main WindowGroup observes UI without owning backend lifecycle"). The historical reuse-guard
-  workaround (`shouldReuseExistingConnection`) is deleted: see `engine.dead-reuse-guard-not-removed` below.
+  workaround (`shouldReuseExistingConnection`) is confirmed dead code (zero call sites), not
+  deleted — see `engine.dead-reuse-guard-not-removed` below.
+  Built 2026-12-01: the reuse guard is deleted (`engine.dead-reuse-guard-not-removed`). Test: `fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift`.
 - `engine.ownership-is-a-pure-function` — **[PARTIAL]** (#3947, → #4057) `EngineOwnership`
   (`.ownedEmbedded`/`.adoptedExternal`) is derived once from `(strategy, transportMode,
   portResolution)`, not `#if os` or a view-level heuristic — the governing property the EPIC
@@ -192,10 +194,11 @@ very engine spawn those tests exist to exercise.
   encode a genuinely remote Mac/iOS client, not just local-embedded-vs-adopted). Whether a third
   case is still needed for the remote-client class of "which buttons may exist" decisions was not
   re-checked this pass.
-- `engine.dead-reuse-guard-not-removed` — **[PARTIAL]** (#3947) `shouldReuseExistingConnection` is deleted
-  with the suite that tested only it (`ConnectionReuseDecisionTests`), as the EPIC asked ("Delete the WindowGroup
-  `.task` and `shouldReuseExistingConnection` with it"); it had no caller. `StartupWorkGateTests` still fails if
-  the main WindowGroup names it. PARTIAL: Swift, deleted without a build.
+- `engine.dead-reuse-guard-not-removed` — **[PARTIAL]** (#3947) `shouldReuseExistingConnection`
+  still exists in source with zero callers — the EPIC's own explicit instruction ("Delete the
+  WindowGroup `.task` and `shouldReuseExistingConnection` with it") is half-done: the `.task`
+  trigger is gone (confirmed), the dead function it left behind is not.
+  Built 2026-12-01: `shouldReuseExistingConnection` is deleted with the suite that tested only it (`ConnectionReuseDecisionTests`); `fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift` still fails if the main WindowGroup names it. Not built: no Swift build has compiled the deletion.
 
 ### B. Respawn, port conflict, and the crash budget
 
@@ -378,12 +381,8 @@ very engine spawn those tests exist to exercise.
   one `Fichero` target sharing one "Embed Fichero Server" phase with one unconditional source path;
   a second phase, a second source, or a branch on the channel fails the guard. Pinned:
   `fichero-server/tests/unit/scripts/test_embed_phase_one_engine_for_dmg_and_mas_3982.py`. The
-  sandbox-path half of the issue: with HOME set to a sandbox container, a project outside it is served only
-  under a security-scoped grant and refused without one
-  (`fichero-server/tests/unit/api/test_library_path_allowlist.py`:
-  `test_security_scoped_grant_allows_library_outside_container_home`,
-  `test_ungranted_library_outside_container_home_is_rejected`); a project the app has open is served
-  wherever it lives (`engine.owner-opened-library-is-served`).
+  sandbox-path half of the issue (MAS container HOME) is not covered here.
+  Built: the sandbox-path half was already covered: with HOME set to a sandbox container, a project outside it is served only under a security-scoped grant and refused without one (`fichero-server/tests/unit/api/test_library_path_allowlist.py`: `test_security_scoped_grant_allows_library_outside_container_home`, `test_ungranted_library_outside_container_home_is_rejected`).
 - `engine.bundle-trim-litellm` — **[GAP]** (#3929) `litellm` (+ the AWS SDK it drags in via
   `botocore`, ~84 MB) remains a full dependency though project policy says LLM calls route
   through langchain providers and litellm is used for pricing-lookup ONLY; not vendored down or
@@ -391,15 +390,11 @@ very engine spawn those tests exist to exercise.
 - `engine.launch-profiler-hangs` — **[GAP, unverified without re-profiling]** (#3979, #3980)
   two main-thread hangs (~601ms, ~991ms) and a 729ms atfork static-init cost were measured by
   Instruments 2026-07-17; whether they still fire needs a fresh trace, not a source read.
-- `engine.sandboxed-dev-embedded-footgun` — **[OK]** (#3993) no dev configuration is signed with the App Store
-  entitlements, and the `Fichero (App Store)` scheme runs, tests and archives only `Release` and `App Store`. The
-  second App Store target whose "Dev Embedded" configuration was sandboxed (its engine then refused projects
-  outside the container) is gone: the App Store build is one configuration of the `Fichero` target
-  (`config.mas-is-a-configuration`). `scripts/check_mac_app_store_target.py` fails on either. Pinned:
-  `fichero-server/tests/unit/scripts/test_check_mac_app_store_target.py`
-  (`test_another_configuration_signed_with_the_app_store_entitlements_is_caught`,
-  `test_the_app_store_scheme_running_a_dev_configuration_is_caught`,
-  `test_the_real_project_has_no_sandboxed_dev_build_of_the_app_store_app`).
+- `engine.sandboxed-dev-embedded-footgun` — **[PARTIAL]** (#3993) whether the
+  `Fichero (App Store)` target still exposes a sandboxed "Dev Embedded" configuration (the
+  reported footgun — selecting it silently rejects `~/code` libraries) was not conclusively
+  re-checked against `project.pbxproj`'s current target/configuration mapping this pass.
+  Built 2026-12-01: checked, and held by a guard: the second App Store target is gone (`config.mas-is-a-configuration`), and `scripts/check_mac_app_store_target.py` fails if any configuration but `App Store` is signed with the App Store entitlements or if the `Fichero (App Store)` scheme names a configuration other than `Release` and `App Store` (`fichero-server/tests/unit/scripts/test_check_mac_app_store_target.py`: `test_another_configuration_signed_with_the_app_store_entitlements_is_caught`, `test_the_app_store_scheme_running_a_dev_configuration_is_caught`, `test_the_real_project_has_no_sandboxed_dev_build_of_the_app_store_app`). Not built: a Mac build and run of that scheme.
 - `engine.uds-default-at-rest` — **[GAP]** (#4037) the engine's own at-rest listen socket is
   still HTTPS/TCP by default (per `transport/transport-http-uds.md`'s own behavior table); the
   uvicorn-binds-UDS-by-default design (removing the `portConflict` failure class entirely at
@@ -581,7 +576,7 @@ Order: the reproducing test for the stale connection first (red), then the one r
 - `engine.stays-warm-between-launches-opt-in` — **[GAP]** (#5272) an engine that outlives quit so launch dials it warm is an advanced-user option, off by default, allowed only under an idle memory ceiling (models unloaded when idle); the idle footprint is measured before any design.
 - `engine.idle-footprint-ceiling` — **[GAP]** (#4999) an idle embedded engine unloads torch, spaCy and onnxruntime models and holds a small footprint (2.3 GB seen idle after launch).
 - `engine.launch-asks-only-for-what-the-window-shows` **[GAP]** (#5228): a cold first launch reaches ready in a measured budget, and at launch the app asks the engine only for what the first window shows, not ~350 requests (58 document views, 32 artifacts, repeated registry reads), and builds no window before the engine is asked. (Front library first and the open-time fixes landed: e7d94b986, b11be645d, be3ec8783, ab0fae457 and others; warm launch 4.9 s to ready.)
-- `engine.adopting-a-live-engine-is-instant` **[PARTIAL]** (#5257): when a Dev Local engine is already running, launch adopts it with no wait between 'engine spawn requested' and 'returned' (6.1 s measured 2026-09-28), so the app is ready shortly after its first frame. Built, engine: the readiness probe's health call never opens the library it names, and a library's first open runs in the thread pool, so health answers while it is going (`fichero-server/tests/unit/api/test_missing_library_not_created.py`: `test_health_never_opens_a_library_it_names`, `test_health_answers_while_a_library_is_being_opened_for_the_first_time`, which fails at 5 s with the open back on the event loop). The app's adopt path (`adoptDebugExternalEngine`, `waitForBackend`) has no fixed wait: it probes every 100 ms, 250 ms after the first second. Not done: the launch re-measured with a Dev Local engine already up (needs a build and a launch on the owner's Mac).
+- `engine.adopting-a-live-engine-is-instant` **[PARTIAL]** (#5257): when a Dev Local engine is already running, launch adopts it with no wait between 'engine spawn requested' and 'returned' (6.1 s measured), so the app is ready shortly after its first frame. Built 2026-12-01 (engine): the readiness probe's health call never opens the library it names, and a library's first open runs in the thread pool, so health answers while it is going (`fichero-server/tests/unit/api/test_missing_library_not_created.py`: `test_health_never_opens_a_library_it_names`, `test_health_answers_while_a_library_is_being_opened_for_the_first_time`, which fails at 5 s with the open back on the event loop). The adopt path (`adoptDebugExternalEngine`, `waitForBackend`) has no fixed wait: it probes every 100 ms, 250 ms after the first second. Not built: the launch re-measured with a Dev Local engine already up (needs a build and a launch).
 - `engine.port-8765-use-it-checks-the-contract` — **[GAP]** (#6262; sibling of `engine.live-socket-is-a-user-decision`/#6244) choosing Use it on an engine holding TCP :8765 reads the holder's `/api/health` over the pinned HTTPS transport first; a contract that differs from the app's, or that cannot be read, is surfaced (not adopted), in both the App Store branch and the `.adopt` case of `resolvePortConflict`. Test: a Swift unit test drives `resolvePortConflict` with a stub holder whose health contract differs and one whose health cannot be read, and asserts the result is the surface decision, never `.adoptExisting`. Needs the owner's approval of this spec.
 - `engine.launch-layout-settles` — **[GAP]** (#5628, needs-spec) a window never re-runs AppKit's Update Constraints pass without end while SwiftUI measures a move-transitioned AppKit control: the crash on macOS 27.0.1 (`_postWindowNeedsUpdateConstraints`, "more Update Constraints passes than views") does not recur on a launch. The cause is not yet found; the first step is the owner's repro and the control named in the issue's backtrace. Test: a UI test that cold-launches and lets the window settle for 15 s without a crash; not writable until the control is identified. Needs the owner.
 
