@@ -5264,6 +5264,16 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `[queue] workers` as before. Tests:
   `fichero-builder/tests/test_loop_lane_set.py::test_writers_follow_the_checks_inside_lanes_max_and_the_day_cap_one_row_per_change`,
   `fichero-builder/tests/test_loop_lane_set.py::test_writers_go_down_on_swap_and_load_never_under_lanes_min_and_each_row_names_its_reason`.
+- `local.flow.one-router` [OK] (#6589; built 2026-12-01; the manager's msg-6 and msg-7 2026-12-01) — one function,
+  `check_tool.where`, decides where a command runs, and `check_tool.route` writes one `route` row per decision (kind,
+  command, where, heavy, why). A light command (one test file, ruff, git) runs in place. A heavy one (swift build or test,
+  the Xcode build tool, pytest over the suite, a directory or several files; a check rung is heavy by its caller) goes to
+  the runner with the lowest load per core whose latest `runner` row is under `ROUTE_ROW_S` old and fits: reachable, load
+  per core, free memory, free disk, and swap in use under `budget.SWAP_MB_MAX` (the probe reads `vm.swapusage`; a row
+  without it does not fit). A runner another held ladder slot is on goes last. When none fits, the command runs in
+  place and a rung keeps its slot's order. A head check rung asks `route` first and tries its pick before its slot's
+  ring; base runs keep their order. ponytail: GitHub Actions as a place to run, once ci-actions-2 is in. Tests:
+  `fichero-builder/tests/test_route.py`.
 - `local.train.due-follows-the-green-share` [OK] (#6589; built 2026-12-01; speed idea 12) — a train's `min_steps` and
   `max_wait_min` are each scaled by 2**(1 - 2g), g the green share of the last five trains: all green halves them, half
   green keeps them, all red doubles them; `min_steps` stays within [1, max_steps]. Test:
