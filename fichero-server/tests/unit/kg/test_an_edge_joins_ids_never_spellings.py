@@ -206,3 +206,29 @@ def test_an_object_saved_earlier_in_the_same_section_resolves_to_its_entity(db):
     to_carla = [c for c in (db.get(KnowledgeClaim, i) for i in claim_ids) if c.object_phrase == "Carla"]
     assert len(to_carla) == 1
     assert to_carla[0].object_entity_id == carla
+
+
+def test_a_section_resolves_its_objects_in_one_lookup_after_every_entity_is_written(db, monkeypatch):
+    from fichero_server.workflows.tools import extractors
+
+    calls: list[list[str]] = []
+    real = type(db).entity_ids_by_lowered_name
+
+    def counting(self, names):
+        calls.append(list(names))
+        return real(self, names)
+
+    monkeypatch.setattr(type(db), "entity_ids_by_lowered_name", counting)
+    section = next(s for s in extractors._SECTIONS if s.get("schema_key") == "people")
+    items = [
+        {"name": "Ana", "verb": "wrote to", "object": "Carla"},
+        {"name": "Ben", "verb": "wrote to", "object": "Carla"},
+        {"name": "Carla", "verb": "is", "object": "a pilot"},
+    ]
+    _, claim_ids = extractors._write_kg_rows(db, section, items, "d", page_label="1")
+    assert len(calls) == 1
+    assert sorted(calls[0]) == ["a pilot", "carla"]
+    carla = db.entity_ids_by_lowered_name(["carla"])["carla"]
+    to_carla = [c for c in (db.get(KnowledgeClaim, i) for i in claim_ids) if c.object_phrase == "Carla"]
+    assert len(to_carla) == 2
+    assert {c.object_entity_id for c in to_carla} == {carla}

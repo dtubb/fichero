@@ -137,7 +137,7 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
   *Test:* `tests/unit/db/test_rebuild_remakes_the_link_table.py`.
 - `kg.store.edge-ends-are-ids` — **[OK]** (#6756, #5032) a statement that joins two names
   stores both ends as ids when it is written: `subject_entity_id` and `object_entity_id`, the
-  latter set by `save_claim` when the object's text is a canonical name or alias at that moment.
+  latter set by `save_claim` when the object's text is a canonical name or alias at that moment; the extractors (`_write_kg_rows`) queue a section's statements, write every entity first, and resolve the section's objects with one `entity_ids_by_lowered_name` call.
   `knowledge/graph.py::build_graph` takes the subject from `subject_entity_id` (else each id in
   `entity_ids`) and the object from `object_entity_id`; `api/routes/kg/graph.py::neighborhood_impl`
   takes the object from `object_entity_id`. Neither looks the object up by spelling. A statement
