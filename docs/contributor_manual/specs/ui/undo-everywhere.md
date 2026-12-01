@@ -224,11 +224,15 @@ in both, and whichever window undoes it first removes it from the other
   (`fichero_server/actions/answered_rows.py`) and a POST, PUT, PATCH or DELETE answers them in
   the header, comma-separated, in the order written;
   `fichero-server/tests/unit/api/test_answers_name_their_audit_rows.py` reads it back for
-  documents (rename, batch exclude) and the undo set route. *Not built: the header declared in
-  the contract (557 mutating answers in three committed copies, about 14,000 generated lines,
-  over a worker step's diff bound: it needs a maintainer batch), so the generated client cannot
-  read it yet; the helper reading the header in the app; a read-back test for each other
-  domain; the 24 bypassing routes on their actions; a row written after a streamed answer has
+  documents (rename), a folder of workflows deleted in one request (three rows, in order) and
+  the undo set route. An answer with more than 500 rows names none and carries their count in
+  `X-Fichero-Audit-Ids-Omitted` (same test file). *Not built: a way for the app to take back a
+  request over that limit (it needs a marker that resolves to the rows, an owner decision); the
+  header declared in the contract (557 mutating answers in three committed copies, about 14,000
+  generated lines, over a worker step's diff bound: it needs a maintainer batch), so the
+  generated client cannot read it yet; the helper reading the header in the app, on a 2xx
+  answer only (a row noted in a transaction that rolled back does not exist); a read-back test
+  for each other domain; the 24 bypassing routes on their actions; a row written after a streamed answer has
   begun is not named.*
 - `undo.one-path.no-local-closures` — **[PARTIAL]** (#5658) no view registers an undo that
   changes data through anything other than the engine's undo route; a window's stack holds
