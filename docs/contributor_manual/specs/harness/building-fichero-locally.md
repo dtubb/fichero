@@ -5568,6 +5568,12 @@ there are. Session hosts come last because nothing before them needs more than e
   (the bundle holds only missing commits; a wrong sha or a dirty tree stops before the pinned files are laid; a
   pinned copy that differs from its commit is refused; a dirty unregistered checkout is refused as an OSError so the rung
   runs here; the bundle's private ref is unique per call; the runner deletes its fetched refs after making the tree).
+- `local.speed.runner-seeds-an-empty-clone` [OK] (#7193) — a runner whose clone has no commits, or lacks the `since` commit,
+  is first seeded with a plain `git fetch` of the land branch from the engine repo's `origin` URL (into
+  `refs/builder/seed`); only then is a bundle of what is still missing sent, with `since` set. A repo with no `origin`, a failed
+  seed or a failed bundle fetch is an OSError that carries the last 300 characters of the real stderr, not the command.
+  Test: fichero-builder/tests/test_runner_prep.py (an empty clone is seeded and then gets a bundle smaller than the full
+  history; a failed seed names the remote's error).
 
 ### Stage 12 — speed and cost (review of 2026-11-30)
 
