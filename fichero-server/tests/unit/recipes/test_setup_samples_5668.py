@@ -152,7 +152,7 @@ def test_names_is_tried_on_a_copy_of_the_samples_and_the_project_is_untouched(cl
     (where, documents, steps), = ran_in
     assert where.name == "names.fichero" and where.parent == library / "recipe" / "samples"
     assert set(documents).isdisjoint(p.id for p in pages)  # copies, never the project's pages
-    assert not where.exists()  # the scratch copy is removed; the result is kept
+    assert where.exists()  # a done try keeps its copy until it expires or the stage is tried again (#6127)
     assert _counts(db) == before  # nothing written as the project's work
 
 
