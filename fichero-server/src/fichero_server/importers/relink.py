@@ -86,11 +86,18 @@ def follow_bookmark(db: Any, doc: Any) -> Path | None:
     return Path(found)
 
 
-def _present_by_listing(db: Any, package: Path, within: set[str] | None) -> tuple[list[tuple[str, str]], int]:
+LISTING_DEADLINE_SECONDS = 10.0  # a folder listing that takes longer gives up its whole volume (#6828)
+
+
+def _present_by_listing(
+    db: Any, package: Path, within: set[str] | None, slow: list[str] | None = None
+) -> tuple[list[tuple[str, str]], int]:
     """The linked pages' (id, path) that are NOT answered present by a listing, and how many were: one `scandir` a
     folder (a file that is listed, not a link, in a folder `resolve_document_source_path` admits, is there), and one
     `stat` a volume under /Volumes (a volume that is not mounted makes all its pages missing, their bookmarks not
-    tried). Only id and path are read."""
+    tried). A listing that does not answer within `LISTING_DEADLINE_SECONDS` makes every page on its volume missing
+    and its name is appended to `slow`. Only id and path are read."""
+    import concurrent.futures
     import os
 
     from fichero_server.db.storage import settings
@@ -104,12 +111,22 @@ def _present_by_listing(db: Any, package: Path, within: set[str] | None) -> tupl
     unsure: list[tuple[str, str]] = []
     gone: list[tuple[str, str]] = []
     mounted: dict[str, bool] = {}
+    gave_up: set[str] = set()
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="originals-listing")
+
+    def _list(folder: str) -> dict[str, bool]:
+        with os.scandir(folder) as entries:
+            return {e.name: e.is_symlink() for e in entries}
+
     inside: set[Path] | None = None  # the package, as given and resolved: made when a folder under it may exist
     prepared: path_security.PreparedRoots | None = None
     for folder, pages in candidates.items():
         parts = Path(folder).parts
-        if len(parts) > 2 and parts[1] == "Volumes":
-            volume = os.path.join(*parts[:3])
+        volume = os.path.join(*parts[:3]) if len(parts) > 2 and parts[1] == "Volumes" else None
+        if volume in gave_up:
+            gone.extend(pages)
+            continue
+        if volume is not None:
             if volume not in mounted:
                 mounted[volume] = Path(volume).exists()
             if not mounted[volume]:
@@ -127,8 +144,15 @@ def _present_by_listing(db: Any, package: Path, within: set[str] | None) -> tupl
             unsure.extend(pages)
             continue
         try:
-            with os.scandir(folder) as entries:
-                listed = {e.name: e.is_symlink() for e in entries}
+            listed = pool.submit(_list, folder).result(timeout=LISTING_DEADLINE_SECONDS)
+        except concurrent.futures.TimeoutError:
+            gave_up.add(volume or folder)
+            if slow is not None:
+                slow.append(volume or folder)
+            gone.extend(pages)
+            pool.shutdown(wait=False)
+            pool = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="originals-listing")
+            continue
         except FileNotFoundError:
             unsure.extend(pages)  # the folder moved: a page's bookmark may still find its file
             continue
@@ -139,6 +163,7 @@ def _present_by_listing(db: Any, package: Path, within: set[str] | None) -> tupl
             if listed.get(Path(raw).name) is False:
                 continue
             unsure.append((doc_id, raw))
+    pool.shutdown(wait=False)
     return unsure + gone, len(gone)
 
 
@@ -149,7 +174,8 @@ def missing_originals(db: Any, within: set[str] | None = None) -> dict[str, Any]
     from fichero_server.models import Document
 
     package = Path(db.path).parent
-    not_listed, gone = _present_by_listing(db, package, within)
+    slow: list[str] = []
+    not_listed, gone = _present_by_listing(db, package, within, slow)
     missing: list[tuple[str, str]] = not_listed[: len(not_listed) - gone] if gone else not_listed
     still = [(i, p) for i, p in missing if (d := db.get(Document, i)) is not None and not original_is_there(package, d)]
     still += not_listed[len(not_listed) - gone :] if gone else []
@@ -158,10 +184,12 @@ def missing_originals(db: Any, within: set[str] | None = None) -> dict[str, Any]
     ids = [i for i, _ in still]
     roots = sorted({str(Path(p).parent) for _, p in still})
     n = len(ids)
+    unanswered = (f" {', '.join(slow)} did not answer within {int(LISTING_DEADLINE_SECONDS)} seconds, so its pages "
+                  "were not checked further." if slow else "")
     return {"pages": n, "folders": roots[:20], "ids": ids,
             "sentence": (f"{n} page{'s' if n != 1 else ''}' original{'s are' if n != 1 else ' is'} not where this "
                          f"project says ({roots[0]}{' and elsewhere' if len(roots) > 1 else ''}): Locate Originals… "
-                         "to point the project at where they are now")}
+                         "to point the project at where they are now." + unanswered)}
 
 
 def _tail(old: Path, candidate_rel: tuple[str, ...]) -> int:

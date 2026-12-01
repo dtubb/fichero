@@ -565,8 +565,9 @@ network volume, 5,000 pages in one run (the 5,000 figures are the 2,000 figures 
   an array for each cell (`OriginalsStore.isMissing`). Test to add: 500 linked pages in 5 folders are checked with
   at most one filesystem call a page and one listing a folder, counted; a volume that is not there is one call.
   *Built:* `missing_originals` reads id and path only, lists each folder once and confines it once
-  (`path_security.prepare_roots`), and a volume under /Volumes that is not mounted is one `stat`. *Not built:* the
-  10-second give-up on a volume that does not answer, the app's one ask per open and after a relink, and
+  (`path_security.prepare_roots`), and a volume under /Volumes that is not mounted is one `stat`. *Built:* a listing that does not answer within 10 seconds (`relink.LISTING_DEADLINE_SECONDS`) makes its
+  volume's pages missing and the sentence names the volume
+  (`test_a_volume_that_does_not_answer_is_given_up_on_and_named`). *Not built:* the app's one ask per open and after a relink, and
   `OriginalsStore.isMissing`'s array search; a page the listing does not show still costs the full
   `original_is_there`. Test: `fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`.
 
