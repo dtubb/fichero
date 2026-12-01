@@ -381,7 +381,12 @@ very engine spawn those tests exist to exercise.
   one `Fichero` target sharing one "Embed Fichero Server" phase with one unconditional source path;
   a second phase, a second source, or a branch on the channel fails the guard. Pinned:
   `fichero-server/tests/unit/scripts/test_embed_phase_one_engine_for_dmg_and_mas_3982.py`. The
-  sandbox-path half of the issue (MAS container HOME) is not covered here.
+  sandbox-path half of the issue: with HOME set to a sandbox container, a project outside it is served only
+  under a security-scoped grant and refused without one
+  (`fichero-server/tests/unit/api/test_library_path_allowlist.py`:
+  `test_security_scoped_grant_allows_library_outside_container_home`,
+  `test_ungranted_library_outside_container_home_is_rejected`); a project the app has open is served
+  wherever it lives (`engine.owner-opened-library-is-served`).
 - `engine.bundle-trim-litellm` — **[GAP]** (#3929) `litellm` (+ the AWS SDK it drags in via
   `botocore`, ~84 MB) remains a full dependency though project policy says LLM calls route
   through langchain providers and litellm is used for pricing-lookup ONLY; not vendored down or
@@ -389,10 +394,15 @@ very engine spawn those tests exist to exercise.
 - `engine.launch-profiler-hangs` — **[GAP, unverified without re-profiling]** (#3979, #3980)
   two main-thread hangs (~601ms, ~991ms) and a 729ms atfork static-init cost were measured by
   Instruments 2026-07-17; whether they still fire needs a fresh trace, not a source read.
-- `engine.sandboxed-dev-embedded-footgun` — **[GAP, unverified this pass]** (#3993) whether the
-  `Fichero (App Store)` target still exposes a sandboxed "Dev Embedded" configuration (the
-  reported footgun — selecting it silently rejects `~/code` libraries) was not conclusively
-  re-checked against `project.pbxproj`'s current target/configuration mapping this pass.
+- `engine.sandboxed-dev-embedded-footgun` — **[OK]** (#3993) no dev configuration is signed with the App Store
+  entitlements, and the `Fichero (App Store)` scheme runs, tests and archives only `Release` and `App Store`. The
+  second App Store target whose "Dev Embedded" configuration was sandboxed (its engine then refused projects
+  outside the container) is gone: the App Store build is one configuration of the `Fichero` target
+  (`config.mas-is-a-configuration`). `scripts/check_mac_app_store_target.py` fails on either. Pinned:
+  `fichero-server/tests/unit/scripts/test_check_mac_app_store_target.py`
+  (`test_another_configuration_signed_with_the_app_store_entitlements_is_caught`,
+  `test_the_app_store_scheme_running_a_dev_configuration_is_caught`,
+  `test_the_real_project_has_no_sandboxed_dev_build_of_the_app_store_app`).
 - `engine.uds-default-at-rest` — **[GAP]** (#4037) the engine's own at-rest listen socket is
   still HTTPS/TCP by default (per `transport/transport-http-uds.md`'s own behavior table); the
   uvicorn-binds-UDS-by-default design (removing the `portConflict` failure class entirely at
