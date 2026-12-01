@@ -248,6 +248,14 @@ def test_an_external_lane_is_working_or_idle_by_its_head_the_title_skips_rules_a
     assert st["loop_on"] is True
 
 
+def test_the_parts_of_a_split_step_show_as_the_step_on_the_milestones_tab():
+    """`2.1` split into `2.1.p1`, `2.1.p2` (milestone.split_big): the step is running while a part runs, never `next` or not started."""
+    live = console.live_by_step([{"step": "2.1.p1", "state": "landed"}, {"step": "2.1.p2", "state": "sent"}, {"step": "2.2", "state": "queued"},
+                                 {"step": "2.3.p1", "state": "landed"}, {"step": "2.3.p2", "state": "queued"}])
+    assert live == {"2.1": "sent", "2.2": "queued", "2.3": "queued"}
+    assert console.step_state(False, live["2.1"], False, "") == "running"
+
+
 def test_each_issue_and_step_has_one_status_from_git_and_gh_and_start_is_offered_only_where_nothing_is_built():
     """Owner 2026-11-02: 'done but not landed' was invisible; a milestone whose lane built everything still offered Start."""
     log = lambda *cs: "".join(f"\x1e{sha}\x00subject\n\n{body}\n" for sha, body in cs)  # noqa: E731

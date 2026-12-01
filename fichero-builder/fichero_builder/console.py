@@ -800,6 +800,21 @@ def own_steps(issue: dict, slug: str, spec: str) -> dict:
             "body": re.sub(r"^Step:?\s+\d+\.\d+.*$", "", issue.get("body") or "", flags=re.M)}
 
 
+PART_RANK = ("landed", "queued", "blocked")  # a split step's parts, least to most advanced; any other state (sent, running...) outranks them
+
+
+def live_by_step(steps: list[dict]) -> dict[str, str]:
+    """The queue's step states keyed by the spec's step number: the parts of a split step (`2.1.p1`, `2.1.p2`, queue.py split_big) fold into
+    `2.1`, which takes the most advanced part's state (a part still to do outranks the landed ones)."""
+    out: dict[str, str] = {}
+    for s in steps:
+        k, st = s["step"].rsplit(".p", 1)[0] if re.search(r"\.p\d+$", s["step"]) else s["step"], s["state"]
+        rank = lambda x: PART_RANK.index(x) if x in PART_RANK else len(PART_RANK)  # noqa: E731
+        if k not in out or rank(st) > rank(out[k]):
+            out[k] = st
+    return out
+
+
 def step_state(finished: bool, live: str | None, is_next: bool, low: str, has_issues: bool = True) -> str:
     """A milestone step's state on the console: `finished` = no open issue left in it; `live` = its queue step's state; `low` = the
     lowest status of its issues. A finished step whose issues are not all landed is `done, not landed yet` (owner 2026-11-03); a step
@@ -890,7 +905,7 @@ def milestones(root, gh: str = "gh", lanes: list[dict] | None = None, reads=None
                     out.append(m)
                     continue
                 lane = held.get(m["lane"]) or {"steps": []}
-                live = {s["step"]: s["state"] for s in lane["steps"]}
+                live = live_by_step(lane["steps"])
                 open_steps = {c["step"]: c for c in planned["clusters"]}
                 nxt = next((c["step"] for c in planned["clusters"] if not c["waits"] and live.get(c["step"]) in (None, "queued")), None)
                 said = {i["number"]: m_.group(1) for i in shut for c in i.get("comments") or []
