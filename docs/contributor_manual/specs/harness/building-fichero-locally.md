@@ -5272,7 +5272,10 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   per core, free memory, free disk, and swap in use under `budget.SWAP_MB_MAX` (the probe reads `vm.swapusage`; a row
   without it does not fit). A runner another held ladder slot is on goes last. When none fits, the command runs in
   place and a rung keeps its slot's order. A head check rung asks `route` first and tries its pick before its slot's
-  ring; base runs keep their order. `builder run -- <cmd>` asks the same router (kind `run`): on the picked runner the
+  ring; base runs keep their order. Every Mac runner has Xcode (manager msg-7), so the build rung (`build`: the ladder,
+  the train, verify-all) and the train's Swift tests ask the same router through `check_tool.routed`: the pick becomes
+  `[check].build_remote` for that run, which stays when none fits; the train's one Swift retry goes to another runner
+  than the routed one, and its base Swift run keeps `build_remote`. `builder run -- <cmd>` asks the same router (kind `run`): on the picked runner the
   tree is shipped, a python word becomes the runner's gate python, the runner's heavy lock is held and the copy is removed
   after; in place (light, none fits, or the runner is down) a heavy command holds this machine's heavy lock. One `ran` row
   (where, exit code); the command's exit code is the CLI's. ponytail: GitHub Actions as a place to run, once
