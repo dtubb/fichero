@@ -320,6 +320,7 @@ def test_lines_known_on_the_same_reads_answers_any_pages_without_asking_again(db
 def test_a_reload_after_a_save_does_not_join_the_plan_from_before_it(db, tmp_path, monkeypatch):
     """Review M2: the Start sheet could show the old cap until the next load."""
     import asyncio
+    import json
     import time
     from types import SimpleNamespace
 
@@ -339,7 +340,7 @@ def test_a_reload_after_a_save_does_not_join_the_plan_from_before_it(db, tmp_pat
     monkeypatch.setattr(routes, "StartPlan", lambda **kw: kw)
 
     def reload():
-        return routes.get_start_plan(http=SimpleNamespace(), folder_id=None, summary=False, first_pages=None, steps=None, db=db)
+        return routes.get_start_plan(http=SimpleNamespace(headers={}), folder_id=None, summary=False, first_pages=None, steps=None, db=db)
 
     async def in_flight_then_saved():
         first = asyncio.ensure_future(reload())
@@ -348,7 +349,7 @@ def test_a_reload_after_a_save_does_not_join_the_plan_from_before_it(db, tmp_pat
         return await asyncio.gather(first, reload())
 
     before, after = asyncio.run(in_flight_then_saved())
-    assert (before["cap_seen"], after["cap_seen"]) == (1, 99)
+    assert (json.loads(before.body)["cap_seen"], json.loads(after.body)["cap_seen"]) == (1, 99)
 
 
 def test_a_partial_attribution_step_answers_as_the_model_did(db, monkeypatch):
