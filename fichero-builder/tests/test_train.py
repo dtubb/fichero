@@ -91,6 +91,21 @@ def test_the_cfg_and_when_a_train_is_due():
         train.load({"train": {"min_steps": 0}})
 
 
+def test_when_a_train_is_due_follows_the_green_share_of_the_recent_trains():
+    """Speed idea 12 (#6589): min_steps and max_wait_min are scaled by 2**(1 - 2 * green share of the last results): all green
+    starts a train at half of each, all red waits for twice (min_steps never past max_steps, never under 1)."""
+    cfg = train.load({})  # min_steps 4, max_steps 6, max_wait_min 45
+    assert train.due([0, 1], 10, cfg, recent=["green", "conflict"]), "all green: two of four"
+    assert not train.due([0], 10, cfg, recent=["green"])
+    assert train.due([0], 23 * 60, cfg, recent=["green"]), "all green: half of 45 min"
+    assert not train.due(list(range(5)), 10, cfg, recent=["red", "timeout"]), "all red: eight, capped at six"
+    assert train.due(list(range(6)), 10, cfg, recent=["red", "error"])
+    assert not train.due([0], 89 * 60, cfg, recent=["red"]), "all red: up to twice 45 min"
+    assert train.due([0, 1, 2, 3], 10, cfg, recent=["green", "red"]), "half green: as set"
+    assert not train.due([0, 1, 2], 10, cfg, recent=["green", "red"])
+    assert train.due([0], 10, train.load({"train": {"min_steps": 1}}), recent=["green"]), "never under one"
+
+
 def test_the_rungs_follow_what_the_steps_changed():
     def ui(files):
         return any("Segment" in f for f in files)

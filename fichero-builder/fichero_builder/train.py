@@ -63,9 +63,15 @@ def next_size(size: int, result: str, cfg: Cfg) -> int:
     return min(cfg.max_steps, size * 2) if result in ("green", "conflict") else max(1, size // 2)
 
 
-def due(since: list[float], now: float, cfg: Cfg) -> bool:
-    """`since`: when each waiting step began to wait. A train starts at min_steps, or when the oldest has waited max_wait_min."""
-    return bool(since) and (len(since) >= cfg.min_steps or now - min(since) >= cfg.max_wait_min * 60)
+def due(since: list[float], now: float, cfg: Cfg, recent=()) -> bool:
+    """`since`: when each waiting step began to wait. A train starts at min_steps, or when the oldest has waited max_wait_min.
+    Speed idea 12 (#6589): with `recent` (the last train results), both scale by 2**(1 - 2g), g their green share: all green halves
+    them, half green keeps them, all red doubles them; min_steps stays within [1, max_steps]."""
+    steps, wait = cfg.min_steps, cfg.max_wait_min
+    if recent:
+        f = 2 ** (1 - 2 * sum(1 for r in recent if r in ("green", "conflict")) / len(recent))
+        steps, wait = min(cfg.max_steps, max(1, round(cfg.min_steps * f))), cfg.max_wait_min * f
+    return bool(since) and (len(since) >= steps or now - min(since) >= wait * 60)
 
 
 @dataclass
