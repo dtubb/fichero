@@ -252,3 +252,13 @@ def test_the_lane_state_reads_the_queue(root, monkeypatch):
 
     monkeypatch.setattr(queue, "load", lambda: [{"id": "security", "cursor": 1, "steps": [{"step": "sec-1"}]}, {"id": "x", "cursor": 0, "steps": [{"step": "a"}]}])
     assert gs.lane_state("security") == (True, {"sec-1"}) and gs.lane_state("x") == (False, {"a"}) and gs.lane_state("none") == (True, set())
+
+
+def test_an_extraction_error_with_no_new_alert_batch_still_creates_the_security_milestone_first(root):
+    bad = [{"category": "/language:python", "error": "parse error in geo.py", "warning": ""}]
+    calls = []
+    gs.main_run(root, apply=True, run=fake_gh(calls, alerts=[], analyses=bad), out=lambda s: None, now=NOW)
+    w = [c[:2] for c in calls if c[:2] in (["issue", "create"], ["api", "-X"])]
+    made = [i for i, c in enumerate(calls) if c[:2] == ["issue", "create"] and "extraction" in c[3]]
+    ms = [i for i, c in enumerate(calls) if c[:3] == ["api", "-X", "POST"] and "title=security" in c]
+    assert made and ms and ms[0] < made[0], w

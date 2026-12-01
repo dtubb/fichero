@@ -146,10 +146,9 @@ def plan_batches(alerts: list[dict], open_batches: list[dict], cfg: Cfg) -> dict
     live = {a["number"] for a in alerts}
     kept = set().union(*(b["alerts"] for b in open_batches)) if open_batches else set()
     close = sorted(b["number"] for b in open_batches if not b["alerts"] & live)
-    covered = {n for b in open_batches if b["alerts"] & live for n in b["alerts"]}
     by_rule: dict[str, list[dict]] = {}
     for a in sorted(alerts, key=lambda a: (a["rule"], a["path"], a["line"] or 0, a["number"])):
-        if a["number"] not in covered and a["number"] not in kept:
+        if a["number"] not in kept:
             by_rule.setdefault(a["rule"], []).append(a)
     new = []
     for rule in sorted(by_rule):
@@ -320,7 +319,9 @@ def main_run(root, *, gh: str = "gh", apply: bool = False, out=print, run=subpro
     sec_rows = fetch_security_issues(g)
     open_batches = open_batches_of(sec_rows)
     bp = plan_batches(alerts, open_batches, cfg)
-    if bp["new"] and cfg.security_milestone not in milestones:
+    errors = fetch_extraction(g)
+    filed = {m.group(1): r["number"] for r in sec_rows if (m := EXTRACT_MARK.search(r.get("body") or ""))}
+    if (bp["new"] or set(errors) - set(filed)) and cfg.security_milestone not in milestones:
         say(f"create milestone {cfg.security_milestone!r}")
         if apply:
             g("api", "-X", "POST", MS_API, "-f", f"title={cfg.security_milestone}")
@@ -336,8 +337,6 @@ def main_run(root, *, gh: str = "gh", apply: bool = False, out=print, run=subpro
         if apply:
             g("issue", "close", str(n), "--comment", "Every alert of this batch is closed (builder github-sync).")
     # 2b. CodeQL extraction errors: one issue per category while its newest analysis reports one
-    errors = fetch_extraction(g)
-    filed = {m.group(1): r["number"] for r in sec_rows if (m := EXTRACT_MARK.search(r.get("body") or ""))}
     for cat in sorted(set(errors) - set(filed)):
         title, body = extraction_issue(cat, errors[cat])
         say(f"file {title}")
