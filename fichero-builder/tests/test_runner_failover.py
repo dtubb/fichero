@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-from fichero_builder import check_tool, journal, queue
+from fichero_builder import check_tool, journal
 
 
 @pytest.fixture
