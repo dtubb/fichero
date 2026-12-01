@@ -13,6 +13,8 @@ def test_wide_the_read_try_carries_the_ties_counts_per_page(client, db, tmp_path
     pages = _pages(db, tmp_path, 2)
     _set_up(client, ["read-a-line", "tie-text-to-lines"])
     monkeypatch.setattr(runner, "_run_workflow", lambda *a, **k: (None, "done", None))  # the reader's own run is not under test
+    # ... so what it read is not either: a Read try that made no reading fails (#6733), which this test is not about
+    monkeypatch.setattr("fichero_server.recipes.samples.nothing_made", lambda stage_id, made: None)
     tied_on = []
 
     def fake_tie(copy_db, job_id, request, started_by):
