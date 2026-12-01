@@ -1554,9 +1554,10 @@ Each is filed on the sharing milestone; the spec's `#NEW-n` becomes its number i
 Fifteen questions. Each says what the code or the 2026-10-30 probe already decides, the lean this spec builds on, and
 whether the owner still has to rule. Two are settled (2, 5) and keep their numbers because lines above cite them; the
 other thirteen are the owner's. A line above marked "the manager's default; the owner may veto" stands as written
-unless vetoed and is not repeated here. Of the remote library sync design's four decisions, D2 is settled by
-`sharing.clone-carries-no-credential` (the receiving engine remakes renditions and vectors), D1 and D3 are question 14
-and D4 is question 15.
+unless vetoed and is not repeated here. Of the remote library sync design's four decisions, D1 is built (a
+copy is known by the library's minted id, `fichero-server/src/fichero_server/api/routes/library/sync.py::_resolved_library_id`),
+D2 is settled by `sharing.clone-carries-no-credential` (the receiving engine remakes renditions and vectors), D3 is
+question 14 and D4 is question 15.
 
 1. **The default (first) address in the link.** *Evidence:* on the campus network the tailnet name was the only address that worked from any Mac (§3), and the engine already treats a `.ts.net` address as served by Tailscale to loopback (`network_listener_gap`, `transport_diagnostics.py:152-156`). Once `sharing.link-carries-every-address` lands the default only decides the first try and what an **old** client (one address) gets. *Default built on:* tailnet name when Tailscale is running and the forward is Fichero's own, else `.local`, else the LAN IP; the person can override per link (`sharing.address-choice`). **Owner to confirm** the default order only; the mechanism is not in question.
 2. **The per-attempt budget: 5 s.** *Decided by evidence:* over the tailnet `/api/health` answered in 0.4-0.5 s from two Macs; a dead `.local` name failed resolution in 4.8 s; the CLI already gives a certificate fetch 5 s (`fichero_cli/pairing.py:82`, `:167`); a cellular first connect is 3-4 s. Shorter would cut off a slow phone; longer only delays the next address. Fixed at 5 s per address, ≤ 3 addresses, so a wholly dead link fails in ≤ 15 s. No ruling needed.
@@ -1591,12 +1592,10 @@ and D4 is question 15.
     from an owner-signed-in host pairs as the owner; the invite (questions 7-9) already makes a code bound to the
     invited person's own account. *Lean:* the invite is the one way to pair another person's Mac, including a synced
     copy's; no second mint path. **Owner to confirm.**
-14. **Who writes a synced copy (remote sync D3), and how is the copy known (D1).** *Evidence:*
+14. **Who writes a synced copy (remote sync D3).** *Evidence:*
     `fichero-server/src/fichero_server/workflows/library_sync.py` has the diff and resume core only; true multi-writer
-    is the design gate #2029; the audit chain names a library by a hash of its path, which changes when the package
-    moves. *Lean:* one writer, the host: the copy says "Kept in sync with <host>. Edit it there." and refuses edits
-    in words, divergent generations are refused loudly, and multi-writer waits for #2029; the copy is known by an id
-    minted when the library is made, not by its path. Step 9.2 starts with this answer. **Owner to rule.**
+    is the design gate #2029. *Lean:* one writer, the host: the copy says "Kept in sync with <host>. Edit it there." and refuses edits
+    in words, divergent generations are refused loudly, and multi-writer waits for #2029. Step 9.2 starts with this answer. **Owner to rule.**
 15. **Where the remote library sync is first shown (remote sync D4).** *Evidence:* the design names a rented GPU host
     (RunPod, Lambda, or a Hugging Face Docker Space) for a two-day demo; it is not on the path of any step above.
     *Lean:* whichever gives a plain `docker run` and an inbound port fastest, a Hugging Face Docker Space first; no
