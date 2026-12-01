@@ -207,7 +207,8 @@ def test_source_chain_checked_before_run__a_page_reading_meets_the_names_step(cl
     assert (read_card["done"], read_card["of"]) == (2, 2), read_card
     assert reads and set(reads) == {"google/gemini-3-flash-preview"}
     first = len(reads)
-    _finished(client, _start(client))
+    again = client.post("/api/recipes/project/start")
+    assert again.status_code == 422 and "already done on all 2 pages" in again.text, again.text
     assert len(reads) == first, "a page already read by this model is not read again"
     other = {**READ_PAGE, "model": {"cloud": "openrouter", "model": "qwen/qwen3-vl-8b"}}
     _save(client, _recipe(tmp_path, other))
