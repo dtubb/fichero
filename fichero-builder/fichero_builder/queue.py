@@ -1073,7 +1073,12 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             stray_alert(lane["id"], s["step"], moved)
     if s["state"] == "done" and (lane["paused"] or next((x.get("paused") for x in load() if x["id"] == lane["id"]), False)):
         lane["paused"] = True  # manager 2026-11-02: a paused lane is never checked; its DONE head waits for `queue resume`
-        if str(lane.get("paused_done_told", ""))[:10] < time.strftime("%Y-%m-%d") and procs.ahead_of_origin(lane):  # one alert a lane a day
+        checked = f"{time.strftime('%Y-%m-%d')} {s.get('head', '')}"  # nothing writes a paused tree: one `git cherry` a lane a day a head, never one a tick
+        if lane.get("paused_done_checked") == checked or str(lane.get("paused_done_told", ""))[:10] >= time.strftime("%Y-%m-%d"):
+            return False
+        lane["paused_done_checked"] = checked
+        store(lane)
+        if procs.ahead_of_origin(lane):  # one alert a lane a day
             lane["paused_done_told"] = time.strftime("%Y-%m-%dT%H:%M:%S")
             store(lane)
             alert(lane["id"], s["step"], f"{lane['id']} is paused with a DONE head {s.get('head', '')[:9]} whose commits are not on integration; "

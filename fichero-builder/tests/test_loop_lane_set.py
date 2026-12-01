@@ -127,21 +127,32 @@ def test_a_paused_lanes_done_head_with_commits_not_on_integration_is_one_alert_a
     lane["steps"][0].update(state="done", head="hp")
     queue.save(lanes)
     fake = Fake()
-    ahead = [False]
-    fake.procs.ahead_of_origin = lambda lane: ahead[0]
+    ahead, calls = [False], []
+    fake.procs.ahead_of_origin = lambda lane: calls.append(1) or ahead[0]
 
     def alerts():
         return [r for r in journal.read() if r.get("event") == "alert" and r.get("lane") == "p"]
 
-    queue.tick(fake.procs, {}, workers_n=2, push=False, out=lambda s: None)
-    assert alerts() == [], "its commits are on integration: nothing to say"
-    ahead[0] = True
+    def set_lane(**kw):
+        lanes = queue.load()
+        lane = next(x for x in lanes if x["id"] == "p")
+        lane.update({k: v for k, v in kw.items() if k != "head"})
+        if "head" in kw:
+            lane["steps"][0]["head"] = kw["head"]
+        queue.save(lanes)
+
     for _ in range(3):
         queue.tick(fake.procs, {}, workers_n=2, push=False, out=lambda s: None)
+    assert alerts() == [], "its commits are on integration: nothing to say"
+    assert len(calls) == 1, "a paused tree cannot change: its head is looked up once a day, never once a tick"
+    ahead[0] = True
+    set_lane(head="hp2")  # a new DONE head: looked up again
+    for _ in range(3):
+        queue.tick(fake.procs, {}, workers_n=2, push=False, out=lambda s: None)
+    assert len(calls) == 2
     assert len(alerts()) == 1 and "paused" in alerts()[0]["what"] and "resume" in alerts()[0]["actions"]
-    lanes = queue.load()
-    next(x for x in lanes if x["id"] == "p")["paused_done_told"] = "2000-01-01T00:00:00"  # the next day
-    queue.save(lanes)
+    set_lane(paused_done_told="2000-01-01T00:00:00", paused_done_checked="2000-01-01 hp2")  # the next day
     queue.tick(fake.procs, {}, workers_n=2, push=False, out=lambda s: None)
     assert len(alerts()) == 2, "the next day: one more"
+    assert len(calls) == 3
     assert next(x for x in queue.load() if x["id"] == "p")["steps"][0]["state"] == "done", "the alert never moves the step"
