@@ -173,6 +173,8 @@ def test_source_onboard_auto_installed_model_first__the_plan_drops_a_finished_do
         job.state = "completed"
 
     monkeypatch.setattr(mac, "_run_download", fetched)
+    # the plan is cached by the model store's folder times (#6446); this store is a stub, so its installed set stands in
+    monkeypatch.setattr("fichero_server.llm.local_models.store_stamp", lambda: tuple(sorted((m, 0) for m in mac.installed)))
     _save(client, _recipe(None, LINES, READ, CORRECT), cloud_allowed=False)
     plan = client.get("/api/recipes/project/start").json()
     [download] = [d for d in plan["downloads"] if d["runtime"] == "mlx"]
