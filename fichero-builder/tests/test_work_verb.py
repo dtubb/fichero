@@ -1184,6 +1184,35 @@ def test_a_stage_review_removes_the_held_ladder_copies_it_read(chain, monkeypatc
     for h in heads:
         Path(work.held_ladder("n1", h)).write_text("{}")
     monkeypatch.setattr(work, "pick_reviewer", lambda *x: "opus")
+    monkeypatch.setattr(work.land_tool, "unreviewed", lambda *x: True)
     monkeypatch.setattr(work, "do_review", lambda *x: (False, "no"))
     assert work.stage_review(a, "repo", "integration", heads, "opus") == {"ok": False, "text": "no"}
     assert not [p for p in (tmp_path / "s").glob("ladder-n1-*")]
+
+
+def test_a_stage_review_with_an_unreachable_reviewer_is_an_error_and_keeps_the_copies(chain, monkeypatch, tmp_path):
+    """No review happened: retried, then an error (a block, never a fix round), and the ladder copies stay for the next try."""
+    import types
+    a = types.SimpleNamespace(name="n1", worktree="wt")
+    (tmp_path / "s").mkdir(exist_ok=True)
+    heads = ["a" * 40]
+    Path(work.held_ladder("n1", heads[0])).write_text("{}")
+    calls = []
+    monkeypatch.setattr(work, "pick_reviewer", lambda *x: "opus")
+    monkeypatch.setattr(work, "unreachable", lambda t: True)
+    monkeypatch.setattr(work, "REVIEW_RETRY_WAITS_S", (0,))
+    monkeypatch.setattr(work.land_tool, "unreviewed", lambda *x: True)
+    monkeypatch.setattr(work, "do_review", lambda *x: (calls.append(1), (False, "SSL error"))[1])
+    r = work.stage_review(a, "repo", "integration", heads, "opus")
+    assert r["ok"] is False and r["error"] is True and len(calls) == 2
+    assert Path(work.held_ladder("n1", heads[0])).exists()
+
+
+def test_a_stage_review_of_a_range_that_has_its_verdict_runs_no_model(chain, monkeypatch, tmp_path):
+    import types
+    a = types.SimpleNamespace(name="n1")
+    (tmp_path / "s").mkdir(exist_ok=True)
+    monkeypatch.setattr(work.land_tool, "unreviewed", lambda *x: False)
+    monkeypatch.setattr(work, "do_review", lambda *x: (_ for _ in ()).throw(AssertionError("model ran")))
+    r = work.stage_review(a, "repo", "integration", ["a" * 40], "opus")
+    assert r["ok"] and "no second model pass" in r["text"]

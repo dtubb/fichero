@@ -1099,12 +1099,24 @@ def stage_review(a, repo: str, branch: str, heads: list[str], reviewer: str) -> 
     between this review and the landing are not handled; a land refusal then comes back as the step's own block."""
     state = Path(journal.STATE)
     verdicts, ladder = str(state / f"verdicts-{a.name}.json"), held_ladder(a.name, heads[-1])
-    model = pick_reviewer(a, repo, branch, heads[-1], reviewer)
-    try:
-        ok, text = do_review(a, repo, heads[-1], ladder, verdicts, model)
-    finally:  # the copies were written for this review only; a fix round writes new ones for its own head
+    def drop_copies() -> None:  # the copies were written for this review only; a fix round writes new ones for its own head
         for h in dict.fromkeys(heads):
             Path(held_ladder(a.name, h)).unlink(missing_ok=True)
+    if not land_tool.unreviewed(repo, branch, heads[-1], verdicts):  # a queue restarted after the verdict: same input, same model
+        drop_copies()
+        return {"ok": True, "text": "READY (the verdict this range already has; no second model pass)"}
+    model = pick_reviewer(a, repo, branch, heads[-1], reviewer)
+    ok, text = do_review(a, repo, heads[-1], ladder, verdicts, model)
+    for wait in REVIEW_RETRY_WAITS_S:  # 2026-11-07: an SSL error after wake spent a batch's send-backs on no review at all
+        if ok or not unreachable(text):
+            break
+        journal.append("work", name=a.name, step="review", ok=False, worktree=str(a.worktree),
+                       detail=f"the reviewer could not reach its API: {text.strip().splitlines()[-1][:160]}; again in {wait} s")
+        time.sleep(wait)
+        ok, text = do_review(a, repo, heads[-1], ladder, verdicts, model)
+    if not ok and unreachable(text):  # no review happened: keep the copies for the retry, and never send findings to the lane
+        return {"ok": False, "error": True, "text": text}
+    drop_copies()
     if not ok:
         return {"ok": False, "text": text}
     prev = land_tool.resolve_branch(repo, branch)
