@@ -72,14 +72,14 @@ Status: **done** = changed in this step (section 4); **open** = not changed, wit
 ## 4. What this step changed
 
 - `mkdocs.yml` excludes `contributor_manual/`, `contributors.md` and `reference_manual/features.md` from the build.
-  The files stay in the repository. The 330 nav lines for the contributor manual are gone.
+  The files stay in the repository. The contributor manual's nav section is gone.
 - `scripts/check_docs_publication.py` has a second rule: a page under `contributor_manual/`, or `contributors.md`,
   that is built or named in `nav` fails the check. Before, the rule for those pages was "must be in nav"; a new
   spec now needs no nav line, and adding one is refused. The allowlist's one entry was a contributor page and is
   removed.
 - The site is: Home, Getting started, Guide (by task, research context, the generated reference), Download and
   release notes, and the link to tubb.ca.
-- Pages built: 494 before, 199 after.
+- Pages built: 494 before, 205 after (home, four new or rewritten pages, 200 generated reference pages).
 
 ## 5. Top open items
 
