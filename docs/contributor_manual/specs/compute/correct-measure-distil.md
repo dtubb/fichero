@@ -15,7 +15,7 @@
 > (`source/ground-truth.md`, `truth.*`); verdicts (`source/checking.md`, `source.check.*`); the held-out draw and
 > calibration (`source/read-any-hand.md`, `hands.heldout.*`, `hands.calib.*`); the check set of decisions
 > (`kg/reconstruct-the-record.md`, `record.check.*`); the sets and scorers for names, statements and links
-> (`kg/kg-confidence-and-provenance.md`, `kg.teach.*`); the review surface (`ui/review-names-and-statements.md`,
+> (`kg/kg-confidence-and-provenance.md`, `kg.teach.*`); the review surface (`kg/review-names-and-statements.md`,
 > `review.*`); the Models window's loop rows (`ui/models-and-compute-window.md`, `models.loop.*`); and Activity
 > (`ui/activity-pane.md`, `activity.*`). The milestone is `read-any-hand` because the shared core lands with the first
 > flagship lane; each flagship spec holds its own steps (see "Steps in the flagship specs").

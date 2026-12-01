@@ -414,7 +414,7 @@ person's own machine, are never sent anywhere, and are never set beside another 
   sets being compared share the spelling key of each side, and opens that list. *Test (to write):*
   test_bench_namesake_count.py.
 - `people.bench.decide-by-key` — **[GAP]** (#5545 → #7012) the bench lives in the review surface
-  (`ui/review-names-and-statements.md`); Same, Different and Cannot tell are the audited actions of section A, each
+  (`kg/review-names-and-statements.md`); Same, Different and Cannot tell are the audited actions of section A, each
   on one key, and the next pair loads without a pause. On Same the two lives become one with a stitch. The seeded
   pairs of `record.check.seeded-with-hard-cases` are answered here. On iPhone it is one card per pair with the fit
   only. *Test (to write):* StitchBenchDecisionTests.swift.

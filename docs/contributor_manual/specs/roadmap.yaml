@@ -263,9 +263,9 @@ targets:
       kg/kg-store-and-query.md: kg-store-and-query
       kg/kg-tables.md: kg-tables
       kg/project-gazetteer-and-names.md: null
+      kg/review-names-and-statements.md: null
       ui/research-agent.md: null
       ui/research.md: research
-      ui/review-names-and-statements.md: null
   - id: sharing-and-devices
     title: "Beta: Sharing and devices"
     at_1_0: "beta (sharing between two Macs; iPhone and iPad on TestFlight)"
@@ -350,6 +350,7 @@ gaps:
     - {spec: kg/kg-entities-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
     - {spec: kg/kg-interactions.md, why: "no Milestone line", target: knowledge-and-research, proposed: "kg-rendering"}
     - {spec: kg/project-gazetteer-and-names.md, why: "declares `project-gazetteer-and-names`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-enrichment"}
+    - {spec: kg/review-names-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
     - {spec: release/platform-floor-and-ci.md, why: "declares `platform-floor-and-ci`, which the plan's 11.2 does not list", target: release-and-channels, proposed: "release-and-versioning"}
     - {spec: source/acceptance-2026-09-27.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: a dated acceptance run"}
     - {spec: source/archival-data-model-plan.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: a plan, superseded by source/source-model.md"}
@@ -388,6 +389,5 @@ gaps:
     - {spec: ui/layers-on-the-source.md, why: "its line says TBD", target: segments-and-the-page, proposed: "source-model (the spec proposes a new `layers-on-the-source`)"}
     - {spec: ui/recipes-window.md, why: "declares `recipes-window`, which the plan's 11.2 does not list", target: recipes, proposed: "recipes-window (planned in phase-2; to be created)"}
     - {spec: ui/research-agent.md, why: "declares `research-agent`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "research-agent (planned in phase-5; to be created), or `research`"}
-    - {spec: ui/review-names-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
     - {spec: ui/training-window.md, why: "declares `training-window`, which the plan's 11.2 does not list", target: teach, proposed: "training-window (planned in phase-4; to be created)"}
     - {spec: ui/windows-models-recipes-training.md, why: "declares `recipes-window`, which the plan's 11.2 does not list", target: recipes, proposed: "recipes-window (planned in phase-2; to be created)"}

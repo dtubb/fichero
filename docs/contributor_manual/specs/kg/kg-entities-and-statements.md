@@ -314,7 +314,7 @@ approval).
 ### E. Review lenses
 
 The Mac review surfaces themselves (layout, verbs in place, keyboard flow, the flagged group,
-progress) are a first-class spec of their own, `../ui/review-names-and-statements.md`, with its
+progress) are a first-class spec of their own, `review-names-and-statements.md`, with its
 own build stage (Stage 6). The lenses below are the data they read.
 
 - `kg.lens.folder-names` — **[GAP]** (#4978, #2020, #4885) selecting a folder (or box, or
@@ -871,7 +871,7 @@ its line or words. It is built on this spec's two records and adds none. The pat
 
 ### Stage 5 — Graph views on reviewed names
 
-(Stage 6, the review surfaces, is in `../ui/review-names-and-statements.md`; it depends on stages 1 and 2.)
+(Stage 6, the review surfaces, is in `review-names-and-statements.md`; it depends on stages 1 and 2.)
 
 #### Step 5.1 — Named edge rules with evidence; GEXF and GraphML out (#5032, #5034)
 - Behaviours: `kg.graph.edge-rule-is-named`, `kg.graph.export-first`
@@ -1118,7 +1118,7 @@ The five questions asked on 2026-11-30 for section L are answered (below, Ruling
   (`kg.attr.authority-sheet`); the team's Personas and Lugares sheets give the person and place
   fields the canonical entities carry (`kg.attr.person-fields`, `kg.attr.place-fields`,
   `kg.attr.sheets-are-views`). How a person reviews is a first-class UX question:
-  `../ui/review-names-and-statements.md`.
+  `review-names-and-statements.md`.
 - Merges are proposed, never automatic unless unmistakable: identical after accents and marked
   abbreviations are normalised, same type, on the same pages or folder
   (`kg.resolve.unmistakable-auto-merge`). Anything unclear, such as a gender variant of a given

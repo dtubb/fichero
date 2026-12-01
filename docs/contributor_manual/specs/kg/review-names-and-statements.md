@@ -6,7 +6,7 @@
 > reject each in a press or two, work the flagged list, and see how far along the folder is.
 >
 > Design-led (Testing Constitution). **Status: DRAFT** (2026-10-29). The UX half of
-> `../kg/kg-entities-and-statements.md` (owner, 2026-10-29: how a person reviews is a first-class
+> `kg-entities-and-statements.md` (owner, 2026-10-29: how a person reviews is a first-class
 > question). Iterates on what the app has: the Document Inspector's Entities tab
 > (`fichero/fichero/Views/Inspector/Knowledge/Entities/`), its entity arm and statements list
 > (`kg-entity-inspector.md`), the Entities and Claims panes (`kg-tables.md`), the source
@@ -62,7 +62,7 @@ and nodegoat's reconciliation lists (candidate pairs with evidence, accept or re
   built: the arrangement, the scope grouping, the flagged group.
 - `review.marks-on-the-page` — **[PARTIAL]** (#5417, #2105) every name and statement in the list
   is marked on the page image and in the text at its span: dashed while proposed, solid once
-  confirmed, hidden once rejected (`layers-on-the-source.md`); selecting a row lights its mark and
+  confirmed, hidden once rejected (`../ui/layers-on-the-source.md`); selecting a row lights its mark and
   scrolls both to it; clicking a mark selects its row. Built: the claim span click-through
   (`ClaimSourceRequest`, span > region > page); not built: marks for every row, the state styles,
   mark → row.
@@ -134,7 +134,7 @@ and nodegoat's reconciliation lists (candidate pairs with evidence, accept or re
 
 ## Build order
 
-### Stage 6 — The review surfaces (after `../kg/kg-entities-and-statements.md` stages 1 and 2)
+### Stage 6 — The review surfaces (after `kg-entities-and-statements.md` stages 1 and 2)
 
 #### Step 6.1 — The review layout and the list with its evidence (#4978, #2020)
 - Behaviours: `review.layout-opens-from-a-folder-or-page`, `review.row-shows-its-evidence`, `review.progress-line`
@@ -168,13 +168,13 @@ and nodegoat's reconciliation lists (candidate pairs with evidence, accept or re
 | Visual / A11y | yes | `performAccessibilityAudit()` on the review list and flagged group; a screenshot of the layout | `fichero/Tests/UI/` |
 | Backend (pytest) | yes | the scope route, the decisions, undo, the progress counts | `fichero-server/tests/unit/api/` |
 | MCP / CLI | yes | the same decisions scriptable (an agent proposing, a person deciding) | `fichero-mcp/tests/test_mcp_generated.py`, `fichero-cli/tests/` |
-| Click-around (Mac) | yes | select a folder → review layout → confirm a name with ⏎ → the mark turns solid and the count moves (navigation and rendering; verbs pinned at the action layer, per `../kg/kg-interactions.md`) | `fichero/Tests/UI/` |
+| Click-around (Mac) | yes | select a folder → review layout → confirm a name with ⏎ → the mark turns solid and the count moves (navigation and rendering; verbs pinned at the action layer, per `kg-interactions.md`) | `fichero/Tests/UI/` |
 | iPad | later | read-only review list | — |
 | Load | yes | a folder of 200 pages and 3,000 rows: the list pages, keys stay instant (#5254) | `fichero-server/tests/perf/` |
 
 ## Open questions for the owner
 
 1. **Review layout as its own saved workspace, or an arrangement of the current one?**
-   Recommendation: a named arrangement (Review) the person can return to, per `panes-workspaces.md`.
+   Recommendation: a named arrangement (Review) the person can return to, per `../ui/panes-workspaces.md`.
 2. **Confirm by default on ⏎, or require an explicit key?** Recommendation: ⏎ confirms; it is the
    common case, and ⌘Z is one key away.
