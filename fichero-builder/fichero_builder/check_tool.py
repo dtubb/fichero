@@ -1476,7 +1476,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
 
 
 def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
-    """#6390 (owner 2026-11-07): what the build rung never compiles (the iOS app, the Swift test target), built once a day on
+    """#6390 (owner 2026-11-07): what the build rung does not compile (the iOS Simulator app, the Swift test target; the device iOS app is `build_ios`, #7183), built once a day on
     `[check].build_remote` from the stable tree at the loop's checkout, each with its own derived data there, under the same
     locks; a green key is reused. None for a name = it could not run there (down, or a red that names no Swift source).
     Never on this Mac (the owner's): no remote = nothing runs."""

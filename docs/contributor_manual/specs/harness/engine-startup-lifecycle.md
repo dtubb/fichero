@@ -216,6 +216,22 @@ very engine spawn those tests exist to exercise.
   `PortConflictDecisionTests` ("foreign holder + no decision → surface the portConflict phase,
   never adopt or spawn", "portConflict is a non-ready phase with a PID-bearing diagnosis (renders
   the connection view, not blank)").
+- `devlocal.engine-script` — **[PARTIAL]** (#7104; manager 2026-12-01: Run on Dev Local with no engine failed with "start it yourself")
+  Dev Local (configuration `Debug`, `.debugExternal`) still never spawns the BUNDLED engine (#3042); what it
+  does now is start this checkout's engine through `scripts/start_dev_local_engine.sh` when nothing answers
+  the container socket within about a second (`DevLocalEngineLauncher.startIfNothingAnswers`). The checkout
+  comes from the Debug-only `FicheroCheckoutPath` Info.plist key, which carries the developer's absolute path
+  and exists only in Debug. The app runs `/bin/zsh <script>` with its own environment minus every `FICHERO_*`
+  (`childEnvironmentBase`) plus `FICHERO_PARENT_PID`, so the engine exits with the app. Rules: a socket that
+  cannot be probed, a live socket, or an engine process for that socket already running (the Run pre-action
+  `dev_engine.sh` started it and it has not bound yet: `pgrep -f`) never spawns, so the script's
+  kill-and-restart never hits an engine that is starting. The Debug app is sandboxed, so the child's `$HOME`
+  is the app container; the script reads the real home from the passwd entry (`~$(id -un)`) so its socket,
+  base, log and allowed roots are the ones the terminal start uses. Not confirmed: whether the sandbox lets
+  the app exec a script in a checkout outside the container; if it refuses, the spawn throws and the dial
+  fails as before, with the engine's log named. Tests: `DevLocalEngineLauncherTests` (the spawn decision, the
+  running-engine rule, the environment), `fichero-builder/tests/test_start_dev_local_engine.py` (the python
+  lookup). Not yet: a test of `startDevLocalEngineIfNothingAnswers` itself.
 - `engine.live-socket-is-a-user-decision` — **[OK]** (→ #3111's socket half, 2026-09-28) another
   Fichero engine already ANSWERING on the container socket -- the installed app's, a dev build's --
   is the same in-window decision as a held port (Use it / Quit; Stop it once its pid is known), worded

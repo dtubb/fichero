@@ -2403,7 +2403,7 @@ DAILY_S = 24 * 3600
 
 
 def daily_when_due(procs: Procs, chains: dict | None) -> None:
-    """#6390 (owner 2026-11-07): the iOS app and the Swift test target, which the build rung never compiles, built once a day
+    """#6390 (owner 2026-11-07): the iOS Simulator app and the Swift test target, which the build rung does not compile, built once a day
     on the build remote (`builder daily-builds`), busy lanes or not: a `daily-builds` row, and an alert when one is red. It runs
     in a BUILDS thread, so a re-exec waits for it. ponytail: one day from the last START; a down Air waits the day too."""
     if procs.daily_builds is None or any(t.name == "daily-builds" and t.is_alive() for t in BUILDS):
