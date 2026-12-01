@@ -135,7 +135,7 @@ def chunk(n: int, lo: int, hi: int) -> list[int]:
     return [n // k + (1 if i < n % k else 0) for i in range(k)]
 
 
-def plan_batches(alerts: list[dict], open_batches: list[dict], cfg: Cfg) -> dict:
+def plan_batches(alerts: list[dict], open_batches: list[dict]) -> dict:
     """{'new': [[alert, ...]] (one per new issue, one rule each), 'close': [issue number]}. `open_batches` are the open security issues
     with their alert numbers ({number, alerts: set}); an alert in one stays there, and an issue none of whose alerts is open closes."""
     live = {a["number"] for a in alerts}
@@ -313,7 +313,7 @@ def main_run(root, *, gh: str = "gh", apply: bool = False, out=print, run=subpro
     alerts = fetch_alerts(g)
     sec_rows = fetch_security_issues(g)
     open_batches = open_batches_of(sec_rows)
-    bp = plan_batches(alerts, open_batches, cfg)
+    bp = plan_batches(alerts, open_batches)
     errors = fetch_extraction(g)
     filed = {m.group(1): r["number"] for r in sec_rows if (m := EXTRACT_MARK.search(r.get("body") or ""))}
     if (bp["new"] or set(errors) - set(filed)) and SECURITY_MILESTONE not in milestones:

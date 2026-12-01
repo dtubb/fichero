@@ -118,14 +118,13 @@ def test_apply_patches_creates_files_batches_not_alerts_and_holds_the_major(root
 
 
 def test_a_batch_has_three_to_five_alerts_of_one_rule_and_a_second_pass_files_nothing_again(root):
-    cfg = gs.Cfg()
     seven = [{"number": n, "rule": "r", "path": "p", "line": n} for n in range(7)]
-    assert [len(b) for b in gs.plan_batches(seven, [], cfg)["new"]] == [4, 3]
-    assert [len(b) for b in gs.plan_batches(seven + [{"number": 99, "rule": "q", "path": "p", "line": 1}], [], cfg)["new"]] == [1, 4, 3], "a rule with one alert: one batch of one"
+    assert [len(b) for b in gs.plan_batches(seven, [])["new"]] == [4, 3]
+    assert [len(b) for b in gs.plan_batches(seven + [{"number": 99, "rule": "q", "path": "p", "line": 1}], [])["new"]] == [1, 4, 3], "a rule with one alert: one batch of one"
     assert all(3 <= s <= 5 for s in gs.chunk(97, 3, 5))
     held = [{"number": 50, "alerts": {0, 1, 2, 3}}, {"number": 51, "alerts": {4, 5, 6}}]
-    assert gs.plan_batches(seven, held, cfg) == {"new": [], "close": []}
-    closed_all = gs.plan_batches(seven[:4], held, cfg)
+    assert gs.plan_batches(seven, held) == {"new": [], "close": []}
+    closed_all = gs.plan_batches(seven[:4], held)
     assert closed_all == {"new": [], "close": [51]}, "the issue whose alerts all closed closes; the other keeps its open ones"
     calls = []
     batches = [{"number": 50, "title": "t", "body": "x\n<!-- sync-alerts: 1,2,3,4,5,6,7 -->"}, {"number": 51, "title": "t", "body": "<!-- sync-alerts: 20 -->"}]
