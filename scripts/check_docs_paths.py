@@ -222,13 +222,15 @@ def git_ignored(paths) -> set[str]:
     is what makes the verdict the same on every checkout. Each path is asked twice, with
     and without a trailing `/`: a directory pattern like `.build/` only matches the
     slashed form when the directory is not on disk to tell git it is one.
+    `--no-index` asks by pattern alone: without it git says nothing about a path that is
+    tracked in this tree, so a tree that tracks a gitignored directory read differently.
     """
     paths = list(paths)
     if not paths:
         return set()
     query = [q for p in paths for q in (p, p + "/")]
     result = subprocess.run(
-        ["git", "-C", str(ROOT), "check-ignore", "--stdin"],
+        ["git", "-C", str(ROOT), "check-ignore", "--no-index", "--stdin"],
         input="\n".join(query) + "\n", capture_output=True, text=True, check=False,
     )
     if result.returncode not in (0, 1):

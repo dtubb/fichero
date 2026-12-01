@@ -178,3 +178,18 @@ class TestACopyWithoutGitReportsNoStaleEntryForAPathOnDisk:
         monkeypatch.setattr(docs_paths, "ROOT", inner)
         assert docs_paths.git_ok() is False
 
+
+    def test_a_gitignored_path_that_is_tracked_in_this_tree_is_still_reported_ignored(self, tmp_path, monkeypatch):
+        """`check-ignore` says nothing about a tracked path unless asked by pattern alone, so a
+        tree that tracks `build/` read it as present and its allowlist entry as stale."""
+        import subprocess
+
+        git = ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+        (tmp_path / ".gitignore").write_text("build/\n")
+        (tmp_path / "build").mkdir()
+        (tmp_path / "build" / "report.json").write_text("{}")
+        subprocess.run([*git, "add", "-f", ".gitignore", "build/report.json"], check=True)
+        subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
+        monkeypatch.setattr(docs_paths, "ROOT", tmp_path)
+        assert docs_paths.git_ignored(["build", "build/report.json", "docs"]) == {"build", "build/report.json"}
