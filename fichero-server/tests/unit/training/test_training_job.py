@@ -347,6 +347,7 @@ def _left_running_by_another_engine(db, notebook):
 def _adopt(db, job_id):
     """What an engine does on opening the library: resume, then the scheduler runs the job."""
     jobs.resume(db)
+    jobs.continue_after_quit(db, [job_id])  # the open starts nothing: the launch alert's Continue lets the row go
     # The scheduler's claim, as `_Scheduler._claim` writes it.
     db.execute("UPDATE jobs SET state = 'running', attempts = attempts + 1 WHERE id = ? AND state = 'waiting'",
                [job_id])
@@ -373,7 +374,7 @@ def test_an_engine_that_cannot_reach_an_adopted_job_keeps_it_tracked_not_failed(
 
     state, reason, attempts = db.execute_fetchone("SELECT state, reason, attempts FROM jobs WHERE id = ?", [job_id])
     assert state == "running" and reason.startswith("Needs attention: this engine can't read the Hugging Face token")
-    assert attempts == 1  # the adoption did not count against it
+    assert attempts == 0  # the open pauses the quit-stopped row at 0 attempts; the adoption did not count against it
     status = training_job.status(db, job_id)
     assert status["far_id"] == "hf-job-1" and status["out_of_reach"]
     # Opened again and again on engines without the token, it is never set aside as failed.
@@ -448,4 +449,6 @@ def test_a_job_that_failed_on_hugging_face_still_fails(db, notebook, engine):
     job_id = _left_running_by_another_engine(db, notebook)
     _adopt(db, job_id)
     state, reason = db.execute_fetchone("SELECT state, reason FROM jobs WHERE id = ?", [job_id])
-    assert state == "failed" and "exited with code 1" in reason
+    detail = db.execute_fetchone("SELECT detail FROM jobs WHERE id = ?", [job_id])[0]
+    # The row says it in words (`activity.failure.no-raw-text-ever`); the full text is in the detail, for Copy Details.
+    assert state == "failed" and "exited with code 1" in detail
