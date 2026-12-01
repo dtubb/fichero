@@ -103,9 +103,9 @@ class TestTheContributorManualIsNotPublished:
     def test_a_nav_line_for_an_excluded_contributor_page_is_reported(self):
         text = (
             "docs_dir: docs\nexclude_docs: |\n  contributor_manual/\n  /contributors.md\n\n"
-            "nav:\n  - Spec: contributor_manual/specs/SPEC-PLAN.md\n"
+            "nav:\n  - Testing: contributor_manual/TESTING.md\n"
         )
-        assert docs_publication.internal_published(text) == {"contributor_manual/specs/SPEC-PLAN.md"}
+        assert docs_publication.internal_published(text) == {"contributor_manual/TESTING.md"}
 
     def test_the_rule_matches_a_whole_path_segment(self):
         assert not docs_publication.is_internal("contributor_manual_notes/a.md")
