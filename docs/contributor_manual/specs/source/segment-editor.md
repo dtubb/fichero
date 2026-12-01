@@ -5,7 +5,7 @@
 >
 > Design-led (Testing Constitution). The creative director owns this intent; tests enforce it;
 > code makes them pass. **Status: APPROVED 2026-10-26 by the maintainer.** A slice of the source model: read `source-model.md`
-> first. Evidence in `source-survey.md`. Every behaviour below is tagged **[GAP]** with its issue; everything
+> first. Evidence in "Prior art / best practices" below. Every behaviour below is tagged **[GAP]** with its issue; everything
 > is design unless stated under "What exists today".
 > **The tools slice is `../ui/segment-editor.md`** (DRAFT 2026-11-13): merge, the knife, reassignment by
 > drag, lasso and brush selection, the marker and paintbrush, outlines regenerated from baselines, order by
@@ -20,13 +20,30 @@ new name, and the rename is not this spec's to carry through the app), on the im
 are drawn in the Preview (Source view); readings are typed in the Reader; the Inspector shows
 the selection and may run the same audited verbs as the Preview, through the one code path,
 never a second implementation** (reorder, Join/Combine, set language or hand, attribute; ruled
-2026-09-27, `build-notes-inspector.md`; restated 2026-10-04, #5115). That is the split, and it is what keeps three surfaces three. It is **native SwiftUI** (ruled), so one editor
+2026-09-27, "Ruling, the Inspector rethought from the archive model" below; restated 2026-10-04, #5115). That is the split, and it is what keeps three surfaces three. It is **native SwiftUI** (ruled), so one editor
 serves the Mac, the iPad and the iPhone, feels like a Mac app, and takes the Apple Pencil.
 
 The three surfaces stay three. The **Source view** shows the image and edits segments. The
 **Reader** shows readings. The **Inspector** shows the facts about the selection, at its level,
 and offers verbs on it.
 Selecting a segment in any of them selects it in the others.
+
+## Prior art / best practices
+
+Surveyed 2026-09-19 against primary sources; a fact marked "not verified" or "to recheck" was not
+confirmed. No existing tool edits the whole ladder; each covers a slice. All are web applications:
+we take their ideas, not their code (the editor is native).
+
+| Tool | What it does well | What it lacks | What we borrow | Source |
+|---|---|---|---|---|
+| **eScriptorium** (open source) | lines as a baseline plus a mask; typed regions and lines from an editable list; reading order worked out, then corrected by dragging in a list; keyboard-first editing | regions are boxes (to recheck: they may be polygons); nothing below the line; one reading order; no typed links. Its internal data model and its front-end framework: not verified | its keys and tools: double-click a baseline to add a point; scissors to cut lines across columns; join; reverse a line's direction; link a line to a region; show or hide masks and order numbers | https://escriptorium.readthedocs.io/en/latest/segment/ |
+| **Transkribus** (proprietary) | large user base; tags; tables | polygon editing lives only in its old desktop client, now deprecated (to recheck: that its web app still cannot edit polygons) | the lesson: never split one editor across two clients | the survey recorded no link |
+| **Aletheia**, **LAREX** | ground truth down to glyph outlines (Aletheia); fast semi-automatic region work (LAREX) | closed, or single-purpose | proof that glyph-level ground truth is normal practice | the survey recorded no link |
+| **Annotorious + OpenSeadragon** | polygons over deep-zoom images, saved as W3C annotations | maintenance is uncertain (one sister project was archived in 2025) | the W3C annotation as an interchange shape | https://www.w3.org/TR/annotation-model/ |
+| **EVT** | text and image highlight each other; notes as hotspots on the image | read-only | proof the Reader and the editor want the same geometry | https://evt-project.github.io/ |
+| **CVAT, Label Studio, labelme** | the best polygon handling; one click proposes a shape (Segment Anything) which you then adjust | not for text | click-to-propose, run by the engine, corrected by hand | the survey recorded no link |
+| **InkML**, **PencilKit** | the stroke level: points with position, time, pressure and tilt; a note can address part of a stroke run | — | the stroke is the lowest rung of the ladder (`source-model.md`, "The model in one page") | https://www.w3.org/TR/InkML/ · https://developer.apple.com/documentation/pencilkit/pkstroke-swift.struct |
+| **SwiftUI Canvas**, **CATiledLayer** | Apple's drawing surface and tiled layer | — | listed among the survey's sources; it recorded no finding for them | https://developer.apple.com/documentation/swiftui/canvas · https://developer.apple.com/documentation/quartzcore/catiledlayer |
 
 ## What exists today (read on disk 2026-09-19; to be re-read before tagging)
 
@@ -298,11 +315,12 @@ getting the Preview good, not adding a pane beside it.
 
 The first things built there are the three easy-editing behaviours (`source.editor.preview-crud`, `source.editor.join-is-easy`, `source.editor.make-new-in-the-preview`, #6181-#6183): the owner's own complaints about the Preview.
 
-Steps 1 and 2 are written in `build-notes-preview-inventory.md`: today's controls, each
+Steps 1 and 2 were written in a build note of 2026-09-27 (the Preview inventory; folded into this
+spec on 2026-11-30 and removed, see Rulings): the controls of that day, each
 `source.editor.*` and `source.textedit.*` behaviour placed in the existing Preview, and six
 questions for the maintainer.
 
-**Rulings on the wireframes (2026-09-27)**, the six questions of `build-notes-preview-inventory.md`:
+**Rulings on the wireframes (2026-09-27)**, the six questions of the Preview inventory:
 
 - **Q1, Draw Region: merged** into the one Shape tool. In the mode it draws a segment; outside it,
   a marquee (a run scope), as today.
@@ -321,7 +339,8 @@ questions for the maintainer.
   **The target is what Apple Preview supports for PDF annotations.** So PDFKit's annotation types are
   read before marks are designed, and marks stay exportable as real PDF annotations.
   **Applied 2026-09-27** by the manager from that standing ruling, as defaults the maintainer can
-  overrule (`build-notes-marks-pdfkit.md`, its four questions): a note exports as Preview's Note
+  overrule (the four questions of the PDFKit reading; the whole mapping is on
+  `source.editor.marks`): a note exports as Preview's Note
   (PDF `Text`, the icon); star and check are named `Stamp`s; no Square, Circle or Ink tools until
   asked for; and the PDF import stops folding other marks into highlight.
 
@@ -357,7 +376,7 @@ engine's `drawn` pass, then the rest by the engine's `rank`. The app ranks nothi
 (`fichero/Tests/Unit/general/Models/DrawingOrderTests.swift`).
 
 **Ruling, the Inspector rethought from the archive model (2026-09-27)**, on the four questions of
-`build-notes-inspector.md`:
+the Inspector build note (folded into this spec on 2026-11-30 and removed, see Rulings):
 1. **Verbs, not typing.** The Inspector never types a reading or draws a shape. It offers verbs on
    the selection: reorder, Join, set language or hand, attribute.
 2. **A path head and the same sections at every level**, empty sections hidden, as proposed.
@@ -365,6 +384,40 @@ engine's `drawn` pass, then the rest by the engine's `rank`. The app ranks nothi
    through the same `ReadingOrderStore`.
 4. **The eleven document tabs stay** as the source level's view. The Artifacts tab's region rows fold
    into the Order section.
+
+**What "as proposed" was (the note's proposal, 2026-09-27, kept because ruling 2 points at it).**
+"The Inspector inspects the SELECTION, and a page or a source is a segment like any other. Its
+head is a **path**: Source › page 2 › block 3 › line 14 › word 5. Clicking a crumb inspects that
+level, so the path is how you move up. Below the head sit **the same sections at every level**, in
+a fixed order": Text, Order, Language & script, Hands, Certainty, Signs, Links, Rights, Making.
+"A section with nothing to say at that level is hidden, never shown empty. [...] Level changes
+what a section *holds*, not which sections exist, so the Inspector never re-lays itself out when
+you go up or down." A **mixed selection** shows "the path of the **nearest common parent**; a
+count by kind ("3 lines, 1 word"); only the facts that are **the same across all of them**. Where
+they differ, the row says "mixed" and lists the values, never picking one; the verbs that apply to
+every selected segment (set kind, language, hand), and no verb that only applies to some."
+**The Inspector follows the focused pane's selection** (the note cites "the per-pane selection
+ruling, 2026-09-27"): the focused Source view pane's selection; the Reader's caret as a selection
+of one line; the Segments pane's selection the same way. "The Inspector has no selection of its
+own to keep in sync; it is always showing someone else's." The note's build order: "first the path
+head plus the Text and Order sections at line, word, block and page, using what exists [...]. Then
+Language & script, Hands and Making, the facts with engine data behind them."
+What each section shows is owned by the behaviour it shows, each with its own tag and its app
+code: Text `source.reading.*` (`readings-and-apparatus.md`); Order `source.order.*` and
+`source.editor.reorder`; Language & script `source.lang.*` and `source.dir.per-segment`
+(`languages-scripts-signs.md`); Hands `source.hand.*`; Certainty `source.sure.*`; Signs
+`source.sign.*` and `source.letterform.*`; Links `source.link.*` and `source.statement.*`
+(`segments-and-geometry.md`); Rights `source.rights.*` (`rights-and-access.md`); Making
+`source.making.in-inspector` (`models-chains-and-projects.md`) and
+`source.segment.versioned-alone`. The path head and the layout are
+`source.editor.inspector-is-a-form-at-every-level` (`../ui/segment-editor.md`) and
+`source.editor.inspector-segment-pane-is-laid-out-in-groups` (`segment-editor-crud.md`); a
+multi-selection is `source.inspector.multi-selection` (`models-chains-and-projects.md`).
+Built: the path head in `fichero/fichero/Models/InspectorPath.swift`, drawn by
+`fichero/fichero/Views/Inspector/Source/SegmentInspectorView.swift`; a line clicked on an imported
+page is the line the Inspector shows
+(`fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+`testALineClickedOnTheImportedPageIsTheLineTheInspectorShows`).
 
 Slice 12 (the speed trial) is a hard gate before any of this.
 
@@ -543,6 +596,11 @@ Reading before editing (the app's first step: it draws from the seam, and edits 
   id from one answer, because the curation verbs address the artifact whose boxes are on screen
   and a separate lookup could name a pass that did not win
   (`SegmentDisplayTests.drawnPassNamesItsArtifact`).
+  Not yet (from the app slice's build notes, folded in 2026-11-30): the image overlay's reload key still reads
+  two counters, the artifact store's and the segment store's (`artifactEntityRevision` and `segmentRevision` in
+  `fichero/fichero/Views/Preview/ImageViewer/OCRGeometryOverlay.swift`); the slice's plan was one refresh signal,
+  the segment store's. The image overlay is still built for the Mac only; the PDF page draws boxes on every
+  platform.
 - `source.app.segment-events-patch-in-place` — **[PARTIAL]** (#4954) when the engine says which
   segments changed, the store replaces those items and no others; when it says only that a
   document's results changed, the store re-reads that one document.
@@ -649,6 +707,11 @@ The editor
   `::test_the_edit_message_is_enough_for_the_call_swift_makes`). The correction then COUNTS
   (#5175, `fichero-server/tests/unit/api/test_a_correction_counts.py`). **Still PARTIAL:** the Swift bridge (archive, #5154)
   and one end-to-end run from the screen.
+  Built since (the Swift bridge, #5154): `fichero/fichero/Views/Reader/Knowledge/ReaderTextEdit.swift`
+  turns the page's typing message into the reading action; pinned by
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testTheReadersEditSplitAndJoinMessagesBecomeTheirActions`, `testARunOfTypingIsOneReadingOneAuditOneUndo`).
+  Not yet: a run from the screen.
 - `source.textedit.return-splits-the-line` — **[PARTIAL]** (#5001) Return inside a line splits that segment at the caret
   in one action: the reading divides at the caret; the cut falls between words when their
   places are known, otherwise by proportion along the baseline and marked estimated; the
@@ -670,6 +733,10 @@ The editor
   The page posts `lineSplit {pageId, segmentId, offset}` on Return
   (`fichero-server/tests/unit/api/test_reader_typing.py::test_return_splits_at_the_caret_in_the_lines_own_text`). **Still
   PARTIAL:** the word-aligned cut when word children exist, boustrophedon, and the Swift call.
+  Built since (the Swift call, #5154): the page's `lineSplit` message becomes the split action in
+  `fichero/fichero/Views/Reader/Knowledge/ReaderTextEdit.swift`; pinned by
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testTheReadersEditSplitAndJoinMessagesBecomeTheirActions`).
 - `source.textedit.backspace-joins-in-reading-order` — **[PARTIAL]** (#5001) Backspace at a line's start joins it to the line
   before it in the reading order, in one action, keeping the earlier line's id; refused with
   the reason across regions or passes. **`segment.merge` is the primitive, and as of 2026-09-27
@@ -689,6 +756,10 @@ The editor
   line before it in the page's text order, for `segment.merge` keeping it
   (`fichero-server/tests/unit/api/test_reader_typing.py::test_backspace_joins_only_at_a_lines_start_and_never_the_first`).
   **Still PARTIAL:** the Swift call.
+  Built since (the Swift call, #5154): the page's `lineJoin` message becomes `segment.merge` in
+  `fichero/fichero/Views/Reader/Knowledge/ReaderTextEdit.swift`; pinned by
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testTheReadersEditSplitAndJoinMessagesBecomeTheirActions`). Not yet: a run from the screen.
 - `source.textedit.deleting-words-keeps-ink` — **[PARTIAL]** (#5001; #5190) removing text is a new reading without those words;
   no segment is deleted by it; a segment that has no reading, or an emptied line, is shown as such; deleting a segment is a separate, named command.
   **Page half built (2026-09-28):** an emptied line is a new, empty reading through
@@ -850,6 +921,11 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   (`fichero-server/tests/unit/api/test_reader_selection.py::test_focus_is_posted_once_per_line_change`,
   `::test_the_apps_selection_names_exactly_those_lines_text`). **Still PARTIAL:** the app's half
   (archive, f5f580761) and a run from the screen; the word-level selection is not built.
+  Built since (the app's half, #5155): a line the Reader names becomes the Source view's selection
+  and the Inspector's, on an image page and on a PDF page
+  (`fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+  `testALineNamedByTheReaderIsTheSourceViewsSelectionAndTheInspectors`,
+  `testAPDFPagesSelectionIsTheOneSelectionTheInspectorAndReaderShare`).
 - `source.textedit.a-run-of-keys-is-one-action` — **[PARTIAL]** (#5001) typing in one line commits as one reading, one
   audit record and one undo step, on leaving the line, a structural key, loss of focus, Save,
   or two seconds' pause; structural edits are their own action at once.
@@ -939,8 +1015,8 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   `SegmentChangeObserver` patches that page in place
   (`ImportedPageDrawsItsBoxesTests.testADirectionSetItsUndoAndItsRedoEachReloadTheReadersPageOnce`,
   Syriac). A direction stated on a source comes from the Library's right-click or the Inspector (89bde37b4).
-  Matrix on real corpus files:
-  `acceptance-2026-09-27.md` § Directions in the Reader. **Still PARTIAL:** columns that advance
+  Matrix on real corpus files: the acceptance run of 2026-09-27, 11 of 13 cases passed
+  (`source.dir.reader-lays-out` in `languages-scripts-signs.md`). **Still PARTIAL:** columns that advance
   left to right (Mongolian) cannot be said yet (#5173; ruled 2026-10-04 to be `ttb-lr`, see
   `languages-scripts-signs.md` `source.dir.ttb-lr`); "a direction the platform cannot lay out is
   labelled" is not built; not run on the screen.
@@ -1063,6 +1139,12 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   compliance:** the Inspector checks `selection.artifactId == artifactId` itself instead of
   sharing the Source view's check. *Readings typed in the Reader* has no surface yet
   (`source.textedit.*`, #5001), and that is why this stays PARTIAL.
+  Built since (#5152, a box on an imported page): a line clicked on an imported page is selected and
+  shown by the Inspector, and Join on two imported lines sends `segment.merge` with its undo
+  (`fichero/fichero/Models/SegmentEdit.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+  `testALineClickedOnTheImportedPageIsTheLineTheInspectorShows`,
+  `testJoiningTwoImportedLinesSendsSegmentMergeAndUndoInvertsIt`).
 - `source.editor.thin-by-default` — **[PARTIAL]** (#5207) **How an unselected segment looks.** On a
   dense page, filled boxes overlapped into stacked bands (Daniel, the clm13027 MUFI page).
 
@@ -1220,6 +1302,17 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   partial map would delete what it knows and refuse the rest — half a Delete, worse than none.
   Not yet wired to a view, and that is the next step rather than a claim: what remains for this
   behaviour is the three surfaces writing to it.
+  Built since, by another route (#5155): the surfaces share the window's `RegionSelection`
+  (`WindowState.sharedRegionSelection`, `fichero/fichero/Models/WindowState.swift`), resolved to
+  segment ids by the one function `InspectorPath.selectedSegmentIds` and written by
+  `InspectorPath.select` (`fichero/fichero/Models/InspectorPath.swift`): the Order list, the
+  Segments pane and the Reader's caret line each select the segment in the Source view and the
+  Inspector. Tests: `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testALineNamedByTheReaderIsTheSourceViewsSelectionAndTheInspectors`,
+  `testAPDFPagesSelectionIsTheOneSelectionTheInspectorAndReaderShare`,
+  `testTheSegmentsPaneListsOpensReordersAndSelectsTheImportedPagesSegments`). `SegmentSelection`
+  still has no view writing to it: its only caller is `SegmentEditCommand`
+  (`git grep -n -w SegmentSelection -- fichero/fichero`), which no view calls.
 - `source.editor.highlight-on-its-box` — **[PARTIAL]** (#5020; needs an on-screen check at two zooms) a selected segment's highlight is drawn
   on the box that was clicked, in the pane where it was clicked, at that pane's own zoom and scroll.
   **Broken:** the maintainer saw it land below and right of the clicked box, and in the other Preview
@@ -1306,6 +1399,11 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   again, and undo after the redo ends where the first undo ended; a redo of a group move is refused (409) and moves
   nothing when another writer changed a member since
   (`fichero-server/tests/unit/api/test_segment_redo_of_delete_translate_simplify.py`). Not seen in the app.
+  Built (checked 2026-11-30, from the removed build notes' list "Owed after the redo reviews"): undoing a split
+  soft-deletes its parts and leaves a forwarding note for each, so no segment row is removed outright any more
+  (`_action_unsplit` in `fichero-server/src/fichero_server/api/routes/document/segments.py`). Not yet:
+  `segment.uncarry` and `segment.match_withdraw` still remove the carried copies, the carry row and the match row
+  outright, so those come back under new ids on a redo.
 - `source.editor.system-undo` — **[PARTIAL]** (#4941) ⌘Z and ⇧⌘Z undo and redo editor actions through the action
   pass. (Rule (i) flags `test_artifact_regions_edit.py` as mentioning this id: that file pins the
   ENGINE half added for it — the route now names its audit row — and asserts nothing about ⌘Z,
@@ -1388,6 +1486,7 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   *Built 2026-11-17 (#6674; owner: "show and hide segments or bounding boxes doesn't work, they're always on or not at all"):* each segment level has its own layer switch in What to Show, the same rule on an image and a PDF page (`SegmentHierarchy.shows`): **Show Regions** draws the region segments (before it filtered only old region annotation marks, so regions were always drawn), **Show Lines** (new, `preview.linesEnabled`) the lines, **Show Word Bounding Boxes** the words and finer (before, on a PDF, it hid every box). Pinned by `fichero/Tests/Unit/general/Views/Preview/PreviewLayerSwitchesTests.swift`. Not seen in the running app.
 
   *Source overlay readability:* What to Show also has **Show Baselines** (`preview.baselinesEnabled`) and **Show Selection** (`preview.selectionEnabled`), per pane, on the image overlay (`DocumentOverlay.show(baselines:selection:)`); the PDF page has no overlay struct and so no such switches. A selected segment is drawn as an outline with a very light tint, so the writing under it stays readable (`SelectionStyle` wash and line factor). Strokes do not scale with zoom: an outline or baseline keeps the same width on screen at any zoom, on an image and on a PDF page (`SegmentHierarchy.onScreenWidth`; the PDF boxes are redrawn when the zoom changes). Pinned by `SourceOverlayReadabilityTests.swift`. Not seen in the running app.
+- `source.preview.what-to-show-always-there` — **[OK]** (#6010) the **What to show** glyph is on the bar for every page, with or without regions, boxes or annotations: on the placeholder bar of a page still loading, or whose original did not load, it is greyed and its menu says "Nothing to display yet"; it never goes missing. Moved here on 2026-11-30 from the Preview inventory build note, which held its only line. Built in `fichero/fichero/Views/Reader/ReaderToolbar.swift` (`whatToShowHasSwitches`, `whatToShowMenu`). Tests: `fichero/Tests/Unit/general/Views/Preview/LoadingToolbarPresenceTests.swift` (`WhatToShowAlwaysThereTests`: `theGateNeverHidesTheGlyph`, `aPageWithNoRegionsStillHasTheImageSwitch`).
 - `source.editor.switches-hide-their-own-layer` — **[PARTIAL]** (#6725; owner 2026-11-18) in the Preview's What to show menu each switch hides only its own layer, at once, and is kept per pane: Show Bounding Box off draws no segment rectangle, plain boxes included (a segment with shapes keeps its polygon or baseline; the switch is pane-only and starts on, and the pre-#6725 stored value is not read); Shade by Reading Order (pane-only) off draws every line at full strength in its region's hue; the other switches keep their rule (`source.editor.two-switches`). *Test:* `OverlaySwitchesTests` (written: Show Bounding Box, Shade by Reading Order; the other switches have no test of their own yet).
 - `source.editor.draw-shapes` — **[PARTIAL]** (#4941) box, polygon, point, line and baseline can be drawn.
   **Built 2026-09-28 (image pages, segment passes), in the ONE Shape tool:** its kind menu, shown in Edit
@@ -1495,6 +1594,14 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   not find or use it (where it shows, when it is enabled, whether it parents the lines) and extends it.
   *Not built.* Tests owed: three lines make one region with three children and the right box; order kept;
   undo restores; ungroup restores.
+  Built since (#5159, #6737; the note above says not built): Make Region from Lines sends one
+  `segment.group_lines` and Ungroup Region one `segment.ungroup_region`, from the Segment menu and
+  the segment verb menu (`SegmentEdit.groupLines`, `fichero/fichero/Models/SegmentEdit+Tools.swift`;
+  `fichero/fichero/App/Menus/FocusedCommands/SegmentMenuCommands.swift`). Ungroup Region has no
+  chord (⇧⌘G shows or hides Items). Tests:
+  `fichero/Tests/Unit/general/Views/Preview/SegmentGroupLinesTests.swift`. The behaviour's own line
+  is `segment-editor.make-region-from-lines` in `../ui/segment-editor.md`. Not yet seen in the
+  running app.
 - `source.editor.set-kind` — **[PARTIAL]** (#4941) the selection's kind (and furniture or text) can be set.
   **The plan is built (2026-09-27), the verb is not.** `SegmentEditCommand.plan` turns an
   attribute and a `SegmentSelection` into the `segment.update` requests to send, and refuses
@@ -1568,6 +1675,17 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   insert). Pinned by `ReadingOrderMoveTests` in both directions, including the conversion from
   SwiftUI's `onMove` offsets, which count the list as drawn. No list view calls it yet, and
   reordering by drawing on the page needs the editor's overlay.
+  Built since (the note above says no list view calls it): `ReadingOrderStore` calls
+  `ReadingOrderMove.place` for a drag and for the ⌥⌘ keys
+  (`fichero/fichero/Models/ReadingOrderStore.swift`), from the Order list in the Inspector and the
+  Segments pane (`fichero/fichero/Views/Components/ReadingOrderList.swift`) and from the Reader's
+  caret line (`fichero/fichero/Views/Reader/Knowledge/ReaderLineMove.swift`); the order picker
+  chooses and makes named orders and flows (#5160,
+  `fichero/fichero/Views/Components/ReadingOrderPicker.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testTheSegmentsPaneListsOpensReordersAndSelectsTheImportedPagesSegments`,
+  `testTheOrderPickerListsNamedOrdersAndAFlowWhoseNextOpensTheNextPage`). Not built: setting an
+  order by clicking segments in turn on the page.
 - `source.editor.draw-link` — **[GAP]** (#4941) dragging from one segment to another makes a typed link.
 - `source.editor.match-across-passes` — **[GAP]** (#4941) a segment in one pass can be matched to one in
   another.
@@ -1575,7 +1693,28 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   its reading; Return selects the next line in the order and the Source view follows. (The
   Reader's planned in-place transcription editing, → #4375, is this same editor: one place to
   type a reading.)
-- `source.editor.marks` — **[GAP]** (#4941) the selection can be noted, highlighted, checked and tagged.
+- `source.editor.marks` — **[PARTIAL]** (#4941) the selection can be noted, highlighted, checked and tagged.
+  Was `[GAP]`. Built (Q6 of the wireframe rulings, 2026-09-27): a highlight made with lines selected is
+  one strip per line, and each strip names the segments it is drawn over, so it follows them
+  (`fichero/fichero/Models/MarkTargets.swift`, called from
+  `fichero/fichero/Views/Preview/ImageViewer/Regions/Zoomable/ZoomableImagePreviewMac+Annotations.swift`).
+  Tests: `fichero/Tests/Unit/general/Models/MarkTargetsTests.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testAHighlightOnTwoSelectedLinesSendsTheirSegmentIds`). Not built: a note, a check, a star or a
+  tag on the selection; the mark records themselves are `source.mark.*` in
+  `readings-and-apparatus.md` and `ui/reading-markup-annotations.md`.
+  Not built: the export of marks as PDF annotations (no writer exists:
+  `git grep -n -i -E 'FreeText|StrikeOut' -- fichero-server/src fichero/fichero` finds only the
+  import, `fichero-server/src/fichero_server/importers/pdf_annotations.py`). The mapping it is to
+  follow, from the PDFKit reading of 2026-09-27 as applied that day (see "Rulings on the
+  wireframes", Q6): highlight → PDF `Highlight`, one quad per selected run, so a highlight over
+  several lines is one annotation; underline → `Underline`; strikethrough → `StrikeOut`; note →
+  `Text` (Preview's Note, the icon); the star → `Stamp` named `Star`; a check → `Stamp` named
+  `Check`, `Check2` or `Check3`; line → `Line`; rating and comment are not page marks. Each carries
+  `contents` (its words), `userName` (its author) and `color`. No Square, Circle or Ink kind until a
+  tool draws one. On import an underline and a strike keep their own kinds (pinned by
+  `fichero-server/tests/unit/importers/test_pdf_annotations_import.py`); Square, Circle and Ink
+  still arrive as highlights over their rectangle.
 - `source.editor.control-points` — **[GAP]** (#4941) control points can be placed and given coordinates.
 - `source.editor.keyboard-complete` — **[GAP]** (#4941) every command has a menu item and can be done from the
   keyboard.
@@ -2058,6 +2197,22 @@ click an artifact in the Inspector, should the Segments list and the text follow
 Preview? Today only Preview follows it (the 2026-08-27 ruling); the Segments list and the Reader keep
 the page's working pass, so the page can show one pass's boxes beside another pass's list.
 
+**Open (from the app slice's build notes, #4954; folded in 2026-11-30): should a PDF page take the image
+path's frame gate?** Over an image, boxes are drawn only when the image on screen is the one they were
+measured on (`geometryFrameMatchesDisplay`); the PDF page draws its boxes with no such check. Default taken
+when the slice was built: no change.
+
+**Open (from the UX-wiring audit of 2026-09-27; folded in 2026-11-30): letterforms: inside Signs, or
+their own section?** Today the Inspector shows a character's letterform read-only inside the Signs
+section (`fichero/fichero/Models/InspectorSigns.swift`) and nothing in the app describes one
+(`source.letterform.*` in `readings-and-apparatus.md`).
+
+**Open (from the PDFKit reading of 2026-09-27; folded in 2026-11-30): Square, Circle and Ink on PDF
+import.** They arrive as highlights over their rectangle
+(`fichero-server/src/fichero_server/importers/pdf_annotations.py`). The applied default is no such
+mark kinds "until asked for"; whether an imported box, oval or freehand stroke should stay a
+highlight until then is the owner's to say.
+
 ## Rulings
 
 - **2026-10-04 (#5114):** the segment focus is the tool bar the Preview already has; there is no
@@ -2070,8 +2225,35 @@ the page's working pass, so the page can show one pass's boxes beside another pa
   pass's reading order; nothing is coloured at random; a child is seen as its parent's child. This
   spec owns it ("Box colour and the segment hierarchy"); how the hierarchy is drawn is in Open
   questions.
+- **2026-11-30 (history):** `source-survey.md` (survey of the field, 2026-09-19) was folded into the
+  owner specs and removed. Held here, in "Prior art / best practices": the field's editing tools
+  and what is borrowed from each.
+- **2026-09-27 (the maintainer, after the try-out of that day; recorded in the UX-wiring audit):**
+  "everything built must be hooked into the UX, systematically." "**The rule from now on**
+  (2026-09-27): a slice is not done until one end-to-end test goes through the exact call the screen
+  makes, on a real imported file." The tests that do this for the editor and the Inspector are in
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`, played over recorded
+  engine answers in `fichero/Tests/Fixtures/segments/`.
+- **2026-11-30 (history):** four build notes of 2026-09-27 were folded into the owner specs and
+  removed: `build-notes-ux-wiring.md` (the audit of where the app reaches what the engine does: its
+  rule is the entry above; each row that was wired since is a `Built` note on the behaviour that
+  owns it, in this spec, `readings-and-apparatus.md`, `languages-scripts-signs.md`,
+  `segments-and-geometry.md`, `rights-and-access.md`, `formats-and-training.md`,
+  `maps-and-georeference.md` and `models-chains-and-projects.md`; its two tables are not kept),
+  `build-notes-inspector.md` (its four rulings and its proposal are in "Ruling, the Inspector
+  rethought from the archive model"; three of its backlog lines are in "Triaged from the backlog"
+  below and the fourth is on `source.inspector.multi-selection`),
+  `build-notes-preview-inventory.md` (its six rulings are in "Rulings on the wireframes"; its
+  inventory of the controls of 2026-09-27 is not kept) and `build-notes-marks-pdfkit.md` (the
+  mapping from a mark to a PDF annotation subtype is on `source.editor.marks`; the SDK inventory is
+  not kept).
 
 ## Triaged from the backlog (2026-10-04)
+- `inspector.attributes.entities-as-lozenges` — **[PARTIAL]** (#4422) the Attributes strip shows nothing by default (shipped, c83036b5c); entities as blue lozenges instead of a count row, and user-added attributes (stars, keywords), are still to build.
+  Tests: `fichero/Tests/Unit/general/Views/Inspector/DisplayAttributesStripDefaultsTests.swift` (the default). A related idea, not scheduled (#1853): Inspector attributes as a compact list with click-to-view/edit (progressive disclosure).
+- `inspector.artifacts-never-404-for-a-selected-folder` — **[BROKEN]** (#5306) the Inspector asks for artifacts only with an id the open library holds, so a selected folder reads an empty list, never 'Couldn't load artifacts 404'; not yet reproduced.
+- `inspector.reveal-does-not-change-the-subject` — **[BROKEN]** (#4981) clicking a statement in the Inspector reveals its source in the Preview without replacing the Inspector's subject: selection and evidence are two things.
+  The entity-focus half of a reveal is `kg.read.sentence-opens-source-highlighted` in `../kg/kg-readable-representation.md`.
 - `source.editor.multi-selection-moves-together` **[GAP]** (#5236): with several boxes selected, each shows its marquee without handles, and dragging inside any of them moves the whole set together as one ⌘Z. (Handles only on a single selection landed in 18d1c3b8b.)
 
 - `source.editor.preview-delete-removes-segment` — **[PARTIAL]** (#6419; pinned by `fichero/Tests/Unit/general/Views/Preview/PreviewRegionDeleteTests.swift`) Delete in the Preview on boxes that are all versioned segments is the audited `segment.delete` batch through `SegmentDeleter`, one Cmd-Z, even on a page that also has a result artifact; the artifact-route delete re-reads the segments afterwards so none stays behind. Lines is the only Reader surface with segment rows. Compiled and passing 2026-11-17 (`PreviewRegionDeleteTests`, `BoxKeyIdentityTests`); a selection mixing segments with boxes that have no segment still takes the artifact route for all of it. Not yet seen in the running app.

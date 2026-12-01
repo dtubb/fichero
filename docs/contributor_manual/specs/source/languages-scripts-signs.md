@@ -7,7 +7,7 @@
 >
 > Design-led (Testing Constitution). The creative director owns this intent; tests enforce it;
 > code makes them pass. **Status: DRAFT.** A slice of the source model: read `source-model.md`
-> first. Evidence in `source-survey.md`. Every behaviour below is tagged **[GAP]** with its issue; everything
+> first. Evidence in "Prior art / best practices" below. Every behaviour below is tagged **[GAP]** with its issue; everything
 > is design unless the foundation's "What exists today" says otherwise. (Today: language is
 > recorded once per document; script only on a reading; no direction anywhere; the detector
 > knows English and Spanish.)
@@ -22,6 +22,34 @@ computer has no character for this" never stops the work.
 `historical-text-normalization.md` owns what is *done* with text (normalising, dating,
 matching names across scripts, detecting language, translating). This slice owns how
 language, script, direction and signs are *recorded*.
+
+## Prior art / best practices
+
+Surveyed 2026-09-19 against primary sources; a fact marked "not verified" was not confirmed.
+
+| Registry or standard | What it holds | What we take | Source |
+|---|---|---|---|
+| **BCP 47** | tags for language | the language tag ("Three facts, never one field") | the survey recorded no link |
+| **ISO 15924** | codes for script, including "unwritten", "undetermined" and private-use scripts | the script code | https://www.unicode.org/iso15924/iso15924-codes.html |
+| **Glottolog** | open licence; covers dialects and under-resourced languages; its codes are not part of BCP 47 | a second language code beside the tag. The licences of other Indigenous-language catalogues: not verified | https://glottolog.org/meta/downloads |
+| **MUFI** | private-use characters medievalists already share | its code point for a declared sign, where it has one. The current MUFI recommendation version: not verified | the survey recorded no link |
+| **TEI** (P5), non-standard characters | a declared glyph with a picture, for a sign with no Unicode | the declared sign, written to TEI | https://tei-c.org/release/doc/tei-p5-doc/en/html/WD.html |
+| **Unihan sources; sign lists** | a sign's identity is an authority plus a number in that authority's list, with Unicode as one authority among several | sign-list references on a sign. The cuneiform and Maya sign-list conventions (the sites could not be reached) and Unicode variation sequences for Chinese characters: not verified | https://www.unicode.org/reports/tr38/ |
+No registry says whether a script is in Unicode: that is ours to record (Encoding, below).
+
+Worked examples from philology that this slice must hold without a special case (the others are
+in `readings-and-apparatus.md` and `segments-and-geometry.md`):
+
+- **Japan and Korea reading Chinese.** A Chinese text with small marks added so it can be read
+  aloud in Japanese: marks that reorder the words, marks that add endings, sometimes pressed in
+  with a stylus, not inked. Korean has the same practice. Small pronunciation glosses beside
+  characters. Vertical columns read right to left. Variant forms of one character. Seals.
+  *Needs:* a second reading order; a gloss subordinate to one character; vertical direction; the
+  identity of a character form apart from its code point; a seal as a picture segment with text
+  inside it.
+- **Writing that is not in lines.** Lines that alternate direction; text round a seal or coin;
+  names following a coastline on a map; tables read across or down. *Needs:* direction per
+  segment, including "follows the baseline".
 
 ## The design
 
@@ -245,6 +273,16 @@ Language and script
   field holds a name, so the declaration and the value are the same string, and a project
   working in an unregistered language already writes its name — a `LibraryLanguage` table would
   be a second place holding one fact, and a test pins its absence.
+  Built: the engine ships no copy of ISO 15924, so `models/source_declarations.py::assert_known_script`
+  refuses two things, a malformed code and an undeclared private-use code, and passes a well-formed
+  code it cannot confirm
+  (`tests/unit/models/test_project_declared_scripts.py::TestRefusingAScriptValue::test_a_code_the_engine_cannot_confirm_passes_and_that_is_deliberate`).
+  It is checked on writes only, so a reading stored under a declaration that was later removed
+  still reads (`::test_a_reading_stored_under_a_since_removed_declaration_still_reads`).
+  `language_is_project_declared` says whether a language value is in BCP 47's private-use range, so
+  it can be shown as the project's own (`::TestTheLanguageHalf`).
+  Declaring one from a screen is `source.lang.project-script-is-declared-on-a-screen` in
+  `segment-editor-crud.md` (#5158), not built.
 - `source.lang.unknown-is-not-unexamined` — **[OK]** (→ #4938) "unknown" and "not yet looked at" are
   different. **This is a rule about CONTROL FLOW and not only about storage**, which is the thing
   a reader of the three states is most likely to miss: examined-and-undetermined must STOP the
@@ -261,6 +299,9 @@ Language and script
   falls through the cascade again
   (`tests/unit/api/test_many_languages_per_page.py::TestAFactCanBeClearedNotOnlyCorrected::test_a_cleared_fact_falls_through_the_cascade_again`),
   which is the third state proved live rather than in a resolver.
+  Built: clearing a segment's fact is its own audited action, `segment.facts_clear`
+  (`api/routes/document/segments.py`): it names the facts to clear and clears each one's provenance with
+  it. No optional field of `segment.update` means "set this to nothing".
 - `source.lang.cascade` — **[OK]** (→ #4938) language and script inherit downward and can be
   overridden at any level (direction inherits the same way: see `source.dir.per-segment`). The rungs
   are reading → segment → document → project, with a pinned request above all of them; a character
@@ -271,15 +312,36 @@ Language and script
   pinned separately at
   `tests/unit/models/test_project_declared_scripts.py` because it is the only rung that can REFUSE
   a value rather than supply one.
+  Built (the write side, ruled 2026-09-26 in the build note for slices 8 to 10): a segment's three
+  facts are set by `segment.update` and cleared by `segment.facts_clear`; the project's and a
+  source's (a `Document`'s own columns, no settings bag) by `source_setting.set` and
+  `source_setting.clear` (`api/routes/document/source_settings.py`), which refuse `level="segment"` and
+  name `segment.update` in the refusal
+  (`tests/unit/api/test_source_settings.py::TestTheSegmentLevelIsElsewhereAndSaysSo`). Every level refuses
+  the same values and never takes the maker from the caller
+  (`::TestTheSameInvariantsAtEveryLevel`,
+  `::TestTheProjectLevel::test_an_agent_acting_through_mcp_is_not_recorded_as_a_person`). One read,
+  `GET /api/source-settings/resolve`, answers language, script, direction and encoding with the
+  rung that answered, for one selection (`::TestTheResolveRead`); a segment list carries what is
+  SET on each segment, not what resolves.
 - `source.lang.says-where-from` — **[OK]** (→ #4938) a shown value says which level it came from
   (`LanguageResolution.level`, the same `LEVEL_*` constants `language_meta` stores). Tested by
   `tests/unit/llm/test_language_cascade_levels.py::TestTheLevelIsTheRungTheAnswerCameFrom::test_a_fallback_reports_the_rung_it_came_from_not_the_one_that_asked`.
+  Built, app half (#5158): the Inspector shows a segment's language, script, direction and encoding,
+  each saying where it came from, a fallback saying it is one, and unknown-after-looking apart from
+  never-looked (`fichero/fichero/Models/InspectorLanguage.swift`, read by
+  `SegmentService.resolvedSettings` in `fichero/fichero/Services/SegmentService.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/InspectorLanguageTests.swift` (`originsInWords`,
+  `unknownIsNotUnexamined`); `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testTheLanguageSectionShowsTheEnginesAnswerAndWhereEachFactCameFrom`).
 - `source.lang.cascade-walks-the-parent-segments` — **[PARTIAL]** (engine built 2026-11-11: `resolve_language`, `resolve_script` and `resolve_direction` take `ancestors` (the segment's parents, nearest first) and walk the segment, then each parent, before the document; the answer names the segment that gave it (`LanguageResolution.segment_id`) and says it in its basis ("recorded on its region"); a parent examined and undetermined stops the walk; `GET /api/source-settings/resolve` passes the parents (`segment_ancestors`). *Test:* `tests/unit/llm/test_language_cascade_levels.py::TestTheSegmentRungWalksUpItsParents`. Not built: `segment_id` in the route's answer (the app reads the basis), the page text's spans (`_direction_of`, which `settle_neutral_directions` already covers for direction), one answer per page for every segment; → #4938; owner 2026-11-11: a value set on the page or a region is "inherited by the word", and the user should see where it comes from. Code: `_stated_fact` reads the one holder, so the segment rung asks only the segment itself; only direction for neutral lines takes its block's or page's (`settle_neutral_directions`)) the segment rung walks UP the segment's parents (word → line → region → page segment) before the document rung, and `LanguageResolution` names the segment that answered as well as its level, so the app can say "from region 2". One answer per page carries every segment's resolved script, language and direction with their source (`source.editor.segment-row-shows-its-facts-as-icons`). *Test:* `tests/unit/llm/test_language_cascade_levels.py` (a case per parent level).
 - `source.lang.reading-overrides` — **[OK]** (→ #4938) a reading's own language and script win for
   that reading — a transliterated reading of a Latin-script line is in Arabic script and the line is
   not. Tested by
   `tests/unit/llm/test_language_cascade_levels.py::TestScriptIsItsOwnFact::test_a_readings_own_script_wins_for_that_reading`
   and, for direction, `tests/unit/llm/test_direction_cascade.py::TestItWalksTheSameRungs::test_a_reading_overrides_its_segment`.
+  Showing a reading's own language and script is `source.reading.shows-its-own-language-and-script`
+  in `segment-editor-crud.md` (#5158), not built.
 - `source.lang.many-per-page` — **[OK]** (→ #4938) one page can hold several languages and scripts
   at once. Pinned END TO END rather than in storage alone: three regions of one page are SET to
   three scripts through the real route and READ BACK as three
@@ -292,7 +354,7 @@ Language and script
 
 Direction
 - `source.dir.per-segment` — **[PARTIAL]** (→ #4938; the line/column succession clause is
-  **[GAP]** → #5087) direction is set per segment: four straight directions, alternating
+  **[PARTIAL]** → #5087) direction is set per segment: four straight directions, alternating
   (`boustrophedon`), or follows the baseline. **The six values, the cascade and the refusals are
   built**: `tests/unit/llm/test_direction_cascade.py::TestTheVocabulary::test_the_six_directions_a_manuscript_needs`
   names them, `::TestItWalksTheSameRungs` walks the same four rungs language does,
@@ -304,6 +366,24 @@ Direction
   right-to-left page runs its lines top-to-bottom, a vertical page runs its columns right-to-left,
   and PAGE XML carries `readingDirection` and `textLineOrder` as separate attributes for exactly
   that reason.
+  Was `level=derived-from-script` in the note above; today's code reports the derivation as
+  `source=derived-from-script` with `level` none (`llm/language_policy.py::SOURCE_DERIVED_FROM_SCRIPT`;
+  `tests/unit/llm/test_direction_cascade.py::TestTheDerivation` asserts `level is None`), by the ruling of
+  2026-09-26 in the build note for slices 8 to 10: `level` names only a rung, and a direction worked
+  out is told from one a person set by `source`.
+  Was "stored nowhere ... no field, on any rung" for the succession of lines; today a REGION has
+  the field `line_progression` (`models/segments.py`; one of `ltr`, `rtl`, `ttb`, `btt`), set through
+  `segment.update_many` and refused with 422 on any other kind
+  (`api/routes/document/segments.py::_set_line_progression`), kept in the segment's versions, and
+  offered as an Inspector row on a region only
+  (`tests/unit/api/test_segment_inspect.py::test_a_region_has_the_region_rows_and_a_line_does_not_get_line_progression`).
+  Not built: the field on any rung above the region, reading PAGE's `textLineOrder` into it on
+  import, and the Reader or the page text using it (#5087).
+  Built: a script that MAY be written vertically (`llm/language_policy.py::_MAYBE_VERTICAL_SCRIPTS`: Han,
+  kana, Hangul, Mongolian, Phags-pa and their combined codes) derives `ltr` like any other when
+  nothing is stated, and `script_may_be_vertical` names the set so a surface can ask
+  (`tests/unit/llm/test_direction_cascade.py::TestTheDerivation`). A page whose line shapes are columns derives `ttb` (#5147;
+  `fichero-server/tests/unit/api/test_vertical_pages_read_top_to_bottom.py`).
   **Added 2026-09-28 (#5172):** a segment with no strongly directional character and nothing
   stated (a folio number, a year) takes its block's direction, else its page's, rather than an
   assumed `ltr` (`fichero-server/tests/unit/api/test_a_line_without_letters_takes_its_pages_direction.py::test_a_digit_only_line_takes_its_pages_direction`,
@@ -338,15 +418,17 @@ Direction
   `vertical-lr`). A PAGE file's `textLineOrder` maps into it on import; the direction cascade
   derives it from the script (Mongolian script gives `ttb-lr`) when nothing is stated; the write
   path accepts it and the Reader lays it out. (Ruled 2026-10-04.)
-- `source.dir.reader-lays-out` — **[PARTIAL]** (#4938) the Reader lays text out in its direction, and
+- `source.dir.reader-lays-out` — **[PARTIAL]** (#4938, #5147) the Reader lays text out in its direction, and
   falls back to reading order plus the shape on the image where it cannot. **App work, and honestly
   untested** — `test_direction_cascade.py` says so in its own header rather than implying coverage.
   It is also blocked on #5087: the Reader can lay out a line's direction and cannot lay out the
   order the lines run in, which is the other half of the page.
   **Built 2026-09-28 (bugs lane):** the served Reader page lays out `rtl`, `ttb` and mixed pages as
-  `source.textedit.every-direction` records, on real files (the direction matrix in
-  `acceptance-2026-09-27.md`: 11 of 13 cases passed, the two failures fixed as #5171 and #5172).
+  `source.textedit.every-direction` records, on real files (the direction matrix of the acceptance
+  run of 2026-09-27: 11 of 13 cases passed, the two failures fixed as #5171 and #5172).
   **Still PARTIAL:** the order lines/columns run in (#5087, #5173) and a look on the screen.
+  Not yet run in that matrix: a Latin page with Hebrew on it and a Mongolian page (the test corpus
+  has neither), and the step that puts the caret back in the browser after a line move.
 
 Signs
 - `source.sign.declared` — **[PARTIAL]** (#4939) a sign with no character can be declared with a name and a picture
@@ -355,6 +437,15 @@ Signs
   is set by the engine. Pinned on the real MUFI page (Clm 13027 fol. 38r):
   `fichero-server/tests/unit/api/test_declared_signs.py::TestDeclaringASign::test_a_sign_is_declared_from_the_segment_it_was_met_on`. **Not built:** any
   surface to declare one from; that waits for its wireframes.
+  Built, app half (read-only, #5166): the Inspector's Signs section names each declared sign the
+  segment uses or was declared from, with its code point, its list number and how often it occurs
+  (`fichero/fichero/Models/InspectorSigns.swift`, `fichero/fichero/Services/SignService.swift`,
+  `fichero/fichero/Views/Inspector/Source/Sections/InspectorSignsSection.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/InspectorSignsTests.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testTheSignsSectionNamesTheMUFISignTheLineUsesAndHowOften`, on the real MUFI page). Not built
+  still: declaring a sign from the app (the section has no such control; `sign.declare` is reached
+  from MCP and the command line), and a view of the project's sign list.
 - `source.sign.list-authority` — **[PARTIAL]** (#4939) a sign can be identified by an authority and a number in its
   list, with no code point (`fichero-server/tests/unit/api/test_declared_signs.py::TestDeclaringASign::test_a_sign_known_only_by_its_list_number_needs_no_code_point`).
   **Not built:** search by catalogue number.
@@ -376,6 +467,12 @@ Signs
   uses the sign's code point in ONE query. On the real MUFI page that is all of its occurrences
   (`fichero-server/tests/unit/api/test_declared_signs.py::TestTheSignListAndItsInstances::test_every_instance_on_the_real_page_is_gathered_by_one_query`). **Not
   built:** each instance's picture, and instances of a sign with no code point.
+  Built, app half: Every Instance in the Inspector's Signs section gathers the sign's instances
+  across pages in the Segments pane, and pages the reader may not read are counted, not left out
+  silently (`fichero/fichero/Models/SegmentsGather.swift`,
+  `fichero/fichero/Views/Segments/SegmentsGatheredList.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+  `testEveryInstanceOfTheMUFISignIsGathered`).
 - `source.sign.shown-as-picture` — **[GAP]** (#4939) where no font has a sign, its picture is shown in line.
 - `source.sign.export-honest` — **[PARTIAL]** (#4939) exports carry declared signs where the format can (TEI) and
   report substitutions where it cannot. **TEI:** each use of a sign's character is wrapped
@@ -491,6 +588,20 @@ Most were ruled on 2026-09-19: see "Rulings of 2026-09-19" and "Still open" in
   vertical lines whose columns advance left to right (Mongolian, Manchu, Phags-pa; CSS
   `vertical-lr`). PAGE's `textLineOrder` maps into it on import, and the direction cascade picks
   it from the script when nothing is stated (`source.dir.ttb-lr`).
+- **2026-11-30 (history):** `source-survey.md` (survey of the field, 2026-09-19) was folded into the
+  owner specs and removed. Held here, in "Prior art / best practices": the language and script
+  registries, sign lists, and the worked examples for direction and character forms.
+- **2026-11-30 (history):** the build note for slices 8 to 10 (readings, the cascade, orders and
+  links) and the acceptance run of 2026-09-27 were folded into the owner specs and removed. Slice 9
+  (the cascade and direction) is held here as `Built` and `Was` notes on `source.lang.cascade`,
+  `source.lang.project-declared`, `source.lang.unknown-is-not-unexamined` and
+  `source.dir.per-segment`; the acceptance run's direction matrix is on
+  `source.dir.reader-lays-out`.
+- **2026-11-30 (history):** the UX-wiring audit and the Inspector build note (both 2026-09-27) were
+  folded into the owner specs and removed. Held here as `Built, app half` notes: the Inspector's
+  Language & script and Signs sections (`source.lang.says-where-from`, `source.sign.declared`,
+  `source.sign.gather-instances`). The two rows still with no screen are in
+  `segment-editor-crud.md`, "Engine facts not yet shown".
 
 ## Triaged from the backlog (2026-10-04)
 - `source.dir.above-the-line` **[GAP]** (#5006): a source's page progression (the next page to the left for a right-to-left bound book), the Reader's scroll axis (sideways for vertical scripts) and a long scroll read along its own axis all take their direction from the cascade, and a person can override them for a source or for a pane.

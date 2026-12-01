@@ -41,15 +41,50 @@ The goal is to represent a page properly, once, so that Fichero is truly useful 
 
 The maintainer does not want to decide, case by case, what a palaeographer of tenth-century
 Spain needs versus one of early Arabic or of Aramaic. The model must be general enough that
-each of them finds what they need already there. The worked examples in `source-survey.md`
+each of them finds what they need already there. The worked examples in the prior-art sections
+of `readings-and-apparatus.md`, `languages-scripts-signs.md` and `segments-and-geometry.md`
 are the test.
+
+## Prior art / best practices
+
+We adopt; we do not invent. The field was surveyed on 2026-09-19 against primary sources; a fact
+marked "not verified" was not confirmed, and web facts go stale. Each slice holds the part of the
+survey its design rests on, with the source links: the standards and training data in
+`formats-and-training.md`; SegmOnto, the tools that hold structure and links, and the worked
+examples for links, furniture, pictures and maps in `segments-and-geometry.md`; the worked
+examples for readings, hands and campaigns, the transcription levels and the letterform model in
+`readings-and-apparatus.md`; the registries, sign lists and the worked examples for direction in
+`languages-scripts-signs.md`; the editors in `segment-editor.md`. This file holds what the model
+as a whole takes from other document models.
+
+| Model | Ideas worth taking | What it gets wrong for manuscripts | Source |
+|---|---|---|---|
+| **Docling** (IBM) | a tree whose items point to each other by reference; body versus page furniture; captions, footnotes and references as lists on the figure they belong to; pictures carrying classifications and descriptions with their own provenance; forms as a small graph of keys and values; table cells that point at a text item | boxes only; no baselines, direction, script, competing readings, hands or glyphs | https://docling-project.github.io/docling/concepts/docling_document/ |
+| **hOCR** | polygon and box; baseline; text angle; character cuts and per-character confidence on a line without making character records; a flow id for text that continues across columns or pages; scan resolution and an image checksum | one reading | https://github.com/kba/hocr-spec/blob/master/1.2/spec.md |
+| **Azure / AWS / Google document AI** | polygons everywhere; paragraph roles (header, footnote, page number); spans into one text stream as a second way to point; selection marks with a state; table cells with spans and header kind; a handwriting flag | the flat text stream is treated as the truth; reading order is implied | https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/prebuilt/layout |
+| **Surya** | keeps the model's own label beside the tidy one; an explicit reading-order number | boxes; one reading | https://github.com/datalab-to/surya |
+| **DocLayNet** | pages annotated two or three times on purpose: disagreement is data | boxes | https://huggingface.co/datasets/ds4sd/DocLayNet |
+
+Ten things these models get wrong, which ours must not:
+
+1. Rectangles as the geometry. Ours: a shape, with the box worked out from it, never typed in.
+2. One reading for each region. Ours: a set of readings.
+3. Reading order left implicit. Ours: named orders, stored.
+4. Language and direction once for a page. Ours: at any level, inherited downward.
+5. A flat text stream as the truth. Ours: the stream is worked out from the segments.
+6. Normalisation baked into the text. Ours: every reading says how normalised it is.
+7. Skipped levels with no warning. Ours: an export says what it could not carry.
+8. No record of which image, at what size. Ours: every shape names its image, and the image has a
+   size and a checksum, so shapes do not rot when a page is rescanned.
+9. One number called "confidence". Ours: three different things: how sure the machine was, how
+   sure the scholar is, and how damaged the page is.
+10. Unicode assumed. Ours: a sign list can be the identity, with no code point at all.
 
 ## The files
 
 | File | What it holds |
 |---|---|
 | `source-model.md` | this file: intent, rulings, the words, what exists today, the rulings of 2026-09-19 and what is still open |
-| `source-survey.md` | the evidence: standards, worked examples from philology, the field's tools, other document models, sources |
 | `segments-and-geometry.md` | identity, shape, images, the ladder, passes, reading orders, links, maps, versions, storage |
 | `readings-and-apparatus.md` | readings, written and read, hands, campaigns, the three kinds of "sure", letterforms, the researcher's marks |
 | `languages-scripts-signs.md` | language, script, encoding, the cascade, direction, declared signs, sign lists, fonts, input |
@@ -57,18 +92,16 @@ are the test.
 | `formats-and-training.md` | every format in and out, validation, loss reports, the training loop, measuring a model |
 | `models-chains-and-projects.md` | one card for every model, jobs with typed inputs and outputs, chains as workflows, how a result was made, projects and onboarding, finding models, the synced folder |
 | `synced-folder.md` | a project tied to a folder: outputs kept current (the exporter's continuous export), files taken in (a trigger for the one import path), conflicts shown |
-| `build-notes-readings-cascade-orders.md` | engineering detail for build slices 8 to 10; not for the maintainer to read |
-| `build-notes-shapes-and-anchor.md` | engineering detail for build slice 7, with the size of the anchor retirement; not for the maintainer to read |
-| `build-notes-identity-and-storage.md` | engineering detail for build slices 2 to 6 and the app's first slice; not for the maintainer to read |
 | `rights-and-access.md` | rights, consent, community labels, restriction, redaction, removal (in the set by ruling; how it meets the permissions that already exist is blocked on the maintainer) |
 
 **How to read the set.** This file first: it gives the whole shape. Then, for depth, in this
 order: Segments and geometry; Readings and apparatus; Languages, scripts and signs; The
 segment editor; Formats and training; Models, chains and projects; Rights and access. The
-survey is the evidence: dip into it. The three older files in this folder
-(`segment-representations.md`, `historical-text-normalization.md`,
-`archival-data-model-plan.md`) are the earlier work; where they differ from this set, this
-set wins.
+survey of the field is the evidence, and it is in each file's "Prior art / best practices". The two older files in this folder
+(`segment-representations.md`, `historical-text-normalization.md`) are the earlier work; where
+they differ from this set, this set wins. (A third, the staged plan `archival-data-model-plan.md`,
+was converted into behaviours and build-order steps on 2026-11-30 and removed: see "Where the
+staged plan's phases live" below.)
 
 ## The design
 
@@ -746,7 +779,7 @@ Citations are to `fichero-server/src/fichero_server/` (engine) and `fichero/fich
   nothing in the engine creates one today**: every transcription and translation a workflow
   makes is an `Artifact` row with its text in `content`. The record is the right shape and the
   data is elsewhere, so readings are reached through one read seam over both, and writers move
-  one at a time (see `build-notes-readings-cascade-orders.md`, slice 8).
+  one at a time (see `source.reading.set` in `readings-and-apparatus.md`).
 - **Several images per page**: `Rendition` records the alternative images of one node, with
   pixel size and a `frame_status`; a geometry result names the image it was measured on (once
   for the whole result, not for each box). The overlay refuses to draw boxes over an image
@@ -813,8 +846,10 @@ This spec is the one home for the shared ideas. The others keep their own work a
 here. (They moved into this folder from `specs/kg/` on 2026-09-19; milestones and behaviour ids
 are unchanged.)
 
-- `archival-data-model-plan.md` — the staged plan. Its primitive (the segment), its four
-  slots and its delivery rule move here; it stays as the roadmap.
+- `archival-data-model-plan.md` — the staged plan (2026-09-08), removed 2026-11-30. Its
+  primitive (the segment), its four slots and its delivery rule are here; its phases are
+  behaviours and build-order steps in the specs named under "Where the staged plan's phases
+  live" below.
 - `segment-representations.md` — the first slice: read a segment's crop and text, in the
   Inspector, over MCP and CLI, exported.
 - `processing-model.md` — how a source is processed: recipe, step and tool, what each step makes
@@ -824,6 +859,41 @@ are unchanged.)
   across scripts, language detection, translation, transliteration.
 - `ui/reader-overlay-frame-identity.md` and `ui/preview-surface.md` — already own "a box is
   only valid against the image it was measured on", and the Source view / Reader / Inspector split.
+
+### Where the staged plan's phases live
+
+The staged plan had twelve phases, P0 to P11. Each is now behaviours in the spec that owns it,
+and that spec's build order (where it has one) holds the steps. A phase's part that no spec
+held became a behaviour of this file on 2026-11-30 ("Behaviors", "From the staged plan").
+
+| Phase (the plan's words) | Owner spec | Behaviours | Build-order steps |
+|---|---|---|---|
+| P0 read a segment's picture and text | `segment-representations.md`; `segments-and-geometry.md` | `segment.read.list`, `segment.read.representations`, `segment.mcp.get`, `segment.cli.get`, `segment.test.cross-surface`, `segment.export.map`; `source.seam.read-either-store`, `source.one-store` | Step 1.1 here; the first slice's own list ("The first slice") |
+| P1 editing a segment on the Preview | `segment-editor.md` | `source.editor.draw-shapes`, `source.editor.reshape`, `source.editor.edits-are-actions`, `source.editor.system-undo`, `source.editor.redo-works` | slices 12 and 13 of the Slice plan |
+| P2 transcriptions as a versioned set, editions | `readings-and-apparatus.md`; `segment-editor-crud.md` | `source.reading.set`, `source.reading.kinds`, `source.reading.levels`, `source.reading.equal-alternatives`, `source.reading.corrections-are-new`, `source.reading.chosen-is-worked-out`; `source.editor.levels-shown-side-by-side-and-switched` | slice 8 of the Slice plan |
+| P3 vectors for a segment | this file; `segments-and-geometry.md`; `ui/search.md` | `source.search.hit-names-its-segments`, `source.vector.made-from-readings-and-pictures`; `source.derived.recomputable`; `search.embedding.change-is-a-re-embed-run` | Step 2.1 here |
+| P4 provenance, versions, reasons | `segments-and-geometry.md`; `readings-and-apparatus.md`; `kg/kg-tables.md`; `compute/distillation.md`; this file | `source.segment.versioned-alone`, `source.seam.maker-for-each-segment`; `source.reading.author-and-guideline`, `source.reading.maker-set-by-engine`; `kg.tables.provenance.author-mark`, `kg.tables.provenance.modification-chain`; `distill.set.keeps-reasons`; `source.reading.keeps-its-reasons` | slice 5 of the Slice plan; Step 2.3 here |
+| P5 zones and relationships | `ui/canvas-organize.md`; `segments-and-geometry.md` | `canvas-organize.link.archival-types`, `canvas-organize.link.document-ends`, `canvas-organize.set.record`, `canvas-organize.order.items`, `canvas-organize.export`, `canvas-organize.mcp-cli`; `source.segment.physical-and-logical`, `source.link.typed` | `ui/canvas-organize.md`, "Build order"; slice 10 of the Slice plan |
+| P6 linguistic annotation, tags | this file; `readings-and-apparatus.md`; `segment-metadata.md` | `source.analysis.word-level-on-a-reading`; `source.mark.any-level`, `source.mark.authored-sets`; `source.metadata.tags-and-notes-ride-on-annotations` | Step 2.2 here; `segment-metadata.md`, "Build order" |
+| P7 language and script coverage, no-Unicode | `languages-scripts-signs.md`; `models-chains-and-projects.md` | `source.lang.three-facts`, `source.lang.registries`, `source.lang.cascade`, `source.sign.declared`, `source.sign.shown-as-picture`, `source.font.find-and-add`; `source.model.coverage-two-ways` | slices 9 and 14 of the Slice plan |
+| P8 authority linking, the web of data | `kg/kg-enrichment.md` | `kg.jsonld.export`, `kg.rdf-export-visible`, `kg.enrich.sources.settings`, `kg.enrich.provenance`, `kg.enrich.ontology-layer`; `source.segment.citable` (entity cards: another lane specifies them; see `kg/kg-entity-inspector.md`) | none yet (`kg/kg-enrichment.md` has no build order) |
+| P9 one exporter, folder sync, contribute | `export/exporter.md`; `synced-folder.md`; `formats-and-training.md`; `export/open-standards-profile.md` | `export.one-stream-feeds-every-record-emitter`, `export.exporter-manager-continuous-sync`, `export.huggingface-dataset-ready-bundle`; `source.sync.out-is-the-exporters`, `source.sync.four-ways-in`; `source.train.set-from-selection` | `export/exporter.md` and `export/open-standards-profile.md`, "Build order"; slice 11 of the Slice plan |
+| P10 a distilled palaeography model | `compute/distillation.md` | `distill.set.keeps-reasons`, `distill.reasoning.traces-in-the-ledger`, `distill.reasoning.two-arms`, `distill.reasoning.ab-decides` | that file's own |
+| P11 georeference | `maps-and-georeference.md` | `source.geo.gcp-is-a-segment`, `source.geo.transform-is-derived`, `source.geo.crs-explicit`, `source.geo.iiif-georef-out`, `source.geo.map-view-georeference-overlay` | slice 15 of the Slice plan |
+
+What changed between the plan and the set: the plan's per-document Profile hinge is retired (see
+"The words"); its granularity ladder is replaced by this set's (no separate "glyph" or
+"page-part" level, and it reaches above the page); a "layer" of segments is a pass; a
+"transcription" in an "edition" is a reading with a kind and a level; "representations" are
+readings plus worked-out things; a geographic place is not an anchor kind
+(`maps-and-georeference.md`). Structured data (rows and fields read from a page) is specified in
+`structured-data.md`, not here.
+
+**The manual.** The plan asked for a user-manual section, "How Fichero stores what it reads":
+what a segment is, how a page's regions, lines and words relate, and why that shape lets a claim
+point back at the exact ink it came from, written for a researcher and not a developer. That
+section is still owed; it is the same need as the "How Fichero represents a source" section
+named in this file's header.
 
 ## The delivery rule (stated once, here; a gate, not a behaviour)
 
@@ -917,8 +987,9 @@ nothing, it cannot harm a library.
   denied the document being refused**.
 - **MCP:** one tool, `fichero_segments`, wrapping the route. **CLI:** generated.
 
-Engineering detail for slices 2 to 6 (models, columns, indexes, actions, events, refusals,
-tests) is in `build-notes-identity-and-storage.md`.
+Slices 2 to 6 are built. What each one built, and the tests that pin it, is recorded on the
+behaviours it serves in `segments-and-geometry.md` (the `Built` notes under "Behaviors"; the build
+notes file for these slices was folded in and removed on 2026-11-30, see "History" there).
 
 ### Slice 2 — the change stream learns segment ids
 
@@ -964,7 +1035,7 @@ Nothing built for it is thrown away. The rules are in `segments-and-geometry.md`
 one page: the rules"). Behaviours: `source.store.edit-converts-its-page-first`,
 `source.store.never-converted-by-a-migration`, `source.store.one-page-per-conversion`,
 `source.store.undo-first-edit-keeps-conversion` (and four more added 2026-09-20; see the
-build notes for slice 6).
+`source.store.*` behaviours under "Storage" in `segments-and-geometry.md`).
 
 ### Then, in dependency order
 
@@ -978,8 +1049,8 @@ build notes for slice 6).
    in the background, by the running app's engine, after a snapshot that has been read back
    and checked; a page at a time with slice 6's action; safe to stop, start and repeat; refused
    when the disk is short; a report for each project. Rules and behaviours
-   (`source.convert.*`) in `segments-and-geometry.md`; build notes in
-   `build-notes-readings-cascade-orders.md`. **Nothing of slices 6 to 8b reaches the app until
+   (`source.convert.*`) in `segments-and-geometry.md`, which also holds what was built (the build
+   note for slices 8 to 10 was folded in on 2026-11-30 and removed). **Nothing of slices 6 to 8b reaches the app until
    the whole programme is done.**
 9. The cascade (language, script, direction), extending `language_policy.resolve_language`,
    answering with where each value came from.
@@ -1031,6 +1102,16 @@ The foundation has two of its own. Everything else is in the slices.
   ways of saying "where" (`OCRGeometryBox`'s own box, `AgentNoteSourceAnchor`, and any new
   one) are retired onto it, slice by slice; no new addressing scheme is introduced. This is a
   migration, the largest in the programme, and each slice that retires one says so.
+  Was planned to retire `AgentNoteSourceAnchor` in slice 7 (#4925); that retirement was cancelled.
+  Ruled by the design lead, 2026-09-26 (#5044): keep `AgentNoteSourceAnchor`, and keep
+  `SourceAnchor.document_id` required. The two differ on one field: an agent note may be anchored
+  by `page_id` or `expediente` alone, with no document (`fichero-server/src/fichero_server/models/__init__.py`,
+  `document_id: str | None`; `_validate_anchor` in
+  `fichero-server/src/fichero_server/api/routes/system/agent_memory.py`), and a foundation type is
+  not loosened for one caller. If notes ever move to documents, that is a contract change with its
+  own slice. Not yet: `OCRGeometryBox` (`fichero-server/src/fichero_server/media/ocr_geometry.py`)
+  stays as the old block's format and is retired as each writer moves to passes (eleven engine
+  files still name it); `NodeRegion` says where a node sits in its parent and is not retired.
 
 - `source.model.one-line-pass` — **[PARTIAL]** (#5487, #5444; ruled 2026-10-05, #5467) *Built
   (2026-10-06): a reader of lines (`read-a-line`: a Kraken reader, or a vision model reading line by line)
@@ -1048,8 +1129,37 @@ The foundation has two of its own. Everything else is in the slices.
   every reading after it adds readings to those lines and never makes a second line pass, and a model's
   regions stay the parents of the lines found in them.
 
+From the staged plan (added 2026-11-30; the parts of its phases P3, P4 and P6 that no slice file
+held; see "Where the staged plan's phases live"):
+
+- `source.search.hit-names-its-segments` — **[PARTIAL]** (#5597; the plan's P3) a search result names the
+  segments its match sits on, so opening a hit lands on those words on the page and not only on the page.
+  *Built for a scoped search on a name (`people:`, `places:`): each hit carries the segments the entity's
+  mentions are on when the page is tied (`metadata["segment_ids"]`, `api/routes/search/core.py`), pinned by
+  `fichero-server/tests/unit/search/test_search_reads_the_record.py::test_results_carry_the_documents_and_lines_where_the_name_is_written`.
+  Not built: a full-text hit and a vector hit name only the document.*
+- `source.vector.made-from-readings-and-pictures` — **[GAP]** (#5547; the plan's P3) a text vector is made
+  from a segment's reading and a picture vector from a segment's picture; each is a new version when the
+  embedding model changes (`search.embedding.change-is-a-re-embed-run` in `ui/search.md`), names what it
+  came from (`source.derived.recomputable` in `segments-and-geometry.md`) and is made by throttled
+  background work. *Not built: `db/embeddings.py` embeds passages of a document's text and names no
+  segment; there is no picture vector.*
+- `source.analysis.word-level-on-a-reading` — **[GAP]** (#5547; the plan's P6, its design issue #4637)
+  word-level analysis (tokens, part of speech, lemma, morphology, dependency) is kept as stretches of one
+  reading of a segment, naming the model and version that made it, shown in the Inspector, returned over
+  MCP and the command line, and exported as CoNLL-U. *Not built: spaCy's tokens and lemmas are used inside
+  the finding of names and statements (`knowledge/spacy_svo.py`) and are not kept.*
+- `source.reading.keeps-its-reasons` — **[GAP]** (#4636; the plan's P4) a reading can carry the reasons for
+  it: a model's reasoning as the model returned it, or a person's rationale as they typed it. The reasons
+  are shown beside the reading in the Inspector, a person can edit their own, and rival readings of one
+  segment show their reasons side by side. *Not built: `ContentRepresentation` has no field for it. A
+  teacher model's reasons are kept for training only (`distill.set.keeps-reasons` in
+  `compute/distillation.md`), and the rationale of a statement's date or place is the knowledge graph's (`EvidentialDateRange.rationale`,
+  `EvidentialPlace.rationale` in `models/knowledge.py`).*
+
 Where the promises in "What stands on segments" are pinned: search landing on a segment and
-vectors, `source.derived.recomputable` (segments); claims resting on segments,
+vectors, `source.derived.recomputable` (segments) with `source.search.hit-names-its-segments` and
+`source.vector.made-from-readings-and-pictures` (here); claims resting on segments,
 `source.statement.on-segment` and `source.statement.both-ways` (segments); workflows taking
 segments and giving passes, `source.chain.segments-to-any-reader` and
 `source.chain.output-never-overwrites` (models); open lists, `source.segment.open-kinds`,
@@ -1368,6 +1478,29 @@ that day). How to read it:
 - Lines in: `undeciphered-scripts.md`
 - Size: M
 
+### Stage 2 — From the staged plan
+
+The parts of the staged plan's phases that no slice file held (2026-11-30). The tests named for steps
+2.2 and 2.3 are to be written with the step.
+
+#### Step 2.1 — Search hits and vectors name their segments (#5597)
+- Behaviours: `source.search.hit-names-its-segments`, `source.vector.made-from-readings-and-pictures`
+- Tests: fichero-server/tests/unit/search/test_search_reads_the_record.py
+- Depends on: 1.1
+- Size: M
+
+#### Step 2.2 — Word-level analysis kept on a reading (#5547)
+- Behaviours: `source.analysis.word-level-on-a-reading`
+- Tests: test_word_level_analysis_on_a_reading.py
+- Depends on: 1.1
+- Size: M
+
+#### Step 2.3 — A reading keeps its reasons (#4636)
+- Behaviours: `source.reading.keeps-its-reasons`
+- Tests: test_a_reading_keeps_its_reasons.py
+- Depends on: 1.1
+- Size: S
+
 ## Behaviour tests
 
 | Behaviour | Test |
@@ -1501,6 +1634,27 @@ Paraphrased; each replaces or confirms what the set said before.
 6. **A deleted pass goes to the Trash; a single deleted segment does not** (it is undone, or
    restored from its own history).
 
+### Rulings of 2026-10-04, carried from the staged plan
+
+Recorded in the staged plan (`archival-data-model-plan.md`, removed 2026-11-30) and quoted from it.
+
+1. **Profile detection** (maintainer, 2026-10-04): "A page's archival profile is detected from the
+   page and its recipe, shown to the person, and editable; a change can cascade to the folder."
+   (The plan's per-document Profile had been retired on 2026-09-19, see "The words"; how this
+   ruling reads against a project's profile is item 5 of "Still open".)
+2. **Where a representation lives** (design lead, 2026-10-04, "applying the spec's own lean"): "a
+   representation is both a file payload and a metadata row. Transcription is already first-class:
+   text lives as readings on segments, in passes (`source-model.md`, rulings of 2026-09-20), so no
+   separate transcription table is owed here." (Also recorded in `segment-representations.md`,
+   "Rulings".)
+3. **Which store owns what** (design lead, 2026-10-04, "applying the spec's lean"): "DuckDB is the
+   record; LanceDB and the graph are derived from it and rebuilt from it."
+4. **The first export target, answered by what is built** (2026-10-04): "ALTO and PAGE XML both
+   export today, one page at a time (`fichero_server/api/routes/document/page_export.py`, "Export
+   one page as PAGE XML, ALTO or TEI"; writers in `fichero_server/formats/alto.py` and
+   `pagexml.py`), so neither is "first"." (Ruling 19 of 2026-09-19 had already said the three are
+   built together.)
+
 ### Agreed with the safety set, 2026-09-20 (undo, Trash, the record; branch `spec/undo-trash`, not merged; since PARKED)
 
 Answers to that set's requests. Each is this set's position; where it is the maintainer's to
@@ -1529,7 +1683,7 @@ rule it says so, and the manager carries any difference to the maintainer as one
   A plain fingerprint of a short reason or a single word can be found by trying every likely
   word, so the chain would still give the words away.
 - **Merge, split and carry take the expected version**: **agreed**, and so do their inverses.
-  See "Owed after the redo reviews" in the identity and storage build notes.
+  Built since: see `source.edit.stale-is-refused` in `segments-and-geometry.md`.
 
 ### Still open
 
@@ -1556,12 +1710,36 @@ action record holding a researcher's words is ruled out.
    without writing; reshape one line and split one line as undoable actions; the same segment
    identical from engine, MCP, command line and app; PageXML out and back in as a second
    pass with a loss report; corrected lines out as straightened line pictures with readings.
+5. **What "a page's archival profile" is now** (from the staged plan, 2026-11-30). The ruling of
+   2026-10-04 says a page's archival profile is detected, shown and editable, and that a change can
+   cascade to the folder. The per-document Profile it was written against was retired on 2026-09-19
+   in favour of a project's profile plus overrides lower in the cascade. Is the detected thing the
+   project's profile proposed from sample pages (`source.onboard.samples-first`), a prototype on the
+   page or folder (`attributes-and-prototypes.md`), or something else?
+6. **Named roles for who did what** (from the staged plan's P4, 2026-11-30). The plan asked for
+   extensible actor roles (extractor, editor, reviewer, end-user) on every version. The set records
+   a maker (person or machine, set by the engine) and an author; the knowledge graph has a fixed
+   list of roles for a statement (`AttributionRole` in `models/knowledge.py`). Are named roles
+   still wanted on segments and readings, and is the list open?
+
+## History
+
+- **2026-11-30:** the staged plan `archival-data-model-plan.md` (2026-09-08, twelve phases) was
+  converted into behaviours and build-order steps and the file removed. Its phases are mapped to
+  their owner specs under "Where the staged plan's phases live"; the four parts no spec held are
+  behaviours here (Stage 2 of "Build order"); its rulings of 2026-10-04 are under "Rulings"; its
+  standards map went to `formats-and-training.md`, `iiif.md` and `../export/open-standards-profile.md`.
+
+- **2026-11-30:** `source-survey.md` (survey of the field, 2026-09-19) was folded into the
+  "Prior art / best practices" sections of this file and of the slices named there, and removed.
+  `build-notes-shapes-and-anchor.md` (slice 7, #4925) was folded into `segments-and-geometry.md`
+  and into `source.builds-on-the-anchor` here, and removed.
 
 ## Future (ideas, not scheduled)
 - (#4175) Audit whether the library DB reaches LanceDB through the DuckDB Lance extension and migrate if stable; structural, needs migration discipline.
 - (#3311) Strategy seed (diplomatic vs normalized fields, historical dates); already folded as background into historical-text-normalization.md, remaining open questions are Future
-- (#4637) Design-first brief for language/script/character-coverage tiers (loove, CLDR/Glottolog); owned by source/languages-scripts-signs.md and archival-data-model-plan.md, further work is Future
-- (#4638) Design-first brief for edition kinds/methodologies/export formats; edition picker tracked in archival-data-model-plan.md (P4), full methodology model is Future
+- (#4637) Design-first brief for language/script/character-coverage tiers (loove, CLDR/Glottolog); owned by source/languages-scripts-signs.md (the staged plan's P7; see "Where the staged plan's phases live"), further work is Future
+- (#4638) Design-first brief for edition kinds/methodologies/export formats; edition picker is `source.editor.levels-shown-side-by-side-and-switched` in segment-editor-crud.md (the staged plan's P2), full methodology model is Future
 
 ## Triaged from the backlog (2026-10-04)
 - `source.store.every-model-registered` — **[OK]** (#5055) every persisted model is in `Database._all_schema_models`, so a library open creates every table and index. *Built (under #5178): a guard reads the engine's code for every model it saves, gets or queries and fails on one that is not declared. Test:* `fichero-server/tests/unit/db/test_every_used_model_is_declared.py::test_every_model_the_engine_stores_is_declared`.
@@ -1625,6 +1803,8 @@ action record holding a researcher's words is ruled out.
   `close_all` takes each `Database` out of the manager's table before it closes it, as `close_database` does. Tests:
   `fichero-server/tests/unit/db/test_a_closed_database_stays_closed_6238.py::test_a_statement_after_close_is_refused_and_opens_nothing`, `::test_a_library_closed_inside_a_transaction_opens_no_second_database`.
 - `source.store.fresh-open-invariant` — **[OK]** (#5056) a guard opens a real library and asserts every registered model's table and declared index exists. *Built: the guard reads the catalog of a freshly opened library. Tests:* `fichero-server/tests/unit/db/test_fresh_open_invariant.py::test_no_registered_model_is_missing_its_table`, `::test_nothing_declared_is_missing`, `::test_opening_twice_keeps_every_declared_index`.
+- `storage.library-name-nfc` — **[OK]** (#2385; `nfc_path` in `fichero-server/src/fichero_server/db/library_paths.py:9`, applied at `api/routes/library/core.py:63,93,112` and `api/library_header.py:19`; tests `fichero-server/tests/unit/api/test_nfc_path_boundaries.py`, `test_unicode_library_collision_detector.py`; read, not run in this worktree: no Python test environment) Library names are NFC-normalized so accented names never create mojibake duplicate packages. (Moved here 2026-11-30 from the removed build notes for slices 2 to 6.)
+- `storage.mojibake-surface-only` — **[GAP]** (#3077) Mojibake-variant library names are detected and surfaced for the user, never auto-merged. Note: the built detector (`_detect_unicode_library_collisions`, `api/routes/library/registry.py`) finds NFC/NFD spelling collisions, not mojibake (mis-decoded bytes), so this line stays open.
 - `source.certainty.damage-and-certainty-model` — **[GAP]** (#5097) slice 14's certainty and damage get behaviours: a scholar's certainty about a reading and physical damage on the page are two separate records.
 
 ## Spec audit of the milestone's open issues (2026-12-01)

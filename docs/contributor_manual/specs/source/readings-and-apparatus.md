@@ -5,7 +5,7 @@
 >
 > Design-led (Testing Constitution). The creative director owns this intent; tests enforce it;
 > code makes them pass. **Status: APPROVED 2026-10-26 by the maintainer.** A slice of the source model: read `source-model.md`
-> first. Evidence in `source-survey.md`. Every behaviour below is tagged **[GAP]** with its issue; everything
+> first. Evidence in "Prior art / best practices" below. Every behaviour below is tagged **[GAP]** with its issue; everything
 > is design unless the foundation's "What exists today" says otherwise.
 
 ## Intent
@@ -17,6 +17,46 @@ thinks of it. All of it is kept, with its author, and none of it overwrites anyt
 It grows from what exists: a reading today is a `ContentRepresentation` (immutable, anchored,
 with language, script, producing tool and model, a review state, and human revisions). This
 design keeps that record and lets it hang on any segment, not only on a whole document.
+
+## Prior art / best practices
+
+Surveyed 2026-09-19 against primary sources; a fact marked "not verified" was not confirmed.
+
+| Standard or tool | What it holds | What we take | Source |
+|---|---|---|---|
+| **TEI** (P5) | editorial layers (abbreviation and expansion, original and regularised, error and correction); unclear, gap, supplied, damaged, deleted; scribal hands and changes of hand; critical apparatus | what the model must carry for a TEI export to keep it | https://tei-c.org/release/doc/tei-p5-doc/en/html/PH.html |
+| **Leiden conventions** | the editor's brackets and signs for damage, restoration and doubt | signs drawn from recorded facts, never typed into the text | https://en.wikipedia.org/wiki/Leiden_Conventions |
+| **OCR-D** | three named levels of transcription, from most faithful to most normalised, with the plain warning that you cannot convert reliably between them | every reading says how normalised it is | https://ocr-d.de/en/gt-guidelines/trans/trLevels.html |
+| **Archetype** (was DigiPal; no longer maintained) | the one published model of letterforms: character > allograph > a scribe's own form > the mark on the page, described by component and feature ("ascender: wedged") | the letterform model, whole ("Letterforms") | https://www.digipal.eu/help/digipal-data-model/ |
+| **CATMA** (text only) | annotation sets owned by an author; sets can overlap and disagree; one annotation can cover several separate stretches | named, authored mark sets; a mark over several segments | https://catma.de/documentation/tei-export/ |
+| **DocLayNet** | pages annotated two or three times on purpose | disagreement is data | https://huggingface.co/datasets/ds4sd/DocLayNet |
+
+Worked examples from philology. They are the test of the design: if one of them needs a special
+case, the model is wrong. (The examples for direction and signs are in
+`languages-scripts-signs.md`; those for links, page furniture, pictures and maps in
+`segments-and-geometry.md`.)
+
+- **Tenth-century Spain: the San Millán glosses.** A Latin codex in Visigothic script. Later
+  readers added glosses between the lines and in the margins, in Latin, in early Romance and in
+  Basque. Some glosses are single letters written above the words to tell the reader what order
+  to read the Latin in. There are abbreviations to expand, and music signs (neumes) nobody can now
+  turn into pitches. *Needs:* glosses in another language than the text they gloss; a gloss tied
+  to the word it glosses; a second reading order laid over the first; written form versus
+  expanded form; a music segment with no transcription; several hands.
+  (https://en.wikipedia.org/wiki/Glosas_Emilianenses)
+- **Early Arabic.** The scribe wrote the bare letter shapes. Dots that tell letters apart, and
+  vowel marks, were often added later, in another ink, by another hand. One undotted word can
+  honestly be read several ways. Margins carry collation notes, reading certificates, ownership
+  and endowment notes. Right-to-left text with left-to-right numerals inside it. *Needs:*
+  campaigns over the same characters, each with its own hand and date; several equally valid
+  readings, not one best guess; mixed direction inside a line; typed marginal notes.
+- **Aramaic, Syriac, Hebrew.** Papyri and potsherds with damage and gaps. Syriac in three scripts
+  with two competing vowel systems. Incantation bowls with the text in a spiral. Palimpsests,
+  where the under-text only shows under special light, so one page has several images. The
+  Masoretic margin notes. And *ketiv / qere*: the word as written and the word as it is to be
+  read, both correct. *Needs:* direction that follows a curved baseline; a reading tied to the
+  image it was read from; damage and restoration recorded as facts (so the editor's brackets are
+  drawn from the data, not typed into the text); written versus read as a pair.
 
 ## The design
 
@@ -214,7 +254,7 @@ For palaeography, a character segment can be described in the terms the field us
 abstract character; the recognised form of it (allograph); this scribe's way of making it;
 and this very mark on the page; with **components and features** ("ascender: wedged"). The
 lists of components and features are open. A hand can then be characterised by its marks,
-and marks compared across sources. (The model is Archetype's; see the survey.)
+and marks compared across sources. (The model is Archetype's; see "Prior art / best practices".)
 
 ### The researcher's own marks
 
@@ -293,6 +333,26 @@ script's normalisation profile (`processing-model.md`, section G).
 
 Readings
 - `source.reading.set` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_three_readings_of_one_line_coexist_and_adding_one_changes_no_other`) a segment can have many readings; adding one never changes another.
+  Built (slice 8): a segment's readings are listed from two stores by one read
+  (`api/routes/document/segment_readings.py`): stored readings, and, for a result whose text was never made
+  a reading, a provisional one whose id is `legacy-reading:<artifact_id>:<box_index>`
+  (`models/anchors.py::LEGACY_READING_ID_PREFIX`). A stored reading and its provisional twin are listed once,
+  and a provisional id is refused on every write
+  (`tests/unit/api/test_segment_readings.py::TestTheReadSeamAnswersFromBothStores::test_a_stored_reading_and_its_provisional_twin_are_listed_once`,
+  `::TestRefusals::test_a_provisional_reading_id_is_refused_as_a_correction_target`). A create's audit row
+  holds the reading's id and a digest of its text, never the text
+  (`::TestTheAuditChainCarriesNoText::test_a_create_audits_an_id_and_a_digest_never_the_words`).
+- `source.reading.follows-split-and-merge` — **[OK]** (#4934; engine; pinned by `tests/unit/api/test_readings_across_split_and_merge.py::TestSplittingALineWithAReading::test_with_no_span_given_the_reading_stays_on_the_kept_part`) splitting or merging a segment that has readings says what
+  happens to them in the same action. Split: each part may name the stretch of the reading it takes
+  (a character span; a malformed span is refused, not clamped); with none given the reading stays on
+  the kept part. Merge: the kept segment gets the members' readings joined in reading order as a new
+  reading whose maker is the person who merged; the members' readings stay on their soft-deleted
+  segments. Undo of either retracts exactly what it added (`::TestSplittingALineWithAReading`,
+  `::TestMergingTwoLinesWithReadings`, eleven tests). Built with one stated consequence (kept by the
+  ruling of 2026-09-26 in the build note for slices 8 to 10): a split part keeps its source box's
+  place, so each part offers the machine's whole-line text for that box as a provisional reading; it
+  is labelled provisional and machine-made, and a person's reading still counts over it. A surface
+  that shows it has to say that a reading's scope can be wider than the segment showing it.
 - `source.reading.kinds` — **[OK]** (#4934; pinned by `tests/unit/models/test_reading_kinds_and_choices.py::TestTheKindsListIsOpen::test_an_unknown_kind_is_refused_and_the_list_is_named`) a reading has a kind from an extendable list whose shipped defaults
   are: transcription, as read aloud, transliteration, translation, description, coordinate, music,
   drawing. *As written*, *expanded* and *normalised* are levels, not kinds (`source.reading.levels`).
@@ -396,12 +456,20 @@ Readings
   has it. An outline never keeps a point the same as the one before it, wherever an anchor is made or read.
 - `source.reading.equal-alternatives` — **[OK]** (#4934; pinned by `tests/unit/models/test_counting_and_working_pass.py::TestStrictProject::test_three_peoples_readings_coexist_and_nothing_counts_until_one_is_chosen`) several readings of one kind can stand as equally
   valid, apart from a machine's ranked guesses.
+  Built (`models/readings.py::resolve_counting`, whose docstring records the ruling of 2026-09-26): in a
+  strict project with no choice, when more than one person has recorded a reading of a kind, the
+  counting answer is `none`; one person's reading, or machines' readings only, still return the
+  newest with its basis. A relaxed project takes the newest of several people's readings
+  (`tests/unit/models/test_counting_and_working_pass.py::TestRelaxedProject::test_the_newest_of_several_peoples_readings_counts`).
 - `source.reading.chosen-is-worked-out` — **[OK]** (#4934; pinned by `tests/unit/models/test_counting_and_working_pass.py::TestALiveHumanChoiceWinsInAnyProject::test_a_superseded_choice_is_history_not_a_vote`) "which reading counts" is worked out from recorded
   human choices, who made each reading, how recent it is and the project's rule; it is never a
   flag stored on a reading, so changing the project's rule rewrites nothing. The choice is made by ONE action, `reading.choose` (`POST /api/segments/{segment_id}/readings/choice` `{kind, representation_id}`, CLI `segments choose-reading`, MCP `fichero_segments_choose_reading`), described here and nowhere else: only a person may (403 for a machine), it is audited and one undo takes it back, and it does not make a machine's reading a person's (`source.reading.machine-is-labelled`). (**built, unrun until an M4 pass**, #5900, `source.compare.pick`: `ReadingChooseParams` / `ReadingChoiceBody`; `test_compare_pick_5900.py`) an optional `expected_counting_id` (absent: the reading that counts now): when another reading counts than the one the caller saw, the choice is to be refused (409, naming the reading that counts) and nothing written, as `segments correct-line` refuses. Every surface that picks a reading, the Inspector's Text list and the Compare readers view included, calls it.
+  Built, app half (#5153): the Inspector's Text section marks the reading that counts and says why, and Make This Count sends the audited `reading.choose` with ⌘Z (`fichero/fichero/Models/ReadingChoice.swift`, `fichero/fichero/Models/InspectorText.swift`). Tests: `fichero/Tests/Unit/general/Models/InspectorTextTests.swift` (`basisIsNeverDropped`, `retractedLeftOutCountingMarked`); `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift` (`testChoosingTheFilesReadingOverACorrectionSendsReadingChooseAndUndoes`).
 - `source.reading.chosen-follows-project-rule` — **[OK]** (#4934; pinned by `tests/unit/models/test_counting_and_working_pass.py::TestRelaxedProject::test_the_newest_of_several_peoples_readings_counts`) in a strict project only a person chooses the
   reading that counts; in a relaxed project the newest counts and a person's outranks a
   machine's; a new project is strict; the choice is recorded and changing it rewrites nothing.
+  Where a person sets the rule is `source.project.record-rule` in `models-chains-and-projects.md`
+  (#4951); the Inspector's Text section only says why a reading counts.
 - `source.reading.machine-ranked-by-measure` — **[PARTIAL]** (#5558; pinned by `tests/unit/check/test_which_reading_counts_after_the_tie.py`) *Built 2026-10-06: `resolve_counting` ranks machine readings (`readings._best_machines_first`) with what `segment_readings.ReadingMeasures` looks up where a kind has two or more machine readings: checked (the person's newest `check.verdict` on the reading is a confirm, or the reading was made from a page reading, `derived_from_artifact_id`, a person confirmed or marked reviewed, unless the reading's own standing verdict, a person's over a model's whatever the order, is a reject), then the reader's measured CER on this project (`evaluation.measured_here`: the newest evaluation on the model's card scored on this project's pages, the bake-off's own judgement; within one point of CER is a tie, as in the bake-off), then the newest. Only measured readers are compared; a score is never invented, and with no scores the newest counts as before. The page's text, segment lists, the PAGE export and the training set all read it through `counting_by_kind`. Not built: a cloud reader is never measured (the evaluation has no remote target yet, #5533), so between a cloud reading nobody checked and a newer measured re-read the date still decides.* among machines' readings, a checked one counts first, then the one whose reader measured better on this project, then the newest; the date only breaks ties. A person's reading still outranks every machine's.
 - `source.reading.ground-truth-is-a-reading` — **[PARTIAL]** (#4947; owner 2026-11-11: "we need a concept of ground truth or best rendition, so we can do A/B testing", ruled: marked on a READING. Code: ground truth is only a pass flag, `SegmentPass.ground_truth`, set by `format.import` or `segment.pass_ground_truth`) a person marks one reading of a segment as its ground truth for that reading's kind and level (one per segment, kind and level; a later mark supersedes, audited, undoable); marking a pass ground truth marks each of its readings. Ground truth is shown on the reading and its row (`source.editor.segment-row-shows-its-facts-as-icons`). Built: `ContentRepresentation.ground_truth_by` and `ground_truth_at`, set by the action `reading.ground_truth` (`PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth`), which clears the other marks at the same kind and `counting_level`, refuses a model, and undoes to the previous mark. Not built: marking a pass ground truth (`SegmentPass.ground_truth`, set by `format.import` or `segment.pass_ground_truth`) does not mark its readings; the row icon is not shown. *Test:* `fichero-server/tests/unit/api/test_ground_truth_is_a_reading.py`.
 - `source.reading.a-b-verdict-between-two-readings` — **[GAP]** (#4947; owner 2026-11-11: "choose this one better than that one", ruled: a pairwise verdict) a person records that one reading of a segment is better than another (who, when, optional reason), audited and undoable; the verdicts feed the machine ranking (`readings._best_machines_first`) beside the measured error rate, and a model's win rate over a set of pages is shown with the bake-off. *Test:* `test_a_b_verdict.py` (not yet written).
@@ -415,6 +483,11 @@ Readings
   measured on; when that reading is replaced it is carried over or reported unplaced.
 - `source.reading.written-read-pair` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_a_written_and_read_pair_is_joined_and_can_be_undone`) two readings can be joined as written and read, apart
   from error and correction.
+  Built, app half: the Inspector's Text section shows a pair as a pair
+  (`fichero/fichero/Models/InspectorText.swift`;
+  `fichero/Tests/Unit/general/Models/InspectorTextTests.swift`, `pairsFindTheirPartner`). Not
+  built, app half (#5153): making or undoing a pair from the app
+  (`git grep -n -E 'representation\.(pair|unpair)' -- fichero/fichero` finds nothing).
 - `source.reading.char-confidence-on-line` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestPerCharacterDetailRidesOnTheLine::test_a_character_can_be_pointed_at_with_no_character_segment`) per-character positions and confidence ride on a
   line's reading without character segments existing.
 
@@ -541,6 +614,13 @@ Hands and ink
   shared across sources. Engine side: `models/hands.py`, the audited `hand.create` / `hand.withdraw`, and
   `GET /api/hands/{id}/attributions` for everything in one hand across sources. Tested by
   `fichero-server/tests/unit/api/test_hands.py::test_a_hand_is_a_project_record_shared_across_sources`.
+  Built, app half (#5161): the Inspector's Hands section and the Hand menu list the project's hands
+  and make one (New Hand…), and Everything in This Hand gathers its attributions in the Segments
+  pane (`fichero/fichero/Services/HandService.swift`,
+  `fichero/fichero/Views/Inspector/Source/Sections/InspectorHandsSection.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+  `testEverythingInHandBIsGatheredWithEachLineAndItsJudgement`). Not built: editing a hand's date,
+  place, style or notes from the app.
 - `source.hand.attributed` — **[PARTIAL]** (#4935) a segment or campaign names its hand, with certainty and the
   author of the judgement; rival attributions coexist. **Segments: built** (`hand.attribute`, certainty 0–1,
   the judge as `created_by`; a second judgement never replaces the first --
@@ -549,10 +629,22 @@ Hands and ink
   labelled with its edition ("m2 (p.cair.zen.4.59742)") and an attribution of each line it wrote,
   whose `source` says the file said so. A file's "m1" is its own first hand, so two papyri's "m1" stay
   two hands; merging them is a person's judgement (`test_hands.py::test_two_papyri_s_m1_are_two_hands`).
+  Built, app half (#5161): the Inspector's Hands section shows every attribution on the segment,
+  rival ones kept, with Attribute and Withdraw as audited actions with ⌘Z
+  (`fichero/fichero/Models/InspectorHands.swift`,
+  `fichero/fichero/Views/Inspector/Source/Sections/InspectorHandsSection.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/InspectorHandsTests.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testTheHandsSectionShowsTheAttributionAndWithdrawsItUndoably`).
 - `source.hand.not-provenance` — **[PARTIAL]** (#4935) the Inspector shows who wrote the ink and who made the record
   as two separate facts. **The engine keeps them apart** (the attribution names the hand; its `created_by` and
   `provenance_kind` name who judged -- `test_hands.py::test_the_hand_is_not_who_made_the_record`); the Inspector
   does not show either yet.
+  Built since (#5161; the sentence above is no longer true): the Inspector's Hands section shows the
+  ink and the record as separate lines, and an attribution a file made says the file, not who ran
+  the import (`fichero/fichero/Models/InspectorHands.swift`;
+  `fichero/Tests/Unit/general/Models/InspectorHandsTests.swift`, `inkAndRecordApartRivalsKept`,
+  `fromTheFile`). Not yet seen in the running app, which is why the tag stays.
 - `source.hand.assign-from-every-surface` — **[PARTIAL]** (#5161; owner 2026-11-24) a hand is assigned wherever the text
   is: the selection's hand verbs (a hand from the list, New Hand…, Remove Hand) are in the segment row menu, the Reader's
   line menu and Edit › Segments ▸ Hand, with ⌃⌘H attributing the selection to the hand last chosen; one segment is
@@ -596,6 +688,15 @@ Sureness and damage
   in `not_imported`
   (`fichero-server/tests/unit/api/test_marks_arrive_as_editorial_facts.py::test_a_deletion_across_lines_is_a_deletion_on_every_line_it_runs_through`,
   on the TEI Consortium's own sample). Still owed: a screen.
+  Built since (the screen): the Inspector's Certainty and Damage section lists each fact with where,
+  how much, why, who and how sure, draws the line with its signs, and offers Mark and Withdraw as
+  audited actions (`fichero/fichero/Models/InspectorEditorial.swift`,
+  `fichero/fichero/Views/Inspector/Source/Sections/InspectorEditorialSection.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/InspectorEditorialTests.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testTheCertaintyAndDamageSectionShowsTheFactsDrawnAndWithdrawsOneUndoably`). A Mark from the
+  section covers the whole counting reading; a stretch is `source.editor.mark-a-stretch-first-slice`
+  in `segment-editor-crud.md`.
 - `source.sure.search-finds-what-stands` — **[OK]** (→ #5179, ruled 2026-09-28: "search must match the
   corrected word X alone") a search finds a line by the text that stands, with every `deleted`
   stretch left out, so a `<subst>` read diplomatically as "XY" (X added, Y struck) is found by X
@@ -630,6 +731,7 @@ Letterforms
 - `source.letterform.chain` — **[PARTIAL]** (#4935) a character segment can name its character, its allograph and
   its scribe's form.
   **Built engine-side:** `letterform.describe` names character, allograph and hand (`fichero-server/tests/unit/api/test_letterforms.py::test_a_mark_names_its_chain_and_features_and_is_gathered_across_hands`). **Missing:** the app shows none of it yet.
+  Built since (read-only; the sentence above is no longer true): on a character segment the Inspector's Signs section reads the letterform as character › allograph › hand, then its features and who described it (`fichero/fichero/Models/InspectorSigns.swift`, `fichero/fichero/Services/SignService.swift`). Tests: `fichero/Tests/Unit/general/Models/InspectorSignsTests.swift` (`letterformLines`); `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift` (`testTheSignsSectionReadsACharactersLetterformInWords`). Not built: describing a letterform from the app. Whether letterforms keep their place inside Signs is an open question in `segment-editor.md`.
 - `source.letterform.features` — **[PARTIAL]** (#4935) a character segment can carry components and features from
   open lists.
   **Built engine-side:** components and features from open lists; describing again supersedes and undoes (`fichero-server/tests/unit/api/test_letterforms.py::test_describing_a_mark_again_supersedes_and_undo_and_redo_swap_them_back`). **Missing:** the app shows none of it yet.
@@ -671,8 +773,16 @@ Marks and descriptions
   annotation records a document uses (owner: `ui/reading-markup-annotations.md`).
 - `source.mark.authored-sets` — **[GAP]** (#4937) marks live in named, authored sets that can be shown apart or
   together.
-- `source.mark.many-segments` — **[GAP]** (#4937) one mark can cover several separate segments, or a stretch of
+- `source.mark.many-segments` — **[PARTIAL]** (#4937) one mark can cover several separate segments, or a stretch of
   a reading.
+  Was `[GAP]`. Built: a mark records the segments it is about (`targets`,
+  `fichero-server/src/fichero_server/api/routes/document/annotations.py`); a segment of another
+  page or an unknown one is refused, a range names both ends in order, and the mark undoes
+  (`fichero-server/tests/unit/api/test_marks_on_a_selection.py`). App: a highlight on selected
+  lines sends their segment ids (`fichero/fichero/Models/MarkTargets.swift`;
+  `fichero/Tests/Unit/general/Models/MarkTargetsTests.swift`). Not built: a note, check or star on
+  a selection in the app, and the export of a mark as a PDF annotation; the tool and the PDF
+  mapping are `source.editor.marks` in `segment-editor.md`.
 - `source.picture.described` — **[GAP]** (#4937) a non-text segment has descriptions and classifications as
   readings, with authors; one is chosen.
 
@@ -696,3 +806,20 @@ tested on:
 
 Most were ruled on 2026-09-19: see "Rulings of 2026-09-19" and "Still open" in
 `source-model.md`.
+
+## History
+
+- **2026-11-30:** `source-survey.md` (survey of the field, 2026-09-19) was folded into the owner
+  specs and removed. Held here, in "Prior art / best practices": the editorial standards, the
+  transcription levels, the letterform model, authored mark sets, and the worked examples for
+  glosses, campaigns, equal readings and written versus read.
+- **2026-11-30:** the build note for slices 8 to 10 (readings, the cascade, orders and links) was
+  folded into the owner specs and removed. Its slice 8 (readings on segments, which counts) is
+  held here: `source.reading.set`, `source.reading.equal-alternatives` and
+  `source.reading.follows-split-and-merge`.
+- **2026-11-30:** the UX-wiring audit and the Inspector build note (both 2026-09-27) were folded
+  into the owner specs and removed. Held here as `Built` notes: the app half of the Inspector's
+  Text, Hands, and Certainty and Damage sections, and the letterform read inside Signs
+  (`source.reading.chosen-is-worked-out`, `source.reading.written-read-pair`, `source.hand.*`,
+  `source.sure.editorial-facts`, `source.letterform.chain`). The Inspector's rulings are in
+  `segment-editor.md`.

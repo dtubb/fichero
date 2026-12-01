@@ -7,8 +7,8 @@
 >
 > Design-led (Testing Constitution). The creative director owns this intent; tests enforce it;
 > code makes them pass. **Status: DRAFT.** A slice of the source model: read `source-model.md`
-> first. Evidence in `source-survey.md`. Build notes, and the decisions the real files forced on
-> the way: `build-notes-formats-harness.md`. Each behaviour below carries its own tag and its
+> first. Evidence in "Prior art / best practices" below. The decisions the real files forced on
+> the way are on the behaviours they changed. Each behaviour below carries its own tag and its
 > issue — **[GAP]** was true of all of them when this was written, and the harness, PAGE XML,
 > ALTO, hOCR, YOLO and the import path have since landed; TEI has not. Everything still tagged
 > **[GAP]** is design unless the foundation's "What exists today" says otherwise. (Today: no PageXML,
@@ -25,6 +25,35 @@ Fichero has its own model, richer than any standard (ruled). The standards are t
 and out, and every one of them goes **both ways** (ruled). A scholar can bring in years of
 work from another tool, keep working, and take it out again for a publisher, an archive, or
 a model trainer, and always knows what a format could not carry.
+
+## Prior art / best practices
+
+Surveyed 2026-09-19 against primary sources. A fact marked "not verified" or "to recheck" was not
+confirmed. Web facts go stale: recheck a version number before relying on it. No one format holds
+everything: PageXML and ALTO are the geometry formats and TEI is the scholarly one, so the model
+is richer than any of them and each export is a projection that says what it left out. "Cannot
+hold" means "has no element of its own for": PageXML and ALTO have escape hatches (custom
+attributes, tags, user-defined metadata), and tools such as Transkribus use them for hands and
+structure. We read and write those hatches (`source.format.keeps-unrecognised`).
+
+| Standard or tool | Holds | Cannot hold | What we take | Source |
+|---|---|---|---|---|
+| **PageXML** (2019 schema) | region > line > word > glyph; polygons; baselines; one reading order (nested groups); direction in four values; language and script at every level; several ranked readings per segment; region types (marginalia, footnote, catch-word); picture, music, map and table regions | scribal hands; editorial marks (damage, restoration); more than one reading order; links richer than "link" or "join"; signs with no Unicode | the geometry reader and writer; its losses are the "Loses" column of "The formats" | https://www.primaresearch.org/schema/PAGE/gts/pagecontent/2019-07-15/pagecontent.xsd |
+| **ALTO** (4.4, 2023) | block > line > string > glyph; polygons; baselines; language; direction and reading order (since 4.3; to recheck which release added them); alternatives and confidence per word and character; tags; processing history | hands; editorial marks; typed links; several reading orders; signs with no Unicode | as PageXML | https://github.com/altoxml/schema |
+| **TEI** (P5) | page surfaces and polygon zones linked to the text both ways; glosses and additions with their place; marks that reorder reading; hands and changes of hand; editorial layers (abbreviation and expansion, original and regularised, error and correction); unclear, gap, supplied, damaged, deleted; critical apparatus; a declared glyph with a picture; free links | direction is only a style hint; geometry and reading order are weaker than PageXML | the scholarly format, with its own reader and writer | https://tei-c.org/release/doc/tei-p5-doc/en/html/PH.html · https://tei-c.org/release/doc/tei-p5-doc/en/html/WD.html |
+| **MEI** (music) | page surfaces and zones linked to notes; neumes | polygons: its zones are rectangles | music zones in and out | https://music-encoding.org/guidelines/dev/content/facsimilesrecordings.html |
+| **W3C Web Annotation** + **IIIF** | pointing at anything: a rectangle, a polygon, a text span, a time span, one inside another; a note that replies to a note; granularity levels page, block, paragraph, line, word, glyph | it is a pointer, not a transcription model; IIIF image crops are rectangles only | the annotation as an interchange shape | https://www.w3.org/TR/annotation-model/ · https://iiif.io/api/image/3.0/ · https://iiif.io/api/extension/text-granularity/ |
+| **YOLO** (layout training) | plain text, not XML: one class and one box or polygon per object | no text, no hierarchy, no order | labels in and out | https://docs.ultralytics.com/datasets/segment/ |
+| **Kraken** training | trains from ALTO, PageXML, or line image plus text, and from a compiled Arrow dataset; learns lines (baseline plus polygon) and typed regions; handles right-to-left and vertical (to recheck how well it handles vertical) | works at the line: it does not train on cut-out characters; it has no YOLO segmenter | the corrected line as the unit of recognition training | https://kraken.re/4.2.0/ketos.html |
+| **Kraken's Arrow file** | fast; what Kraken trains from | drops hand, century and type for each line | each row keeps what it drops (`source.train.rows-keep-context`) | https://github.com/mittagessen/kraken/blob/main/kraken/lib/arrow_dataset.py |
+| **hOCR** (1.2) | polygon and box; baseline; text angle; character cuts and per-character confidence on a line without making character records; a flow id for text that continues across columns or pages; scan resolution and an image checksum (its polygon and flow properties are to recheck) | more than one reading | character cuts kept on the line | https://github.com/kba/hocr-spec/blob/master/1.2/spec.md |
+| **HTR-United** | a ready-made description of a training corpus: language, script, period, hands (how many, how sure), volume, guidelines, licence, who did what, Unicode normalisation | — | a training set's description of itself (`source.train.self-describing`) | https://github.com/HTR-United/schema/blob/main/2023-06-27/schema.json |
+| **CATMuS** (Hugging Face) | per-line columns: image, text, shelfmark, script type, genre, century, language, line type, and a split made by manuscript | — | the columnar row and the split by manuscript (`source.train.split-by-manuscript`) | https://huggingface.co/datasets/CATMuS/medieval |
+| **SVG 2** text | text in its direction and along a path | it is a picture, not data | `source.format.svg-out` | https://www.w3.org/TR/SVG2/text.html |
+
+Not verified: the details of tagged-PDF alt text against the PDF standard (`source.format.pdf-out`).
+The IIIF Georeference extension and Allmaps are the prior art for maps and are in
+`maps-and-georeference.md`, "Prior art".
 
 ## The design
 
@@ -96,6 +125,17 @@ easy. How that is met, after review:
 | **Searchable PDF** | as a source | yes | the text in place under the image; descriptions as alt text | it is a picture, not data |
 | **GeoJSON, world file / GeoTIFF** | yes | yes | a georeferenced map and the places on it | everything not geographic |
 
+Named in the earlier staged plan's standards map (folded 2026-11-30) and not in the table above;
+none has a behaviour here: **abbyyXML** (one of Kraken's output formats); **METS structMap** for
+structure above the page (a METS file's page order and grouping is read with a package,
+`source.format.package-folder`; an order and a set export as an IIIF Range and TEI in
+`../ui/canvas-organize.md`, `canvas-organize.export`); **CoNLL-U / Universal Dependencies** for
+word-level analysis (`source.analysis.word-level-on-a-reading` in `source-model.md`); **ZOLO**,
+which the plan listed beside TEI and gave no detail for. Its transcription guidelines (CATMuS,
+Leiden) are not formats: a reading names the guideline it follows
+(`source.reading.author-and-guideline` in `readings-and-apparatus.md`), and Leiden's signs are drawn
+from the editorial facts (`readings-and-apparatus.md`).
+
 ### Training: from a few corrected pages to a local model
 
 The loop:
@@ -151,6 +191,17 @@ Rules for every format
   and, across two formats, by
   `test_alto.py::TestTheWriterNamesItsLossesWithoutValidating::test_a_pagexml_file_crosses_to_alto_through_the_model`
   — PAGE XML in, ALTO out, with `SourcePage` the only thing between them.
+  Built: there is no converter for any pair of formats; what a crossing loses is in the writer's
+  loss report. The reason recorded when the harness was planned (2026-09-26): six times that day
+  a fix landed on one caller and not its siblings, and five formats converted pairwise would be
+  twenty converters, each mapping one fact its own way. The round-trip helper is
+  `fichero-server/src/fichero_server/formats/__init__.py` (`round_trip`), and its comparison rules
+  are stated once there: ids are not compared (a re-import mints new ones), positions are compared
+  as a sequence and not as numbers, floats are compared to the precision the format declares (PAGE
+  XML writes integer pixels, so half a pixel), and only what the loss report names is subtracted.
+  A round trip also passes when a writer and its reader share one mistake, so a format's first
+  test reads a file another tool wrote
+  (`fichero-server/tests/unit/formats/test_escriptorium.py::TestReadingEscriptoriumsPageXml`).
 - `source.format.reuses-the-one-stream` — **[GAP]** (#4943) Parquet, IIIF, W3C annotations, RDF and CSV go out
   through the exporter's existing record stream, extended to carry segments; no second stream
   is built.
@@ -162,11 +213,18 @@ Rules for every format
   from disk and an unvendored one **raises** rather than being fetched or ignored. Pinned by
   `tests/unit/formats/test_pagexml_read.py::TestTheFileIsParsedSafely::test_an_external_entity_is_not_resolved`
   — an archival tool is exactly the program people aim at files they did not write.
-- `source.format.first-four` — **[PARTIAL]** (#4943) PageXML, ALTO, TEI and YOLO text labels are the
+- `source.format.first-four` — **[OK]** (#4943) PageXML, ALTO, TEI and YOLO text labels are the
   first formats built on it. **PAGE XML, hOCR and YOLO are complete both ways; ALTO reads and its
   writer is complete but its export refuses** until the xlink schema ALTO imports is vendored (#5082);
   TEI is the other lane's (#4945). `first-four` is data rather than a branch: the registry is the
   only thing that knows the list, and it now holds five.
+  Was `[PARTIAL]` until 2026-11-30, on the two sentences above that are no longer true. Built: ALTO
+  exports, since the xlink schema is vendored (`fichero-server/src/fichero_server/formats/schemas/xlink.xsd`;
+  `fichero-server/tests/unit/formats/test_alto.py::TestTheAltoRoundTrip`), and TEI has its reader
+  and writer (`fichero-server/src/fichero_server/formats/tei.py`;
+  `fichero-server/tests/unit/formats/test_tei.py::TestTheRoundTripHolds`). The registry loads nine
+  formats on first use (`fichero-server/src/fichero_server/formats/__init__.py`, `_registry`);
+  that the list is data is pinned by `fichero-server/tests/unit/formats/test_harness.py::TestTheRegistryIsData`.
 - `source.format.package-folder` — **[PARTIAL]** (→ #5132) a folder exported by eScriptorium or
   Transkribus, meaning page images with a PAGE XML, ALTO or hOCR file for each, dropped onto Fichero
   gives **pages carrying their passes**. It does not give a text document of raw XML beside each
@@ -202,6 +260,16 @@ Rules for every format
   **Not built, and why PARTIAL:** a **zip** of the same (the folder ingest does not unpack
   archives); a **METS** file's page order and grouping; and showing the unpaired names in the app,
   which today sees them only in the action's result and the engine log.
+  Built 2026-09-27 (found by the acceptance run of that date on the test corpus): the folder task's
+  status (`GET /api/ingest/status/{id}`) carries the pairing report (`imported_as_passes`,
+  `not_imported`, `unpaired`), and a folder whose every image was refused does not end `completed`:
+  its error names the scans
+  (`fichero-server/tests/unit/api/test_ingest_status_honesty.py::test_status_carries_the_pairing_report`,
+  `::test_a_folder_whose_every_image_is_refused_is_not_completed`). A scan over the ingest pixel
+  limit is still refused (`importer.image-ingest-limit-200-megapixels` in `importer/importer.md`).
+  A TEI edition dropped with its scans pairs each of its pages with its scan, each line placed in
+  the zone its page break names
+  (`fichero-server/tests/unit/importers/test_folder_with_a_tei_edition.py::test_each_scan_carries_exactly_the_lines_of_its_own_pages`).
 - `source.format.corpus-sidecars` — **[OK]** (→ #5174, ruled 2026-09-28) two sidecars that are not
   interchange formats still reach their page, through the same folder pairing and `format.import`:
   **a Tesseract `.box` file** (`glyph left bottom right top page`, pixels from the BOTTOM-left) becomes
@@ -305,6 +373,9 @@ Rules for every format
   `metadata["foreign"]`: the write-back half was true format-to-format and **false
   library-to-format**, which is how it passed every round trip — a round trip never puts a library in
   the middle.
+  Built 2026-09-27 (found by the acceptance run of that date): the file's own element id (PAGE
+  `@id`, ALTO `@ID`) is kept as `metadata.source_id` on every segment whose element has one
+  (`fichero-server/tests/unit/api/test_library_keeps_what_the_file_said.py::test_every_segment_can_be_traced_to_the_element_it_came_from`).
 - `source.format.export-validated` — **[OK]** (→ #4943) an export is validated against its schema; an invalid
   one is a reported failure — **and no file**, because a file that exists and does not validate is
   one somebody sends to a colleague. Validation lives in the harness, so no format implements it and
@@ -373,6 +444,12 @@ Rules for every format
   trip; a writer that drops something and says so passes. So every future loss is a test change
   somebody has to write down, rather than a silent regression: **a loss discovered later is a bug, a
   loss declared in advance is a specification.**
+  Built: the report is a record, not a log line. `LossReport`
+  (`fichero-server/src/fichero_server/formats/harness.py`) holds the format and a list of losses,
+  each with `what` (in the model's words), `count` (so one line's language and every line's are
+  different reports) and `why` (a sentence a reader can follow without knowing the format). Notes
+  of the same `what` and `why` merge into one count; an export that lost nothing returns an empty
+  list, not nothing. Tests: `fichero-server/tests/unit/formats/test_harness.py::TestTheLossReport`.
 Round trips (export then import returns the same segments, shapes, orders and readings, less
 what the loss report named), one for each format that goes both ways:
 - `source.format.round-trip-pagexml` — **[OK]** (→ #4944) the PAGEXML round trip holds — **and it holds
@@ -389,7 +466,11 @@ what the loss report named), one for each format that goes both ways:
   `tests/unit/formats/test_alto.py::TestTheAltoRoundTrip` (5 tests). Outlines held since #6799
   (measured 2026-11-20, before it: a Kraken line whose outline has a median of 71 points came back as
   a 4-point box, with nothing named); see `source.format.alto-out-outlines`.
-- `source.format.round-trip-tei` — **[GAP]** (#4945) the TEI round trip holds.
+- `source.format.round-trip-tei` — **[OK]** (#4945) the TEI round trip holds.
+  Was `[GAP]` until 2026-11-30. Built: `fichero-server/src/fichero_server/formats/tei.py` registers
+  `tei` with `round_trips=True`; the round trip is pinned by
+  `fichero-server/tests/unit/formats/test_tei.py::TestTheRoundTripHolds`, and what TEI cannot carry
+  by `::TestWhatItCannotCarryIsReportedNotDropped` (see `source.format.tei-in`).
 - `source.format.round-trip-hocr` — **[OK]** (→ #4944) the HOCR round trip holds, to a pixel of the
   page's own declared `bbox`, with hOCR's own properties written back rather than declared lost.
   Pinned by `tests/unit/formats/test_hocr_and_yolo.py::TestHocrRoundTrip` (3 tests: the words and
@@ -407,6 +488,17 @@ what the loss report named), one for each format that goes both ways:
   and by the route's own `test_page_export_route.py`. (The CLI test root was outside `TEST_ROOTS`
   until 2026-09-27, so this behaviour's only evidence was in the one place the pipeline could not
   read — which is why it still read `[GAP]`.)
+  Built, app half (#5162): the Inspector's Making section offers, for each pass, every format the
+  engine writes for that kind of pass (As Edited: PAGE XML, ALTO, TEI, hOCR, YOLO for a text pass;
+  IIIF Georeference and QGIS Points for a georeferencing pass) and As Imported…, which saves the
+  pass's original file (`fichero/fichero/Models/PageExportChoice.swift`,
+  `fichero/fichero/Views/Inspector/Source/Sections/InspectorMakingSection.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+  `testExportChoicesOfferWhatTheEngineWritesPerPassAndAsImportedIsTheFile`). The order and the
+  reading kind are not chosen in the app, only stated in the report; File › Export Page As still
+  offers three fixed formats on macOS only (`PageExportRunner.Format` in
+  `fichero/fichero/App/Menus/PageExportRunner.swift`): both are
+  `source.format.export-page-as-offers-every-choice` below (#5162).
 - `source.format.everywhere` — **[OK]** (→ #4943) import and export work from the app, MCP and the
   command line, with a remote engine. One engine route each way and three thin surfaces over them,
   so no surface has an import or export path of its own.
@@ -521,6 +613,10 @@ skipped. What did not hold is the lines below. `→ #N` names the issue that tra
   pages in three formats is about 35 minutes. Target: the page built once for every format asked
   for, readings and facts read for the page in one query each, under 100 ms for a 150-line page.
   The first TEI export in a process also waits 7 to 8 s for the schema to compile.
+  Was measured earlier, on 2026-09-27 (the acceptance run; MacBookPro17,1, M1, macOS 27.0, engine
+  from source, median of 5 runs after one discarded cold run, 1-minute load about 11): exporting the
+  densest test-corpus page (4,525 segments, a reading on every word) as ALTO took 4.73 s (max
+  5.04 s), about 1 ms a segment, before #6804.
   **Built:** (#6804; `fichero-server/tests/unit/core/test_page_built_once_in_few_queries_6804.py`) a page's readings, reading choices and editorial facts are read once for the page: the database reads of a 3-line and a 40-line page are equal in PAGE XML, ALTO and TEI. **Not built:** the page built once for several formats; a time measured against the 100 ms target.
 - `source.format.names-in-every-tei` — **[PARTIAL]** (#5603, → #6805) every name and date the
   record holds on the page is written inline in TEI with its entity, what found it and how sure.
@@ -545,11 +641,22 @@ Each format (one import and one export behaviour each)
   `test_pagexml_real_file.py::TestReadingARealFile` (13 tests) against **OCR-D ground truth**, not a
   file we wrote: a lookalike would test our idea of the format. Reading 2013 and 2019 namespaces,
   writing 2019 (the choice is empirical — see the note at the writer).
+  Built 2026-09-27 (found by the acceptance run of that date): a page export through a library
+  writes each line inside the region it was imported in and invents no region for a line that had
+  one (`fichero-server/tests/unit/api/test_library_keeps_what_the_file_said.py::test_a_page_export_invents_no_region_for_a_line_that_had_one`),
+  and it writes the page in the order its text is read in
+  (`fichero-server/tests/unit/api/test_page_text_follows_the_file.py::test_the_export_writes_the_page_in_the_same_order`;
+  the order itself is `source.order.named-multiple` in `segments-and-geometry.md`).
 - `source.format.alto-in` — **[OK]** (→ #4944), pinned by `test_alto.py::TestReadingARealAltoFile` against a
   real file from the ALTO project's own corpus, in the **v2** namespace with `MeasurementUnit`
   `mm10`. Normalised coordinates are unit-free (the page declares its size in the same unit); a
   non-pixel page reports **no** pixel grid rather than a wrong one, and an unknown unit is refused
   rather than assumed.
+  Built 2026-09-27 (found by the acceptance run of that date: 0 of 647 baselines had survived): a
+  `TextLine`'s `BASELINE` (the space form and the comma form) is kept and written back on export,
+  and a block's or line's `TAGREFS` type is kept as its `kind_raw`
+  (`fichero-server/tests/unit/api/test_library_keeps_what_the_file_said.py::test_alto_baselines_survive_the_library_and_its_export`,
+  `::test_block_and_line_types_are_kept_as_the_files_own_names`).
 - `source.format.alto-out` — **[PARTIAL]** (#4943, #6799, → #6800, → #6801, → #6802): the writer emits and validates against **ALTO 4.4**,
   the latest release (ruled 2026-09-27), declaring it (`SCHEMAVERSION` and the schema file, since
   4.x shares one namespace), and names what it cannot carry. (Measured 2026-11-20: valid against
@@ -603,6 +710,12 @@ Each format (one import and one export behaviour each)
   is pinned on its own, because it is the half-a-box error a naive reader makes. A malformed line is
   **refused, never skipped** — a training set with silently dropped boxes teaches a model to miss
   exactly those.
+  Built 2026-09-27 (found by the acceptance run of that date: a drop-capital zone was stored as
+  kind `word` with no class name): a one-file label upload sends the dataset's class names with it
+  and each segment keeps its class name as `kind_raw`; class names are never taken from a file the
+  caller did not send
+  (`fichero-server/tests/unit/api/test_library_keeps_what_the_file_said.py::test_a_one_file_yolo_upload_uses_the_datasets_class_names`,
+  `::test_an_upload_never_takes_class_names_from_a_file_it_did_not_send`).
 - `source.format.kraken-in` · `source.format.kraken-out` **[GAP]** (#4946)
 - `source.format.columnar-in` · `source.format.columnar-out` **[GAP]** (#4946)
 - `source.format.geo-in` · `source.format.geo-out` **[PARTIAL]** (#4946, → #5125, #5126) umbrellas for the geographic
@@ -618,6 +731,10 @@ Training
   and readings.
 - `source.train.line-pictures` — **[GAP]** (#4947) line pictures are cut to the polygon and straightened on the
   baseline.
+  Not yet: cutting in bulk for a training set is to run as throttled background work through the one
+  cropper, `fichero-server/src/fichero_server/media/segment_pictures.py` (`segment_picture`,
+  `source.segment.picture-by-shape`), which today is called by the picture route and by
+  `fichero-server/src/fichero_server/workflows/tools/sources.py`; no training export calls it.
   A hand-corrected page's words and characters, and how their cuts reach ALTO, PAGE and the training set,
   are `../ui/segment-editor.md` (`segment-editor.export-carries-every-edit`, `segment-editor.corrections-train`).
 - `source.train.human-checked-by-default` — **[GAP]** (#4947) only human-checked readings are included by
@@ -646,6 +763,27 @@ and its schema for validation.
 
 Most were ruled on 2026-09-19: see "Rulings of 2026-09-19" and "Still open" in
 `source-model.md`.
+
+## History
+
+- **2026-11-30:** `build-notes-formats-harness.md` (the harness and PAGE XML first, #4943, #4944)
+  and the standards and training-data parts of `source-survey.md` (survey of 2026-09-19) were
+  folded into this spec and removed. The notes' three open questions were answered before the
+  fold: write PAGE XML 2019-07-15 and read both (`source.format.pagexml-in`); an import does not
+  become the working pass (`source.format.import-is-pass`); an export that does not validate
+  writes no file (`source.format.export-validated`).
+- **2026-11-30:** the acceptance run of 2026-09-27 (real test-corpus pages imported into an
+  acceptance library, read back, exported and timed) was folded in and its file removed. Its
+  import and export defects are `Built 2026-09-27` notes on `source.format.package-folder`,
+  `source.format.alto-in`, `source.format.pagexml-in`, `source.format.yolo-in` and
+  `source.format.keeps-unrecognised`; its export timing is on `source.format.export-cost`. Its
+  order and direction findings are in `segments-and-geometry.md` (`source.order.named-multiple`),
+  `languages-scripts-signs.md` (`source.dir.per-segment`, `source.dir.reader-lays-out`) and
+  `segment-editor.md` (`source.textedit.every-direction`).
+- **2026-11-30:** the UX-wiring audit of 2026-09-27 (where the app reaches what the engine does)
+  was folded into the owner specs and removed. Held here: the app's export choices in the
+  Inspector's Making section, as a `Built, app half` note on `source.format.export-choices`; what
+  File › Export Page As still lacks is `source.format.export-page-as-offers-every-choice`.
 
 ## Triaged from the backlog (2026-10-04)
 - `source.format.export-page-as-offers-every-choice` **[GAP]** (#5162): File > Export Page As lists every format the engine writes, lets the person choose the pass, reading order and reading kind, and works on iOS as on the Mac. (Inspector > Making's Export landed in 08e6dc8b8; file extensions in bb1d5b5d7.)

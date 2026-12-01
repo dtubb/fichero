@@ -5,7 +5,7 @@
 >
 > Design-led (Testing Constitution). The creative director owns this intent; tests enforce it;
 > code makes them pass. **Status: APPROVED 2026-10-26 by the maintainer.** A slice of the source model: read `source-model.md`
-> first (the rulings and the words are there). The evidence is in `source-survey.md`.
+> first (the rulings and the words are there). The evidence is in "Prior art / best practices" below.
 > Every behaviour below is tagged **[GAP]** with its issue. Unless "What exists today" in the foundation says
 > otherwise, everything here is design, not built. Tags and issues are added when the spec is
 > approved and the milestone exists.
@@ -16,6 +16,45 @@ A source is a page and the group of pages it belongs to. A segment is anything o
 slice says what a segment *is*: its identity, its shape, its place in the ladder, in a reading
 order, in a pass, and its links to other segments. Readings, hands and certainty are in
 `readings-and-apparatus.md`; language and signs in `languages-scripts-signs.md`.
+
+## Prior art / best practices
+
+Surveyed 2026-09-19 against primary sources; a fact marked "not verified" was not confirmed. No
+existing tool edits the whole ladder; each covers a slice. We take their ideas, not their code.
+
+| Standard or tool | What it holds | What we take | Source |
+|---|---|---|---|
+| **SegmOnto** | the field's vocabulary for region and line types: main zone, margin text zone, graphic zone, music zone, seal zone, stamp zone, damage zone, numbering zone; default line, interlinear line, heading line, music line. It is what Kraken and eScriptorium train on | the default list of kinds, which a project can extend (`source.segment.open-kinds`) | https://segmonto.github.io/ |
+| **Arkindex / Callico** (open source) | any hierarchy of elements over a corpus; image beside text for checking (not verified in detail; its field names not verified) | the element tree as the closest published match to our ladder | the survey recorded no link |
+| **VisColl** | quires and collation: one model, several views | structure above the page | https://viscoll.org/ |
+| **Kitodo** (METS) | logical structure (work, chapter) kept separate from physical (volume, leaf, page) | two structures over the same pages | the survey recorded no link |
+| **HyperImage / Yenda** | links from a region of one image to a region of another; authored layers; a light table | region-to-region links across sources | the survey recorded no link |
+
+Worked examples from philology that this slice must hold without a special case (the others are
+in `readings-and-apparatus.md` and `languages-scripts-signs.md`):
+
+- **The Talmud page, the glossed Bible, glossed law.** A central text with commentaries wrapped
+  around it, each quoting the words it comments on, and later commentaries on the commentaries.
+  *Needs:* typed links from segment to segment, to any depth ("this comments on that", "this
+  answers that").
+- **The ordinary furniture of a page.** Footnotes and their markers in the text; marginal notes;
+  running heads; page numbers; catchwords; quire signatures; rubrics and decorated initials;
+  captions under pictures; tables. *Needs:* a type for each (PageXML, SegmOnto and TEI have them);
+  a link from the marker to the note and from the caption to the picture; and a way to say "this
+  is page furniture, not the text", so a reading can leave it out.
+- **Pictures, seals, stamps, diagrams, maps on a page.** *Needs:* a segment that is not text, with
+  a description of what it shows, that can be pulled out on its own.
+- **A map.** Its place names are text segments, often written along a river or a coast. A town
+  symbol is a point; a road or a border is a line; a parish is an area. *Needs:* segments that are
+  points and lines, not only areas; control points with their own provenance and certainty; a
+  place name linked to the place it names in the knowledge graph; text that follows a path. The
+  same holds for a plan, a survey, a sea chart, a sketch map in a diary margin (see
+  `maps-and-georeference.md`).
+- **A claim about one word.** A knowledge-graph claim that rests on a single word or character.
+  *Needs:* the claim points at a segment, and survives the page being re-segmented or
+  re-transcribed.
+- **Above the page.** What a palaeographer records above the page (the quire, the ruling pattern,
+  the part of a codex made at one time) means the ladder must reach above the page too.
 
 ## The design
 
@@ -621,6 +660,25 @@ Identity and versions
   says so.
 - `source.segment.versioned-alone` — **[OK]** (#4923; pinned by `tests/unit/api/test_segments_versions.py::TestVersionedAlone::test_three_updates_leave_three_versions_and_touch_nothing_else`) one segment's history can be read, compared and restored
   without touching others.
+  Built: a segment's state comes back by one path, its `SegmentVersion` rows (each a copy of the segment as it
+  was before a change). `segment.restore_version`, the undo of an update, `segment.unmerge` and `segment.unsplit`
+  each write a new version equal to the old one, so a version number never goes back. An inverse carries ids and
+  version numbers and takes no shape from the audit record
+  (`fichero-server/tests/unit/api/test_segments_versions.py::test_a_blanked_audit_before_still_restores`). The
+  `audit_id` on a version or forwarding row is the id of the audit row of the action that wrote it
+  (`::test_update_writes_a_version_whose_audit_id_resolves`, `::test_merge_writes_forwarding_rows_whose_audit_id_resolves`).
+  Built, app half (#5163): the Inspector's Making section at segment level lists each kept version
+  with what the change after it did, and Restore sends `segment.restore_version` checked against
+  the version read, with ⌘Z (`fichero/fichero/Models/SegmentHistory.swift`,
+  `fichero/fichero/Views/Inspector/Source/Sections/InspectorSegmentMakingSection.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+  `testALinesHistoryShowsWhatEachChangeDidAndRestoreSendsTheCheckedCall`). Not built, app half
+  (#5163): comparing two versions side by side.
+- `source.segment.audit-carries-no-text` — **[OK]** (#4922, #4923; pinned by `fichero-server/tests/unit/api/test_segments_matches_forwarding.py::test_no_action_audit_payload_contains_reading_text` and `fichero-server/tests/unit/api/test_segments_versions.py::test_update_and_restore_version_audit_payloads_carry_no_reading_text`) the audit record of a segment action holds ids, kinds, version
+  numbers and shapes, and never the text of a reading; a typed `reason` or `note` longer than 200 characters is
+  refused (`::test_a_note_over_200_characters_is_refused`). The record sits inside the tamper-evident chain, which
+  a purge cannot reach; an audited record holding a researcher's own words was ruled out on 2026-09-27
+  (`source-model.md`, "Slice plan").
 - `source.segment.delete-is-undoable` — **[OK]** (#4923; pinned by `tests/unit/api/test_segments_versions.py::TestDeleteIsUndoable::test_delete_then_undo_restores_the_segment_and_what_pointed_at_it`) a deleted segment can be brought back with everything
   that pointed at it.
   **Its places in reading orders (2026-09-28):** a delete takes the segment's entries out of every
@@ -642,9 +700,31 @@ Identity and versions
 Shape and images
 - `source.segment.shape-kinds` — **[OK]** (#4925 closed; `test_anchor_shapes.py::TestEachKindStoresAndReadsBack`) a segment's shape is a point, a line, an area or a stretch of
   time; it may have more than one.
+  Built: `SourceAnchor.shapes` (`fichero-server/src/fichero_server/models/anchors.py`, `AnchorShape`)
+  is a list of shapes of five kinds: `rect`, `polygon` (closed, three points or more), `path`
+  (open, two points or more), `point` (exactly one) and `time` (seconds on the recording the
+  anchor's `media_ref` names; no points and no box). The kinds are a closed set and each has its
+  own check; the rectangle's checks (`validate_rect`) are the ones it had. `shapes` is optional, so
+  an anchor stored without it reads and means what it did. With shapes present, `rect` is the bound
+  of the area shapes, worked out by the engine; a lone point gives no `rect`, and a `rect` sent
+  beside shapes it disagrees with is refused. Tests: `fichero-server/tests/unit/models/test_anchor_shapes.py`
+  (`TestAnAnchorSavedBeforeThisSliceMeansWhatItMeant`, `TestTheRectangleRulesDoNotLoosen`,
+  `TestTheRefusals`).
 - `source.segment.box-is-derived` — **[OK]** (#4921; pinned by `tests/unit/api/test_segments_write_actions.py::TestBoxIsDerived::test_bbox_columns_match_anchor_for_rect_and_polygon_supplying_them_is_refused`) the box is worked out from the shape and cannot be edited
   apart from it.
 - `source.segment.curved-baseline` — **[OK]** (#4925 closed; `test_segment_pictures.py::TestATiltedLineIsLevelledOnItsBaseline`) a line's baseline can curve; direction can follow it.
+  Not built: a baseline's kind (Kraken's three: baseline, topline, centerline), planned for #4925
+  as `baseline_kind` on the segment; `git grep baseline_kind` finds nothing under `fichero-server/src` or `fichero/fichero`.
+  Built, app half (#5163; also `source.segment.shape-kinds`): a line is drawn as its outline with
+  its baseline, on an image page and on a PDF page, and the Inspector's Making section says
+  "Curved baseline, N points" or Straight (`fichero/fichero/Models/SegmentShapes.swift`,
+  `fichero/fichero/Views/Preview/ImageViewer/Regions/ShapeDrawing.swift`,
+  `fichero/fichero/Views/Preview/PDFViewer/PDFShapeAnnotations.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+  `testALinesOutlineAndBaselineAreDrawnAsThemselvesAndReshapeSendsTheCheckedUpdate`,
+  `testAPDFPageDrawsALinesOutlineAndBaselineAsThemselves`,
+  `testReshapingABaselineSendsItAloneAndTheRefusalsHold`). Reshaping is `source.editor.reshape` in
+  `segment-editor.md`.
 - `source.segment.names-its-image` — **[OK]** (#4919; pinned by `tests/unit/api/test_segments_route.py::TestNamesItsImage::test_every_segment_names_the_results_rendition`) every shape names the image it was measured on; the image
   has a size and a checksum.
 - `source.segment.no-guessing-across-images` — **[PARTIAL]** (#4926) a shape is shown on another image of the page
@@ -655,6 +735,23 @@ Shape and images
   the Source view is not built.
 - `source.segment.picture-by-shape` — **[OK]** (#4925 closed; `test_segment_pictures.py::TestAShapeIsMaskedNotBoxed`) any segment's picture can be had, cut to its shape, from
   a chosen image, at a chosen size; a line's can be straightened.
+  Built: `fichero-server/src/fichero_server/media/segment_pictures.py` (`segment_picture`), served by
+  `GET /api/segments/{segment_id}/picture` with `size`, `margin`, `straighten` and `mask`
+  (`fichero-server/src/fichero_server/api/routes/document/segment_pictures.py`). The engine may be
+  on another machine, so the route answers with the picture and never with a local path. The
+  picture is cut from the image the anchor's `rendition_id` names and is refused with
+  `RegionCropUnavailable`, the region cropper's own refusal
+  (`fichero-server/src/fichero_server/media/region_crops.py`), when that image is missing or is not
+  the one in hand; a segment that is only a stretch of time has no picture; a size past the limit
+  is refused. Tests: `fichero-server/tests/unit/api/test_segment_pictures.py::TestTheRefusals`.
+  Not yet: `fichero-server/src/fichero_server/workflows/tools/economy_htr.py` (`crop_line_strips`)
+  still cuts padded rectangles from Apple Vision's line boxes inside the HTR tool, before any
+  segment row exists. It is replaced by `segment_picture` when that tool reads segments, not before
+  (corrected 2026-09-26, #5045; its tests are `fichero-server/tests/unit/workflows/test_economy_htr.py`).
+  Built, app half (#5163): the Segments pane's Strip and Grid and the Inspector show the engine's
+  cut of the segment, through one service (`fichero/fichero/Services/SegmentPictureService.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+  `testAStripCellsPictureIsTheEnginesCutOfTheLine`).
 
 Giving a tool a piece of a page (#5026)
 - `source.tool.scope-is-a-segment-selection` — **[PARTIAL]** (#5026) what a tool is given is a set of
@@ -710,6 +807,12 @@ Structure
 - `source.segment.layout-model-kinds-mapped` — **[GAP]** (#6749; owner 2026-11-19) the regions step labels regions with SegmOnto zone types: a model trained on SegmOnto (a YALTAi YOLO model trained on the LADaS data) is offered beside `yolo-doclaynet-11n` for historical documents, and a DocLayNet-trained model's own labels (Text, Title, Section-header, Table, Picture, Page-header …) are mapped to the nearest SegmOnto zone by one table, the model's own label kept in `kind_raw`; a label with no SegmOnto counterpart stays unmapped and is shown as such, never guessed; test_layout_labels_to_segmonto.py. Region metadata (a note and free key/value fields on a region) is its own line once the owner has chosen, see the segment-representations 'For the owner' list.
 - `source.segment.open-kinds` — **[OK]** (#4921; pinned by `tests/unit/api/test_segments_write_actions.py::TestOnePrimitiveOpenKinds::test_region_line_word_picture_all_segments_unknown_kind_roundtrips_kind_raw_kept`) kinds come from a standard list a project can extend; a model's
   own label is kept beside the tidy kind.
+  Not built: `ANCHOR_GRANULARITIES` (`fichero-server/src/fichero_server/models/anchors.py`, eighteen
+  words) as the seed of the one kinds list, with SegmOnto's zone and line names added to it as data
+  (planned for #4925). No code reads it: `git grep ANCHOR_GRANULARITIES` finds its definition and its
+  export only. The types a region can be set to come from
+  `fichero-server/src/fichero_server/llm/layout_labels.py` (DocLayNet's labels, each with its
+  SegmOnto zone) and from the labels the page's segments carry.
 - `source.segment.levels-optional` — **[OK]** (#4927; pinned by `fichero-server/tests/unit/api/test_segment_levels_optional_to_spec.py::test_source_segment_levels_optional__words_added_under_a_line_change_nothing_of_the_line_or_its_region`) any level may be absent; adding word segments under a
   line changes no id, shape or reading of the line or its region.
 - `source.segment.physical-and-logical` — **[GAP]** (#4927) a segment can sit in the physical ladder and in a
@@ -741,6 +844,15 @@ Structure
   what the response's `pass_id` and the `page_content` cache then mean, which #5090 sketches and
   nobody has ruled on. Silent shortening of a transcription is the worst failure this programme has,
   because nothing looks wrong; this makes it loud without guessing the ruling.
+  Built, app half (#5160): the order picker makes a flow (New Flow…), Next off a page's last line
+  opens the next page of the flow, and Continue a Flow Here places this page's segments at the
+  flow's end as one undoable step (`fichero/fichero/Views/Components/ReadingOrderPicker.swift`,
+  `fichero/fichero/Services/ReadingOrderService.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+  `testTheOrderPickerListsNamedOrdersAndAFlowWhoseNextOpensTheNextPage`,
+  `testAFlowFromAnEarlierPageIsOfferedAndContinuingItPlacesThisPagesSegmentsAtTheEnd`). The owner
+  has not tried it (`source.editor.orders.a-flow-is-made-and-followed-across-pages` in
+  `segment-editor-crud.md`).
 - `source.segment.furniture` — **[OK]** (#4927; pinned by `fichero-server/tests/unit/api/test_segment_furniture_to_spec.py`, marked through `segment.update`, left out of the derived text, undoable) page furniture is marked, and a reading can leave it out.
 - `source.segment.table-cells` — **[PARTIAL]** (#4928) a table's cells are segments with row, column, spans and
   header kind. **Cells are segments on import since 2026-09-27**, found by a real file: a
@@ -752,6 +864,12 @@ Structure
   Still owed: the model has NO fields for row, column, span or header — they ride in `foreign`
   because inventing them in a format reader would decide this behaviour for the whole model — and
   **header-ness is not captured at all**, because the 2013 files carry none.
+  Built, app half (read-only, #5168): the Inspector's path and the Segments pane's rows name a cell
+  by its place, counted from 1 ("Cell, Rows 3–4, Column 1"), from the cell the engine serves on the
+  segment (`InspectorPath.name(of:)`, `fichero/fichero/Models/InspectorPath.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+  `testATableCellIsNamedByItsRowAndColumnInThePathAndTheRows`, on a real Transkribus table page).
+  Not built: drawing a table or a cell (`source.table.is-a-segment`, #5168).
 
 Tables, forms and marks — the paragraph "Tables and forms" above, tagged 2026-09-27 so the
 pipeline tracks what it promises (#4928). It had one tagged behaviour and seven claims.
@@ -795,6 +913,16 @@ pipeline tracks what it promises (#4928). It had one tagged behaviour and seven 
 Passes, orders, links
 - `source.pass.named-authored` — **[OK]** (#4921; pinned by `tests/unit/api/test_segments_write_actions.py::TestPassesNamedAuthoredNeverOverwrite::test_two_passes_keep_separate_segments_second_touches_no_row_of_first`) segments live in named passes, each with an author; passes
   can be shown, hidden and compared.
+  Built, app half (#5156, #5149): the Inspector's Making section at page level lists the page's
+  passes, an imported one with its file, format and what it holds, and offers Show Original
+  (`fichero/fichero/Models/InspectorMaking.swift`,
+  `fichero/fichero/Views/Inspector/Source/Sections/InspectorMakingSection.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/InspectorMakingTests.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testTheImportedPageSaysHowItWasMadeAndShowsItsOriginal`). Not built, app half (#5156):
+  comparing two passes side by side (`git grep -n -i -E 'comparePasses|PassCompare' -- fichero/fichero`
+  finds nothing). Which pass is shown is `source.editor.pass-shown-is-picked` in
+  `segment-editor-crud.md`.
 - `source.pass.never-overwrites` — **[OK]** (#4921; pinned by `tests/unit/api/test_segments_write_actions.py::TestPassesNamedAuthoredNeverOverwrite::test_two_passes_keep_separate_segments_second_touches_no_row_of_first`) two layouts of one page are two passes, both kept.
 - `source.pass.compose-from-layers` — **[GAP]** (#5232, DRAFT for ruling) a person composes a new pass
   from layers of existing passes (regions from one, lines and words from another); its segments
@@ -870,11 +998,40 @@ Passes, orders, links
   arrives with the pass rather than being invented later, and a pass made before this slice is NOT
   given one silently (`::TestAsWrittenArrivesWithThePage`) — which is the honest half: a missing
   order is left missing rather than back-filled with a guess at what somebody meant.
+  Built (slice 10): `as-written` is PAGE order, never creation order or uuid order. It is seeded by
+  `api/routes/document/segment_readings.py::_segment_order_key`: a converted box's `metadata.box_index` or
+  an imported segment's `metadata.file_position` first, then top, left, id (ruled 2026-09-26: a line
+  drawn last but placed second was written second;
+  `fichero-server/tests/unit/api/test_reading_orders.py::TestSeveralOrdersOverOnePage::test_a_line_drawn_last_but_placed_second_reads_second`,
+  `::TestTheOrderIsNeverSortedByUuid`). An import follows the file's own order of blocks, lines and
+  words (#5137; `fichero-server/tests/unit/api/test_page_text_follows_the_file.py`,
+  `fichero-server/tests/unit/api/test_library_keeps_what_the_file_said.py::test_the_as_written_order_walks_the_page_exactly_as_file_position_does`),
+  and a PAGE file whose `<ReadingOrder>` names only some regions has it merged with the regions' own
+  `custom` indexes (#5145; `fichero-server/tests/unit/api/test_page_reading_order_merges_custom_indexes.py`).
+  A page imported before `file_position` was recorded (2026-09-27) has none and keeps box order until
+  it is imported again; nothing fills it in. A position is a fraction: placing an entry between two
+  others writes one row
+  (`fichero-server/tests/unit/api/test_reading_orders.py::TestPlacingWritesOneRow::test_inserting_between_two_entries_touches_one_row`);
+  when two neighbours are closer than `models/reading_orders.py::POSITION_GAP_FLOOR` the place is refused
+  with `OrderNeedsRenumbering`, and the audited `reading_order.renumber` rewrites that one order's
+  positions and keeps the sequence
+  (`fichero-server/tests/unit/api/test_reading_orders.py::TestPositions`, `::TestRenumberingIsOrderPreserving`).
 - `source.order.next-previous` — **[OK]** (→ #4930) next and previous are always asked of a named
   order — there is deliberately NO next-segment call without one
   (`fichero-server/tests/unit/api/test_reading_orders.py::TestNeighbours::test_there_is_no_next_segment_call_without_an_order`),
   because "the next segment" is meaningless until somebody says in which order. Neighbours differ
   between two orders for the same segment, and the ends report null rather than wrapping.
+  Built: the read is two lookups, one either side of the segment's own position
+  (`db/__init__.py::reading_order_neighbours`, over the index on `readingorderentrys(order_id, position)`
+  declared in `db/migrations/schema.py`), so it does not read the whole order; no test pins that cost.
+  Built, app half (#5160; also `source.order.named-multiple`): the order picker at the head of the
+  Order list (the Inspector and the Segments pane) picks As Written, a named order or a flow, makes
+  a new order as a copy to rearrange, and steps Previous and Next from the selected segment in the
+  order shown (`fichero/fichero/Views/Components/ReadingOrderPicker.swift`,
+  `ReadingOrderService.neighbours` in `fichero/fichero/Services/ReadingOrderService.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+  `testTheOrderPickerListsNamedOrdersAndAFlowWhoseNextOpensTheNextPage`). What the owner asked of
+  the order control since is `source.editor.orders.*` in `segment-editor-crud.md`.
 - `source.link.typed` — **[PARTIAL]** (→ #4931; the convergence is **[GAP]** → #5091) a link between
   segments has a type, direction, author and certainty; types come from an extendable list; it is
   the one typed-link record that the existing note, canvas and prediction links converge on, not a
@@ -891,6 +1048,22 @@ Passes, orders, links
   `SpatialConnection`, `PredictionLink` and `KnowledgeClaimLink` all still exist —
   `::TestTheOtherFourRecordsAreNotMoved` asserts it deliberately — so there are FIVE link records
   where this says one, and this record is for now the further kind it says it must not be (#5091).
+  Built: a link from a thing to itself is refused (`models/typed_links.py::LinkNeedsTwoEnds`;
+  `fichero-server/tests/unit/api/test_typed_links.py::TestLinkingSegments::test_a_link_to_itself_is_refused`), as are an unknown type (the list is named)
+  and a provisional id (`::test_an_unknown_type_is_refused_and_the_list_is_named`,
+  `::test_a_provisional_id_is_refused`). A read answers with the label for the end that was asked
+  about and `inverse_label` for the other end (`LibraryLinkType`), so a surface shows the label and
+  never the stored `link_type` key. Not built: a guard that fails when a new link record is added
+  beside these five (the build note for slice 10 asked for one; #5091).
+  Built, app half (#5164; also `source.link.both-ways`): the Inspector's Links section reads each
+  link as a sentence from this end, links two selected segments with a type from the engine's list
+  (the Link menu, exactly two segments, first to second), withdraws one, and copies the segment's
+  reference (`fichero/fichero/Models/InspectorLinks.swift`, `fichero/fichero/Services/LinkService.swift`,
+  `fichero/fichero/Views/Inspector/Source/Sections/InspectorLinksSection.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/InspectorLinksTests.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testTheLinksSectionReadsALinkFromThisEndLinksTwoLinesAndCopiesTheReference`). Not built:
+  drawing a link on the page (`source.editor.draw-link` in `segment-editor.md`).
 - `source.link.end-is-entity` — **[GAP]** (#4931, → #5123) a link end can be a knowledge-graph
   **entity**, so a segment that names a place can name the place entity itself. Asked by
   `maps-and-georeference.md`. `LinkEndKind` today is `segment`, `note`, `document`, `claim` and
@@ -904,6 +1077,10 @@ Passes, orders, links
   comment on a comment. Crossing sources is untested, which is not the same as absent — the create
   action checks each end exists and never checks they share a document, so it may already work and
   nobody has said so.
+  Not built: a read that walks links to a depth. `GET /api/links/of/{end_id}`
+  (`api/routes/document/typed_links.py`) reads one step. The design in the build note for slice 10
+  was a `depth` of at most 8, a visited set so a ring of links ends, and `truncated: true` with the
+  frontier ids when it stops short.
 - `source.link.both-ways` — **[OK]** (→ #4931) from either end of a link you can reach the other
   (`fichero-server/tests/unit/api/test_typed_links.py::TestLinkingSegments::test_a_link_is_reachable_from_either_end`),
   a symmetric relation reads the same from both ends, and a withdrawn link disappears from both
@@ -931,22 +1108,44 @@ Pointing and statements
   its readings.
 - `source.point.text-is-derived` — **[OK]** (→ #4932; pinned by `tests/unit/api/test_document_derived_text.py::TestTheDerivedText::test_the_page_text_is_the_join_of_its_lines_readings_in_order`) a page's text is worked out from segments and a reading
   order; it is never the master.
-- `source.statement.on-segment` — **[GAP]** (#4932) a claim or mention points at a segment id, keeps a copy of
+- `source.statement.on-segment` — **[PARTIAL]** (#4932) a claim or mention points at a segment id, keeps a copy of
   its anchor beside it, and survives re-segmentation and re-transcription; a claim on an
   unconverted page points by its anchor alone.
+  Was `[GAP]`. Built: `GET /api/segments/{id}/statements` answers the claims and mentions whose
+  anchor names the segment and no others, and refuses a provisional or unknown segment by name
+  (`fichero-server/tests/unit/api/test_segment_statements.py`); the anchor's `segment_id` is
+  `source.point.anchor-names-its-segment`. App: the Inspector lists what is said about the selected
+  segment (`fichero/fichero/Services/StatementService.swift`,
+  `fichero/fichero/Models/InspectorStatements.swift`;
+  `fichero/Tests/Unit/general/Models/InspectorStatementsTests.swift`). No test was found for a
+  claim surviving re-segmentation or re-transcription, which is why this is in part.
 - `source.point.anchor-names-its-segment` — **[OK]** (→ #4932; pinned by `tests/unit/api/test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt::test_all_four_carriers_gain_the_lasting_id_with_no_new_column`) the one anchor every reading, mark and claim
   carries (three stored kinds), and every supporting source embedded in a claim or an entity,
   gains an optional lasting segment id; the id is the pointer and the
   stored shape is the record of where the ink was; one resolver answers with the live
   segment's current shape, or the stored shape when the segment was deleted. One shape for
   all four, no new column on any of them; an old record reads as having none.
-- `source.point.unpointed-anchor-follows-its-box` — **[GAP]** (#4932) an anchor with no segment id, whose
+- `source.point.unpointed-anchor-follows-its-box` — **[PARTIAL]** (#4932) an anchor with no segment id, whose
   rectangle equals a box of a converted result, is resolved through that box's segment at
   read time, storing nothing, so a mark drawn before conversion follows its box when it moves.
   The match is made against the result's kept block, whose boxes never move, so it can still
   be found after the box has moved. The read carries the resolved shape beside the stored
   one, and the app's one accessor for a mark's rectangle uses it (today every mark is drawn
   from its stored rectangle and stays behind when its box moves, before or after conversion).
+  Was [GAP]. Built for marks: `resolve_anchor`
+  (`fichero-server/src/fichero_server/api/routes/document/segment_conversion.py`) answers at read time and writes
+  nothing; a mark's read and its list carry `resolved_anchor` beside the stored one, the crop is cut from the
+  resolved place, a mark drawn free stays where it was drawn, and a mark on a deleted line keeps its place and
+  says the line is gone (`fichero-server/tests/unit/api/test_anchor_resolution.py::TestAMarkFollowsItsLine`,
+  `::TestAMarkDrawnFreeStaysWhereItWasDrawn`, `::TestAMarkOnADeletedLine`, `::TestTheCropIsCutFromWhereTheLineIs`;
+  after the result's block is gone,
+  `fichero-server/tests/unit/maintenance/test_converted_box_origins.py::test_a_mark_drawn_before_conversion_follows_its_box_without_the_block`).
+  The app's one accessor for a mark's rectangle uses the resolved one
+  (`fichero/Tests/Unit/general/Services/AnnotationWireMappingTests.swift`, `aMovedLineTakesItsMarkWithIt`).
+  Not built: a claim's read carries no resolved anchor (`::TestAClaimIsNotWiredYetAndThatIsDeliberate` in
+  `test_anchor_resolution.py`), so a claim saved with a rectangle still draws at the old place after its box
+  moves; a claim that points by character span follows the move
+  (`fichero-server/tests/unit/api/test_segment_conversion_action.py::test_a_record_that_finds_its_pixels_by_char_span_follows_the_move`).
 - `source.statement.old-segment-field-left-alone` — **[OK]** (→ #4932) the claim field
   `source_segment_id`, which predates this model and names an entry in a segmentation artifact,
   keeps its meaning and its data, is described as such in the contract, and is never given a
@@ -990,16 +1189,48 @@ Pointing and statements
 > (`test_all_four_carriers_gain_the_lasting_id_with_no_new_column`), and it is
 > the half worth guarding.
 
-- `source.statement.both-ways` — **[GAP]** (#4932) from a segment, what is said about it; from a statement, its
+- `source.statement.both-ways` — **[PARTIAL]** (#4932) from a segment, what is said about it; from a statement, its
   ink.
+  Was `[GAP]`. Built, from a segment: the Inspector's statements list the claims anchored on the
+  selected segment and the entities mentioned on it, each opening its claim or entity in the
+  knowledge views, hidden on a segment nothing is said about
+  (`fichero/fichero/Views/Inspector/Source/Sections/InspectorStatementsSection.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/InspectorStatementsTests.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testWhatIsSaidAboutALineListsItsClaimAndMentionAndOpensEach`). From a statement to its ink is
+  the reveal owned by `kg.read.sentence-opens-source-highlighted` in
+  `../kg/kg-readable-representation.md`, which is tagged broken there.
 
 Identity, continued
 - `source.segment.match-record` — **[OK]** (#4922; pinned by `tests/unit/api/test_segments_matches_forwarding.py::TestMatchRecord::test_propose_as_tool_accept_as_person_tool_accept_refused`) "this new segment is that old one" is a record of its own
   with an author and certainty; ids do not move; a machine may propose, a person accepts.
+  Built: a match between segments of two different documents is refused
+  (`fichero-server/tests/unit/api/test_segments_multiuser_access.py::test_match_propose_refuses_segments_on_different_documents`).
+  Not yet: withdrawing a proposal (`segment.match_withdraw`, the undo of a propose) removes the match row
+  outright, so a redone proposal has a new id (`source.editor.redo-works` in `segment-editor.md`, #4957).
+  Built, app half (#5165): the Segments pane's head shows the count of proposed matches when some
+  wait, and lists each with what it was, who proposed it and how sure, with Accept and Reject as
+  audited actions (`SegmentService.proposedMatches`, `fichero/fichero/Models/SegmentsGather.swift`,
+  `fichero/fichero/Views/Segments/SegmentsGatheredList.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+  `testAPagesProposedMatchesAreListedAndAcceptAndRejectSendTheirVerbs`). Carrying across from that
+  list is `source.segment.carry-from-the-review` below (#5165).
 - `source.segment.forwarding-notes` — **[OK]** (#4922; pinned by `tests/unit/api/test_segments_matches_forwarding.py::TestForwardingNotes::test_merge_split_delete_chain_resolves_in_one_call`) a merged, split or deleted segment leaves a permanent
   forwarding note; following an old id is one call; the walk raises past 64 steps; a merge
   into a segment that already forwards to the source is refused; a trail ending in a delete
   says so.
+  Built: only live segments take part. Merge, split and carry refuse a segment that was deleted or merged
+  away, and a `keep_id` that is not live (`SegmentNotLive`), so a delete never turns into a merge
+  (`fichero-server/tests/unit/api/test_segments_matches_forwarding.py::test_merge_refuses_a_not_live_participant`,
+  `::test_merge_refuses_a_not_live_keep_id`, `::test_split_refuses_a_not_live_segment`,
+  `::test_carry_refuses_a_not_live_end`). A diamond is not a loop: when a line is split and its parts are
+  merged again, the walk skips an id it has already reached and lists each live id once
+  (`::test_the_diamond_split_into_two_then_both_merged_into_a_third`). After a split the answer lists every
+  live part and names the primary one: the part that kept the id, else the first part listed when the split
+  was made (`::test_primary_live_id_after_a_split_is_the_requested_id_itself`,
+  `::test_primary_live_id_is_the_first_part_listed_when_the_split_was_made`). Undoing a split soft-deletes its
+  parts and leaves a note for each, so no segment row is ever removed
+  (`fichero-server/tests/unit/api/test_segments_versions.py::test_unsplit_writes_a_forwarding_row_whose_audit_id_resolves`).
 - `source.segment.citable` — **[OK]** (#4922; pinned by `tests/unit/api/test_segments_matches_forwarding.py::TestCitableReference::test_reference_resolves_through_locations_resolve`) a segment has one stable reference that opens it in the app and
   resolves over MCP and the command line, following forwarding notes. Scope checked 2026-09-26:
   the citation pins the HTTP route only. The `fichero_segment_reference` MCP tool and the CLI's
@@ -1007,6 +1238,14 @@ Identity, continued
   pinned by a test, and this line names them. Kept [OK] rather than downgraded because the
   capability is present, unlike `source.pass.working`, where the Reader demonstrably does not use
   what its sentence claimed.
+  Built, app half (#5164, macOS): Copy Reference in the Inspector's Links section copies
+  `fichero:segment/…`, and the app's URL handler parses such a link, resolves it and opens its page
+  with the segment selected, following a merge (`fichero/fichero/Models/SegmentReference.swift`,
+  handled in `fichero/fichero/FicheroApp.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/SegmentReferenceTests.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testASegmentReferenceURLResolvesToItsPageAndFollowsAMerge`). iOS and saying why a link did not
+  open are `source.segment.reference-opens-on-every-device` below (#5164).
 - `source.segment.time-span` — **[GAP]** (#4933) a segment of a recording is a stretch of time (with an area,
   for video) and behaves as any other segment.
 - `source.segment.opening` — **[GAP]** (#4927) a shape drawn across two facing pages belongs to the opening and
@@ -1019,12 +1258,33 @@ Identity, continued
   in millimetres.
 - `source.edit.stale-is-refused` — **[OK]** (#4923; pinned by `tests/unit/api/test_segments_versions.py::TestStaleIsRefused::test_two_updates_against_version_one_the_second_is_refused`) an edit made against an old version of a segment is
   refused, with what changed.
-- `source.derived.recomputable` — **[OK]** (#4925 closed; `test_segment_pictures.py::TestAPictureIsWorkedOutNeverARecord`) pictures, search entries, vectors and word-level analysis
+  Built: the version is compared inside the action's own transaction (`SegmentStale`, 409, naming the expected
+  and current versions and the fields that differ), so of two edits racing on one version exactly one lands
+  (`fichero-server/tests/unit/api/test_segments_versions.py::test_two_threads_racing_the_same_expected_version_exactly_one_wins`).
+  An undo names the version its action left, so undoing a change that is no longer the latest is refused the same
+  way (`::test_update_update_undo_the_first_is_refused_as_stale`). Merge, split and carry, and their inverses,
+  take the expected version of every segment they touch
+  (`fichero-server/tests/unit/api/test_segment_undo_refuses_after_others_edit.py`). Undelete, unmerge and unsplit
+  refuse when the segment's pass or parent is no longer live (`::test_undelete_refuses_into_a_deleted_pass`,
+  `::test_undelete_refuses_under_a_deleted_parent`, `::test_unmerge_refuses_into_a_deleted_pass`,
+  `::test_unsplit_refuses_into_a_deleted_pass` in `test_segments_versions.py`).
+- `source.derived.recomputable` — **[PARTIAL]** (#4925 closed; → #5547, #5597; `test_segment_pictures.py::TestAPictureIsWorkedOutNeverARecord`) pictures, search entries, vectors and word-level analysis
   name the segment, reading, model and version they came from, and are absent when not made.
+  Was [OK]. Built and pinned for pictures only. Not built for the other three (2026-11-30): a vector
+  names no segment (`db/embeddings.py` embeds passages of a document's text), a search entry names
+  segments only for a scoped search on a name (`source.search.hit-names-its-segments` in
+  `source-model.md`), and no word-level analysis is kept
+  (`source.analysis.word-level-on-a-reading` in `source-model.md`).
 
 The read seam and events
 - `source.seam.read-either-store` — **[OK]** (#4919; pinned by `tests/unit/api/test_segments_route.py::TestReadEitherStore::test_one_provisional_segment_per_box_rect_for_rect`) one engine call returns a source's segments whether they
   live in a block of boxes or in segment records; its answer has the same shape either way.
+  Built (slice 1b, #4919): each segment carries its `page_index`, so a multi-page PDF shows each page only its
+  own boxes; a pass carries the result's own `text`, which a segment's `char_start` and `char_end` count into
+  and which is never rebuilt by joining box texts; a pass's `provider` is the result's provider, not its type
+  (`fichero-server/tests/unit/api/test_segments_route.py::test_each_segment_carries_its_page_index_and_filtering_isolates_pages`,
+  `::test_pass_text_indexes_correctly_and_is_never_a_join_of_box_texts`,
+  `::test_pass_provider_is_the_artifacts_provider_not_its_type`).
 - `source.seam.maker-for-each-segment` — **[OK]** (#4919; pinned by `tests/unit/api/test_segments_route.py::TestSegmentProvenanceKind::test_artifact_with_provider_user_is_human_throughout`) every segment read through the seam says
   who made it, in the one maker vocabulary, set by the engine: a person when the box itself
   proves a person drew it, otherwise its pass's maker; never supplied by a caller, never
@@ -1037,8 +1297,22 @@ The read seam and events
   before and after conversion).
 - `source.seam.provisional-ids-refused` — **[OK]** (#4919; pinned by `tests/unit/api/test_segment_readings.py::TestRefusals::test_a_provisional_segment_id_is_refused_on_a_write`) an id read from a block of boxes is marked
   provisional, and every write path refuses one with a typed error.
+  Tests: one parametrized test sends a `legacy:` id in every id field of every segment write route and expects a
+  422, never a 500
+  (`fichero-server/tests/unit/api/test_segments_matches_forwarding.py::test_a_legacy_id_is_refused_with_422_on_every_write_route_field`).
 - `source.events.segment-ids` — **[OK]** (#4920; pinned by `tests/unit/api/test_change_stream_segment_ids.py::TestChangeSpecReachesSubscriber::test_changespec_segment_and_pass_ids_reach_the_subscriber`) a change event names the segments and passes that changed, so a
   window updates those and nothing else.
+  Built: the id lists an event carries are declared once, `CHANGE_ID_LISTS` in
+  `fichero-server/src/fichero_server/api/change_stream.py`; the action registry's emit and the activity stream's
+  fold (which feeds remote windows) both loop over it, so a list added there reaches both paths with no further
+  edit. `emit_change` removes duplicates from every id list and keeps the order given (it does not sort); an event
+  with only `segment_ids` does not fill `document_ids`. Tests:
+  `fichero-server/tests/unit/api/test_change_stream_segment_ids.py::TestChangeIdListsTuple`,
+  `::TestRoundTripEveryDeclaredKindBothPaths`, `::TestDeduplicationKeepsOrder`,
+  `::TestSegmentIdsAloneDoNotPopulateDocumentIds`. The app cannot read the engine's tuple, so a committed fixture
+  of one event carrying every declared list is compared (never written) by `::TestCrossLanguageContractFixture`
+  and decoded by `fichero/Tests/Unit/general/Transport/ChangeEventIdListsContractTests.swift`; a list added in the
+  engine and not in the app fails there.
 
 Storage
 - `source.store.one-page-per-conversion` — **[OK]** (→ #4924) no action converts more than one
@@ -1066,6 +1340,15 @@ Storage
   `fichero-server/tests/unit/models/test_segment_conversion_rows.py::TestTheNamespaceAndTheIds::test_the_same_box_gets_the_same_id_every_time`.
   This is what lets the eager runner and a first edit race without either undoing the other:
   they arrive at the same ids, so the second is a no-op rather than a duplicate.
+  Built: a converted segment is a new row at version 1; conversion writes no version row and no forwarding note
+  (a provisional id named a position and was never a lasting id)
+  (`fichero-server/tests/unit/api/test_segment_conversion_action.py::test_no_version_rows_are_written_at_conversion`).
+  The conversion's audit record holds counts and the results' ids, not one id for each segment, and stays under
+  10 kB on a dense page (`::test_the_payload_carries_counts_and_ids_never_twenty_thousand_ids`). Saving a row
+  whose id exists overwrites it, so the guard against converting twice is a look for the result's pass inside the
+  transaction, not the primary key (`::test_a_pass_already_there_stops_the_conversion_even_if_the_marker_is_not`,
+  `::test_the_winners_moved_box_is_still_moved`, `::test_two_threads_racing_one_page_convert_it_once`). Only a
+  converted box has a repeatable id: a box a person adds afterwards takes an ordinary new id.
 - `source.store.converted-boxes-keep-their-maker` — **[OK]** (→ #4924) converted boxes are stored as
   their maker's (machine, the person who drew them, or unknown), never as the person whose edit
   caused the conversion; only the edited segment becomes that person's. Tested by
@@ -1080,6 +1363,20 @@ Storage
   and `fichero-server/tests/unit/api/test_live_geometry_projection.py`. "One order" is load-bearing and is
   not the same order as the derived text's — see the three orderings named in
   `segment_readings.py::_segment_order_key`; a fourth would break exactly this behaviour.
+  Built: the older regions route (`PUT /api/artifacts/{artifact_id}/regions`) always runs
+  `segment.convert_and_edit`, one audit row and one undo step for each edit. A position the app sends is a place
+  in the list of live rows in that one order, never a stored box index, and a position past the end is a 422
+  (`fichero-server/tests/unit/api/test_first_edit_conversion.py::test_an_index_past_the_end_is_a_typed_422`). A
+  combined box keeps the id and the slot of its lowest member, and its undo takes back both the merge and the
+  reshape (`::test_a_combined_box_lands_in_the_lowest_members_slot`,
+  `::test_undo_then_redo_of_a_combine_round_trips_through_the_seam`). An added box sorts after every converted
+  box. A moved box's polygon is mapped from the old rectangle onto the new one (`carried` in
+  `fichero-server/src/fichero_server/api/routes/document/segment_conversion.py`; no test names it, and
+  several shapes or a rotation are not mapped). The stored block is read raw only by the callers
+  `scripts/check_raw_geometry_readers.py` lists
+  (`fichero-server/tests/unit/scripts/test_check_raw_geometry_readers.py`); every other reader goes through
+  `live_geometry`. The block's `curation_log` stops at a page's first edit: from then on the history is the
+  segment's versions, its forwarding notes and the audit record, and no second log is kept.
 - `source.store.conversion-reports-exact-matches` — **[OK]** (#4924; pinned by `fichero-server/tests/unit/api/test_segment_conversion_action.py::TestSliceSixRepointsNothing::test_all_four_anchored_kinds_are_found_and_reported`, with `test_no_record_is_written_to_at_all` and `test_a_record_that_only_nearly_matches_is_not_reported` in the same class) the converting action lists each reading,
   mark, support and claim whose rectangle matches a converted box exactly, with the segment id
   it would take, and changes none of them. (Replaces `…conversion-repoints-exact-matches`,
@@ -1089,16 +1386,57 @@ Storage
   same ids the whole-project conversion would give it; undo takes back the edit and keeps the
   records. (Replaces `source.store.ids-on-first-edit`: by the ruling of 2026-09-20 this is no
   longer how a project is converted, it is how an edit gets ahead of the conversion.)
+  Built: the refusals of the converting action. The result named must belong to the page named, else a 422 and
+  nothing written; the permission check reads the two ids separately, so without this a person allowed two pages
+  could convert one with the other's result
+  (`fichero-server/tests/unit/api/test_conversion_undo_and_refusals.py::test_an_artifact_from_another_document_is_a_422_through_the_route`).
+  The same check stands on `segment.pass_create` for the result a pass names (#4958;
+  `fichero-server/tests/unit/api/test_segments_multiuser_access.py::test_pass_create_refuses_an_artifact_from_a_different_document`,
+  `::test_pass_create_refuses_a_nonexistent_artifact`), because the seam fills a pass's words from that result.
+  A viewer's first edit is refused before anything converts: no segment row, no marker
+  (`fichero-server/tests/unit/api/test_segment_conversion_multiuser.py::test_a_viewers_first_edit_is_refused_and_writes_nothing`).
+  A failure on any result rolls the whole page back and leaves no audit row
+  (`fichero-server/tests/unit/api/test_segment_conversion_action.py::test_a_failure_on_the_third_artifact_rolls_back_the_first_two`,
+  `::test_a_failed_conversion_leaves_no_audit_row`). Undo of a conversion that carried no edit is refused
+  (`::test_a_conversion_that_carried_no_edit_has_no_inverse`). A tool that would write boxes onto a converted
+  result is refused (`assert_geometry_writable`). An added box that carries typed text is refused
+  (`TextNeedsReadings`, 422;
+  `fichero-server/tests/unit/api/test_artifact_regions_edit.py::test_an_add_carrying_typed_text_is_refused_until_readings_exist`);
+  the refusal is still in the code although readings are on segments since slice 8.
 - `source.store.bounded-reads` — **[OK]** (#4921; pinned by `tests/unit/api/test_segments_write_actions.py::TestRecordPerSegment::test_lines_of_this_pass_and_children_of_this_region_are_single_filtered_queries`) a page's segments come back by kind and by area, never "all
   of a project"; one page at one kind returns in under 200 ms with 200,000 segment records in
   the source (threshold in the morning file).
+  Built: the bound is on the route's answer as a client receives it, not on the SQL alone. Reading by area takes
+  a rectangle, `area=x,y,w,h` in fractions of the image, and returns every segment whose box intersects it: a wide
+  segment centred outside the area, and a small one whose box crosses in from the next tile, both come back, and
+  one wholly outside does not
+  (`fichero-server/tests/unit/api/test_segments_write_actions.py::test_area_returns_a_wide_segment_centred_outside_it_but_not_one_wholly_outside`,
+  `::test_area_returns_a_small_segment_straddling_the_tile_edge_into_the_area`). The tile grid a segment is filed
+  under is the engine's own detail and no route parameter names it. A read with no document id is refused
+  (`::test_a_read_with_no_document_id_is_refused`). Measured: one page at one kind with 200,000 segments in the
+  source, under 200 ms (`::test_one_page_one_kind_at_200k_segments_in_the_source_returns_in_under_200ms`); a
+  dense page (20,000 segments on one page) by kind and by area, under 300 ms
+  (`::test_dense_page_by_kind_and_by_area_returns_in_under_300ms`; raised from 200 ms on 2026-10-30 after it
+  measured 215 to 220 ms both before and after the change under suspicion). A whole dense page in one read is
+  `source.store.dense-page-reads-whole-in-bound` below.
 - `source.store.record-per-segment` — **[OK]** (#4921; pinned by `tests/unit/api/test_segments_write_actions.py::TestRecordPerSegment::test_lines_of_this_pass_and_children_of_this_region_are_single_filtered_queries`) the store can answer questions about single segments
   (the lines of a page; a word's history; all segments in a hand).
+  Built: writing many segments at once (`segment.create_many`) is one audited action, all or nothing: when its
+  audit write fails no segment row remains
+  (`fichero-server/tests/unit/api/test_segments_write_actions.py::test_create_many_is_one_atomic_action_a_failed_audit_write_leaves_no_rows`).
+  The bulk save joins the caller's transaction and takes the transaction gate before the connection lock, the
+  order every other write uses, so an importer's batch does not deadlock against a person's open edit
+  (`fichero-server/tests/unit/db/test_db_batch_and_compaction.py::test_save_many_does_not_deadlock_against_an_ambient_transaction_on_another_thread`).
 - `source.store.never-converted-by-a-migration` — **[OK]** (#4924; pinned by `fichero-server/tests/unit/models/test_store_never_converted_by_a_migration_to_spec.py`) no migration, script, second engine or
   command-line process ever writes a segment record into an existing project; opening a
   project adds empty tables and columns and nothing else. (Replaces
   `source.store.no-batch-rewrite`, overturned 2026-09-20: a whole project IS converted, but
   only by the running app's engine, a page at a time.)
+  Tests: a library file made before the segment tables existed is opened twice; the tables and indexes appear,
+  no segment row is written and no earlier row changes
+  (`fichero-server/tests/unit/db/test_segment_migration.py::test_opening_an_old_library_twice_adds_the_tables_and_indexes_touches_no_row`,
+  `::test_opening_a_real_library_twice_touches_no_pre_existing_row`). Not built: a read-only way of opening a
+  library; if one is added it must skip making tables, and the seam must read a missing table as no rows.
 
 Converting a whole project (ruled 2026-09-20; built after readings are on segments)
 
@@ -1188,6 +1526,10 @@ Converting a whole project (ruled 2026-09-20; built after readings are on segmen
   not use; a project reporting no tables is treated as blindness and not as cleanliness
   (`fichero-server/tests/unit/maintenance/test_project_conversion_preflight.py::TestIsThereAWayBack`, and
   `::TestTheReport::test_the_snapshot_stays_pinned_until_the_run_is_finished_and_seen`).
+  Built: the pin is the existing `LibrarySnapshot.is_pinned` flag, which the snapshot retention
+  already skips; the runner sets it (`maintenance/project_conversion.py::_pin`) and adds no second
+  mechanism. A snapshot that is proved but could not be pinned does not refuse the run; the report
+  carries the snapshot's id either way.
   **The copy is checked against the project AS IT WAS AT THE COPY** (→ #5562): every table's
   rows are counted under the same locks as the copy, once before its checkpoint and once after,
   and the copy is retried (bounded, then refused as busy) when a connection outside the engine's
@@ -1223,6 +1565,9 @@ Converting a whole project (ruled 2026-09-20; built after readings are on segmen
   resumed run ends EXACTLY where an uninterrupted one would, a third run writes nothing and files
   no report, and progress survives a close and reopen
   (`fichero-server/tests/unit/maintenance/test_project_conversion_resume.py::TestStoppingAndResuming`).
+  Built: no cursor is stored. What is left is asked of the database each time (results with boxes
+  and no conversion marker), so a quit, a crash or a second run cannot make it wrong
+  (`maintenance/project_conversion.py`).
 - `source.convert.half-done-reads-the-same` — **[OK]** (#5986: the CHECKPOINT refused after the first converted page met a transaction no Database recorded, a one-row read's result left open on an idle connection; every result is now read to the end, `fetch_one`, #6236; → #4998) at every moment of a conversion,
   every reader gets the same answer for every page as before it started, but for the ids. Pinned
   across surfaces rather than one: the page text at every point, a claim anchored by rectangle
@@ -1236,6 +1581,10 @@ Converting a whole project (ruled 2026-09-20; built after readings are on segmen
   artifact, which no engine producer wrote); `POST /api/conversion/{run_id}/seen` records that a
   person saw it, which is what releases the snapshot. Pinned by
   `fichero-server/tests/unit/maintenance/test_conversion_starts_on_open.py::test_the_status_route_reports_the_run_what_is_left_and_what_was_not_converted`.
+  Built: the report is its own table in the LIBRARY's database (`models/conversion.py::ConversionRun`),
+  not an activity record (ruled 2026-09-26, recorded in that file): activities are deleted by age
+  (`workflows/activity_store.py::delete_old`) and live in another database file, while this report must
+  be kept, must travel with the library, and has a field that changes later (`seen_at`).
 - `source.convert.words-move-with-the-boxes` — **[PARTIAL]** (#4998, #5066) once readings are on segments, converting a page
   also gives each segment its words as a reading with its maker, so the old block is no longer
   the only home of the text and a converted result can be deleted again. The words half is built
@@ -1289,6 +1638,9 @@ image and picture from the engine, MCP, the command line and the app.
   word pass keeps running, but they are stored compactly: one packed row per line holding that line's
   words with integer coordinates, not one row per word (about 2 MB a photo is too much). See
   `source.words.packed-per-line`.
+- **2026-11-30 (history):** `build-notes-shapes-and-anchor.md` (slice 7, shapes beyond the rectangle,
+  #4925) and the vocabulary, tools and worked examples of `source-survey.md` (survey of 2026-09-19)
+  that this slice rests on were folded into this spec and removed.
 
 ## Open questions
 
@@ -1310,12 +1662,32 @@ picture to the shape.
 
 - **Ruled 2026-10-29 (owner, paraphrased), check the lines:** asked per project in Set Up with a suggested default; runs wherever a model can run, through the same placement as the other steps; must catch words dropped inside the reading order, not only marginalia, so a second free measure (uncovered ink inside the line, or characters against width) scopes it beside the ink-outside measure. The default model is the Read step's when it is a vision model, else the local vision model; 3 % ink outside, 15 % uncovered ink and 60 % of the characters-per-width median are the thresholds, each per project. Nothing is open.
 
+## History
+
+- **2026-11-30:** the build notes for slices 2 to 6 (the identity and storage build notes: the change stream's
+  segment ids, the segment and pass records, matches and forwarding notes, versions, first-edit conversion) were
+  folded into the behaviours above as `Built` notes, and the file was removed. The app's first slice went to
+  `segment-editor.md` (`source.app.*`), and the two library-name behaviours to `source-model.md`.
+- **2026-11-30:** the build note for slices 8 to 10 (readings, the cascade, orders and links) and the
+  acceptance run of 2026-09-27 were folded in and their files removed. Slice 8b (whole-project
+  conversion) is held by `source.convert.*`, slice 10 by `source.order.named-multiple`,
+  `source.order.next-previous`, `source.segment.flow` and `source.link.*`; the acceptance run's
+  order findings are on `source.order.named-multiple` and its list timings on
+  `source.store.dense-page-reads-whole-in-bound`.
+- **2026-11-30:** the UX-wiring audit of 2026-09-27 (where the app reaches what the engine does) and
+  the Inspector build note of the same day were folded into the owner specs and removed. Held here
+  as `Built, app half` notes: `source.segment.versioned-alone`, `source.segment.curved-baseline`,
+  `source.segment.picture-by-shape`, `source.segment.flow`, `source.segment.table-cells`,
+  `source.pass.named-authored`, `source.order.next-previous`, `source.link.typed`,
+  `source.statement.on-segment`, `source.statement.both-ways`, `source.segment.match-record` and
+  `source.segment.citable`. The Inspector's rulings are in `segment-editor.md`.
+
 ## Triaged from the backlog (2026-10-04)
 - `source.tool.each-model-gets-its-own-call` **[GAP]** (#5026): when the same scope goes to more than one model, each model gets its own call, fanned out, never one combined call.
 - `segments.claims-carry-box-anchor` — **[GAP]** (#970) a claim extracted from transcribed text carries the box/segment it was read from
 - `geometry.review-word-boxes-on-ink` — **[GAP]** (#4615) word boxes in the Transcription Review artifact sit over the right ink (data-side defect on 9_Hoja_534_Recto).
 - `source.pass.nothing-drawable-never-covers` **[PARTIAL]** (#4955; the covering half: `test_the_engine_serves_the_drawn_pass.py`; the page saying so, served as `PassRead.shapeless` on the working pass when another pass is drawn: `fichero-server/tests/unit/api/test_pass_nothing_drawable_never_covers_to_spec.py`, written 2026-10-17 and not yet run; owed: the OpenAPI/Swift regen and the app's note): a result whose shapes are all unusable (zero width or height) never hides a lower-ranked result that has boxes to draw, and the page says the chosen result had no usable shapes. (Items 1-3 and the audit-id fix landed in cb304e65a.)
-- `source.store.dense-page-reads-whole-in-bound` **[PARTIAL]** (#4956; the read half: `fichero-server/tests/perf/test_dense_page_whole_read_perf.py`): a dense page (20,000 segments) reads whole, with no filter and cold, in **500 ms, a TARGET** (ruled 2026-10-17; never a measured fact: it is measured by that named perf test on the M4, idle, and the test asserts it only then). One unmeasured run on the busy Pro M1 took 7.2 s, so the read does not meet the target yet and needs work; and moving one box on an already converted page does not re-read every result on that page.
+- `source.store.dense-page-reads-whole-in-bound` **[PARTIAL]** (#4956; the read half: `fichero-server/tests/perf/test_dense_page_whole_read_perf.py`): a dense page (20,000 segments) reads whole, with no filter and cold, in **500 ms, a TARGET** (ruled 2026-10-17; never a measured fact: it is measured by that named perf test on the M4, idle, and the test asserts it only then). One unmeasured run on the busy Pro M1 took 7.2 s, so the read does not meet the target yet and needs work; and moving one box on an already converted page does not re-read every result on that page. Was measured on a real page on 2026-09-27 (the acceptance run; MacBookPro17,1, M1, macOS 27.0, engine from source, median of 5 runs after one discarded cold run, 1-minute load about 15, so void by the trial's rule): listing the segments of the densest test-corpus page (4,525 segments) took 381 ms (max 797 ms), a 20-segment page 20 ms, the library-scoped list paged by 1,000 over 6,739 segments 583 ms, and one line's readings 4.3 ms.
 - `source.pass.keeps-its-own-text` **[GAP]** (#5067): a pass holds its own whole text, even with no lines or with lines that come later, a source may carry several text passes and the person chooses the canonical one, and workflows write their text as a pass, including when they run on lines. (Ruled by the maintainer 2026-10-01.)
 - `source.segment.reference-opens-on-every-device` **[GAP]** (#5164): a fichero:segment link opens its page with the segment selected on iOS as on the Mac, and a link that cannot be resolved says why instead of only beeping. (Links section 13494cbb7 and the macOS handler e041b2882 landed; `source.link.any-depth` and `source.form.label-and-answer` stay owed.)
 - `source.segment.carry-from-the-review` **[GAP]** (#5165): after accepting a proposed match in the Segments pane, the person can carry its readings and marks across from the same list, and the head's count updates as soon as a match is reviewed. (Review itself landed in fca401334.)
