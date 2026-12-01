@@ -75,10 +75,8 @@ app-scoped singleton, not a window or scene property. It composes:
 
 **Started from `applicationDidFinishLaunching`, stopped from `applicationWillTerminate`**
 (confirmed by direct comment and code at `FicheroApp.swift:15`, `:28`) — exactly #3947's
-structural ask, not a window's `.task`. `shouldReuseExistingConnection`
-(`EmbeddedBackendService+Lifecycle.swift:85`) — the reuse guard #3947 explicitly said to delete
-— still exists in source but has **zero call sites** outside its own definition (confirmed by
-grep): dead code, not a live bug, but not physically removed either.
+structural ask, not a window's `.task`. `shouldReuseExistingConnection`, the reuse guard #3947 said to delete, had no call site and is deleted
+(`engine.dead-reuse-guard-not-removed`).
 
 **Ownership** is a pure, derived-once function (`EngineOwnership`,
 `EmbeddedBackendService+Ports.swift:11`) — `.ownedEmbedded` / `.adoptedExternal` — computed from
@@ -182,8 +180,7 @@ very engine spawn those tests exist to exercise.
   `applicationWillTerminate`; no `WindowGroup`/scene owns or triggers it. Pinned:
   `StartupWorkGateTests` ("engine spawn is triggered from the AppDelegate, not a window .task",
   "main WindowGroup observes UI without owning backend lifecycle"). The historical reuse-guard
-  workaround (`shouldReuseExistingConnection`) is confirmed dead code (zero call sites), not
-  deleted — see `engine.dead-reuse-guard-not-removed` below.
+  workaround (`shouldReuseExistingConnection`) is deleted: see `engine.dead-reuse-guard-not-removed` below.
 - `engine.ownership-is-a-pure-function` — **[PARTIAL]** (#3947, → #4057) `EngineOwnership`
   (`.ownedEmbedded`/`.adoptedExternal`) is derived once from `(strategy, transportMode,
   portResolution)`, not `#if os` or a view-level heuristic — the governing property the EPIC
@@ -195,10 +192,10 @@ very engine spawn those tests exist to exercise.
   encode a genuinely remote Mac/iOS client, not just local-embedded-vs-adopted). Whether a third
   case is still needed for the remote-client class of "which buttons may exist" decisions was not
   re-checked this pass.
-- `engine.dead-reuse-guard-not-removed` — **[GAP]** (#3947) `shouldReuseExistingConnection`
-  still exists in source with zero callers — the EPIC's own explicit instruction ("Delete the
-  WindowGroup `.task` and `shouldReuseExistingConnection` with it") is half-done: the `.task`
-  trigger is gone (confirmed), the dead function it left behind is not.
+- `engine.dead-reuse-guard-not-removed` — **[PARTIAL]** (#3947) `shouldReuseExistingConnection` is deleted
+  with the suite that tested only it (`ConnectionReuseDecisionTests`), as the EPIC asked ("Delete the WindowGroup
+  `.task` and `shouldReuseExistingConnection` with it"); it had no caller. `StartupWorkGateTests` still fails if
+  the main WindowGroup names it. PARTIAL: Swift, deleted without a build.
 
 ### B. Respawn, port conflict, and the crash budget
 
