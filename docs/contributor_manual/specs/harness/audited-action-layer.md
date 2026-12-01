@@ -205,7 +205,7 @@ parallel pattern to keep.
   `test_action_layer_batch3.py` (`TestClaimEmbedAction`, `TestEntityEmbedAction`,
   `TestSetExternalAuthorityEnabledAction`, `TestPykeenCreateReviewAction`,
   `TestPykeenDecideReviewAction`).
-- `audit.wrapping-a-route-preserves-its-openapi-surface` — **[PARTIAL]** (#4846) wrapping a
+- `audit.wrapping-a-route-preserves-its-openapi-surface` — **[OK]** (#4846) wrapping a
   bare route to call `registry.invoke` internally must not change the OpenAPI document — three
   concrete traps found and avoided while doing this (2026-09-18): (1) adding
   `Depends(action_context)` as a NEW parameter adds header parameters
@@ -217,8 +217,10 @@ parallel pattern to keep.
   original one-line docstring DELETES that operation's description, a diff in the other
   direction (a lesson named in that same landing's own commit message). Verified via
   `build_openapi_schema()` byte-identical checks in the fixing commits (e06b12551, 7523bcf95) —
-  by hand, commit by commit. No standing regression test exists that would catch a FUTURE
-  route-wrapping change breaking either direction — filed as #4846.
+  by hand, commit by commit. Pinned: `test_route_wrapping_preserves_openapi.py` holds
+  `assert_openapi_unchanged(before_app, after_app)` (reusable for any route-wrapping change) and one
+  case per trap — the right wrapping keeps the document identical; a new `Depends(action_context)`,
+  an added docstring and a removed docstring each show as a diff.
 
 ### C. Attribution — the actor recorded is the real one
 
