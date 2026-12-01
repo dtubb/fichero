@@ -140,6 +140,17 @@ final class EngineLifecycleController {
                 logger.info("Supervised backend drop: auto-restart recovered on attempt \(attempt) (#4064)")
                 return // recovered — no modal
             }
+            // #4561: another engine holds the socket, so every further spawn dies the same way. The
+            // connect sequence has already put up the conflict choice or the "Another engine is already
+            // serving on this socket" diagnosis; the next attempt is the person's (Retry / Stop it / Use it).
+            if Self.foreignEngineEndsAutoRestart(
+                awaitsAChoice: appState.engine.awaitsAChoice, lastReadiness: backendService.lastReadiness
+            ) {
+                logger.error(
+                    "Supervised backend drop: another engine serves this socket — not restarting again (attempt \(attempt), #4561)"
+                )
+                return
+            }
             // Backoff before the next attempt: 10 s doubling, capped at 5 minutes (#6176).
             if attempt < maxAttempts {
                 let backoffSeconds = EngineRestartPolicy.backoffSeconds(afterAttempt: attempt)
@@ -151,6 +162,15 @@ final class EngineLifecycleController {
             "Supervised backend drop: auto-restart exhausted after \(attemptsUsed) attempts — surfacing Retry/Quit modal (#4064)"
         )
         appState.showBackendDropModal = true
+    }
+
+    /// Pure: after a failed restart attempt, is another one futile because an engine the app did not
+    /// launch serves the socket (#4561)? True when the pre-flight raised the conflict (`awaitsAChoice`)
+    /// or the spawned child's readiness wait read a foreign launch id (`.identityMismatch`).
+    static func foreignEngineEndsAutoRestart(awaitsAChoice: Bool, lastReadiness: EngineReadiness?) -> Bool {
+        if awaitsAChoice { return true }
+        if case .identityMismatch = lastReadiness { return true }
+        return false
     }
 
     /// Pure: should the Retry/Quit modal be shown after a supervised

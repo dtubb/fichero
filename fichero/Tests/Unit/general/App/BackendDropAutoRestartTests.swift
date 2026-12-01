@@ -112,6 +112,24 @@ struct BackendDropAutoRestartTests {
             isReady: false, crashBudgetExhausted: true, attemptsUsed: 1, maxAttempts: 3
         ) == true)
     }
+
+    // MARK: - (c) A foreign engine on the socket ends the auto-restart at once (#4561)
+
+    @Test("one identityMismatch ends the auto-restart: no second spawn against a foreign engine")
+    func foreignEngineEndsAutoRestart() {
+        // The spawned child's readiness wait saw another engine's launch id.
+        #expect(EngineLifecycleController.foreignEngineEndsAutoRestart(
+            awaitsAChoice: false, lastReadiness: .identityMismatch(pid: 1975)))
+        // The pre-flight found the socket live and raised the conflict window before any spawn.
+        #expect(EngineLifecycleController.foreignEngineEndsAutoRestart(awaitsAChoice: true, lastReadiness: nil))
+        // An engine that is slow, dead or refusing the token is still ours to restart.
+        for reading: EngineReadiness? in [nil, .notResponding, .authRejected, .ready] {
+            #expect(!EngineLifecycleController.foreignEngineEndsAutoRestart(awaitsAChoice: false, lastReadiness: reading))
+        }
+        // What the person reads instead of a sixth spawn.
+        #expect(EmbeddedBackendService.foreignEngineDiagnosis(pid: 1975)
+            .hasPrefix("Another engine is already serving on this socket (PID 1975)."))
+    }
     #endif
 
     @Test("the heartbeat routes a supervised drop through the auto-restart hook, not the diagnosis")
