@@ -5125,14 +5125,21 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   step, whichever comes first, and is parked then. Today a cap parks a session mid-step: 158 sessions, 979 USD. Not to
   be built before the owner answers question 2 of the review (the day cap may be passed by a bounded amount). Test: an
   owed test in fichero-builder/tests/test_watcher.py (at 91% no step starts; a writing session ends at DONE). (#6589)
-- `local.speed.guards-may-come-from-actions` [GAP] — with `guards` in `[check].actions`, the guards rung of a batch may
+- `local.speed.guards-may-come-from-actions` [OK] — with `guards` in `[check].actions`, the guards rung of a batch may
   be supplied by a GitHub Actions run of the batch head in which every guard script and its data files come from the
   pinned copy's sha, never from the batch; the run executes the guards the ladder would run for that diff. No verdict
   in `actions_timeout_s`, or a run whose guard set differs from the ladder's, runs the rung on the Macs. A red guard
   goes back to the step as a local red does. Today only `unit` may come from Actions, and guards are 179.2 h of 472.5.
   Not to be built before the owner answers question 3 of the review (hosted minutes). Test: an owed test in
   fichero-builder/tests/test_ci_train.py (a batch that edits a guard is judged by the pinned one; a late run falls back
-  to the local rung). (#6589)
+  to the local rung). (#6589) Built: the loop dispatches `.github/workflows/guards.yml`
+  from the land branch, never the batch's copy, with the head, the pinned sha, the guard names and a key of the three in
+  the run's name, so a run of another guard set is never read (`actions.fetch_guards`); the workflow lays the pinned
+  sha's `[check].check_paths` over the head and runs each guard as `python -I` with its own base dir and timeout, starts
+  only on `workflow_dispatch`, needs no secret and keeps no token in the checkout. A guard naming swiftlint or the Xcode
+  tools stays on the Macs; a hosted red, a cancelled or late run, a push blocker, too few guards, or a batch with its own
+  guard data or a stricter guard runs the whole rung on the Macs with an `actions-local` row, and that result is the
+  verdict (`check_tool.guards_from_actions`). The owner answered question 3 on 2026-12-01 (hosted minutes are free).
 
 ## Build order
 
