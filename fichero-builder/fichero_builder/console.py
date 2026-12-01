@@ -93,11 +93,47 @@ def alerts_view(rows: list[dict], now: float | None = None, st: dict | None = No
             "asked_owner": [a for a in st["resolved_alerts"] if a["answer"] == "ask-owner"], "resolved": st["resolved_alerts"]}
 
 
+def open_alerts(rows: list[dict]) -> list[dict]:
+    """The alerts with an id and no answer that took. #6589: a row with no id (the rung alerts before 2026-11-15) can take no answer."""
+    answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
+    return [{k: r.get(k) for k in ("id", "ts", "lane", "step", "what", "actions")} for r in rows
+            if r.get("event") == "alert" and r.get("id") and r.get("id") not in answered]
+
+
+def trains(rows: list[dict], n: int = 10) -> list[dict]:
+    """The last `n` `train` rows, each with its steps, candidate, result and the steps sent back."""
+    return [{**{k: r.get(k) for k in ("id", "ts", "steps", "candidate", "result", "landed", "again", "extra_runs")}, "back": sorted(r.get("back") or {})}
+            for r in rows if r.get("event") == "train"][-n:]
+
+
+def closed_issues(rows: list[dict], day: str) -> list[int]:
+    """The issues a landing closed on `day` (a `YYYY-MM-DD` prefix of the row's ts), sorted."""
+    return sorted({n for r in rows if r.get("event") == "landed" and r.get("step") == "done" and str(r.get("ts", "")).startswith(day)
+                   for n in r.get("issues", []) if n not in r.get("left_open", [])})
+
+
+def slot_states() -> list[dict]:
+    """Every ladder slot ever used here: {slot, held, holder, name}. Held: the lock file's pid runs and its `.files` stands."""
+    slots = []
+    for slot in journal.ladder_slots_known():
+        holder = journal.holders([slot])
+        try:
+            name = json.loads((journal.STATE / f"{slot}.files").read_text()).get("name", "")
+        except (OSError, ValueError):
+            name = None  # no files beside the lock: no ladder runs in it
+        held = name is not None and _alive(holder.split(" ")[0])
+        slots.append({"slot": slot, "held": held, "holder": holder if held else "", "name": name if held else ""})
+    return slots
+
+
+def held_slots() -> list[dict]:
+    return [s for s in slot_states() if s["held"]]
+
+
 def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dict:
     """dev-workflows.run.loop-status: what `builder status` and `/status.json` show, from journal rows and the queue only."""
     today = today or time.strftime("%Y-%m-%d")
     on = [r for r in rows if str(r.get("ts", "")).startswith(today)]
-    answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
     checks = [r for r in rows if r.get("event") == "check"]
     lands = [r for r in rows if r.get("event") == "landed" and r.get("step") == "done"]
     return {
@@ -106,16 +142,12 @@ def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dic
                   for x in lanes],
         "last_check": {k: checks[-1].get(k) for k in ("ts", "since", "head", "ok", "failed")} if checks else None,
         "last_land": {k: lands[-1].get(k) for k in ("ts", "sha", "branch", "pushed")} if lands else None,
-        "issues_closed_today": sorted({n for r in on if r.get("event") == "landed" and r.get("step") == "done"
-                                       for n in r.get("issues", []) if n not in r.get("left_open", [])}),
+        "issues_closed_today": closed_issues(on, today),
         "spend_today_usd": round(sum(float(r.get("usd") or 0) for r in on if r.get("event") == "cost"), 2),
-        "open_alerts": [{k: r.get(k) for k in ("id", "ts", "lane", "step", "what", "actions")}
-                        # #6589: a row with no id (the rung alerts before 2026-11-15) can take no answer, so it is never open
-                        for r in rows if r.get("event") == "alert" and r.get("id") and r.get("id") not in answered],
+        "open_alerts": open_alerts(rows),
         "resolved_alerts": _resolved(rows, today),
         # local.train.console: a train is one row with its steps; the steps waiting for the next one beside it
-        "trains": [{**{k: r.get(k) for k in ("id", "ts", "steps", "candidate", "result", "landed", "again", "extra_runs")}, "back": sorted(r.get("back") or {})}
-                   for r in rows if r.get("event") == "train"][-10:],
+        "trains": trains(rows),
         "waiting_for_train": [f"{x['id']}/{st['step']}" for x in lanes for st in queue.live_steps(x) if st["state"] == "train"],
         "open_questions": [{"lane": x["id"], "step": st["step"], "question": st["waiting"]}  # #6855: a worker asked and its step waits
                            for x in lanes for st in x["steps"] if st.get("waiting") and st["state"] == "blocked"],
@@ -128,19 +160,10 @@ def now_view(rows: list[dict], lanes: list[dict], now: float | None = None) -> d
     here, held (its lock file's pid runs and its `.files` stands) or free, with the lock file's `<pid> <what>` and the check's name."""
     now = now or time.time()
     st = status(rows, lanes)
-    slots = []
-    for slot in journal.ladder_slots_known():
-        holder = journal.holders([slot])
-        try:
-            name = json.loads((journal.STATE / f"{slot}.files").read_text()).get("name", "")
-        except (OSError, ValueError):
-            name = None  # no files beside the lock: no ladder runs in it
-        held = name is not None and _alive(holder.split(" ")[0])
-        slots.append({"slot": slot, "held": held, "holder": holder if held else "", "name": name if held else ""})
     return {"lanes": [{"lane": x["id"], "kind": x.get("kind", "worker"), "paused": bool(x.get("paused")), "cursor": x["cursor"],
                        "steps": [{"step": s["step"], "state": s["state"], "issues": s.get("issues", []),
                                   "age_s": int(now - s["entered_at"]) if s.get("entered_at") else None} for s in x["steps"]]} for x in lanes],
-            "trains": st["trains"], "waiting_for_train": st["waiting_for_train"], "slots": slots}
+            "trains": st["trains"], "waiting_for_train": st["waiting_for_train"], "slots": slot_states()}
 
 
 PROGRESS_DAYS = 30

@@ -52,22 +52,15 @@ def _slot_index(name: str) -> int:
 
 
 def _held_slots(rs: list[dict], now: float) -> list[dict]:
-    """The ladder slots held now (lock file's pid runs, `.files` stands), each with its index, the check's name, and the running
-    check or train activity that carries it: lane, rung now, minutes."""
+    """The held ladder slots (console.held_slots), each with its index and the running check or train activity that carries it:
+    lane, rung now, minutes."""
     from fichero_builder import console
     acts = {a["key"]: a for a in console.activity([r for r in rs if r.get("event") == "activity"])["running"]}
     out = []
-    for slot in journal.ladder_slots_known():
-        try:
-            name = json.loads((journal.STATE / f"{slot}.files").read_text()).get("name", "")
-        except (OSError, ValueError):
-            continue
-        holder = journal.holders([slot])
-        if not console._alive(holder.split(" ")[0]):
-            continue
-        a = acts.get(name) or {}
-        out.append({"slot": slot, "index": _slot_index(slot), "check": name, "holder": holder, "lane": a.get("lane", ""), "rung": a.get("now", ""),
-                    "minutes": round((now - _ts(a["started"])) / 60, 1) if a.get("started") else None})
+    for s in console.held_slots():
+        a = acts.get(s["name"]) or {}
+        out.append({"slot": s["slot"], "index": _slot_index(s["slot"]), "check": s["name"], "holder": s["holder"], "lane": a.get("lane", ""),
+                    "rung": a.get("now", ""), "minutes": round((now - _ts(a["started"])) / 60, 1) if a.get("started") else None})
     return out
 
 
@@ -112,17 +105,6 @@ def machines_now(root) -> dict:
     return machines(rows(), cfg)
 
 
-def open_alerts(rs: list[dict]) -> list[dict]:
-    answered = {r.get("id") for r in rs if r.get("event") == "alert-answer" and r.get("ok")}
-    return [{k: r.get(k) for k in ("id", "ts", "lane", "step", "what", "actions")} for r in rs
-            if r.get("event") == "alert" and r.get("id") and r.get("id") not in answered]
-
-
-def trains(rs: list[dict], n: int = 10) -> list[dict]:
-    keys = ("id", "ts", "steps", "candidate", "result", "landed", "again", "extra_runs")
-    return [{k: r.get(k) for k in keys} for r in rs if r.get("event") == "train"][-n:]
-
-
 def landings_per_day(rs: list[dict], days: int = 14) -> dict:
     """Landings (the `landed` rows that end a landing) by day, the last `days` days that have any, and the sum."""
     by = Counter(str(r["ts"])[:10] for r in rs if r.get("event") == "landed" and r.get("step") == "done")
@@ -139,18 +121,19 @@ def now(rs: list[dict], lanes: list[dict], loop_lanes: int, today: str | None = 
     row last written, the open alerts."""
     t = t or time.time()
     today = today or time.strftime("%Y-%m-%d", time.localtime(t))
+    from fichero_builder import console
     landed = [r for r in rs if r.get("event") == "landed" and r.get("step") == "done" and str(r["ts"]).startswith(today)]
-    tr = trains(rs, 1)
+    tr = console.trains(rs, 1)
     drain = next((r for r in reversed(rs) if r.get("event") == "queue"), None)
     writers = [x["id"] for x in lanes if x.get("kind", "worker") != "external" and any(queue.state_view(x, s)["state"] in ("sent", "fixing") for s in x["steps"])]
     return {
-        "landed_today": {"count": len(landed), "issues": sorted({n for r in landed for n in r.get("issues", []) if n not in r.get("left_open", [])})},
+        "landed_today": {"count": len(landed), "issues": console.closed_issues(rs, today)},
         "train": {**tr[0], "age_s": int(t - _ts(tr[0]["ts"]))} if tr else None,
         "waiting_for_train": [f"{x['id']}/{s['step']}" for x in lanes for s in queue.live_steps(x) if s["state"] == "train"],
         "steps_by_state": _steps_by_state(lanes),
         "writers": {"in_use": len(writers), "limit": loop_lanes, "lanes": writers},
         "drain": {"state": drain["state"], "ts": drain["ts"], "lane": drain.get("lane"), "detail": drain.get("detail", "")} if drain else None,
-        "alerts_open": len(open_alerts(rs)),
+        "alerts_open": len(console.open_alerts(rs)),
     }
 
 

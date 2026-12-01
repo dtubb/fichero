@@ -41,7 +41,7 @@ TOOLS = {
                  _schema(), lambda a: fleet.machines_now(console.ROOT)),
     "lane": ("One lane: its flags and each step with its state, why it waits and its age.", _schema(("id",)), lambda a: fleet.lane(queue.load(), a["id"])),
     "why_waiting": ("Each lane's current step that is not moving, with its state, why and the lane's flags.", _schema(), lambda a: fleet.why_waiting(queue.load())),
-    "trains": ("The last ten trains with their steps, candidate and result.", _schema(), lambda a: fleet.trains(fleet.rows())),
+    "trains": ("The last ten trains with their steps, candidate and result.", _schema(), lambda a: console.trains(fleet.rows())),
     "landings_per_day": ("Landings per day for the last 14 days.", _schema(), lambda a: fleet.landings_per_day(fleet.rows())),
     "review_list": ("The owner's review list: every item with its status and note.", _schema(), lambda a: review_page.load()),
     "thread": ("The owner's messages to the manager and the manager's replies, by time.", _schema(), lambda a: {"messages": console.thread()}),
