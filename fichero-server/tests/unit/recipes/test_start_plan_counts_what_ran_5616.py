@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 
+from fichero_server.core.timeutil import utc_now
 from fichero_server.execution import jobs
 from fichero_server.models import Artifact, Workflow
 from fichero_server.recipes import done, runner
@@ -63,8 +64,10 @@ def test_a_step_the_last_run_left_unfinished_says_how_it_ended(client, db, pages
     job_id = _interrupted_run(db)
     write_start(Path(db.path).parent, {"started_at": "2026-10-08T09:40:00+00:00", "job_id": job_id, "workflows": [],
                                        "pages": 2})  # Start pressed
-    jobs.resume(db)  # the engine starts again: the run is set aside, its steps read ended
-    assert jobs.read_job(db, job_id)["state"] == "failed"
+    # A run a quit paused is held for Continue (#6584) and keeps its stages as they were; the run this pins is one that
+    # ended failed with stages unfinished (a row stored by an older engine, set aside after its interruptions).
+    db.execute("UPDATE jobs SET state = 'failed', reason = ?, finished_at = ? WHERE id = ?",
+               [jobs.set_aside_reason(3), utc_now(), job_id])
     statuses = {s["steps"][0]: s for s in runner.status(db, job_id)["steps"]}
     assert statuses["correct"]["state"] == "not run"
 

@@ -226,7 +226,7 @@ def test_failed_steps_stay_in_the_plan_to_run_again(client, db, pages, steps, wi
     assert all(r.get("last_run") is None for r in client.get("/api/recipes/project/start").json()["runs"])
 
 
-def test_start_answer_names_what_started(client, db, pages, steps):
+def test_start_answer_names_what_started(client, db, pages, steps, tmp_path):
     """source.recipe.start-runs-the-steps (#5498): Start's answer is the run it started. WHY: its
     `started.workflows` listed one workflow while its `runs` listed three (the plan for next time), so nobody
     could tell what was running."""
@@ -234,6 +234,11 @@ def test_start_answer_names_what_started(client, db, pages, steps):
 
     _save(client, RECIPE)
     _finished(client, _start(client)["started"]["job_id"])
+    # A page that arrived after the run: done is not redone (#6271), so Start has this page's names left to do.
+    from fichero_server.models import DocType, Document, FileType
+
+    db.save(Document(name="p2.png", doc_type=DocType.file, file_type=FileType.image,
+                     path=str(_png(tmp_path / "p2.png")), page_content="Pedro de Ayala fue a Quito."))
     write_proposed(Path(db.path).parent, {"layers": ["entities"], "steps": ["names"]})
 
     answer = _start(client)
