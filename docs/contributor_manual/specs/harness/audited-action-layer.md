@@ -115,6 +115,10 @@ parallel pattern to keep.
   the same call without the field runs under the request's actor. Pinned:
   `test_routes_kg_inclusion.py::test_forged_updated_by_is_ignored`,
   `security/test_invoke_actor_cannot_be_forged.py`.
+- `audit.request-without-user-is-refused` — **[GAP]** (#2980, #3129) A request-bound action invoked
+  with no authenticated user is refused, and `"system"` is the actor only for schedulers and jobs.
+  Today `api/auth.py::actor_from_request` returns `"system"` when no user is set. Planned test, not yet written, in
+  `fichero-server/tests/unit/security/`: `test_request_without_user_is_refused`.
 - `audit.undo-redo-is-generic` — **[OK]** one endpoint (`POST
   /api/actions/audit/{audit_id}/undo`) reverses any undoable action via its own declared
   `invert()`, and redoes an inverse by replaying the ORIGINAL forward action's recorded
