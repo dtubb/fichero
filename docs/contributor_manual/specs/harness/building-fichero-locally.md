@@ -5272,8 +5272,11 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   per core, free memory, free disk, and swap in use under `budget.SWAP_MB_MAX` (the probe reads `vm.swapusage`; a row
   without it does not fit). A runner another held ladder slot is on goes last. When none fits, the command runs in
   place and a rung keeps its slot's order. A head check rung asks `route` first and tries its pick before its slot's
-  ring; base runs keep their order. ponytail: GitHub Actions as a place to run, once ci-actions-2 is in. Tests:
-  `fichero-builder/tests/test_route.py`.
+  ring; base runs keep their order. `builder run -- <cmd>` asks the same router (kind `run`): on the picked runner the
+  tree is shipped, a python word becomes the runner's gate python, the runner's heavy lock is held and the copy is removed
+  after; in place (light, none fits, or the runner is down) a heavy command holds this machine's heavy lock. One `ran` row
+  (where, exit code); the command's exit code is the CLI's. ponytail: GitHub Actions as a place to run, once
+  ci-actions-2 is in. Tests: `fichero-builder/tests/test_route.py`.
 - `local.train.due-follows-the-green-share` [OK] (#6589; built 2026-12-01; speed idea 12) — a train's `min_steps` and
   `max_wait_min` are each scaled by 2**(1 - 2g), g the green share of the last five trains: all green halves them, half
   green keeps them, all red doubles them; `min_steps` stays within [1, max_steps]. Test:
