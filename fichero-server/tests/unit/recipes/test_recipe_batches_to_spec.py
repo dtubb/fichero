@@ -294,7 +294,8 @@ def test_a_resumed_run_redoes_nothing(client, db, archive, steps, monkeypatch):
     b1, b2 = archive["b"]
     assert steps.ran == [("lines", [b1]), ("names", [b1]), ("lines", [b2])]
 
-    jobs.resume(db)  # the project opens again
+    jobs.resume(db)  # the project opens again: nothing starts by itself, the run is held for the launch alert
+    client.post("/api/activity/stopped-at-quit/continue", json={"ids": [job_id]})  # the alert's Continue
     run = _finished(client, job_id)
 
     assert run["state"] == "done", run
@@ -377,7 +378,8 @@ def test_a_resumed_run_after_a_failed_batch_redoes_nothing(client, db, archive, 
     before = list(steps.ran)
     assert before[0] == ("lines", [b1]) and ("lines", [b2]) not in before, before
 
-    jobs.resume(db)
+    jobs.resume(db)  # nothing starts by itself: the run is held for the launch alert
+    client.post("/api/activity/stopped-at-quit/continue", json={"ids": [job_id]})  # the alert's Continue
     run = _finished(client, job_id)
 
     assert steps.ran[:len(before)] == before and steps.ran[len(before):] == [("lines", [b2]), ("names", [b2])], (

@@ -13,6 +13,7 @@ from fichero_server.api.routes.system import activity
 # in-memory or cached: no database, no subprocess
 ALLOWED = {
     ("job_queue", "is_paused"), ("job_queue", "mode"), ("job_queue", "kind_name"), ("job_queue", "offer_for"),
+    ("job_queue", "failed_failure"),  # a pure map from the reason words to a RunFailure: no database
 }
 RECEIVERS = {"db", "job_queue", "recipe_runner", "derivatives", "tracker", "throttle"}
 
