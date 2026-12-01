@@ -447,11 +447,13 @@ network volume, 5,000 pages in one run (the 5,000 figures are the 2,000 figures 
   *Built:* for a page with no text, its thumbnail stage ticks the count, so the count moves as those thumbnails land
   (`_thumbnail_stage`). *Not built:* a page with text still counts when its embed job ends. Test:
   `fichero-server/tests/unit/api/test_post_ingest_derivatives.py`.
-- `importer.scale.edited-image-cache-is-bounded` — **[GAP]** (→ #6834; nearest #1590) an edited page's picture is
+- `importer.scale.edited-image-cache-is-bounded` — **[PARTIAL]** (→ #6834; nearest #1590) an edited page's picture is
   made once per saved edit, off the request, and the copy of an earlier edit is removed when a later one is saved.
   Today `resolve_edited_source` (`db/storage.py`) writes a full-size PNG of the edited page into the project, inside
   the thumbnail or display request that first asks for it, one file per version of the edit chain, and nothing
-  removes an older version. Read in the code; the size was measured outside the engine: an 18-megapixel photograph
+  removes an older version. *Built:* saving a later edit's picture removes the earlier versions' files
+  (`resolve_edited_source`; `fichero-server/tests/unit/api/test_edited_image_cache_is_bounded.py`). *Not built:* the
+  picture is still made inside the first request that asks, not off it. Read in the code; the size was measured outside the engine: an 18-megapixel photograph
   of 4.3 MB becomes a 24.6 MB PNG in 0.83 s, so one crop over 5,000 such pages is about 120 GB.
 - `importer.scale.thumbnail-alias-costs-no-space` — **[OK]** each page's thumbnail is one file with two names (a hard
   link), not two copies: 1,000 files for 500 pages, every one with a link count of 2, 92 MB in all

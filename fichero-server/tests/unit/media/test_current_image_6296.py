@@ -68,13 +68,15 @@ def test_undo_in_preview_changes_what_the_next_step_sends(db, tmp_path):
     doc = _page(db, tmp_path)
     _edit(db, doc, EDITS)
     edited = current_page_image(db, doc)
+    with Image.open(edited.path) as a:  # read before the next edit: a later edit removes this version's file (#6834)
+        assert a.size == (80, 120)
     _edit(db, doc, EDITS[:1])  # Undo the rotate: one edit is left
     cropped = current_page_image(db, doc)
+    with Image.open(cropped.path) as b:
+        assert b.size == (120, 80)
     _edit(db, doc, [])  # Undo the crop: none is left
     original = current_page_image(db, doc)
 
-    with Image.open(edited.path) as a, Image.open(cropped.path) as b:
-        assert a.size == (80, 120) and b.size == (120, 80)
     assert len({edited.path, cropped.path}) == 2
     assert original.is_original and original.path == str(tmp_path / "page.png")
 
