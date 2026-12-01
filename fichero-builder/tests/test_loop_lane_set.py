@@ -156,3 +156,25 @@ def test_a_paused_lanes_done_head_with_commits_not_on_integration_is_one_alert_a
     assert len(alerts()) == 2, "the next day: one more"
     assert len(calls) == 3
     assert next(x for x in queue.load() if x["id"] == "p")["steps"][0]["state"] == "done", "the alert never moves the step"
+
+
+def test_a_done_step_older_than_done_stale_hours_is_not_in_flight_and_one_alert_names_it(state, monkeypatch):
+    monkeypatch.setattr(queue, "MAX_IN_FLIGHT", [2])
+    monkeypatch.setattr(queue, "IN_FLIGHT_SAID", [False])
+    monkeypatch.setattr(queue, "STALE_DONE_SAID", [frozenset()])
+    monkeypatch.setattr(queue, "DONE_STALE_H", [6.0])
+    _waiting_lanes(state, ["done", "said-done"])
+    lanes = queue.load()
+    for x in lanes:
+        for st in x["steps"]:
+            st["entered_at"] = 0
+    queue.save(lanes)
+    q = next(x for x in lanes if x["id"] == "q")
+    assert [queue._in_flight_full(q, q["steps"][0], 5) for _ in range(2)] == [False, False], "two stale done steps hold no in-flight slot"
+    assert len([r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "in-flight"]) == 1
+    lanes = queue.load()
+    for x in lanes:
+        for st in x["steps"]:
+            st["entered_at"] = queue._now()
+    queue.save(lanes)
+    assert queue._in_flight_full(q, q["steps"][0], 5) is True, "fresh done steps count again"

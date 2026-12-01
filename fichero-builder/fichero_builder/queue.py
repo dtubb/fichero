@@ -575,6 +575,8 @@ WRITING = ("sent", "fixing", "queued", "blocked", "red")  # local.flow.writers-a
 PAST_DONE = ("said-done", "done", "checking", "reviewing", "done-not-landed", "train", "held")  # finished work its checks have not landed yet
 MAX_IN_FLIGHT: list = [0]  # [loop].max_in_flight; 0 = three times [loop].lanes
 IN_FLIGHT_SAID = [False]
+DONE_STALE_H: list = [6.0]  # [loop].done_stale_hours: a step done or said-done this long without moving is not counted in flight
+STALE_DONE_SAID: list = [frozenset()]  # the stale steps the one alert already named
 
 
 def _working(handles: dict) -> int:
@@ -587,9 +589,17 @@ def _working(handles: dict) -> int:
 
 def _in_flight_full(lane: dict, s: dict, workers_n: int) -> bool:
     """Steps past DONE and not landed, over every lane, at `[loop].max_in_flight`: no new step starts, one row until it falls below.
-    A `done` step whose check never starts (its lane paused, or not one of the lane's live steps) holds no place (2026-12-01: 16 held it 5 h)."""
-    n = sum(1 for x in load() for st in x["steps"]
-            if st["state"] in PAST_DONE and not (st["state"] == "done" and (x.get("paused") or not any(st is v for v in live_steps(x)))))
+    A `done` step whose check never starts (its lane paused, or not one of the lane's live steps) holds no place (2026-12-01: 16 held it 5 h),
+    nor does a step done for over `[loop].done_stale_hours` (one alert names those)."""
+    def never_checked(x, st):
+        return st["state"] == "done" and (x.get("paused") or not any(st is v for v in live_steps(x)))
+    old = [(x["id"], st["step"]) for x in load() for st in x["steps"]
+           if st["state"] in ("done", "said-done") and not never_checked(x, st) and _now() - st.get("entered_at", 0.0) > DONE_STALE_H[0] * 3600]
+    n = sum(1 for x in load() for st in x["steps"] if st["state"] in PAST_DONE and not never_checked(x, st)) - len(old)
+    if (names := frozenset(f"{lid} {step}" for lid, step in old)) != STALE_DONE_SAID[0]:
+        STALE_DONE_SAID[0] = names
+        if names:
+            alert("harness", "in-flight", f"{len(names)} step(s) done for over {DONE_STALE_H[0]:g} h are not counted against [loop].max_in_flight: {', '.join(sorted(names))}", "", ["dismiss"])
     cap = MAX_IN_FLIGHT[0] or 3 * workers_n
     if n < cap:
         IN_FLIGHT_SAID[0] = False
@@ -3195,7 +3205,7 @@ WAIT_TOLD: set = set()  # (lane, head) whose `waiting-for-worker` row this proce
 BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for them
 
 
-PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
+PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
 
 
 def code_mark(root="") -> tuple:
@@ -3410,6 +3420,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     STALE_H[0] = {**stale.HOURS, **{str(k): float(v) for k, v in dict(cfg.get("stale_hours", {})).items()}}
     APPROVED_PINNED[0] = {str(k): str(v) for k, v in dict(cfg.get("approved_pinned", {})).items()}
     MAX_IN_FLIGHT[0] = int(cfg.get("max_in_flight", 0))
+    DONE_STALE_H[0] = float(cfg.get("done_stale_hours", 6))
     STACK_DEPTH[0] = min(1, int(cfg.get("stack_depth", 0)))  # one step stacks on one
 
 
