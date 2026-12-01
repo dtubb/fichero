@@ -151,16 +151,16 @@ parallel pattern to keep.
   two non-undoable curation batch actions, migrations) and still refuses an owned row an older
   build already wrote. Pinned: `test_mutations.py::TestOneOperationHasOneUndo` (incl.
   `::test_an_owned_operation_writes_one_trail_not_two`, one case per action).
-- `audit.action-record-not-best-effort` — **[PARTIAL]** (#4845) the `ActionAudit` write happens
+- `audit.action-record-not-best-effort` — **[OK]** (#4845) the `ActionAudit` write happens
   inside the same transaction as the mutation and is NOT best-effort — if the audit write
   fails, the whole action fails (`registry.py:220-233`). The change-stream broadcast that
   follows IS best-effort and never fails the action (`registry.py:259-290`) — an intentional
   asymmetry: silently losing an audit row is unacceptable, silently missing a live-UI nudge is
-  recoverable on next reload. The happy path and the no-library-path case are pinned
-  (`test_action_registry.py::TestRegistryInvoke
-  ::test_invoke_returns_result_writes_audit_and_emits`, `::test_emit_skipped_without_library_path`)
-  but nothing forces an audit-write failure or a broadcast failure to prove the asymmetry itself
-  — filed as #4845.
+  recoverable on next reload. Pinned in `test_action_registry.py::TestRegistryInvoke`:
+  `::test_a_failed_audit_write_fails_the_action_and_keeps_the_change_out` (the mutation rolls back
+  and nothing is broadcast) and `::test_a_failed_broadcast_does_not_fail_the_action` (both
+  `emit_change` and a custom `emit_fn` raising; the action and its audit row stand), beside the
+  happy path and `::test_emit_skipped_without_library_path`.
 
 ### B. Every route reaches the registry (the rule this spec exists to test)
 
