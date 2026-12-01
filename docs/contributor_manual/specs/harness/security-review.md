@@ -77,31 +77,36 @@ They do not find, and only a reader of the whole surface finds:
 - `security-review.weekly` [GAP] (#NEW-1) — once a week the builder queues one `builder review start security-<yyyy>-w<nn>`
   review (the `local.review.*` step kind) through the recurring-review step (#7179); this spec adds no scheduler, timer
   or job of its own. A week that already has a queued or running security review queues none. Test (not yet written):
-  `fichero-builder/tests/test_review_verb.py::test_the_recurring_review_queues_one_security_review_a_week_and_none_while_one_is_open`.
+  `test_the_recurring_review_queues_one_security_review_a_week_and_none_while_one_is_open`, in the builder's
+  `test_review_verb.py`.
 - `security-review.after-a-surface-change` [GAP] (#NEW-1) — a landed batch that changes auth, sharing, transport or
   import code (`api/auth.py`, `security/`, `api/routes/auth/`, `transfer/`, `api/routes/ingest/`, `importers/`,
   `loaders/`, an `.entitlements` file or an `Info.plist`) queues one security review of that area through the same
   recurring-review step, unless one is already queued for it. The paths are one list, `review_lenses._SURFACE`
   extended, not a second list. Test (not yet written):
-  `fichero-builder/tests/test_review_verb.py::test_a_landed_change_to_auth_or_import_code_queues_one_security_review_of_its_area`.
+  `test_a_landed_change_to_auth_or_import_code_queues_one_security_review_of_its_area`, in the builder's
+  `test_review_verb.py`.
 - `security-review.lenses` [GAP] (#NEW-1) — the review brief carries `review_lenses.SECURITY` and, for the scheduled
   review only, the whole-surface lenses: authz on every route (each route's auth dependency, its authz assert on the
   read path, `registry.invoke` on the write path, ids taken from the client), path traversal, SQL and subprocess
   injection, SSRF (redirects, DNS rebinding, IPv6, schemes), unsafe deserialisation, secrets in logs and error bodies,
   sandbox escapes (entitlements, bookmarks, the worker jail), and dependency CVEs read from the latest `osv-scanner`
   output. The text lives in `review_lenses.py` as one more constant beside `SECURITY`, never a copy of it. Test (not
-  yet written): `fichero-server/tests/unit/scripts/test_harness_review_lenses.py::test_the_scheduled_security_review_brief_carries_the_security_lens_and_the_surface_lenses_once`.
+  yet written): `test_the_scheduled_security_review_brief_carries_the_security_lens_and_the_surface_lenses_once`, in the
+  engine's script tests `test_harness_review_lenses.py`.
 - `security-review.findings-ranked-and-filed` [GAP] (#NEW-1) — the report has the `local.review` headings (What exists,
   Measured, Ranked fixes, Issues to file, Open questions); each finding names `file:line`, a failure scenario, a
   severity and the test that would hold the fix; `builder review approve` files them on the `security-review`
   milestone in the `Security - <area>` bucket through the watcher's filer with its dedupe, so a finding the nightly
   sweep (`dev-workflows.quality.perf-security-sweep`) already filed gains a count, not a second issue. Test (not yet
-  written): `fichero-builder/tests/test_review_verb.py::test_a_security_review_files_on_its_milestone_and_a_finding_the_sweep_filed_gains_a_count`.
+  written): `test_a_security_review_files_on_its_milestone_and_a_finding_the_sweep_filed_gains_a_count`, in the builder's
+  `test_review_verb.py`.
 - `security-review.paths-have-an-owning-line` [GAP] (#NEW-2) — file paths and grants, imports and parsers, and web
   fetches each get a behaviour line in the spec that owns the code (today only `security-model.md` prose and the tests
   above say what holds), so the surfaces table points at a line, not at prose. Test: the tests in the table rows;
   this line is done when each row's "Owning spec line" names a behaviour id (not yet written:
-  `fichero-server/tests/unit/scripts/test_security_review_surfaces.py::test_every_surface_row_names_a_behaviour_id_and_an_existing_test`).
+  `test_every_surface_row_names_a_behaviour_id_and_an_existing_test`, in a new engine script test
+  `test_security_review_surfaces.py`).
 
 ## Build order
 
@@ -119,7 +124,7 @@ They do not find, and only a reader of the whole surface finds:
 
 #### Step 1.3 — every surface points at a behaviour line
 - Behaviours: `security-review.paths-have-an-owning-line`
-- Tests: fichero-server/tests/unit/scripts/test_security_review_surfaces.py
+- Tests: test_security_review_surfaces (to write, in the engine script tests)
 - Size: S
 
 ## Open questions
