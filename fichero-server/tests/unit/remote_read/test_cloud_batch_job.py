@@ -519,4 +519,6 @@ def test_resume_leaves_a_batch_and_a_recipe_with_one_out_running_after_every_res
                [jobs.MAX_ATTEMPTS + 2, recipe, lone, batch])
     jobs.resume(db)
     states = {i: jobs.read_job(db, i)["state"] for i in (recipe, lone, batch)}
-    assert states == {recipe: "waiting", lone: "failed", batch: "waiting"}  # picked up again, not set aside
+    # The open starts nothing (`activity.launch.nothing-starts-one-alert`): a run is held for the alert, the far-side batch is left
+    # running (its work is on the provider), and none is failed.
+    assert states == {recipe: "paused", lone: "paused", batch: "running"}
