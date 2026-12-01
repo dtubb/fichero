@@ -1,6 +1,7 @@
 """local.ci.*: hosted CI in the flow; GitHub is a fake (FakeHosted), the clock too."""
 from __future__ import annotations
 
+import re
 import time
 
 import pytest
@@ -381,22 +382,44 @@ def _run(key, conclusion, rid=9):
     return {"id": rid, "title": f"guards {key}", "status": "completed", "conclusion": conclusion}
 
 
-def test_the_hosted_run_is_dispatched_on_the_land_branch_with_the_pinned_sha_and_the_ladders_guards(state, monkeypatch):
+def test_the_hosted_run_is_dispatched_from_the_guards_ref_at_the_pinned_sha_with_the_ladders_guards(state, monkeypatch):
     from fichero_builder import actions
     monkeypatch.setattr(actions, "POLL_S", 0)
     head, pin = "a" * 40, "b" * 40
     key = actions.guards_key(head, pin, ["check_y", "check_x"])
     assert key == actions.guards_key(head, pin, ["check_x", "check_y"]) != actions.guards_key(head, pin, ["check_x"])
     h = GuardsHosted([[_run("other", "failure", 8)], [_run("other", "failure", 8), _run(key, "success")]])
-    got = actions.fetch_guards(".", head, "lane-x", pin, "integration", ["check_y", "check_x"], 30, h=h)
+    got = actions.fetch_guards(".", head, "lane-x", pin, ["check_y", "check_x"], 30, h=h)
     assert got["state"] == "green" and got["run"] == 9
-    assert h.calls[0] == ("push", head, "lane-x"), "the head is on origin before the run checks it out"
-    assert h.dispatched == [("guards.yml", "integration", {"head": head, "pinned": pin, "guards": "check_x check_y", "key": key})], \
-        "the workflow comes from the land branch, never the batch's own copy"
+    assert h.calls[:2] == [("push", head, "lane-x"), ("push", pin, "builder/guards")], \
+        "the head is on origin before the run checks it out, and the guards ref is the pinned (land branch) commit"
+    assert h.dispatched == [("guards.yml", "builder/guards", {"head": head, "pinned": pin, "guards": "check_x check_y", "key": key})], \
+        "the workflow comes from the guards ref: never the batch's copy, never the land branch's cache scope"
     red = GuardsHosted([[_run(key, "failure")]])
-    assert actions.fetch_guards(".", head, "lane-x", pin, "integration", ["check_x", "check_y"], 30, h=red)["state"] == "red"
+    assert actions.fetch_guards(".", head, "lane-x", pin, ["check_x", "check_y"], 30, h=red)["state"] == "red"
     cancelled = GuardsHosted([[_run(key, "cancelled")]])
-    assert actions.fetch_guards(".", head, "lane-x", pin, "integration", ["check_x", "check_y"], 30, h=cancelled)["state"] == "none"
+    assert actions.fetch_guards(".", head, "lane-x", pin, ["check_x", "check_y"], 30, h=cancelled)["state"] == "none"
+
+
+def test_no_other_workflow_runs_on_the_guards_ref():
+    """The batch's code runs in guards.yml and can write Actions caches in its ref's scope: no workflow that restores caches may run
+    on that ref, so every push trigger names its branches and none matches it."""
+    import fnmatch
+    from pathlib import Path
+    from fichero_builder import actions
+    wfs = [p for p in (Path(__file__).resolve().parents[2] / ".github" / "workflows").glob("*.y*ml") if p.name != actions.GUARDS_WORKFLOW]
+    assert wfs
+    for p in wfs:
+        on = p.read_text().split("\non:\n", 1)[1]
+        on = on[:next((m.start() for m in re.finditer(r"^\S", on, re.M)), len(on))]
+        if "\n  push:" not in "\n" + on:
+            continue
+        push = on.split("  push:\n", 1)[1]
+        push = push[:next((m.start() for m in re.finditer(r"^  \S", push, re.M)), len(push))]
+        m = re.search(r"^    branches:\s*\[([^\]]*)\]", push, re.M)
+        assert m, f"{p.name}: a push trigger with no branch list runs on {actions.GUARDS_REF}"
+        pats = [x.strip().strip("'\"") for x in m.group(1).split(",")]
+        assert not [x for x in pats if fnmatch.fnmatch(actions.GUARDS_REF, x)], f"{p.name} runs on {actions.GUARDS_REF}"
 
 
 def test_a_late_or_missing_hosted_guards_run_is_no_verdict(state, monkeypatch):
@@ -405,9 +428,9 @@ def test_a_late_or_missing_hosted_guards_run_is_no_verdict(state, monkeypatch):
     t = iter(range(0, 10_000, 10))
     monkeypatch.setattr(actions.time, "monotonic", lambda: next(t))
     h = GuardsHosted([[_run("someone-else", "success")]])
-    got = actions.fetch_guards(".", "a" * 40, "lane-x", "b" * 40, "integration", ["check_x"], 30, h=h)
+    got = actions.fetch_guards(".", "a" * 40, "lane-x", "b" * 40, ["check_x"], 30, h=h)
     assert got["state"] == "none" and "30" in got["why"]
-    assert actions.fetch_guards(".", "a" * 40, "", "b" * 40, "integration", ["check_x"], 30, h=GuardsHosted([[]]))["state"] == "none", "no lane branch"
+    assert actions.fetch_guards(".", "a" * 40, "", "b" * 40, ["check_x"], 30, h=GuardsHosted([[]]))["state"] == "none", "no lane branch"
 
 
 def _guard_tree(tmp_path):
@@ -428,7 +451,7 @@ def test_hosted_guards_supply_the_rung_and_a_red_or_late_run_runs_the_local_rung
     monkeypatch.setattr(check_tool, "push_blocker", lambda *a, **k: "")
     monkeypatch.setattr(actions, "lane_branch", lambda root, lane, head: f"lane-{lane}")
 
-    def fetch(root, head, branch, pin, land, names, timeout_s, h=None):
+    def fetch(root, head, branch, pin, names, timeout_s, h=None):
         asked.append(names)
         return {"state": hosted, "run": 9, "why": "no run in 1500 s"}
     monkeypatch.setattr(actions, "fetch_guards", fetch)
@@ -436,7 +459,7 @@ def test_hosted_guards_supply_the_rung_and_a_red_or_late_run_runs_the_local_rung
     def local(c):
         ran.append(c)
         return {"ok": True, "reason": "", "results": [{"name": "check_lint", "ok": True}]}
-    r = check_tool.guards_from_actions(tmp_path, "h" * 40, "p" * 40, "integration", cfg, tree, None, local, lambda: {}, "x")
+    r = check_tool.guards_from_actions(tmp_path, "h" * 40, "p" * 40, cfg, tree, None, local, lambda: {}, "x")
     assert asked == [["check_other", "check_py"]], "a guard that names swiftlint or the Xcode tools never goes to the Linux runner"
     assert len(ran) == 1
     if hosted == "green":
@@ -454,7 +477,7 @@ def test_guards_not_listed_in_actions_or_too_few_found_run_locally_with_nothing_
     ran = []
     local = lambda c: (ran.append(c), {"ok": True, "results": []})[1]  # noqa: E731
     for cfg in (check_tool.Config(guard_glob="scripts/check_*.py"), check_tool.Config(actions=("guards",), guard_glob="scripts/check_*.py", min_guards=9)):
-        check_tool.guards_from_actions(tmp_path, "h" * 40, "p" * 40, "integration", cfg, tree, None, local, lambda: {}, "x")
+        check_tool.guards_from_actions(tmp_path, "h" * 40, "p" * 40, cfg, tree, None, local, lambda: {}, "x")
     assert len(ran) == 2 and ran[1].min_guards == 9, "too few guards is the local rung's blind red, never a hosted green"
 
 

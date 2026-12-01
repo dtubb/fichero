@@ -2,7 +2,8 @@ name: Guards
 
 # Spec: docs/contributor_manual/specs/harness/building-fichero-locally.md (local.speed.guards-may-come-from-actions).
 # The guards rung of a lane check, run here when [check].actions lists "guards". Only the builder's loop starts it (gh workflow run
-# from the land branch, never the batch's own copy of this file), with the batch head, the pinned sha the ladder judges by, the
+# from builder/guards, the pinned land-branch commit: never the batch's own copy of this file, and never the land branch, whose
+# Actions cache scope tests.yml restores while the batch's code runs here), with the batch head, the pinned sha the ladder judges by, the
 # guards the ladder chose and a key that names the run. The tree is the batch head with the PINNED sha's check paths over it: a
 # batch never edits the guard that judges it. No secret: the token is read-only and is not left in the checkout.
 on:
@@ -57,7 +58,7 @@ jobs:
           # overlay: to here
       - uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: false  # the batch's own code runs in this job: nothing it writes may be saved in the land branch's cache scope
+          enable-cache: false  # the batch's own code runs in this job: setup-uv saves nothing; any cache this job could write lands in builder/guards' scope, which no workflow restores
           python-version: '3.12'
       - name: Install the engine
         working-directory: fichero-server

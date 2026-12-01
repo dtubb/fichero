@@ -2560,7 +2560,7 @@ def from_actions(rung: str, root, head: str, cfg: Config, local, pinned, since: 
 _MAC_ONLY = re.compile(r"\b(swiftlint|xcodebuild|xcrun)\b")  # a guard naming these needs the Mac's tools: never sent to the Linux runner
 
 
-def guards_from_actions(root, head: str, pinned_sha: str, land_branch: str, cfg: Config, tree, changed: list[str] | None, local, scan,
+def guards_from_actions(root, head: str, pinned_sha: str, cfg: Config, tree, changed: list[str] | None, local, scan,
                         lane: str = "", *, since: str = "", pinned=None) -> dict:
     """local.speed.guards-may-come-from-actions: with "guards" in [check].actions, the portable guards of `tree` (the ones the diff
     selects, none naming swiftlint or the Xcode tools) run in guards.yml over the batch head with `pinned_sha`'s check paths over it
@@ -2587,7 +2587,7 @@ def guards_from_actions(root, head: str, pinned_sha: str, land_branch: str, cfg:
     if why := push_blocker(root, pinned, since, head, scan()):
         journal.append("check", state="actions-local", rung="guards", head=head, reason="not pushed: " + why)
         return local(cfg)
-    res = actions.fetch_guards(root, head, actions.lane_branch(root, lane, head), pinned_sha, land_branch, portable, cfg.actions_timeout_s)
+    res = actions.fetch_guards(root, head, actions.lane_branch(root, lane, head), pinned_sha, portable, cfg.actions_timeout_s)
     if res["state"] != "green":
         why = res.get("why") or f"GitHub run {res.get('run')} red: the whole rung runs here, where a red counts"
         journal.append("check", state="actions-local", rung="guards", head=head, reason=why)
@@ -2964,9 +2964,8 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             local = lambda c: guards_on_current_base(root, since, head, pinned, c, tree, data_from_head=tuple(guard_data), stricter_from_head=stricter)  # noqa: E731
             if guard_data or stricter:  # the hosted overlay is the pinned copy alone: a head's own guard data or stricter guard stays here
                 return local(cfg)
-            land = (tomllib.loads((Path(pinned) / "harness.toml").read_text()).get("land") or {}).get("branch", "")
             changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
-            return guards_from_actions(root, head, (_lines(pinned, "rev-parse", "HEAD") or [""])[0], land, cfg, tree, changed, local, scan, lane,
+            return guards_from_actions(root, head, (_lines(pinned, "rev-parse", "HEAD") or [""])[0], cfg, tree, changed, local, scan, lane,
                                        since=since, pinned=pinned)
         out = ladder(pick_rungs([
             ("ready", lambda: ready(tree, cfg)),

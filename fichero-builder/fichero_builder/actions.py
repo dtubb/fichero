@@ -5,8 +5,8 @@ check runs of exactly that sha and returns what the `Unit tests` step of every o
 the loop's credentials, never in a worker. Anything that is not twelve finished jobs of that sha (none in time, no `gh`, a bad reply, a
 failed push) is `state = "none"` with the reason, and the caller runs the rung on the Macs.
 
-`fetch_guards` does the same for the `guards` rung (local.speed.guards-may-come-from-actions): it dispatches guards.yml from the land
-branch with the head, the pinned sha and the guard names, and reads the run whose name carries `guards_key`."""
+`fetch_guards` does the same for the `guards` rung (local.speed.guards-may-come-from-actions): it dispatches guards.yml from GUARDS_REF
+(the pinned land-branch commit, a ref no other workflow runs on) with the head, the pinned sha and the guard names, and reads the run whose name carries `guards_key`."""
 import hashlib
 import json
 import subprocess
@@ -18,6 +18,8 @@ POLL_S = 20.0
 SHARDS = 12  # the matrix of tests.yml's engine job; fewer finished jobs is no usable run
 NAMES = tuple(f"engine ({n}/{SHARDS})" for n in range(1, SHARDS + 1))  # the check-run names tests.yml gives its unit-tier jobs
 GUARDS_WORKFLOW = "guards.yml"
+GUARDS_REF = "builder/guards"  # guards.yml is dispatched here, never on the land branch: the batch's code runs in that job and could
+# write Actions caches in its ref's scope, which tests.yml restores on the land branch; no workflow runs on this ref (a test checks)
 STEP = "Unit tests"  # guards never come from here: the `Spec guards` step runs only check_spec_*.py and the head's own workflow
 
 
@@ -68,10 +70,10 @@ def guards_key(head: str, pinned: str, names) -> str:
     return hashlib.sha1("\n".join([head, pinned, *sorted(names)]).encode()).hexdigest()[:16]
 
 
-def fetch_guards(root, head: str, branch: str, pinned: str, land_branch: str, names, timeout_s: float, h=None) -> dict:
+def fetch_guards(root, head: str, branch: str, pinned: str, names, timeout_s: float, h=None) -> dict:
     """{"state": "green"|"red"|"none", "run": id, "why": reason when none} of the guards.yml run of `head` judged by `pinned`. The head
-    is pushed to `branch` (the lane's) so the run can check it out; the workflow is dispatched from `land_branch`, never the batch's
-    copy. A run that does not finish within `timeout_s`, or ends other than success or failure (cancelled, timed out), is none."""
+    is pushed to `branch` (the lane's) so the run can check it out; `pinned` (the land branch's commit) is pushed to GUARDS_REF and the
+    workflow is dispatched from there, never from the batch's copy or the land branch. A run that does not finish within `timeout_s`, or ends other than success or failure (cancelled, timed out), is none."""
     h = h or ci.Hosted(ci.Cfg(wait_min=timeout_s / 60, start_min=timeout_s / 60), str(root))
     names = sorted(names)
     key = guards_key(head, pinned, names)
@@ -80,7 +82,9 @@ def fetch_guards(root, head: str, branch: str, pinned: str, land_branch: str, na
             raise RuntimeError("no lane branch to push: the head is not the tip of the checked lane's work-<lane> ref")
         if err := h.push(head, branch):
             raise RuntimeError(f"push to origin {branch} failed: {err}")
-        h.dispatch(land_branch, {"head": head, "pinned": pinned, "guards": " ".join(names), "key": key}, workflow=GUARDS_WORKFLOW)
+        if err := h.push(pinned, GUARDS_REF):
+            raise RuntimeError(f"push to origin {GUARDS_REF} failed: {err}")
+        h.dispatch(GUARDS_REF, {"head": head, "pinned": pinned, "guards": " ".join(names), "key": key}, workflow=GUARDS_WORKFLOW)
         t0 = time.monotonic()
         while True:
             run = next((r for r in h.runs(GUARDS_WORKFLOW) if r["title"] == f"guards {key}"), None)
