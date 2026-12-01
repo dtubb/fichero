@@ -37,7 +37,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, train, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, train, watcher, work, worker_cli
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -3264,7 +3264,7 @@ WAIT_TOLD: set = set()  # (lane, head) whose `waiting-for-worker` row this proce
 BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for them
 
 
-PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "lanes_max")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
+PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "lanes_max", "lanes_min")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
 
 
 def code_mark(root="") -> tuple:
@@ -3340,18 +3340,25 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
 
 LANES_MAX: list = [0]  # [loop].lanes_max: the owner's ceiling on writers that follow the checks; 0 = off, workers_n as started
 WRITERS: list = [0]  # local.flow.writers-follow-the-checks: this tick's writer count; 0 = workers_n as started
+LANES_MIN: list = [1]  # [loop].lanes_min: the floor the writers never go under
+SWAP_MB_MAX = 4096  # ponytail: one constant for every machine; a per-machine `[loop].swap_mb_max` when a second machine runs the loop
+SWAP_UNREAD: list = [False]  # the swap could not be read last tick (one row a spell)
 CHECK_WAITING = ("done", "said-done", "checking")  # a step waiting for (or in) its check
 LOAD_PER_CORE_MAX = 1.5
 
 
-def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None = None, spent: float | None = None) -> int:
+def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None = None, spent: float | None = None,
+                    swap_mb: float | None = None) -> int:
     """local.flow.writers-follow-the-checks (#6589): with `[loop].lanes_max`, the writers go up one while the steps waiting for a check
-    are fewer than the ladder slots (`slots`, or `[check].parallel`), the load per core is under LOAD_PER_CORE_MAX and today's spend
-    is under `[spend].day_usd`; down one when the waiting steps reach twice the slots; within [1, lanes_max]. One `capacity` row per change."""
+    are fewer than the ladder slots (`slots`, or `[check].parallel`), the load per core is under LOAD_PER_CORE_MAX, the swap in use is
+    under half SWAP_MB_MAX and today's spend is under `[spend].day_usd`; down one when the waiting steps reach twice the slots, the
+    load per core reaches twice LOAD_PER_CORE_MAX or the swap is over SWAP_MB_MAX; within [`[loop].lanes_min`, lanes_max]. Only the
+    start gate in tick_lane reads the count, so a lower one never stops a running writer. One `capacity` row per change, with its reason."""
     if not LANES_MAX[0]:
         WRITERS[0] = 0
         return 0
-    cur = min(WRITERS[0] or workers_n, LANES_MAX[0])
+    floor = min(max(1, LANES_MIN[0]), LANES_MAX[0])
+    cur = min(max(WRITERS[0] or workers_n, floor), LANES_MAX[0])
     if not slots:
         try:
             slots = check_tool.load(check_tool.pinned_root(root)).parallel
@@ -3360,18 +3367,30 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
     waiting = sum(1 for x in load() for s in x["steps"] if s["state"] in CHECK_WAITING)
     per_core = os.getloadavg()[0] / (os.cpu_count() or 1) if per_core is None else per_core
     spent = watcher.spent_today(journal.read_cached(), time.strftime("%Y-%m-%d")) if spent is None else spent
+    if swap_mb is None:
+        swap_mb = budget.swap_mb()
+        if swap_mb is None and not SWAP_UNREAD[0]:  # one row a spell; the writers never go up while it lasts
+            journal.append("capacity", state="swap-unread", detail="`sysctl -n vm.swapusage` gave no `used`: the writers do not go up")
+        SWAP_UNREAD[0] = swap_mb is None
     cap = float(watcher.table(root).get("day_usd", 0) or 0)
-    new = cur
+    new, reason = cur, ""
     if waiting >= 2 * slots:
-        new = max(1, cur - 1)
-    elif waiting < slots and per_core < LOAD_PER_CORE_MAX and (not cap or spent < cap):
-        new = min(LANES_MAX[0], cur + 1)
+        new, reason = cur - 1, f"checks behind: {waiting} step(s) wait for {slots} check slot(s)"
+    elif per_core >= 2 * LOAD_PER_CORE_MAX:
+        new, reason = cur - 1, f"load: {per_core:.2f} per core"
+    elif swap_mb is not None and swap_mb > SWAP_MB_MAX:
+        new, reason = cur - 1, f"swap: {swap_mb:.0f} MB in use"
+    elif (waiting < slots and per_core < LOAD_PER_CORE_MAX and swap_mb is not None and swap_mb < SWAP_MB_MAX / 2
+          and (not cap or spent < cap)):
+        new, reason = cur + 1, f"room: {waiting} step(s) wait for {slots} check slot(s)"
+    new = min(max(new, floor), LANES_MAX[0])
     if new != (WRITERS[0] or workers_n):
-        journal.append("capacity", writers=new, was=WRITERS[0] or workers_n, waiting=waiting, slots=slots, per_core=round(per_core, 2),
-                       spent=round(spent, 2), cap=cap, detail=f"writers {WRITERS[0] or workers_n} -> {new}: {waiting} step(s) wait for {slots} check slot(s)")
+        reason = reason or f"bounds: [{floor}, {LANES_MAX[0]}]"
+        journal.append("capacity", writers=new, was=WRITERS[0] or workers_n, reason=reason.split(":")[0], waiting=waiting, slots=slots,
+                       per_core=round(per_core, 2), swap_mb=None if swap_mb is None else round(swap_mb), spent=round(spent, 2), cap=cap,
+                       detail=f"writers {WRITERS[0] or workers_n} -> {new}: {reason}")
     WRITERS[0] = new
     return new
-
 
 SPEC_LANES = 1  # owner 2026-11-28: 6 writing lanes and 1 spec lane; a phase's `lanes` counts the writing ones
 ROADMAP_S = 1800  # the current phase is worked out from GitHub's open counts at most this often
@@ -3516,6 +3535,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     MAX_IN_FLIGHT[0] = int(cfg.get("max_in_flight", 0))
     DONE_STALE_H[0] = float(cfg.get("done_stale_hours", 6))
     LANES_MAX[0] = int(cfg.get("lanes_max", 0))
+    LANES_MIN[0] = int(cfg.get("lanes_min", 1))
     STACK_DEPTH[0] = min(1, int(cfg.get("stack_depth", 0)))  # one step stacks on one
 
 

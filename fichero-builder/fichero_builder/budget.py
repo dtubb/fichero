@@ -34,6 +34,12 @@ def machine() -> dict:
     return {"free_mb": free, "pressure": pressure, "load1": round(os.getloadavg()[0], 2)}
 
 
+def swap_mb() -> float | None:
+    """The swap in use, in MB, from `sysctl -n vm.swapusage` ("total = 2048.00M  used = 1023.25M  free = ..."); None when unread."""
+    m = re.search(r"used = ([\d.]+)([MG])", _out(["sysctl", "-n", "vm.swapusage"]))
+    return None if not m else float(m.group(1)) * (1024 if m.group(2) == "G" else 1)
+
+
 def room_for(kind: str, needs_mb: dict, m: dict | None = None) -> tuple[bool, str]:
     """(ok, reason): the job kind's declared need must fit in free RAM and pressure must not be critical."""
     m = m or machine()
