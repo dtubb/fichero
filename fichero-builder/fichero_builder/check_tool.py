@@ -696,6 +696,16 @@ def route(argv, cfg: Config, kind: str, busy=(), heavy_: bool | None = None, oth
 
 
 
+
+def routed(cfg: Config, argv, kind: str) -> Config:
+    """local.flow.one-router for a rung on `[check].build_remote` (manager msg-7: every Mac runner has Xcode): the router's pick
+    (heavy, the other held slots' runners last) as build_remote; build_remote itself when none fits; unchanged without one.
+    ponytail: a routed runner builds in its own derived data under its gate dir, cold on its first build there."""
+    if not cfg.build_remote:
+        return cfg
+    pick = route(argv, cfg, kind, busy=_owned(cfg), heavy_=True, otherwise=cfg.build_remote)
+    return replace(cfg, build_remote=pick) if pick else cfg
+
 def run_routed(argv, root, cfg: Config) -> int:
     """`builder run -- <cmd>` (local.flow.one-router, manager msg-6): route() decides where; on a runner the tree is shipped, a
     python word becomes the runner's gate python and the runner's own heavy lock is held (_remote_run), its copy removed after;
@@ -1468,8 +1478,9 @@ def build(root, changed: list[str], cfg: Config) -> dict:
 
 
 def _build_one(root, changed: list[str], cfg: Config, cmd: tuple, name: str) -> dict:
-    for h in _build_hosts(cfg):
-        if h != "local" and (r := _remote_build(root, replace(cfg, build_remote=h), cmd, name)) is not None and not r.get("remote_env_red"):
+    for i, h in enumerate(_build_hosts(cfg)):  # the first runner is the router's pick (local.flow.one-router); a failover follows the list
+        c = replace(cfg, build_remote=h)
+        if h != "local" and (r := _remote_build(root, routed(c, cmd, name) if i == 0 else c, cmd, name)) is not None and not r.get("remote_env_red"):
             return r  # an env-red there (not the code's) builds here, as before
     return _build_locked(root, changed, cfg, cmd, name)  # ponytail: the remote down under the owner's hold waits here, holding its slot
 

@@ -770,10 +770,11 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 facts.last = {"selection": f"{len(sel)} suite(s)" if sel else f"whole: {check_tool.swift_whole_why(files, cfg, types is not None) or f'more than {check_tool.SWIFT_SELECT_MAX} suites'}"}
             if sel == []:
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
-            r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, cfg, sel or (), left()) if name == "swift-tests"
+            scfg = check_tool.routed(cfg, cfg.swift_tests, name) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7)
+            r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
                  else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.unit(tree, files, cfg, everything=True))
             if name == "swift-tests" and r.get("not_run") and "could not run the tests" in (r.get("stdout_tail") or ""):
-                other = check_tool.other_runner(cfg)  # train-20261126-192626: one NOT RUN in the search ended the train; once more elsewhere
+                other = check_tool.other_runner(scfg)  # train-20261126-192626: one NOT RUN in the search ended the train; once more elsewhere
                 journal.append("train", id=tid, state="swift-not-run-retry", runner=other, detail=(r.get("stdout_tail") or "")[:200])
                 r = check_tool.swift_tests(tree, replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=()), sel or (), left())
         finally:

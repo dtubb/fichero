@@ -128,3 +128,26 @@ def test_builder_run_runs_here_under_the_heavy_lock_when_the_picked_runner_is_do
     stub.chmod(0o755)
     assert check_tool.run_routed([str(stub), "tests/"], tmp_path, THREE) == 4
     assert held and [(r["where"], r["exit_code"]) for r in _ran(tmp_path)] == [("here", 4)]
+
+
+def test_the_build_rung_and_the_trains_swift_tests_go_where_the_router_picks(tmp_path, monkeypatch):
+    """msg-7: every Mac runner has Xcode, and a build or Swift rung asks the same router (one `route` row a decision); with no runner
+    that fits it keeps [check].build_remote, and the train's one retry goes to another runner than the routed one."""
+    import time
+    from dataclasses import replace
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    for n, load in (("air:~/g", 6.0), ("imac:~/g", 5.0), ("m4:~/g", 0.5)):
+        journal.append("runner", **_row(n, load=load, at=time.time()))
+    cfg = replace(THREE, build=("xcode" + "build", "build"), build_paths=("Fichero/",), build_remote="air:~/g", swift_tests=("xcode" + "build",))
+    on = []
+    monkeypatch.setattr(check_tool, "_remote_build", lambda root, c, *a, **k: on.append(c.build_remote) or {"ok": True, "skipped": False, "results": []})
+    assert check_tool.build(tmp_path, ["Fichero/a.swift"], cfg)["ok"] and on == ["m4:~/g"]
+    routed = check_tool.routed(cfg, cfg.swift_tests, "swift-tests")
+    assert routed.build_remote == "m4:~/g" and check_tool.other_runner(routed) != "m4:~/g", "the retry leaves the routed runner"
+    rows = [r for r in journal.read() if r["event"] == "route"]
+    assert [(r["kind"], r["where"], r["heavy"]) for r in rows] == [("build", "m4:~/g", True), ("swift-tests", "m4:~/g", True)]
+    monkeypatch.setattr(check_tool, "ROUTE_ROW_S", 0)
+    assert check_tool.routed(cfg, cfg.swift_tests, "swift-tests").build_remote == "air:~/g", "none fits: build_remote, as before"
+    assert [r for r in journal.read() if r["event"] == "route"][-1]["where"] == "air:~/g"
+    assert check_tool.routed(replace(cfg, build_remote=""), cfg.swift_tests, "swift-tests").build_remote == "", "no build_remote: never routed"
+    assert len([r for r in journal.read() if r["event"] == "route"]) == 3
