@@ -1,6 +1,7 @@
 """builder.client.jail-optional, .empty-rungs, .land-boundary-default, .scripts-from-the-root, .brief-template: what a second
 client (a prose repo, one lane, owner-run) needs to run at all. Fichero's own rules file keeps every one of today's refusals."""
 import getpass
+import shlex
 import subprocess
 import tomllib
 from pathlib import Path
@@ -162,7 +163,7 @@ def test_the_build_order_guard_comes_from_the_client_root_when_it_has_one(tmp_pa
 def test_start_scripts_come_from_the_client_root(tmp_path):
     rules(tmp_path, '[harness]\nscripts_dir = "tools"\n')
     assert client.script(tmp_path, "harness_policy_hook.py", start_tool._HOOK) == tmp_path / "tools" / "harness_policy_hook.py"
-    assert start_tool._hook_cmd(tmp_path, "w", "s").split()[1] == str(tmp_path / "tools" / "harness_policy_hook.py")
+    assert shlex.split(start_tool._hook_cmd(tmp_path, "w", "s"))[1] == str(tmp_path / "tools" / "harness_policy_hook.py")
 
 
 # --- (f) the brief template ------------------------------------------------------------------------------------------------
