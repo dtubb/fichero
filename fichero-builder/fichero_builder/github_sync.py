@@ -153,7 +153,7 @@ def batch_issue(batch: list[dict]) -> tuple[str, str, str]:
     """(title, body, rule) of one batch's issue."""
     rule = batch[0]["rule"]
     paths = sorted({a["path"] for a in batch})
-    title = f"security: {rule} in {paths[0]}" + (f" (+{len(paths) - 1} more files)" if len(paths) > 1 else "") + f" [{len(batch)} alerts]"
+    title = f"security: {rule} in {paths[0]}" + (f" (+{len(paths) - 1} more files)" if len(paths) > 1 else "") + f" [{len(batch)} alert{'s' * (len(batch) != 1)}, from #{min(a['number'] for a in batch)}]"
     rows = "\n".join(f"- alert #{a['number']}: {a['path']}" + (f":{a['line']}" if a.get("line") else "") for a in batch)
     return title, (f"Code-scanning alerts of rule `{rule}`:\n\n{rows}\n\n"
                    "`builder github-sync` closes this issue when none of these alerts is open. Fix them together, or dismiss one on GitHub with its reason.\n\n"
@@ -231,7 +231,10 @@ def ensure_label(gh: Gh, name: str) -> None:
 
 def main_run(root, *, gh: str = "gh", apply: bool = False, out=print, run=subprocess.run, now: float | None = None) -> int:
     cfg, g, now = load(root), Gh(root, gh, run), now or time.time()
-    say = (lambda s: out(("" if apply else "would ") + s))
+
+    def say(s: str) -> None:
+        out(("" if apply else "would ") + s)
+
     lines = plan_lines(root)
     milestones = fetch_milestones(g)
     rate = landing_rate(journal.read(), now)
