@@ -830,3 +830,16 @@ from this pass shipped and closed at 177fc6cd3). Everything else stays on #188.
 - (#2209) Archivos Nuestros corpus import + library QA is corpus-specific Source Archives work, not a pipeline behaviour.
 - (#4183) Browser extensions (Safari, Chrome, Firefox) and a system share-sheet target to add content to Fichero.
 - (#4184) Full review of drag-in ingestion asymmetries (folders, Finder promises, link/copy/move, progress and errors); likely folds into import specs once reviewed.
+
+## For the owner
+
+Audit of 2026-12-01 over the 36 open issues on the milestone: every one has a behaviour line (here, in `capture-and-clip.md` or in `source/iiif.md`). These need a choice, one line each.
+
+1. **#5544 home.** The issue homes archive scale in `source/iiif.md` and a storage-backend section in `source/synced-folder.md`; its line is here (`importer.archive-scale-and-remote-storage`). Options: keep it here, or split (streaming and memory here, S3/NAS storage in synced-folder). Pick: split.
+2. **#5408 and #5818 look like one defect** ("source not found" in the derivative stage, one on a notebook corpus, one after an intake that copied nothing); each has its own line. Options: close #5408 as a duplicate of #5818, or keep both until the Sergio library is re-run. Pick: re-run once, then close #5408 if the cause matches.
+3. **#1798 bilingual transcription.** The fix asked for strips the Spanish half from stored text, which destroys data in a real corpus. Options: strip at import, or keep both halves tagged by language and let extraction read English only. Pick: keep both, tagged.
+4. **#4830 default ON.** The NLP draft layer ships OFF; the ratified default is ON, gated on a Settings row, a purge command in the UI and your look at real output. Options: flip after you review about 20 real pages, or keep OFF until the purge UI ships. Pick: the second (the purge is the way back).
+5. **#1632, #1651, #1646 overlap.** A `fichero.jsonl` corpus manifest, a DuckDB merge and a IIIF+W3C reader are three ways to bring in the same structured output. Options: keep all three, or make IIIF+W3C the one interchange and keep the other two only if a corpus needs them. Pick: IIIF+W3C first (`iiif.import.annotations-become-boxes-and-entities`), the other two wait.
+6. **#3308 and #3280 are labelled blocked** and the issue text does not name the blocker. Options: say what blocks them, or unblock (#3308's behaviour is `importer.bulk-import-activity-visible`, already PARTIAL). Pick: unblock #3308; #3280 waits for the capture milestone.
+7. **#4609 PyMuPDF.** Marked not urgent. Options: schedule before any closed build, or now. Pick: before the first closed build; no step is scheduled in this spec's order.
+8. **Milestone `capture`** (see `capture-and-clip.md`): the new spec declares a milestone that does not exist. Options: create it, or keep these under `importer`. Pick: create it.
