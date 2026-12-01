@@ -45,8 +45,6 @@ enum PageExportRunner {
 
     // MARK: - The part with no UI in it
 
-    /// Everything here is pure, so it can be tested without an engine, a
-    /// window or a build destination.
     /// One thing the chosen format could not carry, as the report lists it.
     struct Loss {
         let what: String
@@ -54,6 +52,8 @@ enum PageExportRunner {
         let count: Int
     }
 
+    /// Everything here is pure, so it can be tested without an engine, a
+    /// window or a build destination.
     enum Text {
         /// `1933 Diary` + `.page.xml`, through the same sanitising rule every
         /// other export uses — a document named "1933/34" must not promise a

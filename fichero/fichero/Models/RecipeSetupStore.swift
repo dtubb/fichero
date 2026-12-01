@@ -373,6 +373,15 @@ final class RecipeSetupStore {
     /// engine sent them) has them kept here and sent back with every save, so a save never drops
     /// a reader the person chose.
     @ObservationIgnored private var savedRecipeOverrides: Data?
+
+    /// A download that finished (#5583, `source.onboard.auto.installed-model-first`): the engine says
+    /// `model.installed` on the project's change stream, and the plan on screen is read again, so the
+    /// step that waited for that model stops waiting without a press. Only a plan already shown is
+    /// read again; a store that never showed one has nothing waiting.
+    func modelInstalled() {
+        guard startPlan != nil else { return }
+        Task { await loadStartPlan(folderId: startPlanFolderId) }
+    }
 }
 
 // Behaviour over the stored answers above, in an extension so the class body holds the state.
@@ -706,15 +715,6 @@ extension RecipeSetupStore {
             if error.isCancellationError { return }
             errorMessage = "Could not read what Start would run: \(error.localizedDescription)"
         }
-    }
-
-    /// A download that finished (#5583, `source.onboard.auto.installed-model-first`): the engine says
-    /// `model.installed` on the project's change stream, and the plan on screen is read again, so the
-    /// step that waited for that model stops waiting without a press. Only a plan already shown is
-    /// read again; a store that never showed one has nothing waiting.
-    func modelInstalled() {
-        guard startPlan != nil else { return }
-        Task { await loadStartPlan(folderId: startPlanFolderId) }
     }
 
     /// Record the first yes. Returns whether the engine kept it. The refused steps are
