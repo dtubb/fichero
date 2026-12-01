@@ -191,6 +191,9 @@ def line_makers(db: Any, pass_row: Any) -> dict[str, str | None]:
     counted = counting_readings(db, lines)
     chosen = {c.representation_id for c in db.query_in(ReadingChoice, "segment_id", [line.id for line in lines])
               if c.superseded_at is None} if lines else set()
+    machine = [r.id for r in counted.values() if r.provenance_kind.value != "human"]
+    marked = {r.id for r in db.query_in(ContentRepresentation, "id", machine)
+              if r.ground_truth_at is not None} if machine else set()
     makers: dict[str, str | None] = {}
     for line in lines:
         reading = counted.get(line.id)
@@ -198,7 +201,7 @@ def line_makers(db: Any, pass_row: Any) -> dict[str, str | None]:
             makers[xml_id(line.id)] = None
         elif reading.provenance_kind.value == "human":
             makers[xml_id(line.id)] = "typed"
-        elif db.get(ContentRepresentation, reading.id).ground_truth_at is not None:
+        elif reading.id in marked:
             # A person marked the counting reading ground truth (`reading.ground_truth`, #4947).
             makers[xml_id(line.id)] = "marked"
         else:

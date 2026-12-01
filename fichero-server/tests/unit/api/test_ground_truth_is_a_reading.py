@@ -87,3 +87,14 @@ def test_a_model_may_not_mark(client, db, tmp_path, notebook):  # noqa: F811
                         {"segment_id": line.id, "reading_id": reading, "ground_truth": True}, A_MODEL)
     assert _marked(db, line.id) == set()
     assert line_makers(db, pass_row)[xml_id(line.id)] is None
+
+
+def test_line_makers_reads_the_readings_in_one_lookup_not_one_per_line(client, db, tmp_path, notebook, monkeypatch):  # noqa: F811
+    pass_row, line, reading = _first_line(db, tmp_path, notebook)
+    assert client.put(f"/api/segments/{line.id}/readings/{reading}/ground-truth", json={"ground_truth": True}).status_code == 200
+    gets = []
+    real_get = db.get
+    monkeypatch.setattr(db, "get", lambda model, id: (gets.append(model), real_get(model, id))[1])
+
+    assert line_makers(db, pass_row)[xml_id(line.id)] == "marked"
+    assert ContentRepresentation not in gets
