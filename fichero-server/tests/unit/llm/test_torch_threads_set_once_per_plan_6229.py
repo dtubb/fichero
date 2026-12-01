@@ -20,6 +20,7 @@ def _lane(monkeypatch, pages_at_once):
     monkeypatch.setattr(jobs, "current_job_is_a_persons", lambda: True)
     monkeypatch.setattr(kr, "pages_at_once", lambda person: pages_at_once[0])
     monkeypatch.setattr(kr, "require_installed", lambda: None)
+    monkeypatch.setattr(kr, "_shim_cross_for_2d", lambda: None)  # #6750: the seam shims kraken's segmentation module; CI has no kraken package
     monkeypatch.setattr(kr, "assert_memory_available_for_kraken", lambda: None)
     monkeypatch.setattr(kr, "_release_when_idle", lambda: None)
     monkeypatch.setattr("fichero_server.core.compute_preferences.apply_to_this_thread",
