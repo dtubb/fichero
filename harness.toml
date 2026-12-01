@@ -19,7 +19,7 @@ guard_timeout_s = 60
 actions = ["unit"]
 actions_timeout_s = 1500
 min_guards = 20
-parallel = 4   # owner 2026-11-23 afternoon: the iMac runs two checks at once (two gate dirs, two heavy locks), the M1 Air one
+parallel = 6   # owner 2026-12-01: test more at once (steps now run only their changed tests, whole_tests); was 4; owner 2026-11-23 afternoon: the iMac runs two checks at once (two gate dirs, two heavy locks), the M1 Air one
 # Guards the nightly gate runs instead (reasons: pipeline/projects/fichero.toml [ladder.skip]).
 guard_skip = [
   "check_closed_issues_landed", "check_unmerged_work", "check_merged_worktrees", "check_no_orphan_stashes",
