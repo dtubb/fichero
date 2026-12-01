@@ -95,7 +95,8 @@ def test_organise_is_tried_on_a_copy_and_its_documents_come_back_in_the_projects
     assert split_with == [("ollama", "llama3.2:latest", 9)], result["ran"]
     assert result["entries"] == [{"page_id": pages[0].id, "name": "Entry 1", "opening": "Muy señor mío: recibí la de"}]
     assert (library / "recipe" / "samples" / "organise.json").exists()
-    assert not (library / "recipe" / "samples" / "organise.fichero").exists()
+    # A done try keeps its copy until it expires or the stage is tried again (#6127); it is a scratch project, not the project.
+    assert (library / "recipe" / "samples" / "organise.fichero").exists()
     # No group, no entry, no stored proposal: nothing written as the project's work.
     assert ({d.id for d in db.all(Document)}, {a.id for a in db.all(Artifact)}) == before
 
