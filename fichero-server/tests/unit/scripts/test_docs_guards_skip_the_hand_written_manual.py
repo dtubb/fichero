@@ -155,3 +155,26 @@ class TestACopyWithoutGitReportsNoStaleEntryForAPathOnDisk:
         monkeypatch.setattr(docs_paths, "ROOT", tmp_path)
         monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
         assert docs_paths.git_ok() is False
+
+    def test_a_work_tree_whose_index_git_cannot_read_says_so(self, monkeypatch):
+        """`rev-parse` succeeds there and `ls-files` and `check-ignore` fail (the runner, 2026-12-01)."""
+        import subprocess
+        import types
+
+        def run(argv, **kw):
+            code = 0 if "rev-parse" in argv else 128
+            return types.SimpleNamespace(returncode=code, stdout="true\n" if code == 0 else "", stderr="")
+
+        monkeypatch.setattr(subprocess, "run", run)
+        assert docs_paths.git_ok() is False
+
+    def test_a_copy_nested_in_another_repository_says_so(self, tmp_path, monkeypatch):
+        """git answers there, for the outer repository: this file is not tracked in it."""
+        import subprocess
+
+        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+        inner = tmp_path / "run-1"
+        inner.mkdir()
+        monkeypatch.setattr(docs_paths, "ROOT", inner)
+        assert docs_paths.git_ok() is False
+

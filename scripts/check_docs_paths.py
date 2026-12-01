@@ -237,11 +237,22 @@ def git_ignored(paths) -> set[str]:
 
 
 def git_ok() -> bool:
-    """Whether ROOT is a git checkout git can answer for. A check runner's copy is not."""
-    return subprocess.run(
-        ["git", "-C", str(ROOT), "rev-parse", "--is-inside-work-tree"],
+    """Whether git answers for ROOT with the two questions `missing()` asks of it.
+
+    Asked with those same two commands, not `rev-parse`: a tree can be inside a work tree
+    whose index this user cannot read, and then `ls-files` and `check-ignore` both fail
+    while `rev-parse` succeeds. This file is tracked, so an empty `ls-files` answer for it
+    is also git not answering for this tree (a copy nested in some other repository).
+    """
+    tracked = subprocess.run(
+        ["git", "ls-files", "--", "scripts/check_docs_paths.py"],
+        cwd=ROOT, capture_output=True, text=True, check=False,
+    )
+    ignore = subprocess.run(
+        ["git", "-C", str(ROOT), "check-ignore", "-q", "scripts/check_docs_paths.py"],
         capture_output=True, text=True, check=False,
-    ).returncode == 0
+    )
+    return tracked.returncode == 0 and bool(tracked.stdout.strip()) and ignore.returncode in (0, 1)
 
 
 def stale_entries(legacy: set[str], reasoned: dict[str, str], absent, git_ok: bool) -> list[str]:
