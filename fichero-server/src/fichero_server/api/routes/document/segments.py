@@ -7063,7 +7063,8 @@ class SegmentDetailResponse(BaseModel):
 
 
 @router.get("/{segment_id}", response_model=SegmentDetailResponse)
-async def get_segment(
+@off_loop
+def get_segment(
     segment_id: str,
     representations: Optional[str] = Query(
         None,

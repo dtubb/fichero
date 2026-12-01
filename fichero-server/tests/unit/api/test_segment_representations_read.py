@@ -158,6 +158,31 @@ def test_only_what_was_asked_for_is_produced(db, client):
     assert [item["kind"] for item in _get(client, line.id, "image-crop text").json()["representations"]] == ["image-crop", "text"]
 
 
+def test_the_picture_is_cut_off_the_event_loop(db, client, monkeypatch):
+    """Cutting the picture decodes the whole page; on the event loop it would hold every other request meanwhile."""
+    import asyncio
+
+    from fichero_server.api.routes.document import segment_representations
+    from fichero_server.media.segment_pictures import segment_picture
+
+    on_loop: list[bool] = []
+
+    def cut(db, segment_id):
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            on_loop.append(False)
+        else:
+            on_loop.append(True)
+        return segment_picture(db, segment_id)
+
+    monkeypatch.setattr(segment_representations, "segment_picture", cut)
+    line = _line(db, _page(db))
+
+    assert _by_kind(_get(client, line.id, "image-crop").json())["image-crop"]["available"] is True
+    assert on_loop == [False]
+
+
 def test_what_cannot_be_given_is_absent_with_its_reason(db, client):
     """`segment.rep.honest-absence`: no vector, no text and no picture are each said, never filled in."""
     doc = _page(db, on_disk=False)
