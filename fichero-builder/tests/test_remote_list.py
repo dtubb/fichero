@@ -28,7 +28,7 @@ def world(tmp_path, monkeypatch):
 
     monkeypatch.setattr(check_tool, "_remote_run", remote_run)
     monkeypatch.setattr(check_tool, "_local", lambda *a, **k: ran.append("here") or state["local"])
-    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None: subprocess.CompletedProcess([], 0 if host in state["back"] else 255, b"", b""))
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0 if host in state["back"] else 255, b"", b""))
     monkeypatch.setattr(queue, "alert", lambda lane, step, why, ev, acts: alerts.append(why) or "a1")
     return ran, alerts, state
 
