@@ -644,7 +644,9 @@ def _ssh(host: str, script: str, timeout_s: float, stdin=None, probe: bool = Fal
     try:
         r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], input=stdin,
                            capture_output=True, timeout=timeout_s)
-    except (subprocess.TimeoutExpired, OSError) as e:
+    except subprocess.TimeoutExpired as e:  # the command's own budget (ConnectTimeout covers connecting): the host did connect
+        return subprocess.CompletedProcess([], 255, b"", str(e).encode())
+    except OSError as e:
         _host_mark(host, True)
         return subprocess.CompletedProcess([], 255, b"", str(e).encode())
     if r.returncode == 255 and SSH_CONNECT_FAIL.search(r.stderr.decode(errors="replace")):
@@ -769,7 +771,6 @@ def _remote_down(cfg: Config, why: str, remote: str = "") -> None:
     remote = remote or cfg.remote
     _DOWN.append(why)
     _DEAD[remote] = time.time()
-    _host_mark(remote.partition(":")[0], True)
     left = [r for r in _runners(cfg) if not _dead(r)]
     if remote in _ALERTED:
         return None

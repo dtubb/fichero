@@ -119,11 +119,11 @@ it token-efficiently with fabel/opus?
 - `runner-failover.down-host-is-skipped` — **[OK]** a host that fails to connect is marked down on disk and skipped for ten minutes.
   *Test:* `fichero-builder/tests/test_runner_failover.py`.
 - `runner-failover.all-down-holds-the-train` — **[OK]** with every runner unreachable the Swift rung is a not-run row, one alert (not one per
-  tick), and the train ends cancelled with every step waiting again, never red. *Test:* `test_runner_failover_swift.py`.
+  tick), and the train ends cancelled with every step waiting again, never red. *Test:* `fichero-builder/tests/test_runner_failover_swift.py`.
 - `runner-failover.night-order` — **[OK]** between `[check].night_hours` the runners are `[check].night_build_remotes`. A busy runner is not
-  detected. *Test:* `test_runner_failover_swift.py`.
+  detected. *Test:* `fichero-builder/tests/test_runner_failover_swift.py`.
 - `runner-failover.smoke-falls-back` — **[OK]** a down `[nightly].smoke_machine` falls to the first reachable of `[nightly].smoke_fallbacks`,
-  else `local`, and the preflight names no problem for it; with no list nothing moves. *Test:* `test_runner_failover_swift.py`.
+  else `local`, and the preflight names no problem for it; with no list nothing moves. *Test:* `fichero-builder/tests/test_runner_failover_swift.py`.
 - `runner-failover.stale-done-holds-no-slot` — **[OK]** a step done or said-done for over `[loop].done_stale_hours` (default 6) is not counted
   against `[loop].max_in_flight`; one alert names such steps. *Test:* `fichero-builder/tests/test_loop_lane_set.py`.
 

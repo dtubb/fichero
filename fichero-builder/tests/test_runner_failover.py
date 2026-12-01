@@ -21,7 +21,7 @@ def _fake_run(monkeypatch, dead: set, calls: list):
     def run(argv, **k):
         calls.append(argv[-2] if len(argv) > 2 else argv)
         if argv[-2] in dead:
-            raise subprocess.TimeoutExpired(argv, 10)
+            return subprocess.CompletedProcess(argv, 255, b"", b"ssh: connect to host imac port 22: Operation timed out")
         return subprocess.CompletedProcess(argv, 0, b"ok", b"")
     monkeypatch.setattr(subprocess, "run", run)
 
@@ -49,3 +49,18 @@ def test_the_mark_expires_and_a_probe_that_connects_clears_it(state, monkeypatch
     check_tool._ssh("imac", "true", 30, probe=True)
     monkeypatch.setattr(check_tool.time, "time", lambda t=check_tool.time.time(): t + check_tool.HOST_DOWN_S + 1)
     assert check_tool._host_marked("imac") is False
+
+
+def test_a_command_timeout_or_a_failed_job_does_not_mark_the_host(state, monkeypatch):
+    def slow(argv, **k):
+        raise subprocess.TimeoutExpired(argv, 600)
+    monkeypatch.setattr(subprocess, "run", slow)
+    assert check_tool._ssh("imac", "tar", 600).returncode == 255
+    assert check_tool._host_marked("imac") is False, "the command ran out of its own budget; the host connected"
+    cfg = check_tool.Config() if hasattr(check_tool, "Config") else None
+    monkeypatch.setattr(check_tool, "_runners", lambda c: [])
+    check_tool._remote_down(cfg, "guard batch: exit 1", "imac:/x")
+    assert check_tool._host_marked("imac") is False, "a failed job or a full disk is not a connect failure"
+    monkeypatch.setattr(subprocess, "run", lambda argv, **k: (_ for _ in ()).throw(OSError("no ssh")))
+    check_tool._ssh("imac", "true", 30)
+    assert check_tool._host_marked("imac") is True
