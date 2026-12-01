@@ -5253,6 +5253,42 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   tools stays on the Macs; a hosted red, a cancelled or late run, a push blocker, too few guards, or a batch with its own
   guard data or a stricter guard runs the whole rung on the Macs with an `actions-local` row, and that result is the
   verdict (`check_tool.guards_from_actions`). The owner answered question 3 on 2026-12-01 (hosted minutes are free).
+- `local.flow.writers-follow-the-checks` [OK] (#6589; built 2026-12-01) — with `[loop].lanes_max` set, each tick moves the
+  number of writing lanes by one inside [1, lanes_max]: up while fewer steps wait for a check than there are check slots,
+  the load per core is under `LOAD_PER_CORE_MAX` and today's spend is under `[spend].day_usd`; down when the waiting steps
+  reach twice the slots. One `capacity` row per change. Unset, the writers are `[queue] workers` as before. Test:
+  `fichero-builder/tests/test_loop_lane_set.py::test_writers_follow_the_checks_inside_lanes_max_and_the_day_cap_one_row_per_change`.
+- `local.train.due-follows-the-green-share` [OK] (#6589; built 2026-12-01; speed idea 12) — a train's `min_steps` and
+  `max_wait_min` are each scaled by 2**(1 - 2g), g the green share of the last five trains: all green halves them, half
+  green keeps them, all red doubles them; `min_steps` stays within [1, max_steps]. Test:
+  `fichero-builder/tests/test_train.py::test_when_a_train_is_due_follows_the_green_share_of_the_recent_trains`.
+- `local.check.red-on-base-swift-tests-to-train` [OK] (#6589, #6893; built 2026-12-01) — with
+  `red-on-base-swift-tests-to-train` in `[check].auto`, a batch whose every added test file is a Swift file under
+  `[check].swift_test_dir` raises neither "no test file changed" nor NOT RED ON BASE: one `auto` row names the rule and the
+  files, and the train's Swift tests judge. A new Python test still owes its red. Test:
+  `fichero-builder/tests/test_ladder_all_reds.py::test_a_step_whose_new_tests_are_swift_only_defers_its_red_on_base_to_the_train`.
+- `local.speed.waiting-rules-are-journalled` [OK] (#6589, #6893; built 2026-12-01) — a repeat WAITING that is parked writes
+  one `auto` row with rule `waiting-repeat-parks`, and a "still running" turn that is nudged one with rule
+  `waiting-still-running-nudged`, so the manager can audit each rule-answered WAITING. Tests:
+  `fichero-builder/tests/test_loop.py::test_a_repeat_waiting_naming_the_same_blocker_is_parked_with_the_first_alert_and_no_retry_session_starts`,
+  `fichero-builder/tests/test_loop.py::test_a_turn_that_ends_on_a_command_still_running_is_nudged_once_with_no_alert_and_a_second_such_turn_is_an_alert`.
+- `local.run.failed-start-backs-off` [OK] (#6589; built 2026-12-01) — a worker start that failed (its session gone, no
+  session in its window) starts again after `START_BACKOFF_S` (60 s) times 2**(restarts - 1), not at the next tick; one
+  `recover` row, rule `start-backoff`. Test:
+  `fichero-builder/tests/test_loop.py::test_a_session_that_ends_gone_starts_again_after_a_backoff_that_doubles_with_each_restart`.
+- `local.run.start-error-class-is-one-alert` [OK] (#6589; built 2026-12-01) — a step past its restarts blocks naming its
+  start error class (tmux, sign-in, session-gone, other); while an alert of that class is open, another step that dies on
+  the same class blocks quietly with one `recover` row, rule `start-error-one-alert`, naming that alert. Test:
+  `fichero-builder/tests/test_queue_verb.py::test_starts_that_die_on_the_same_error_class_are_one_alert_naming_it_and_a_row_for_each_other`.
+- `local.check.tree-not-a-repo-is-rebuilt` [OK] (#6589; built 2026-12-01) — a rung whose red says `fatal: not a git
+  repository` gets both scratch trees made again and runs once more, one `recover` row, rule `check-tree-rebuilt`; once per
+  ladder, so a second such red stands. Test:
+  `fichero-builder/tests/test_ladder_all_reds.py::test_a_rung_red_on_a_check_tree_that_is_not_a_git_repository_rebuilds_the_trees_and_reruns_the_rung_once`.
+- `local.check.runner-trouble-reruns-elsewhere` [OK] (#6589; built 2026-12-01) — a remote run's red whose tail names no
+  test (`::test_`, `FAILED`) and no source error (an Error with a file:line, or a Swift `file:line:col: error:`) reruns
+  once on another runner before it counts, with one `runner-retry` row; a red that stood on a second runner is not retried
+  again in that ladder. Test:
+  `fichero-builder/tests/test_remote_list.py::test_a_red_on_the_first_runner_that_names_no_test_and_no_source_error_reruns_once_on_another_runner`.
 
 ## Build order
 
@@ -5739,6 +5775,11 @@ The steps of "Speed and cost", the yardstick first, then the cheapest. 12.6 and 
 - Behaviours: `local.speed.briefs-carry-only-what-the-prompt-does-not`
 - Tests: fichero-builder/tests/test_milestone_verb.py
 - Size: S
+#### Step 12.12 — the builder adjusts and recovers by rule (#6589)
+- Behaviours: `local.flow.writers-follow-the-checks`, `local.train.due-follows-the-green-share`, `local.check.red-on-base-swift-tests-to-train`, `local.speed.waiting-rules-are-journalled`, `local.run.failed-start-backs-off`, `local.run.start-error-class-is-one-alert`, `local.check.tree-not-a-repo-is-rebuilt`, `local.check.runner-trouble-reruns-elsewhere`
+- Tests: fichero-builder/tests/test_loop_lane_set.py, fichero-builder/tests/test_train.py, fichero-builder/tests/test_ladder_all_reds.py, fichero-builder/tests/test_loop.py, fichero-builder/tests/test_queue_verb.py, fichero-builder/tests/test_remote_list.py
+- Depends on: 12.3
+- Size: M
 
 ### Stage 13 — the builder's MCP does what a manager does by hand (owner 2026-12-01)
 
