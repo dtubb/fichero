@@ -4484,6 +4484,16 @@ def presubmit(lane_id: str, sha: str, pinned=None) -> tuple[bool, str]:
     return ok, said
 
 
+def changed_files(worktree, head: str, cfg) -> tuple[str, str, list[str]]:
+    """(the commit `head` names, its merge base with the pinned [check].base_ref, the added or modified paths between them); "" and [] when unknown.
+    The one place the ladder's cheap rungs and the worker's own prediction (run.predict_red) work this out."""
+    g = ["git", "-c", "safe.directory=*", "-C", str(worktree)]
+    want = subprocess.run(g + ["rev-parse", "--verify", "-q", f"{head}^{{commit}}"], capture_output=True, text=True).stdout.strip()
+    base = subprocess.run(g + ["merge-base", want, cfg.base_ref or "origin/integration"], capture_output=True, text=True).stdout.strip() if want else ""
+    names = subprocess.run(g + ["diff", "-z", "--name-only", "--diff-filter=AM", base, want], capture_output=True, text=True).stdout.split("\0") if want and base else []
+    return want, base, [n for n in names if n]
+
+
 def precheck(root, worktree: str, head: str = "HEAD", pinned: str = "") -> tuple[int, str]:
     """`builder precheck <worktree>` (2026-11-14: the manager's hand-run guards passed and the ladder bounced the batch twice: the scripts
     find the repo from their own `__file__`, so a pinned script run from its own dir judges the PINNED tree, and the batch's own copy
@@ -4502,11 +4512,9 @@ def precheck(root, worktree: str, head: str = "HEAD", pinned: str = "") -> tuple
         pinned = work.ensure_pinned(str(root), "", base_sha)
     cfg = check_tool.load(pinned)
     g = ["git", "-c", "safe.directory=*", "-C", str(worktree)]
-    want = subprocess.run(g + ["rev-parse", "--verify", "-q", f"{head}^{{commit}}"], capture_output=True, text=True).stdout.strip()
-    base = subprocess.run(g + ["merge-base", want, cfg.base_ref or "origin/integration"], capture_output=True, text=True).stdout.strip() if want else ""
+    want, base, names = changed_files(worktree, head, cfg)
     if not want or not base:
         return 2, f"REFUSED: {head} or its merge base with {cfg.base_ref or 'origin/integration'} is not in {worktree}"
-    names = subprocess.run(g + ["diff", "--name-only", "--diff-filter=AM", base, want], capture_output=True, text=True).stdout.split()
     stricter = check_tool.stricter_files(worktree, base, want, cfg, pinned)
     tree = check_tool._scratch_tree(worktree, want, pinned, cfg, stricter_from_head=stricter)
     try:

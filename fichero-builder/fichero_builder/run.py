@@ -114,29 +114,27 @@ def _head(worktree) -> str:
 PREDICT_ROUNDS = 2  # a DONE sent back for a predicted red at most this many times in a step; the ladder judges the rest
 
 
-def predict_red(root, worktree, head: str) -> str:
-    """The cheap rungs of the ladder over `head` from the pinned copy (queue.precheck: guards, contract-current, since-guards) and ruff on
-    the changed Python files; "" when green. Only a prediction: the ladder still runs every rung. ponytail: ready and SwiftLint --since are the next rungs."""
-    import tomllib
-    from fichero_builder import queue
-    rc, said = queue.precheck(root, worktree, head)
+def predict_red(root, worktree, head: str, pinned) -> str:
+    """The cheap rungs of the ladder over `head` from the run's pinned copy (queue.precheck: guards, contract-current, since-guards) and ruff
+    on the changed Python files; "" when green. The pinned copy is passed so this unjailed-looking call never makes one. Only a prediction:
+    the ladder still runs every rung. ponytail: ready and SwiftLint --since are the next rungs."""
+    from fichero_builder import check_tool, queue
+    rc, said = queue.precheck(root, worktree, head, str(pinned))
     if rc == 2:
-        return ""  # a setup problem (no pinned copy, no merge base), not the worker's code: the ladder judges
-    ref = tomllib.loads((Path(root) / "harness.toml").read_text())["check"]["base_ref"]
-    g = ["git", "-c", "safe.directory=*", "-C", str(worktree)]
-    base = subprocess.run(g + ["merge-base", head, ref], capture_output=True, text=True).stdout.strip()
-    names = [n for n in subprocess.run(g + ["diff", "--name-only", "--diff-filter=AM", base, head], capture_output=True, text=True).stdout.split() if n.endswith(".py")] if base else []
-    lint = subprocess.run(["ruff", "check", *names], cwd=worktree, capture_output=True, text=True) if names else None
+        return ""  # a setup problem (no merge base), not the worker's code: the ladder judges
+    _, _, names = queue.changed_files(worktree, head, check_tool.load(pinned))
+    names = [n for n in names if n.endswith(".py")]
+    lint = subprocess.run(["ruff", "check", "--", *names], cwd=worktree, capture_output=True, text=True) if names else None
     parts = ([said] if rc == 1 else []) + ([lint.stdout.strip()] if lint and lint.returncode else [])
     return "\n".join(parts)[-3000:]
 
 
-def real_procs(home, worktree, root=None) -> Procs:
+def real_procs(home, worktree, root=None, pinned=None) -> Procs:
     def read():
         f = newest_session(home, worktree)
         return session.parse_session(f) if f else None
     return Procs(start=_start, alive=_alive, stop=_stop, read=read, head=lambda: _head(worktree), tell=_tell, redeliver=_redeliver, index_ready=codemap.answers,
-                 **({"predict": lambda head: predict_red(root, worktree, head)} if root else {}))
+                 **({"predict": lambda head: predict_red(root, worktree, head, pinned)} if root and pinned else {}))
 
 
 WAITING = re.compile(r"^WAITING:[ \t]*(\S.*)$", re.M)  # #6855: a worker's end line when it needs an answer, not more work
@@ -396,7 +394,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         if said and predicts < PREDICT_ROUNDS:
             try:
                 red = procs.predict(head)
-            except (OSError, KeyError, ValueError, subprocess.SubprocessError) as e:  # ruff off the PATH, no harness.toml key, git: the ladder judges
+            except (OSError, KeyError, ValueError, RuntimeError, subprocess.SubprocessError) as e:  # ruff off the PATH, no harness.toml key, git: the ladder judges
                 journal.append("watch", task=name, what=f"predict failed: {type(e).__name__}: {e}"[:300])
         if red:  # local.speed.worker-predicts-red-before-done: the session fixes it, the ladder is not spent
             predicts += 1

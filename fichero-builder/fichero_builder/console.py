@@ -242,7 +242,7 @@ _CHARTS_LOCK = threading.Lock()
 
 
 def progress_cached() -> dict:
-    """Requests that overlap wait for the one compute in flight (the pattern of status_cached)."""
+    """Requests that overlap wait for the one compute in flight."""
     with _CHARTS_LOCK:
         if not _CHARTS or time.time() - _CHARTS["at"] > 600:
             f = Path(ROOT) / "harness.toml"

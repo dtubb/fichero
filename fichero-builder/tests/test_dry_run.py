@@ -163,7 +163,7 @@ def test_the_cli_refuses_without_a_cap_and_points_the_journal_at_the_state_dir(t
     from fichero_builder import __main__ as cli
 
     (tmp_path / "harness.toml").write_text("[check]\n")
-    monkeypatch.setattr(run, "real_procs", lambda home, wt, root=None: run.Procs(start=lambda *a: "%1", alive=lambda p: True, stop=lambda p: None, read=lambda: None))
+    monkeypatch.setattr(run, "real_procs", lambda home, wt, root=None, pinned=None: run.Procs(start=lambda *a: "%1", alive=lambda p: True, stop=lambda p: None, read=lambda: None))
     rc = cli.main(["run", "--worktree", str(tmp_path / "wt"), "--brief", str(tmp_path / "b.txt"), "--root", str(tmp_path),
                    "--state", str(tmp_path / "state"), "--model", "sonnet"])  # no [models] here: the model is named
     assert rc == 1 and "no cap, no start" in capsys.readouterr().out
@@ -759,8 +759,24 @@ def test_a_prediction_that_raises_does_not_kill_the_watcher_the_ladder_judges(ro
     assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
 
 
+def test_a_prediction_that_hits_a_runtime_error_does_not_kill_the_watcher(root):
+    fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}, HEALTHY])
+    def boom(head):
+        raise RuntimeError("git worktree add failed")
+    fake.procs.predict = boom
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
+
+
+def test_the_prediction_judges_with_the_runs_pinned_copy_and_never_makes_one(root, monkeypatch):
+    from fichero_builder import check_tool, queue
+    seen = {}
+    monkeypatch.setattr(queue, "precheck", lambda r, w, h, pinned="": seen.update(pinned=pinned) or (0, "ok"))
+    monkeypatch.setattr(check_tool, "load", lambda p: object())
+    monkeypatch.setattr(queue, "changed_files", lambda w, h, cfg: ("a", "b", []))
+    assert run.predict_red(root, root / "wt", "abc", root / "pin") == "" and seen["pinned"] == str(root / "pin")
+
+
 def test_a_refused_precheck_is_not_a_red_to_fix(root, monkeypatch):
     from fichero_builder import queue
-    (root / "harness.toml").write_text('[check]\nbase_ref = "origin/integration"\n')
-    monkeypatch.setattr(queue, "precheck", lambda *a, **k: (2, "REFUSED: no pinned copy"))
-    assert run.predict_red(root, root / "wt", "abc") == ""
+    monkeypatch.setattr(queue, "precheck", lambda *a, **k: (2, "REFUSED: no merge base"))
+    assert run.predict_red(root, root / "wt", "abc", root / "pin") == ""

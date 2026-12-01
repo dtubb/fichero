@@ -74,17 +74,17 @@ def list_issues(milestone: str, *, gh: str = "gh", cwd=None) -> list[dict]:
 MAX_ISSUES = 5  # ponytail: a step names at most this many issues (the owner's bundles run 3-5); a constant until a run shows another figure
 
 
-def split_big(clusters: list[dict], limit: int = MAX_ISSUES) -> list[dict]:
-    """local.speed.big-steps-are-split-before-they-are-sent: a cluster of more than `limit` issues becomes parts `<step>.p1`, `.p2`, ... of
+def split_big(clusters: list[dict]) -> list[dict]:
+    """local.speed.big-steps-are-split-before-they-are-sent: a cluster of more than MAX_ISSUES issues becomes parts `<step>.p1`, `.p2`, ... of
     near-equal size, in issue order; part k waits for part k-1, the first part for what the step waited for, and a cluster that waited for
     the step waits for its last part."""
     out, last = [], {}
     for c in clusters:
         n = len(c["issues"])
-        if n <= limit:
+        if n <= MAX_ISSUES:
             out.append({**c, "waits": [last.get(w, w) for w in c["waits"]]})
             continue
-        k = -(-n // limit)  # parts, rounded up
+        k = -(-n // MAX_ISSUES)  # parts, rounded up
         size = -(-n // k)
         for j in range(k):
             step = f"{c['step']}.p{j + 1}"
