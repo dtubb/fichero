@@ -53,7 +53,7 @@ remote host can't redirect a hermetic test).
   The gated suite's equivalence sweep now covers UDS, HTTPS and the in-process ASGI app: the action
   registry is the same over all three. Pinned: `test_registry_is_identical_across_uds_https_and_in_memory`
   (ASGI level; the Swift/PythonKit path is `transport.inmemory-contract`).
-  a THIRD gap in the same family — `WKWebView` (the KG web panes) does not participate in
+  Still open (#2383): `WKWebView` (the KG web panes) does not participate in
   Fichero's pinned remote transport at all, so remote KG panes are disabled fail-closed rather
   than routed through the same pinned transport every other surface uses.
 - `transport.inmemory-contract` [GAP] (#4790) — the `.inMemory` transport the app actually uses is
