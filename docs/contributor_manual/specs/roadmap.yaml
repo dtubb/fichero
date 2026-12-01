@@ -10,6 +10,10 @@
 # the phases' lengths are the plan's section 9 as re-estimated, and there is no `public:` view (question 30: no public roadmap).
 # A phase's `lane_ids` also name a lane that starts in that phase for a milestone a later phase finishes.
 # `targets:` (below the phases) is stage 1 of the merge to 13 milestones (the plan's 11.2, question 16): a map only, no GitHub change.
+# Updated 2026-12-01 to the owner's order of 2026-11-30 (the plan's section 1): 1. the source model, 2. the runner, 3. segments,
+# 4. structured data and entity cards, 5. the rest; builder speed and one-path beside. Phase 1 holds milestones 1 to 3 in that
+# order (its exit is theirs); `things` is milestone 4; phases 2 to 5 and after-1.0 are the rest, as they were, and phase 2 takes
+# the three milestones phase 1 held that are not in 1 to 3. Milestones 3 and 4 are `planned:` until they exist on GitHub.
 rotate: [kg-store-and-query, kg-readable-representation, canvas-organize, read-any-hand]
 phases:
   - id: phase-1
@@ -19,9 +23,13 @@ phases:
     lanes: 6
     exit: "Open a folder of page photos, run Find Regions, Find Lines and Read on 200 pages, quit and relaunch mid-run and it resumes; watch Run, Step, File and Tool in Activity with no wrong spinner; fix lines in the segment editor and the edited lines re-read; pick Alpha in Settings and get the Alpha build."
     lane_ids: [seg-draw, seg-finish, seg-inspector, runner-reliability, activity, launch]
-    milestones: [source-model, recipes-run, activity, engine-startup-lifecycle, preview-surface, reader-view]
-    planned: [segment-representations, release-channels]
+    milestones: [source-model, recipes-run, activity]
+    planned: [segments-and-geometry, segment-editor, segment-representations, release-channels]
     document: ["manual: your-first-project", "manual: correcting-a-page", "video: core-loop-private"]
+  - id: things
+    title: Structured data and entity cards
+    exit: "Cut a run of inventory pages into entries, see each entry as a row of the kind's columns with its lines cited, export the table as a spreadsheet, and open an entity card for a person, a thing or a place whose fields the project's attributes define, every value one click from its segment."
+    planned: [structured-data, attributes-and-prototypes, kg-entities-and-statements]
   - id: phase-2
     title: One vocabulary, one loop
     ends: 2027-01-24
@@ -29,7 +37,7 @@ phases:
     lanes: 6
     lane_ids: [sharing-pairing-dead-simple-ux]
     exit: "Open the Recipes window, see this project's recipe as Steps, open a Step and see its Tool, change the Tool's model, run that one Step on a selection and see it in Activity under the same names; no screen says workflow or chain."
-    milestones: [workflows, workflow-node-config, ai-settings, image-enhancement]
+    milestones: [workflows, workflow-node-config, ai-settings, image-enhancement, engine-startup-lifecycle, preview-surface, reader-view]
     planned: [recipes-window, platform-floor-and-ci]
     document: ["manual: recipes-steps-and-tools", "manual: activity", "article: what-fichero-is", "video: core-loop"]
   - id: phase-3
@@ -71,6 +79,11 @@ phases:
     lanes: 1
     exit: "Section 10's steps landed, in order."
     milestones: [Builder]
+  - id: one-path
+    title: One path for each job, beside every phase
+    beside: true
+    exit: "architecture/one-path.md's Stages 1 to 5 landed: no second path left for a job one path does."
+    planned: [one-path]
 # Stage 1 of the merge to 13 milestones (the plan's 11.2; question 16, yes, in two stages). Each target lists the GitHub milestones it
 # takes and its specs by path (under docs/contributor_manual/specs/), each spec with the milestone its `> Milestone:` line names, so
 # an issue reaches a spec through milestone -> spec. A spec with `null` has no milestone the plan lists: it is in `gaps:` with a
