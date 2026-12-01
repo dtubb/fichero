@@ -1332,7 +1332,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     if not store(lane, expect=(s["step"], h0)):
         journal.append("queue", lane=lane["id"], step=s["step"], state="stale-result", detail=f"the check of {h0[:9]} ended after a newer head took the step: dropped")
         return True
-    if r["ok"] and r.get("held") and PER_STAGE[0]:  # cheap rungs green: the step waits for its stage's one review (local.speed.one-review-per-stage)
+    if r["ok"] and r.get("held") and PER_STAGE[0] and not s.get("part2"):  # a split step lands per step (push_part2, #6849); cheap rungs green: the step waits for its stage's one review (local.speed.one-review-per-stage)
         carry_head(lane["steps"], lane["cursor"])
         if lane["cursor"] + 1 < len(lane["steps"]):
             lane["cursor"] += 1
@@ -4095,7 +4095,7 @@ def real_procs(root) -> Procs:
                                      owe_whole=TRAIN[0].enabled and TRAIN[0].whole_tests,  # and, with [train].whole_tests, the whole-tests dirs
                                      owe_scans=TRAIN[0].enabled and TRAIN[0].security_perf,  # and, with [train].security_perf, the scanners and perf
                                      stack_base=(step or {}).get("stack_base", "") if (step or {}).get("stacked_on") else "",
-                                     hold_review=bool(PER_STAGE[0] and lane.get("kind") != "external" and not (step or {}).get("stacked_on") and not TRAIN[0].enabled))
+                                     hold_review=bool(PER_STAGE[0] and lane.get("kind") != "external" and not (step or {}).get("stacked_on") and not (step or {}).get("part2") and not TRAIN[0].enabled))
 
     def model_for(lane) -> tuple[str, dict]:
         """The lane's model from the live harness.toml [models], read at each start (2026-11-28 08:20: builder went to sonnet in the

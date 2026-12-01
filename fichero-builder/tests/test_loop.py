@@ -2825,6 +2825,20 @@ def test_a_not_ready_stage_review_sends_only_the_step_that_owns_the_named_file(s
     assert {s["state"] for s in queue.load()[0]["steps"]} == {"landed"}
 
 
+def test_a_split_step_is_not_held_and_lands_with_its_part2_pushed_and_queued(state):
+    """#6849: the rest of a split goes to origin and becomes the next step; a held landing would skip both."""
+    stage_lane(state, True)
+    lanes = queue.load()
+    lanes[0]["steps"][1]["part2"] = "m1-part2"
+    queue.save(lanes)
+    fake = StageFake()
+    pushed = []
+    fake.procs.push_part2 = lambda lane, branch: (pushed.append(branch) or 0, "abc1234 the rest")
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    assert pushed == ["m1-part2"]
+    assert "1.2-part2" in [s["step"] for s in queue.load()[0]["steps"]]
+
+
 def test_per_stage_off_reviews_no_stage_and_lands_each_step(state):
     stage_lane(state, False)
     fake = StageFake()
