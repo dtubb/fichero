@@ -438,6 +438,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 running_nudged = True  # one nudge, no alert row; the next such turn takes the path below
                 words = RUNNING_NUDGE.format(sha=hd[:7])
                 journal.append("watch", task=name, what=f"nudge: {words}")
+                journal.append("auto", rule="waiting-still-running-nudged", task=name, detail=f"the turn ended on a running command: nudged, no alert: {tail[-200:]}")
                 procs.tell(pane, words)
                 sent["at"], sent["text"] = now, state.get("last_text", "")  # the hook's old file and this text say nothing about the reply
                 continue

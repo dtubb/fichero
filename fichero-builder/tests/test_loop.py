@@ -2753,6 +2753,7 @@ def test_a_repeat_waiting_naming_the_same_blocker_is_parked_with_the_first_alert
     assert steps()["1.1"]["state"] == "parked" and len(_alerts()) == 1, "parked, and no second alert"
     assert "still not on origin" in open(a["evidence"]).read() and "is not landed" in open(a["evidence"]).read(), "the repeat's text is added to the first alert's file"
     assert len(fake.starts) == starts + 1, "the one retry session is all there is"
+    assert [r["step"] for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "waiting-repeat-parks"] == ["1.1"], "#6589: one auto row names the rule"
     clock[0] += 9 * 3600
     queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
     assert len(fake.starts) == starts + 1 and len(_alerts()) == 1, "a parked step is not retried"
@@ -2786,6 +2787,7 @@ def test_a_turn_that_ends_on_a_command_still_running_is_nudged_once_with_no_aler
     told, steps_, watch = _ended_run(dry_root, [HEALTHY, wait, wait, wait, wait, wait])
     assert told == [run.RUNNING_NUDGE.format(sha="aaaa111")] and "foreground" in told[0]
     assert steps_ == [] and watch == [], "no alert and no turn-ended row for the first one"
+    assert [r["rule"] for r in journal.read() if r.get("event") == "auto"] == ["waiting-still-running-nudged"], "#6589: one auto row names the rule"
 
 
 def test_a_second_turn_that_ends_on_a_command_still_running_is_the_alert_of_today(dry_root):

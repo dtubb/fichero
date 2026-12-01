@@ -1225,6 +1225,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             with q.open("a") as f:
                 f.write(f"REPEAT: {row['waiting']}\n")
             _park(lane, s, f"asked again with no answer: {row['waiting'][:200]}")
+            journal.append("auto", rule="waiting-repeat-parks", lane=lane["id"], step=s["step"], detail=f"the same blocker asked again: parked, no new alert: {row['waiting'][:200]}")
             store(lane)
             return True
         if row.get("waiting"):  # #6855: the worker ended its turn with `WAITING: <question>`: one ask alert, and the step waits for an answer
