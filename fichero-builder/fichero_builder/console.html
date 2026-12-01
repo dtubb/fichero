@@ -461,7 +461,9 @@ function Machines({ st }) {
 function Now({ st }) {
   const d = useApi("/api/now", refetchKey(st));
   if (!d || !d.lanes) return html`<p class="muted">Loading…</p>`;
-  return html`<h2>Lanes, in the queue's order <span class="muted" style="font-weight:400">${st.lanes_note}</span></h2>
+  const g = d.github || {};
+  return html`${g.ts && html`<p class="muted">Next milestone <b>${g.next_milestone || "-"}</b>${g.next_due ? ` due ${g.next_due}` : ""} · security batches open <b>${g.security_open}</b> (${g.alerts_open} alerts) · Dependabot PRs waiting <b>${g.deps_waiting}</b></p>`}
+    <h2>Lanes, in the queue's order <span class="muted" style="font-weight:400">${st.lanes_note}</span></h2>
     <div class="wrap"><table><thead><tr><th>#</th><th>Lane</th><th>Step</th><th>State</th><th>Age</th><th></th></tr></thead><tbody>
     ${d.lanes.map((l, i) => html`<tr class="row"><td class="muted">${i + 1}</td><td><b>${l.lane}</b> <span class="muted">${l.kind}</span></td><td></td>
         <td>${l.paused ? html`<${Pill} state="paused" />` : ""}</td><td></td>

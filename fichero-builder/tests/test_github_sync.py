@@ -190,3 +190,12 @@ def test_the_guard_script_passes_without_an_export_and_fails_when_the_export_dis
     exp.write_text(json.dumps(rows))
     r = run()
     assert r.returncode == 1 and "'beta'" in r.stdout and "builder github-sync --apply" in r.stdout
+
+
+def test_now_shows_the_next_milestone_its_due_date_the_security_batches_and_the_deps_waiting(root):
+    from fichero_builder import console
+
+    assert console.now_view(journal.read(), [])["github"] == {}, "before the first pass"
+    gs.main_run(root, apply=True, run=fake_gh([]), out=lambda s: None, now=NOW)
+    g = console.now_view(journal.read(), [])["github"]
+    assert (g["next_milestone"], g["next_due"], g["security_open"], g["deps_waiting"]) == ("alpha", "2026-12-04", 3, 3)

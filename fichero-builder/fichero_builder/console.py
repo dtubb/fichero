@@ -154,6 +154,13 @@ def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dic
     }
 
 
+def github_view(rows: list[dict]) -> dict:
+    """local.github-sync.now: the newest `github-sync` pass's next milestone and its due date, security batches open and Dependabot PRs
+    waiting ({} before the first pass; a pass that failed is not one)."""
+    last = next((r for r in reversed(rows) if r.get("event") == "github-sync" and "next_milestone" in r), None)
+    return {k: last.get(k) for k in ("ts", "next_milestone", "next_due", "security_open", "alerts_open", "deps_waiting")} if last else {}
+
+
 def now_view(rows: list[dict], lanes: list[dict], now: float | None = None) -> dict:
     """builder-console.control.lanes-and-steps: what is running, in order: the lanes in the queue's order, each step with its state and
     its age (seconds since `entered_at`; None when the step has none); the last trains with their steps; every ladder slot ever used
@@ -163,7 +170,7 @@ def now_view(rows: list[dict], lanes: list[dict], now: float | None = None) -> d
     return {"lanes": [{"lane": x["id"], "kind": x.get("kind", "worker"), "paused": bool(x.get("paused")), "cursor": x["cursor"],
                        "steps": [{"step": s["step"], "state": s["state"], "issues": s.get("issues", []),
                                   "age_s": int(now - s["entered_at"]) if s.get("entered_at") else None} for s in x["steps"]]} for x in lanes],
-            "trains": st["trains"], "waiting_for_train": st["waiting_for_train"], "slots": slot_states()}
+            "trains": st["trains"], "waiting_for_train": st["waiting_for_train"], "slots": slot_states(), "github": github_view(rows)}
 
 
 PROGRESS_DAYS = 30
