@@ -69,10 +69,9 @@ class TestTheAiWrittenManualsAreStillGuarded:
         pages = [p for p in docs_paths.doc_files() if "contributor_manual" in p.parts]
         assert len(pages) > 50, len(pages)
 
-    def test_both_manuals_are_still_subject_to_the_nav_check(self):
+    def test_the_reference_manual_is_still_subject_to_the_nav_check(self):
         pages = docs_publication.built_pages((ROOT / "mkdocs.yml").read_text())
         assert any(p.startswith("reference_manual/") for p in pages)
-        assert any(p.startswith("contributor_manual/") for p in pages)
 
     def test_the_exclusion_matches_a_whole_path_segment(self):
         """`user_manual` and not a prefix: a directory called `user_manual_drafts` is a
@@ -83,6 +82,36 @@ class TestTheAiWrittenManualsAreStillGuarded:
         assert docs_paths.is_hand_written(docs / "user_manual" / "a.md", docs)
         assert not docs_paths.is_hand_written(docs / "contributor_manual" / "a.md", docs)
         assert not docs_paths.is_hand_written(docs / "user_manual_drafts" / "a.md", docs)
+
+
+class TestTheContributorManualIsNotPublished:
+    """Owner 2026-12-01: the site is for people who use the app. The contributor manual
+    and the Contributors page stay in the repository and are never built or linked."""
+
+    def test_the_site_builds_no_contributor_page(self):
+        text = (ROOT / "mkdocs.yml").read_text()
+        assert docs_publication.internal_published(text) == set()
+        pages = docs_publication.built_pages(text)
+        assert not any(p.startswith("contributor_manual/") for p in pages)
+        assert "contributors.md" not in pages
+
+    def test_a_config_that_does_not_exclude_them_is_reported(self):
+        leaked = docs_publication.internal_published("docs_dir: docs\n\nnav:\n  - Home: index.md\n")
+        assert "contributors.md" in leaked
+        assert sum(p.startswith("contributor_manual/") for p in leaked) > 50
+
+    def test_a_nav_line_for_an_excluded_contributor_page_is_reported(self):
+        text = (
+            "docs_dir: docs\nexclude_docs: |\n  contributor_manual/\n  /contributors.md\n\n"
+            "nav:\n  - Testing: contributor_manual/TESTING.md\n"
+        )
+        assert docs_publication.internal_published(text) == {"contributor_manual/TESTING.md"}
+
+    def test_the_rule_matches_a_whole_path_segment(self):
+        assert not docs_publication.is_internal("contributor_manual_notes/a.md")
+        assert not docs_publication.is_internal("guide/contributors.md")
+        assert docs_publication.is_internal("contributor_manual/a.md")
+        assert docs_publication.is_internal("contributors.md")
 
 
 class TestBothGuardsPassNow:
@@ -103,3 +132,73 @@ class TestBothGuardsPassNow:
             cwd=ROOT, capture_output=True, text=True, check=False,
         )
         assert result.returncode == 0, result.stdout + result.stderr
+
+
+class TestACopyWithoutGitReportsNoStaleEntryForAPathOnDisk:
+    """A check runner's copy of the tree has no git, so `git_ignored` answers nothing and a
+    gitignored path that is on that disk (`build`, `.claude`) is not in `absent`. Whether its
+    allowlist entry is stale cannot be told there, and it was reported as stale (2026-12-01)."""
+
+    def test_without_git_an_entry_on_disk_is_not_stale(self, tmp_path, monkeypatch):
+        (tmp_path / "build").mkdir()
+        monkeypatch.setattr(docs_paths, "ROOT", tmp_path)
+        stale = docs_paths.stale_entries({"build", "gone"}, {"old/": "why", "also-gone": "why"}, {}, git_ok=False)
+        assert stale == ["also-gone", "gone"]
+
+    def test_with_git_an_entry_no_doc_names_is_stale_whether_or_not_it_is_on_disk(self, tmp_path, monkeypatch):
+        (tmp_path / "build").mkdir()
+        monkeypatch.setattr(docs_paths, "ROOT", tmp_path)
+        stale = docs_paths.stale_entries({"build", "gone"}, {"old/": "why"}, {"gone": ["a.md"]}, git_ok=True)
+        assert stale == ["build"]
+
+    def test_a_tree_that_is_not_a_git_checkout_says_so(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(docs_paths, "ROOT", tmp_path)
+        monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+        assert docs_paths.git_ok() is False
+
+    def test_a_work_tree_whose_index_git_cannot_read_says_so(self, monkeypatch):
+        """`rev-parse` succeeds there and `ls-files` and `check-ignore` fail (the runner, 2026-12-01)."""
+        import subprocess
+        import types
+
+        def run(argv, **kw):
+            code = 0 if "rev-parse" in argv else 128
+            return types.SimpleNamespace(returncode=code, stdout="true\n" if code == 0 else "", stderr="")
+
+        monkeypatch.setattr(subprocess, "run", run)
+        assert docs_paths.git_ok() is False
+
+    def test_a_copy_nested_in_another_repository_says_so(self, tmp_path, monkeypatch):
+        """git answers there, for the outer repository: this file is not tracked in it."""
+        import subprocess
+
+        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+        inner = tmp_path / "run-1"
+        inner.mkdir()
+        monkeypatch.setattr(docs_paths, "ROOT", inner)
+        assert docs_paths.git_ok() is False
+
+
+    def test_a_gitignored_path_that_is_tracked_in_this_tree_is_still_reported_ignored(self, tmp_path, monkeypatch):
+        """`check-ignore` says nothing about a tracked path unless asked by pattern alone, so a
+        tree that tracks `build/` read it as present and its allowlist entry as stale."""
+        import subprocess
+
+        git = ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+        (tmp_path / ".gitignore").write_text("build/\n")
+        (tmp_path / "build").mkdir()
+        (tmp_path / "build" / "report.json").write_text("{}")
+        subprocess.run([*git, "add", "-f", ".gitignore", "build/report.json"], check=True)
+        subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
+        monkeypatch.setattr(docs_paths, "ROOT", tmp_path)
+        assert docs_paths.git_ignored(["build", "build/report.json", "docs"]) == {"build", "build/report.json"}
+
+    def test_without_git_the_top_level_names_still_include_the_ones_gitignore_declares(self, tmp_path, monkeypatch):
+        """The shipped copy holds no gitignored directory, so `build/releases` was not a path
+        there, never reached the absent set, and its allowlist entry read as stale."""
+        (tmp_path / ".gitignore").write_text("build/\n.claude/\n*.pyc\n")
+        (tmp_path / "docs").mkdir()
+        monkeypatch.setattr(docs_paths, "ROOT", tmp_path)
+        monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+        assert docs_paths.top_level() == {".gitignore", "docs", "build", ".claude"}

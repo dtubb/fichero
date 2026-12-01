@@ -89,7 +89,7 @@ Serve **your** worktree; a serve rooted in `~/code/fichero` shows him stale docs
 ## Docs placement (AGENTS.md is canonical)
 
 - `docs/` — all durable documentation. Public pages go in `mkdocs.yml` `nav`;
-  internal reference stays in `docs/` but out of `nav`.
+  `docs/contributor_manual/` is excluded from the build and takes no `nav` line.
 - `agent-work/` — agent scratch: session notes, audits, QA logs, proposals. Never
   in `docs/`, never in the build.
 - crud or superseded material → `git rm` it.

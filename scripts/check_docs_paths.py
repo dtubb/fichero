@@ -71,8 +71,12 @@ def top_level() -> set[str]:
         ["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True, check=False,
     )
     if listed.returncode != 0:
-        return {p.name for p in ROOT.iterdir()}  # git unavailable: best effort
-    tops = {line.split("/", 1)[0] for line in listed.stdout.splitlines() if line}
+        # No git (a check runner's shipped copy): the names on disk stand in for the tracked
+        # ones. The `.gitignore` names are still added below: that copy holds no gitignored
+        # directory, so without them `build/releases` was not a path there at all.
+        tops = {p.name for p in ROOT.iterdir()}
+    else:
+        tops = {line.split("/", 1)[0] for line in listed.stdout.splitlines() if line}
     gitignore = ROOT / ".gitignore"
     if gitignore.is_file():
         tops |= ignored_top_level_names(gitignore.read_text(errors="ignore"))
@@ -222,18 +226,53 @@ def git_ignored(paths) -> set[str]:
     is what makes the verdict the same on every checkout. Each path is asked twice, with
     and without a trailing `/`: a directory pattern like `.build/` only matches the
     slashed form when the directory is not on disk to tell git it is one.
+    `--no-index` asks by pattern alone: without it git says nothing about a path that is
+    tracked in this tree, so a tree that tracks a gitignored directory read differently.
     """
     paths = list(paths)
     if not paths:
         return set()
     query = [q for p in paths for q in (p, p + "/")]
     result = subprocess.run(
-        ["git", "-C", str(ROOT), "check-ignore", "--stdin"],
+        ["git", "-C", str(ROOT), "check-ignore", "--no-index", "--stdin"],
         input="\n".join(query) + "\n", capture_output=True, text=True, check=False,
     )
     if result.returncode not in (0, 1):
         return set()  # git unavailable: fall back to existence rather than invent failures
     return {line.strip().rstrip("/") for line in result.stdout.splitlines() if line.strip()}
+
+
+def git_ok() -> bool:
+    """Whether git answers for ROOT with the two questions `missing()` asks of it.
+
+    Asked with those same two commands, not `rev-parse`: a tree can be inside a work tree
+    whose index this user cannot read, and then `ls-files` and `check-ignore` both fail
+    while `rev-parse` succeeds. This file is tracked, so an empty `ls-files` answer for it
+    is also git not answering for this tree (a copy nested in some other repository).
+    """
+    tracked = subprocess.run(
+        ["git", "ls-files", "--", "scripts/check_docs_paths.py"],
+        cwd=ROOT, capture_output=True, text=True, check=False,
+    )
+    ignore = subprocess.run(
+        ["git", "-C", str(ROOT), "check-ignore", "-q", "scripts/check_docs_paths.py"],
+        capture_output=True, text=True, check=False,
+    )
+    return tracked.returncode == 0 and bool(tracked.stdout.strip()) and ignore.returncode in (0, 1)
+
+
+def stale_entries(legacy: set[str], reasoned: dict[str, str], absent, git_ok: bool) -> list[str]:
+    """Exact allowlist entries that no longer excuse anything.
+
+    With git, `missing()` reports every named gitignored path, so an entry not in `absent`
+    is one no doc names or one that is tracked again. Without git, `git_ignored` answers
+    nothing and a gitignored path that happens to be on this disk drops out of `absent`
+    while docs still name it: that entry cannot be judged here, so it is not reported.
+    """
+    stale = sorted((legacy | {k for k in reasoned if not k.endswith("/")}) - set(absent))
+    if not git_ok:
+        stale = [p for p in stale if not (ROOT / p).exists()]
+    return stale
 
 
 def is_git_ignored(path: str) -> bool:
@@ -320,9 +359,7 @@ def main() -> int:
     # that is gitignored by design is not "back" just because no doc cites it this week.
     # Exact gitignored entries are NOT exempt any more: `missing()` now reports a named
     # gitignored path on every checkout, so one absent from `absent` is one no doc names.
-    stale = sorted(
-        (legacy | {k for k in reasoned if not k.endswith("/")}) - set(absent)
-    )
+    stale = stale_entries(legacy, reasoned, absent, git_ok())
 
     if "--list" in argv:
         print(f"absent paths named in docs ({len(absent)}):\n")

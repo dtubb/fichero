@@ -10,9 +10,11 @@ hide:
 
 # Fichero
 
-Fichero is a Mac app to read and work with archives. It can help you transcribe handwritten documents, or generate structured data from them. It can also help you navigate, search, and edit the results. To learn more about how Fichero works, see the [user guide](user-guide.md), which is coming soon.
+Fichero is a Mac app for researchers who work from photographs of archival documents. You photograph the pages in the archive; Fichero helps you read them. It transcribes handwriting and print with models that run on your Mac or, when you choose, in the cloud. It finds the people, places, dates and events in the text, and it keeps every one of them tied to the line on the page it came from.
 
-**Fichero is open source. It is in early days, 100% vibe coded, and in Public Alpha.** 
+It is made for anthropologists and historians, by an anthropologist, and it draws on the tools of the handwritten text recognition community. [Getting started](getting-started.md) takes you from the download to a first transcribed folder.
+
+**Fichero is open source. It is in early days, 100% vibe coded, and in Public Alpha.** Keep your original photographs.
 
 <div style="text-align: center" markdown>
 
@@ -29,7 +31,50 @@ macOS 26+, Apple Silicon.
 
 ---
 
-## Features
+## What you can do with it
+
+<div class="grid cards" markdown>
+
+-   :material-camera: __Bring in what you photographed__
+
+    ---
+
+    Drop a folder of images or PDFs into a project. Layout and transcription files
+    you already have (PAGE, ALTO, hOCR, TEI, plain text) pair with their images.
+
+    [Getting started](getting-started.md)
+
+-   :material-text-recognition: __Transcribe, and check the reading__
+
+    ---
+
+    Pages are sorted into blank, typed and handwritten, and each is read by a reader
+    for its kind. Text you correct by hand outranks a machine reading when a
+    workflow reads the page again.
+
+    [Guide by task](user-guide.md)
+
+-   :material-ruler: __Measure a reader on your own pages__
+
+    ---
+
+    Compare readers on pages you have corrected, by character and word error,
+    before you run one over the whole archive.
+
+    [Research context](research-context.md)
+
+-   :material-graph: __People, places, events, traced to the page__
+
+    ---
+
+    Names, dates and statements (who did what, where and when) sit on the line
+    they were read from, and build into a knowledge graph you can correct.
+
+    [Guide by task](user-guide.md#find-people-places-dates-and-events)
+
+</div>
+
+## The parts of the app
 
 <div class="grid cards" markdown>
 
@@ -96,7 +141,7 @@ macOS 26+, Apple Silicon.
 
 </div>
 
-Fichero is [open source](https://github.com/dtubb/fichero) under [AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html).
+[Download and release notes](download.md) · Fichero is [open source](https://github.com/dtubb/fichero) under [AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html).
 
 ---
 
