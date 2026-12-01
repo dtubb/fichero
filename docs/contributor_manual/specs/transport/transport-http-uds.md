@@ -50,9 +50,9 @@ remote host can't redirect a hermetic test).
 - `transport.uitest-owns` [OK] — `--uitesting` transport beats a saved remote host.
   Pinned: `EngineTransportModeTests.uiTestUDSOverrideWinsOverRemoteHost`.
 - `transport.same-result` [PARTIAL] (#4789, → #2383) — engine gives identical read/write results across transports.
-  Verified 2026-09-09: the gated suite's **equivalence sweep only parametrizes `uds_engine` +
-  `https_engine`** (`test_transport_round_trips.py:179-200`); **in-memory is NOT in the sweep**. So
-  the cross-transport invariant is proven for UDS+HTTPS but NOT extended to in-memory. → #2383:
+  The gated suite's equivalence sweep now covers UDS, HTTPS and the in-process ASGI app: the action
+  registry is the same over all three. Pinned: `test_registry_is_identical_across_uds_https_and_in_memory`
+  (ASGI level; the Swift/PythonKit path is `transport.inmemory-contract`).
   a THIRD gap in the same family — `WKWebView` (the KG web panes) does not participate in
   Fichero's pinned remote transport at all, so remote KG panes are disabled fail-closed rather
   than routed through the same pinned transport every other surface uses.

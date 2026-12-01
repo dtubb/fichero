@@ -248,6 +248,34 @@ async def test_in_memory_asgi_round_trip():
     assert isinstance(registry.json().get("items"), list), registry.text[:200]
 
 
+@pytest.mark.transport
+@pytest.mark.anyio
+async def test_registry_is_identical_across_uds_https_and_in_memory(uds_engine, https_engine):
+    """spec: transport-http-uds (transport.same-result, #4789). The same read returns the same
+    action registry over UDS, HTTPS and the in-process ASGI app: in-memory is in the sweep, not
+    only reachable. Names, not the whole body, so a per-process field cannot fail it."""
+    from fichero_server.api.main import app
+
+    def names(body: dict) -> list[str]:
+        return sorted(str(item.get("name") or item.get("id")) for item in body["items"])
+
+    seen: dict[str, list[str]] = {}
+    for label, engine in (("uds", uds_engine), ("https", https_engine)):
+        with httpx.Client(timeout=15, **engine.client_kwargs) as client:
+            response = client.get(AUTH_ENDPOINT, headers=engine.auth_header)
+        assert response.status_code == 200, f"{label}: {response.text[:200]}"
+        seen[label] = names(response.json())
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://asgi.local") as client:
+        response = await client.get(AUTH_ENDPOINT)
+    assert response.status_code == 200, response.text[:200]
+    seen["in_memory"] = names(response.json())
+
+    assert seen["uds"], "the registry came back empty over UDS"
+    assert seen["uds"] == seen["https"] == seen["in_memory"], {k: len(v) for k, v in seen.items()}
+
+
 @pytest.fixture(scope="module")
 def dual_engine():
     """The EMBEDDED engine with Sharing ON: `python -m fichero_server` with
