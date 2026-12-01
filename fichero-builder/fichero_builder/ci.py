@@ -207,8 +207,13 @@ class Hosted:
         if rc:
             raise Down(out.strip()[-300:])
 
-    def dispatch(self, ref: str, inputs: dict | None = None) -> None:
-        rc, out = self.run(["gh", "workflow", "run", self.cfg.workflow, "--ref", ref, *(a for k, v in (inputs or {}).items() for a in ("-f", f"{k}={v}"))])
+    def runs(self, workflow: str) -> list[dict]:
+        """The newest dispatched runs of `workflow`: [{id, title, status, conclusion}] (title = the run's run-name)."""
+        return [{"id": r["id"], "title": r.get("display_title") or "", "status": r.get("status") or "", "conclusion": r.get("conclusion") or ""}
+                for r in self._api(f"actions/workflows/{workflow}/runs?event=workflow_dispatch&per_page=50").get("workflow_runs", [])]
+
+    def dispatch(self, ref: str, inputs: dict | None = None, workflow: str | None = None) -> None:
+        rc, out = self.run(["gh", "workflow", "run", workflow or self.cfg.workflow, "--ref", ref, *(a for k, v in (inputs or {}).items() for a in ("-f", f"{k}={v}"))])
         if rc:
             raise Down(out.strip()[-300:])
 

@@ -3,7 +3,11 @@
 `fetch` pushes the batch head to the lane's branch on origin through `ci.Hosted`, waits with `ci.wait` for the twelve `engine (N/12)`
 check runs of exactly that sha and returns what the `Unit tests` step of every one of those jobs concluded. It runs in the loop, with
 the loop's credentials, never in a worker. Anything that is not twelve finished jobs of that sha (none in time, no `gh`, a bad reply, a
-failed push) is `state = "none"` with the reason, and the caller runs the rung on the Macs."""
+failed push) is `state = "none"` with the reason, and the caller runs the rung on the Macs.
+
+`fetch_guards` does the same for the `guards` rung (local.speed.guards-may-come-from-actions): it dispatches guards.yml from the land
+branch with the head, the pinned sha and the guard names, and reads the run whose name carries `guards_key`."""
+import hashlib
 import json
 import subprocess
 import time
@@ -13,6 +17,7 @@ from fichero_builder import ci
 POLL_S = 20.0
 SHARDS = 12  # the matrix of tests.yml's engine job; fewer finished jobs is no usable run
 NAMES = tuple(f"engine ({n}/{SHARDS})" for n in range(1, SHARDS + 1))  # the check-run names tests.yml gives its unit-tier jobs
+GUARDS_WORKFLOW = "guards.yml"
 STEP = "Unit tests"  # guards never come from here: the `Spec guards` step runs only check_spec_*.py and the head's own workflow
 
 
@@ -54,5 +59,37 @@ def fetch(root, head: str, branch: str, timeout_s: float) -> dict:
         bad = sorted({concl[j["name"]] or "none" for j in red})
         lines = "\n".join("\n".join(h.failed_log(run, j["id"]).splitlines()[-60:]) for j in red)
         return {"state": "red" if red else "green", "run": run, "ok": not red, "conclusion": ", ".join(bad) or "success", "lines": lines}
+    except (RuntimeError, ci.Down, subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
+        return {"state": "none", "why": f"Actions not usable: {e}"}
+
+
+def guards_key(head: str, pinned: str, names) -> str:
+    """The run's name tail: the same head, pinned sha and set of guards give the same key, in any order."""
+    return hashlib.sha1("\n".join([head, pinned, *sorted(names)]).encode()).hexdigest()[:16]
+
+
+def fetch_guards(root, head: str, branch: str, pinned: str, land_branch: str, names, timeout_s: float, h=None) -> dict:
+    """{"state": "green"|"red"|"none", "run": id, "why": reason when none} of the guards.yml run of `head` judged by `pinned`. The head
+    is pushed to `branch` (the lane's) so the run can check it out; the workflow is dispatched from `land_branch`, never the batch's
+    copy. A run that does not finish within `timeout_s`, or ends other than success or failure (cancelled, timed out), is none."""
+    h = h or ci.Hosted(ci.Cfg(wait_min=timeout_s / 60, start_min=timeout_s / 60), str(root))
+    names = sorted(names)
+    key = guards_key(head, pinned, names)
+    try:
+        if not branch:
+            raise RuntimeError("no lane branch to push: the head is not the tip of the checked lane's work-<lane> ref")
+        if err := h.push(head, branch):
+            raise RuntimeError(f"push to origin {branch} failed: {err}")
+        h.dispatch(land_branch, {"head": head, "pinned": pinned, "guards": " ".join(names), "key": key}, workflow=GUARDS_WORKFLOW)
+        t0 = time.monotonic()
+        while True:
+            run = next((r for r in h.runs(GUARDS_WORKFLOW) if r["title"] == f"guards {key}"), None)
+            if run and run["status"] == "completed":
+                if run["conclusion"] in ("success", "failure"):
+                    return {"state": "green" if run["conclusion"] == "success" else "red", "run": run["id"]}
+                return {"state": "none", "why": f"{GUARDS_WORKFLOW} run {run['id']} ended {run['conclusion'] or 'with no conclusion'}"}
+            if time.monotonic() - t0 > timeout_s:
+                return {"state": "none", "why": f"no finished {GUARDS_WORKFLOW} run 'guards {key}' within {timeout_s:g} s"}
+            time.sleep(POLL_S)
     except (RuntimeError, ci.Down, subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
         return {"state": "none", "why": f"Actions not usable: {e}"}
