@@ -120,7 +120,7 @@ class ReadAtScaleRequest(BaseModel):
     target: str = Field("huggingface-jobs", description="Where the shards run: `huggingface-jobs`, or the id of a "
                         "Slurm cluster set up in Settings (Compute).")
     flavor: str = Field("t4-small", description="Hugging Face hardware for each shard (ignored on a cluster).")
-    timeout: str = Field("2h", description="Each shard's time limit; always sent.")
+    timeout: str = Field("2h", pattern=r"^\d+[hms]?$", description="Each shard's time limit (`2h`, `90m`, `30s` or bare seconds); always sent.")
     max_in_flight: int = Field(10, ge=1, le=500, description="Shards running at once.")
     pass_name: str | None = None
     pages_may_leave: bool = Field(False, description="The person's yes for these pages (or their IIIF addresses) to go "

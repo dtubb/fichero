@@ -11916,9 +11916,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Dry Run Reading At Scale Api Reading At Scale Dry Run Post"
+                  "$ref": "#/components/schemas/ReadingDryRun"
                 }
               }
             }
@@ -92795,8 +92793,9 @@
           },
           "timeout": {
             "type": "string",
+            "pattern": "^\\d+[hms]?$",
             "title": "Timeout",
-            "description": "Each shard's time limit; always sent.",
+            "description": "Each shard's time limit (`2h`, `90m`, `30s` or bare seconds); always sent.",
             "default": "2h"
           },
           "max_in_flight": {
@@ -93234,6 +93233,116 @@
           "representation_id"
         ],
         "title": "ReadingChoiceBody"
+      },
+      "ReadingDryRun": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "image": {
+            "type": "string",
+            "title": "Image"
+          },
+          "script": {
+            "type": "string",
+            "title": "Script"
+          },
+          "reader": {
+            "type": "string",
+            "title": "Reader"
+          },
+          "card": {
+            "type": "string",
+            "title": "Card"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/ReadingDryRunInputs"
+          },
+          "flavor": {
+            "type": "string",
+            "title": "Flavor"
+          },
+          "timeout": {
+            "type": "string",
+            "title": "Timeout"
+          },
+          "price_per_hour_usd": {
+            "type": "number",
+            "nullable": true,
+            "title": "Price Per Hour Usd"
+          },
+          "max_in_flight": {
+            "type": "integer",
+            "title": "Max In Flight"
+          },
+          "longest_hours": {
+            "type": "number",
+            "title": "Longest Hours"
+          },
+          "script_args": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Script Args"
+          },
+          "sent": {
+            "type": "boolean",
+            "title": "Sent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target",
+          "image",
+          "script",
+          "reader",
+          "card",
+          "inputs",
+          "flavor",
+          "timeout",
+          "max_in_flight",
+          "longest_hours",
+          "script_args",
+          "sent"
+        ],
+        "title": "ReadingDryRun",
+        "description": "What a start would send and cost; nothing is sent."
+      },
+      "ReadingDryRunInputs": {
+        "properties": {
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "shards": {
+            "type": "integer",
+            "title": "Shards"
+          },
+          "skipped": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Skipped",
+            "default": []
+          },
+          "package_bytes": {
+            "type": "integer",
+            "title": "Package Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pages",
+          "shards",
+          "package_bytes"
+        ],
+        "title": "ReadingDryRunInputs"
       },
       "ReadingJobStatus": {
         "properties": {

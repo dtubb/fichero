@@ -105,3 +105,14 @@ def test_a_dry_run_of_a_read_says_what_would_be_sent_and_sends_and_queues_nothin
     assert db.execute_fetchone("SELECT count(*) FROM jobs")[0] == 0
     with pytest.raises(read_job.PagesMayNotLeave):
         read_job.dry_run(db, request.model_copy(update={"pages_may_leave": False}), target_factory=lambda: target)
+
+
+@pytest.mark.parametrize("bad", ["", "h", "2x", "abc", "-"])
+def test_a_time_limit_that_is_not_a_number_is_refused_before_anything_is_built(bad):
+    with pytest.raises(ValueError):
+        ReadAtScaleRequest(scope_ids=["a"], card="c", timeout=bad)
+
+
+def test_the_time_limit_parser_refuses_an_empty_text_in_words_not_an_index_error():
+    with pytest.raises(ValueError, match="time limit is empty"):
+        read_job._timeout_seconds("")

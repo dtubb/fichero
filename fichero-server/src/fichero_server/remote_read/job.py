@@ -212,6 +212,8 @@ def dry_run(db: Any, request: ReadAtScaleRequest, *, target_factory: Callable[[]
 
 def _timeout_seconds(text: str) -> int:
     """`2h`, `90m`, `30s` or bare seconds."""
+    if not text:
+        raise ValueError("the time limit is empty: say `2h`, `90m`, `30s` or seconds")
     return int(text[:-1]) * {"h": 3600, "m": 60, "s": 1}[text[-1]] if text[-1] in "hms" else int(text)
 
 

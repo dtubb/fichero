@@ -9784,7 +9784,7 @@
         "path_params": [],
         "query_params": [],
         "request_model": "ReadAtScaleRequest",
-        "response_model": null
+        "response_model": "ReadingDryRun"
       },
       {
         "method": "GET",

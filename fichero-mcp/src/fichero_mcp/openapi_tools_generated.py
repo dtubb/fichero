@@ -6731,7 +6731,7 @@ def fichero_reading_at_scale_start(
     scope_ids: Annotated[list[Any], Field(description='Folders or pages to read: images here, or pages imported by reference over IIIF.')],
     shard_size: Annotated[Optional[int], Field(description='Shard Size. Default: 50.')] = None,
     target: Annotated[Optional[str], Field(description='Where the shards run: `huggingface-jobs`, or the id of a Slurm cluster set up in Settings (Compute). Default: "huggingface-jobs".')] = None,
-    timeout: Annotated[Optional[str], Field(description='Each shard\'s time limit; always sent. Default: "2h".')] = None,
+    timeout: Annotated[Optional[str], Field(description='Each shard\'s time limit (`2h`, `90m`, `30s` or bare seconds); always sent. Default: "2h".')] = None,
 ) -> Any:
     "Read pages on Hugging Face Jobs, many shards as one job\n\nQueue a `read-at-scale` job: the pages in scope (images here, or IIIF canvases by reference) are\npacked with the reader and Fichero's runner, sent to a private bucket of the person's Hugging Face\naccount, read in shards (at most `max_in_flight` at once), and each shard's PAGE files land as new\npasses as it finishes. Refused, with nothing queued, without `pages_may_leave` (403), without a\nHugging Face token (412), or with a reader that cannot run off this Mac (422).\n\nRoute: POST /api/reading-at-scale (toolset `reading-at-scale`; changes data, as the agent account when one exists)."
     return _rt.call("POST", "/api/reading-at-scale", json=_rt.body({"base_model": base_model, "card": card, "expected_pages_per_second": expected_pages_per_second, "flavor": flavor, "language": language, "longest": longest, "max_in_flight": max_in_flight, "pages_may_leave": pages_may_leave, "parent_job_id": parent_job_id, "pass_name": pass_name, "reader": reader, "scope_ids": scope_ids, "shard_size": shard_size, "target": target, "timeout": timeout}))
@@ -6753,7 +6753,7 @@ def fichero_reading_at_scale_dry_run(
     scope_ids: Annotated[list[Any], Field(description='Folders or pages to read: images here, or pages imported by reference over IIIF.')],
     shard_size: Annotated[Optional[int], Field(description='Shard Size. Default: 50.')] = None,
     target: Annotated[Optional[str], Field(description='Where the shards run: `huggingface-jobs`, or the id of a Slurm cluster set up in Settings (Compute). Default: "huggingface-jobs".')] = None,
-    timeout: Annotated[Optional[str], Field(description='Each shard\'s time limit; always sent. Default: "2h".')] = None,
+    timeout: Annotated[Optional[str], Field(description='Each shard\'s time limit (`2h`, `90m`, `30s` or bare seconds); always sent. Default: "2h".')] = None,
 ) -> Any:
     'What a read on Hugging Face Jobs would send and cost, with nothing sent or queued\n\nThe same refusals as a start (403 without the yes, 412 without a token, 422 for a reader that cannot go), then the\nimage, script, inputs, hardware, time limit, price and longest run. Nothing is queued, sent or spent.\n\nRoute: POST /api/reading-at-scale/dry-run (toolset `reading-at-scale`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/reading-at-scale/dry-run", json=_rt.body({"base_model": base_model, "card": card, "expected_pages_per_second": expected_pages_per_second, "flavor": flavor, "language": language, "longest": longest, "max_in_flight": max_in_flight, "pages_may_leave": pages_may_leave, "parent_job_id": parent_job_id, "pass_name": pass_name, "reader": reader, "scope_ids": scope_ids, "shard_size": shard_size, "target": target, "timeout": timeout}))

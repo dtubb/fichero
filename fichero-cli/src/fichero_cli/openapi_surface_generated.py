@@ -14175,7 +14175,7 @@ def register_generated_openapi_commands(
         scope_ids: list[str] = typer.Option(..., '--scope-ids', help='Folders or pages to read: images here, or pages imported by reference over IIIF. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
         shard_size: Optional[int] = typer.Option(None, '--shard-size', help='Shard Size. Default: 50.'),
         target: Optional[str] = typer.Option(None, '--target', help='Where the shards run: `huggingface-jobs`, or the id of a Slurm cluster set up in Settings (Compute). Default: "huggingface-jobs".'),
-        timeout: Optional[str] = typer.Option(None, '--timeout', help='Each shard\'s time limit; always sent. Default: "2h".'),
+        timeout: Optional[str] = typer.Option(None, '--timeout', help='Each shard\'s time limit (`2h`, `90m`, `30s` or bare seconds); always sent. Default: "2h".'),
     ) -> None:
         """Read pages on Hugging Face Jobs, many shards as one job (POST /api/reading-at-scale)."""
         def op_call(client: FicheroClient) -> Any:
@@ -14212,7 +14212,7 @@ def register_generated_openapi_commands(
                 "scope_ids": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Scope Ids', 'description': 'Folders or pages to read: images here, or pages imported by reference over IIIF.', 'x-cli-required': True},
                 "shard_size": {'type': 'integer', 'maximum': 10000.0, 'minimum': 1.0, 'title': 'Shard Size', 'default': 50, 'x-cli-required': False},
                 "target": {'type': 'string', 'title': 'Target', 'description': 'Where the shards run: `huggingface-jobs`, or the id of a Slurm cluster set up in Settings (Compute).', 'default': 'huggingface-jobs', 'x-cli-required': False},
-                "timeout": {'type': 'string', 'title': 'Timeout', 'description': "Each shard's time limit; always sent.", 'default': '2h', 'x-cli-required': False},
+                "timeout": {'type': 'string', 'pattern': '^\\d+[hms]?$', 'title': 'Timeout', 'description': "Each shard's time limit (`2h`, `90m`, `30s` or bare seconds); always sent.", 'default': '2h', 'x-cli-required': False},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -14235,7 +14235,7 @@ def register_generated_openapi_commands(
         scope_ids: list[str] = typer.Option(..., '--scope-ids', help='Folders or pages to read: images here, or pages imported by reference over IIIF. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
         shard_size: Optional[int] = typer.Option(None, '--shard-size', help='Shard Size. Default: 50.'),
         target: Optional[str] = typer.Option(None, '--target', help='Where the shards run: `huggingface-jobs`, or the id of a Slurm cluster set up in Settings (Compute). Default: "huggingface-jobs".'),
-        timeout: Optional[str] = typer.Option(None, '--timeout', help='Each shard\'s time limit; always sent. Default: "2h".'),
+        timeout: Optional[str] = typer.Option(None, '--timeout', help='Each shard\'s time limit (`2h`, `90m`, `30s` or bare seconds); always sent. Default: "2h".'),
     ) -> None:
         """What a read on Hugging Face Jobs would send and cost, with nothing sent or queued (POST /api/reading-at-scale/dry-run)."""
         def op_call(client: FicheroClient) -> Any:
@@ -14272,7 +14272,7 @@ def register_generated_openapi_commands(
                 "scope_ids": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Scope Ids', 'description': 'Folders or pages to read: images here, or pages imported by reference over IIIF.', 'x-cli-required': True},
                 "shard_size": {'type': 'integer', 'maximum': 10000.0, 'minimum': 1.0, 'title': 'Shard Size', 'default': 50, 'x-cli-required': False},
                 "target": {'type': 'string', 'title': 'Target', 'description': 'Where the shards run: `huggingface-jobs`, or the id of a Slurm cluster set up in Settings (Compute).', 'default': 'huggingface-jobs', 'x-cli-required': False},
-                "timeout": {'type': 'string', 'title': 'Timeout', 'description': "Each shard's time limit; always sent.", 'default': '2h', 'x-cli-required': False},
+                "timeout": {'type': 'string', 'pattern': '^\\d+[hms]?$', 'title': 'Timeout', 'description': "Each shard's time limit (`2h`, `90m`, `30s` or bare seconds); always sent.", 'default': '2h', 'x-cli-required': False},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)

@@ -44,6 +44,31 @@ class ReadingStarted(BaseModel):
     price_per_hour_usd: float | None = None
 
 
+class ReadingDryRunInputs(BaseModel):
+    pages: int
+    shards: int
+    skipped: list[dict[str, str]] = []
+    package_bytes: int
+
+
+class ReadingDryRun(BaseModel):
+    """What a start would send and cost; nothing is sent."""
+
+    target: str
+    image: str
+    script: str
+    reader: str
+    card: str
+    inputs: ReadingDryRunInputs
+    flavor: str
+    timeout: str
+    price_per_hour_usd: float | None = None
+    max_in_flight: int
+    longest_hours: float
+    script_args: list[str]
+    sent: bool
+
+
 class RemoteTimes(BaseModel):
     """A remote read's measured times (#6588): null where nothing measured it, never 0."""
 
@@ -143,12 +168,12 @@ async def start_reading_at_scale(
     return ReadingStarted(**result.result)
 
 
-@router.post("/dry-run", summary="What a read on Hugging Face Jobs would send and cost, with nothing sent or queued")
-async def dry_run_reading_at_scale(request: ReadAtScaleRequest, db: Database = Depends(get_library_database_for_write)) -> dict[str, Any]:
+@router.post("/dry-run", response_model=ReadingDryRun, summary="What a read on Hugging Face Jobs would send and cost, with nothing sent or queued")
+async def dry_run_reading_at_scale(request: ReadAtScaleRequest, db: Database = Depends(get_library_database_for_write)) -> ReadingDryRun:
     """The same refusals as a start (403 without the yes, 412 without a token, 422 for a reader that cannot go), then the
     image, script, inputs, hardware, time limit, price and longest run. Nothing is queued, sent or spent."""
     try:
-        return _read_job().dry_run(db, request)
+        return ReadingDryRun(**_read_job().dry_run(db, request))
     except _read_job().PagesMayNotLeave as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except _refusals()[0] as exc:
