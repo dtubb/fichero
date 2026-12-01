@@ -1128,7 +1128,7 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
   The issue body ends with `<!-- sync-alerts: <numbers> -->`: an alert stays in the batch it was put in, so a second pass files
   nothing again, and an issue none of whose alerts is open is closed with a comment. Tests: `fichero-builder/tests/test_github_sync.py`.
 - `local.github-sync.security-lane` [OK] (owner 2026-12-01; built 2026-12-01) — security work is regular, not a one-off. With
-  `[github_sync].security_lane` set, a pass that finds the lane absent or past its last step queues the oldest open alert-batch issue
+  `[github_sync].security_lane` set (its worktree is `[jail].workroot`/`wt-<lane>`; the milestone name and the batch size of 3 to 5 are constants, not keys), a pass that finds the lane absent or past its last step queues the oldest open alert-batch issue
   (lowest number) that the lane has no `sec-<issue>` step for as step `sec-<issue>`, its brief naming the issue and its open alerts
   (fix the cause, `Fixes #<issue>`, `WAITING:` on a false positive); a busy lane takes nothing and a dry run queues nothing. The lane
   must also be in `[loop].only`. A CodeQL category whose newest analysis (`code-scanning/analyses`) reports an error or warning is
