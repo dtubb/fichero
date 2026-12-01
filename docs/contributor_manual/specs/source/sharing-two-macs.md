@@ -325,7 +325,7 @@ allows Fichero and Fichero Server (not the cause), and the engine made the Air's
 | `sharing.share-sheet-offers-both-addresses` | **[OK]** | `fichero/fichero/Services/AddressChoiceModel.swift::rows`; `fichero/fichero/Views/Settings/Sharing/Share/AddressLines.swift::AddressLines` | #5318 |
 | `sharing.tailnet-name-known-without-the-cli` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/tailscale_serve.py::known_tailnet_url`; ::detected_tailnet_url | #6554 |
 | `sharing.tailnet-serve-command-on-the-sheet` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_tailnet_serve_command`; `fichero/fichero/Views/Settings/Sharing/Share/AddressLines.swift::AddressLines` | #6554 |
-| `sharing.state-names-every-address` | **[OK]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::SharingState` (public_base_url, lan_ip, tailnet_forward) | #5318 |
+| `sharing.state-names-every-address` | **[OK]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::SharingStateResponse` (public_base_url, lan_ip, tailnet_forward) | #5318 |
 | `sharing.sandboxed-engine-says-it-cannot-ask-tailscale` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/tailscale_serve.py::forward_state`; `fichero/fichero/Services/AddressChoiceModel.swift::rows` | #5317 |
 | `sharing.tailnet-forward-whenever-tailscale-is-up` | **[OK]** | `fichero-server/src/fichero_server/security/tailscale_serve.py::start_for_engine`; ::sharing_on | #5318 |
 | `sharing.card-keeps-its-code` | **[OK]** | `fichero/fichero/Services/PairingCardRefresh.swift::key`; ::keepsCode | #5915 |
@@ -340,10 +340,10 @@ allows Fichero and Fichero Server (not the cause), and the engine made the Air's
 | `sharing.marks.guest-row` | **[PARTIAL]** | `fichero/fichero/Models/SharedMark.swift`; `fichero/fichero/Views/Inspector/Project/ProjectInspector.swift` | #5737 |
 | `sharing.marks.host-row` | **[OK]** | `fichero/fichero/Services/PairingTypes.swift::PairedDeviceRecord.inspectorLabel`; `fichero/fichero/Views/Settings/Sharing/PairedDevicesSectionView.swift` | #5738 |
 | `sharing.marks.off-greys-row` | **[PARTIAL]** | `fichero/fichero/Models/HostGoneRow.swift::HostGoneRowStore`; `fichero/fichero/Models/SharedRowAvailability.swift::checkSharedRows` | #5739 |
-| `sharing.sync.stream-keeps-every-event` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/changes.py` (stream loop); `fichero-server/src/fichero_server/actions/audit_chain.py` | #5314 |
+| `sharing.sync.stream-keeps-every-event` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/system/changes.py` (stream loop); `fichero-server/src/fichero_server/actions/audit_chain.py` | #5314 |
 | `sharing.sync.stale-document-edit-offers-a-choice` | **[PARTIAL]** | `fichero/fichero/Services/DocumentService.swift::updateDocument`; `fichero/fichero/Views/Inspector/Notes/NotesInspectorPane.swift::resolveStale` | #5348 |
 | `sharing.sync.remote-run-live-in-activity` | **[PARTIAL]** | `fichero/fichero/Views/Activity/Monitor/ActivityMonitorModel.swift::remoteStarter` | #5732 |
-| `sharing.sync.undo-per-window-after-remote-edit` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/undo.py`; `fichero/fichero/Models/WindowSteps.swift::WindowSteps` | #5733 |
+| `sharing.sync.undo-per-window-after-remote-edit` | **[PARTIAL]** | `fichero-server/src/fichero_server/actions/undo.py`; `fichero/fichero/Models/WindowSteps.swift::WindowSteps` | #5733 |
 | `sharing.sync.revoke-cascades-and-bites-at-once` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/PairedDevicesSectionView.swift::devicesRevokedWith` | #5351 |
 | `sharing.people.settings-screen` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/Access/AccessMatrixView.swift` (read-only); `fichero/fichero/Models/UsersStore.swift::loadAccessMatrix` | #2083 |
 | `sharing.people.device-is-a-person` | **[PARTIAL]** | `fichero/fichero/Models/RemoteEditor.swift`; `fichero/fichero/Views/Connect/ConnectPairingIOS.swift::show` (asksForPerson) | #2403, #5735 |
@@ -394,7 +394,7 @@ allows Fichero and Fichero Server (not the cause), and the engine made the Air's
 | `sharing.rename-reaches-the-other-side` | **[PARTIAL]** | `fichero-cli/src/fichero_cli/pairing.py::pair`; `tests/unit/transport/test_guest_cli_reads_the_hosts_rename_5911.py` | #5911 |
 | `sharing.cli-pairs-over-tailscale` | **[PARTIAL]** | `fichero-cli/src/fichero_cli/pairing.py::pair` | #5907 |
 | `sharing.edits-both-ways` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/change_stream.py` | #5049 |
-| `sharing.who-did-it` | **[OK]** | `fichero-server/src/fichero_server/actions/registry.py::started_by_for`; `tests/unit/security/test_sharing_probe_2026_10_01.py::test_pin_who_did_it_`* | #5319 |
+| `sharing.who-did-it` | **[OK]** | `fichero-server/src/fichero_server/actions/registry.py::started_by_for`; `fichero-server/tests/unit/security/test_sharing_probe_2026_10_01.py::test_pin_who_did_it_single_user_device_rows_name_owner_and_device` and the three `test_pin_who_did_it_*` beside it | #5319 |
 | `sharing.revoke` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::revoke_device` | #5049 |
 | `sharing.revoke-closes-the-stream` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/revocation.py::end_on_revoke`; `fichero-server/src/fichero_server/api/change_stream.py` (sharing.revoked) | #5913 |
 | `sharing.revoke-cascades` | **[PARTIAL]** | `fichero-server/src/fichero_server/db/app.py::AppDatabase.revoke_device`; `fichero/fichero/Views/Settings/Sharing/PairedDevicesSectionView.swift::devicesRevokedWith` | #5351 |
