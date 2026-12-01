@@ -75,6 +75,7 @@ _SPECIAL_OUTPUT_ASSERTIONS = {
 _TERMINAL_OUTPUT_EXCEPTIONS: dict[str, str] = {}
 
 
+@pytest.mark.usefixtures("hashed_text_embedder")  # the pinned search model is never fetched in a test (#5188)
 @pytest.mark.parametrize("selection_shape", ["folder", "file"])
 def test_catalogue_default_workflow_lands_artifacts_and_kg_rows(
     tmp_path: Path,
@@ -117,6 +118,7 @@ def test_catalogue_default_workflow_lands_artifacts_and_kg_rows(
     )
 
 
+@pytest.mark.usefixtures("hashed_text_embedder")  # the pinned search model is never fetched in a test (#5188)
 def test_catalogue_default_workflow_processes_imported_pdf_page_children(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -158,6 +160,7 @@ def test_catalogue_default_workflow_processes_imported_pdf_page_children(
         )
 
 
+@pytest.mark.usefixtures("hashed_text_embedder")  # the pinned search model is never fetched in a test (#5188)
 def test_catalogue_live_graph_waits_for_all_merge_inputs_before_catalogue(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
