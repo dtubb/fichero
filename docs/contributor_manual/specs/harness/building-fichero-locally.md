@@ -5253,11 +5253,17 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   tools stays on the Macs; a hosted red, a cancelled or late run, a push blocker, too few guards, or a batch with its own
   guard data or a stricter guard runs the whole rung on the Macs with an `actions-local` row, and that result is the
   verdict (`check_tool.guards_from_actions`). The owner answered question 3 on 2026-12-01 (hosted minutes are free).
-- `local.flow.writers-follow-the-checks` [OK] (#6589; built 2026-12-01) — with `[loop].lanes_max` set, each tick moves the
-  number of writing lanes by one inside [1, lanes_max]: up while fewer steps wait for a check than there are check slots,
-  the load per core is under `LOAD_PER_CORE_MAX` and today's spend is under `[spend].day_usd`; down when the waiting steps
-  reach twice the slots. One `capacity` row per change. Unset, the writers are `[queue] workers` as before. Test:
-  `fichero-builder/tests/test_loop_lane_set.py::test_writers_follow_the_checks_inside_lanes_max_and_the_day_cap_one_row_per_change`.
+- `local.flow.writers-follow-the-checks` [OK] (#6589; built 2026-12-01; extended by the manager's msg-4 2026-12-01) — with
+  `[loop].lanes_max` set, each tick moves the number of writing lanes by one inside [`[loop].lanes_min` (default 1),
+  lanes_max]: up while fewer steps wait for a check than there are check slots, the load per core is under
+  `LOAD_PER_CORE_MAX`, the swap in use (`sysctl -n vm.swapusage`) is under half `SWAP_MB_MAX` and today's spend is under
+  `[spend].day_usd`; down when the waiting steps reach twice the slots, the load per core reaches twice
+  `LOAD_PER_CORE_MAX` or the swap is over `SWAP_MB_MAX`. The count gates only new writer starts, so a lower one never
+  stops a running writer. One `capacity` row per change, its `reason` one of checks behind, load, swap, room or bounds;
+  a swap that cannot be read holds the writers, with one `swap-unread` row a spell. Unset, the writers are
+  `[queue] workers` as before. Tests:
+  `fichero-builder/tests/test_loop_lane_set.py::test_writers_follow_the_checks_inside_lanes_max_and_the_day_cap_one_row_per_change`,
+  `fichero-builder/tests/test_loop_lane_set.py::test_writers_go_down_on_swap_and_load_never_under_lanes_min_and_each_row_names_its_reason`.
 - `local.train.due-follows-the-green-share` [OK] (#6589; built 2026-12-01; speed idea 12) — a train's `min_steps` and
   `max_wait_min` are each scaled by 2**(1 - 2g), g the green share of the last five trains: all green halves them, half
   green keeps them, all red doubles them; `min_steps` stays within [1, max_steps]. Test:
