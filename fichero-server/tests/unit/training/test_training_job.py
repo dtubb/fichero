@@ -380,7 +380,7 @@ def test_an_engine_that_cannot_reach_an_adopted_job_keeps_it_tracked_not_failed(
     # Opened again and again on engines without the token, it is never set aside as failed.
     db.execute("UPDATE jobs SET attempts = ? WHERE id = ?", [jobs.MAX_ATTEMPTS + 2, job_id])
     jobs.resume(db)
-    assert db.execute_fetchone("SELECT state FROM jobs WHERE id = ?", [job_id])[0] == "waiting"
+    assert db.execute_fetchone("SELECT state FROM jobs WHERE id = ?", [job_id])[0] == "running"  # still tracked, never failed
 
 
 def test_activity_shows_the_adopted_job_with_why_it_cannot_be_followed(db, notebook, engine):
