@@ -224,7 +224,7 @@ def day_check_open(rows: list[dict], now: datetime) -> bool:
 def night_open(rows: list[dict], now: datetime) -> bool:
     """A night has its `candidate` row and no `published` or red row yet."""
     return _open_since(rows, now, lambda x: x.get("state") == "candidate",
-                       lambda st, x: x.get("night") == st.get("night") and (x.get("state") == "published" or str(x.get("state", "")).endswith("-red")), NIGHT_MAX)
+                       lambda st, x: x.get("night") == st.get("night") and (x.get("state") == "published" or str(x.get("state", "")).endswith("-red")) and not str(x.get("state", "")).startswith("daycheck-"), NIGHT_MAX)
 
 
 def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str], None], wait: Callable[[float], None] = time.sleep, now: Callable[[], datetime] = datetime.now) -> bool:
