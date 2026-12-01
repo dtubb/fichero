@@ -307,3 +307,21 @@ whole run or return a library to yesterday.
 - Standing rulings: one audited action layer; one code path per thing; prefer raise over silent
   fallback; accounts are people; the model is a user; dead-simple UX; the server may be remote;
   the user's machine is always useful.
+
+## For the owner
+
+Audit of 2026-12-01 over the issues of the milestone (Part of #5242, #5243, #5244, #5245,
+#5246, #5247, #2077, #5657, #2397, #4311, #5658, #5659, #5129, #5109). Counts: **a** (a line
+already names it) 13: #5242-#5247 (their slice files), #2077 (`safety.trash.one-shape-for-every-kind`),
+#5657, #2397, #4311 (`transfer.*` in `source/moving-between-projects.md`), #5658 and #5109
+(`undo.*` in `ui/undo-everywhere.md`, `undo.guard.measure`, `undo.guard.three-lists`).
+**b** 1: #5129, whose silent failed merge had no line (`review.merge-failure-is-said` added; its
+audited-action and undo halves are `review.decision-is-one-audited-action`). **c** 0: no new
+spec file; `source/moving-between-projects.md` (902 lines) and `ui/undo-everywhere.md` (705) are
+over 600 lines but already carry build orders. **d** 1: #5659 (item 1 below), plus the list.
+
+1. #5659 is a build plan, not a behaviour: close it as tracking, or keep it open as the umbrella? Pick: keep open until the slices it lists are all [OK].
+2. Every spec of this set is DRAFT, so builders refuse to start: approve them one slice at a time? Pick: approve `undo.md` and `trash.md` first (they unblock #2077, #5129, #5109).
+3. Who may undo whose step (`safety.undo.mine-only`, `owner-may-reverse-anyone`): own steps only, or owner may reverse anyone's? Pick: own steps, owner may reverse anyone's, with a refusal that names the later work.
+4. Do workflows and notes join the Trash as rows (`safety.trash.one-shape-for-every-kind`)? Pick: yes, same soft-delete shape, so #2077 is one change.
+

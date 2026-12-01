@@ -92,6 +92,10 @@ and nodegoat's reconciliation lists (candidate pairs with evidence, accept or re
   `review.reject`, `entity.merge`, `entity.update`), audited with the real actor, undone by ⌘Z
   from the same list; the row updates in place and the mark on the page follows; the engine's
   undo is built, the menu's is not (#5129).
+- `review.merge-failure-is-said` — **[GAP]** (#5129) when a merge from the entities table's
+  "Merge N duplicates" fails, the person sees a plain sentence saying it failed and why, and the
+  selection stays; the row set is unchanged. *Test:* an `EntityStore` unit test with the merge
+  route answering an error: the store exposes the sentence and the entities are unchanged.
 
 ### C. The flagged list
 
