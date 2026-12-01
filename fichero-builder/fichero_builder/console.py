@@ -1207,7 +1207,11 @@ def status_cached() -> dict:
     if age <= STATUS_TTL_S:
         return d
     if _STATUS_LOCK.acquire(blocking=False):  # one recompute in flight; a request that finds the lock taken just serves the stale answer
-        threading.Thread(target=_status_background, daemon=True).start()
+        try:
+            threading.Thread(target=_status_background, daemon=True).start()
+        except BaseException:  # a thread that never started never releases the lock
+            _STATUS_LOCK.release()
+            raise
     return {**d, "status_age_s": round(age, 1)}
 
 
