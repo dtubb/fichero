@@ -1524,6 +1524,10 @@ cors_origins = _get_cors_origins()
 from fichero_server.core import no_model_in_get as _no_model_in_get  # noqa: E402
 
 app.add_middleware(_no_model_in_get.NoModelWorkInGet)
+# A mutating answer names the audit rows written for it (`undo.one-path.every-answer-names-its-row`).
+from fichero_server.actions import answered_rows as _answered_rows  # noqa: E402
+
+app.add_middleware(_answered_rows.NamesItsAuditRows)
 _no_model_in_get.install_handler(app)
 from fichero_server.core import egress as _egress  # noqa: E402
 
@@ -1540,7 +1544,7 @@ app.add_middleware(
         "X-Fichero-Library-Path",
         "X-API-Key",
     ],
-    expose_headers=["X-Request-ID"],
+    expose_headers=["X-Request-ID", _answered_rows.HEADER],
     max_age=600,
 )
 
