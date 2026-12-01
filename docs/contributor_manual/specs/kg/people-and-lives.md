@@ -732,7 +732,16 @@ Needs `compute/correct-measure-distil.md` Step 4.1 (the switch rule).
 
 Worked example: a devotional image that heals, is owned, is moved and is sued over. → #NEW-P9
 
-Section K is built in `../source/structured-data.md`'s Build order, Steps 2.4, 2.7 and 3.3, after Step 2.1 here.
+### Stage 7 — Section K, built in `../source/structured-data.md`'s Build order
+
+This step is Steps 2.4, 2.7 and 3.3 of `../source/structured-data.md`, listed so that every line of section K has a
+step in this spec; the work is done once, there, after Step 2.1 here.
+
+#### Step 7.1 — The card at the head of the life page; counts over answers; whose label; a person held in slavery keeps their life (#5365)
+- Behaviours: `people.card.heads-the-life-page`, `people.card.counts-are-over-answers-with-their-state`, `people.card.label-is-the-sources-or-the-researchers`, `people.care.a-person-held-in-slavery-keeps-their-own-life`
+- Tests: test_life_page_carries_the_card.py, test_people_card_counts.py, test_label_says_whose.py, test_person_keeps_their_life.py (to write)
+- Depends on: 2.1
+- Size: M
 
 ## Future (not scheduled, not to be cut into issues)
 

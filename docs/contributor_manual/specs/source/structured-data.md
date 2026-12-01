@@ -771,8 +771,8 @@ over the same rows and events (`../explore/tables-and-counts.md`, `place.md`, `t
 This build order covers the path of section 11 only (owner 2026-11-30): an inventory from line segments to rows,
 things, statements, cards and the views. It reuses what is built (the splitter, the table step, attribute sources,
 the prototype resolvers, the dataset query, the catalogue workbook, the claim and entity records) and adds no second
-store. Lines of other specs built here are cited, not copied; their text and tags stay where they are. The cut of
-this spec's earlier behaviours (`structured.review.*`, `.scale.*`, `.distil.*`) into steps is still owed.
+store. Lines of other specs built here are cited, not copied; their text and tags stay where they are. Stage 6
+places this spec's earlier behaviours (sections 1 to 10), one step per group of lines, after the path of section 11.
 
 ### Stage 1 — Rows from lines (engine)
 
@@ -890,6 +890,74 @@ selection) are built in `maps-and-georeference.md`'s Build order, Stage 5, which
 - Behaviours: `structured.setup.plan-is-accepted-or-edited-before-anything-runs`
 - Tests: test_setup_plan_accept.py, SetupPlanViewTests.swift (to write)
 - Depends on: 5.1
+- Size: M
+
+### Stage 6 — The earlier design (sections 1 to 10)
+
+#### Step 6.1 — Typed fields with units, precision and a vocabulary; the schema editor complete (#5636)
+- Behaviours: `structured.schema.typed-fields`, `structured.schema.units-and-precision`, `structured.schema.vocabulary-with-mapping`, `structured.schema.editor-complete`
+- Tests: test_structured_data_to_spec.py (to write)
+- Depends on: 1.3
+- Size: M
+
+#### Step 6.2 — A schema proposed from a sample; recipes ship sets (#5636)
+- Behaviours: `structured.schema.proposed-from-a-sample`, `structured.schema.recipes-ship-sets`
+- Tests: test_structured_data_to_spec.py (to write)
+- Depends on: 6.1
+- Size: M
+
+#### Step 6.3 — The extraction step in a recipe: text first, then the image; not found is a status (#5636)
+- Behaviours: `structured.extract.step-in-a-recipe`, `structured.extract.text-first-then-image`, `structured.extract.not-found-is-a-status`
+- Tests: test_structured_data_to_spec.py (to write), test_structured_known_answer.py (to write)
+- Depends on: 6.1
+- Size: M
+
+#### Step 6.4 — A value names its words and its maker; the words lit in the preview (#5636)
+- Behaviours: `structured.cite.value-names-its-words`, `structured.cite.value-records-its-maker`, `structured.cite.words-lit-in-preview`
+- Tests: test_structured_data_to_spec.py (to write), StructuredReviewTests.swift (to write)
+- Depends on: 6.3
+- Size: M
+
+#### Step 6.5 — Review by column: two confidences, the keyboard, one action per answer (#5636)
+- Behaviours: `structured.review.two-confidences`, `structured.review.keyboard-column`, `structured.review.one-action-per-answer`
+- Tests: test_structured_data_to_spec.py (to write), StructuredReviewTests.swift (to write)
+- Depends on: 6.4
+- Size: M
+
+#### Step 6.6 — Review filters, no silent threshold, column checks (#5636)
+- Behaviours: `structured.review.filters`, `structured.review.no-silent-threshold`, `structured.review.column-checks`
+- Tests: test_structured_data_to_spec.py (to write), StructuredReviewTests.swift (to write)
+- Depends on: 6.5
+- Size: M
+
+#### Step 6.7 — Normalised values keep the words; rows link to an entity, proposed, never merged (#5636)
+- Behaviours: `structured.normalise.keeps-the-words`, `structured.normalise.dates-places-names`, `structured.link.rows-to-an-entity`, `structured.link.identifiers-propose-never-merge`, `structured.link.entity-lists-its-records`
+- Tests: test_structured_data_to_spec.py (to write)
+- Depends on: 6.4, 2.3
+- Size: M
+
+#### Step 6.8 — Parquet, W3C annotations and RDF out (#5636)
+- Behaviours: `structured.export.parquet-values-table`, `structured.export.w3c-annotations`, `structured.export.rdf-cidoc`
+- Tests: test_structured_data_to_spec.py (to write)
+- Depends on: 6.4, 3.2
+- Size: M
+
+#### Step 6.9 — Scale: a pilot first, an estimate before start, one sharded job, three places, a paged table (#5636)
+- Behaviours: `structured.scale.pilot-first`, `structured.scale.estimate-before-start`, `structured.scale.one-job-sharded`, `structured.scale.three-places`, `structured.scale.table-paged`
+- Tests: test_structured_table_scale.py (to write)
+- Depends on: 6.3
+- Size: M
+
+#### Step 6.10 — Reviewed rows distil a student, measured per column, the teacher asked when it is unsure (#5636)
+- Behaviours: `structured.distil.reviewed-rows-are-the-set`, `structured.distil.student-per-column-bar`, `structured.distil.student-first-teacher-when-unsure`
+- Tests: test_structured_data_to_spec.py (to write)
+- Depends on: 6.5
+- Size: M
+
+#### Step 6.11 — The sheet over a folder, the Inspector's fields, and the generated tools and commands (#5636)
+- Behaviours: `structured.app.sheet-over-a-folder`, `structured.app.inspector-fields`, `structured.mcp-cli.generated`
+- Tests: StructuredReviewTests.swift (to write), fichero-mcp/tests/test_mcp_generated.py
+- Depends on: 6.5
 - Size: M
 
 ## Test matrix
