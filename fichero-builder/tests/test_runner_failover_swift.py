@@ -70,3 +70,19 @@ def test_a_train_whose_swift_rung_was_held_ends_cancelled_and_every_step_waits_a
     res = train.run_train([{"key": "a", "head": "h1"}, {"key": "b", "head": "h2"}], merge=lambda heads: ("c", {}), rung=rung,
                           rungs_for=lambda h: ["swift-tests"], tid="t1")
     assert res.result == "cancelled" and res.again == ["a", "b"] and not res.back
+
+
+def test_a_down_smoke_machine_falls_to_the_next_with_a_gui_then_local_and_the_preflight_stays_quiet(tmp_path, monkeypatch):
+    from fichero_builder import nightly
+    base = nightly.Cfg((23, 30), (1, 0), "local", "local", "imac", "dev", 14336, 90, ("m4",))
+    assert nightly.resolve_smoke(base, lambda m: m == "m4").smoke_machine == "m4"
+    assert nightly.resolve_smoke(base, lambda m: m == "imac").smoke_machine == "imac"
+    assert nightly.resolve_smoke(base, lambda m: False).smoke_machine == "local"
+    assert nightly.resolve_smoke(replace(base, smoke_fallbacks=()), lambda m: False).smoke_machine == "imac", "no list, no move"
+    assert nightly.resolve_smoke(replace(base, build_machine="imac"), lambda m: False).smoke_machine == "imac", "a remote build machine is not moved"
+    assert nightly.load({"nightly": {"no_new_steps_at": "23:30", "freeze_at": "01:00", "check_runner": "local", "build_machine": "local", "smoke_machine": "imac",
+                                     "publish": "dev", "check_footprint_mb": 1, "smoke_fallbacks": ["m4"]}}).smoke_fallbacks == ("m4",)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "find_project_python.sh").write_text("echo /v/bin/python")
+    monkeypatch.setenv("FICHERO_NIGHTLY_TEXT_TO", "x")
+    assert nightly.preflight(tmp_path, base, {}, which=lambda s: (255, "timed out") if s.startswith("ssh imac") else (0, "3.12")) == []
