@@ -66,7 +66,7 @@ pytest_config = "fichero-server/pyproject.toml"
 # manager 2026-11-02 (the Pro is CPU-bound): the engine pytest runs go to the M4 iMac, then the M1 Air (added 2026-11-03; each venv
 # synced by `builder machines sync`); a runner unreachable or under 5 GiB free = an alert and the next, then the run here; the build
 # rung and the guards that call git stay on the Pro
-remote = ["air:~/fichero-gate", "imac:~/fichero-gate", "imac:~/fichero-gate2"]  # owner 2026-11-26: testing on the Air and the iMac; the Pro stays light. m4 (the M4 Air) shared with the owner's Xcode (owner 2026-11-27 16:00: it can do both) (owner), then drop it
+remote = ["m4:~/fichero-gate", "air:~/fichero-gate", "imac:~/fichero-gate", "imac:~/fichero-gate2"]  # manager 2026-11-30: iMac offline; owner: use the M4 Air. owner 2026-11-29: test on the M4s first; owner 2026-11-26: the Pro stays light
 # manager 2026-11-06 (the Pro at load 30 to 57 beside the owner's Xcode): "auto" sends every guard that names no git, subprocess, swiftlint
 # or xcodebuild to the first runner in ONE ssh batch (no heavy lock there); a red there is re-run here before it counts
 remote_guards = "auto"
@@ -75,7 +75,7 @@ swift_test_target = "FicheroTests"  # the train runs only the Swift suites its d
 swift_test_dir = "fichero/Tests/Unit"
 # manager 2026-11-06 t88: the build rung on the M1 Air (its own derived data under ~/fichero-gate), so the Pro stays the owner's; the Air
 # unreachable, or a red there that names no Swift source error, builds here as before
-build_remote = "imac:~/fichero-gate"  # 2026-11-25 12:25: back to the iMac (27 GB free); the Pro swapped 14 GB running Swift builds beside the owner's work
+build_remote = "m4:~/fichero-gate"  # manager 2026-11-30: iMac offline on Tailscale, owner: use the M4 Air (was imac; the Pro swapped 14 GB on Swift builds)
 remote_min_free_gb = 4  # manager 2026-11-22: checks need about 1-2 GB of /tmp; the M4 internal disk sits near 5 GB with the work on its external disk
 pytest_plugins = ["anyio.pytest_plugin", "_hypothesis_pytestplugin", "langsmith.pytest_plugin", "pytest_timeout", "pytest_asyncio.plugin"]
 
@@ -511,7 +511,7 @@ m4air = { ssh = "m4", dir = "~/fichero-gate", min_free_gb = 5 }    # the M4 Air:
 [queue]
 # `builder queue run` (dev-workflows.tool.queue): how many `builder work` processes run at once; the ladder is one at a time regardless.
 # owner 2026-11-14 (#6590): two at once
-workers = 2
+workers = 4  # owner 2026-11-30: four sessions at once, steady
 
 [train]
 # The merge train (local.train.*): a step green on the cheap rungs waits; the build, Swift tests, UI pass and unit tier run once
@@ -570,7 +570,7 @@ manager = { provider = "claude-code", model = "haiku" }  # reads alerts and answ
 researcher = { provider = "claude-code", model = "sonnet" }
 # owner 2026-11-18: a lane runs its worker on this role (`builder queue add --role maintainer-fable`); its handoff mark is 85 % of `context`
 maintainer-fable = { provider = "claude-code", model = "sonnet", context = 200000 }  # owner 2026-11-28: new week, the lanes on this role write with Sonnet; was claude-fable-5-2[1m] 1M (11-27)
-spec-fable = { provider = "claude-code", model = "claude-fable-5-2[1m]", context = 1000000 }  # owner 2026-11-28: "a fable spec and review" (platform-floor and research specs)
+spec-fable = { provider = "claude-code", model = "opus", context = 200000 }  # owner 2026-11-30: no Fable this week; Opus writes specs
 
 [models.display]
 # the name the `Written-By:` trailer carries for each model alias a worker is started with (agent-profiles.trailer.one-line);
