@@ -72,7 +72,6 @@
   "docs/contributor_manual/specs/source/segments-and-geometry.md::source.store.conversion-changes-nothing-seen",
   "docs/contributor_manual/specs/source/segments-and-geometry.md::source.store.never-converted-by-a-migration",
   "docs/contributor_manual/specs/source/segments-and-geometry.md::source.store.old-app-still-works",
-  "docs/contributor_manual/specs/source/sharing-two-macs.md::sharing.alerts.no-bottom-strip",
   "docs/contributor_manual/specs/source/sharing-two-macs.md::sharing.cli-mints-a-link",
   "docs/contributor_manual/specs/source/sharing-two-macs.md::sharing.listener-is-lan-only-not-wildcard",
   "docs/contributor_manual/specs/source/sharing-two-macs.md::sharing.multiuser-switch-needs-no-library",
