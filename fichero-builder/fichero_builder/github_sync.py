@@ -248,8 +248,8 @@ def open_batches_of(rows: list[dict]) -> list[dict]:
 
 
 def fetch_extraction(gh: Gh) -> dict[str, str]:
-    """{category: the newest analysis's error (else warning) text} for each category whose newest analysis reports one."""
-    rows = gh.lines("api", "repos/{owner}/{repo}/code-scanning/analyses?per_page=100", "--paginate", "--jq", ".[] | {category, error, warning}")
+    """{category: the newest analysis's error (else warning) text} for each category whose newest analysis reports one. One page: the API lists newest first."""
+    rows = gh.lines("api", "repos/{owner}/{repo}/code-scanning/analyses?per_page=100", "--jq", ".[] | {category, error, warning}")
     newest: dict[str, str] = {}
     for r in rows:  # newest first: the first row of a category is its newest
         newest.setdefault(r.get("category") or "", (r.get("error") or r.get("warning") or "").strip())
