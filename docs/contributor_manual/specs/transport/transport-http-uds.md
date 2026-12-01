@@ -56,7 +56,13 @@ remote host can't redirect a hermetic test).
   a THIRD gap in the same family — `WKWebView` (the KG web panes) does not participate in
   Fichero's pinned remote transport at all, so remote KG panes are disabled fail-closed rather
   than routed through the same pinned transport every other surface uses.
-  Built 2026-12-01: the sweep now also reads the registry over the in-process ASGI app; pinned by `fichero-server/tests/integration/test_transport_round_trips.py::test_registry_is_identical_across_uds_https_and_in_memory`. Not built: the Swift/PythonKit path (#4790) and #2383.
+  Was: true from 2026-09-09 until 2026-12-01. The text above is kept word for word because a
+  behaviour's text changes only with a `Spec-change:` ruling (`scripts/check_spec_acceptance.py`); it
+  no longer describes the sweep, and the lines below do.
+  Built 2026-12-01: the gated suite's equivalence sweep covers UDS, HTTPS and the in-process ASGI app:
+  the action registry is the same over all three. Pinned: `fichero-server/tests/integration/test_transport_round_trips.py::test_registry_is_identical_across_uds_https_and_in_memory`
+  (ASGI level; the Swift/PythonKit path is `transport.inmemory-contract`). Still open (#2383): remote KG panes.
+  Not built: the Swift/PythonKit path (#4790) and #2383.
 - `transport.inmemory-contract` [GAP] (#4790) — the `.inMemory` transport the app actually uses is
   **PythonKit in-process**, and it has **no contract test**. `test_in_memory_asgi_round_trip()`
   (:209) exercises an ASGI in-memory app and its own comment admits it does NOT cover the
@@ -129,3 +135,4 @@ Hard-gate: `transport.same-result` (the cross-transport invariant) + `transport.
 - #4570: runtime verification in a sandboxed Dev Embedded app is owed. Options: (a) manage only our own child everywhere (the MAS strategy); (b) keep the sweep and add an entitlement. Pick (a), and report a sandbox denial as a denial, never as "found nothing".
 - #4790: a real PythonKit contract test needs the in-memory transport built, and #5271 turned it off. Options: (a) close #4790 as superseded by the compile flag; (b) run the Swift test only in a build with `FICHERO_INMEMORY`. Pick (a) unless the owner wants the transport back.
 - #3281: iOS outbox hardening and the read-cache design are one issue with several behaviours. Options: split the cache design into its own issue, or keep it whole. Pick split.
+- #4789: the 2026-09-09 paragraph of `transport.same-result` ("in-memory is NOT in the sweep", "a THIRD gap") is out of date since the sweep gained the in-process ASGI app, and the acceptance check refuses its removal without a ruling. Options: (a) rule the replacement, so a commit with a `Spec-change:` trailer swaps it for the 2026-12-01 wording; (b) keep it under the `Was:` note. Pick (a).
