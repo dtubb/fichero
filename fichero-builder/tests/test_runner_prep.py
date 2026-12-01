@@ -145,3 +145,11 @@ def test_a_wrong_sha_stops_before_the_pinned_files_are_laid(world, monkeypatch):
     wrong = check_tool.runner_prep.TreeSpec(repo=str(root), sha="0" * 40)
     with pytest.raises(OSError):
         check_tool.runner_prep.prepare(real, "h", str(gate / "run-x"), wrong)
+
+
+def test_a_sha_the_pro_lacks_is_named_before_any_bundling(world):
+    root, pinned, gate, base, head, cfg, sent = world
+    spec = check_tool.runner_prep.TreeSpec(repo=str(root), sha="1" * 40)
+    with pytest.raises(OSError, match="not a commit"):
+        check_tool.runner_prep.prepare(check_tool._ssh, "h", str(gate / "run-y"), spec)
+    assert not sent, "nothing reached the runner"

@@ -90,12 +90,16 @@ def _prepare(ssh, host: str, rdir: str, spec: TreeSpec) -> dict:
     repo = f"{gate}/repo"
     pin = pinned_sha(spec)
     wanted = [s for s in dict.fromkeys([spec.sha, spec.checkout_sha, pin]) if s]
+    for src, shas in ((spec.repo, [spec.sha, spec.checkout_sha]), (spec.pinned, [pin])):  # a sha this machine lacks is named before any bundling
+        for s in shas:
+            if s and _git(src, "cat-file", "-e", f"{s}^{{commit}}").returncode:
+                raise OSError(f"{s[:12]} is not a commit in {src}: nothing to send to {host}")
     probe = ssh(host, f"cd {shlex.quote(gate)} && {{ [ -d repo/.git ] || git init -q repo; }} && cd repo && for s in {' '.join(wanted)} {shlex.quote(spec.since) if spec.since else 'HEAD'}; do "
                       'git cat-file -e "$s^{commit}" 2>/dev/null || echo "missing $s"; done', 60)
     if probe.returncode:
         raise OSError(f"{host}: no clone: {probe.stderr.decode(errors='replace').strip()[-200:]}")
     missing = {ln.split()[1] for ln in probe.stdout.decode().splitlines() if ln.startswith("missing ")}
-    since = "" if spec.since in missing or not spec.since else spec.since
+    since = "" if spec.since in missing or not spec.since or _git(spec.repo, "cat-file", "-e", f"{spec.since}^{{commit}}").returncode else spec.since
     sent, pro_s = 0, 0.0
     for src, shas in ((spec.repo, [s for s in (spec.sha, spec.checkout_sha) if s in missing]), (spec.pinned, [pin] if pin in missing else [])):
         if not shas:
