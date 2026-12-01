@@ -73,7 +73,7 @@ def test_the_loop_holds_a_new_step_after_the_cutoff_and_says_why_once(state):
 class Night:
     def __init__(self, **rc):
         self.rc, self.calls, self.texts, self.alerts = rc, [], [], []
-        self.runners = nightly.Runners(head=lambda: "f" * 40, check=self.part("check"), dmg=self.part("dmg"), smoke=self.part("smoke"),
+        self.runners = nightly.Runners(head=lambda: "f" * 40, check=self.part("check"), day_check=self.part("daycheck"), dmg=self.part("dmg"), smoke=self.part("smoke"),
                                        publish=self.part("publish"), text=self.texts.append, test_list=lambda sha: f"try {sha[:7]}")
 
     def part(self, name):
@@ -441,7 +441,7 @@ def test_a_red_check_never_starts_the_dmg(state):
     assert len(n.alerts) == 1 and "red at check" in n.alerts[0]
 
 
-def test_a_daytime_red_alerts_with_the_commits_since_the_last_green_and_a_green_head_is_not_rerun(state):
+def test_a_daytime_red_alerts_with_the_commits_since_the_last_green(state):
     n = Night()
     n.runners.commits = lambda last, sha: f"abc1234 fix: {last[:1]}..{sha[:1]}"
     heads = iter(["1" * 40, "2" * 40, "2" * 40])
@@ -451,20 +451,57 @@ def test_a_daytime_red_alerts_with_the_commits_since_the_last_green_and_a_green_
     assert n.calls == [], "not in a daytime hour"
     day(8)
     assert n.alerts == [] and [c[1][0] for c in n.calls] == ["1"]
-    n.rc["check"] = 1
+    n.rc["daycheck"] = 1
     day(12)
-    assert len(n.alerts) == 1 and "daytime check of 222222222 is red" in n.alerts[0] and "abc1234 fix: 1..2" in n.alerts[0] and "last check" in n.alerts[0]
+    assert len(n.alerts) == 1 and "daytime check of 222222222 is red" in n.alerts[0] and "abc1234 fix: 1..2" in n.alerts[0] and "last daycheck" in n.alerts[0]
     day(12)
     assert len(n.calls) == 2, "one run per slot"
+
+
+def test_a_head_already_green_by_day_is_not_checked_again_in_a_later_slot(state):
+    n = Night()
+    n.runners.head = lambda: "a" * 40
+    for h in (8, 12, 16):
+        nightly.day_when_due(CFG, n.runners, datetime(2026, 11, 30, h, 5), n.alerts.append, None, [])
+    assert [c[0] for c in n.calls] == ["daycheck"], "slots 12 and 16 saw the same green head and ran nothing"
+
+
+def test_the_daytime_check_has_its_own_clone_never_the_nights(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append(script) or (0, ""))
+    monkeypatch.setattr(nightly.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
+    r = nightly.real_runners(tmp_path, CFG, "integration", tmp_path / "s")
+    r.check("c" * 40), r.day_check("c" * 40)
+    assert 'rm -rf "$HOME"/fichero-nightly/check &&' in seen[0] and 'rm -rf "$HOME"/fichero-nightly/daycheck &&' in seen[1]
+    assert "fichero-nightly/check " not in seen[1] and "fichero-nightly/check/" not in seen[1], "the daytime run never touches the night's tree"
+
+
+def test_the_daytime_check_waits_out_a_running_night_and_the_night_waits_out_a_running_daytime_check(state):
+    n = Night()
+    n.runners.head = lambda: "a" * 40
+    journal.append("nightly", state="candidate", night="2026-11-29", sha="b" * 40, detail="")
+    rows = journal.read()
+    start = datetime.fromisoformat(rows[-1]["ts"])
+    nightly.day_when_due(CFG, n.runners, start, n.alerts.append, None, [])
+    assert n.calls == [], "the night has no end row: no daytime check"
+    journal.append("nightly", state="published", night="2026-11-29", sha="b" * 40, detail="")
+    journal.append("nightly", state="daycheck-start", night="2026-11-30", slot="2026-11-30 08", sha="a" * 40, detail="")
+    waits = []
+
+    def finish(seconds):  # the daytime check ends while the night waits
+        waits.append(seconds)
+        journal.append("nightly", state="daycheck-green", night="2026-11-30", slot="2026-11-30 08", sha="a" * 40, detail="ok", log="")
+    assert nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-30", n.alerts.append, wait=finish) is True
+    assert waits == [60] and [c[0] for c in n.calls] == ["dmg", "smoke", "publish"], "the night reused the check it waited for"
 
 
 def test_a_green_daytime_check_at_the_frozen_head_is_reused_by_the_night(state):
     n = Night()
     n.runners.head = lambda: "a" * 40
     nightly.day_when_due(CFG, n.runners, datetime(2026, 11, 30, 16, 1), n.alerts.append, None, [])
-    assert [c[0] for c in n.calls] == ["check"]
+    assert [c[0] for c in n.calls] == ["daycheck"]
     assert nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-30", n.alerts.append) is True
-    assert [c[0] for c in n.calls] == ["check", "dmg", "smoke", "publish"], "the night ran no second check"
+    assert [c[0] for c in n.calls] == ["daycheck", "dmg", "smoke", "publish"], "the night ran no second check"
     n2 = Night()
     assert nightly.run_night(CFG, n2.runners, "b" * 40, "2026-11-30", n2.alerts.append) is True
     assert [c[0] for c in n2.calls][:2] == ["check", "dmg"], "another head is checked again"

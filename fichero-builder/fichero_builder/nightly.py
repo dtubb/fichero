@@ -13,6 +13,7 @@ import statistics
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -182,11 +183,51 @@ class Runners:
     test_list: Callable[[str], str]       # sha -> what to try, one text
     cleanup: Callable[[str], tuple] | None = None  # after a green publish: the local DMGs, archives and staging of that and older releases are deleted
     sizes: Callable[[], str] | None = None         # the build folders' sizes, one line each, for the report
+    day_check: Callable[[str], tuple] | None = None  # the same check in its OWN tree, so a daytime run and the night never wipe each other's clone
     commits: Callable[[str, str], str] | None = None  # (last green sha, sha) -> the commits between, one line each (the daytime red's range)
     ci: Callable[[str, str], tuple] | None = None  # (sha, night) -> hosted CI on the frozen sha (local.ci.nightly-gate-on-the-frozen-sha); None = off
 
 
-def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> bool:
+def _run_logged(fn: Callable[[str], tuple], sha: str, night: str, name: str) -> tuple:
+    """Run a part, keep its whole log: (rc, output, log path). A runner that cannot run is red with its reason; a log that cannot be kept is said in the output."""
+    try:
+        rc, out = fn(sha)
+    except (RuntimeError, OSError, ValueError) as e:
+        rc, out = 1, f"{type(e).__name__}: {e}"
+    try:
+        log = str(keep_log(night, name, out))
+    except OSError as e:
+        log, out = "", f"{out}\nlog not kept: {e}"
+    return rc, out, log
+
+
+def _open_since(rows: list[dict], now: datetime, start: Callable[[dict], bool], end: Callable[[dict, dict], bool], max_age: timedelta) -> bool:
+    """Whether the last row `start` matches began within `max_age` of `now` and no later row `end` matches it (a run a restart killed ends by age)."""
+    i = next((k for k in range(len(rows) - 1, -1, -1) if rows[k].get("event") == "nightly" and start(rows[k])), None)
+    if i is None:
+        return False
+    if now - datetime.fromisoformat(rows[i]["ts"]) > max_age:
+        return False
+    return not any(rows[k].get("event") == "nightly" and end(rows[i], rows[k]) for k in range(i + 1, len(rows)))
+
+
+DAY_CHECK_MAX = timedelta(seconds=14400)  # the daytime check's own timeout (real_runners)
+NIGHT_MAX = timedelta(hours=12)
+
+
+def day_check_open(rows: list[dict], now: datetime) -> bool:
+    """A daytime check has started (`daycheck-start`) and has no green or red row for its slot yet."""
+    return _open_since(rows, now, lambda x: x.get("state") == "daycheck-start",
+                       lambda st, x: x.get("slot") == st.get("slot") and x.get("state") in ("daycheck-green", "daycheck-red"), DAY_CHECK_MAX)
+
+
+def night_open(rows: list[dict], now: datetime) -> bool:
+    """A night has its `candidate` row and no `published` or red row yet."""
+    return _open_since(rows, now, lambda x: x.get("state") == "candidate",
+                       lambda st, x: x.get("night") == st.get("night") and (x.get("state") == "published" or str(x.get("state", "")).endswith("-red")), NIGHT_MAX)
+
+
+def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str], None], wait: Callable[[float], None] = time.sleep, now: Callable[[], datetime] = datetime.now) -> bool:
     """The nightly of one frozen sha: the check (with hosted CI), then only if green the DMG, then the smoke, then the publish and the text, only if all green.
     A red part: nothing is published and ONE alert names the part. Returns whether it published."""
     def row(state, detail=""):
@@ -194,17 +235,12 @@ def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str],
     results: dict = {}
 
     def part(name, fn):
-        try:
-            results[name] = fn(sha)
-        except (RuntimeError, OSError, ValueError) as e:  # a runner that cannot run is red with its reason
-            results[name] = (1, f"{type(e).__name__}: {e}")
-        rc, out = results[name]
-        try:
-            log = str(keep_log(night, name, out))
-        except OSError as e:  # a log that cannot be kept is said in the row, never silently dropped
-            log, out = "", f"{out}\nlog not kept: {e}"
+        rc, out, log = _run_logged(fn, sha, night, name)
+        results[name] = (rc, out)
         journal.append("nightly", state=f"{name}-{'green' if rc == 0 else 'red'}", night=night, sha=sha, detail=red_detail(out) if rc else out[-300:], log=log)
     # #7180: the DMG part (hours) starts only after the check is green: a red check can never publish, so it must not cost a night
+    while day_check_open(journal.read(), now()):  # a daytime check still running (maybe on this very head): its result is the night's check or it ends first
+        wait(60)
     reused = any(x.get("event") == "nightly" and x.get("state") == "daycheck-green" and x.get("sha") == sha for x in journal.read())
     if reused:  # a green daytime full check of this very head stands for the night's check
         results["check"] = (0, f"reused: the daytime check of {sha[:9]} was green")
@@ -266,29 +302,22 @@ def when_due(cfg: Cfg | None, r: Runners | None, now: datetime, alert: Callable[
         t.start()
 
 
-def day_slot(now: datetime, read: Callable[[], list[dict]]) -> str:
+def day_slot(now: datetime, rows: list[dict]) -> str:
     """The slot key 'YYYY-MM-DD HH' when `now` is in one of DAY_HOURS and that slot has no daycheck row yet, else ''."""
     if now.hour not in DAY_HOURS:
         return ""
     slot = f"{now:%Y-%m-%d %H}"
-    return "" if any(r.get("event") == "nightly" and str(r.get("state", "")).startswith("daycheck-") and r.get("slot") == slot for r in read()) else slot
+    return "" if any(r.get("event") == "nightly" and str(r.get("state", "")).startswith("daycheck-") and r.get("slot") == slot for r in rows) else slot
 
 
 def run_day_check(r: Runners, sha: str, slot: str, alert: Callable[[str], None]) -> bool:
-    """One daytime `verify-all --full` of the integration head (#7180). Green: a `daycheck-green` row the night may reuse at the same head.
-    Red: ONE alert with the failing line and the commits since the last green. A head already green is not run again."""
+    """One daytime `verify-all --full` of the integration head (#7180), in its own tree. Green: a `daycheck-green` row the night may reuse at the
+    same head. Red: ONE alert with the failing line and the commits since the last green. A head already green is not run again."""
     rows = [x for x in journal.read() if x.get("event") == "nightly"]
     if any(x.get("state") == "daycheck-green" and x.get("sha") == sha for x in rows):
         return True
-    try:
-        rc, out = r.check(sha)
-    except (RuntimeError, OSError, ValueError) as e:
-        rc, out = 1, f"{type(e).__name__}: {e}"
     day = slot[:10]
-    try:
-        log = str(keep_log(day, f"daycheck-{slot[11:]}", out))
-    except OSError as e:
-        log, out = "", f"{out}\nlog not kept: {e}"
+    rc, out, log = _run_logged(r.day_check, sha, day, f"daycheck-{slot[11:]}")
     journal.append("nightly", state="daycheck-red" if rc else "daycheck-green", night=day, slot=slot, sha=sha, detail=red_detail(out) if rc else out[-300:], log=log)
     if rc:
         last = next((x["sha"] for x in reversed(rows) if x.get("state") == "daycheck-green"), "")
@@ -299,8 +328,12 @@ def run_day_check(r: Runners, sha: str, slot: str, alert: Callable[[str], None])
 
 def day_when_due(cfg: Cfg | None, r: Runners | None, now: datetime, alert: Callable[[str], None], chains, threads: list) -> None:
     """At each tick in a DAY_HOURS hour with no daycheck row for it: the daytime check of the integration head, inline when `chains` is None
-    (the tests), else in a thread. Not while the night's own process runs."""
-    if cfg is None or r is None or not (slot := day_slot(now, journal.read)) or running(journal.STATE):
+    (the tests), else in a thread. Not while a night runs (its detached process, or its candidate row with no end), nor while an earlier
+    daytime check still runs."""
+    if cfg is None or r is None or r.day_check is None:
+        return
+    rows = journal.read()
+    if not (slot := day_slot(now, rows)) or running(journal.STATE) or night_open(rows, now) or day_check_open(rows, now):
         return
     sha = r.head()
     journal.append("nightly", state="daycheck-start", night=slot[:10], slot=slot, sha=sha, detail="the integration head")
@@ -378,8 +411,11 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
         # excluded: .gitignore's `.venv/` matches a directory, not a link, so the link would make the clone read as dirty
         return f" && ln -sfn {_q(venv)} {_q(t)}/.venv && echo .venv >> {_q(t)}/.git/info/exclude" if machine == "local" and venv else ""
 
-    def check(sha):
-        t = tree(cfg.check_runner, "check")
+    def check_in(part: str):
+        return lambda sha: _check(sha, part)
+
+    def _check(sha, part):
+        t = tree(cfg.check_runner, part)
         # a remote Mac has no jail user: the check runs as the ssh login user, its journal beside the tree (not the loop's state path)
         where = f"--no-jail --state {_q(t + '-state')}" if cfg.check_runner != "local" else f"--state {shlex.quote(str(state))}"
         return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)}/fichero-builder && GATE_FOOTPRINT_MB={cfg.check_footprint_mb} PYTHONPATH=. python3 -m fichero_builder verify-all --full --root {_q(t)} {where}", 14400, tail=None)
@@ -444,7 +480,7 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
         cic = ci.Cfg()
     hosted = ci.Hosted(cic, str(root)) if cic.nightly else None
     ci_part = (lambda sha, night: ci.nightly_part(cic, hosted, sha, night, lambda m: (texter or text_owner)(m))) if hosted else None
-    return Runners(head=head, check=check, dmg=dmg, smoke=smoke, publish=publish, text=texter or text_owner, test_list=test_list, cleanup=cleanup, sizes=sizes,
+    return Runners(head=head, check=check_in("check"), day_check=check_in("daycheck"), dmg=dmg, smoke=smoke, publish=publish, text=texter or text_owner, test_list=test_list, cleanup=cleanup, sizes=sizes,
                    commits=commits, ci=ci_part)
 
 
