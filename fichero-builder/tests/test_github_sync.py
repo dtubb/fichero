@@ -41,7 +41,7 @@ def root(tmp_path, monkeypatch):
     return tmp_path
 
 
-def fake_gh(calls, alerts=ALERTS, batches=(), milestones=MS, held=()):
+def fake_gh(calls, alerts=ALERTS, batches=(), milestones=MS, held=(), analyses=()):
     def jl(rows):
         return "\n".join(json.dumps(r) for r in rows)
 
@@ -51,6 +51,8 @@ def fake_gh(calls, alerts=ALERTS, batches=(), milestones=MS, held=()):
         out = ""
         if a[0] == "api" and a[1].startswith("repos/{owner}/{repo}/milestones?"):
             out = jl(milestones)
+        elif a[0] == "api" and "code-scanning/analyses" in a[1]:
+            out = jl(analyses)
         elif a[0] == "api" and "code-scanning" in a[1]:
             out = jl(alerts)
         elif a[:2] == ["issue", "list"] and "security" in a:
@@ -199,3 +201,43 @@ def test_now_shows_the_next_milestone_its_due_date_the_security_batches_and_the_
     gs.main_run(root, apply=True, run=fake_gh([]), out=lambda s: None, now=NOW)
     g = console.now_view(journal.read(), [])["github"]
     assert (g["next_milestone"], g["next_due"], g["security_open"], g["deps_waiting"]) == ("alpha", "2026-12-04", 3, 3)
+
+
+def test_a_codeql_extraction_error_is_one_issue_per_category_and_closes_when_the_newest_analysis_is_clean(root):
+    bad = [{"category": "/language:python", "error": "parse error in geo.py", "warning": ""}, {"category": "/language:python", "error": "", "warning": ""}]
+    calls = []
+    gs.main_run(root, apply=True, run=fake_gh(calls, analyses=bad), out=lambda s: None, now=NOW)
+    made = [c for c in calls if c[:2] == ["issue", "create"] and "extraction" in c[3]]
+    assert len(made) == 1 and "sync-extraction: /language:python" in made[0][5]
+    filed = [{"number": 60, "title": "t", "body": "<!-- sync-extraction: /language:python -->"}]
+    calls = []
+    gs.main_run(root, apply=True, run=fake_gh(calls, analyses=bad, batches=filed), out=lambda s: None, now=NOW)
+    assert not [c for c in calls if c[:2] == ["issue", "create"] and "extraction" in c[3]], "filed once"
+    calls = []
+    gs.main_run(root, apply=True, run=fake_gh(calls, analyses=bad[1:], batches=filed), out=lambda s: None, now=NOW)
+    assert ["issue", "close", "60"] == [c for c in calls if c[:2] == ["issue", "close"]][0][:3]
+
+
+def test_the_security_lane_takes_the_oldest_open_batch_only_when_idle_and_never_twice(root):
+    (root / "harness.toml").write_text(TOML + 'security_lane = "security"\nsecurity_worktree = "/w/wt-security"\n')
+    batches = [{"number": 52, "title": "later", "body": "<!-- sync-alerts: 20 -->"}, {"number": 50, "title": "oldest", "body": "<!-- sync-alerts: 1,2,3 -->"}]
+    queued = []
+    enq = lambda lane, tree, step, path: queued.append((lane, tree, step, open(path).read()))
+    gs.main_run(root, apply=True, run=fake_gh([], batches=batches), out=lambda s: None, now=NOW, lane_of=lambda l: (False, set()), enqueue=enq)
+    assert queued == [], "a busy lane takes nothing"
+    gs.main_run(root, run=fake_gh([], batches=batches), out=lambda s: None, now=NOW, lane_of=lambda l: (True, set()), enqueue=enq)
+    assert queued == [], "a dry run queues nothing"
+    gs.main_run(root, apply=True, run=fake_gh([], batches=batches), out=lambda s: None, now=NOW, lane_of=lambda l: (True, set()), enqueue=enq)
+    assert [q[:3] for q in queued] == [("security", "/w/wt-security", "sec-50")] and "Fixes #50" in queued[0][3] and "alert #1" in queued[0][3]
+    queued.clear()
+    gs.main_run(root, apply=True, run=fake_gh([], batches=batches), out=lambda s: None, now=NOW, lane_of=lambda l: (True, {"sec-50"}), enqueue=enq)
+    assert [q[2] for q in queued] == ["sec-52"], "the next oldest once sec-50 has run"
+    g = __import__("fichero_builder.console", fromlist=["x"]).now_view(journal.read(), [])["github"]
+    assert g["security_oldest"] == 50 and g["security_lane"] == "taking" and g["extraction_errors"] == 0
+
+
+def test_the_lane_state_reads_the_queue(root, monkeypatch):
+    from fichero_builder import queue
+
+    monkeypatch.setattr(queue, "load", lambda: [{"id": "security", "cursor": 1, "steps": [{"step": "sec-1"}]}, {"id": "x", "cursor": 0, "steps": [{"step": "a"}]}])
+    assert gs.lane_state("security") == (True, {"sec-1"}) and gs.lane_state("x") == (False, {"a"}) and gs.lane_state("none") == (True, set())

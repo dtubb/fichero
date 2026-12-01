@@ -158,7 +158,7 @@ def github_view(rows: list[dict]) -> dict:
     """local.github-sync.now: the newest `github-sync` pass's next milestone and its due date, security batches open and Dependabot PRs
     waiting ({} before the first pass; a pass that failed is not one)."""
     last = next((r for r in reversed(rows) if r.get("event") == "github-sync" and "next_milestone" in r), None)
-    return {k: last.get(k) for k in ("ts", "next_milestone", "next_due", "security_open", "alerts_open", "deps_waiting")} if last else {}
+    return {k: last.get(k) for k in ("ts", "next_milestone", "next_due", "security_open", "alerts_open", "deps_waiting", "security_lane", "extraction_errors", "security_oldest")} if last else {}
 
 
 def now_view(rows: list[dict], lanes: list[dict], now: float | None = None) -> dict:

@@ -9,6 +9,9 @@ the plan, deterministically). A dry run by default; the loop runs it hourly with
 2. Code scanning: the open alerts become issues in the `security` milestone, one per batch of 3 to 5 alerts of one rule (a rule with
    fewer open alerts gets one batch of that size), labels `security` + the rule; never one issue per alert. An alert stays in the
    batch it was put in; an issue whose alerts are all closed is closed.
+   The extraction-error issues: one per CodeQL category whose newest analysis reports an error or warning (marker `sync-extraction`), closed
+   when it reports none. With `security_lane` set, the oldest open batch with no `sec-<issue>` step becomes that lane's next step whenever
+   the lane has nothing left to run, so alerts are solved continuously.
 3. Dependabot: a major bump (not a GitHub Actions one) becomes one issue (marker `sync-dep-pr`) with what the release notes say; held for
    the manager. Minor and patch groups are `builder deps`'s (it holds a major, never queues it).
 4. Each pass writes one `github-sync` journal row: the console and MCP `now` show the next milestone and its due date, the open security batches
@@ -30,6 +33,7 @@ from fichero_builder import deps, journal, roadmap
 EXPORT = Path("docs/contributor_manual/roadmap/milestones-export.json")
 ORDER_LINE = re.compile(r"\ATier (\d+) · step (\d+)[ \t]*(?:\n\n?|\Z)")
 BATCH_MARK = re.compile(r"<!-- sync-alerts: ([\d,]+) -->")
+EXTRACT_MARK = re.compile(r"<!-- sync-extraction: (.+?) -->")
 DEP_MARK = "<!-- sync-dep-pr: {n} -->"
 WINDOW_DAYS = 7
 MS_API = "repos/{owner}/{repo}/milestones"
@@ -43,13 +47,21 @@ class Cfg:
     security_milestone: str = "security"
     batch_min: int = 3
     batch_max: int = 5
+    security_lane: str = ""  # the standing lane that takes the oldest open batch when idle ('' = none)
+    security_worktree: str = ""
 
 
 def load(root) -> Cfg:
     f = Path(root) / "harness.toml"
     d = (tomllib.loads(f.read_text()) if f.is_file() else {}).get("github_sync", {})
+    lane = str(d.get("security_lane", ""))
+    root_cfg = tomllib.loads(f.read_text()) if f.is_file() else {}
+    workroot = root_cfg.get("jail", {}).get("workroot")
+    tree = str(d.get("security_worktree") or (f"{workroot}/wt-{lane}" if lane and workroot else ""))
     c = Cfg(bool(d.get("enabled", False)), int(d.get("every_s", 3600)), str(d.get("security_milestone", "security")),
-            int(d.get("batch_min", 3)), int(d.get("batch_max", 5)))
+            int(d.get("batch_min", 3)), int(d.get("batch_max", 5)), lane, tree)
+    if lane and not tree:
+        raise ValueError("harness.toml [github_sync]: security_lane needs security_worktree or [jail].workroot")
     if not 1 <= c.batch_min <= c.batch_max:
         raise ValueError(f"harness.toml [github_sync]: batch_min {c.batch_min} and batch_max {c.batch_max} must satisfy 1 <= min <= max")
     return c
@@ -160,6 +172,31 @@ def batch_issue(batch: list[dict]) -> tuple[str, str, str]:
                    f"<!-- sync-alerts: {','.join(str(a['number']) for a in batch)} -->\n"), rule
 
 
+def extraction_issue(category: str, text: str) -> tuple[str, str]:
+    """(title, body) of the issue for a CodeQL analysis of `category` that reported an extraction error or warning."""
+    first = text.strip().splitlines()[0][:100] if text.strip() else "(no text)"
+    return (f"security: CodeQL extraction error in {category}: {first}",
+            f"The newest CodeQL analysis of category `{category}` reports:\n\n```\n{text.strip()[:1500]}\n```\n\n"
+            "Files the extractor cannot read are not scanned, so alerts in them are never raised. Find which file and why, and fix the cause. "
+            "`builder github-sync` closes this issue when the newest analysis of the category reports none.\n\n"
+            f"<!-- sync-extraction: {category} -->\n")
+
+
+def next_security_batch(open_batches: list[dict], lane_steps: set[str]) -> dict | None:
+    """The oldest (lowest issue number) open alert batch with no `sec-<n>` step on the security lane yet."""
+    todo = [b for b in open_batches if b["alerts"] and f"sec-{b['number']}" not in lane_steps]
+    return min(todo, key=lambda b: b["number"], default=None)
+
+
+def security_brief(batch: dict, alerts: list[dict]) -> str:
+    live = [a for a in alerts if a["number"] in batch["alerts"]]
+    rows = "\n".join(f"- alert #{a['number']}: `{a['rule']}` {a['path']}" + (f":{a['line']}" if a.get("line") else "") for a in live)
+    return (f"Security batch, issue #{batch['number']}: {batch.get('title', '')}\n\nOpen code-scanning alerts:\n{rows}\n\n"
+            "Do: fix the cause of each alert in the code (never dismiss one, never add a suppression comment without a reason a reviewer can read), "
+            f"with a test that fails before the change where the alert names a behaviour. Commit with `Fixes #{batch['number']}`. If an alert is a "
+            "false positive, write `WAITING: <alert number and why>` and stop; the manager dismisses it on GitHub.\n")
+
+
 # ---- 3. dependabot -----------------------------------------------------------------------------------------------------------
 
 def major_issue(pr: dict) -> tuple[str, str] | None:
@@ -206,9 +243,36 @@ def fetch_alerts(gh: Gh) -> list[dict]:
     return [r for r in rows if r.get("rule") and r.get("path")]
 
 
-def fetch_open_batches(gh: Gh) -> list[dict]:
-    rows = gh.lines("issue", "list", "--label", "security", "--state", "open", "--limit", "300", "--json", "number,title,body", "--jq", ".[]")
-    return [{"number": r["number"], "alerts": {int(n) for n in m.group(1).split(",")}} for r in rows if (m := BATCH_MARK.search(r.get("body") or ""))]
+def fetch_security_issues(gh: Gh) -> list[dict]:
+    return gh.lines("issue", "list", "--label", "security", "--state", "open", "--limit", "300", "--json", "number,title,body", "--jq", ".[]")
+
+
+def open_batches_of(rows: list[dict]) -> list[dict]:
+    return [{"number": r["number"], "title": r.get("title", ""), "alerts": {int(n) for n in m.group(1).split(",")}}
+            for r in rows if (m := BATCH_MARK.search(r.get("body") or ""))]
+
+
+def fetch_extraction(gh: Gh) -> dict[str, str]:
+    """{category: the newest analysis's error (else warning) text} for each category whose newest analysis reports one."""
+    rows = gh.lines("api", "repos/{owner}/{repo}/code-scanning/analyses?per_page=100", "--paginate", "--jq", ".[] | {category, error, warning}")
+    newest: dict[str, str] = {}
+    for r in rows:  # newest first: the first row of a category is its newest
+        newest.setdefault(r.get("category") or "", (r.get("error") or r.get("warning") or "").strip())
+    return {k: v for k, v in newest.items() if v}
+
+
+def lane_state(lane: str) -> tuple[bool, set[str]]:
+    """(idle, the step names the lane has had): idle when the lane is absent or its cursor is past its last step."""
+    from fichero_builder import queue
+
+    x = next((x for x in queue.load() if x["id"] == lane), None)
+    return (True, set()) if x is None else (x["cursor"] >= len(x["steps"]), {s["step"] for s in x["steps"]})
+
+
+def enqueue_step(lane: str, tree: str, step: str, brief: str) -> None:
+    from fichero_builder import queue
+
+    queue.add(lane, tree, step, brief, [int(step.rsplit("-", 1)[1])])
 
 
 def write_export(root, lines: dict[str, str], milestones: dict[str, dict], done: list[dict]) -> bool:
@@ -229,7 +293,8 @@ def ensure_label(gh: Gh, name: str) -> None:
     gh("label", "create", name, "--force")
 
 
-def main_run(root, *, gh: str = "gh", apply: bool = False, out=print, run=subprocess.run, now: float | None = None) -> int:
+def main_run(root, *, gh: str = "gh", apply: bool = False, out=print, run=subprocess.run, now: float | None = None,
+             lane_of=None, enqueue=None) -> int:
     cfg, g, now = load(root), Gh(root, gh, run), now or time.time()
 
     def say(s: str) -> None:
@@ -256,7 +321,8 @@ def main_run(root, *, gh: str = "gh", apply: bool = False, out=print, run=subpro
         out(f"not in the plan (left as it is): milestone {t!r} ({milestones[t].get('state')}, {milestones[t].get('open_issues')} open)")
     # 2. code scanning
     alerts = fetch_alerts(g)
-    open_batches = fetch_open_batches(g)
+    sec_rows = fetch_security_issues(g)
+    open_batches = open_batches_of(sec_rows)
     bp = plan_batches(alerts, open_batches, cfg)
     if bp["new"] and cfg.security_milestone not in milestones:
         say(f"create milestone {cfg.security_milestone!r}")
@@ -273,6 +339,33 @@ def main_run(root, *, gh: str = "gh", apply: bool = False, out=print, run=subpro
         say(f"close #{n}: all its alerts are closed")
         if apply:
             g("issue", "close", str(n), "--comment", "Every alert of this batch is closed (builder github-sync).")
+    # 2b. CodeQL extraction errors: one issue per category while its newest analysis reports one
+    errors = fetch_extraction(g)
+    filed = {m.group(1): r["number"] for r in sec_rows if (m := EXTRACT_MARK.search(r.get("body") or ""))}
+    for cat in sorted(set(errors) - set(filed)):
+        title, body = extraction_issue(cat, errors[cat])
+        say(f"file {title}")
+        if apply:
+            ensure_label(g, "security")
+            g("issue", "create", "--title", title, "--body", body, "--label", "security", "--milestone", cfg.security_milestone)
+    for cat in sorted(set(filed) - set(errors)):
+        say(f"close #{filed[cat]}: the newest CodeQL analysis of {cat!r} reports no extraction error")
+        if apply:
+            g("issue", "close", str(filed[cat]), "--comment", "The newest CodeQL analysis reports no extraction error (builder github-sync).")
+    # 2c. the standing security lane: the oldest open batch is its next step whenever it is idle
+    lane_note = "off"
+    if cfg.security_lane:
+        idle, steps = (lane_of or lane_state)(cfg.security_lane)
+        pick = next_security_batch([b for b in open_batches if b["number"] not in bp["close"]], steps)
+        lane_note = "busy" if not idle else "idle" if pick is None else "taking"
+        if idle and pick:
+            step = f"sec-{pick['number']}"
+            say(f"queue {step} on lane {cfg.security_lane!r}: {pick['title']}")
+            if apply:
+                path = journal.STATE / "security-briefs" / f"{step}.txt"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(security_brief(pick, alerts))
+                (enqueue or enqueue_step)(cfg.security_lane, cfg.security_worktree, step, str(path))
     # 3. dependabot
     branch = deps.load(root).branch
     if not branch or branch == "main":
@@ -293,13 +386,14 @@ def main_run(root, *, gh: str = "gh", apply: bool = False, out=print, run=subpro
     # 4. the row `now` shows
     nxt = next((r for r in rows if r["action"] != "closed" and (milestones.get(r["title"]) or {}).get("open_issues", 0) > 0), None)
     summary = {"next_milestone": nxt["title"] if nxt else "", "next_due": nxt["due"] if nxt else None, "rate_per_day": round(rate, 2),
-               "security_open": len(open_batches) - len(bp["close"]) + len(bp["new"]), "alerts_open": len(alerts), "deps_waiting": len(prs)}
+               "security_open": len(open_batches) - len(bp["close"]) + len(bp["new"]), "alerts_open": len(alerts), "deps_waiting": len(prs),
+               "security_lane": lane_note, "extraction_errors": len(errors), "security_oldest": min((b["number"] for b in open_batches), default=0)}
     if apply:
         if write_export(root, lines, milestones, rows):
             out(f"wrote {EXPORT}")
         journal.append("github-sync", **summary)
     out(f"next milestone: {summary['next_milestone'] or '-'} due {summary['next_due'] or '-'}; security batches open: {summary['security_open']} "
-        f"({summary['alerts_open']} alerts); deps PRs waiting: {summary['deps_waiting']}; landing rate {summary['rate_per_day']}/day")
+        f"({summary['alerts_open']} alerts, security lane {lane_note}, {len(errors)} CodeQL extraction errors); deps PRs waiting: {summary['deps_waiting']}; landing rate {summary['rate_per_day']}/day")
     return 0
 
 
