@@ -2653,6 +2653,29 @@ def test_a_session_parked_at_a_day_cap_that_no_longer_holds_never_blocks_its_ste
     assert not [r for r in _alerts() if r["step"] == "cap-park"]
 
 
+def test_a_session_that_ends_gone_starts_again_after_a_backoff_that_doubles_with_each_restart(state, monkeypatch):
+    """#6589 gains-auto: a worker start that fails (tmux, session gone) is retried with backoff, 60 s then 120 s, one `recover` row
+    (rule start-backoff) each; past RESTARTS the step blocks as before."""
+    lane(state)
+    clock = [1_000_000.0]
+    monkeypatch.setattr(queue, "_now", lambda: clock[0])
+    fake = Fake()
+    queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    for wait in (60, 120):
+        starts = len(fake.starts)
+        fake.alive_now = False
+        queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
+        assert steps()["1.1"]["state"] == "queued"
+        clock[0] += wait - 1
+        queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+        assert len(fake.starts) == starts, f"no start before {wait} s"
+        clock[0] += 1
+        queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+        assert len(fake.starts) == starts + 1, f"started again at {wait} s"
+    rows = [r for r in journal.read() if r.get("event") == "recover" and r.get("rule") == "start-backoff"]
+    assert [r["wait_s"] for r in rows] == [60, 120]
+
+
 def test_a_retry_with_text_puts_the_text_in_the_next_brief_and_a_retry_without_text_leaves_the_brief_alone(state):
     """2026-11-27 23:03: `builder alert <id> retry --text "..."` dropped the text; activity's next message repeated its brief unchanged."""
     _waiting(state)

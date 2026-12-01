@@ -1045,7 +1045,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 s["restarts"] += 1
                 if s["restarts"] > RESTARTS:
                     return block(s, f"the worker ended {end!r} {s['restarts']} times on this step")
-                move(s, "queued", f"the worker ended {end!r}: a new session next tick")
+                start_backoff(lane, s, f"the worker ended {end!r}")
+                move(s, "queued", f"the worker ended {end!r}: a new session after {s['start_after'] - _now():.0f} s")
                 return True
     if h is None and (s["state"] == "sent" or (s["state"] == "queued" and lane["feed"])):  # no handle: this loop restarted; the old session may be up
         mismatch = "" if s["state"] != "sent" else (f"the session was sent step {lane.get('session_step') or '-'}, the queue is at {s['step']}" if lane.get("session_step") != s["step"]
@@ -1108,6 +1109,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         s["trees"], s["trees_at"] = procs.trees(_others(lane, handles, procs)), time.strftime("%Y-%m-%dT%H:%M:%S")  # before the worker can move anything
         try:
             if h is None:
+                if _now() < s.get("start_after", 0):  # #6589: a failed start waits out its backoff
+                    return True
                 if _working(handles) >= workers_n or _in_flight_full(lane, s, workers_n):
                     return True
                 if procs.free_gb is not None and DISK_FLOOR_GB[0] and (free := procs.free_gb()) < DISK_FLOOR_GB[0] and procs.thin is not None \
@@ -1209,7 +1212,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 s["restarts"] += 1
                 if s["restarts"] > RESTARTS:
                     return block(s, f"the step lost its session {s['restarts']} times", evidence=tail)
-                move(s, "queued", "no session was at work on it: a new session next tick")
+                start_backoff(lane, s, "no session was at work on it")
+                move(s, "queued", f"no session was at work on it: a new session after {s['start_after'] - _now():.0f} s")
                 return True
             if live is True and lane.get("sent_misses"):
                 lane["sent_misses"] = 0
@@ -2485,6 +2489,17 @@ WORKER_CLI_S = 3600
 WORKER_CLI_HELD_S = 300
 START_SLOW_S = 2700  # a start whose own process still lives (the index build before `builder run`) has this long to open its window
 START_GRACE_S = 300  # a sent step's session this young may have no window, process id or watcher yet: a restarted loop waits for it
+START_BACKOFF_S = 60  # #6589 gains-auto: the first restart of a failed start waits this long, each further one twice the last
+
+
+def start_backoff(lane: dict, s: dict, why: str) -> None:
+    """#6589 gains-auto: a worker start that failed (its session gone, no session in its window) is started again after
+    START_BACKOFF_S * 2**(restarts - 1), not at the next tick; one `recover` row (rule start-backoff)."""
+    wait = START_BACKOFF_S * 2 ** (s["restarts"] - 1)
+    s["start_after"] = _now() + wait
+    journal.append("recover", rule="start-backoff", lane=lane["id"], step=s["step"], wait_s=wait, restarts=s["restarts"], detail=f"{why}: started again after {wait} s")
+
+
 QUICK_GONE_S = 60  # a session that ends 'gone' this soon is probed for a revoked sign-in at the next tick
 WORKER_CLI_AT = [0.0]  # in memory: so the first tick after a start checks
 

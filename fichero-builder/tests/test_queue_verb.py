@@ -212,7 +212,8 @@ def test_a_rebase_conflict_before_the_next_step_blocks_that_step(state):
     assert steps()["1.1"]["state"] == "landed" and steps()["1.2"]["state"] == "blocked" and "could not finish" in steps()["1.2"]["why"]
 
 
-def test_a_gone_worker_gets_a_new_session_on_the_same_step_and_a_parked_one_blocks(state):
+def test_a_gone_worker_gets_a_new_session_on_the_same_step_and_a_parked_one_blocks(state, monkeypatch):
+    monkeypatch.setattr(queue, "START_BACKOFF_S", 0)  # the backoff's own test: test_loop.py, start-backoff
     lane(state)
     fake = Fake()
     handles = {}
