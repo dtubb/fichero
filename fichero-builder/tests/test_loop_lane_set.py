@@ -178,3 +178,30 @@ def test_a_done_step_older_than_done_stale_hours_is_not_in_flight_and_one_alert_
             st["entered_at"] = queue._now()
     queue.save(lanes)
     assert queue._in_flight_full(q, q["steps"][0], 5) is True, "fresh done steps count again"
+
+
+def test_writers_follow_the_checks_inside_lanes_max_and_the_day_cap_one_row_per_change(state, monkeypatch):
+    """local.flow.writers-follow-the-checks (#6589, owner 2026-12-01 "be more dynamic"): with [loop].lanes_max, each tick the writers
+    go up one while the steps waiting for a check are under the slots, the load per core under 1.5 and the day's spend under the cap;
+    down one when the waiting steps reach twice the slots; never past lanes_max nor under 1. Off (lanes_max 0) nothing moves."""
+    monkeypatch.setattr(queue, "LANES_MAX", [0])
+    monkeypatch.setattr(queue, "WRITERS", [0])
+    (state / "harness.toml").write_text("[spend]\nday_usd = 100\n")
+    assert queue.follow_capacity(state, 2, slots=4, per_core=0.1, spent=0) == 0, "off: workers_n as started"
+    queue.LANES_MAX[0] = 3
+    assert queue.follow_capacity(state, 2, slots=4, per_core=0.1, spent=0) == 3, "checks keep pace: up one"
+    assert queue.follow_capacity(state, 2, slots=4, per_core=0.1, spent=0) == 3, "never past lanes_max"
+    _waiting_lanes(state, ["said-done", "checking", "done"], queued=False)
+    assert queue.follow_capacity(state, 2, slots=1, per_core=0.1, spent=0) == 2, "three waiting on one slot: down one"
+    assert queue.follow_capacity(state, 2, slots=2, per_core=0.1, spent=0) == 2, "between the bounds: held"
+    assert queue.follow_capacity(state, 2, slots=4, per_core=2.0, spent=0) == 2, "a loaded machine: held"
+    assert queue.follow_capacity(state, 2, slots=4, per_core=0.1, spent=100) == 2, "the day cap reached: held"
+    rows = [r for r in journal.read() if r.get("event") == "capacity"]
+    assert [(r["was"], r["writers"]) for r in rows] == [(2, 3), (3, 2)], "one row per change"
+    assert rows[1]["waiting"] == 3 and rows[1]["slots"] == 1
+    fake = Fake()
+    queue.WRITERS[0] = 1
+    queue.add("a", "/w/a", "1.1", str(state / "b"), [50])
+    queue.add("c", "/w/c", "1.1", str(state / "b"), [51])
+    queue.tick(fake.procs, {}, workers_n=5, push=False, out=lambda s: None)
+    assert len(fake.starts) == 1, "the tick starts no more writers than WRITERS"

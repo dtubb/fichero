@@ -3167,6 +3167,7 @@ def apply_train(res: train.Result, spec: list) -> None:
 
 
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
+    workers_n = WRITERS[0] or workers_n  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick
     workers_n = min(workers_n, LANES_CAP[0]) if LANES_CAP[0] else workers_n  # local.loop.from-roadmap: the phase's lane count
     busy = False
     DISK_HELD.clear()
@@ -3223,7 +3224,7 @@ WAIT_TOLD: set = set()  # (lane, head) whose `waiting-for-worker` row this proce
 BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for them
 
 
-PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
+PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "lanes_max")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
 
 
 def code_mark(root="") -> tuple:
@@ -3295,6 +3296,41 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
         journal.append("slots", slots=n, runners=why, detail=f"{n} ladder slot(s): " + "; ".join(f"{k}: {v}" for k, v in why.items()))
     work.SLOTS[0] = n
     return n
+
+
+LANES_MAX: list = [0]  # [loop].lanes_max: the owner's ceiling on writers that follow the checks; 0 = off, workers_n as started
+WRITERS: list = [0]  # local.flow.writers-follow-the-checks: this tick's writer count; 0 = workers_n as started
+CHECK_WAITING = ("done", "said-done", "checking")  # a step waiting for (or in) its check
+LOAD_PER_CORE_MAX = 1.5
+
+
+def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None = None, spent: float | None = None) -> int:
+    """local.flow.writers-follow-the-checks (#6589): with `[loop].lanes_max`, the writers go up one while the steps waiting for a check
+    are fewer than the ladder slots (`slots`, or `[check].parallel`), the load per core is under LOAD_PER_CORE_MAX and today's spend
+    is under `[spend].day_usd`; down one when the waiting steps reach twice the slots; within [1, lanes_max]. One `capacity` row per change."""
+    if not LANES_MAX[0]:
+        WRITERS[0] = 0
+        return 0
+    cur = min(WRITERS[0] or workers_n, LANES_MAX[0])
+    if not slots:
+        try:
+            slots = check_tool.load(check_tool.pinned_root(root)).parallel
+        except (OSError, ValueError, TypeError, tomllib.TOMLDecodeError):  # count_slots wrote its own row: the writers hold
+            return WRITERS[0]
+    waiting = sum(1 for x in load() for s in x["steps"] if s["state"] in CHECK_WAITING)
+    per_core = os.getloadavg()[0] / (os.cpu_count() or 1) if per_core is None else per_core
+    spent = watcher.spent_today(journal.read_cached(), time.strftime("%Y-%m-%d")) if spent is None else spent
+    cap = float(watcher.table(root).get("day_usd", 0) or 0)
+    new = cur
+    if waiting >= 2 * slots:
+        new = max(1, cur - 1)
+    elif waiting < slots and per_core < LOAD_PER_CORE_MAX and (not cap or spent < cap):
+        new = min(LANES_MAX[0], cur + 1)
+    if new != (WRITERS[0] or workers_n):
+        journal.append("capacity", writers=new, was=WRITERS[0] or workers_n, waiting=waiting, slots=slots, per_core=round(per_core, 2),
+                       spent=round(spent, 2), cap=cap, detail=f"writers {WRITERS[0] or workers_n} -> {new}: {waiting} step(s) wait for {slots} check slot(s)")
+    WRITERS[0] = new
+    return new
 
 
 SPEC_LANES = 1  # owner 2026-11-28: 6 writing lanes and 1 spec lane; a phase's `lanes` counts the writing ones
@@ -3439,6 +3475,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     APPROVED_PINNED[0] = {str(k): str(v) for k, v in dict(cfg.get("approved_pinned", {})).items()}
     MAX_IN_FLIGHT[0] = int(cfg.get("max_in_flight", 0))
     DONE_STALE_H[0] = float(cfg.get("done_stale_hours", 6))
+    LANES_MAX[0] = int(cfg.get("lanes_max", 0))
     STACK_DEPTH[0] = min(1, int(cfg.get("stack_depth", 0)))  # one step stacks on one
 
 
@@ -3508,7 +3545,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
     while True:
         if root:
             reload_rules(root)  # #6589
-            count_slots(root)
+            follow_capacity(root, workers_n, count_slots(root))
             publish_all(root, out)  # #6851
         if heartbeat:  # after a reboot the lanes' sessions come back in new panes (run.loop-launchd)
             for m in repane():
