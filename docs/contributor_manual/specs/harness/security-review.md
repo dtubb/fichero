@@ -41,15 +41,15 @@ Each row: the surface, the threat across it, the rule, the spec line that owns t
 
 | Surface | Threat | Rule | Owning spec line | Test |
 |---|---|---|---|---|
-| Engine HTTP API | another local process or a LAN host calls a route | loopback bind, wildcard refused; bearer token from `.api-key` (0600) on every route but the exempt list; a non-loopback bind only with `FICHERO_ALLOW_NON_LOOPBACK_BIND=I_UNDERSTAND_SHARED_SECRET_RISK` | `transport.lan-listener-only-when-checked` (`transport/transport-http-uds.md`), `sharing.listener` (`transport/library-sharing.md`) | `fichero-server/tests/unit/security/test_bind_host.py`, `test_transport_bind_guard.py`, `test_security_guardrails.py` |
+| Engine HTTP API | another local process or a LAN host calls a route | loopback bind, wildcard refused; bearer token from `.api-key` (0600) on every route but the exempt list; a non-loopback bind only with `FICHERO_ALLOW_NON_LOOPBACK_BIND=I_UNDERSTAND_SHARED_SECRET_RISK` | `transport.lan-listener-only-when-checked` (`transport/transport-http-uds.md`), `sharing.listener` (`transport/library-sharing.md`) | `fichero-server/tests/unit/security/test_bind_host.py`, `test_transport_bind_guard.py`, `test_security_guardrails.py`; `/docs`, `/redoc`, `/openapi.json` open on a LAN listener, and `FICHERO_DISABLE_AUTH=1` outside tests: none (`security-review.finding.api-docs-need-the-token-off-loopback`, `security-review.finding.disable-auth-only-under-tests`) |
 | Engine Unix socket | another user's process connects to the socket | socket file owned by the engine's user; the peer's uid checked; owner-trusted, no token | `transport.uds-path` (`transport/transport-http-uds.md`) | `fichero-server/tests/unit/security/test_uds_peer_to_spec.py`, `test_keychain_write_and_socket_mode_6704.py` |
-| Writes and reads by a signed-in person | one person reads or changes another's library; a client forges the actor | every write through `registry.invoke`; the actor only from `request.state.user`, a body actor refused; the read path asserts `security/authz.py` (fail closed) | `audit.registry-is-the-one-write-choke-point`, `audit.actor-cannot-be-forged` (`harness/audited-action-layer.md`), `multiuser.*` (`transport/multiuser-always-on.md`) | `fichero-server/tests/unit/security/test_authz_*.py`, `test_mutation_authz.py`, `fichero-server/tests/unit/scripts/test_route_write_authz_guardrail.py` |
-| MCP and CLI | an MCP host or a script acts with the owner's key against the wrong engine, or over plain HTTP | the CLI dials HTTPS with the engine's pin or the socket, never unverified; the key file belongs to the engine it dials | `transport.default-https`, `transport.cli-key-file-belongs-to-the-engine-it-dials` (`transport/transport-http-uds.md`) | `fichero-server/tests/unit/mcp/test_integration_security.py` |
-| Sharing, pairing and remote callers | a revoked or never-paired device keeps access; a pairing code is guessed or replayed | enrollment secret minted, stored hashed, single use; certificate pinned; revoke cascades to sessions and streams; Tailscale `serve`, never `funnel` | `sharing.certificate-pinned`, `sharing.revoke`, `sharing.revoke-cascades`, `sharing.revoke-closes-the-stream` (`transport/library-sharing.md`) | `fichero-server/tests/unit/security/test_enrollment_secret_is_minted_hashed_and_revoked_to_spec.py`, `test_pairing_auth_fork_adversarial.py`, `test_a_device_revokes_its_own_pairing_6133.py`, `fichero-server/tests/integration/test_device_pairing_e2e.py` |
-| File access grants and the sandbox | a request names a path outside the library or the granted folders; a symlink escapes | every path resolved under a granted root; security-scoped bookmarks held only while used | `security-model.md` (no behaviour line: see `security-review.paths-have-an-owning-line`) | `fichero-server/tests/unit/security/test_path_security_roots.py`, `test_security_scoped_access.py`, `fichero-server/tests/unit/api/test_routes_sandbox_access.py`, `fichero-server/tests/unit/transfer/test_incoming_copy_security.py` |
+| Writes and reads by a signed-in person | one person reads or changes another's library; a client forges the actor | every write through `registry.invoke`; the actor only from `request.state.user`, a body actor refused; the read path asserts `security/authz.py` (fail closed) | `audit.registry-is-the-one-write-choke-point`, `audit.actor-cannot-be-forged` (`harness/audited-action-layer.md`), `multiuser.*` (`transport/multiuser-always-on.md`) | `fichero-server/tests/unit/security/test_authz_*.py`, `test_mutation_authz.py`, `fichero-server/tests/unit/scripts/test_route_write_authz_guardrail.py`; the integrations routes, the snapshot list and a client-named audit actor on owner routes: none (`security-review.finding.integrations-routes-ask-authz`, `security-review.finding.snapshots-list-only-what-the-caller-may-read`, `security-review.finding.owner-routes-audit-the-signed-in-actor`) |
+| MCP and CLI | an MCP host or a script acts with the owner's key against the wrong engine, or over plain HTTP | the CLI dials HTTPS with the engine's pin or the socket, never unverified; the key file belongs to the engine it dials | `transport.default-https`, `transport.cli-key-file-belongs-to-the-engine-it-dials` (`transport/transport-http-uds.md`) | `fichero-server/tests/unit/mcp/test_integration_security.py`; a stdio MCP program named by basename only: `/bin/sh` only (`security-review.finding.mcp-stdio-allowlist-matches-the-full-path`) |
+| Sharing, pairing and remote callers | a revoked or never-paired device keeps access; a pairing code is guessed or replayed | enrollment secret minted, stored hashed, single use; certificate pinned; revoke cascades to sessions and streams; Tailscale `serve`, never `funnel` | `sharing.certificate-pinned`, `sharing.revoke`, `sharing.revoke-cascades`, `sharing.revoke-closes-the-stream` (`transport/library-sharing.md`) | `fichero-server/tests/unit/security/test_enrollment_secret_is_minted_hashed_and_revoked_to_spec.py`, `test_pairing_auth_fork_adversarial.py`, `test_a_device_revokes_its_own_pairing_6133.py`, `fichero-server/tests/integration/test_device_pairing_e2e.py`; the Swift client trusting any certificate on loopback: none (`security-review.finding.client-loopback-trusts-only-the-engine-key`) |
+| File access grants and the sandbox | a request names a path outside the library or the granted folders; a symlink escapes | every path resolved under a granted root; security-scoped bookmarks held only while used | `security-model.md` (no behaviour line: see `security-review.paths-have-an-owning-line`) | `fichero-server/tests/unit/security/test_path_security_roots.py`, `test_security_scoped_access.py`, `fichero-server/tests/unit/api/test_routes_sandbox_access.py`, `fichero-server/tests/unit/transfer/test_incoming_copy_security.py`; an export's output path: none (`security-review.finding.export-output-path-is-contained`) |
 | Imports and parsers (PDF, images, ZIP, tar, XML) | a crafted file exhausts memory, expands an entity, or writes outside its folder | XML through `defusedxml` or lxml with `resolve_entities=False`; images capped at 200 MP (`loaders/image_loader.py`); tar extracted with `filter="data"`; zip members checked for `..`, absolute paths and links | `security-model.md` (no behaviour line: see `security-review.paths-have-an-owning-line`) | `fichero-server/tests/unit/security/test_path_security_xml_security_adversarial.py`, `fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py` |
-| Web fetches (research tools) | a fetched URL reaches the engine, the LAN or cloud metadata (SSRF), by redirect or DNS rebinding | scheme allowlist; every resolved address checked, redirects re-checked | `security-model.md` (no behaviour line: see `security-review.paths-have-an-owning-line`) | `fichero-server/tests/unit/security/test_url_security.py`, `test_url_security_dns.py`, `fichero-server/tests/unit/llm/test_research_ssrf_security.py`, `test_research_tools_ssrf.py` |
-| Model downloads | a swapped or tampered model file runs code or reads wrong | Hugging Face models pinned by revision; `torch.load(..., weights_only=True)`; no `trust_remote_code` | `ai/local-runtimes.md` (`runtime.spacy.pin-is-honoured` and the MLX store) | `fichero-server/tests/unit/llm/test_mlx_model_store.py` |
+| Web fetches (research tools) | a fetched URL reaches the engine, the LAN or cloud metadata (SSRF), by redirect or DNS rebinding | scheme allowlist; every resolved address checked, redirects re-checked | `security-model.md` (no behaviour line: see `security-review.paths-have-an-owning-line`) | `fichero-server/tests/unit/security/test_url_security.py`, `test_url_security_dns.py`, `fichero-server/tests/unit/llm/test_research_ssrf_security.py`, `test_research_tools_ssrf.py`; DNS rebinding (the `TestSSRFDNSRebinding` class is empty and skipped) and the CGNAT and IPv6 blocks: none (`security-review.finding.fetch-blocks-cgnat-and-ipv6-special-ranges`, `security-review.finding.fetch-connects-to-the-address-it-checked`) |
+| Model downloads | a swapped or tampered model file runs code or reads wrong | Hugging Face models pinned by revision; `torch.load(..., weights_only=True)`; no `trust_remote_code` | `ai/local-runtimes.md` (`runtime.spacy.pin-is-honoured` and the MLX store) | `fichero-server/tests/unit/llm/test_mlx_model_store.py`; the embedding and tokenizer downloads and the spaCy wheel digest: none (`security-review.finding.downloads-pinned-by-revision-or-digest`) |
 | Secrets and keys (Keychain, tokens) | a key or token leaks into a log, an error body, a fixture or a commit | Keychain for provider keys; no key in logs; the launch secret handed over once; token directory per engine | `security-model.md`; per-batch gitleaks (`dev-workflows.quality.security-scan-rung`) | `fichero-server/tests/unit/security/test_keychain_logs_never_leak_to_spec.py`, `test_launch_secret_handover_to_spec.py`, `test_token_dir_isolation.py` |
 | The in-app chat agent | the model is talked into a destructive write | reads plus `CHAT_WRITE_ALLOWLIST` only (`actions/chat_tools.py`), each through `registry.invoke`; `FICHERO_CHAT_TOOLS=0` turns tools off | `audit.registry-is-the-one-write-choke-point` (`harness/audited-action-layer.md`) | `fichero-server/tests/unit/actions/test_chat_tools_loop.py::test_off_allowlist_mutation_still_refused_when_reads_enabled` |
 | The builder's worker jail and pushes | a worker (or text it read) writes outside its worktree, reads a token, or pushes | separate worker account; policy hook refuses `git push`, `git stash`, writes outside the worktree; only the land step pushes, after the boundary grep | `local.worker-sandboxed`, `dev-workflows.run.policy-hook`, `dev-workflows.run.jail-home`, `local.land.boundary-new-commits-only` (`harness/building-fichero-locally.md`) | `fichero-builder/tests/test_jail_git.py`, `test_jail_home.py`, `test_client_unjailed.py`, `test_pi_policy_extension.py` |
@@ -108,6 +108,76 @@ They do not find, and only a reader of the whole surface finds:
   `test_every_surface_row_names_a_behaviour_id_and_an_existing_test`, in a new engine script test
   `test_security_review_surfaces.py`).
 
+## Findings carried
+
+The first review (2026-11-30, brief security-1) read the surfaces above. Each line below is a finding still true in the
+code, with the place it was read and the test that would hold the fix. Paths are under
+`fichero-server/src/fichero_server/` unless shown.
+
+- `security-review.finding.integrations-routes-ask-authz` [GAP] (#NEW-3) — every route on the integrations router
+  (`api/routes/mcp/integrations.py`: listing and opening DEVONthink and Bookends items, writing Tinderbox notes and
+  attributes) refuses a caller who is not the owner or a holder of the owner's token. Today the router carries no auth
+  check of its own, so a signed-in viewer or a paired device reads the owner's DEVONthink and Bookends records and writes
+  Tinderbox notes through AppleScript; the mutating routes sit OPEN in `NO_CALLER_CLEARED` (#6325) and the reads are
+  exempted in the page-deny test. Test (not yet written):
+  `test_a_viewer_and_a_paired_device_are_refused_every_integrations_route`, in `test_every_id_param_reaches_its_document.py`.
+- `security-review.finding.export-output-path-is-contained` [GAP] (#NEW-4) — an export that writes a file
+  (`/export/training` in `api/routes/ingest/export.py`, and the jsonl, parquet, docx, xlsx and eleventy writers in
+  `export_service.py`) writes only under a folder the rule in the open question below names; with `overwrite=true` it
+  never replaces an engine file such as `.api-key`. Who may export is ruled (an editor may, 2026-11-01, pinned in
+  `test_holds_close_6320.py`); where the file may land is not. Test (not yet written):
+  `test_an_export_refuses_an_output_path_outside_its_folder`, in `test_holds_close_6320.py`.
+- `security-review.finding.snapshots-list-only-what-the-caller-may-read` [GAP] (#NEW-5) — the snapshot list and
+  snapshot read (`api/routes/system/storage.py`) return only the libraries the caller may read. Today any signed-in
+  person lists every library's snapshot names and paths; the routes are exempted as application-level in the page-deny test.
+  Test (not yet written): `test_a_viewer_lists_only_the_snapshots_of_libraries_they_may_read`, in
+  `test_a_page_deny_reaches_every_read.py`.
+- `security-review.finding.owner-routes-audit-the-signed-in-actor` [GAP] (#NEW-6) — the owner-only storage and workflow
+  routes audit the signed-in person (`request.state.user`), never an `initiator` query parameter or an `approved_by`
+  body field (`api/routes/system/storage.py`, `api/routes/workflow/orchestration.py`), and the storage route's
+  `library_path` query passes the allowed-library check (#6588) like every other. Test (not yet written):
+  `test_owner_storage_and_workflow_routes_audit_the_signed_in_actor_and_check_the_library_path`, in
+  `test_every_id_param_reaches_its_document.py`.
+- `security-review.finding.disable-auth-only-under-tests` [GAP] (#NEW-7) — `FICHERO_DISABLE_AUTH=1` removes the auth
+  middleware (`api/main.py`) only under the test runner; an engine started for use with it set refuses to start and
+  says why. Today nothing guards it. Test (not yet written):
+  `test_the_engine_refuses_to_start_with_auth_disabled_outside_tests`, in `test_security_guardrails.py`.
+- `security-review.finding.api-docs-need-the-token-off-loopback` [GAP] (#NEW-8) — `/docs`, `/redoc` and
+  `/openapi.json` are exempt from the token only on the loopback and socket listeners; on the LAN listener that
+  Sharing opens they need the token like every other route (`api/auth.py` exempt list). Test (not yet written):
+  `test_the_api_docs_need_the_token_on_the_lan_listener`, in `test_security_guardrails.py`.
+- `security-review.finding.fetch-blocks-cgnat-and-ipv6-special-ranges` [GAP] (#NEW-9) — the fetch block list refuses
+  100.64.0.0/10 (the Tailscale address range the engine binds with Sharing on), `::`, 64:ff9b::/96 and 2002::/16, and it
+  is one list: `security/url_security.py` holds it and the hand copy in `api/routes/research/tools.py` is deleted. Test
+  (not yet written): `test_the_block_list_refuses_cgnat_and_the_ipv6_special_ranges_and_has_one_copy`, in
+  `test_url_security.py`.
+- `security-review.finding.fetch-connects-to-the-address-it-checked` [GAP] (#NEW-10) — a research fetch connects to the
+  address `url_security` resolved and checked, never to a second resolution (`workflows/tools/research.py`,
+  `api/routes/research/tools.py`), so a DNS answer that changes between check and connect reaches nothing. The empty
+  skipped `TestSSRFDNSRebinding` class is replaced by a test. Test (not yet written):
+  `test_a_rebinding_answer_after_the_check_is_never_connected`, in `test_research_ssrf_security.py`.
+- `security-review.finding.client-loopback-trusts-only-the-engine-key` [GAP] (#NEW-11) — on loopback the Swift API client's certificate
+  handler (`fichero/fichero-api-client/Sources/FicheroAPIClient/RemoteCertificatePinning.swift`) trusts only the
+  engine's key learned through the socket or the launch handover, and a differing key is refused, not saved as the new
+  pin. Today it trusts any certificate on loopback and the bootstrap saves a differing key, while socket-only mode leaves
+  127.0.0.1:8765 free for another local process. Whether the bearer token goes out on that path is not confirmed. Test
+  (not yet written): `testLoopbackRefusesACertificateThatIsNotTheEngines`, in `RemoteCertificatePinningSessionTests.swift`.
+- `security-review.finding.mcp-stdio-allowlist-matches-the-full-path` [GAP] (#NEW-12) — a stdio MCP server's program is
+  allowed by its full resolved path, never by its basename (`mcp/manager.py`), so `/tmp/x/python` does not pass as
+  `python`. Owner or shared-token holder only (`api/routes/mcp/servers.py`). Test (not yet written):
+  `test_a_program_outside_the_allowed_paths_is_refused_whatever_its_basename`, in `test_mcp_manager.py`.
+- `security-review.finding.downloads-pinned-by-revision-or-digest` [GAP] (#NEW-13) — the embedding model files
+  (`llm/local_models.py`) and the script-coverage tokenizer (`llm/script_coverage.py`) are fetched at a pinned Hugging
+  Face revision, and the spaCy wheel is checked against a sha256 digest before it is unpacked. Test (not yet written):
+  `test_model_and_wheel_downloads_name_a_revision_or_a_digest`, in `test_local_models_pins.py`.
+
+Read and found sound (no line owed): no `shell=True`, `pickle`, `yaml.load` or `eval`; `torch.load(weights_only=True)`;
+lxml with a safe parser and `defusedxml`; images capped at 200 MP; f-string SQL only with constants; tokens logged as a
+6-hex hash prefix and compared with `compare_digest`; no forwarded-header trust; the bind check, the socket mode set
+before listen, the 0600 token file; first run needs the socket, the launch secret and a P-256 key; pairing codes 40 bits
+for 10 minutes, five a minute, then locked; scrypt passwords; redirects re-checked and `file://` refused; transfer to
+`https://*.ts.net` only; no ATS exceptions; Keychain `AfterFirstUnlock`; the chat agent's four allowlisted writes.
+
 ## Build order
 
 #### Step 1.1 — the scheduled security review rides the recurring-review step
@@ -127,6 +197,37 @@ They do not find, and only a reader of the whole surface finds:
 - Tests: test_security_review_surfaces (to write, in the engine script tests)
 - Size: S
 
+#### Step 2.1 — engine routes ask authz and audit the signed-in actor
+- Behaviours: `security-review.finding.integrations-routes-ask-authz`, `security-review.finding.snapshots-list-only-what-the-caller-may-read`, `security-review.finding.owner-routes-audit-the-signed-in-actor`
+- Tests: fichero-server/tests/unit/security/test_every_id_param_reaches_its_document.py, fichero-server/tests/unit/security/test_a_page_deny_reaches_every_read.py
+- Size: M
+
+#### Step 2.2 — the token holds on every listener
+- Behaviours: `security-review.finding.disable-auth-only-under-tests`, `security-review.finding.api-docs-need-the-token-off-loopback`
+- Tests: fichero-server/tests/unit/security/test_security_guardrails.py
+- Size: S
+
+#### Step 2.3 — a fetch reaches only the address it checked
+- Behaviours: `security-review.finding.fetch-blocks-cgnat-and-ipv6-special-ranges`, `security-review.finding.fetch-connects-to-the-address-it-checked`
+- Tests: fichero-server/tests/unit/security/test_url_security.py, fichero-server/tests/unit/llm/test_research_ssrf_security.py
+- Size: M
+
+#### Step 2.4 — the Swift client trusts only the engine's key on loopback
+- Behaviours: `security-review.finding.client-loopback-trusts-only-the-engine-key`
+- Tests: fichero/Tests/Unit/general/Transport/RemoteCertificatePinningSessionTests.swift
+- Size: M
+
+#### Step 2.5 — what the engine runs, downloads and writes is pinned
+- Behaviours: `security-review.finding.mcp-stdio-allowlist-matches-the-full-path`, `security-review.finding.downloads-pinned-by-revision-or-digest`, `security-review.finding.export-output-path-is-contained`
+- Tests: fichero-server/tests/unit/mcp/test_mcp_manager.py, fichero-server/tests/unit/api/test_local_models_pins.py, fichero-server/tests/unit/security/test_holds_close_6320.py
+- Depends on: an answer to the export question below
+- Size: M
+
 ## Open questions
 
-- none
+- Export containment (`security-review.finding.export-output-path-is-contained`): the owner ruled an editor may export
+  (2026-11-01). Which folder an export may write to is not ruled: the library's export folder only, any folder the
+  person granted, or any path with `overwrite` refused for engine files.
+- `NO_CALLER_CLEARED` (`test_every_id_param_reaches_its_document.py`) lists as OPEN routes that now check their caller:
+  revoke invite and the local-clients routes (`_signed_in_owner`), revoke device (`_can_manage_device`), the entity-types
+  routes (`_get_library_db(write=True)`). Clearing them is a test change for the step that owns #6325.
