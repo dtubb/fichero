@@ -4603,6 +4603,7 @@ def next_in_order(root, taken: set, gh: str = "gh") -> tuple | None:
             continue
         spec_path = root / triage.SPECS / spec
         planned = milestone.plan(issues, milestone.build_order(spec_path, root=root), milestone.spec_slug(spec_path))
+        planned = {**planned, "clusters": milestone.split_big(planned["clusters"])}  # local.speed.big-steps-are-split-before-they-are-sent
         for q in planned["questions"]:
             journal.append("queue", lane=lane, step="-", state="question", detail=q[-300:])
         if planned["questions"]:  # the owner places them: ONE alert for the milestone listing every question (not 25)
