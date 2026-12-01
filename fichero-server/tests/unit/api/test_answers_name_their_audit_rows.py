@@ -6,7 +6,7 @@ register the step without the response body changing. A route that wrote no row 
 """
 from __future__ import annotations
 
-from fichero_server.models import ActionAudit, DocType, Document
+from fichero_server.models import ActionAudit, DocType, Document, Workflow
 
 HEADER = "X-Fichero-Audit-Ids"
 
@@ -38,19 +38,23 @@ def test_a_silent_audited_route_names_the_row_it_wrote_and_the_row_undoes(client
     assert db.get(Document, doc.id).name == "Before"
 
 
-def test_a_route_that_writes_several_rows_names_each_in_the_order_written(client, db):
-    docs = [_doc(db, "A"), _doc(db, "B")]
+def _delete_a_folder_of_workflows(client, db, count: int):
+    """One request, one audited `workflow.delete` per item (`document/folders.py`, `delete_folder`)."""
+    for n in range(count):
+        db.save(Workflow(name=f"w{n}", folder_path="/to-delete"))
     before = _audit_ids(db)
-
-    answer = client.patch(
-        "/api/documents/batch-exclude",
-        json={"document_ids": [d.id for d in docs], "excluded": True, "reason": "curation"},
-    )
-
+    answer = client.delete("/api/folders/workflow/folders", params={"folder_path": "/to-delete", "delete_contents": True})
     assert answer.status_code == 200, answer.text
-    named = answer.headers[HEADER].split(",")
-    assert len(named) == len(set(named))
-    assert set(named) == _audit_ids(db) - before
+    assert answer.json()["deleted_count"] == count
+    rows = [row for row in db.query(ActionAudit) if row.id not in before]
+    return answer, [row.id for row in sorted(rows, key=lambda row: row.chain_seq)]
+
+
+def test_a_route_that_writes_several_rows_names_each_in_the_order_written(client, db):
+    answer, written = _delete_a_folder_of_workflows(client, db, 3)
+
+    assert len(written) == 3, "one audit row per deleted workflow"
+    assert answer.headers[HEADER].split(",") == written
 
 
 def test_the_undo_route_names_the_row_its_reversal_wrote(client, db):
