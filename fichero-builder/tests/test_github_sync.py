@@ -154,3 +154,39 @@ def test_deps_holds_a_major_for_github_sync_and_still_queues_a_red_one():
     pr = PRS[0]
     assert deps.decide(pr, [{"name": "b", "bucket": "pass"}], "integration")[0] == "hold"
     assert deps.decide(PRS[1], [{"name": "b", "bucket": "fail"}], "integration")[0] == "queue"
+
+
+def test_the_loop_runs_it_hourly_with_apply_and_not_when_off(root):
+    from fichero_builder import queue
+
+    ran = []
+    procs = queue.Procs(start=None, alive=None, send=None, rebase=None, row=None, chain=None, landed=None, end_of=None, stop=None,
+                        github_sync=lambda: ran.append(1) or 0, github_sync_s=3600.0)
+    queue.github_sync_when_due(procs, None)
+    queue.github_sync_when_due(procs, None)
+    assert ran == [1], "once an hour"
+    assert queue.github_sync_job(root)[0] is not None and queue.github_sync_job(root)[1] == 3600.0
+    (root / "harness.toml").write_text(TOML.replace("enabled = true", "enabled = false"))
+    assert queue.github_sync_job(root)[0] is None
+
+
+def test_the_guard_script_passes_without_an_export_and_fails_when_the_export_disagrees(root):
+    import sys
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[2] / "scripts" / "check_milestones_match_plan.py"
+
+    def run():
+        return subprocess.run([sys.executable, str(script), str(root)], capture_output=True, text=True)
+    r = run()
+    assert r.returncode == 0 and "nothing to compare" in r.stdout
+    exp = root / gs.EXPORT
+    exp.parent.mkdir(parents=True, exist_ok=True)
+    rows = [{"title": "alpha", "state": "open", "description": "Tier 1 · step 1"}, {"title": "beta", "state": "open", "description": "Tier 2 · step 2"},
+            {"title": "gamma", "state": "open", "description": "Tier 2 · step 3"}]
+    exp.write_text(json.dumps(rows))
+    assert run().returncode == 0
+    rows[1]["description"] = "Tier 1 · step 2"
+    exp.write_text(json.dumps(rows))
+    r = run()
+    assert r.returncode == 1 and "'beta'" in r.stdout and "builder github-sync --apply" in r.stdout

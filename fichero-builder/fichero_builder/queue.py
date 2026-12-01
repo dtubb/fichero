@@ -389,6 +389,8 @@ class Procs:
     deps_cfg: object = None  # its deps.Cfg: the day and hour it runs
     gh_watch: Callable[[], int] | None = None  # `builder github-watch` once (local.github.watch); None = [github_watch] off
     gh_watch_s: float = 600.0  # how often it runs
+    github_sync: Callable[[], int] | None = None  # `builder github-sync --apply` once (local.github-sync.loop); None = [github_sync] off
+    github_sync_s: float = 3600.0  # how often it runs
     model_of: Callable[[dict], str] = lambda lane: ""  # lane -> the model its worker should run on now ([models] role); "" = not known
     park_cleared: Callable[[dict], bool] = lambda lane: False  # lane -> its last park was a day cap that today's cap and spend clear
     watched: Callable[[dict], bool] = lambda lane: False  # lane -> a `builder run` watches its feed now (run_alive)
@@ -2562,6 +2564,43 @@ def gh_watch_job(root):
     return ((lambda: gh_watch.main_run(root, out=lambda s: None)) if cfg.enabled else None), float(cfg.every_s)
 
 
+GH_SYNC_LAST = "gh-sync.last"  # when `builder github-sync` last ran from the loop (epoch seconds)
+
+
+def github_sync_when_due(procs: Procs, chains: dict | None) -> None:
+    """local.github-sync.loop: every [github_sync].every_s (3600), one `--apply` pass in a BUILDS thread (a re-exec waits for it)."""
+    if procs.github_sync is None or any(t.name == "gh-sync" and t.is_alive() for t in BUILDS):
+        return
+    marker = journal.STATE / GH_SYNC_LAST
+    try:
+        if time.time() - float(marker.read_text()) < procs.github_sync_s:
+            return
+    except (OSError, ValueError):
+        pass
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(f"{time.time()}\n")
+
+    def run_it():
+        try:
+            procs.github_sync()
+        except Exception:  # noqa: BLE001 - a failed pass is a row, never the loop's death
+            journal.append("github-sync", state="error", detail=traceback.format_exc()[-1000:])
+    if chains is None:
+        run_it()
+    else:
+        t = threading.Thread(target=run_it, name="gh-sync", daemon=True)
+        BUILDS.append(t)
+        t.start()
+
+
+def github_sync_job(root):
+    """The loop's hourly `builder github-sync --apply` from the owner's checkout; (None, 3600) when [github_sync].enabled is not true."""
+    from fichero_builder import github_sync
+
+    cfg = github_sync.load(root)
+    return ((lambda: github_sync.main_run(root, apply=True, out=lambda s: None)) if cfg.enabled else None), float(cfg.every_s)
+
+
 def deps_cfg(root):
     from fichero_builder import deps
 
@@ -3171,6 +3210,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
     worker_cli_when_due(procs, chains)
     deps_when_due(procs, chains)
     gh_watch_when_due(procs, chains)
+    github_sync_when_due(procs, chains)
     if getattr(procs, "root", ""):
         from fichero_builder import scratch
         scratch.daily(procs.root)
@@ -4402,7 +4442,7 @@ def real_procs(root) -> Procs:
 
     return Procs(start=start, alive=lambda h: h.poll() is None, send=send, model_of=model_of, builder_moved=builder_moved,
                  park_cleared=park_cleared, watched=lambda lane: run_alive(jail.load(root), lane.get("feed", "")), thin=thin_snapshots, autofix=lambda lane, step, findings, skip: work.autofix(ns(lane), step["step"], findings, Path(step["brief"]).read_text(), skip), free_gb=lambda: shutil.disk_usage(rules.get("jail", {}).get("workroot") or str(root)).free / 1e9,
-                 drop_index=drop_index, premerge=premerge, deps=deps_job(root), deps_cfg=deps_cfg(root), gh_watch=gh_watch_job(root)[0], gh_watch_s=gh_watch_job(root)[1], uv_prune=(lambda: as_worker("uv cache prune")) if rules.get("jail", {}).get("user") else None, worker_cli=worker_cli_job(root, rules, mdl), rebase=lambda lane: work.do_rebase(ns(lane), branch), row=row, chain=chain,
+                 drop_index=drop_index, premerge=premerge, deps=deps_job(root), deps_cfg=deps_cfg(root), gh_watch=gh_watch_job(root)[0], gh_watch_s=gh_watch_job(root)[1], github_sync=github_sync_job(root)[0], github_sync_s=github_sync_job(root)[1], uv_prune=(lambda: as_worker("uv cache prune")) if rules.get("jail", {}).get("user") else None, worker_cli=worker_cli_job(root, rules, mdl), rebase=lambda lane: work.do_rebase(ns(lane), branch), row=row, chain=chain,
                  stack_hold=lambda lane, step, under: work.stack_hold(ns(lane), step["step"], under),
                  build_free=lambda: check_tool.build_lock_free(check_tool.load(root)),
                  stack_resume=lambda lane, step, under: work.stack_resume(ns(lane), step["step"], under),

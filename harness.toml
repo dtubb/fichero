@@ -377,6 +377,7 @@ check_spec_behaviors_are_tagged = ["docs/contributor_manual", "scripts"]
 check_spec_broken_has_issue = ["docs/contributor_manual", "scripts"]
 check_spec_build_order_shape = ["docs/contributor_manual", "scripts"]
 check_spec_manual_refs = ["docs/contributor_manual", "scripts"]
+check_milestones_match_plan = ["docs/contributor_manual/specs/build-order.md", "docs/contributor_manual/specs/roadmap.yaml", "docs/contributor_manual/roadmap", "fichero-builder/fichero_builder", "scripts"]
 check_spec_milestones = ["docs/contributor_manual", "scripts"]
 check_spec_no_archive_names = ["docs/contributor_manual", "scripts"]
 check_spec_no_duplicates = ["docs/contributor_manual", "scripts"]
@@ -474,6 +475,11 @@ check_footprint_mb = 14336  # passed to the verify run as GATE_FOOTPRINT_MB (the
 # is treated as free: the repo is public, so standard hosted runners have no minutes cap and actions_minutes_month stays unset.
 # A paid larger-runner label would change that: set actions_minutes_month before using one.
 # train and nightly stay off here; this table only sets the caps they need before they may be turned on.
+[github_sync]
+# local.github-sync.loop: `builder github-sync --apply` hourly: milestone order lines and due dates, batched code-scanning issues, held Dependabot majors
+enabled = true
+every_s = 3600
+
 [ci]
 xcode_cloud_hours_month = 24
 
