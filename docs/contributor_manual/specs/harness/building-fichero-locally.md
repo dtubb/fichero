@@ -2281,7 +2281,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   milestones are read from GitHub again after each landing and every 15 minutes (test
   `fichero-builder/tests/test_status_page.py::test_console_tiles_come_from_origin_an_owned_milestone_has_no_start_and_the_spec_twin_is_one_row`).
   Remote checks (manager 2026-11-02, the Pro CPU-bound): `[check].remote` refuses a host under `[check].remote_min_free_gb`
-  (default 5) free, the smaller of its base dir and its `/tmp` (pytest writes there; #6589, test `fichero-server/tests/unit/workflows/test_check_tool.py::test_the_remote_free_space_probe_takes_the_smaller_of_the_base_dir_and_tmp`), as unreachable (an alert, the run here); `[check].remote_guards` (off by default: the guards call git and the
+  (default 5) free in its base dir, or under 1 GiB free in its `/tmp` (pytest writes there; each measured apart, so the M4's 2 GiB internal disk does not refuse a slot its external gate dir can hold; #6589, #7193, test `fichero-server/tests/unit/workflows/test_check_tool.py::test_the_remote_free_space_probe_measures_the_base_dir_and_tmp_apart`), as unreachable (an alert, the run here); `[check].remote_guards` (off by default: the guards call git and the
   shipped tree has none) sends the guards too; the build rung stays on the Pro. A registered maintainer lane (`queue add
   --maintainer`, the harness builder's) runs its checks `--maintainer`. An import-only change to a test file owes no red, like a
   data-only one (test `fichero-server/tests/unit/workflows/test_check_tool.py::test_an_import_only_change_to_a_test_file_owes_no_red`).
@@ -5591,12 +5591,6 @@ there are. Session hosts come last because nothing before them needs more than e
   (the bundle holds only missing commits; a wrong sha or a dirty tree stops before the pinned files are laid; a
   pinned copy that differs from its commit is refused; a dirty unregistered checkout is refused as an OSError so the rung
   runs here; the bundle's private ref is unique per call; the runner deletes its fetched refs after making the tree).
-- `local.speed.runner-temp-on-the-gate-disk` [OK] (#7193) — a remote run writes its temp only on the gate dir's own disk: every
-  remote command (pytest, the remote guard batch) runs with `TMPDIR=<gate>/tmp`, made if missing, and the runner's free-space
-  probe and `_ship` measure only the gate dir's disk, never the runner's internal temp dir (the M4's internal disk holds its
-  owner's data at 2-4 GB free; its gate dir is on an external disk). The build's derived data is already under the gate dir.
-  Test: fichero-builder/tests/test_remote_tmpdir.py (a fake ssh with low internal-temp and high gate-dir free space is not
-  refused, and the remote command carries `TMPDIR`).
 - `local.speed.runner-seeds-an-empty-clone` [OK] (#7193) — a runner whose clone has no commits, or lacks the `since` commit,
   is first seeded with a plain `git fetch` of the land branch from the engine repo's `origin` URL (into
   `refs/builder/seed`); only then is a bundle of what is still missing sent, with `since` set. A repo with no `origin`, a failed

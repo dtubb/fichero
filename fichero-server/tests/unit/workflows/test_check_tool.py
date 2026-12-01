@@ -1525,7 +1525,7 @@ def test_auto_remote_guards_go_in_one_batch_a_git_guard_stays_here_and_a_remote_
 
 
 @pytest.mark.macos_only(reason='the probe is BSD df -g, run on the Mac check runners')
-def test_the_remote_free_space_probe_measures_only_the_gate_dirs_disk(tmp_path, monkeypatch):
+def test_the_remote_free_space_probe_measures_the_base_dir_and_tmp_apart(tmp_path, monkeypatch):
     """#6589 2026-11-20: only the runner's base dir (52 GiB) was measured while pytest wrote to its /tmp (0.2 GiB): a check died
     'No space left on device'. The probe asks `df -g` for both and takes the smallest."""
     monkeypatch.setattr(ct, "_SHIPPED", {})
@@ -1537,9 +1537,26 @@ def test_the_remote_free_space_probe_measures_only_the_gate_dirs_disk(tmp_path, 
     monkeypatch.setattr(ct, "_ssh", ssh)
     with pytest.raises(OSError, match="0 GiB free"):
         ct._ship(tmp_path, ct.Config(remote="imac:/Volumes/Dev"))
-    assert "df -g /Volumes/Dev |" in scripts[0] and "/tmp" not in scripts[0]
-    out = subprocess.run(["/bin/sh", "-c", scripts[0].replace("/Volumes/Dev", "/")], capture_output=True, text=True).stdout.strip()
-    assert out.isdigit(), "the probe's own pipeline prints one number on this machine"
+    assert "df -g /Volumes/Dev |" in scripts[0] and "df -g /tmp |" in scripts[0], "the gate dir and /tmp are each measured"
+    out = subprocess.run(["/bin/sh", "-c", scripts[0].replace("/Volumes/Dev", "/")], capture_output=True, text=True).stdout.split()
+    assert len(out) == 2 and all(x.isdigit() for x in out), "the probe's own pipeline prints the gate dir's number, then /tmp's"
+
+
+@pytest.mark.macos_only(reason='the probe is BSD df -g, run on the Mac check runners')
+def test_a_small_runner_tmp_over_its_own_floor_and_a_big_gate_dir_is_not_refused_and_a_tiny_one_is(tmp_path, monkeypatch):
+    """#7193: the M4's /tmp (2 GiB, internal disk) is not held to the gate dir's floor; /tmp refuses only under 1 GiB."""
+    monkeypatch.setattr(ct, "_SHIPPED", {})
+    free = ["60\n2\n"]
+    monkeypatch.setattr(ct, "_ssh", lambda host, script, t, stdin=None: subprocess.CompletedProcess([], 0 if "df -g" in script else 1, free[0].encode(), b"stop here"))
+    monkeypatch.setattr(ct.runner_prep, "spec_of_checkout", lambda root: None)
+    with pytest.raises(OSError, match="stop here"):  # past both free-space checks
+        ct._ship(tmp_path, ct.Config(remote="m4:/gate"))
+    free[0] = "60\n0\n"
+    with pytest.raises(OSError, match="0 GiB free in /tmp, under 1"):
+        ct._ship(tmp_path, ct.Config(remote="m4:/gate"))
+    free[0] = "1\n60\n"
+    with pytest.raises(OSError, match="1 GiB free, under 5"):
+        ct._ship(tmp_path, ct.Config(remote="m4:/gate"))
 
 
 def test_the_remote_guard_batch_runs_every_guard_with_its_own_timeout_in_one_call_and_reports_each(tmp_path, monkeypatch):
