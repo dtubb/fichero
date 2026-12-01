@@ -145,7 +145,7 @@ remove it with the move buttons (settled, #7111): ↑ and ↓ already select the
 alternative keeps the pair with a label ("Select Next") and adds the two to the menu bar, where
 neither is today (no "Next in Order" under `App/Menus`).
 
-**Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which the behaviours below already hold. **Q11. Does an unpinned pane show its path?** `panes.chrome.breadcrumb-only-when-pinned` ([OK]) shows
+**Q11. Does an unpinned pane show its path?** `panes.chrome.breadcrumb-only-when-pinned` ([OK]) shows
 the path on the Mac only when the pane is pinned; the rulings of 2026-11-28 make the path a place to
 act on a container. *Recommendation:* show the path in every pane head that shows a container or a
 thing inside one (Items, Source, Reader, Segments), pinned or not; the pin keeps its own glyph. This
