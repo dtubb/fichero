@@ -28,7 +28,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from fichero_builder import deps, journal, roadmap
+from fichero_builder import deps, gh_watch, journal, roadmap
 
 EXPORT = Path("docs/contributor_manual/roadmap/milestones-export.json")
 ORDER_LINE = re.compile(r"\ATier (\d+) · step (\d+)[ \t]*(?:\n\n?|\Z)")
@@ -37,7 +37,6 @@ EXTRACT_MARK = re.compile(r"<!-- sync-extraction: (.+?) -->")
 DEP_MARK = "<!-- sync-dep-pr: {n} -->"
 WINDOW_DAYS = 7
 MS_API = "repos/{owner}/{repo}/milestones"
-JSON_FIELDS = "number,title,description,due_on,state,open_issues"
 
 
 @dataclass(frozen=True)
@@ -53,9 +52,9 @@ class Cfg:
 
 def load(root) -> Cfg:
     f = Path(root) / "harness.toml"
-    d = (tomllib.loads(f.read_text()) if f.is_file() else {}).get("github_sync", {})
-    lane = str(d.get("security_lane", ""))
     root_cfg = tomllib.loads(f.read_text()) if f.is_file() else {}
+    d = root_cfg.get("github_sync", {})
+    lane = str(d.get("security_lane", ""))
     workroot = root_cfg.get("jail", {}).get("workroot")
     tree = str(d.get("security_worktree") or (f"{workroot}/wt-{lane}" if lane and workroot else ""))
     c = Cfg(bool(d.get("enabled", False)), int(d.get("every_s", 3600)), str(d.get("security_milestone", "security")),
@@ -223,10 +222,7 @@ class Gh:
         self.root, self.gh, self.run = Path(root), gh, run
 
     def __call__(self, *args, check=True) -> str:
-        r = self.run([self.gh, *args], cwd=str(self.root), capture_output=True, text=True)
-        if r.returncode and check:
-            raise RuntimeError(f"gh {' '.join(args[:3])} failed: {(r.stderr or r.stdout).strip()[-300:]}")
-        return r.stdout
+        return gh_watch.gh_run(self.gh, self.root, self.run, *args, check=check)
 
     def lines(self, *args) -> list[dict]:
         return [json.loads(x) for x in self(*args).splitlines() if x.strip()]

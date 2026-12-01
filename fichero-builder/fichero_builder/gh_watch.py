@@ -61,6 +61,14 @@ def load(root) -> Cfg:
                   "owner_words": tuple(d.get("owner_words", Cfg.owner_words))})
 
 
+def gh_run(gh: str, root, run, *args, check: bool = True) -> str:
+    """One `gh` call from `root`; stdout, or RuntimeError with the stderr tail (unless check is False)."""
+    r = run([gh, *args], cwd=str(root), capture_output=True, text=True)
+    if r.returncode and check:
+        raise RuntimeError(f"gh {' '.join(args[:3])} failed: {(r.stderr or r.stdout or '').strip()[-300:]}")
+    return r.stdout
+
+
 class World:
     """What one pass reads and does; the tests fake each part."""
 
@@ -70,10 +78,7 @@ class World:
         self.text = text
 
     def gh_out(self, *args) -> str:
-        r = self._run([self.gh, *args], cwd=str(self.root), capture_output=True, text=True)
-        if r.returncode:
-            raise RuntimeError(f"gh {' '.join(args[:3])} failed: {(r.stderr or '').strip()[-200:]}")
-        return r.stdout
+        return gh_run(self.gh, self.root, self._run, *args)
 
     def gh_json(self, *args):
         return json.loads(self.gh_out(*args) or "null")

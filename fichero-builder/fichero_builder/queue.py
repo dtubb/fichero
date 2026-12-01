@@ -2494,6 +2494,36 @@ def worker_cli_job(root, rules: dict, mdl: dict):
     return job
 
 
+def _in_builds(job, name: str, row: str, chains: dict | None) -> None:
+    """Run a loop job once: inline when `chains` is None, else in a BUILDS thread named `name` (a re-exec waits for it); a failure is a `row` journal row, never the loop's death."""
+    def run_it():
+        try:
+            job()
+        except Exception:  # noqa: BLE001 - a failed pass is a row, never the loop's death
+            journal.append(row, state="error", detail=traceback.format_exc()[-1000:])
+    if chains is None:
+        run_it()
+    else:
+        t = threading.Thread(target=run_it, name=name, daemon=True)
+        BUILDS.append(t)
+        t.start()
+
+
+def _every(job, every_s: float, marker_name: str, name: str, row: str, chains: dict | None) -> None:
+    """Run `job` at most once per `every_s` seconds (the marker file holds the last start), via `_in_builds`; None or a live thread of that name: nothing."""
+    if job is None or any(t.name == name and t.is_alive() for t in BUILDS):
+        return
+    marker = journal.STATE / marker_name
+    try:
+        if time.time() - float(marker.read_text()) < every_s:
+            return
+    except (OSError, ValueError):
+        pass
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(f"{time.time()}\n")
+    _in_builds(job, name, row, chains)
+
+
 DEPS_LAST = "deps.last"  # the date `builder deps` last ran from the loop
 
 
@@ -2513,18 +2543,7 @@ def deps_when_due(procs: Procs, chains: dict | None) -> None:
         return
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(time.strftime("%Y-%m-%d", time.localtime(now)) + "\n")
-
-    def run_it():
-        try:
-            procs.deps()
-        except Exception:  # noqa: BLE001 - a failed pass is a row, never the loop's death
-            journal.append("deps", state="error", detail=traceback.format_exc()[-1000:])
-    if chains is None:
-        run_it()
-    else:
-        t = threading.Thread(target=run_it, name="deps", daemon=True)
-        BUILDS.append(t)
-        t.start()
+    _in_builds(procs.deps, "deps", "deps", chains)
 
 
 GH_WATCH_LAST = "gh-watch.last"  # when `builder github-watch` last ran from the loop (epoch seconds)
@@ -2532,28 +2551,7 @@ GH_WATCH_LAST = "gh-watch.last"  # when `builder github-watch` last ran from the
 
 def gh_watch_when_due(procs: Procs, chains: dict | None) -> None:
     """local.github.watch: every [github_watch].every_s, one pass in a BUILDS thread (a re-exec waits for it)."""
-    if procs.gh_watch is None or any(t.name == "gh-watch" and t.is_alive() for t in BUILDS):
-        return
-    marker = journal.STATE / GH_WATCH_LAST
-    try:
-        if time.time() - float(marker.read_text()) < procs.gh_watch_s:
-            return
-    except (OSError, ValueError):
-        pass
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(f"{time.time()}\n")
-
-    def run_it():
-        try:
-            procs.gh_watch()
-        except Exception:  # noqa: BLE001 - a failed pass is a row, never the loop's death
-            journal.append("gh-watch", state="error", detail=traceback.format_exc()[-1000:])
-    if chains is None:
-        run_it()
-    else:
-        t = threading.Thread(target=run_it, name="gh-watch", daemon=True)
-        BUILDS.append(t)
-        t.start()
+    _every(procs.gh_watch, procs.gh_watch_s, GH_WATCH_LAST, "gh-watch", "gh-watch", chains)
 
 
 def gh_watch_job(root):
@@ -2569,28 +2567,7 @@ GH_SYNC_LAST = "gh-sync.last"  # when `builder github-sync` last ran from the lo
 
 def github_sync_when_due(procs: Procs, chains: dict | None) -> None:
     """local.github-sync.loop: every [github_sync].every_s (3600), one `--apply` pass in a BUILDS thread (a re-exec waits for it)."""
-    if procs.github_sync is None or any(t.name == "gh-sync" and t.is_alive() for t in BUILDS):
-        return
-    marker = journal.STATE / GH_SYNC_LAST
-    try:
-        if time.time() - float(marker.read_text()) < procs.github_sync_s:
-            return
-    except (OSError, ValueError):
-        pass
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(f"{time.time()}\n")
-
-    def run_it():
-        try:
-            procs.github_sync()
-        except Exception:  # noqa: BLE001 - a failed pass is a row, never the loop's death
-            journal.append("github-sync", state="error", detail=traceback.format_exc()[-1000:])
-    if chains is None:
-        run_it()
-    else:
-        t = threading.Thread(target=run_it, name="gh-sync", daemon=True)
-        BUILDS.append(t)
-        t.start()
+    _every(procs.github_sync, procs.github_sync_s, GH_SYNC_LAST, "gh-sync", "github-sync", chains)
 
 
 def github_sync_job(root):
