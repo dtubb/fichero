@@ -348,3 +348,37 @@ def test_a_step_whose_new_tests_are_swift_only_defers_its_red_on_base_to_the_tra
     assert not check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, [], Config(swift_test_dir="fichero/Tests/Unit"))["ok"], "off: refused"
     added.append("x/test_new.py")
     assert not check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, ["x/test_new.py"], on)["ok"], "a new Python test owes its red"
+
+
+def test_a_rung_red_on_a_check_tree_that_is_not_a_git_repository_rebuilds_the_trees_and_reruns_the_rung_once(monkeypatch):
+    """#6589 gains-auto, rule check-tree-rebuilt: a rung whose red says `fatal: not a git repository` gets fresh scratch trees and is
+    run once more, with one `recover` row; a second such red in the same ladder stands."""
+    from fichero_builder import journal
+    rows, made, dropped, seen = [], [], [], []
+    monkeypatch.setattr(journal, "append", lambda *a, **k: rows.append((a, k)))
+    for f in ("pinned_violations", "weakened_tests", "acceptance_changed", "stricter_files"):
+        monkeypatch.setattr(check_tool, f, lambda *a, **k: [])
+    monkeypatch.setattr(check_tool, "_changes", lambda *a, **k: [("A", "", "pkg/a.py")])
+    monkeypatch.setattr(check_tool, "_git", lambda *a, **k: {"ok": True})
+    monkeypatch.setattr(check_tool, "_lines", lambda *a, **k: [])  # the hosted guards read the pinned sha: no repo here
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: made.append(f"t{len(made)}") or made[-1])
+    monkeypatch.setattr(check_tool, "drop_tree", lambda root, t: dropped.append(t))
+    broken, why = set(), "fatal: not a git repository (or any of the parent directories): .git"
+
+    def guards(root, since, head, pinned, cfg, tree, **k):
+        seen.append(tree)
+        ok = tree not in broken and "all" not in broken
+        return {"ok": ok, "stderr_tail": "" if ok else why}
+    monkeypatch.setattr(check_tool, "guards_on_current_base", guards)
+    check_tool.REUSE[0] = {n: {"ok": True} for n in check_tool.RUNGS if n != "guards"}
+    broken.add("t0")
+    out = check_tool._run_ladder("/r", "s", "h", "/p", ())
+    assert out["ok"] and seen == ["t0", "t2"], "the rung runs again on the rebuilt overlay tree"
+    assert sorted(dropped) == ["t0", "t1", "t2", "t3"], "the broken trees and the rebuilt ones are all removed"
+    rec = [k for a, k in rows if a == ("recover",)]
+    assert len(rec) == 1 and rec[0]["rule"] == "check-tree-rebuilt" and rec[0]["rung"] == "guards"
+    rows.clear(), made.clear(), seen.clear()
+    broken.add("all")
+    out = check_tool._run_ladder("/r", "s", "h", "/p", ())
+    assert not out["ok"] and seen == ["t0", "t2"], "rebuilt once per ladder: the second red stands"
+    assert len([k for a, k in rows if a == ("recover",)]) == 1

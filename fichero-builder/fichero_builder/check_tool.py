@@ -2883,6 +2883,7 @@ def acceptance_changed(root, since: str, head: str, cfg: Config, ids) -> list[st
     return hits
 
 
+NOT_A_REPO = "fatal: not a git repository"  # git's words when a check tree's .git link is gone
 SCRATCH_CHECKOUT_S = 600.0  # a scratch tree's `git worktree add`: minutes under load, never the 60 s other git calls get
 
 
@@ -3111,14 +3112,15 @@ RUNGS = ("ready", "diff-bound", "red-on-base", "guards", "security", "unit", "co
 
 def pick_rungs(all_rungs: list, cfg: Config, tree) -> list:
     """The ladder's rungs: every one of RUNGS in order unless [check].rungs names which to run and in what order; a name there may also
-    be a [[check.rung]] (argv run in the scratch tree). A name that is neither refuses."""
+    be a [[check.rung]] (argv run in the scratch tree `tree()` returns when the rung runs: a rebuilt tree is read). A name that is
+    neither refuses."""
     if not cfg.rungs and not cfg.rung:
         return all_rungs
     have = dict(all_rungs)
     for d in cfg.rung:
         if not d.get("name") or not d.get("argv"):
             raise ValueError(f"harness.toml [[check.rung]] needs a name and an argv: {d!r}")
-        have[d["name"]] = (lambda d=d: _run(d["name"], list(d["argv"]), tree, d.get("timeout_s", 600), cfg))
+        have[d["name"]] = (lambda d=d: _run(d["name"], list(d["argv"]), tree(), d.get("timeout_s", 600), cfg))
     names = cfg.rungs or tuple(n for n, _ in all_rungs) + tuple(d["name"] for d in cfg.rung if d["name"] not in dict(all_rungs))
     if unknown := [n for n in names if n not in have]:
         raise ValueError(f"harness.toml [check].rungs names unknown rungs {unknown}")
@@ -3166,6 +3168,27 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
         _git(root, "update-ref", f"refs/remotes/{cfg.base_ref}", since)  # a remote-less clone: ready checks diff against it
     tree = _scratch_tree(root, head, pinned, cfg, data_from_head=tuple(guard_data), stricter_from_head=stricter, since=since)
     own = _scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=since)  # the pytest rungs: head as it will land; a runner makes its own
+    rebuilt = []
+
+    def once_more(name, fn):
+        """#6589 rule check-tree-rebuilt: a red that says the check tree is `not a git repository` is the tree's, not the code's: both
+        scratch trees are made again and the rung runs once more, one `recover` row; once per ladder (the lambdas read the new trees)."""
+        def go():
+            nonlocal tree, own
+            r = fn()
+            if r.get("ok") or rebuilt or NOT_A_REPO not in json.dumps(r, default=str):
+                return r
+            rebuilt.append(name)
+            drop_tree(root, tree)
+            drop_tree(root, own)
+            tree = _scratch_tree(root, head, pinned, cfg, data_from_head=tuple(guard_data), stricter_from_head=stricter, since=since)
+            own = _scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=since)
+            seen.pop("security", None)  # the scan of the old tree is not reused
+            again = fn()
+            journal.append("recover", rule="check-tree-rebuilt", rung=name, head=head, ok=bool(again.get("ok")),
+                           detail="the check tree was not a git repository: both trees made again and the rung run once more")
+            return again
+        return go
     try:
         ok_pin = {"name": "pinned-checks", "argv": [], "exit_code": 0, "ok": True, "timed_out": False, "seconds": 0,
                   "stdout_tail": (noted + "\n" if noted else "") + f"checks from the pinned copy over {head}", "stderr_tail": ""}
@@ -3187,7 +3210,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
             return guards_from_actions(root, head, (_lines(pinned, "rev-parse", "HEAD") or [""])[0], cfg, tree, changed, local, scan, lane,
                                        since=since, pinned=pinned)
-        out = ladder(pick_rungs([
+        out = ladder([(n, once_more(n, f)) for n, f in pick_rungs([
             ("ready", lambda: ready(tree, cfg)),
             ("diff-bound", lambda: diff_bound(root, since, head, cfg, maintainer)),
             ("red-on-base", lambda: red_on_base_rung(root, since, head, names, tests, whole, cfg, own, approve_red, green_only)),
@@ -3199,7 +3222,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             ("build", lambda: build(tree, build_names(root, since, head), cfg)),
             ("ui", lambda: ui(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
             ("perf", lambda: perf(tree, since, [f for _s, _m, f in _changes(root, since, head)], cfg)),
-        ], cfg, tree))
+        ], cfg, lambda: tree)])
     finally:
         drop_tree(root, tree)
         drop_tree(root, own)
