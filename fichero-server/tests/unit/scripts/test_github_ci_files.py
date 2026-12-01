@@ -220,13 +220,14 @@ def test_macos_only_is_a_registered_marker_that_skips_off_darwin_with_its_reason
 def test_a_run_the_builder_dispatches_for_a_sha_is_never_cancelled_and_only_push_runs_cancel():
     """local.ci.dispatch-never-cancelled: a workflow_dispatch with a head is grouped by that sha (a later push or dispatch of
     another sha never cancels it), names itself by the builder's key, and every testing job checks the head out; only the
-    push trigger cancels the run before it."""
+    push trigger cancels the run before it, and never on integration, where a running pass finishes."""
     doc = _workflow("tests.yml")
     inputs = doc["on"]["workflow_dispatch"]["inputs"]
     assert inputs["head"]["default"] == "" and inputs["key"]["default"] == "", "a person's dispatch needs neither"
     conc = doc["concurrency"]
     assert conc["group"] == "${{ github.event_name == 'workflow_dispatch' && format('tests-sha-{0}', inputs.head || github.sha) || format('tests-{0}', github.ref) }}"
-    assert conc["cancel-in-progress"] == "${{ github.event_name == 'push' }}"
+    assert conc["cancel-in-progress"] == "${{ github.event_name == 'push' && github.ref != 'refs/heads/integration' }}", (
+        "integration: a running pass finishes (pushes come faster than a run ends)")
     assert doc["run-name"] == "${{ inputs.key && format('tests {0}', inputs.key) || '' }}", "empty: GitHub's own name"
     for name in ("changes", "engine", "engine-macos", "contracts", "builder", "swift"):
         checkout = next(s for s in doc["jobs"][name]["steps"] if s.get("uses", "").startswith("actions/checkout"))

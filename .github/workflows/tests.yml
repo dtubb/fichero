@@ -38,10 +38,11 @@ permissions:
 run-name: ${{ inputs.key && format('tests {0}', inputs.key) || '' }}
 
 # local.ci.dispatch-never-cancelled: a run the builder dispatches for a sha has a group of its own per sha, so no push and no
-# dispatch of another sha cancels it; only the push trigger cancels the run before it on the same ref.
+# dispatch of another sha cancels it; only the push trigger cancels the run before it on the same ref, and never on
+# integration, where a running pass finishes (the engine and Swift jobs outlast the gap between pushes).
 concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && format('tests-sha-{0}', inputs.head || github.sha) || format('tests-{0}', github.ref) }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref != 'refs/heads/integration' }}
 
 jobs:
   changes:
