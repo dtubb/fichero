@@ -23,8 +23,8 @@ phases:
     lanes: 6
     exit: "Open a folder of page photos, run Find Regions, Find Lines and Read on 200 pages, quit and relaunch mid-run and it resumes; watch Run, Step, File and Tool in Activity with no wrong spinner; fix lines in the segment editor and the edited lines re-read; pick Alpha in Settings and get the Alpha build."
     lane_ids: [seg-draw, seg-finish, seg-inspector, runner-reliability, activity, launch]
-    milestones: [source-model, recipes-run, activity]
-    planned: [segments-and-geometry, segment-editor, segment-representations, release-channels]
+    milestones: [source-model, recipes-run, activity, segment-representations]
+    planned: [segments-and-geometry, segment-editor, release-channels]
     document: ["manual: your-first-project", "manual: correcting-a-page", "video: core-loop-private"]
   - id: things
     title: Structured data and entity cards
