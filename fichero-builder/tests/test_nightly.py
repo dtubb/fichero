@@ -480,12 +480,15 @@ def test_the_daytime_check_waits_out_a_running_night_and_the_night_waits_out_a_r
     n = Night()
     n.runners.head = lambda: "a" * 40
     journal.append("nightly", state="candidate", night="2026-11-29", sha="b" * 40, detail="")
-    rows = journal.read()
-    start = datetime.fromisoformat(rows[-1]["ts"])
-    nightly.day_when_due(CFG, n.runners, start, n.alerts.append, None, [])
+    nightly.day_when_due(CFG, n.runners, datetime(2026, 11, 30, 8, 5), n.alerts.append, None, [])
     assert n.calls == [], "the night has no end row: no daytime check"
+    journal.append("nightly", state="daycheck-red", night="2026-11-29", slot="2026-11-29 20", sha="c" * 40, detail="")
+    nightly.day_when_due(CFG, n.runners, datetime(2026, 11, 30, 8, 5), n.alerts.append, None, [])
+    assert n.calls == [], "a daytime check's red row does not end the night"
     journal.append("nightly", state="published", night="2026-11-29", sha="b" * 40, detail="")
     journal.append("nightly", state="daycheck-start", night="2026-11-30", slot="2026-11-30 08", sha="a" * 40, detail="")
+    nightly.day_when_due(CFG, n.runners, datetime(2026, 11, 30, 12, 5), n.alerts.append, None, [])
+    assert n.calls == [], "an earlier daytime check has no result: the next slot starts nothing"
     waits = []
 
     def finish(seconds):  # the daytime check ends while the night waits
