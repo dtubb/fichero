@@ -14,7 +14,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Callable
 
@@ -23,7 +23,7 @@ from fichero_builder import client, journal
 LOG_DAYS = 7  # a night's whole part logs (state/nightly/logs/NIGHT/PART.log) are kept this many days
 BUILD_LOG_LINES = (" error: ", "failed", ".xcresult")  # the lines of the app build's log that a red row keeps beside its tail
 KEYS = ("no_new_steps_at", "freeze_at", "check_runner", "build_machine", "smoke_machine", "publish", "check_footprint_mb")
-OPTIONAL = {"notarize_timeout_min": 90}  # local.nightly.notarize-own-timeout
+OPTIONAL = {"notarize_timeout_min": 90, "smoke_fallbacks": ()}  # local.nightly.notarize-own-timeout
 BUILD_S = 7200  # the DMG part's build budget; notarization (the app and the DMG, two round trips) gets its own on top (notarize_budget_s)
 NOTARY_POLL_S = 20  # scripts/notarize.sh polls `notarytool info` this often (FICHERO_NOTARY_POLL_SECONDS)
 
@@ -45,6 +45,7 @@ class Cfg:
     publish: str
     check_footprint_mb: int
     notarize_timeout_min: int = 90  # [nightly].notarize_timeout_min: each notarization's own submit-then-poll budget, beside the build's
+    smoke_fallbacks: tuple = ()  # [nightly].smoke_fallbacks: machines with a GUI session the smoke falls to, in order, when smoke_machine is down (then "local")
 
 
 def _hm(key: str, text: str) -> tuple[int, int]:
@@ -69,8 +70,23 @@ def load(rules: dict) -> Cfg | None:
     nt = n.get("notarize_timeout_min", OPTIONAL["notarize_timeout_min"])
     if not isinstance(nt, int) or nt <= 0:
         raise ValueError("[nightly].notarize_timeout_min must be a whole number of minutes above 0")
+    fb = n.get("smoke_fallbacks", OPTIONAL["smoke_fallbacks"])
+    if not isinstance(fb, (list, tuple)) or not all(isinstance(m, str) and m for m in fb):
+        raise ValueError("[nightly].smoke_fallbacks must be a list of machines")
     return Cfg(_hm("no_new_steps_at", n["no_new_steps_at"]), _hm("freeze_at", n["freeze_at"]), n["check_runner"], n["build_machine"],
-               n["smoke_machine"], n["publish"], int(n["check_footprint_mb"]), nt)
+               n["smoke_machine"], n["publish"], int(n["check_footprint_mb"]), nt, tuple(fb))
+
+
+def resolve_smoke(cfg: Cfg, reach: Callable[[str], bool]) -> Cfg:
+    """`cfg` with the smoke on the first of smoke_machine, smoke_fallbacks that `reach` answers, else "local". Only a smoke on another
+    machine than the build's moves (the build machine being down is its own problem); a build here is the one that lets it move.
+    Without `[nightly].smoke_fallbacks` nothing moves: a down smoke machine is the preflight's problem, as before."""
+    if cfg.smoke_machine in ("local", cfg.build_machine) or cfg.build_machine != "local" or not cfg.smoke_fallbacks:
+        return cfg
+    for m in (cfg.smoke_machine, *cfg.smoke_fallbacks, "local"):
+        if m == "local" or reach(m):
+            return replace(cfg, smoke_machine=m)
+    return cfg
 
 
 def window(now: datetime, cfg: Cfg) -> tuple[datetime, datetime]:
@@ -384,6 +400,7 @@ def preflight(root, cfg: Cfg, rules: dict, which: Callable[[str], tuple] | None 
     """What would make tonight's nightly red before any build: each one cheap to read (local.nightly.preflight, 2026-11-25: three
     reds, each found hours into the night). [] = go. `which(script)` runs a shell line on 'local' (the tests fake it)."""
     run = which or (lambda script: _on("local", script, 60))
+    cfg = resolve_smoke(cfg, lambda m: not (_on(m, "true", 30) if which is None else run(f"ssh {m.split(':')[0]} true"))[0])
     out = []
     venv = project_venv(root)
     if any(m == "local" for m in (cfg.check_runner, cfg.build_machine, cfg.smoke_machine)):
@@ -492,6 +509,10 @@ def run_detached(root, state, sha: str, night: str, alert: Callable[[str], None]
     if cfg is None:
         raise ValueError("harness.toml has no [nightly]")
     rules = tomllib.loads((Path(root) / "harness.toml").read_text())
+    if runners is None:
+        was, cfg = cfg.smoke_machine, resolve_smoke(cfg, lambda m: not _on(m, "true", 30)[0])
+        if cfg.smoke_machine != was:
+            journal.append("nightly", state="smoke-fallback", night=night, sha=sha, detail=f"{was} is down: the smoke runs on {cfg.smoke_machine}")
     if runners is None and (bad := preflight(root, cfg, rules)):  # said at the freeze, not hours in; the night still runs
         journal.append("nightly", state="preflight-red", night=night, sha=sha, detail="; ".join(bad)[-300:])
         alert(f"the nightly of {sha[:9]} starts with a problem: {bad[0]}")
