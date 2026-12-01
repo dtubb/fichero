@@ -201,8 +201,6 @@ extension ContentView {
         get { runState.stagedChainActualCost }
         nonmutating set { runState.stagedChainActualCost = newValue }
     }
-    /// AI defaults, cached for the bar's per-step model menu. Nothing holds
-    /// these in a shared observable, so the window keeps its own copy and
 }
 
 extension ContentView {

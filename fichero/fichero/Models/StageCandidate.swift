@@ -134,9 +134,6 @@ struct StageCandidate: Decodable, Equatable, Identifiable {
     }
 }
 
-/// How a candidate compared, by what the stage makes: `text` (agreement, and CER on lines a person corrected),
-/// `shapes` (overlap with the other candidates' regions or lines), `items` (names, statements or dates found, and how
-/// many only this one found).
 extension StageCandidate.Progress {
     enum CodingKeys: String, CodingKey {
         case state, done, total, page, step
@@ -144,6 +141,9 @@ extension StageCandidate.Progress {
     }
 }
 
+/// How a candidate compared, by what the stage makes: `text` (agreement, and CER on lines a person corrected),
+/// `shapes` (overlap with the other candidates' regions or lines), `items` (names, statements or dates found, and how
+/// many only this one found).
 struct StageCandidateMeasures: Decodable, Equatable {
     let kind: String
     let agreement: Double?

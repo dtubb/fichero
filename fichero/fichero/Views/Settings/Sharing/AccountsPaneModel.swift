@@ -58,12 +58,12 @@ enum AccountsPaneModel {
     }
 }
 
-/// The rule for a password a person chooses for an account, the engine's own (create, redeem, change; the owner's chosen
-/// password included, `multiuser.turning-on-needs-an-owner-password`): ONE place for the number and the hint every such field shows.
 extension AccountsPaneModel.Row {
     enum Kind: Equatable { case person, invited }
 }
 
+/// The rule for a password a person chooses for an account, the engine's own (create, redeem, change; the owner's chosen
+/// password included, `multiuser.turning-on-needs-an-owner-password`): ONE place for the number and the hint every such field shows.
 enum NewPasswordRule {
     static let minimumLength = 8
     static let hint = "At least \(minimumLength) characters"

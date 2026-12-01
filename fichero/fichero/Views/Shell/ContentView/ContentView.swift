@@ -313,6 +313,8 @@ struct ContentView: View {
     /// window. Only the STAGING is restored — ▶ stays an explicit press, so
     /// restore can never invite a paid run nobody remembers asking for.
     @State var stagedWorkflowChain: [StagedWorkflowStep] = []
+    /// AI defaults, cached for the bar's per-step model menu. Nothing holds
+    /// these in a shared observable, so the window keeps its own copy and
     /// refreshes it when the bar appears.
     @State var cachedAIDefaults = AIDefaults()
 
