@@ -308,7 +308,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   the app's download job while the embed waits; the embed lane waits while a run's Kraken stage has pages. Built: the ledger
   entry, the blocked state, the lane wait; no embedding while a recipe run is going (owner ruling 2026-11-30, #7187): the reader stays
   loaded between pages and the one bulk embed follows the run (`fichero-server/tests/unit/llm/test_kraken_and_embedder_never_resident_together_perf1.py::test_a_recipe_run_between_pages_keeps_kraken_and_the_embedder_waits_7187`).
-  Owed: the Activity row's "waits for" reason for the held embed. Owed: the Swift rows for `degraded`; `installed` only after a load check in
+  Owed: the Activity row's "waits for" reason for the held embed; the Swift rows for `degraded`; `installed` only after a load check in
   Settings (#6591).
 - `runner.local.mlx` — **[PARTIAL]** (#5267, #4973, #5221; `ai/local-runtimes.md` §C, `settings.local-model-refused-before-it-loads`)
   a served MLX or oMLX model is refused BEFORE it loads when this Mac cannot hold it (`memory`, with smaller models that fit
