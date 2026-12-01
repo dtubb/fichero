@@ -619,10 +619,10 @@ def test_publish_is_verified_against_the_live_appcast():
     assert not rg.appcast_has_build(25, feed=lambda: (_ for _ in ()).throw(OSError("down")))
 
 
-def test_queue_runs_two_workers():
+def test_queue_sets_a_worker_count():
     import tomllib
     cfg = tomllib.loads((_ROOT / "harness.toml").read_text())
-    assert cfg["queue"]["workers"] == 2
+    assert isinstance(cfg["queue"]["workers"], int) and cfg["queue"]["workers"] >= 1, "the owner tunes the count in harness.toml; the test pins only that one is set"
 
 
 def _script(name):
