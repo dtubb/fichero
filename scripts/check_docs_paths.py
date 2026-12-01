@@ -71,8 +71,12 @@ def top_level() -> set[str]:
         ["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True, check=False,
     )
     if listed.returncode != 0:
-        return {p.name for p in ROOT.iterdir()}  # git unavailable: best effort
-    tops = {line.split("/", 1)[0] for line in listed.stdout.splitlines() if line}
+        # No git (a check runner's shipped copy): the names on disk stand in for the tracked
+        # ones. The `.gitignore` names are still added below: that copy holds no gitignored
+        # directory, so without them `build/releases` was not a path there at all.
+        tops = {p.name for p in ROOT.iterdir()}
+    else:
+        tops = {line.split("/", 1)[0] for line in listed.stdout.splitlines() if line}
     gitignore = ROOT / ".gitignore"
     if gitignore.is_file():
         tops |= ignored_top_level_names(gitignore.read_text(errors="ignore"))

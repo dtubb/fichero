@@ -193,3 +193,12 @@ class TestACopyWithoutGitReportsNoStaleEntryForAPathOnDisk:
         subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
         monkeypatch.setattr(docs_paths, "ROOT", tmp_path)
         assert docs_paths.git_ignored(["build", "build/report.json", "docs"]) == {"build", "build/report.json"}
+
+    def test_without_git_the_top_level_names_still_include_the_ones_gitignore_declares(self, tmp_path, monkeypatch):
+        """The shipped copy holds no gitignored directory, so `build/releases` was not a path
+        there, never reached the absent set, and its allowlist entry read as stale."""
+        (tmp_path / ".gitignore").write_text("build/\n.claude/\n*.pyc\n")
+        (tmp_path / "docs").mkdir()
+        monkeypatch.setattr(docs_paths, "ROOT", tmp_path)
+        monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+        assert docs_paths.top_level() == {".gitignore", "docs", "build", ".claude"}
