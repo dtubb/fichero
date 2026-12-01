@@ -75,7 +75,7 @@ swift_test_target = "FicheroTests"  # the train runs only the Swift suites its d
 swift_test_dir = "fichero/Tests/Unit"
 # manager 2026-11-06 t88: the build rung on the M1 Air (its own derived data under ~/fichero-gate), so the Pro stays the owner's; the Air
 # unreachable, or a red there that names no Swift source error, builds here as before
-build_remote = "m4:~/fichero-gate"  # manager 2026-11-30: iMac offline on Tailscale, owner: use the M4 Air (was imac; the Pro swapped 14 GB on Swift builds)
+build_remote = "imac:~/fichero-gate"  # manager 2026-12-01 13:05: the M4 Air console is another user and locked, so xcodebuild tests NOT RUN (train-20261201-121144 stuck 50 min); the iMac is the owner's unlocked session. Was m4: manager 2026-11-30: iMac offline on Tailscale, owner: use the M4 Air (was imac; the Pro swapped 14 GB on Swift builds)
 runner_min_free_ram_gb = 1.5  # owner 2026-12-01: the M1 Air (8 GB) never met 4 and sat idle; free counts only free pages, not reclaimable; default 4
 runner_max_load = 2.5  # owner 2026-12-01: run the M4 Air flat out; Apple silicon stays responsive at 2-3 per core; default 1.0
 remote_min_free_gb = 2.5  # manager 2026-12-01: the M4 internal disk sits at 3.5-4 GB (its owner's data); the work is on its external disk; was 4; manager 2026-11-22: checks need about 1-2 GB of /tmp; the M4 internal disk sits near 5 GB with the work on its external disk
