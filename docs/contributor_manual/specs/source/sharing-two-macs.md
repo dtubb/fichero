@@ -385,7 +385,7 @@ allows Fichero and Fichero Server (not the cause), and the engine made the Air's
 | `sharing.mac-finds-host` | **[PARTIAL]** | `fichero/fichero/Services/Connectivity/NearbyHosts.swift::NearbyHosts`; `fichero/fichero/Services/Connectivity/HostChoices.swift::offered` | #5734, #5892 |
 | `sharing.connect-section-always-shown` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/SharingPaneModel.swift::showsConnect` | #5893 |
 | `sharing.mac-pairs` | **[PARTIAL]** | `fichero/fichero/Services/RemoteClientPairingFlow+Exchange.swift::persistHostCredentials` | #5049 |
-| `sharing.library-confirmed` | **[PARTIAL]** | `fichero/fichero/Services/RemoteClientPairingFlow.swift::confirmLibraryAccess` | #3273 |
+| `sharing.library-confirmed` | **[PARTIAL]** | `fichero/fichero/Services/PairingSequence.swift::confirmLibrary` | #3273 |
 | `sharing.guest-addresses-the-hosts-library` | **[PARTIAL]** | `fichero/fichero/Models/LibraryManager+Helpers.swift::adoptHostLibraryWhenPairingCarriedNone`; `fichero/fichero/Services/GuestLibraryChoice.swift::problemWords` | #5965 |
 | `sharing.opens-the-library` | **[PARTIAL]** | `fichero/fichero/Services/EngineHostSwitch.swift::run` | #5049 |
 | `sharing.pairing-over-uds` | **[PARTIAL]** | `fichero/fichero/Services/PairingTypes.swift`; `scripts/check_swift_transport.py` (FicheroClient(baseURL:) rule) | #4224 |
@@ -424,7 +424,7 @@ allows Fichero and Fichero Server (not the cause), and the engine made the Air's
 | `sharing.sidebar.host-mark` | **[PARTIAL]** | `fichero/fichero/Models/SharedMark.swift::showsOnHost`; `fichero/fichero/Views/Inspector/Project/ProjectInspector.swift` | #5738 |
 | `sharing.sidebar.off-greys-row` | **[PARTIAL]** | `fichero/fichero/Models/LibraryManager+Operations.swift::hostStoppedSharing`; `fichero/fichero/Models/HostGoneRow.swift` (HostGoneRowStore) | #5739, #5731 |
 | `sharing.guest.forget-a-mac` | **[PARTIAL]** | `fichero/fichero/Models/PairedMachine.swift::forgetPairedMachine`, ForgetMachinePrompt | #6662 |
-| `sharing.switch-from-cli` | **[GAP]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_set_multiuser_action` (only `sharing.set_multiuser`; no `sharing.set`, no Sharing on/off action; CLI only GETs /api/pair/sharing) | #5751 |
+| `sharing.switch-from-cli` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_set_multiuser_action` (only `sharing.set_multiuser`; no `sharing.set`, no Sharing on/off action; CLI only GETs /api/pair/sharing) | #5751 |
 | `sharing.accounts-and-users-settings` | **[PARTIAL]** | `fichero/fichero/Views/Settings/SettingsGroupContainers.swift` (UsersSettingsView); `fichero/fichero/Views/Settings/Sharing/UsersContent+Layout.swift` | #2083 |
 | `sharing.ios-device-token-hygiene` | **[PARTIAL]** | `fichero/fichero/Models/MobileCaptureQueue+Persistence.swift::writeOptions` | #3290 |
 | `sharing.owner-shared-libraries-view` | **[GAP]** | (none; `ShareSettingsView+WhichProjects.swift` lists what is shared, not with whom/role/open) | #2054 |
@@ -448,6 +448,17 @@ allows Fichero and Fichero Server (not the cause), and the engine made the Air's
 | `sharing.ios.unpaired-phone-opens-on-connect` | **[PARTIAL]** | `fichero/fichero/Services/EngineConfig+Launch.swift::iosLaunchPhase` | #5396 |
 | `sharing.badge.failed-change-is-shown` | **[PARTIAL]** | `fichero/fichero/Views/Sidebar/Sharing/LibrarySharingBadge.swift` (membersPopover.failureAlert) | #6361 |
 | `sharing.roles.owner-cannot-lower-own-role` | **[OK]** | `fichero-server/src/fichero_server/security/authz.py::set_role` ("cannot lower your own library role") | #5928 |
+| `sharing.remote-pairing-needs-https-and-a-pin` | **[OK]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_require_secure_pairing_transport` | #5049 |
+| `sharing.pair-code-is-single-use-and-rate-limited` | **[OK]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::pair_device`; `fichero-server/src/fichero_server/api/auth.py::_rate_limit_scope_from_request` | #5049 |
+| `sharing.device-token-stored-as-hash` | **[OK]** | `fichero-server/src/fichero_server/security/accounts.py::hash_token` | #5049 |
+| `sharing.library-not-given-keeps-nothing` | **[PARTIAL]** | `fichero/fichero/Services/PairingSequence.swift::confirmLibrary` | #3273 |
+| `sharing.multiuser-switch-only-from-the-socket` | **[BROKEN]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_set_multiuser_action` (via `POST /api/actions/invoke`, no socket check); `fichero-server/src/fichero_server/api/routes/auth/accounts.py::update_user` (owner password, no socket check) | #NEW-4, #5049, #3284 |
+| `sharing.hand-started-engine-stays-on-loopback` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/bind_host.py::resolve_bind_host` (0.0.0.0 accepted with the acknowledgement) | #NEW-5, #2603 |
+| `sharing.tailscale-never-funnel` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/tailscale_serve.py` (no funnel call, no guard) | #5311 |
+| `sharing.tailscale-cli-found-in-the-app` | **[OK]** | `fichero-server/src/fichero_server/security/tailscale_serve.py::tailscale_cli` | #5317 |
+| `sharing.clone-a-shared-library` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/library/sync.py::get_sync_manifest`; `fichero-cli/src/fichero_cli/__main__.py::library_clone` | #5239 |
+| `sharing.clone-carries-no-credential` | **[OK]** | `fichero-server/src/fichero_server/api/routes/library/sync.py::get_sync_object` | #5239 |
+| `sharing.keep-a-copy-in-sync` | **[GAP]** | none; `fichero-server/src/fichero_server/workflows/library_sync.py` (diff and resume core only) | #NEW-3, #5239, #2029 |
 
 ## 10. Live findings 2026-10-31: the five owner items, on every platform
 
@@ -1010,7 +1021,7 @@ internet. A second PERSON is a separate question (multi-user), answered by accou
 - `sharing.mac-pairs` — **[PARTIAL]** (→ #5049, read, not run) pairing sends the code to `POST /api/pair` with the pin
   enforced, checks health, and stores the token in the Keychain with its expiry, the pin, the host
   and the library path (`RemoteClientPairingFlow.swift`). Never run between two Macs (#5049).
-- `sharing.library-confirmed` — **[PARTIAL]** (#3273; pinned by `fichero/Tests/Unit/general/Transport/RemoteClientPairingLibraryConfirmTests.swift`, `RemoteClientPairingFlow.confirmLibraryAccess`) before opening, the Mac asks the host whether it may open the invite's library. Swift tests run only on the M4 (#4511); issue stays open with needs-your-test.
+- `sharing.library-confirmed` — **[PARTIAL]** (#3273; built in `fichero/fichero/Services/PairingSequence.swift::confirmLibrary`, pinned by `fichero/Tests/Unit/general/Sharing/PairingSequenceTests.swift`; the older `RemoteClientPairingFlow.confirmLibraryAccess` has no caller outside its own test) before opening, the Mac asks the host whether it may open the invite's library. Swift tests run only on the M4 (#4511); issue stays open with needs-your-test.
 - `sharing.guest-addresses-the-hosts-library` — **[PARTIAL]** (#5965; owner live 2026-10-20: a paired iPhone showed nothing and every request was refused "Rejected library path") a paired guest, Mac or iPhone, addresses a library the HOST serves and never sends its own local path to a remote host. The host's library comes from the pairing (the invite's library path); when the pairing carried none (a code-only pairing with a nearby Mac, an older invite), the guest asks the host which libraries its credential may open (`GET /api/authz/libraries`, app-wide, filtered to the credential) and adopts the host's. With several, the guest takes the host's global one, else the most recently used, WITHOUT asking (a choice for the owner to rule on later). When the host serves none, or cannot be asked (not signed in, a host too old to list libraries, unreachable), no library of the guest's own stays current and the guest says why in words (`GuestLibraryChoice.problemWords`); it sends no library header. One code path for the Mac guest and the iPhone (`LibraryManager.adoptHostLibraryWhenPairingCarriedNone`). The paired library is adopted BEFORE any library loads, and a remote host with a paired library never has the guest's own library loaded against it (`GuestLibraryChoice.mayLoad`, #6555: a paired iPad sent its container's `global.fichero` every two seconds); a load the host refuses as outside what it may open or not a package is not retried and the guest says so in words (`GuestLibraryChoice.refusedWords`). NOT TRUE YET on the screen (review 2026-11-20, #6754): the three sentences are stored in `LibraryManager.guestLibraryProblem`, which no view reads, so the guest shows an empty project; and on a device with no engine the window is mounted on the device's own reference until the connected edge, so its path can still reach the host at launch (`ios.project.problem-is-shown`, `ios.project.never-its-own-path` in `ui/iphone-ipad.md`). When the paired library replaces the guest's own, the replaced one's Activity poll and change stream stop (they sent the guest's local path to the host every two seconds), and the new one's start. On iPhone and iPad a sidebar row of a paired Mac's library opens and loads it (`SharedLibraryOpener.installOnDevice`); before, only the Mac installed that handler and the tap did nothing. The sidebar rebuilds and re-watches its stores when the open libraries are REPLACED, not only added or removed (adopting the paired library swaps the global reference for another with the same id; a count-only trigger left it watching the old stores, #6555). A window waiting on a remote host (an iPad has no engine) says it is connecting to that Mac, never that it is starting a server (`ConnectionPresentation.startingWords`). KNOWN, not fixed: the adopted host library still occupies the always-there project's slot, so the iPad's headless top section is the host's library rather than a local Global. Dropping the guest's own libraries never makes another LOCAL library current: only a library of the host, else none. KNOWN, older than this line: because the refusal is made before authentication, whether a given path is one this engine may open can still be told from its answer (a path oracle on the library header); this line does not change it. The host's refusal of a path it does not serve is made before authentication, so it NAMES NO LIBRARY of the host: it says the path is not one this engine serves and, for a `.fichero` path, to ask the connected Mac for its libraries after signing in. Tests (unrun, M4): `fichero-server/tests/unit/api/test_rejected_library_path_names_no_library_5965.py`, the two-engine `fichero-server/tests/integration/test_sharing_release_bar_5911.py` (an unauthenticated caller and a paired guest sending their own path get a 403 that names no host library), and the Swift `fichero/Tests/Unit/general/Models/GuestLibraryChoiceTests.swift` (the app half, `GuestLibraryChoice` and `LibraryManager`, needs compile).
 - `sharing.opens-the-library` — **[PARTIAL]** (→ #5049, read, not run) the second Mac switches its active host to the
   first, adopts the invite's library and lists the host's libraries from `/api/authz/libraries`;
@@ -1086,7 +1097,7 @@ internet. A second PERSON is a separate question (multi-user), answered by accou
 
 - `sharing.guest.forget-a-mac` — **[PARTIAL]** (#6662) a Mac this Mac has joined can be forgotten while it is live: Forget This Mac… in the context menu of the host's sidebar section heading and of each of its project rows, and Forget… on its row in Settings › Sharing › Connected Macs. Both ask first, naming the Mac: "Forget <Mac>? Its projects leave your sidebar; you can join again with a new code." Forget closes the Mac's shared projects, deletes the device token, the pinned certificate and the token's expiry for every address the Mac is known by, removes its sidebar section and any greyed row, and drops it from the paired-machine list the availability poll walks, so nothing dials it again; when it is the app's current host the pairing is forgotten too (`RemoteClientPairing.forgetPairing`). The app owns this (manager ruling 2026-11-17): the token, pin and paired-machine row are app-held (Keychain and UserDefaults), the engine holds none of them. The host keeps listing the device until it revokes it there. Built: `LibraryManager.forgetPairedMachine`, `ForgetMachinePrompt`; test `fichero/Tests/Unit/general/Sharing/ForgetPairedMacTests.swift` (written, Swift unbuilt, unrun on a Mac; the menus and the Settings list are unseen on screen).
 
-- `sharing.switch-from-cli` — **[GAP]** (→ #5751) Sharing and Multi-user can be read and set through one audited action (`sharing.set`), so the CLI/MCP and Settings share one path. Test: (not yet written: test_sharing_switch_action_to_spec.py).
+- `sharing.switch-from-cli` — **[PARTIAL]** (→ #5751) Sharing and Multi-user can be read and set through one audited action (`sharing.set`), so the CLI/MCP and Settings share one path. Test: (not yet written: test_sharing_switch_action_to_spec.py). Built (re-read 2026-12-01, was [GAP]): the Multi-user half is the audited action `sharing.set_multiuser` (`fichero-server/src/fichero_server/api/routes/auth/pairing.py::_set_multiuser_action`), which the CLI and MCP reach through `POST /api/actions/invoke`; no `sharing.set` action turns Sharing on or off, and the CLI only reads `GET /api/pair/sharing`. Under the socket-only ruling the network half of this line yields to `sharing.multiuser-switch-only-from-the-socket`.
 
 ### The two-machine test (next)
 
@@ -1144,6 +1155,84 @@ Behaviours sharing has that no line above states. Each was fixed by the audit.
 
 - `sharing.badge.failed-change-is-shown` — **[PARTIAL]** (#6361) a role change or a removal made from the sidebar's sharing badge that fails says so in an alert on the badge's popover, as the share sheet does. Built; the alert wiring on the badge has no test that fails without it (the prompt's own tests are in fichero/Tests/Unit/general/Sharing/SharingFailureAlertTests.swift). Test owed: one that shows the badge's popover alert for a failed change, which needs the badge's alert state in a testable type.
 - `sharing.roles.owner-cannot-lower-own-role` — **[OK]** (#5928) the engine refuses an owner's request to lower their own role on a project; another owner can lower it. Test: fichero-server/tests/unit/security/test_authz_share_edge_cases.py.
+
+### Folded from the old notes (2026-12-01)
+
+Lines from the older sharing notes (the consolidated sharing and pairing plan, the status and two-Mac checklist, the
+October plan, the live notes, the reviews and the remote library sync design) that are still true or still wanted and
+that no line above states. Tags were set by reading the code on 2026-12-01; nothing was run.
+
+#### Pairing and trust (engine)
+
+- `sharing.remote-pairing-needs-https-and-a-pin` — **[OK]** (→ #5049) minting or redeeming a pairing code from anywhere
+  but the Mac's own Unix socket or plain loopback is refused unless it arrives over https ("remote pairing requires https").
+  For any sharing address but `.ts.net` it is also refused (503, in words) while the engine holds no SPKI pin for its
+  certificate. Built: `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_require_secure_pairing_transport`;
+  tests `fichero-server/tests/integration/test_device_pairing_e2e.py`,
+  `fichero-server/tests/unit/security/test_pairing_auth_fork_adversarial.py`.
+- `sharing.pair-code-is-single-use-and-rate-limited` — **[OK]** (→ #5049) a pairing code works once and only until it
+  expires. Redeeming allows 5 tries a minute per caller, and a caller behind `tailscale serve` (who arrives from
+  loopback) is told apart by its Tailscale identity, so one person cannot lock pairing out for the others. Built:
+  `fichero-server/src/fichero_server/api/routes/auth/pairing.py::pair_device`,
+  `fichero-server/src/fichero_server/api/auth.py::_rate_limit_scope_from_request`; tests
+  `fichero-server/tests/unit/security/test_auth_accounts.py::test_pairing_is_rate_limited`,
+  `fichero-server/tests/unit/security/test_auth_helpers.py::test_rate_limit_scope_prefers_tailscale_identity_over_loopback_host`.
+- `sharing.device-token-stored-as-hash` — **[OK]** (→ #5049) the host keeps only a one-way hash of each device token and
+  session token, never the token itself, so a read of the host's account database gives no working credential. Built:
+  `fichero-server/src/fichero_server/security/accounts.py::hash_token`, used by `pairing.py::pair_device` and
+  `api/auth.py`; test `fichero-server/tests/unit/security/test_accounts.py::test_token_hash_is_stable_and_one_way`.
+- `sharing.library-not-given-keeps-nothing` — **[PARTIAL]** (→ #3273) after a code is redeemed, a link naming a project
+  the host does not give this device is refused in words, and the token just saved is discarded. Paths are compared in
+  the host's spelling, standardized and case-insensitive. A host that gives nothing, or a step that fails, also discards
+  the token. Built in Swift and not run on two Macs: `fichero/fichero/Services/PairingSequence.swift::confirmLibrary`;
+  test `fichero/Tests/Unit/general/Sharing/PairingSequenceTests.swift`.
+- `sharing.multiuser-switch-only-from-the-socket` — **[BROKEN]** (→ #NEW-4; umbrella #5049, #3284) only this Mac's own
+  app, over its Unix socket, turns Multi-user on or off and sets the owner password; a network caller never does.
+  Today `fichero-server/src/fichero_server/api/routes/auth/pairing.py::set_multiuser` and
+  `fichero-server/src/fichero_server/api/routes/auth/accounts.py::set_owner_password` refuse any transport but the socket
+  (403), but the same switch is reachable without that check: the action
+  `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_set_multiuser_action` through
+  `fichero-server/src/fichero_server/api/routes/system/actions_registry.py::invoke_action` (`POST /api/actions/invoke`,
+  and its undo and redo), and the owner's password through
+  `fichero-server/src/fichero_server/api/routes/auth/accounts.py::update_user` (`PATCH /api/users/{id}`). The
+  environment `FICHERO_MULTIUSER` still sets it too (`fichero-server/src/fichero_server/security/multiuser.py::multiuser_enabled`,
+  `::gate_env_at_start`, `pairing.py::_set_multiuser_action`,
+  `fichero-server/src/fichero_server/workflows/tools/cli_agent.py`).
+
+#### Transport
+
+- `sharing.hand-started-engine-stays-on-loopback` — **[PARTIAL]** (→ #NEW-5; #2603) an engine started by hand binds
+  loopback unless the shared-secret risk acknowledgement is set, and `::` is always refused. But `0.0.0.0` is still
+  accepted with the acknowledgement, which `sharing.listener-is-lan-only-not-wildcard` says never happens. Built:
+  `fichero-server/src/fichero_server/security/bind_host.py::resolve_bind_host`; tests
+  `fichero-server/tests/unit/security/test_bind_host.py`.
+- `sharing.tailscale-never-funnel` — **[PARTIAL]** (→ #5311) the engine reaches the tailnet only by `tailscale serve` to its
+  loopback port and never runs `tailscale funnel`. Today this holds only because the code does it that way: no guard
+  test fails on a `funnel` call. Code: `fichero-server/src/fichero_server/security/tailscale_serve.py` (no funnel call).
+- `sharing.tailscale-cli-found-in-the-app` — **[OK]** (→ #5317) when `tailscale` is not on PATH, the engine uses the CLI
+  inside the Tailscale application bundle, so a Mac that only has Tailscale installed as an application still gets its forward. Built:
+  `fichero-server/src/fichero_server/security/tailscale_serve.py::tailscale_cli`; test
+  `fichero-server/tests/unit/security/test_tailscale_serve.py`.
+
+#### Copying a shared library
+
+- `sharing.clone-a-shared-library` — **[PARTIAL]** (→ #5239) a device that may read a shared library can pull a full copy
+  of it (its files and a consistent database image) over the same sharing address and device token. A rerun after an
+  interruption moves only what is still missing, and these routes are guarded exactly like the read routes. Push, a
+  commit that lands the copy through the host's engine, and any app surface are not built. Built:
+  `fichero-server/src/fichero_server/api/routes/library/sync.py::get_sync_manifest`, `::get_sync_object`;
+  `fichero-cli/src/fichero_cli/__main__.py::library_clone`; test
+  `fichero-server/tests/unit/api/test_library_sync_routes.py` (no CLI test).
+- `sharing.clone-carries-no-credential` — **[OK]** (→ #5239) a copied library carries no one's credentials and no
+  derived data. Device tokens, sessions and keys live in the host's account database, never in the package. Only `files/`
+  objects and the database image are sent, and the receiving engine remakes renditions and vectors. Built:
+  `fichero-server/src/fichero_server/api/routes/library/sync.py::get_sync_object`; test
+  `fichero-server/tests/unit/api/test_library_sync_routes.py::test_object_rejects_non_files_non_db_rel`.
+- `sharing.keep-a-copy-in-sync` — **[GAP]** (→ #NEW-3; #5239, #2029) keeping a copied library up to date with its host
+  is one switch on that pairing, off by default. When it is on, the host's changes follow on a debounced tick at
+  background priority, and the copy says whether it may be edited here. Who writes a synced copy is the owner's open
+  question (`## Open questions`); one writer is recommended until a multi-writer design exists (#2029). Code: none;
+  `fichero-server/src/fichero_server/workflows/library_sync.py` has the diff and resume core only.
 
 ## Build order
 
