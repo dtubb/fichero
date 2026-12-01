@@ -30,6 +30,10 @@ def world(tmp_path, monkeypatch):
     base = g(root, "rev-parse", "HEAD")
     pinned = tmp_path / "pinned"
     subprocess.run(["git", "clone", "-q", str(root), str(pinned)], check=True)
+    public = tmp_path / "public.git"  # the repo's public remote: an empty runner clone is seeded from its land branch
+    subprocess.run(["git", "clone", "-q", "--bare", str(root), str(public)], check=True)
+    subprocess.run(["git", "-C", str(public), "update-ref", "refs/heads/integration", base], check=True)
+    g(root, "remote", "add", "origin", str(public))
     (root / "ci" / "check_a.py").write_text("print('the worker rewrote the guard')\n")  # a tampered pinned file
     (root / "src" / "m.py").write_text("x = 2\n")
     (root / "tests").mkdir()
@@ -153,3 +157,23 @@ def test_a_sha_the_pro_lacks_is_named_before_any_bundling(world):
     with pytest.raises(OSError, match="not a commit"):
         check_tool.runner_prep.prepare(check_tool._ssh, "h", str(gate / "run-y"), spec)
     assert not sent, "nothing reached the runner"
+
+
+def test_an_empty_runner_clone_is_seeded_from_the_public_remote_then_gets_a_small_bundle(world):
+    root, pinned, gate, base, head, cfg, sent = world
+    full = len(subprocess.run(["git", "-C", str(root), "bundle", "create", "-", "HEAD"], capture_output=True).stdout)
+    tree = check_tool._scratch_tree(root, head, pinned, cfg, lazy=True, since=base)
+    rdir = Path(check_tool._ship(tree, cfg))
+    assert g(gate / "repo", "cat-file", "-t", base) == "commit", "the clone was seeded with the land branch first"
+    assert g(rdir, "rev-parse", "HEAD") == head
+    assert 0 < max(n for _s, n in sent) < full, "only the missing commits were bundled"
+    check_tool._drop_remote(cfg)
+
+
+def test_a_failed_seed_names_the_real_stderr_not_the_command(world):
+    root, pinned, gate, base, head, cfg, sent = world
+    g(root, "remote", "set-url", "origin", str(gate / "no-such-remote"))
+    tree = check_tool._scratch_tree(root, head, pinned, cfg, lazy=True, since=base)
+    with pytest.raises(OSError, match="seeding the clone failed: .*no-such-remote") as e:
+        check_tool._ship(tree, cfg)
+    assert len(str(e.value).split("failed: ", 1)[1]) <= 300

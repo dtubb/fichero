@@ -13,6 +13,8 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
+from fichero_builder import client
+
 
 @dataclass
 class TreeSpec:
@@ -94,11 +96,27 @@ def _prepare(ssh, host: str, rdir: str, spec: TreeSpec) -> dict:
         for s in shas:
             if s and _git(src, "cat-file", "-e", f"{s}^{{commit}}").returncode:
                 raise OSError(f"{s[:12]} is not a commit in {src}: nothing to send to {host}")
-    probe = ssh(host, f"cd {shlex.quote(gate)} && {{ [ -d repo/.git ] || git init -q repo; }} && cd repo && for s in {' '.join(wanted)} {shlex.quote(spec.since) if spec.since else 'HEAD'}; do "
-                      'git cat-file -e "$s^{commit}" 2>/dev/null || echo "missing $s"; done', 60)
-    if probe.returncode:
-        raise OSError(f"{host}: no clone: {probe.stderr.decode(errors='replace').strip()[-200:]}")
-    missing = {ln.split()[1] for ln in probe.stdout.decode().splitlines() if ln.startswith("missing ")}
+    probe_script = (f"cd {shlex.quote(gate)} && {{ [ -d repo/.git ] || git init -q repo; }} && cd repo && "
+                    'git rev-parse -q --verify HEAD >/dev/null || echo "empty"; '
+                    f"for s in {' '.join(wanted)} {shlex.quote(spec.since) if spec.since else 'HEAD'}; do "
+                    'git cat-file -e "$s^{commit}" 2>/dev/null || echo "missing $s"; done')
+
+    def probe() -> tuple[bool, set]:
+        r = ssh(host, probe_script, 60)
+        if r.returncode:
+            raise OSError(f"{host}: no clone: {r.stderr.decode(errors='replace').strip()[-300:]}")
+        lines = r.stdout.decode().splitlines()
+        return "empty" in lines, {ln.split()[1] for ln in lines if ln.startswith("missing ")}
+    empty, missing = probe()
+    if empty or (spec.since and spec.since in missing):  # a clone with no history is seeded from the public remote, so the bundle holds only what is missing
+        url = _git(spec.repo, "remote", "get-url", "origin")
+        if url.returncode:
+            raise OSError(f"{host}: clone has no history and {spec.repo} has no origin to seed it from")
+        branch = client.land_branch(spec.pinned or spec.repo)
+        seed = ssh(host, f"cd {shlex.quote(repo)} && git fetch -q {shlex.quote(url.stdout.decode().strip())} +refs/heads/{shlex.quote(branch)}:refs/builder/seed", 600)
+        if seed.returncode:
+            raise OSError(f"{host}: seeding the clone failed: {seed.stderr.decode(errors='replace').strip()[-300:]}")
+        _, missing = probe()
     since = "" if spec.since in missing or not spec.since or _git(spec.repo, "cat-file", "-e", f"{spec.since}^{{commit}}").returncode else spec.since
     sent, pro_s = 0, 0.0
     for src, shas in ((spec.repo, [s for s in (spec.sha, spec.checkout_sha) if s in missing]), (spec.pinned, [pin] if pin in missing else [])):
@@ -112,7 +130,7 @@ def _prepare(ssh, host: str, rdir: str, spec: TreeSpec) -> dict:
         up = ssh(host, f"cd {shlex.quote(repo)} && cat > ../in-{rdir.rsplit('/', 1)[1]}.bundle && git fetch -q ../in-{rdir.rsplit('/', 1)[1]}.bundle {refs}; rc=$?; "
                        f"rm -f ../in-{rdir.rsplit('/', 1)[1]}.bundle; exit $rc", 600, data)
         if up.returncode:
-            raise OSError(f"{host}: fetch failed: {up.stderr.decode(errors='replace').strip()[-200:]}")
+            raise OSError(f"{host}: fetch failed: {up.stderr.decode(errors='replace').strip()[-300:]}")
     q = shlex.quote
     steps = [f"cd {q(repo)}", "git worktree prune", f"git worktree add --detach -q {q(rdir)} {spec.sha}", f"cd {q(rdir)}",
              # verified at the exact sha before anything is laid over it
