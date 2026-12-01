@@ -5137,7 +5137,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   steps stay held and the stage is reviewed again after the fix. A merge train and a base that moves between the review
   and the landing are not covered. While the lane's session is writing a later step, a READY lands the stage without
   stopping that session or moving the cursor (a refused landing blocks its step the same way), and a NOT READY waits until
-  that step is no longer active. A NOT READY found while a step of a later stage is held does not send a fix brief (its commits would sit under that stage's held head): it blocks the stage's last step. The review reads the ladder file copied when the last held step was held, not the lane's
+  that step is no longer active. A NOT READY found while a step of a later stage is held does not send a fix brief (its commits would sit under that stage's held head): it blocks the stage's last step. A split step (one with a `part2`) is never held: it lands at once and lands the held steps of its own stage (not another stage's) by the same landing as a READY stage review (alerts closed, issues reconciled). The review reads the ladder file copied when the last held step was held, not the lane's
   live one. Today every step has its own review: the review sinks of 2026-11-30. Test:
   fichero-builder/tests/test_loop.py (three steps of one stage: one review, three landings in order; a finding naming
   step 1.2's file sends only 1.2; the default off reviews no stage;

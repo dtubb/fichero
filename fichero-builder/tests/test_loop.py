@@ -2830,8 +2830,11 @@ def test_a_split_step_is_not_held_and_lands_with_its_part2_pushed_and_queued(sta
     stage_lane(state, True)
     lanes = queue.load()
     lanes[0]["steps"][1]["part2"] = "m1-part2"
+    lanes[0]["steps"][0]["issues"] = [7001]
     queue.save(lanes)
     fake = StageFake()
+    reconciled = []
+    fake.procs.reconcile = lambda lane, step, head: (reconciled.append((step["step"], step["issues"], head)) or [])
     pushed = []
     fake.procs.push_part2 = lambda lane, branch: (pushed.append(branch) or 0, "abc1234 the rest")
     queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
@@ -2840,6 +2843,7 @@ def test_a_split_step_is_not_held_and_lands_with_its_part2_pushed_and_queued(sta
     steps_ = queue.load()[0]["steps"]
     assert {s["state"] for s in steps_ if s["step"] in ("1.1", "1.2")} == {"landed"}, "the held sibling lands with the split step"
     assert [h for h, _ in fake.landed_calls if h == "h1.1"] == [], "h1.1 is never landed after h1.2 carried it"
+    assert ("1.1", [7001], "h1.2") in reconciled, "the held sibling's issues are reconciled when it lands with the split step"
 
 
 def test_per_stage_off_reviews_no_stage_and_lands_each_step(state):

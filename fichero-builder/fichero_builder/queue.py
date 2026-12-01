@@ -767,6 +767,14 @@ def send_fix(lane: dict, s: dict, text: str, findings: str, why: str, procs: Pro
     move(s, "queued", f"fix brief, round {s['rounds']}, in a new session: {why}")
 
 
+def land_held(procs: Procs, lane: dict, x: dict, head: str, why: str, move, chains: dict | None) -> None:
+    """The one landing of a held step: its alerts close, it moves to landed, its issues reconcile."""
+    close_alerts(lane["id"], x["step"], f"the step landed at {head[:9]}")
+    move(x, "landed", why)
+    if procs.reconcile:
+        reconcile_landed(procs, lane, x, head, chains)
+
+
 def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, push: bool, move, block) -> bool:
     """local.speed.one-review-per-stage: once every step of the first held step's stage is held or landed, ONE review reads the stage's
     range (in the chain pool; inline when `chains` is None). READY lands the held steps in order; a NOT READY sends the earliest step
@@ -816,12 +824,9 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
                 block(x, output)
                 return True
             done.add(x["head"])
-            close_alerts(lane["id"], x["step"], f"the step landed at {x['head'][:9]}")
-            move(x, "landed", f"landed {x['head'][:9]} after the stage review" + (" (pushed)" if push else " (not pushed)"))
+            land_held(procs, lane, x, x["head"], f"landed {x['head'][:9]} after the stage review" + (" (pushed)" if push else " (not pushed)"), move, chains)
             while lane["cursor"] < len(steps) and steps[lane["cursor"]]["state"] == "landed":
                 lane["cursor"] += 1
-            if procs.reconcile:
-                reconcile_landed(procs, lane, x, x["head"], chains)
         if writing:  # the session is mid-step on a later stage: it is neither stopped nor told it moved on
             lane["session_steps"] = lane.get("session_steps", 0) + len(held)
         else:
@@ -1367,8 +1372,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         left = [] if procs.reconcile else procs.still_open(lane, s)  # the reconcile (below) is off the loop; without one the plain open check
         close_alerts(lane["id"], s["step"], f"the step landed at {r['head'][:9]}")
         for x in lane["steps"][:lane["cursor"]]:  # held siblings of this step's stage: their commits are in this head and its review read them
-            if x["state"] == "held":
-                move(x, "landed", f"landed with {s['step']} at {r['head'][:9]}")
+            if x["state"] == "held" and stage_key(x["step"]) == stage_key(s["step"]):
+                land_held(procs, lane, x, r["head"], f"landed with {s['step']} at {r['head'][:9]}", move, chains)
         lane["cursor"] += 1  # ONE write ends the landing: the step is landed and the cursor is past it in the same store, so no `builder done` can run between the two
         if s.get("part2"):  # a split step: its rest is the next step of this lane, so the lane is not landed until it is
             brief = Path(s["brief"]).with_name(f"brief-{lane['id']}-{s['step']}-part2.txt")
