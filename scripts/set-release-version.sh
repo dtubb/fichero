@@ -81,7 +81,11 @@ done
 # sub-number and the beta flag, so FICHERO_RELEASE_VERSION=<ver> stamps exactly <ver>.
 PIN_N=""
 if [[ "$DATE" =~ ^([0-9]{4}\.[0-9]{2}\.[0-9]{2})(\.([0-9]+))?(-beta)?$ ]]; then
-  DATE="${BASH_REMATCH[1]}"; PIN_N="${BASH_REMATCH[3]:-1}"
+  # Pin the sub-number only when the argument carries one (.N or -beta); a bare date takes the
+  # next free same-day number (FICHERO_RELEASE_SEQ honoured), so a second same-day run does not
+  # restamp the first release's version.
+  DATE="${BASH_REMATCH[1]}"
+  if [ -n "${BASH_REMATCH[3]}" ] || [ -n "${BASH_REMATCH[4]}" ]; then PIN_N="${BASH_REMATCH[3]:-1}"; fi
   [ -z "${BASH_REMATCH[4]}" ] || BETA=true
 fi
 [[ "$DATE" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}$ ]] \

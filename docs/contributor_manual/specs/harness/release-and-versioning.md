@@ -179,40 +179,43 @@ The 2026.11.22 nightly took about four hours of manager hand work; a manual fix 
 `scripts/nightly-release.sh` runs it on the Pro (the only Mac with a Developer ID); its rules are in
 `scripts/nightly_release.py`, tested in `fichero-server/tests/unit/scripts/test_nightly_release.py`.
 
-- `release.nightly.one-command` — **[PARTIAL]** stages in order: freeze, pause, disk, version, verify, build and publish,
+- `release.nightly.one-command` — **[PARTIAL]** (#6665) stages in order: freeze, pause, disk, version, verify, build and publish,
   merge, restore, testflight. The candidate is the `origin/integration` head, written to the run's state file. A failed
   stage stops the run, and the next run resumes at that stage, not at the top; a build that failed on disk frees from the
   list and goes on with `release-all.sh --skip-app-build` once the app is staged. Each step texts the owner through
-  `release_guard.py notify`. Not yet run end to end on the Pro. *Test:* `test_nightly_release.py` (stage order, resume, build
-  arguments); `test_release_scripts.py` (stage list, no push of main).
+  `release_guard.py notify`. Not yet run end to end on the Pro. *Test:* `fichero-server/tests/unit/scripts/test_nightly_release.py` (stage order, resume, build
+  arguments); `fichero-server/tests/unit/scripts/test_release_scripts.py` (stage list, no push of main).
 - `release.nightly.lanes-paused` — **[OK]** every lane with unfinished work is paused with `builder queue pause`
   (a lane already paused stays paused when the run ends); the run resumes only the lanes it paused. `[queue].workers = 0`
-  starts no session (it was `max(workers, lanes)`, so it did not). *Test:* `test_nightly_release.py`
+  starts no session (it was `max(workers, lanes)`, so it did not). *Test:* `fichero-server/tests/unit/scripts/test_nightly_release.py`
   (`lanes_to_pause`), `fichero-builder/tests/test_queue_verb.py` (`worker_slots`).
-- `release.nightly.disk-from-a-fixed-list` — **[OK]** the run measures free space and frees only: Time Machine local
+- `release.nightly.disk-from-a-fixed-list` — **[OK]** (harness-only, builder tooling) the run measures free space and frees only: Time Machine local
   snapshots, `*/fichero-api-client/.build`, jcodemunch indexes of removed or paused worktrees, the worker pip cache,
   Sparkle's downloaded installers (`FICHERO_NIGHTLY_SPARKLE_CACHE`), and the release tree's Xcode Intermediates once the
-  app is staged. Each is logged with its size, in that order, until enough is free. A path off the list, or under `venv-*`,
+  release is staged. Each is logged with its size, in that order, until enough is free. A path off the list, or under `venv-*`,
   `.venv` or a `DerivedData`, is refused before anything is removed. Under about 10 GB after the whole list it refuses and
-  says how much is missing. *Test:* `test_nightly_release.py`.
+  says how much is missing. *Test:* `fichero-server/tests/unit/scripts/test_nightly_release.py`.
 - `release.nightly.version-always-stamped` — **[OK]** `FICHERO_RELEASE_VERSION=<ver>` calls
   `set-release-version.sh <ver>` in `release-all.sh` and `build-release-dmg.sh` instead of skipping the stamp (the
   "operator controls the version" path is gone); the stamp takes a full `YYYY.MM.DD[.N][-beta]`. After it,
   `release_guard.py check-stamp` refuses unless `MARKETING_VERSION` and the engine version equal it. *Test:*
-  `test_release_guard.py`, `test_set_release_version_xcconfig.py`.
+  `fichero-server/tests/unit/scripts/test_release_guard.py`, `fichero-server/tests/unit/scripts/test_set_release_version_xcconfig.py`.
 - `release.nightly.publish-guards` — **[OK]** before publishing, the run refuses when `v<version>` exists on another
   commit than the candidate, or when the version is not newer than the live appcast's newest (an unreadable or empty feed
-  refuses too). *Test:* `test_nightly_release.py`.
-- `release.nightly.verify-reported-not-gating` — **[PARTIAL]** `verify_all.sh --full` runs on the check runner in a fresh clone
+  refuses too). *Test:* `fichero-server/tests/unit/scripts/test_nightly_release.py`.
+- `release.nightly.verify-reported-not-gating` — **[PARTIAL]** (#6665) `verify_all.sh --full` runs on the check runner in a fresh clone
   at the candidate, in parallel with the build, with `.venv` and `fichero-server/.venv` linked to
   `FICHERO_NIGHTLY_VENV`, swiftlint on `PATH`, and the machine's `GATE_FOOTPRINT_MB` and phase timeout; its result is in the
   text, and a red result does not block a dev release. Not covered by a test (it needs the check runner).
-- `release.nightly.merge-by-pr` — **[PARTIAL]** after publishing, a PR `integration` to `main` is opened and merged at the
+- `release.nightly.merge-by-pr` — **[PARTIAL]** (#6665) after publishing, a PR `integration` to `main` is opened and merged at the
   released sha; `main` is never pushed. Not covered by a test (it needs GitHub).
-- `release.nightly.testflight-where-signed` — **[PARTIAL]** TestFlight runs from the M4 Air only when it has an Apple
+- `release.nightly.testflight-where-signed` — **[PARTIAL]** (#6665) TestFlight runs from the M4 Air only when it has an Apple
   Distribution identity; otherwise it is skipped and the text says why. Not covered by a test.
-- `release.nightly.resume-from-stage` — **[OK]** `release-all.sh --skip-app-build` is handed to the DMG stage and keeps the
-  staged app's build number. *Test:* `test_set_release_version_xcconfig.py`.
+- `release.nightly.resume-from-stage` — **[OK]** (harness-only, release tooling) the release script's resume flag (the skip-build one) is handed to the
+  DMG stage and keeps the staged build number. *Test:* `fichero-server/tests/unit/scripts/test_set_release_version_xcconfig.py`.
+- `release.nightly.same-day-number` — **[OK]** `set-release-version.sh <ver>` pins the same-day number only when the
+  argument carries `.N` or `-beta`; a bare date takes the next free same-day number (`FICHERO_RELEASE_SEQ` honoured), so a
+  second run on one day does not restamp the first release's version. *Test:* `fichero-server/tests/unit/scripts/test_set_release_version_xcconfig.py`.
 
 ## Release notes — two artifacts, different owners
 

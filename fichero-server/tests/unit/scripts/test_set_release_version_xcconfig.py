@@ -247,6 +247,32 @@ def test_a_full_version_argument_stamps_exactly_that_version(tmp_path: Path) -> 
     assert 'version = "2026.7.31b2"' in (root / "fichero-server" / "pyproject.toml").read_text(encoding="utf-8")
 
 
+def test_a_bare_date_takes_the_next_free_same_day_number_and_a_pinned_one_keeps_its_own(tmp_path: Path) -> None:
+    """release.nightly.same-day-number: only `.N` or `-beta` pins the sub-number; a bare date counts the day's tags."""
+    root = _make_fixture(tmp_path)
+    git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    subprocess.run([*git, "tag", "v2026.07.31"], check=True)
+    (root / "RELEASE_NOTES.md").write_text("## 2026.07.31.2\n\n- notes\n", encoding="utf-8")
+    env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(tmp_path)}
+    result = subprocess.run(
+        ["bash", str(root / "scripts" / "set-release-version.sh"), "2026.07.31"],
+        capture_output=True, text=True, env=env, check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    xcconfig = (root / "fichero" / "Configs" / "Version.xcconfig").read_text(encoding="utf-8")
+    assert "MARKETING_VERSION = 2026.07.31.2\n" in xcconfig
+    # A sub-number in the argument is pinned, whatever the tags say.
+    (root / "RELEASE_NOTES.md").write_text("## 2026.07.31.5\n\n- notes\n", encoding="utf-8")
+    result = subprocess.run(
+        ["bash", str(root / "scripts" / "set-release-version.sh"), "2026.07.31.5"],
+        capture_output=True, text=True, env=env, check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "MARKETING_VERSION = 2026.07.31.5\n" in (root / "fichero" / "Configs" / "Version.xcconfig").read_text(encoding="utf-8")
+
+
 def test_a_pinned_version_is_stamped_by_both_release_scripts() -> None:
     """The 'operator controls version, not auto-stamping' path is gone: a pinned version calls the stamp with it."""
     for name in ("release-all.sh", "build-release-dmg.sh"):
