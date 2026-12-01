@@ -5566,7 +5566,8 @@ there are. Session hosts come last because nothing before them needs more than e
   commit is refused). The Pro makes a head or base tree only for a rung that runs on the Pro. No tar, no copy of a tree.
   The rung's row carries `prep_s`, `bundle_bytes`, `pro_s` and `prep_where`. Test: fichero-builder/tests/test_runner_prep.py
   (the bundle holds only missing commits; a wrong sha or a dirty tree stops before the pinned files are laid; a
-  pinned copy that differs from its commit is refused).
+  pinned copy that differs from its commit is refused; a dirty unregistered checkout is refused as an OSError so the rung
+  runs here; the bundle's private ref is unique per call; the runner deletes its fetched refs after making the tree).
 
 ### Stage 12 — speed and cost (review of 2026-11-30)
 

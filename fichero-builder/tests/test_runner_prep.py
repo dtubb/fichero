@@ -118,3 +118,30 @@ def test_a_pinned_copy_that_differs_from_its_commit_is_refused_never_judged_by_a
     with pytest.raises(OSError, match="differs from its commit"):
         check_tool._ship(tree, cfg)
     assert not check_tool._SHIPPED
+
+
+def test_a_dirty_unregistered_root_is_refused_as_a_down_runner_not_a_crash(world):
+    root, pinned, gate, base, head, cfg, sent = world
+    (root / "untracked.txt").write_text("x")
+    with pytest.raises(OSError):
+        check_tool._ship(root, cfg)
+
+
+def test_a_wrong_sha_stops_before_the_pinned_files_are_laid(world, monkeypatch):
+    root, pinned, gate, base, head, cfg, sent = world
+    tree = check_tool._scratch_tree(root, head, pinned, cfg, lazy=True, since=base)
+    real = check_tool._ssh
+
+    def dirty(host, script, timeout_s, stdin=None):  # the runner's tree is not clean when it is verified
+        if "git worktree add" in script:
+            script = script.replace("&& [ -z", "&& touch stray.txt && [ -z")
+        return real(host, script, timeout_s, stdin)
+    monkeypatch.setattr(check_tool, "_ssh", dirty)
+    with pytest.raises(OSError):
+        check_tool._ship(tree, cfg)
+    assert not list(gate.glob("run-*/ci/check_a.py")), "the pinned files are laid only after the verify"
+    assert not list((gate / "repo" / ".git").glob("refs/builder/check/*")), "no ref left in the runner's clone"
+    monkeypatch.undo()
+    wrong = check_tool.runner_prep.TreeSpec(repo=str(root), sha="0" * 40)
+    with pytest.raises(OSError):
+        check_tool.runner_prep.prepare(real, "h", str(gate / "run-x"), wrong)

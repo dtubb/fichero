@@ -10,6 +10,7 @@ import shlex
 import subprocess
 import threading
 import time
+import uuid
 from dataclasses import dataclass, field
 
 
@@ -42,7 +43,7 @@ def spec_of_checkout(path: str) -> TreeSpec:
     from commits, so an uncommitted file would never reach it."""
     sha = _head(path)
     if not sha or _git(path, "status", "--porcelain").stdout.strip():
-        raise ValueError(f"{path} is not a clean git checkout: a runner makes its tree from a commit")
+        raise OSError(f"{path} is not a clean git checkout: a runner makes its tree from a commit")
     return TreeSpec(repo=path, sha=sha, dest=path)
 
 
@@ -58,7 +59,8 @@ def pinned_sha(spec: TreeSpec) -> str:
 
 def _bundle(repo: str, shas: list[str], since: str) -> bytes:
     """A bundle of `shas` without `since`'s history, through private refs that are deleted again (never a branch, never pushed)."""
-    refs = {f"refs/builder/check/{s[:12]}": s for s in shas}
+    tag = uuid.uuid4().hex[:8]  # two runs bundling one commit at once must not delete each other's ref
+    refs = {f"refs/builder/check/{tag}-{s[:12]}": s for s in shas}
     try:
         for ref, s in refs.items():
             _git(repo, "update-ref", ref, s)
@@ -88,7 +90,7 @@ def _prepare(ssh, host: str, rdir: str, spec: TreeSpec) -> dict:
     repo = f"{gate}/repo"
     pin = pinned_sha(spec)
     wanted = [s for s in dict.fromkeys([spec.sha, spec.checkout_sha, pin]) if s]
-    probe = ssh(host, f"cd {shlex.quote(gate)} && {{ [ -d repo/.git ] || git init -q repo; }} && cd repo && for s in {' '.join(wanted)} {spec.since or 'HEAD'}; do "
+    probe = ssh(host, f"cd {shlex.quote(gate)} && {{ [ -d repo/.git ] || git init -q repo; }} && cd repo && for s in {' '.join(wanted)} {shlex.quote(spec.since) if spec.since else 'HEAD'}; do "
                       'git cat-file -e "$s^{commit}" 2>/dev/null || echo "missing $s"; done', 60)
     if probe.returncode:
         raise OSError(f"{host}: no clone: {probe.stderr.decode(errors='replace').strip()[-200:]}")
@@ -102,7 +104,7 @@ def _prepare(ssh, host: str, rdir: str, spec: TreeSpec) -> dict:
         data = _bundle(src, list(dict.fromkeys(shas)), since)
         pro_s += time.time() - b0
         sent += len(data)
-        refs = " ".join(f"refs/builder/check/{s[:12]}:refs/builder/check/{s[:12]}" for s in dict.fromkeys(shas))
+        refs = "'refs/builder/check/*:refs/builder/check/*'"
         up = ssh(host, f"cd {shlex.quote(repo)} && cat > ../in-{rdir.rsplit('/', 1)[1]}.bundle && git fetch -q ../in-{rdir.rsplit('/', 1)[1]}.bundle {refs}; rc=$?; "
                        f"rm -f ../in-{rdir.rsplit('/', 1)[1]}.bundle; exit $rc", 600, data)
         if up.returncode:
@@ -115,7 +117,8 @@ def _prepare(ssh, host: str, rdir: str, spec: TreeSpec) -> dict:
         steps.append(f"git checkout -q {spec.checkout_sha} -- {' '.join(map(q, spec.checkout_files))}")
     if spec.overlay:
         steps.append(f"git archive {pin} -- {' '.join(map(q, spec.overlay))} | tar -x -C {q(rdir)}")
-    made = ssh(host, " && ".join(steps), 600)
+    forget = f"git -C {q(repo)} for-each-ref --format='%(refname)' refs/builder/check | xargs -n1 git -C {q(repo)} update-ref -d"  # the worktree keeps its commit; the refs only grow the clone
+    made = ssh(host, " && ".join(steps) + f"; rc=$?; {forget}; exit $rc", 600)
     if made.returncode:
         raise OSError(f"{host}: tree not made at {spec.sha[:9]}: {(made.stderr.decode(errors='replace').strip() or 'verification failed')[-200:]}")
     return {"prep_s": round(time.time() - t0, 2), "bundle_bytes": sent, "pro_s": round(pro_s, 2)}
