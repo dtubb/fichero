@@ -2837,6 +2837,9 @@ def test_a_split_step_is_not_held_and_lands_with_its_part2_pushed_and_queued(sta
     queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
     assert pushed == ["m1-part2"]
     assert "1.2-part2" in [s["step"] for s in queue.load()[0]["steps"]]
+    steps_ = queue.load()[0]["steps"]
+    assert {s["state"] for s in steps_ if s["step"] in ("1.1", "1.2")} == {"landed"}, "the held sibling lands with the split step"
+    assert [h for h, _ in fake.landed_calls if h == "h1.1"] == [], "h1.1 is never landed after h1.2 carried it"
 
 
 def test_per_stage_off_reviews_no_stage_and_lands_each_step(state):

@@ -1366,6 +1366,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             s["issues"] = [n for n in s["issues"] if n not in gone]
         left = [] if procs.reconcile else procs.still_open(lane, s)  # the reconcile (below) is off the loop; without one the plain open check
         close_alerts(lane["id"], s["step"], f"the step landed at {r['head'][:9]}")
+        for x in lane["steps"][:lane["cursor"]]:  # held siblings of this step's stage: their commits are in this head and its review read them
+            if x["state"] == "held":
+                move(x, "landed", f"landed with {s['step']} at {r['head'][:9]}")
         lane["cursor"] += 1  # ONE write ends the landing: the step is landed and the cursor is past it in the same store, so no `builder done` can run between the two
         if s.get("part2"):  # a split step: its rest is the next step of this lane, so the lane is not landed until it is
             brief = Path(s["brief"]).with_name(f"brief-{lane['id']}-{s['step']}-part2.txt")
