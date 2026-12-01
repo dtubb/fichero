@@ -334,7 +334,9 @@ def test_a_batch_that_edits_a_guard_is_judged_by_the_pinned_one(tmp_path):
     _git(r, "commit", "-q", "-m", "batch")
     head = _git(r, "rev-parse", "HEAD")
     wf = _guards_wf()
-    env = {**os.environ, "HEAD_SHA": head, "PINNED_SHA": pinned, "GUARDS": "check_a check_b"}
+    # the runner's python3 has tomllib (3.12 on ubuntu-latest); a check machine's /usr/bin/python3 may be 3.9: use this one
+    env = {**os.environ, "HEAD_SHA": head, "PINNED_SHA": pinned, "GUARDS": "check_a check_b",
+           "PATH": os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")}
     subprocess.run(["bash", "-euo", "pipefail", "-c", _between(wf, "# overlay: from here", "# overlay: to here")], cwd=r, env=env, check=True, capture_output=True)
     assert (r / "scripts" / "check_a.py").read_text().startswith("import sys"), "the pinned guard is in the tree, not the batch's"
     assert (r / "code.py").exists(), "the rest of the tree is the batch head"
@@ -355,6 +357,7 @@ def test_the_guards_workflow_needs_no_secret_and_runs_only_when_dispatched():
     assert "workflow_dispatch:" in on and "push:" not in on and "pull_request" not in on, "only the loop's dispatch starts it: fork-safe"
     assert "secrets." not in wf and "permissions:\n  contents: read" in wf
     assert "persist-credentials: false" in wf, "no token is left in the checkout the batch's code runs in"
+    assert "enable-cache: false" in wf and "actions/cache" not in wf, "the batch's code runs here: nothing it writes is saved in the land branch's cache"
     assert "run-name: guards ${{ inputs.key }}" in wf
     assert "${{ inputs." not in wf.split("steps:", 1)[1], "inputs reach the scripts as environment variables, never spliced into a shell line"
 
@@ -489,3 +492,6 @@ def test_in_report_mode_the_trains_swift_verdicts_hosted_and_local_are_both_reco
     assert res.result == "green" and res.landed == ["a/1", "b/2"], "report mode: the local result stands"
     assert {k: res.ci["swift"][k] for k in want} == want
     assert res.ci["swift"]["minutes"] == (30.0 if hosted else 0)
+    req = ci.land_on_checks(_swift_res(*local), ci.Cfg(train="required", xcode_cloud_hours_month=25), FakeHosted({"cand": [checks]}, jobs_of=h.jobs_of),
+                            "base", lambda m: None, clock=clock, sleep=clock.sleep)
+    assert {k: req.ci["swift"][k] for k in want} == want, "required mode records the comparison too"

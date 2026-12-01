@@ -415,7 +415,8 @@ def land_on_checks(res, cfg: Cfg, h: Hosted | None, base: str, alert: Callable[[
                   "agreed": None if v.fallback or v.timeout else v.ok == local_green, "flaky": v.flaky, "swift": swift_compared(h, res)}
         return res
     v = judge(h, res.candidate, base, cfg, alert, push_base=lambda: h.push(base, branch(res.id) + "-base"), clock=clock, sleep=sleep)
-    res.ci = {"mode": "required", "checks": v.checks, "minutes": v.minutes, "fallback": v.fallback, "flaky": v.flaky, "cases": v.cases}
+    res.ci = {"mode": "required", "checks": v.checks, "minutes": v.minutes, "fallback": v.fallback, "flaky": v.flaky, "cases": v.cases,
+              "swift": swift_compared(h, res)}
     if v.fallback:
         journal.append("ci", state="ci-fallback", train=res.id, detail=v.fallback + ": the whole suites run on the local runners")
         ok, out = run_local(res.candidate) if run_local else (True, "")
@@ -457,8 +458,8 @@ def swift_compared(h: Hosted, res) -> dict:
             if job:
                 steps = {s["name"]: s["conclusion"] for s in job.get("steps", [])}
                 hosted, minutes = _verdict([steps.get(n, "") for n in SWIFT_STEPS]), round(job.get("seconds", 0) / 60, 1)
-    except Down as e:
-        why = f"the GitHub API could not be reached: {e}"
+    except (Down, KeyError, TypeError, ValueError) as e:  # informational only: a bad reply never ends the train
+        why = f"the GitHub API could not be reached or answered oddly: {e}"
     train_rows = {r["name"]: r.get("ok") for r in res.rungs if r.get("phase") == "train" and r.get("name") in ("build", "swift-tests")}
     local = "red" if False in train_rows.values() else _verdict([train_rows.get("build"), train_rows.get("swift-tests")])
     return {"hosted": hosted, "local": local, "agreed": None if "not-run" in (hosted, local) else hosted == local, "minutes": minutes,
