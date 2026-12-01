@@ -153,6 +153,8 @@ def main(argv=None) -> int:
     dp.add_argument("--dry-run", action="store_true"), dp.add_argument("--gh", default="gh")
     dp.add_argument("--root", default=str(Path.cwd()), help="the checkout holding harness.toml; gh runs from it")
     dp.add_argument("--state", help="where the journal and queue live (default: the owner's journal dir)")
+    ds = sub.add_parser("deps-sync", help="rewrite package:from:to bumps in every Python manifest (pyproject lists, requirements.txt) of --tree")
+    ds.add_argument("bumps", nargs="+"), ds.add_argument("--tree", default=str(Path.cwd()))
     gy = sub.add_parser("github-sync", help="milestones in the plan's order with due dates from the landing rate, code-scanning alerts as batched issues, Dependabot majors as held issues; a dry run unless --apply")
     gy.add_argument("--apply", action="store_true"), gy.add_argument("--gh", default="gh")
     gy.add_argument("--root", default=str(Path.cwd()), help="the checkout holding harness.toml and the plan; gh runs from it")
@@ -373,6 +375,12 @@ def main(argv=None) -> int:
         from fichero_builder import deps
 
         return deps.main(a)
+    if a.cmd == "deps-sync":
+        from fichero_builder import deps
+
+        for rel in deps.sync_manifests(a.tree, [tuple(b.split(":")) for b in a.bumps]):
+            print(f"updated {rel}")
+        return 0
     if a.cmd == "build":
         from fichero_builder import build
 

@@ -55,6 +55,26 @@ def bumps(pr: dict) -> list[tuple[str, str, str]]:
     return list(dict.fromkeys(BUMP.findall(f"{pr.get('title', '')}\n{pr.get('body', '')}")))
 
 
+MANIFESTS = ("fichero-server/pyproject.toml", "fichero-server/requirements.txt")
+
+
+def sync_manifests(tree, found: list[tuple[str, str, str]]) -> list[str]:
+    """Rewrite each (package, from, to) on every requirement line of the Python manifests (pyproject [project] and both
+    briefcase `requires` lists, requirements.txt); returns the files changed, so a second run returns []."""
+    tree = Path(tree)
+    changed = []
+    for rel in MANIFESTS:
+        path = tree / rel
+        text = old = path.read_text()
+        for pkg, frm, to in found:
+            name = r"[-_.]+".join(re.escape(part) for part in re.split(r"[-_.]+", pkg))
+            text = re.sub(rf"(?im)^(\s*[\"']?{name}(?:\[[^\]]*\])?\s*(?:==|>=|~=|<=)\s*){re.escape(frm)}(?![\w.])", rf"\g<1>{to}", text)
+        if text != old:
+            path.write_text(text)
+            changed.append(rel)
+    return changed
+
+
 def is_major(frm: str, to: str) -> bool:
     # ponytail: the leading number only; a 0.x minor bump counts as minor though semver calls it breaking
     a, b = (re.match(r"\d+", v) for v in (frm, to))
@@ -89,7 +109,9 @@ def brief(pr: dict, checks: list[dict], why: str, branch: str) -> str:
     return (f"Dependabot pull request #{pr['number']} ({pr.get('url', '')}): {pr.get('title', '')}\n"
             f"Why it was not merged: {why}.\n\nUpdates:\n{rows}\n\nRelease notes:\n{notes}\n\n"
             + (f"Failing required checks: {', '.join(red)}\n\n" if red else "")
-            + f"Do: on your own branch from origin/{branch}, make the same update (the lock file and the manifest the PR changes), fix "
+            + f"Do: on your own branch from origin/{branch}, make the same update in every manifest together: run "
+            f"`builder deps-sync --tree . {' '.join(f'{p}:{a}:{b}' for p, a, b in bumps(pr))}` (pyproject [project].dependencies, both briefcase "
+            "`requires` lists and requirements.txt), then regenerate uv.lock with `uv lock` in fichero-server (say so if uv is missing); fix "
             "what the new version breaks (read the release notes for removed or renamed APIs), and run the tests of what you "
             "touched. Do not merge or comment on the pull request; the manager closes it once your step lands.\n")
 
