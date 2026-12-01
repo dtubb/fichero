@@ -5559,6 +5559,14 @@ there are. Session hosts come last because nothing before them needs more than e
 - Tests: fichero-builder/tests/test_speed_tests.py, fichero-builder/tests/test_ladder_all_reds.py, fichero-builder/tests/test_adopt_sessions.py, fichero-builder/tests/test_loop.py, fichero-builder/tests/test_nightly.py, fichero-builder/tests/test_dry_run.py, fichero-builder/tests/test_release_run.py
 - Depends on: 11.9
 - Size: S
+- `local.speed.runner-prepares-its-own-tree` [OK] — a rung that runs on a runner gets its tree from the runner's own
+  clone of the repository (one per gate dir): the Pro sends only the commits the runner lacks, as a git bundle through
+  private refs that are deleted again; the runner makes a worktree at the exact sha, checks `rev-parse HEAD` and a clean
+  status, and only then lays the pinned copy's files over it from the pinned commit (a pinned copy that differs from its
+  commit is refused). The Pro makes a head or base tree only for a rung that runs on the Pro. No tar, no copy of a tree.
+  The rung's row carries `prep_s`, `bundle_bytes`, `pro_s` and `prep_where`. Test: fichero-builder/tests/test_runner_prep.py
+  (the bundle holds only missing commits; a wrong sha or a dirty tree stops before the pinned files are laid; a
+  pinned copy that differs from its commit is refused).
 
 ### Stage 12 — speed and cost (review of 2026-11-30)
 
