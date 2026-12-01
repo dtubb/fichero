@@ -749,3 +749,18 @@ def test_a_green_prediction_ends_the_run_at_the_first_done(root):
     fake.procs.tell = lambda pane, words: told.append(words)
     fake.procs.predict = lambda head: ""
     assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done" and told == []
+
+
+def test_a_prediction_that_raises_does_not_kill_the_watcher_the_ladder_judges(root):
+    fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}, HEALTHY])
+    def boom(head):
+        raise FileNotFoundError("ruff")
+    fake.procs.predict = boom
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
+
+
+def test_a_refused_precheck_is_not_a_red_to_fix(root, monkeypatch):
+    from fichero_builder import queue
+    (root / "harness.toml").write_text('[check]\nbase_ref = "origin/integration"\n')
+    monkeypatch.setattr(queue, "precheck", lambda *a, **k: (2, "REFUSED: no pinned copy"))
+    assert run.predict_red(root, root / "wt", "abc") == ""

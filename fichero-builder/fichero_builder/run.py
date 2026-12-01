@@ -117,13 +117,17 @@ PREDICT_ROUNDS = 2  # a DONE sent back for a predicted red at most this many tim
 def predict_red(root, worktree, head: str) -> str:
     """The cheap rungs of the ladder over `head` from the pinned copy (queue.precheck: guards, contract-current, since-guards) and ruff on
     the changed Python files; "" when green. Only a prediction: the ladder still runs every rung. ponytail: ready and SwiftLint --since are the next rungs."""
+    import tomllib
     from fichero_builder import queue
     rc, said = queue.precheck(root, worktree, head)
+    if rc == 2:
+        return ""  # a setup problem (no pinned copy, no merge base), not the worker's code: the ladder judges
+    ref = tomllib.loads((Path(root) / "harness.toml").read_text())["check"]["base_ref"]
     g = ["git", "-c", "safe.directory=*", "-C", str(worktree)]
-    base = subprocess.run(g + ["merge-base", head, "origin/integration"], capture_output=True, text=True).stdout.strip()
+    base = subprocess.run(g + ["merge-base", head, ref], capture_output=True, text=True).stdout.strip()
     names = [n for n in subprocess.run(g + ["diff", "--name-only", "--diff-filter=AM", base, head], capture_output=True, text=True).stdout.split() if n.endswith(".py")] if base else []
     lint = subprocess.run(["ruff", "check", *names], cwd=worktree, capture_output=True, text=True) if names else None
-    parts = ([said] if rc else []) + ([lint.stdout.strip()] if lint and lint.returncode else [])
+    parts = ([said] if rc == 1 else []) + ([lint.stdout.strip()] if lint and lint.returncode else [])
     return "\n".join(parts)[-3000:]
 
 
@@ -388,7 +392,13 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         m = done.search(state.get("last_text", "")) if idle else None
         head = procs.head() if idle else ""
         said = bool(m and head and head.startswith(m.group(1)))
-        if said and predicts < PREDICT_ROUNDS and (red := procs.predict(head)):  # local.speed.worker-predicts-red-before-done: the session fixes it, the ladder is not spent
+        red = ""
+        if said and predicts < PREDICT_ROUNDS:
+            try:
+                red = procs.predict(head)
+            except (OSError, KeyError, ValueError, subprocess.SubprocessError) as e:  # ruff off the PATH, no harness.toml key, git: the ladder judges
+                journal.append("watch", task=name, what=f"predict failed: {type(e).__name__}: {e}"[:300])
+        if red:  # local.speed.worker-predicts-red-before-done: the session fixes it, the ladder is not spent
             predicts += 1
             words = f"Your DONE is red under the ladder's cheap rungs (the pinned guards, ruff); fix it, commit, and end your turn with the DONE line again:\n{red}"
             journal.append("watch", task=name, what=f"predicted red: {red[:200]}")
