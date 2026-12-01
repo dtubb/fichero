@@ -79,14 +79,14 @@ They do not find, and only a reader of the whole surface finds:
   or job of its own. A week that already has a queued or running security review queues none. Test (not yet written):
   `test_the_recurring_review_queues_one_security_review_a_week_and_none_while_one_is_open`, in the builder's
   `test_review_verb.py`.
-- `security-review.after-a-surface-change` [GAP] (#NEW-1) — a landed batch that changes auth, sharing, transport or
+- `security-review.after-a-surface-change` [GAP] (#NEW-1, through #7179) — a landed batch that changes auth, sharing, transport or
   import code (`api/auth.py`, `security/`, `api/routes/auth/`, `transfer/`, `api/routes/ingest/`, `importers/`,
   `loaders/`, an `.entitlements` file or an `Info.plist`) queues one security review of that area through the same
   recurring-review step, unless one is already queued for it. The paths are one list, `review_lenses._SURFACE`
   extended, not a second list. Test (not yet written):
   `test_a_landed_change_to_auth_or_import_code_queues_one_security_review_of_its_area`, in the builder's
   `test_review_verb.py`.
-- `security-review.lenses` [GAP] (#NEW-1) — the review brief carries `review_lenses.SECURITY` and, for the scheduled
+- `security-review.lenses` [GAP] (#NEW-1, through #7179) — the review brief carries `review_lenses.SECURITY` and, for the scheduled
   review only, the whole-surface lenses: authz on every route (each route's auth dependency, its authz assert on the
   read path, `registry.invoke` on the write path, ids taken from the client), path traversal, SQL and subprocess
   injection, SSRF (redirects, DNS rebinding, IPv6, schemes), unsafe deserialisation, secrets in logs and error bodies,
@@ -94,7 +94,7 @@ They do not find, and only a reader of the whole surface finds:
   output. The text lives in `review_lenses.py` as one more constant beside `SECURITY`, never a copy of it. Test (not
   yet written): `test_the_scheduled_security_review_brief_carries_the_security_lens_and_the_surface_lenses_once`, in the
   engine's script tests `test_harness_review_lenses.py`.
-- `security-review.findings-ranked-and-filed` [GAP] (#NEW-1) — the report has the `local.review` headings (What exists,
+- `security-review.findings-ranked-and-filed` [GAP] (#NEW-1, through #7179) — the report has the `local.review` headings (What exists,
   Measured, Ranked fixes, Issues to file, Open questions); each finding names `file:line`, a failure scenario, a
   severity and the test that would hold the fix; `builder review approve` files them on the `security-review`
   milestone in the `Security - <area>` bucket through the watcher's filer with its dedupe, so a finding the nightly
