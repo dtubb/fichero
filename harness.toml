@@ -20,6 +20,7 @@ actions = ["unit"]
 actions_timeout_s = 1500
 min_guards = 20
 parallel = 10  # owner 2026-12-01: more checks at once (was 6)
+slots_from_runners = true  # #6589 gains-auto (owner 2026-12-01 "be more dynamic"): ladder slots counted from the reachable runners each tick, `parallel` the ceiling
 # Guards the nightly gate runs instead (reasons: pipeline/projects/fichero.toml [ladder.skip]).
 guard_skip = [
   "check_closed_issues_landed", "check_unmerged_work", "check_merged_worktrees", "check_no_orphan_stashes",
