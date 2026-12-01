@@ -268,62 +268,186 @@ The owner reports iOS cannot connect, cause unknown. Likeliest causes, ranked (n
 4. iPhone: with Tailscale on and Wi-Fi off, tap the link in Messages; again with Local Network denied (Settings › Fichero) over the same Wi-Fi: the sentence names the permission.
 5. Set Up: a new library, the Sharing and accounts page: answer No/No (nothing starts; `lsof -iTCP:8765` shows loopback only or no new listener); Yes/No (address list, link; a second Mac pairs); Yes/Yes (owner password, `+` creates an account, no 404).
 
-## 9. What is built and what was verified, in one table
+## 9. Every behaviour, its tag, its code and its issue (re-read 2026-12-01)
 
-| Behaviour | Tag |
-|---|---|
-| `sharing.listener-is-lan-only-not-wildcard` | **[OK]** (seen: loopback + one LAN address on Air, Pro, M4) |
-| `sharing.pair-answers-in-words` | **[OK]** (seen over the tailnet) |
-| Air firewall allows Fichero + Fichero Server | **[OK]** (verified; not the cause) |
-| Air tailnet forward made by the engine | **[OK]** (seen) |
-| `sharing.address-choice` | **[PARTIAL]** |
-| `sharing.link-carries-every-address` | **[PARTIAL]** |
-| `sharing.client-tries-every-address` | **[PARTIAL]** |
-| `sharing.failure-names-the-step` | **[PARTIAL]** (seen: every sheet shows `localizedDescription`) |
-| `sharing.both-clients-run-the-same-checks` | **[PARTIAL]** (read: Mac skips the library confirm, iOS skips the contract check) |
-| `sharing.trust-rule-is-one-function` | **[PARTIAL]** (read: Swift and CLI each hold the rule) |
-| `sharing.host-name-is-the-bonjour-name` | **[PARTIAL]** (seen: Pro's address/certificate name `unb-c02f45gaq05p.local` differs from its LocalHostName `macbook-pro-m1`; not proven to cause a failure) |
-| `sharing.certificate-names-every-address` | **[PARTIAL]** |
-| `sharing.stale-forward-says-so` | **[PARTIAL]** (seen: M4 `:8765 → tcp localhost:8000`, Pro `:443 → :5006`) |
-| `sharing.health-reports-sharing` | **[PARTIAL]** (seen: `remote_backend.enabled=false` while sharing) |
-| `sharing.version-mismatch-says-which-side` | **[PARTIAL]** |
-| `sharing.listener-follows-the-network` | **[PARTIAL]** |
-| `sharing.firewall-prompt-says-what-to-click` | **[PARTIAL]** |
-| `sharing.stale-server-holding-the-port` | **[PARTIAL]** |
-| `sharing.token-expired-or-rotated` | **[PARTIAL]** |
-| `sharing.tailnet-down-says-so` | **[PARTIAL]** |
-| `sharing.multiuser-off-says-so` | **[PARTIAL]** (seen: Create Account 404 with the raw enum) |
-| `sharing.undocumented-never-reaches-the-person` | **[PARTIAL]** (seen) |
-| `sharing.multiuser-404-is-a-409-in-the-engine` | **[PARTIAL]** (engine, held: contract) |
-| `sharing.multiuser-needs-sharing-for-anyone-else` | **[PARTIAL]** |
-| `sharing.setup-stage-is-offered-without-jobs` | **[PARTIAL]** (read: `offered()` drops a jobless stage) |
-| `sharing.setup-asks-sharing` | **[PARTIAL]** |
-| `sharing.setup-asks-accounts` | **[PARTIAL]** |
-| `sharing.setup-answer-is-per-library` | **[PARTIAL]** |
-| `sharing.setup-answers-change-later` | **[PARTIAL]** |
-| `sharing.setup-stage-wording` | **[PARTIAL]** |
-| `sharing.ios-link-has-one-address` | **[PARTIAL]** |
-| `sharing.ios-tailscale-not-on-the-phone` | **[PARTIAL]** |
-| `sharing.ios-local-network-permission` | **[PARTIAL]** |
-| `sharing.ios-app-transport-security` | **[PARTIAL]** (read) |
-| `sharing.ios-certificate-name` | **[GAP]** |
-| `sharing.ios-link-opened-from-messages` | **[PARTIAL]** (read; no associated-domains entitlement found) |
-| `sharing.ios-qr-payload-size` | **[PARTIAL]** |
-| `sharing.ios-bad-library-path` | **[PARTIAL]** |
-| `sharing.ios-says-which-step` | **[PARTIAL]** |
-| `sharing.ios-end-to-end` | **[GAP]** |
-| `sharing.share-sheet-offers-both-addresses` (§10.1) | **[PARTIAL]** (M2 written, not yet built) |
-| `sharing.state-names-every-address` (§10.1) | **[OK]** (E2) |
-| `sharing.tailnet-forward-whenever-tailscale-is-up` (§10.1) | **[OK]** (E2; gated on sharing, review) |
-| `sharing.sandboxed-engine-says-it-cannot-ask-tailscale` (§10.1) | **[PARTIAL]** (`unknown` built; the DMG live check is the lead's) |
-| `sharing.card-keeps-its-code` (§10.2) | **[PARTIAL]** (M1 written, not yet built; was: `refreshKey` carried `isBackendRunning`, a mint after each health check in the Air's log) |
-| `sharing.qr-drawn-once-per-payload` (§10.2) | **[PARTIAL]** (S1 + M1 written, not yet built) |
-| `sharing.token-saves-on-every-build` (§10.3) | **[PARTIAL]** (S1 written, not yet built; the DMG gap proved live) |
-| `sharing.failed-save-spends-nothing` (§10.3) | **[PARTIAL]** (S1 written, not yet built) |
-| `sharing.multiuser-switch-needs-no-library` (§10.4) | **[OK]** (E1; was 400 in the Air's log: the route's library dependency) |
-| `sharing.multiuser-switch-says-the-refusal` (§10.4) | **[PARTIAL]** (S2 written, not yet built) |
-| `sharing.people-pane-off-state` (§10.4) | **[PARTIAL]** (M3 written, not yet built; iOS needs a Settings surface first) |
-| `sharing.cli-mints-a-link` (§10.5) | **[OK]** (E3) |
+Every `sharing.*` id in this file, in the order it appears, with the tag it carries today, the code that tag was read from
+(file and function), and its issue. An id whose only issue is the umbrella #5049 is filed with the build-order step that
+takes it (`## Build order`, Issues to file). Seen live on 2026-10-30 and not behaviours of their own: the Air's firewall
+allows Fichero and Fichero Server (not the cause), and the engine made the Air's tailnet forward.
+
+| Behaviour | Tag | Code | Issue |
+|---|---|---|---|
+| `sharing.address-choice` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::pair_addresses`; `fichero/fichero/Views/Settings/Sharing/Share/AddressLines.swift::AddressLines` | #5049 |
+| `sharing.link-carries-every-address` | **[OK]** | `fichero/fichero/Services/PairingLinkAddresses.swift::PairingLinkAddresses`; `fichero-cli/src/fichero_cli/pairing.py::alt_urls_from` | #5049, #6431 |
+| `sharing.client-tries-every-address` | **[PARTIAL]** | `fichero/fichero/Services/PairingAddressTry.swift::PairingAddressTry.run`; `fichero/fichero/Services/PairingSequence.swift::PairingSequence.run` | #5049 |
+| `sharing.failure-names-the-step` | **[PARTIAL]** | `fichero/fichero/Services/PairingFailure.swift::PairingFailure`; `fichero/fichero/Views/Connect/ConnectPairingIOS.swift` (localizedDescription still shown) | #5049, #6431 |
+| `sharing.both-clients-run-the-same-checks` | **[OK]** | `fichero/fichero/Services/RemoteClientPairingFlow+Exchange.swift::pairAndPersistHost`; `fichero/fichero/Services/PairingSequence.swift::PairingSequence.run` | #5049 |
+| `sharing.host-name-is-the-bonjour-name` | **[PARTIAL]** | `fichero/fichero/Services/RemoteAccessConfig.swift` (SCDynamicStoreCopyLocalHostName) | #5049 |
+| `sharing.certificate-names-every-address` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/remote_access_tls.py::prepare_remote_access_tls`; `fichero-server/src/fichero_server/__main__.py` (subject_alt_hosts only FICHERO_LAN_HOST) | #5049 |
+| `sharing.trust-rule-is-one-function` | **[OK]** | `fichero-cli/src/fichero_cli/pairing.py::_is_public_ca`; `fichero/fichero-api-client/Sources/FicheroAPIClient/RemoteCertificatePinning.swift::usesPublicCertificateAuthority` | #5049 |
+| `sharing.stale-forward-says-so` | **[OK]** | `fichero-server/src/fichero_server/security/tailscale_serve.py::forward_conflict`; `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_sharing_state` | #5049 |
+| `sharing.link-never-names-a-dead-tailnet` | **[PARTIAL]** | `fichero/fichero/Services/AddressChoiceModel.swift::AddressChoiceModel.rows` | #6358 |
+| `sharing.link-grants-its-project` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_library_a_link_is_for`; ::_register_link_library | #6359 |
+| `sharing.health-reports-sharing` | **[OK]** | `fichero-server/src/fichero_server/security/sharing_report.py::sharing_report`; `fichero-server/src/fichero_server/api/main.py` (health) | #5049 |
+| `sharing.version-mismatch-says-which-side` | **[PARTIAL]** | `fichero/fichero/Services/PairingFailure.swift::versionMismatch` sentence | #5049, #5047 |
+| `sharing.pair-answers-in-words` | **[OK]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py` (401 "invalid or expired pairing code") | #NEW-1 |
+| `sharing.listener-is-lan-only-not-wildcard` | **[OK]** | `fichero-server/src/fichero_server/__main__.py::_listener_hosts`; `fichero-server/src/fichero_server/security/sharing_report.py::address_changed` | #5049 |
+| `sharing.listener-slots-bind-alone` | **[PARTIAL]** | `fichero-server/src/fichero_server/__main__.py::_bind_sharing_listeners` | #6367 |
+| `sharing.listener-binds-private-interfaces` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/bind_host.py::private_interface_ips`; `fichero-server/src/fichero_server/__main__.py::_watch_tailscale_address` | #6383, #6742, #6746 |
+| `sharing.listener-follows-the-network-by-itself` | **[PARTIAL]** | `fichero/fichero/Services/SharingAddressFollower.swift::shouldRestart`; `fichero/fichero/App/AppState/AppState+HealthCheck.swift::followSharingAddress` | #6367 |
+| `sharing.link-counts-a-live-tailnet-forward` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/transport_diagnostics.py::network_listener_gap`; `fichero-server/src/fichero_server/security/tailscale_serve.py::start_for_engine` | #6367, #5317 |
+| `sharing.share-this-mac-is-this-mac` | **[PARTIAL]** | `fichero/fichero/Services/EngineConfig.swift::engineIsLocal`; `fichero/fichero/Views/Settings/Sharing/Pairing/AddDeviceSheetModel.swift` (engineIsRemote) | #6367 |
+| `sharing.firewall-prompt-says-what-to-click` | **[OK]** | `fichero/fichero/Services/FirewallCheck.swift::FirewallCheck`; `fichero/fichero/Views/Settings/Sharing/Pairing/PairingBlocker.swift` (firewallBlocking) | #5049 |
+| `sharing.stale-server-holding-the-port` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/bind_host.py::port_in_use_message` | #5049 |
+| `sharing.token-expired-or-rotated` | **[PARTIAL]** | `fichero/fichero/Services/PairingFailure.swift::deviceForgotten`; `fichero/fichero/Services/SharedLibraryOpener+Failure.swift` | #5049 |
+| `sharing.tailnet-down-says-so` | **[PARTIAL]** | `fichero/fichero/Services/PairingFailure.swift::tailnetNameNotFound`; `fichero-server/src/fichero_server/security/sharing_report.py::address_rows` (no row when Tailscale down) | #5049 |
+| `sharing.multiuser-always-on` | **[GAP]** | `fichero-server/src/fichero_server/security/multiuser.py::multiuser_enabled` (still default off); `fichero-server/src/fichero_server/api/routes/auth/pairing.py::set_multiuser` | #3284 |
+| `sharing.multiuser-off-says-so` | **[PARTIAL]** | `fichero/fichero/Services/AccountsOnSequence.swift::AccountsOnSequence`; `fichero/fichero/Views/Settings/Sharing/TurnOnAccountsSheet.swift` | #5049, #6565 |
+| `sharing.undocumented-never-reaches-the-person` | **[PARTIAL]** | `fichero/fichero/Services/PersonFacingError.swift::PersonFacingError.message`; `scripts/check_swift_transport.py` (rule 5) | #5049 |
+| `sharing.multiuser-404-is-a-409-in-the-engine` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/multiuser.py::MultiuserOff`; `fichero-server/src/fichero_server/api/routes/auth/accounts.py::_multiuser_disabled` | #5049 |
+| `sharing.multiuser-needs-sharing-for-anyone-else` | **[PARTIAL]** | `fichero/fichero/Services/AccountsOnSequence.swift::anyoneElseNote` | #5049 |
+| `sharing.setup-stage-is-offered-without-jobs` | **[OK]** | `fichero-server/src/fichero_server/recipes/stages.py::offered` | #5049 |
+| `sharing.setup-asks-sharing` | **[PARTIAL]** | `fichero-server/src/fichero_server/recipes/stages.py::STAGES` (sharing); `fichero/fichero/Views/Onboarding/Stages/SharingStageSection.swift::SharingStageControls` | #5049 |
+| `sharing.setup-asks-accounts` | **[PARTIAL]** | `fichero/fichero/Services/SharingStageModel.swift::accountLines`; `fichero/fichero/Views/Onboarding/Stages/SharingStageSection.swift::SharingStageControls` | #5049 |
+| `sharing.setup-answer-is-per-library` | **[PARTIAL]** | `fichero/fichero/Services/SharingStageModel.swift::mismatch` | #5049 |
+| `sharing.setup-answers-change-later` | **[PARTIAL]** | `fichero/fichero/Views/Onboarding/Stages/SharingStageSection.swift::SharingStageControls` (hosts ShareSettingsView) | #5049 |
+| `sharing.setup-stage-wording` | **[OK]** | `fichero-server/src/fichero_server/recipes/stages.py::STAGES` (sharing title, sentence, questions) | #5049 |
+| `sharing.ios-link-has-one-address` | **[PARTIAL]** | `fichero/fichero/Services/PairingLinkAddresses.swift::PairingLinkAddresses`; `fichero/fichero/Services/PairingAddressTry.swift::run` | #5049 |
+| `sharing.ios-tailscale-not-on-the-phone` | **[PARTIAL]** | `fichero/fichero/Services/PairingFailure.swift::tailnetNameNotFound`; `fichero/fichero/Services/PairingFailureActions.swift` (openTailscale) | #5049 |
+| `sharing.ios-local-network-permission` | **[PARTIAL]** | `fichero/fichero/Services/LocalNetworkPolicy.swift`; `fichero/fichero/Services/Connectivity/NearbyHosts.swift::NearbyHosts` | #5049 |
+| `sharing.ios-app-transport-security` | **[PARTIAL]** | `fichero/fichero-api-client/Sources/FicheroAPIClient/RemoteCertificatePinning.swift::resolveServerTrustChallenge`; `scripts/check_swift_transport.py` | #5049 |
+| `sharing.ios-certificate-name` | **[PARTIAL]** | `fichero/fichero-api-client/Sources/FicheroAPIClient/RemoteCertificatePinning.swift::validateServerTrust`; `fichero/fichero/Services/PairingFailure.swift::certificateName` | #5049 |
+| `sharing.ios-link-opened-from-messages` | **[PARTIAL]** | fichero/fichero/FicheroIOS.entitlements (associated-domains applinks:tubb.ca) | #5049 |
+| `sharing.ios-qr-payload-size` | **[PARTIAL]** | `fichero/fichero/Services/PairingTypes.swift::PairingQRCodePayload.forQR` (defined and tested, no call site draws it) | #5049 |
+| `sharing.ios-bad-library-path` | **[PARTIAL]** | `fichero/fichero/Services/PairingSequence.swift::PairingSequence.run` (.choose, no picker consumer) | #5049 |
+| `sharing.ios-says-which-step` | **[OK]** | `fichero/fichero/Views/Connect/PairingIncomingLinkSheet.swift::pair`; `fichero/fichero/Models/SharingFailurePrompt.swift::make` | #5049 |
+| `sharing.ios-end-to-end` | **[GAP]** | none: no phone paired since the 2026-10-20 build | #5049 |
+| `sharing.share-sheet-offers-both-addresses` | **[OK]** | `fichero/fichero/Services/AddressChoiceModel.swift::rows`; `fichero/fichero/Views/Settings/Sharing/Share/AddressLines.swift::AddressLines` | #5318 |
+| `sharing.tailnet-name-known-without-the-cli` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/tailscale_serve.py::known_tailnet_url`; ::detected_tailnet_url | #6554 |
+| `sharing.tailnet-serve-command-on-the-sheet` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_tailnet_serve_command`; `fichero/fichero/Views/Settings/Sharing/Share/AddressLines.swift::AddressLines` | #6554 |
+| `sharing.state-names-every-address` | **[OK]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::SharingState` (public_base_url, lan_ip, tailnet_forward) | #5318 |
+| `sharing.sandboxed-engine-says-it-cannot-ask-tailscale` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/tailscale_serve.py::forward_state`; `fichero/fichero/Services/AddressChoiceModel.swift::rows` | #5317 |
+| `sharing.tailnet-forward-whenever-tailscale-is-up` | **[OK]** | `fichero-server/src/fichero_server/security/tailscale_serve.py::start_for_engine`; ::sharing_on | #5318 |
+| `sharing.card-keeps-its-code` | **[OK]** | `fichero/fichero/Services/PairingCardRefresh.swift::key`; ::keepsCode | #5915 |
+| `sharing.qr-drawn-once-per-payload` | **[OK]** | `fichero/fichero/Views/Settings/Sharing/Share/ShareSettingsView.swift::body` (.task(id: inviteLinkString), @State qrImage); `fichero/fichero/Services/PairingTypes.swift` (.sortedKeys) | #5915 |
+| `sharing.token-saves-on-every-build` | **[OK]** | `fichero/fichero-api-client/Sources/FicheroAPIClient/AuthTokenMiddleware.swift::remoteTokenKeychainQuery`; ::remoteTokenLivesInDataProtectionKeychain | #5049 |
+| `sharing.failed-save-spends-nothing` | **[OK]** | `fichero/fichero/Services/RemoteClientPairingFlow+Exchange.swift::storeTokenOrRevoke`; `fichero/fichero/Services/RemoteClientPairing.swift::RemoteClientPairingError.tokenNotSaved` | #5049 |
+| `sharing.multiuser-switch-needs-no-library` | **[OK]** | `fichero-server/src/fichero_server/api/auth.py::app_action_context`; `fichero-server/src/fichero_server/api/routes/auth/pairing.py` (PUT /api/pair/multiuser) | #5751 |
+| `sharing.multiuser-switch-says-the-refusal` | **[PARTIAL]** | `fichero/fichero/Services/MultiuserSwitchWords.swift::sentence`; `fichero/fichero/Models/MultiuserSwitch.swift::put` | #6299 |
+| `sharing.people-pane-off-state` | **[OK]** | `fichero/fichero/Services/PeoplePaneOffState.swift::words`; `fichero/fichero/Views/Settings/Sharing/UsersContent+Layout.swift` | #5917 |
+| `sharing.ios-settings-surface` | **[PARTIAL]** | `fichero/fichero/Views/Connect/IOSConnectionMenu.swift::body` (People NavigationLink) | #5049 |
+| `sharing.cli-mints-a-link` | **[OK]** | `fichero-cli/src/fichero_cli/pairing.py::invite_link`; `fichero-cli/src/fichero_cli/__main__.py` (devices invite) | #5751 |
+| `sharing.marks.guest-row` | **[PARTIAL]** | `fichero/fichero/Models/SharedMark.swift`; `fichero/fichero/Views/Inspector/Project/ProjectInspector.swift` | #5737 |
+| `sharing.marks.host-row` | **[OK]** | `fichero/fichero/Services/PairingTypes.swift::PairedDeviceRecord.inspectorLabel`; `fichero/fichero/Views/Settings/Sharing/PairedDevicesSectionView.swift` | #5738 |
+| `sharing.marks.off-greys-row` | **[PARTIAL]** | `fichero/fichero/Models/HostGoneRow.swift::HostGoneRowStore`; `fichero/fichero/Models/SharedRowAvailability.swift::checkSharedRows` | #5739 |
+| `sharing.sync.stream-keeps-every-event` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/changes.py` (stream loop); `fichero-server/src/fichero_server/actions/audit_chain.py` | #5314 |
+| `sharing.sync.stale-document-edit-offers-a-choice` | **[PARTIAL]** | `fichero/fichero/Services/DocumentService.swift::updateDocument`; `fichero/fichero/Views/Inspector/Notes/NotesInspectorPane.swift::resolveStale` | #5348 |
+| `sharing.sync.remote-run-live-in-activity` | **[PARTIAL]** | `fichero/fichero/Views/Activity/Monitor/ActivityMonitorModel.swift::remoteStarter` | #5732 |
+| `sharing.sync.undo-per-window-after-remote-edit` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/undo.py`; `fichero/fichero/Models/WindowSteps.swift::WindowSteps` | #5733 |
+| `sharing.sync.revoke-cascades-and-bites-at-once` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/PairedDevicesSectionView.swift::devicesRevokedWith` | #5351 |
+| `sharing.people.settings-screen` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/Access/AccessMatrixView.swift` (read-only); `fichero/fichero/Models/UsersStore.swift::loadAccessMatrix` | #2083 |
+| `sharing.people.device-is-a-person` | **[PARTIAL]** | `fichero/fichero/Models/RemoteEditor.swift`; `fichero/fichero/Views/Connect/ConnectPairingIOS.swift::show` (asksForPerson) | #2403, #5735 |
+| `sharing.people.every-connection-signed-in` | **[PARTIAL]** | `scripts/check_no_ambient_owner_in_tests.py` | #3284 |
+| `sharing.people.deny-reaches-the-documents-records` | **[OK]** | `fichero-server/src/fichero_server/security/authz.py::_target_ancestor_ids` (_DOCUMENT_ID_RESOLVERS) | #4917 |
+| `sharing.guest.machines-group` | **[PARTIAL]** | `fichero/fichero/Models/PairedMachine.swift::SharedMachineSections`; `fichero/fichero/Views/Sidebar/Sections/SidebarView+ViewComponents.swift` | #6360 |
+| `sharing.guest.one-section-per-mac` | **[PARTIAL]** | `fichero/fichero/Models/PairedMachine.swift::merged`; `fichero/fichero/Models/SharedRowAvailability.swift::readHostState` | #6556 |
+| `sharing.guest.connect-to-library` | **[PARTIAL]** | `fichero/fichero/App/Menus/FileMenuCommands.swift` (Connect to Project…); `fichero/fichero/Services/SharedLibraryOpener.swift` | #6360 |
+| `sharing.guest.empty-state-says-how-to-pair` | **[PARTIAL]** | fichero/fichero/Views/Sidebar/Sharing/PairedMachinesEmptyView (sentence); `fichero/fichero/Views/Connect/SharedLibraryChooserView.swift` | #6360 |
+| `sharing.guest.no-section-until-paired` | **[PARTIAL]** | `fichero/fichero/Views/Sidebar/Sections/SidebarView+ViewComponents.swift` (section not drawn) | #6360 |
+| `sharing.host.asks-which-projects-when-nothing-is-shared` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_shared_library_count`; `fichero/fichero/Views/Settings/Sharing/Share/ShareSettingsView+WhichProjects.swift` | #6366 |
+| `sharing.host.which-projects-dialog` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/Share/ShareWhichProjectsSheet.swift::ShareWhichProjectsModel.linkSet` | #6366 |
+| `sharing.host.dialog-errors-are-alerts` | **[OK]** | `fichero/fichero/Views/Settings/Sharing/Share/ShareSettingsView.swift::showFailure`; `fichero/fichero/Models/SharingFailurePrompt.swift::make` | #6366, #6361 |
+| `sharing.host.share-in-every-mode` | **[PARTIAL]** | `fichero/fichero/Models/AlwaysThereProject.swift::ProjectRowMenuOffers`; `fichero/fichero/Views/Sidebar/Sharing/ShareLibrarySheet.swift::sharesWithPeople` | #6373, #6366 |
+| `sharing.guest.library-pinned-to-its-host` | **[PARTIAL]** | `fichero/fichero/Models/LibraryManager+Operations.swift` (pinnedToHost, restorePinnedLibraries); `fichero/fichero/Services/SharedLibraryOpener.swift` | #6360, #2866 |
+| `sharing.launch.opens-few-at-a-time` | **[OK]** | `fichero-server/src/fichero_server/db/manager.py::OpenGate`; `fichero/fichero/Models/LibraryOpeningProgress.swift` | #6430 |
+| `sharing.connections.popover-lists-every-connection` | **[PARTIAL]** | `fichero/fichero/Views/Components/BackendConnection/ConnectionRows.swift`; `fichero/fichero/Views/Components/BackendConnection/ConnectionRowsView.swift` | #6434 |
+| `sharing.ios.shared-library-chooser` | **[PARTIAL]** | `fichero/fichero/Views/Connect/SharedLibraryChooserView.swift`; `fichero/fichero/Services/SharedLibraryOpener.swift::openOnDevice` | #5396, #5734, #3371 |
+| `sharing.ios.no-empty-detail` | **[PARTIAL]** | `fichero/fichero/FicheroApp_iOS.swift` (chooser as root when none open) | #5396 |
+| `sharing.alerts.one-alert-per-failure` | **[PARTIAL]** | `fichero/fichero/Models/SharingFailurePrompt.swift::SharingFailurePrompt`; `fichero/fichero/Services/SharedLibraryOpener+Failure.swift::failureWords` | #6361 |
+| `sharing.alerts.no-bottom-strip` | **[PARTIAL]** | `fichero/fichero/Views/Connect/OwnMacsSection.swift::RemoteConnectionSetupView.connectOwnMac`; `fichero/fichero/Views/Connect/ConnectPairingIOS.swift::body` (red `Text(errorMessage)`) | #6361 |
+| `sharing.people.one-way-to-do-people` | **[PARTIAL]** | `fichero/fichero/Views/Sidebar/Sharing/ShareLibrarySheet+Members.swift::memberRow`; `fichero/fichero/Views/Settings/Sharing/Access/AccessMatrixView.swift::AccessMatrixView` | #2083, #2403, #5735, #3284 |
+| `sharing.multiuser-shares-by-address` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/Pairing/AddDeviceSheetModel.swift::signInAddress`; `fichero/fichero/Views/Sidebar/Sharing/ShareLibrarySheet+ShareLink.swift::linkNotes`(person:signsIn:atAddress:) | #6568 |
+| `sharing.people.sign-in-without-a-code` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::sign_in_device`; `fichero/fichero/Services/HostKeyProbe.swift::HostKeyProbe` | #2083, #2403 |
+| `sharing.toggle-restarts-engine` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/Share/ShareSettingsView+StateManagement.swift::applySharing` | #5049 |
+| `sharing.listener` | **[PARTIAL]** | `fichero-server/src/fichero_server/__main__.py::_listener_hosts`; `fichero/fichero/Services/EmbeddedBackendService+Spawn.swift` (FICHERO_LAN_HOST) | #5897 |
+| `sharing.link-names-a-listener` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::create_pairing_code` (network_listener_gap 409) | #5897 |
+| `sharing.switching-restarts-the-engine-once` | **[PARTIAL]** | `fichero/fichero/Services/EmbeddedBackendService+Lifecycle.swift::start` / startDisposition / needsAnotherStart; `ShareSettingsView+StateManagement.swift::applySharing` | #5909 |
+| `sharing.share-on-choice` | **[PARTIAL]** | `fichero-server/src/fichero_server/__main__.py::_listener_hosts` | #5897, #5736 |
+| `sharing.synced-device-registers` | **[PARTIAL]** | `fichero/fichero/Services/Connectivity/SyncedHostAsk.swift::SyncedHostAsk`; `fichero/fichero/Views/Library/SyncedHostAskSheet.swift::SyncedHostAskSheet` | #5898 |
+| `sharing.synced-device-pairs-by-host-code` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/Pairing/PairingCardView.swift::PairingLinkCopy.ownOtherMacHint`; `fichero/fichero/Services/RemoteClientPairingFlow+Exchange.swift::persistHostCredentials` | #5898 |
+| `sharing.synced-project-names-its-host` | **[PARTIAL]** | `fichero-server/src/fichero_server/sharing_host_file.py::write`; `fichero-server/src/fichero_server/security/synced_host.py::host_to_ask` | #5898 |
+| `sharing.person-bound-invite` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::create_pairing_code` / list_invites | #2403, #5902, #5898 |
+| `sharing.certificate-pinned` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/remote_access_tls.py::_bind_host_for_public_host` | #5049 |
+| `sharing.bonjour-advertises` | **[OK]** | `fichero-server/src/fichero_server/security/discovery.py::SERVICE_TYPE`; `tests/unit/security/test_discovery.py::test_sharing_advertises_the_lan_listener_never_loopback` | #5316 |
+| `sharing.tailscale-serve` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/tailscale_serve.py::forward_state` | #2603, #5311, #5320 |
+| `sharing.invite` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_library_a_link_is_for` | #5049 |
+| `sharing.pairing.copy-link-says-why` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/Pairing/PairingCardView.swift::PairingLinkCopy`; `fichero/fichero/Views/Settings/Sharing/Pairing/PairingBlocker.swift::actionTitle` | #5891 |
+| `sharing.mac-finds-host` | **[PARTIAL]** | `fichero/fichero/Services/Connectivity/NearbyHosts.swift::NearbyHosts`; `fichero/fichero/Services/Connectivity/HostChoices.swift::offered` | #5734, #5892 |
+| `sharing.connect-section-always-shown` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/SharingPaneModel.swift::showsConnect` | #5893 |
+| `sharing.mac-pairs` | **[PARTIAL]** | `fichero/fichero/Services/RemoteClientPairingFlow+Exchange.swift::persistHostCredentials` | #5049 |
+| `sharing.library-confirmed` | **[PARTIAL]** | `fichero/fichero/Services/RemoteClientPairingFlow.swift::confirmLibraryAccess` | #3273 |
+| `sharing.guest-addresses-the-hosts-library` | **[PARTIAL]** | `fichero/fichero/Models/LibraryManager+Helpers.swift::adoptHostLibraryWhenPairingCarriedNone`; `fichero/fichero/Services/GuestLibraryChoice.swift::problemWords` | #5965 |
+| `sharing.opens-the-library` | **[PARTIAL]** | `fichero/fichero/Services/EngineHostSwitch.swift::run` | #5049 |
+| `sharing.pairing-over-uds` | **[PARTIAL]** | `fichero/fichero/Services/PairingTypes.swift`; `scripts/check_swift_transport.py` (FicheroClient(baseURL:) rule) | #4224 |
+| `sharing.cli-pairs-a-device` | **[PARTIAL]** | `fichero-cli/src/fichero_cli/pairing.py::pair` / forget; `fichero-mcp/src/fichero_mcp/server.py::fichero_devices_pair` | #5907 |
+| `sharing.share-sheet-chooses-what` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/authz.py::grant_folder` / SCOPED_LIBRARY_READ_ROUTES; `fichero-server/src/fichero_server/api/main.py::readable_documents` | #5967 |
+| `sharing.rename-reaches-the-other-side` | **[PARTIAL]** | `fichero-cli/src/fichero_cli/pairing.py::pair`; `tests/unit/transport/test_guest_cli_reads_the_hosts_rename_5911.py` | #5911 |
+| `sharing.cli-pairs-over-tailscale` | **[PARTIAL]** | `fichero-cli/src/fichero_cli/pairing.py::pair` | #5907 |
+| `sharing.edits-both-ways` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/change_stream.py` | #5049 |
+| `sharing.who-did-it` | **[OK]** | `fichero-server/src/fichero_server/actions/registry.py::started_by_for`; `tests/unit/security/test_sharing_probe_2026_10_01.py::test_pin_who_did_it_`* | #5319 |
+| `sharing.revoke` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::revoke_device` | #5049 |
+| `sharing.revoke-closes-the-stream` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/revocation.py::end_on_revoke`; `fichero-server/src/fichero_server/api/change_stream.py` (sharing.revoked) | #5913 |
+| `sharing.revoke-cascades` | **[PARTIAL]** | `fichero-server/src/fichero_server/db/app.py::AppDatabase.revoke_device`; `fichero/fichero/Views/Settings/Sharing/PairedDevicesSectionView.swift::devicesRevokedWith` | #5351 |
+| `sharing.multiuser-pairing` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::create_pairing_code` | #5049 |
+| `sharing.private-by-default` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/authz.py::_allowed` | #2403 |
+| `sharing.device-chooses-person` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py` (POST /api/pair username/password); `fichero/fichero/Views/Connect/PersonSignInAlert.swift::personSignInAlert` | #2403 |
+| `sharing.two-macs-end-to-end` | **[PARTIAL]** | `tests/unit/transport/test_two_macs_end_to_end_to_spec.py` | #5049 |
+| `sharing.two-toggles-wording` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/SharingToggles.swift::SharingToggles` | #3284 |
+| `sharing.settings.three-panes` | **[PARTIAL]** | `fichero/fichero/Views/Settings/SettingsView.swift::body` (System section: engine, connect; no Accounts row); `fichero/fichero/Views/Settings/Sharing/AccountsPaneModel.swift` | #5928 |
+| `sharing.settings.add-device-sheet` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/Pairing/AddDeviceSheetModel.swift::AddDeviceSheetModel` | #5928 |
+| `sharing.settings.connect-sheet` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/Pairing/ConnectSheetModel.swift::ConnectSheetModel`; `fichero/fichero/Views/Settings/Sharing/Pairing/MacRemoteClientPairingSection.swift::MacRemoteClientPairingSection` | #5928, #5893 |
+| `sharing.settings.multiuser-out-of-sharing` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/Share/ShareSettingsView+Advanced.swift` (Multi-user Toggle below Reset Invite); `ShareSettingsView+StateManagement.swift::multiuserBinding` (PUT /api/pair/multiuser) | #5928 |
+| `sharing.settings.project-share-sheet` | **[PARTIAL]** | `fichero/fichero/Views/Sidebar/ItemRow/SidebarItemRow+Presentation.swift` (folder Share…); `fichero/fichero/Services/PairingTypes.swift::shareFolder` | #5928, #5967 |
+| `sharing.settings.accounts-add-sheet` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/AccountsPaneModel.swift::AccountsAddSheetModel` (inviteLinkBuilt=false); `fichero-server/src/fichero_server/api/routes/auth/accounts.py::_require_new_password_length` | #5928 |
+| `sharing.settings.server-url-one-writer` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Engine/EngineSettingsView.swift::applyServerURL` (EngineHostSwitch.standard); `fichero/fichero/Views/Settings/Engine/ServerSettingsModel.swift::ServerAdvancedModel` | #5928, #5916 |
+| `sharing.settings.ios-host-pick` | **[PARTIAL]** | `fichero/fichero/Views/Connect/ConnectPairingIOS.swift::nearbyMacsSections` (pick -> "Pairing with <name>" + scanner); `fichero/fichero/Views/Connect/ConnectDiscoveredMacsSectionIOS.swift` (orange on didFailResolve) | #5928 |
+| `sharing.settings.switch-disabled-says-why` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/SharingPaneModel.swift::SharingPaneText.statusLine`; `fichero/fichero/Views/Settings/Sharing/Share/ShareSettingsView.swift::body` | #5928 |
+| `sharing.settings.button-ellipsis` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/SharingPaneModel.swift::SharingPaneText` (Add Device…, Connect to Another Mac…); `AccountsPaneModel.swift` ("Send Invite Link") | #5928 |
+| `sharing.settings.capture-policy-in-engine` | **[GAP]** | `fichero/fichero/Views/Settings/Sharing/CaptureSettingsView.swift::persist` (UserDefaults "fichero.capture.policy.<user>") | #5928 |
+| `sharing.settings.visible-in-release` | **[GAP]** | `fichero/fichero/Views/Settings/SettingsView.swift::showsTesterSettingsPane` (tier != .release) | #5928, #3776 |
+| `sharing.names-on-edits` | **[PARTIAL]** | `fichero-server/tests/unit/transport/test_two_accounts_names_on_edits_to_spec.py`; `fichero/fichero/Services/LibraryChangeStream.swift` (now decodes `person`) | #5735 |
+| `sharing.remote-run-in-host-activity` | **[PARTIAL]** | `fichero-server/src/fichero_server/actions/registry.py::started_by_for` | #5732 |
+| `sharing.undo-after-remote-edit` | **[PARTIAL]** | `fichero-server/src/fichero_server/actions/undo.py` (UndoRefused 409 "changed") | #5733 |
+| `sharing.off-closes-the-guest` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/system/changes.py` (sharing.stopped); `fichero/fichero/Models/LibraryManager+Operations.swift::hostStoppedSharing` | #5731 |
+| `sharing.stale-edit-both-ways` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/document/notes.py::patch_note_impl` (expected_updated_at) | #5348 |
+| `sharing.sidebar.guest-row` | **[PARTIAL]** | `fichero/fichero/Services/EngineConfig.swift` ("Shared from <host>", SharedMark.symbol); `fichero/fichero/Views/Sidebar/Sections/SidebarView+ViewComponents.swift` (SharedMachineSections) | #5737 |
+| `sharing.sidebar.host-mark` | **[PARTIAL]** | `fichero/fichero/Models/SharedMark.swift::showsOnHost`; `fichero/fichero/Views/Inspector/Project/ProjectInspector.swift` | #5738 |
+| `sharing.sidebar.off-greys-row` | **[PARTIAL]** | `fichero/fichero/Models/LibraryManager+Operations.swift::hostStoppedSharing`; `fichero/fichero/Models/HostGoneRow.swift` (HostGoneRowStore) | #5739, #5731 |
+| `sharing.guest.forget-a-mac` | **[PARTIAL]** | `fichero/fichero/Models/PairedMachine.swift::forgetPairedMachine`, ForgetMachinePrompt | #6662 |
+| `sharing.switch-from-cli` | **[GAP]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_set_multiuser_action` (only `sharing.set_multiuser`; no `sharing.set`, no Sharing on/off action; CLI only GETs /api/pair/sharing) | #5751 |
+| `sharing.accounts-and-users-settings` | **[PARTIAL]** | `fichero/fichero/Views/Settings/SettingsGroupContainers.swift` (UsersSettingsView); `fichero/fichero/Views/Settings/Sharing/UsersContent+Layout.swift` | #2083 |
+| `sharing.ios-device-token-hygiene` | **[PARTIAL]** | `fichero/fichero/Models/MobileCaptureQueue+Persistence.swift::writeOptions` | #3290 |
+| `sharing.owner-shared-libraries-view` | **[GAP]** | (none; `ShareSettingsView+WhichProjects.swift` lists what is shared, not with whom/role/open) | #2054 |
+| `sharing.multiuser-mode-single-source` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/multiuser.py::multiuser_enabled` (env read); `fichero/fichero/Services/EmbeddedBackendService+Spawn.swift` (no FICHERO_MULTIUSER passed) | #3331, #3284, #5751 |
+| `sharing.acl-status-when-multiuser-off` | **[PARTIAL]** | `fichero-server/tests/unit/transport/test_acl_status_multiuser_off_to_spec.py`; `fichero/fichero/Views/Settings/Sharing/Share/ShareSettingsView+Security.swift` (no "Accounts: Off" text found) | #3335 |
+| `sharing.ios-discovers-host` | **[PARTIAL]** | `fichero/fichero/Views/Connect/ConnectDiscoveredMacsSectionIOS.swift::DiscoveredMacsSection` (Bonjour list, didFailResolve orange) | #3371 |
+| `sharing.actor-not-from-the-body` | **[OK]** | `fichero-server/src/fichero_server/api/routes/system/actions_registry.py::InvokeActionRequest.reject_deprecated_fields` | #3285 |
+| `sharing.loopback-is-owner` | **[OK]** | `fichero-server/src/fichero_server/api/auth.py::_is_account_or_device_token`, _resolve_single_user_owner | #NEW-2 |
+| `sharing.owner-owns-every-library` | **[OK]** | `fichero-server/src/fichero_server/db/app.py::AppDatabase.grant_owner_on_known_libraries` | #5755 |
+| `sharing.owner-only-asserted-in-the-action` | **[OK]** | `fichero-server/src/fichero_server/actions/registry.py::invoke` (reg.owner_only check) | #5766 |
+| `sharing.account-changes-are-audited` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/accounts.py::_audit`; `fichero-server/src/fichero_server/db/app.py::AppDatabase.save_chained_account_audit` | #5765, #5792 |
+| `sharing.cli-session-per-engine` | **[OK]** | `fichero-cli/src/fichero_cli/client.py::engine_key` | #5757 |
+| `sharing.device-acts-as-its-binding` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/ingest/core.py::_require_ingest_owner` | #5888 |
+| `sharing.stale-note-edit-is-refused-and-offered-a-choice` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/document/notes.py::patch_note_impl`; `fichero/fichero/Models/NoteStaleResolution.swift` | #5348 |
+| `sharing.note-deleted-elsewhere-stays-deleted` | **[PARTIAL]** | `fichero/fichero/Views/Inspector/Notes/NotesInspectorPane.swift::saveNote`; NoteStaleResolution.deletedElsewhere | #5348 |
+| `sharing.one-writer-of-the-engine-host` | **[PARTIAL]** | `fichero/fichero/Services/EngineHostSwitch.swift::run` | #5916 |
+| `sharing.ios.nearby-tap-pairs-with-that-mac` | **[PARTIAL]** | `fichero/fichero/Services/Connectivity/HostChoices.swift::invite`(_:isFor:) | #5918, #5910 |
+| `sharing.pair-code-refusals-in-words` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::create_pairing_code` | #5910 |
+| `sharing.pairing-code-renews-at-expiry` | **[PARTIAL]** | `fichero/fichero/Services/PairingCodeRenewal.swift` | #5915, #5910 |
+| `sharing.people-tab-names-the-multiuser-switch` | **[PARTIAL]** | `fichero/fichero/Views/Settings/Sharing/SharingToggles.swift::location` ("Settings → Sharing → Advanced"); `fichero/fichero/Services/PeoplePaneOffState.swift` | #5917 |
+| `sharing.ios.unpaired-phone-opens-on-connect` | **[PARTIAL]** | `fichero/fichero/Services/EngineConfig+Launch.swift::iosLaunchPhase` | #5396 |
+| `sharing.badge.failed-change-is-shown` | **[PARTIAL]** | `fichero/fichero/Views/Sidebar/Sharing/LibrarySharingBadge.swift` (membersPopover.failureAlert) | #6361 |
+| `sharing.roles.owner-cannot-lower-own-role` | **[OK]** | `fichero-server/src/fichero_server/security/authz.py::set_role` ("cannot lower your own library role") | #5928 |
 
 ## 10. Live findings 2026-10-31: the five owner items, on every platform
 
