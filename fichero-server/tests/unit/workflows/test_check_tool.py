@@ -1525,7 +1525,7 @@ def test_auto_remote_guards_go_in_one_batch_a_git_guard_stays_here_and_a_remote_
 
 
 @pytest.mark.macos_only(reason='the probe is BSD df -g, run on the Mac check runners')
-def test_the_remote_free_space_probe_takes_the_smaller_of_the_base_dir_and_tmp(tmp_path, monkeypatch):
+def test_the_remote_free_space_probe_measures_only_the_gate_dirs_disk(tmp_path, monkeypatch):
     """#6589 2026-11-20: only the runner's base dir (52 GiB) was measured while pytest wrote to its /tmp (0.2 GiB): a check died
     'No space left on device'. The probe asks `df -g` for both and takes the smallest."""
     monkeypatch.setattr(ct, "_SHIPPED", {})
@@ -1537,7 +1537,7 @@ def test_the_remote_free_space_probe_takes_the_smaller_of_the_base_dir_and_tmp(t
     monkeypatch.setattr(ct, "_ssh", ssh)
     with pytest.raises(OSError, match="0 GiB free"):
         ct._ship(tmp_path, ct.Config(remote="imac:/Volumes/Dev"))
-    assert "df -g /Volumes/Dev /tmp" in scripts[0] and "sort -n | head -1" in scripts[0]
+    assert "df -g /Volumes/Dev |" in scripts[0] and "/tmp" not in scripts[0]
     out = subprocess.run(["/bin/sh", "-c", scripts[0].replace("/Volumes/Dev", "/")], capture_output=True, text=True).stdout.strip()
     assert out.isdigit(), "the probe's own pipeline prints one number on this machine"
 

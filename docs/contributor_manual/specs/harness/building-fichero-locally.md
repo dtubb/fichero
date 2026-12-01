@@ -5591,6 +5591,12 @@ there are. Session hosts come last because nothing before them needs more than e
   (the bundle holds only missing commits; a wrong sha or a dirty tree stops before the pinned files are laid; a
   pinned copy that differs from its commit is refused; a dirty unregistered checkout is refused as an OSError so the rung
   runs here; the bundle's private ref is unique per call; the runner deletes its fetched refs after making the tree).
+- `local.speed.runner-temp-on-the-gate-disk` [OK] (#7193) — a remote run writes its temp only on the gate dir's own disk: every
+  remote command (pytest, the remote guard batch) runs with `TMPDIR=<gate>/tmp`, made if missing, and the runner's free-space
+  probe and `_ship` measure only the gate dir's disk, never the runner's internal temp dir (the M4's internal disk holds its
+  owner's data at 2-4 GB free; its gate dir is on an external disk). The build's derived data is already under the gate dir.
+  Test: fichero-builder/tests/test_remote_tmpdir.py (a fake ssh with low internal-temp and high gate-dir free space is not
+  refused, and the remote command carries `TMPDIR`).
 - `local.speed.runner-seeds-an-empty-clone` [OK] (#7193) — a runner whose clone has no commits, or lacks the `since` commit,
   is first seeded with a plain `git fetch` of the land branch from the engine repo's `origin` URL (into
   `refs/builder/seed`); only then is a bundle of what is still missing sent, with `since` set. A repo with no `origin`, a failed

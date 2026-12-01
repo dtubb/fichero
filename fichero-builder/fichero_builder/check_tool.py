@@ -552,7 +552,7 @@ def _runners_for_base(cfg: Config) -> tuple:
 
 PROBE = r"""sysctl -n hw.ncpu; sysctl -n vm.loadavg | tr -d '{}' | awk '{print $1}'
 vm_stat | awk '/page size/ {ps=$8} /Pages (free|inactive|speculative)/ {sub(/\./, "", $NF); n+=$NF} END {printf "%.1f\n", n*ps/1073741824}'
-df -g BASE /tmp | awk 'NR>1 {print $4}' | sort -n | head -1
+df -g BASE | awk 'NR>1 {print $4}' | sort -n | head -1
 sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'"""
 
 
@@ -612,7 +612,7 @@ def _ship(root, cfg: Config, remote: str = "") -> str:
     if (root, remote) in _SHIPPED:
         return _SHIPPED[(root, remote)]
     host, _, base = remote.partition(":")
-    free = _ssh(host, f"df -g {base or '.'} /tmp | awk 'NR>1 {{print $4}}' | sort -n | head -1", 30).stdout.decode().strip()
+    free = _ssh(host, f"df -g {base or '.'} | awk 'NR>1 {{print $4}}' | sort -n | head -1", 30).stdout.decode().strip()
     if free.isdigit() and int(free) < cfg.remote_min_free_gb:  # the iMac is 98% full: never fill it
         raise OSError(f"{host}: {free} GiB free, under {cfg.remote_min_free_gb:g}")
     spec = _TREES.get(root) or runner_prep.spec_of_checkout(root)
@@ -679,9 +679,11 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
     env = {k: sub(v) for k, v in _env(root, cfg, extra).items() if k not in ("HOME", "PATH", "TERM", cfg.base_path_env)}
     kv = " ".join(shlex.quote(f"{k}={v}") for k, v in env.items())
     bp = f'{cfg.base_path_env}="$B" ' if cfg.base_path_env else ""
-    # ponytail: the runner's own TMPDIR is NOT passed through env -i: the M4's Dev Disk name holds spaces, and builder tests
-    # build shell lines from unquoted tmp paths (38 red under a spaced TMPDIR, 2026-11-16; #6589 item 14). Quote them first.
-    script = (f'cd {shlex.quote(sub(cwd or root))} && B=$(mktemp -d) && env -i HOME="$HOME" PATH=/usr/bin:/bin {kv} {bp}'
+    # the run's temp is the gate dir's own disk (<gate>/tmp), never the runner's internal disk: the M4's holds its owner's data
+    # at 2-4 GB free (#7193). The gate path is the logical one (~/fichero-gate), which holds no spaces, unlike the disk's own name.
+    tmp = shlex.quote(rdir.rsplit('/', 1)[0] + "/tmp")
+    script = (f'cd {shlex.quote(sub(cwd or root))} && T={tmp} && mkdir -p "$T" && export TMPDIR="$T" && B=$(mktemp -d) && '
+              f'env -i HOME="$HOME" PATH=/usr/bin:/bin TMPDIR="$T" {kv} {bp}'
               f'{shlex.join(cmd)}; rc=$?; rm -rf "$B"; exit $rc')
     script = _remote_heavy(py, f"{rdir.rsplit('/', 1)[0]}/heavy.lock", script)  # the iMac's own lock
     r = run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], root, timeout_s, None, as_jail=False)
@@ -1049,10 +1051,12 @@ def _guard_away(script: Path, cfg: Config) -> bool:
 _GUARD_DRIVER = """
 import json, os, shutil, subprocess, sys, tempfile, time
 p = json.load(sys.stdin)
+os.makedirs(p["tmp"], exist_ok=True)
+tempfile.tempdir = p["tmp"]
 out = {}
 for name, argv in p["jobs"]:
     b = tempfile.mkdtemp()
-    env = {"HOME": os.environ["HOME"], "PATH": "/usr/bin:/bin", **p["env"], **({p["bp"]: b} if p["bp"] else {})}
+    env = {"HOME": os.environ["HOME"], "PATH": "/usr/bin:/bin", "TMPDIR": p["tmp"], **p["env"], **({p["bp"]: b} if p["bp"] else {})}
     t = time.time()
     try:
         c = subprocess.run(argv, cwd=p["cwd"], env=env, capture_output=True, text=True, timeout=p["timeout"])
@@ -1083,7 +1087,7 @@ def _remote_guard_batch(scripts: list, root, cfg: Config) -> dict | None:
         sub = lambda x: str(x).replace(str(root), rdir)  # noqa: E731
         jobs = [[s.stem, [py if a == _py(cfg) else sub(a) for a in _isolated(s, root, cfg)]] for s in scripts]
         env = {k: sub(v) for k, v in _env(root, cfg).items() if k not in ("HOME", "PATH", "TERM", cfg.base_path_env)}
-        payload = json.dumps({"jobs": jobs, "env": env, "cwd": rdir, "timeout": cfg.guard_timeout_s, "bp": cfg.base_path_env})
+        payload = json.dumps({"jobs": jobs, "env": env, "cwd": rdir, "tmp": rdir.rsplit('/', 1)[0] + "/tmp", "timeout": cfg.guard_timeout_s, "bp": cfg.base_path_env})
         r = _ssh(host, f"{shlex.quote(py)} -I -c {shlex.quote(_GUARD_DRIVER)}", cfg.guard_timeout_s * len(jobs) + 60, payload.encode())
         try:
             out = json.loads(r.stdout.decode().strip().splitlines()[-1]) if r.returncode == 0 else None
