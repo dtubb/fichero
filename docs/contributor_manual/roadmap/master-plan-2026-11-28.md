@@ -30,8 +30,18 @@ tier is finished when every line is `[OK]`, the spec is APPROVED and each line h
 7. **The rest**: search, export, explore, sharing, iOS.
 
 Alongside: the reds on integration, the owner's bugs and the builder's own speed. The other areas' lanes are held.
-The sections below still describe the 2026-11-28 order; the full rewrite to this order follows the source and runner
-audits.
+
+**Updated 2026-12-01: five milestones.** The owner's order of 2026-11-30, as the masterplan step was given it, has five
+milestones: 1. the source model, 2. the runner (recipe runner, workflow runner, Activity), 3. segments, 4. structured
+data and entity cards on the attributes system, 5. the rest. Builder speed and the reuse-first rule (one-path) run
+alongside. It differs from the seven tiers above in one place: structured data comes fourth, before reading and
+recipes, which are now the first of the rest. Section 1 opens with the five milestones, their specs, their build-order
+steps, what is done and what is next; section 7 gives the reasons; `specs/roadmap.yaml` and `specs/build-order.md` hold
+the same order. Section 16 is the old `SPEC-PLAN.md`, the map from pipeline stage to spec. Three audits this order
+rests on had not landed when this was written: source-audit-1 and spec-approval-1 (they fold three source specs into
+others, delete the old source plans and build notes, and give about twenty source specs a build order) and
+runner-audit-1 (no commits yet). Their counts are not used below; each milestone says what it waits on. Sections 2 to
+6 and 8 to 15 still describe the 2026-11-28 phases.
 
 **The new 1.0 date: planned for on or about Sunday 23 May 2027. The range is late April to mid-July 2027.** It was
 18 April. Four answers moved scope into 1.0 (the Models window searching online for every step, training on Hugging
@@ -94,6 +104,84 @@ Tool") is not answered; 3.6's rule, that the measure belongs to the Step, holds 
 ---
 
 ## 1. The roadmap on one page
+
+### 1.0 The milestones in order (2026-12-01)
+
+A milestone is finished when every line of its specs is `[OK]` with a test, each spec is APPROVED, and its GitHub
+milestone is closed; only then does the next one get lanes. Counts are of `[OK]` and of `[GAP]`, `[PARTIAL]` or
+`[BROKEN]` tags in each spec on 2026-12-01 (legend lines included, so they are close, not exact). "Steps" counts the
+`Step` headings of the spec's build order. "Next" is the first step in that order: no spec marks its built steps in a
+way that can be counted, so what is done is read from the `[OK]` count.
+
+**1. The source model.** GitHub milestone `source-model`. Waits on source-audit-1, which gives the specs below without
+a build order one, folds `segment-representations.md` into `segments-and-geometry.md`, `line-editor.md` into
+`editable-reader.md`, and `segment-editor-crud.md` into `segment-editor.md`.
+
+| Spec | Status | Steps | OK / not | Next |
+|---|---|---|---|---|
+| `source/source-model.md` | APPROVED | 2 (and 9 ranked slices) | 12 / 28 | Step 1.2, one line pass (Step 1.1, one store and the anchor, is built) |
+| `source/segment-metadata.md` | DRAFT | 10 | 2 / 40 | Step 1.1, the segment answer carries every kept field |
+| `source/segment-actions.md` | DRAFT | 6 | 0 / 9 | Step 1.1, run a step on the selected segments (#6069) |
+| `source/ground-truth.md` | DRAFT | 3 | 4 / 12 | Step 1.1, ground truth on a reading and a region (#4947) |
+| `source/segments-and-geometry.md` | APPROVED | none | 64 / 64 | a build order (source-audit-1) |
+| `source/readings-and-apparatus.md` | APPROVED | none | 28 / 47 | a build order (source-audit-1) |
+| `source/languages-scripts-signs.md` | DRAFT | none | 11 / 26 | a build order (source-audit-1) |
+| `source/formats-and-training.md` | DRAFT | none | 21 / 46 | a build order (source-audit-1) |
+| `ui/layers-on-the-source.md` | DRAFT | none | 11 / 40 | a build order |
+
+**2. The runner: recipe runner, workflow runner, Activity.** GitHub milestones `recipes-run` and `activity`. The
+workflow runner's failure and resume lines are in `runner-reliability.md`, its rows in `activity-pane.md`. Waits on
+runner-audit-1, which has no commits yet; the runner work in flight is on `lane-runner-reliability` (#6354, #7187).
+
+| Spec | Status | Steps | OK / not | Next |
+|---|---|---|---|---|
+| `compute/runner-reliability.md` | DRAFT | 16 (Stages 1 to 5) | 26 / 40 | Step 1.1, the pause-or-fail and retry columns (#6675) |
+| `source/recipes-run.md` | APPROVED | 22 | 56 / 35 | Step 1.1, dead claims requeue and release their lanes (#6203, #6213) |
+| `ui/activity-pane.md` | DRAFT | 89 | 150 / 235 | Step 1.1, the pane kind, the sidebar mode re-homed (#6441) |
+
+**3. Segments.** No GitHub milestone yet: the segment issues sit on `source-model`, and `roadmap.yaml` plans
+`segments-and-geometry`, `segment-editor` and `segment-representations` (the names the specs give). Until the issues
+move, the loop's first milestone with open issues is `source-model` and it takes segment issues before the runner's;
+moving them is the first triage step this order needs.
+
+| Spec | Status | Steps | OK / not | Next |
+|---|---|---|---|---|
+| `source/segment-editor.md` | APPROVED | none | 15 / 103 | one build order with the CRUD spec folded in (source-audit-1: 87 steps) |
+| `source/segment-editor-crud.md` | DRAFT | 40 | 0 / 120 | Step 1.1, N marquees, one audit row, one undo (#6412, #6419) |
+| `ui/segment-editor.md` | DRAFT | 23 | 30 / 61 | Step 1.1, merge joins geometry and readings |
+| `source/segment-representations.md` | DRAFT | none | 3 / 17 | folded into `segments-and-geometry.md` (source-audit-1) |
+| `source/line-editor.md` | DRAFT | none | 0 / 8 | folded into `editable-reader.md` (source-audit-1) |
+| `source/editable-reader.md` | DRAFT | none | 3 / 6 | a build order (source-audit-1) |
+
+**4. Structured data and entity cards on the attributes system.** No GitHub milestone yet; `roadmap.yaml` plans
+`structured-data`, `attributes-and-prototypes` and `kg-entities-and-statements`. The order of the work is the 20 ranked
+steps of `reviews/2026-11-30-things.md`, section 4.
+
+| Spec | Status | Steps | OK / not | Next |
+|---|---|---|---|---|
+| `source/structured-data.md` | DRAFT | 29 (Stages 1 to 6) | 4 / 61 | Step 1.1, a model cuts a run of pages into entries |
+| `source/attributes-and-prototypes.md` | PROPOSED | 12 | 16 / 21 | Step 1.1, declarations gain order, labels, inherits, source and levels |
+| `kg/kg-entities-and-statements.md` | DRAFT | 37 | 5 / 80 | Step 0.1, the review's map confirmed against the code (#6283) |
+| `ui/catalogue-table.md` | PROPOSED | 4 | 1 / 13 | Step 1.1, folders as rows with the effective prototype's columns |
+| `source/cataloguing.md` | DRAFT | none | 15 / 13 | a build order (source-audit-1 gives it 10 steps) |
+
+**5. The rest**, in this order: reading (read any hand, the readers, ground truth scored on marked pages), recipes
+(the Recipe Designer and the words recipe › step › tool), then the milestones of `build-order.md` from
+`image-enhancement` down, and the phases 2 to 5 below for the 1.0 dates.
+
+**Alongside.** `Builder` (`reviews/2026-11-30-builder-speed.md`) and `one-path` (`architecture/one-path.md`, DRAFT
+awaiting the owner, 69 steps in Stages 1 to 5, 2 / 87; next: Step 1.1, the unused log set-up and unreached engine
+modules).
+
+**Done and next, 2026-12-01.** Done: the order is in the three plans; structured data's and the card's earlier
+behaviours each have a step (#5636, #5365); one-path and the things review are written. Next: land source-audit-1
+and spec-approval-1 and recount milestone 1 and 3; write runner-audit-1; move the segment issues off `source-model`;
+then the lanes for milestone 1 only.
+
+The phases below are the 2026-11-28 plan's time boxes. Phase 1 holds milestones 1 to 3; milestone 4 is the phase
+`things` in `roadmap.yaml`; phases 2 to 5 are the rest.
+
+### 1.1 The ladder and the phases (2026-11-28)
 
 The ladder is the app's own channels (`harness/release-channels-and-feature-tiers.md`, #5299, answered 2026-10-04):
 **Dev → Alpha → Beta → Release**. An area climbs a rung when it passes that rung's test:
@@ -624,7 +712,24 @@ asks.
 
 ## 7. The master order (why this order)
 
-Each area stands on the one before.
+**Since 2026-12-01: the five milestones of section 1.0**, each finished before the next gets lanes.
+
+1. **The source model first.** Documents, pages, the segment store, attributes and kinds are what every other part
+   reads and writes. A segment, a run's output and a table row are all kept in it, so a change to it later is a change
+   to everything above it.
+2. **The runner second.** Every reading, segment and row the app makes is made by a run. Until a run pauses, resumes
+   and fails the same way on every runner, and Activity shows it as one row with its steps and jobs beneath, no later
+   milestone can be tested end to end.
+3. **Segments third.** The segment editor and the geometry stand on the store (1) and re-read through the runner (2).
+4. **Structured data and entity cards fourth.** Rows and cards are segments read under a kind's attributes: they need
+   the store's attributes (1), runs that cut and extract (2) and segments a person can correct (3).
+5. **The rest after**, in the order below, which is the 2026-11-28 order for what remains: reading, recipes, then the
+   shell, search, export, sharing and the knowledge graph.
+
+Builder speed and one-path run beside all five: a faster builder shortens every milestone, and removing a second path
+before building on the first keeps each milestone from being built twice.
+
+**The 2026-11-28 order, kept for the rest.** Each area stands on the one before.
 
 1. **Segments, then the runner, then Activity** (Phase 1). Every later feature reads or writes segments; the runner
    makes them; Activity is how anyone knows the runner works. Activity's tree needs the engine to record a tool
@@ -1035,7 +1140,7 @@ Questions already open in specs that this plan depends on: the eleven in `ui/win
 
 ## 14. The next 48 hours
 
-Kept as written on 2026-11-28. Item 8's read-only first pass was dropped by question 15's answer, and item 7 is the
+The next steps from 2026-12-01 are at the end of section 1.0. Kept as written on 2026-11-28. Item 8's read-only first pass was dropped by question 15's answer, and item 7 is the
 step that made the 2026-11-29 update.
 
 **Today, Saturday 28 November**
