@@ -20,7 +20,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import client, journal, queue, review_page
+from fichero_builder import client, fleet, journal, queue, review_page
 
 ROOT = Path.cwd()  # set by main: the checkout whose harness.toml the verbs read
 TOKEN = secrets.token_urlsafe(24)
@@ -1242,6 +1242,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return _json(self, 200, progress_cached())
         if path == "/api/thread":
             return _json(self, 200, {"messages": thread()})
+        if path == "/api/machines":
+            return _json(self, 200, fleet.machines_now(ROOT))
         if path == "/api/now":
             return _json(self, 200, now_view(rows_of(ROOT), queue.load()))
         if path == "/api/activity":

@@ -7,6 +7,7 @@ import contextlib
 import fcntl
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -49,28 +50,44 @@ _CACHED: dict = {}  # path -> [inode, bytes read, rows, first bytes]
 _CACHED_LOCK = threading.Lock()
 
 
-def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = None) -> list[dict]:
+def _lines(chunk: bytes, end: int, markers: tuple):
+    """The whole lines of chunk[:end]; with markers, only those holding one (found by one regex scan, not a test per line)."""
+    if not markers:
+        yield from chunk[:end].splitlines()
+        return
+    pat, pos = re.compile(b"|".join(re.escape(m) for m in markers)), 0
+    while pos < end and (m := pat.search(chunk, pos, end)):
+        a, b = chunk.rfind(b"\n", 0, m.start()) + 1, chunk.find(b"\n", m.end(), end)
+        b = end if b < 0 else b
+        yield chunk[a:b]
+        pos = b + 1
+
+
+def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = None, markers: tuple = ()) -> list[dict]:
     """The journal's rows, parsing only the bytes appended since the last call (2026-11-28: the console parsed a 102 MB journal,
     1.7 s, on every request, and its pages stayed on "loading"). A new file at the path (rotated, replaced) or a shorter one is read
     again from the start; a line not yet ended is left for the next call; a line that does not parse is skipped. `keep` filters the
-    rows kept (one filter per path). A new list each call; the rows are shared, not to be changed."""
+    rows kept (one filter per path and `markers`). `markers`: byte strings; a line holding none of them is skipped before it is parsed
+    (the journal writes `"event": "alert"` with sorted keys), so a reader of a few events scans 120 MB without parsing it. A new list each
+    call; the rows are shared, not to be changed."""
     p = Path(p or path())
+    ck = str(p) + "".join("|" + m.decode() for m in markers)
     with _CACHED_LOCK:
         try:
             st = p.stat()
         except OSError:
-            _CACHED.pop(str(p), None)
+            _CACHED.pop(ck, None)
             return []
-        c = _CACHED.get(str(p))
+        c = _CACHED.get(ck)
         with p.open("rb") as f:
             head = f.read(256)
             if c is None or c[0] != st.st_ino or st.st_size < c[1] or not head.startswith(c[3][: len(head)]) or len(head) < len(c[3]):
-                c = _CACHED[str(p)] = [st.st_ino, 0, [], head]  # rewritten in place (a test's write_text) starts over too
+                c = _CACHED[ck] = [st.st_ino, 0, [], head]  # rewritten in place (a test's write_text) starts over too
             if st.st_size > c[1]:
                 f.seek(c[1])
                 chunk = f.read(st.st_size - c[1])
                 end = chunk.rfind(b"\n") + 1  # whole lines only
-                for ln in chunk[:end].splitlines():
+                for ln in _lines(chunk, end, markers):
                     if ln.strip():
                         try:
                             r = json.loads(ln)
