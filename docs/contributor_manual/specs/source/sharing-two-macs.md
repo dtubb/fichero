@@ -192,10 +192,10 @@ An **address** here is one `https://<name>:<port>` the host can be reached at. T
 - `sharing.pair-answers-in-words` — **[OK]** `POST /api/pair` with a bad code answers `401 {"detail":"invalid or expired pairing code"}` (seen live on the Air over the tailnet, 2026-10-30); `422` for a malformed body is the framework's field list (the app reads it as such: `sharing.pair-code-refusals-in-words`).
 - `sharing.listener-is-lan-only-not-wildcard` — **[OK]** (seen 2026-10-30 on the Air, the Pro, the M4: `lsof` shows `127.0.0.1:8765` plus one LAN address; never `*`). Binding the LAN address, not `0.0.0.0`, means an address-change (DHCP renewal, Wi-Fi ↔ Ethernet) leaves the listener on a dead IP: `sharing.listener-follows-the-network` **[PARTIAL]** (→ #5049, umbrella; file its own issue when taken) the engine notices (or the app tells it) when the Mac's primary address changes, rebinds and re-makes the link's address list; until then the Sharing pane says "This Mac's network address changed. Turn Sharing off and on." *Test:* `test_listener_rebinds_when_the_address_changes_to_spec.py` (exists; fake `primary_lan_ip`).
 - `sharing.listener-slots-bind-alone` — **[PARTIAL]** (→ #6367; t52, live 2026-11-06) engine. With Sharing on, each listener (the loopback port, the LAN address) is bound on its own: one that fails never closes the others, so Tailscale, the CLI and MCP keep the loopback port when the LAN address is gone; a port the engine being replaced still holds is tried again for about two seconds; a LAN address the Mac no longer has is replaced by the address it has now; the log names the address, the slot and the error. Seen: the Air had Sharing on and nothing on 8765, not even loopback, because one bind error closed every listener and the engine ran socket-only until restarted. *Built:* `__main__._bind_sharing_listeners`. *Not built:* a live look on two Macs. *Tests:* `test_listeners_bind_on_their_own_to_spec.py`.
-- `sharing.listener-binds-private-interfaces` — **[PARTIAL]** (→ #6383; owner ruling 2026-11-07, a reasoned extension of #5897) engine and app. With Sharing on the engine also listens on every private interface address of the Mac (RFC 1918 or IPv4 link-local: the Thunderbolt bridge's 10.10.10.x, a second Ethernet port), each its own slot beside the loopback port and the named LAN address; never `0.0.0.0`, never a public address it was not named, Tailscale's 100.64/10 address is its own slot too, bound at launch and picked up when it appears later (`__main__._watch_tailscale_address`, #6746), so a tailnet device reaches the server at the Mac's tailnet name; with Sharing off only the loopback port. An IP or `.local` address with no port (a saved sharing address `https://10.10.10.1`, a typed host, a link from an older host) means the engine's port 8765, never 443, so the port travels through the link, the redeem, the saved server and every later call. A pasted address where a link goes is "This isn't a pairing link", naming what was pasted; a host whose answer this app cannot read stops with the address, its port and the call named (`10.10.10.1:8765 answered its project list (GET /api/authz/libraries), but not in a form this Fichero can read`), the decoder's words to the log only. Seen 2026-11-07: the Air bound 127.0.0.1 and its campus address only, so 10.10.10.1:8765 refused the Pro and the M4; the M4 then called 10.10.10.1 on 443; the M4 showed "The data couldn't be read because it isn't in the correct format". *Built:* `bind_host.private_interface_ips` (getifaddrs, no DNS), `__main__._listener_hosts`; the port in `AddressChoiceModel.rows` and `validatedRemoteURL`; the pasted address in `RemoteClientPairing.pairingFields(fromInviteOrPayload:)`; the named call in `PairingSequence.run`. *Built (#6742):* Connect to Another Mac lists a Mac that advertises no public URL, at the `address` its Bonjour record carries (`discovery._txt_properties`, `HostChoices.advertisedURL`), takes a typed host or IP with the Mac's code (`ConnectSheetModel.addressFields`), and an unreachable Mac's alert names Sharing off, another network and the firewall (`PairingFailure`). *Built (#6746):* Settings › Server lists "Reachable at": this Mac's `.local` name and port and its Tailscale name (`ServerSettingsText.reachableAt`, `ServerAdvancedModelTests.swift`). *Not built:* the cause of the M4's decode error itself (no console text yet), a bare address typed into Connect to Library that pairs without a link (Step 8.9's typed address), a live look across the Pro, the Air and the M4. *Tests:* `fichero-server/tests/unit/security/test_listener_binds_tailscale_6746.py`, `fichero-server/tests/unit/transport/test_listener_binds_private_interfaces_to_spec.py`, `Sharing/AddressChoiceModelTests.swift`, `Sharing/HostChoicesTests.swift`, `Sharing/PairingSequenceTests.swift`.
+- `sharing.listener-binds-private-interfaces` — **[PARTIAL]** (→ #6383; owner ruling 2026-11-07, a reasoned extension of #5897) engine and app. With Sharing on the engine also listens on every private interface address of the Mac (RFC 1918 or IPv4 link-local: the Thunderbolt bridge's 10.10.10.x, a second Ethernet port), each its own slot beside the loopback port and the named LAN address; never `0.0.0.0`, never a public address it was not named, Tailscale's 100.64/10 address is its own slot too, bound at launch and picked up when it appears later (`__main__._watch_tailscale_address`, #6746), so a tailnet device reaches the server at the Mac's tailnet name; with Sharing off only the loopback port. An IP or `.local` address with no port (a saved sharing address `https://10.10.10.1`, a typed host, a link from an older host) means the engine's port 8765, never 443, so the port travels through the link, the redeem, the saved server and every later call. A pasted address where a link goes is "This isn't a pairing link", naming what was pasted; a host whose answer this app cannot read stops with the address, its port and the call named (`10.10.10.1:8765 answered its project list (GET /api/authz/libraries), but not in a form this Fichero can read`), the decoder's words to the log only. Seen 2026-11-07: the Air bound 127.0.0.1 and its campus address only, so 10.10.10.1:8765 refused the Pro and the M4; the M4 then called 10.10.10.1 on 443; the M4 showed "The data couldn't be read because it isn't in the correct format". *Built:* `bind_host.private_interface_ips` (getifaddrs, no DNS), `__main__._listener_hosts`; the port in `AddressChoiceModel.rows` and `validatedRemoteURL`; the pasted address in `RemoteClientPairing.pairingFields(fromInviteOrPayload:)`; the named call in `PairingSequence.run`. *Built (#6742):* Connect to Another Mac lists a Mac that advertises no public URL, at the `address` its Bonjour record carries (`discovery._txt_properties`, `HostChoices.advertisedURL`), takes a typed host or IP with the Mac's code (`ConnectSheetModel.addressFields`), and an unreachable Mac's alert names Sharing off, another network and the firewall (`PairingFailure`). *Built (#6746):* Settings › Server lists "Reachable at": this Mac's `.local` name and port and its Tailscale name (`ServerSettingsText.reachableAt`, `ServerAdvancedModelTests.swift`). *Not built:* the cause of the M4's decode error itself (no console text yet), a bare address typed into Connect to Library that pairs without a link (Step 6.3's typed address), a live look across the Pro, the Air and the M4. *Tests:* `fichero-server/tests/unit/security/test_listener_binds_tailscale_6746.py`, `fichero-server/tests/unit/transport/test_listener_binds_private_interfaces_to_spec.py`, `Sharing/AddressChoiceModelTests.swift`, `Sharing/HostChoicesTests.swift`, `Sharing/PairingSequenceTests.swift`.
 - `sharing.listener-follows-the-network-by-itself` — **[PARTIAL]** (→ #6367; t52) app. When health says the Mac's address changed under a running Sharing listener (`sharing.address_changed`, `sharing.listener-follows-the-network`), the app restarts its own engine once (at most once a minute, never a remote engine), which binds the address the Mac has now, so a link minted after names an address something listens on. One restart per change: a restart that did not cure it is not repeated until health stops saying "changed". The engine compares the address it bound, never the `.local` name the app asked for (t73, live on the Air: name against IP read "changed" on every check, so the app restarted its engine every minute and there was never a listener or a pin). *Built:* `SharingAddressFollower`, `AppState.followSharingAddress`. *Not built:* a live look after a Wi-Fi change. *Tests:* `SharingFollowsTheNetworkTests.swift`.
 - `sharing.link-counts-a-live-tailnet-forward` — **[PARTIAL]** (→ #6367, #5317; t55, t58) engine. Links point to Tailscale: the engine makes Fichero's own forward at start when Sharing is on and Tailscale runs (`tailscale_serve.start_for_engine`, already built; seen live on the Air: `https://macbook-air-m1.<tailnet>.ts.net:8765 -> https+insecure://127.0.0.1:8765`) and makes it again after every restart. Minting a code counts that live forward to the loopback listener as somewhere to listen, so a `.local` sharing address with no LAN listener is not refused while the forward is up, and the link names the tailnet address first (the LAN addresses after it). With nothing bound at all it is still refused. An engine that makes no forward says why in its log, never nothing. *Built:* `network_listener_gap(..., tailnet_forward=)`, the mint's check (`forward_state == "ours"`), the log line. *Not built:* a live look on the Air. *Tests:* `test_link_counts_a_live_tailnet_forward_to_spec.py`.
-- `sharing.share-this-mac-is-this-mac` — **[PARTIAL]** (→ #6367; t52 second finding) app. Share this Mac speaks only for this Mac's engine: while the app shows another Mac's library, the Settings switch is disabled with "Sharing is set on the Mac that runs this project" (`PairingBlocker.engineIsRemote`) and the project Share sheet mints no link ("This project is hosted on another machine"). *Built:* both guards (`EngineConfig.engineIsLocal`). *Not built:* sharing this Mac's own projects while a shared library is open (needs this Mac's engine running beside the other host: Step 8.6). *Tests:* none yet. Not built: `ShareThisMacIsThisMacTests.swift`.
+- `sharing.share-this-mac-is-this-mac` — **[PARTIAL]** (→ #6367; t52 second finding) app. Share this Mac speaks only for this Mac's engine: while the app shows another Mac's library, the Settings switch is disabled with "Sharing is set on the Mac that runs this project" (`PairingBlocker.engineIsRemote`) and the project Share sheet mints no link ("This project is hosted on another machine"). *Built:* both guards (`EngineConfig.engineIsLocal`). *Not built:* sharing this Mac's own projects while a shared library is open (needs this Mac's engine running beside the other host: Step 3.4). *Tests:* none yet. Not built: `ShareThisMacIsThisMacTests.swift`.
 - `sharing.firewall-prompt-says-what-to-click` — **[OK]** (→ #5049, umbrella; file its own issue when taken) the macOS firewall's "Do you want Fichero Server to accept incoming network connections?" prompt appears the first time the LAN listener binds (the unsigned-prompt behaviour depends on the signature; the Air's firewall is on and both bundles are already allowed). With Sharing on and the firewall on, the Add Device sheet reads `socketfilterfw --getappblocked`-equivalent state through the host app (`/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate`, `--listapps`; both readable without admin) and when the engine is *not* allowed says: "macOS is blocking other devices from reaching Fichero. Open System Settings › Network › Firewall › Options and allow Fichero Server." (and does not offer a link that cannot work). *Seen on the Air: allowed, therefore not the cause of the owner's failure.* Built (re-read 2026-12-01, was [PARTIAL]): `fichero/fichero/Services/FirewallCheck.swift::FirewallCheck` and `fichero/fichero/Views/Settings/Sharing/Pairing/PairingBlocker.swift (firewallBlocking)`; tests `fichero/Tests/Unit/general/Sharing/FirewallCheckTests.swift`.
 - `sharing.stale-server-holding-the-port` — **[PARTIAL]** (→ #5049) (an old engine on 8765: `uds_claim` refuses a second engine on the *socket*; for TCP `__main__` logs "Port %d is already in use on %s. Stop the existing backend process and retry." and exits) the app's engine start shows that line as a plain sentence ("Another copy of Fichero's server is using port 8765. Quit it (Activity Monitor › Fichero Server) or restart this Mac.") instead of "engine failed to start". The host's Sharing pane shows the same line next to the switch. *Test:* `test_port_in_use_message_to_spec.py` (exists).
 - `sharing.token-expired-or-rotated` — **[PARTIAL]** (→ #5049) a paired device's token expires and renews (`/api/pair/devices/renew`); a host that revoked the device or whose engine state was reset (new app database) answers 401 to the device token: the client says "*host* no longer knows this Mac. Ask for a new link." and keeps the host listed greyed (`sharing.sidebar.off-greys-row`). A rotated bootstrap token on the host never affects a paired device (the bootstrap secret is never a device token, `sharing.loopback-is-owner`). *Test:* `test_device_pairing_e2e.py` (exists: revoke → 401); the Swift sentence needs `PairingFailureWordsTests`.
@@ -818,7 +818,7 @@ Owner rulings 2026-11-05: the accounts and people issues stay in this milestone;
 
 - `sharing.marks.guest-row` — **[PARTIAL]** (→ #5737; continues `sharing.sidebar.guest-row`) app. On the guest Mac a shared library is a row under PROJECTS in the same style as a local project, named as on the host, with the small shared mark (`person.2`), and the Inspector's Location reads "Shared from <host>"; no section of its own. *Exists:* the row, the mark and the Inspector line (`SharedProjectRowTests.swift`, written, the Swift unbuilt and the row unseen on a Mac). *Left:* build, run, and the two-Mac run. *Tests:* `fichero/Tests/Unit/general/Sharing/SharedProjectRowTests.swift`. Not built: `SharingSidebarMarksUITests.swift`.
 - `sharing.marks.host-row` — **[OK]** (→ #5738; continues `sharing.sidebar.host-mark`) app, one engine field. On the host the shared project's row carries the mark while Sharing is on and loses it within one state read of Sharing going off; the Inspector lists each connected device as "<person> on <device>", each with **Remove** (revoke, which cascades, `sharing.sync.revoke-cascades-and-bites-at-once`) and **Forget** on the guest side (`DELETE /api/machines/{machine_id}`, `transfer.py:363`, `transfer.machine.forget-machine`). *Exists:* the mark observing the switch, and the Inspector's devices list with Remove (`HostSharedMarkTests.swift`, unbuilt). and the person's name (`GET /api/pair/devices` carries `username`; the Inspector reads "<person> on <device>", `PairedDeviceRecord.inspectorLabel`). *Left:* nothing on the host's list: Forget machine (`DELETE /api/machines/{machine_id}`, `transfer.py:363`) removes THIS Mac's saved token for a machine it paired with, so it belongs on the guest's list of machines, not here; the host removes a device with Remove. *Tests:* `fichero/Tests/Unit/general/Sharing/HostSharedMarkTests.swift`, `fichero-server/tests/unit/transport/test_pair_devices_name_the_person_to_spec.py`. Built (re-read 2026-12-01, was [PARTIAL]): `fichero/fichero/Services/PairingTypes.swift::PairedDeviceRecord.inspectorLabel` and `fichero/fichero/Views/Settings/Sharing/PairedDevicesSectionView.swift`.
-- `sharing.marks.off-greys-row` — **[PARTIAL]** (→ #5739; continues `sharing.sidebar.off-greys-row`; the event is `sharing.off-closes-the-guest`, #5731, Step 4.2) app. When `sharing.stopped` arrives the guest's row stays, greyed, reading "Not available: sharing is off on <host>"; its windows close with that one sentence; **Forget** removes the row; and the greyed row is still there after the guest app relaunches (the paired-host record carries the host-gone state). *Exists:* `HostGoneRowView` drawn from `LibraryManager.hostGoneRows`, filled by the event, Forget removes it (`SharingOffGreysRowTests.swift`, unbuilt); the host-gone rows are kept on this Mac in `UserDefaults` across a relaunch (`HostGoneRowStore`, `greyedRowsSurviveARelaunch`); they are not yet fields of a stored pairing record. *Left:* the windows' sentence, the run. *Tests:* `fichero/Tests/Unit/general/Sharing/SharingOffGreysRowTests.swift` . Not built: `SharingSidebarMarksUITests.swift`. *Built:* (#6360) an UNOPENED Shared Libraries row greys when its paired host answers and no longer lists its library: asked once at launch and when the app comes forward, at most once a minute per host, by the existing `GET /api/authz/libraries` read; a failed read changes nothing (`SharedRowAvailability`, `LibraryManager.checkSharedRows`, `SharedRowAvailabilityTests.swift`).
+- `sharing.marks.off-greys-row` — **[PARTIAL]** (→ #5739; continues `sharing.sidebar.off-greys-row`; the event is `sharing.off-closes-the-guest`, #5731, Step 7.3) app. When `sharing.stopped` arrives the guest's row stays, greyed, reading "Not available: sharing is off on <host>"; its windows close with that one sentence; **Forget** removes the row; and the greyed row is still there after the guest app relaunches (the paired-host record carries the host-gone state). *Exists:* `HostGoneRowView` drawn from `LibraryManager.hostGoneRows`, filled by the event, Forget removes it (`SharingOffGreysRowTests.swift`, unbuilt); the host-gone rows are kept on this Mac in `UserDefaults` across a relaunch (`HostGoneRowStore`, `greyedRowsSurviveARelaunch`); they are not yet fields of a stored pairing record. *Left:* the windows' sentence, the run. *Tests:* `fichero/Tests/Unit/general/Sharing/SharingOffGreysRowTests.swift` . Not built: `SharingSidebarMarksUITests.swift`. *Built:* (#6360) an UNOPENED Shared Libraries row greys when its paired host answers and no longer lists its library: asked once at launch and when the app comes forward, at most once a minute per host, by the existing `GET /api/authz/libraries` read; a failed read changes nothing (`SharedRowAvailability`, `LibraryManager.checkSharedRows`, `SharedRowAvailabilityTests.swift`).
 
 **The sync (Stage 7).**
 
@@ -832,9 +832,9 @@ Owner rulings 2026-11-05: the accounts and people issues stay in this milestone;
 
 - `sharing.people.settings-screen` — **[PARTIAL]** (→ #2083; continues `sharing.accounts-and-users-settings`, the Accounts row of `sharing.settings.three-panes`) app. Settings › Sharing › Accounts shows who is signed in, lists every account, adds a person, removes or disables a non-owner, and shows each person's access across **every** library (owner / editor / viewer / no access, in those words) with the per-library role edited from there, not only from the project Share sheet; password and account actions sit apart from library access; no invitations UI. Acceptance: with libraries L1 and L2 and a person Maya, editor on L1 and no access on L2, `GET /api/authz/libraries` as Maya lists L1 only and a write to L2 is 403. *Exists:* `UsersSettingsView.swift`, `AccountsAddSheet.swift`, `TurnOnAccountsSheet.swift`, `UsersStore.swift` (add, remove, disable; read, not run); per-library roles are edited in the project Share sheet (`ShareLibrarySheet+Members.swift`); the access-across-libraries view, read-only (`GET /api/authz/access-matrix`, owner-only; `AccessMatrixView`, `UsersStore.loadAccessMatrix`, `test_access_matrix_to_spec.py`, `AccountsAccessMatrixTests.swift`; Swift unbuilt). *Left:* editing a person's role per library from that grid, sign-in from this screen, a run with two accounts. *Tests:* `fichero-server/tests/unit/security/test_auth_accounts.py` (the role rows), `fichero-server/tests/unit/security/test_access_matrix_to_spec.py`, `fichero/Tests/Unit/general/Sharing/AccountsAccessMatrixTests.swift`.
 - `sharing.people.device-is-a-person` — **[PARTIAL]** (→ #2403, #5735; continues `sharing.device-chooses-person`, `sharing.names-on-edits`) engine and app. A paired device is bound to the person who signed in on it, never to whoever minted the code: the engine refuses a pairing that names no person (401 `person required`) and every guest entry point (the Mac drawer, the phone's link sheet, the QR scan, the nearby list) asks for the person at exactly that answer (key or password); an edit made on B is recorded as B's person on B's device, and A shows that name on the change (the change event's `person` and `device` read by the app, the Inspector's "edited by <person> on <device>"). *Exists:* the engine (`test_device_chooses_person_to_spec.py`, `test_two_accounts_names_on_edits_to_spec.py`, `ChangeEvent.person/device`); the Mac drawer (`PairingPersonPickerTests.swift`). the app reads `person`/`device` from the change stream and the Inspector's Info tab says "Edited by <person> on <device>" (`RemoteEditor`, `DocumentStore.remoteEditors`, `EditNamesPersonTests.swift`; Swift unbuilt). *Left:* the iOS and QR entry points, the run. *Tests:* `fichero/Tests/Unit/general/Sharing/PairingPersonPickerTests.swift`, `fichero/Tests/Unit/general/Sharing/EditNamesPersonTests.swift`, `fichero-server/tests/unit/transport/test_two_accounts_names_on_edits_to_spec.py`.
-- `sharing.people.every-connection-signed-in` — **[PARTIAL]** (→ #3284; continues `multiuser.always-on`, `multiuser.loopback-is-not-owner`, `sharing.multiuser-mode-single-source`) engine. No request from a paired device, the CLI or an MCP client is served without a signed-in person; loopback TCP or the socket with the bootstrap token and no session reaches only first-run and sign-in (401 elsewhere); `check_no_ambient_owner_in_tests` turns blocking with a baseline of 0. The Multi-user **switch** itself (kept by §5 and Steps 3.3/4.3, removed by `multiuser-always-on.md` slice 10) is the owner's ruling, held as Step 1.6 holds the 404: this behaviour is built either way, and the switch's removal is its own commit on the ruling. *Exists:* the switch moved beside Sharing, persisted by one audited action (`SharingToggles.swift`, `test_sharing_state_and_multiuser_switch_to_spec.py`); the ambient owner ratchet in warn mode (baseline 43); the challenge sign-in routes. *Left:* the enforcement, the ratchet blocking, the ruling. *Tests:* `scripts/check_no_ambient_owner_in_tests.py`. Not built: `test_multiuser_always_on_to_spec.py` (named by `multiuser-always-on.md`).
+- `sharing.people.every-connection-signed-in` — **[PARTIAL]** (→ #3284; continues `multiuser.always-on`, `multiuser.loopback-is-not-owner`, `sharing.multiuser-mode-single-source`) engine. No request from a paired device, the CLI or an MCP client is served without a signed-in person; loopback TCP or the socket with the bootstrap token and no session reaches only first-run and sign-in (401 elsewhere); `check_no_ambient_owner_in_tests` turns blocking with a baseline of 0. The Multi-user **switch** itself (kept by §5 and Steps 3.3/4.3, removed by `multiuser-always-on.md` slice 10) is the owner's ruling, held as Step 0.4 holds the 404: this behaviour is built either way, and the switch's removal is its own commit on the ruling. *Exists:* the switch moved beside Sharing, persisted by one audited action (`SharingToggles.swift`, `test_sharing_state_and_multiuser_switch_to_spec.py`); the ambient owner ratchet in warn mode (baseline 43); the challenge sign-in routes. *Left:* the enforcement, the ratchet blocking, the ruling. *Tests:* `scripts/check_no_ambient_owner_in_tests.py`. Not built: `test_multiuser_always_on_to_spec.py` (named by `multiuser-always-on.md`).
 - `sharing.people.deny-reaches-the-documents-records` — **[OK]** (→ #4917; continues `sharing.multiuser-access`) engine. A deny or grant on a document, or on a folder above it, applies to everything addressed by an id that belongs to the document: its artifacts, segments and their passes, matches and versions, its notes, annotations and citations. `authz._target_ancestor_ids` resolves the id to its owning document first (`_DOCUMENT_ID_RESOLVERS`), then walks `parent_id`; a lookup error, a row with no document or a missing document REFUSES (`AuthzResolutionError` is a deny), never "no ancestors, no deny". Multi-user mode only; loopback owner and single-user unchanged. *Exists:* all of it, built after the issue was filed. *Left:* nothing in the engine; the issue stays open only until a request-level test names its three cases (a GET by artifact id, the document's artifact list, a forced lookup error) under #4917, and #4917 is then closed. *Tests:* `fichero-server/tests/unit/security/test_authz_ancestor_adversarial.py`, `fichero-server/tests/unit/api/test_segments_multiuser_access.py`, `fichero-server/tests/unit/security/test_a_page_deny_reaches_every_record_on_it.py`.
-- `sharing.guest.machines-group` — **[PARTIAL]** (→ #6360; continues `sharing.marks.guest-row`) app. The sidebar has a group for paired machines, like Finder's Locations: one row per Mac this Mac has paired with, named as the host names itself, and under it the libraries that host gave this device (the host's `GET /api/authz/libraries` for this device), each a row that opens it. Choosing one makes it the library on screen; Sharing off on the host greys it once it is open (`sharing.marks.off-greys-row`), and a row the host no longer lists greys unopened too; an unopened row of a host that is wholly off is not greyed (manager ruling 2026-11-08, above). *Built:* pairing and the token in the Keychain (`PairingSequence`, `LivePairingHost`, `RemoteClientPairingFlow.pairAndPersistHost`); the guest row mark and the host-gone row (`SharedMark`, `HostGoneRow`). *Built (#6360):* one sidebar section per host Mac below Projects, titled by its name (`SharedLibraryRowView`, one row per library) and the list behind it (`PairedMachineStore`, written on every successful pairing, one row per host, kept across a relaunch). *Not built:* a row that opens its library beside the local ones (a row opens it through the one host switch, `SharedLibraryOpener`: the whole window switches to the host, a stopgap until Step 8.6; the app keeps ONE paired host: `EngineConfig.storeHost`, `PairedHostEndpointStore.clear()` then `record`, one `pairedLibraryPathKey`), a way to open a host's library beside the local ones: today a successful pairing makes the host THE app-wide engine host (the app dials it for everything), and a library reads its host from that one setting (`LibraryManager.LibraryReference.locationDescriptor`: "once libraries are pinned to a SPECIFIC remote host (#2866 follow-up)"). *Tests:* `PairedMachinesGroupTests.swift` (the store). *Built:* (#6432, #6433) the Settings connect window closes once a connect succeeded (`ConnectSheetModel.finishConnect`); a Connect reads the host's whole list for this device at once (`checkSharedRows`), and a Tailscale-named host is read with no pin, which it keeps none of (`SharedRowAvailability.readTrust`). *Tests:* `ConnectSheetModelTests.swift`, `SharedRowAvailabilityTests.swift`. *Built (#6459, builder's choice):* every paired Mac has its section, so one whose library list is empty shows "<host> hasn't shared any project yet" under its name instead of vanishing (`SharedMachineSections`, the Mac sidebar only; the phone's chooser keeps its own rule, `sharing.ios.shared-library-chooser`); the sidebar's how-to-pair sentence is for no paired Mac at all. *Not built:* a Reconnect on that row, the same on the phone. *Tests:* `SharedMachineSectionsTests.swift` (a paired Mac that shared nothing is listed with its own sentence, each Mac keeps its libraries in order). *Built (#6742):* a remote Mac's open projects are their own sidebar section titled `<name> · connected|reconnecting|offline`, below Projects, with Disconnect in the header's menu; Projects lists only this Mac's (`SidebarProjectSections.splitByMac`, `LibraryManager.disconnectRemoteMac`; the state is connected or offline, reconnecting is not produced yet). *Tests:* `ProjectNamingTests.swift`.
+- `sharing.guest.machines-group` — **[PARTIAL]** (→ #6360; continues `sharing.marks.guest-row`) app. The sidebar has a group for paired machines, like Finder's Locations: one row per Mac this Mac has paired with, named as the host names itself, and under it the libraries that host gave this device (the host's `GET /api/authz/libraries` for this device), each a row that opens it. Choosing one makes it the library on screen; Sharing off on the host greys it once it is open (`sharing.marks.off-greys-row`), and a row the host no longer lists greys unopened too; an unopened row of a host that is wholly off is not greyed (manager ruling 2026-11-08, above). *Built:* pairing and the token in the Keychain (`PairingSequence`, `LivePairingHost`, `RemoteClientPairingFlow.pairAndPersistHost`); the guest row mark and the host-gone row (`SharedMark`, `HostGoneRow`). *Built (#6360):* one sidebar section per host Mac below Projects, titled by its name (`SharedLibraryRowView`, one row per library) and the list behind it (`PairedMachineStore`, written on every successful pairing, one row per host, kept across a relaunch). *Not built:* a row that opens its library beside the local ones (a row opens it through the one host switch, `SharedLibraryOpener`: the whole window switches to the host, a stopgap until Step 3.4; the app keeps ONE paired host: `EngineConfig.storeHost`, `PairedHostEndpointStore.clear()` then `record`, one `pairedLibraryPathKey`), a way to open a host's library beside the local ones: today a successful pairing makes the host THE app-wide engine host (the app dials it for everything), and a library reads its host from that one setting (`LibraryManager.LibraryReference.locationDescriptor`: "once libraries are pinned to a SPECIFIC remote host (#2866 follow-up)"). *Tests:* `PairedMachinesGroupTests.swift` (the store). *Built:* (#6432, #6433) the Settings connect window closes once a connect succeeded (`ConnectSheetModel.finishConnect`); a Connect reads the host's whole list for this device at once (`checkSharedRows`), and a Tailscale-named host is read with no pin, which it keeps none of (`SharedRowAvailability.readTrust`). *Tests:* `ConnectSheetModelTests.swift`, `SharedRowAvailabilityTests.swift`. *Built (#6459, builder's choice):* every paired Mac has its section, so one whose library list is empty shows "<host> hasn't shared any project yet" under its name instead of vanishing (`SharedMachineSections`, the Mac sidebar only; the phone's chooser keeps its own rule, `sharing.ios.shared-library-chooser`); the sidebar's how-to-pair sentence is for no paired Mac at all. *Not built:* a Reconnect on that row, the same on the phone. *Tests:* `SharedMachineSectionsTests.swift` (a paired Mac that shared nothing is listed with its own sentence, each Mac keeps its libraries in order). *Built (#6742):* a remote Mac's open projects are their own sidebar section titled `<name> · connected|reconnecting|offline`, below Projects, with Disconnect in the header's menu; Projects lists only this Mac's (`SidebarProjectSections.splitByMac`, `LibraryManager.disconnectRemoteMac`; the state is connected or offline, reconnecting is not produced yet). *Tests:* `ProjectNamingTests.swift`.
 - `sharing.guest.one-section-per-mac` — **[PARTIAL]** (→ #6556; owner, on a guest paired to the Pro, 2026-11-12) the guest's sidebar shows each shared Mac once, not once per address it was reached at (its `.local` name and its tailnet name are one Mac); the person can give it a name of their own (e.g. "Pro"), shown in the sidebar in place of the host's long name; its section lists only the libraries the host has open now, not every one it has given this device; and a library opened from it is shown under it, not under Projects, which keeps this device's own libraries. *Built:* the row keeps every address of its Mac (the pairing link's, and the host's own from `GET /api/health` `sharing.addresses`), and rows sharing an address are one section (`PairedMachine.merged`); a name of the person's (`PairedMachine.customName`, the heading's Rename…); the host's open libraries from `GET /api/registry/open`, read with the shared-row check (`SharedRowAvailability.readHostState`), and a host that answered lists only those. *Not built:* an opened library drawn under its Mac rather than under Projects. *Not seen on screen:* the Pro was unreachable while it was built. *Tests:* `PairedMachineMergeTests`, `SharedRowAvailabilityTests`.
 - `sharing.guest.connect-to-library` — **[PARTIAL]** (→ #6360) app. File › Connect to Project… (Finder's Connect to Server in shape) takes a pair link or an address and a code, pairs, and adds that Mac to the same list the sidebar group reads, with the libraries it gave this device; a link that names a project opens it. There is one list behind the menu item and the group, and Settings › Sharing › Connect to Another Mac… (`ConnectSheetModel`) is the same sheet. *Built:* the Connect to Another Mac sheet in Settings (`sharing.settings.connect-sheet`) pairs from a link or address; File › Connect to Project… (#6360) opens that sheet. *Not built:* opening the project the link names, and what pairing does after it succeeds beyond replacing the one paired host. *Tests:* none yet. Not built: `ConnectToLibraryTests.swift`. Built (re-read 2026-12-01, was [GAP]): `fichero/fichero/App/Menus/FileMenuCommands.swift (Connect to Project…)` and `fichero/fichero/Services/SharedLibraryOpener.swift`.
 - `sharing.guest.empty-state-says-how-to-pair` — **[PARTIAL]** (→ #6360) app, iPhone and iPad. With no paired Mac the chooser reads "No Macs yet. On the Mac, turn on Sharing and show its pairing code, then choose Connect." *Built (#6360):* the sentence in the empty chooser. *Not built:* a live look at it. *Tests:* `PairedMachinesGroupTests.swift`. The Mac sidebar does not show it: see `sharing.guest.no-section-until-paired`.
@@ -842,9 +842,9 @@ Owner rulings 2026-11-05: the accounts and people issues stay in this milestone;
 - `sharing.host.asks-which-projects-when-nothing-is-shared` — **[PARTIAL]** (→ #6366) app. When sharing comes on and no project of this Mac is shared with anyone, the person is asked, in a dialog, which project(s) to share, instead of being left on the Settings pane with a switch and a grey line. The dialog opens from every place sharing comes on: the Settings › Sharing switch ("Share this Mac's projects", `SharingPaneText.switchTitle`), Set Up's sharing *Yes* (`sharing.setup-asks-sharing`), and the project Share sheet's own turn-on (`ShareLibrarySheet+Sharing.swift` `enableHostingForShare`, which already knows its project and so pre-checks it). It also opens from a button on the pane, "Share a Project…", shown under the switch whenever sharing is on and nothing is shared, so Not Now is not the end. "Nothing is shared" is the engine's answer, one field: `GET /api/pair/sharing-state` gains `shared_library_count` (the libraries with at least one role granted to a person, or given to a paired device), so the app asks nothing new and the pane, Set Up and the sheet read one number. Acceptance: with sharing off and no grants, turning the switch on shows the dialog; with one project already shared, turning the switch on shows no dialog; with sharing on and nothing shared, the pane shows the "Share a Project…" button and a sentence "Sharing is on. No project is shared yet.", and the button opens the dialog; `GET /api/pair/sharing-state` on a Mac with two libraries and one grant says `shared_library_count: 1`. *Decided here:* the engine counts, not the app, because the app would otherwise have to read the access matrix (owner-only) and the devices' libraries and agree with itself across three screens. *Built (#6366):* `shared_library_count` on `GET /api/pair/sharing` (`pairing._shared_library_count`: projects a person other than the owner holds a role on; with no accounts, this Mac's known projects once a device is paired); the Settings switch opens the dialog when the count is 0; the pane's sentence and "Share a Project…" button. *Not built:* the dialog from Set Up's *Yes* and from the project Share sheet's turn-on (that sheet already shares its own project). *Tests:* `test_sharing_state_counts_shared_libraries.py`, `ShareWhichProjectsDialogTests.swift`.
 - `sharing.host.which-projects-dialog` — **[PARTIAL]** (→ #6366) app. The dialog is a native sheet titled "Which projects do you want to share?", one row per library this Mac has (the libraries list the sidebar shows, in its order), each a check box with the project's name; a checked row shows who can open it: with Multi-user on, a picker of the people in Accounts (`sharing.people.settings-screen`), many may be chosen, each with Editor or Viewer (the Share sheet's two roles, `ShareLibrarySheet.shareRoles`; Owner is never offered here either); with Multi-user off, the row reads "Any device you pair with this Mac" and offers no picker. Two buttons: **Share** (default, enabled once one row is checked) and **Not Now**. Share runs, for each checked project and each chosen person, the one audited share action the Share sheet runs (`POST /api/authz/share`, `acl.set`), nothing else; with Multi-user off it records the checked projects as the ones a new pairing is given (what a project link already does for one project, `sharing.link-grants-its-project`). Not Now leaves sharing on, closes the sheet and shows the pane's sentence and button. Acceptance: on a Mac with projects A and B, Multi-user on and people Maya and Sam, checking A, choosing Maya as Editor and pressing Share sends exactly one share call (A, Maya, editor) and the sheet closes with A's row showing "Maya can edit A" in its Share sheet; checking nothing leaves Share disabled; Not Now sends no call and the pane shows "Sharing is on. No project is shared yet." with the button; with Multi-user off the row shows the device sentence and Share with A checked ends with one link that grants A, shown with Copy Link. a11y ids: `sharing.whichProjects.sheet`, `sharing.whichProjects.row.<libraryId>`, `sharing.whichProjects.people.<libraryId>`, `sharing.whichProjects.share`, `sharing.whichProjects.notNow`, `sharing.whichProjects.shareAProject` (the pane's button). *Decided here:* the sheet is a thin front on the Share sheet's own action, so a project shared here and one shared from its Share sheet are the same grant; no new engine route beyond the one count. *Built (#6366):* `ShareWhichProjectsSheet` and `ShareWhichProjectsModel`: a row per open project (never the always-there one), a check box each; with Multi-user on, each person in Accounts with No access / Editor / Viewer; Share sends the Share sheet's own call per grant; a failure is an alert and the checks stay. With Multi-user off the first checked project's own Share sheet opens and makes its link with Copy Link (`sharing.host.share-in-every-mode`). *Built (the ruled sub-bullet):* with Multi-user off, Share opens the first checked project's Share sheet, whose ONE link gives every checked project (`ShareWhichProjectsModel.linkSet`, `ShareLibrarySheet.alsoLibraries`, `POST /api/pair/code`'s `libraries`; the redeem registers and grants each that is a project on this Mac, a path with none is left out), with Copy Link. *Not built:* the link on the dialog's own last page (it is the first project's Share sheet); the libraries the sidebar shows but are not open; the UI test. *Tests:* `ShareWhichProjectsDialogTests.swift`, `transport/test_one_link_for_a_set_of_projects_to_spec.py`.
   - Ruled 2026-11-06 (the manager's default; the owner may veto): with Multi-user off, Share ends by minting ONE pairing link that grants the checked projects and shows it in the sheet with **Copy Link** (the person leaves with something clear to send); Devices › Add Device… stays for further devices. Acceptance: with Multi-user off, A and B checked and Share pressed, the sheet's last page shows one link and a Copy Link button, the link redeemed on another Mac gives that device A and B and nothing else (`sharing.link-grants-its-project`, now for a set), and Add Device… still mints its own links afterwards. a11y ids: `sharing.whichProjects.link`, `sharing.whichProjects.copyLink`.
-- `sharing.host.dialog-errors-are-alerts` — **[OK]** (→ #6366, #6361) app. Nothing in this flow writes raw text to the pane's grey line (`SharingPaneText.statusLine`'s `error`, today set from `error.localizedDescription` in eight places of `ShareSettingsView+StateManagement.swift`, among them the devices list, which is where "Client encountered an error invoking the operation list_devices_api_pair_devices_get … Connection refused" came from on the M1 Air when its engine was not listening on 8765). Every failure while sharing comes on, while the dialog loads its rows or shares, and while the pane refreshes its devices, is one alert of the kind `sharing.alerts.one-alert-per-failure` describes (lane-sharing's Step 8.8, #6361): what happened, why in plain words, the fix as a button where there is one. For the engine-not-listening case the alert says the engine on this Mac is not accepting connections on the sharing port and offers **Turn Sharing Off and On**, which re-applies the listener. Acceptance: with the engine's listener closed, turning the switch on shows that alert and the pane's grey line stays grey with no error text; a share call that fails with 403 shows an alert saying this Mac's owner must share (the fix: Sign In as Owner) and the dialog stays open with the person's checks kept; after the alert is dismissed nothing is written to the grey line. *Decided here:* the dialog keeps its state through an alert, because retyping the choice after a transient error is what #6366 complains of. *Built:* every failure write in the pane (`ShareSettingsView.showFailure`: Multi-user, turning Sharing on or off, the code and its renewal, the devices list, removing a device, starting the engine) and in the Share sheet (`ShareLibrarySheet.showFailure`) is the alert of `SharingFailurePrompt.make(sharing:)`; a refused or unanswered engine offers Turn Sharing Off and On (it runs `applySharing`); a 403 says only the owner can share and offers **Sign In as Owner** (the pane and the Share sheet), which signs this app in again by the owner key with no password (`OwnerSignInCoordinator.run`), the sheet keeping its choices for the second try; the engine's own words are shown as they are; the grey line keeps only our notes (the Multi-user migration's). *Tests:* `Sharing/SharingFailureAlertTests.swift`. Built (re-read 2026-12-01, was [PARTIAL]): `fichero/fichero/Views/Settings/Sharing/Share/ShareSettingsView.swift::showFailure` and `fichero/fichero/Models/SharingFailurePrompt.swift::make`; tests `fichero/Tests/Unit/general/Sharing/SharingFailureAlertTests.swift`.
-- `sharing.host.share-in-every-mode` — **[PARTIAL]** (→ #6373, #6366) app. Share… is on a project row's right-click (and the library header's menu) in every mode, Multi-user on or off; never on the always-there project. With Multi-user off the Share sheet is the project's link (no person picker, no members): one line says whoever opens the link connects to this project and that named people need accounts, then the link; with Sharing off it offers Turn Sharing On, which turns Sharing on and makes the link. With Multi-user on it is the person form as before. A folder is still shared to a person. *Built:* `ProjectRowMenuOffers` (Share in every mode), `ShareLibrarySheet.sharesWithPeople`, `noAccountsSection`. *Not built:* the sidebar badge "Sharing is off" as a button, and the which-projects dialog (#6366, Step 8.10 on the spec writer's branch). The sheet's code names its project (`PairingService.createPairingCode(library:)`, the body's `library`), so the redeem gives the device that project in both modes (`sharing.link-grants-its-project`; before this the sheet's code named none, and a guest of a Mac whose list was empty read "didn't give this device that project"). An empty list on the host is its own failure, `hostSharesNothing` (Step 8.8's table). *Tests:* `ShareWithoutAccountsTests.swift`, `PairingSequenceTests.swift` (an empty host list).
-- `sharing.guest.library-pinned-to-its-host` — **[PARTIAL]** (→ #6360, #2866) app. A shared library opens beside the Mac's own projects and each library dials its own host: the local project keeps the embedded engine, the shared one the paired Mac, in the same window set, so choosing one in the paired-machines group does not switch the whole app away from the local ones. *Built (slice 1, #6360):* `LibraryReference.pinnedToHost`: a pinned library dials its own `host` over HTTPS and `reconfigureBackendHost` / `reresolveEndpoint` read `currentEndpoint`, so the app-wide host switch and an engine restart leave it alone. *Built (slice 2, #6360):* a Shared Libraries row opens its library through `switchToRemoteLibrary(pinnedTo:)` (`SharedLibraryOpener`): pinned, beside the local projects, no engine stop and no app-wide host write; the token is read per request from the library's own host (`AuthTokenMiddleware`); a host that does not answer drops the library again with the one failure alert. *Built (slice 3, #6360):* the services made from a library's `APIClient` (`ActivityService`, `ArtifactService`, `RenditionService`, `StorageService`, `ImportService`) share its client instead of building one on the app-wide host. *Not built:* the app-wide parts that still read the one host (AppState health and heartbeat, the stores and views that build a `FicheroClient(baseURL: EngineConfig.host)` of their own); of these, item (3), the status pill and heartbeat also showing a pinned host that is down, is CLOSED AS BY DESIGN after the lane-sharing audit of 2026-11-08 (the Shared Libraries sidebar row is the one place a down host shows; Step 8.14's connection popover lists every connection's state), so no app-wide heartbeat is built for it. Slice 7 (#6418), built: pairing a Mac no longer writes the paired host as THIS Mac's engine (`persistPairedHost(makesAppHost: false)`; before it, the next launch dialled that Mac and started no engine of its own, so a sleeping host left a dead window); Connect in Settings › Sharing pairs and keeps this Mac's engine, and "Use It as This Mac's Engine" is the explicit whole-Mac switch (`EngineConfig.wholeMacHostKey`); a paired Mac stored as the engine without that choice is dropped at launch (`EngineConfig.dropUnchosenPairedHost`). *Tests:* `PairingKeepsLocalEngineTests.swift`. Slice 6 (#6360), built: the host's own list of libraries for this device is the one the same read brings back (`GET /api/authz/libraries`, no new route): a library the host lists that the row did not show is added and kept across a relaunch (`SharedRowAvailability.merged`); one it stopped listing stays, greyed, until Forget. Ruled by the manager 2026-11-08 (the builder asked; an unopened row is NOT greyed when Sharing is off on the whole host no answer is the same as a sleeping host, so a heuristic would false-grey; open rows grey through `sharing.stopped`; revisit if the owner's pairing walk shows the gap). Slice 5 also: an unopened row greys when its host answers and no longer lists its library (`sharing.marks.off-greys-row`). Slice 4 (#6360), built: the open pinned libraries are saved apart from the local paths (`FicheroPinnedLibraries`, never restored as a local path) and reopened beside the local ones at launch for each host still paired (`restorePinnedLibraries`). Entries an older build saved into the local list are not removed on open. *Tests:* `LibraryPinnedToHostTests.swift` (the endpoint, open beside local, saved apart, services). *Built:* (#6418, second half) a host the person set that does not answer at launch shows the window's connection failure with a sentence naming the Mac ("Fichero could not reach <host>. You can use this Mac's own engine instead; your libraries here are untouched.") and a "Use Own Engine" button, on a Mac only; it runs the one host switch with the host cleared (and the whole-Mac choice forgotten), so the embedded engine starts and the paired Macs stay paired. *Tests:* `OwnEngineOfferTests.swift` (only a Mac dialling another machine offers it, the sentence names the host, forgetting the host forgets the choice). Built (re-read 2026-12-01, was [GAP]): `fichero/fichero/Models/LibraryManager+Operations.swift (pinnedToHost, restorePinnedLibraries)` and `fichero/fichero/Services/SharedLibraryOpener.swift`.
+- `sharing.host.dialog-errors-are-alerts` — **[OK]** (→ #6366, #6361) app. Nothing in this flow writes raw text to the pane's grey line (`SharingPaneText.statusLine`'s `error`, today set from `error.localizedDescription` in eight places of `ShareSettingsView+StateManagement.swift`, among them the devices list, which is where "Client encountered an error invoking the operation list_devices_api_pair_devices_get … Connection refused" came from on the M1 Air when its engine was not listening on 8765). Every failure while sharing comes on, while the dialog loads its rows or shares, and while the pane refreshes its devices, is one alert of the kind `sharing.alerts.one-alert-per-failure` describes (lane-sharing's Step 2.6, #6361): what happened, why in plain words, the fix as a button where there is one. For the engine-not-listening case the alert says the engine on this Mac is not accepting connections on the sharing port and offers **Turn Sharing Off and On**, which re-applies the listener. Acceptance: with the engine's listener closed, turning the switch on shows that alert and the pane's grey line stays grey with no error text; a share call that fails with 403 shows an alert saying this Mac's owner must share (the fix: Sign In as Owner) and the dialog stays open with the person's checks kept; after the alert is dismissed nothing is written to the grey line. *Decided here:* the dialog keeps its state through an alert, because retyping the choice after a transient error is what #6366 complains of. *Built:* every failure write in the pane (`ShareSettingsView.showFailure`: Multi-user, turning Sharing on or off, the code and its renewal, the devices list, removing a device, starting the engine) and in the Share sheet (`ShareLibrarySheet.showFailure`) is the alert of `SharingFailurePrompt.make(sharing:)`; a refused or unanswered engine offers Turn Sharing Off and On (it runs `applySharing`); a 403 says only the owner can share and offers **Sign In as Owner** (the pane and the Share sheet), which signs this app in again by the owner key with no password (`OwnerSignInCoordinator.run`), the sheet keeping its choices for the second try; the engine's own words are shown as they are; the grey line keeps only our notes (the Multi-user migration's). *Tests:* `Sharing/SharingFailureAlertTests.swift`. Built (re-read 2026-12-01, was [PARTIAL]): `fichero/fichero/Views/Settings/Sharing/Share/ShareSettingsView.swift::showFailure` and `fichero/fichero/Models/SharingFailurePrompt.swift::make`; tests `fichero/Tests/Unit/general/Sharing/SharingFailureAlertTests.swift`.
+- `sharing.host.share-in-every-mode` — **[PARTIAL]** (→ #6373, #6366) app. Share… is on a project row's right-click (and the library header's menu) in every mode, Multi-user on or off; never on the always-there project. With Multi-user off the Share sheet is the project's link (no person picker, no members): one line says whoever opens the link connects to this project and that named people need accounts, then the link; with Sharing off it offers Turn Sharing On, which turns Sharing on and makes the link. With Multi-user on it is the person form as before. A folder is still shared to a person. *Built:* `ProjectRowMenuOffers` (Share in every mode), `ShareLibrarySheet.sharesWithPeople`, `noAccountsSection`. *Not built:* the sidebar badge "Sharing is off" as a button, and the which-projects dialog (#6366, Step 3.1 on the spec writer's branch). The sheet's code names its project (`PairingService.createPairingCode(library:)`, the body's `library`), so the redeem gives the device that project in both modes (`sharing.link-grants-its-project`; before this the sheet's code named none, and a guest of a Mac whose list was empty read "didn't give this device that project"). An empty list on the host is its own failure, `hostSharesNothing` (Step 2.6's table). *Tests:* `ShareWithoutAccountsTests.swift`, `PairingSequenceTests.swift` (an empty host list).
+- `sharing.guest.library-pinned-to-its-host` — **[PARTIAL]** (→ #6360, #2866) app. A shared library opens beside the Mac's own projects and each library dials its own host: the local project keeps the embedded engine, the shared one the paired Mac, in the same window set, so choosing one in the paired-machines group does not switch the whole app away from the local ones. *Built (slice 1, #6360):* `LibraryReference.pinnedToHost`: a pinned library dials its own `host` over HTTPS and `reconfigureBackendHost` / `reresolveEndpoint` read `currentEndpoint`, so the app-wide host switch and an engine restart leave it alone. *Built (slice 2, #6360):* a Shared Libraries row opens its library through `switchToRemoteLibrary(pinnedTo:)` (`SharedLibraryOpener`): pinned, beside the local projects, no engine stop and no app-wide host write; the token is read per request from the library's own host (`AuthTokenMiddleware`); a host that does not answer drops the library again with the one failure alert. *Built (slice 3, #6360):* the services made from a library's `APIClient` (`ActivityService`, `ArtifactService`, `RenditionService`, `StorageService`, `ImportService`) share its client instead of building one on the app-wide host. *Not built:* the app-wide parts that still read the one host (AppState health and heartbeat, the stores and views that build a `FicheroClient(baseURL: EngineConfig.host)` of their own); of these, item (3), the status pill and heartbeat also showing a pinned host that is down, is CLOSED AS BY DESIGN after the lane-sharing audit of 2026-11-08 (the Shared Libraries sidebar row is the one place a down host shows; Step 3.5's connection popover lists every connection's state), so no app-wide heartbeat is built for it. Slice 7 (#6418), built: pairing a Mac no longer writes the paired host as THIS Mac's engine (`persistPairedHost(makesAppHost: false)`; before it, the next launch dialled that Mac and started no engine of its own, so a sleeping host left a dead window); Connect in Settings › Sharing pairs and keeps this Mac's engine, and "Use It as This Mac's Engine" is the explicit whole-Mac switch (`EngineConfig.wholeMacHostKey`); a paired Mac stored as the engine without that choice is dropped at launch (`EngineConfig.dropUnchosenPairedHost`). *Tests:* `PairingKeepsLocalEngineTests.swift`. Slice 6 (#6360), built: the host's own list of libraries for this device is the one the same read brings back (`GET /api/authz/libraries`, no new route): a library the host lists that the row did not show is added and kept across a relaunch (`SharedRowAvailability.merged`); one it stopped listing stays, greyed, until Forget. Ruled by the manager 2026-11-08 (the builder asked; an unopened row is NOT greyed when Sharing is off on the whole host no answer is the same as a sleeping host, so a heuristic would false-grey; open rows grey through `sharing.stopped`; revisit if the owner's pairing walk shows the gap). Slice 5 also: an unopened row greys when its host answers and no longer lists its library (`sharing.marks.off-greys-row`). Slice 4 (#6360), built: the open pinned libraries are saved apart from the local paths (`FicheroPinnedLibraries`, never restored as a local path) and reopened beside the local ones at launch for each host still paired (`restorePinnedLibraries`). Entries an older build saved into the local list are not removed on open. *Tests:* `LibraryPinnedToHostTests.swift` (the endpoint, open beside local, saved apart, services). *Built:* (#6418, second half) a host the person set that does not answer at launch shows the window's connection failure with a sentence naming the Mac ("Fichero could not reach <host>. You can use this Mac's own engine instead; your libraries here are untouched.") and a "Use Own Engine" button, on a Mac only; it runs the one host switch with the host cleared (and the whole-Mac choice forgotten), so the embedded engine starts and the paired Macs stay paired. *Tests:* `OwnEngineOfferTests.swift` (only a Mac dialling another machine offers it, the sentence names the host, forgetting the host forgets the choice). Built (re-read 2026-12-01, was [GAP]): `fichero/fichero/Models/LibraryManager+Operations.swift (pinnedToHost, restorePinnedLibraries)` and `fichero/fichero/Services/SharedLibraryOpener.swift`.
 - `sharing.launch.opens-few-at-a-time` — **[OK]** (#6430; owner: the Pro's launch spinner with four libraries) engine and app. A launch that restores several libraries opens at most two at once, the one asked for first first, so a small machine is not starved while they all open; the app says which it is opening ("Opening <name> (2 of 4)…"). *Built:* (#6430) the engine's `OpenGate` in `DatabaseManager.get_database` (the cap is `FICHERO_LIBRARY_OPEN_CAP`, default 2; an open already running inside the gate, such as a move resuming, passes). (#6430 app) the pane of a library still loading says "Opening <name> (2 of 4)…" when more than one is open (`LibraryOpeningProgress`, the order `launchOpenOrder` set at ready); the front library, the one last on screen, is loaded and awaited first by `backendDidBecomeReady`, so the engine is asked for it first and its gate lets it in first. *Tests:* `test_library_open_gate.py` (the gate: four opens never exceed the cap, first asked is first opened, a nested open passes; and `get_database` opens real libraries through it), `LibraryOpeningProgressTests.swift` (the line, the first place, one library, a stranger). Built (re-read 2026-12-01, was [PARTIAL]): `fichero-server/src/fichero_server/db/manager.py::OpenGate` and `fichero/fichero/Models/LibraryOpeningProgress.swift`; tests `fichero/Tests/Unit/general/Sharing/LibraryOpeningProgressTests.swift`.
 - `sharing.connections.popover-lists-every-connection` — **[PARTIAL]** (#6434; owner on the 2026-11-08 dev build; `ui/menus-and-commands.md` `menus.less-text-more-indicator`) the toolbar's connection popover (`EngineStatusToolbarItem`, today one title, one sentence and one action: "Connected · Connected to a Fichero server on another machine", #4380) lists EVERY connection as one row each, no sentences: **This Mac** (the embedded engine: a state glyph for running, starting, stopped; the local projects open), then each PAIRED Mac by NAME (`PairedMachine.name`, `PairedMachineStore`), its row showing a state glyph (connected, asleep, unreachable: the glyphs of `activity.pane.one-glyph-per-state`), the address in use as a badge (Tailscale or LAN, read from the host's address), the library or libraries it gave this device, and when it last answered as ONE short time; a problem is ONE short line under the row (the typed failure's title from `ConnectionPresentation`) with its FIX BUTTON (`ConnectionPresentation.Action`: Reconnect, Reset Sign-In, Reset Certificate, Forget This Mac; the one the failure names, as `sharing.alerts.one-alert-per-failure` maps them), never a paragraph; per-row actions **Use** (Use It as This Mac's Engine, the explicit whole-Mac switch `EngineConfig.wholeMacHostKey`, greyed on the row already in use) and **Disconnect** (closes that host's pinned libraries and forgets the pairing, the existing Forget), plus Show Log for that host; the toolbar glyph carries ONE summary (the count connected as a badge, the worst state's glyph when one is down). The states come from the paths that exist: This Mac from the engine-status heartbeat (`AppState+Heartbeat`, `pingBackendOnce`), a paired host from its pinned libraries' own clients (`LibraryReference.pinnedToHost`, `currentEndpoint`) and the host read `SharedRowAvailability` already makes; no new route. Text budget: a row's name at most four words, the problem line at most eight, no full stop in a row. Acceptance: with the local engine running and two paired Macs, one asleep, the popover shows three rows: This Mac running, one connected with its library and "2 min", one asleep with "Not answering" and Reconnect; Use on the connected one switches the whole Mac and greys its button; the toolbar badge reads 2. *Built:* the popover lists This Mac and each paired Mac as one row (`ConnectionRows`, `ConnectionRowsView`, shown once a Mac is paired) with a state glyph, name (at most four words), first library, Tailscale or LAN badge, one short time since the host last answered, and for a Mac that did not answer ONE short line ("Not answering") with Reconnect, which asks that host again past the 60 s throttle (`LibraryManager.askHostAgain`); a row's state is read from the host. A paired Mac's state is what `checkSharedRows` last saw (`hostStates`, `hostLastAnswered`), else connected when one of its libraries is open. *Not built:* Disconnect (it must forget the pairing the way Forget This Mac does, token, pinned key and the host's revoke, with a confirm), Use (the whole-Mac switch from a row), Show Log per host, the toolbar badge count and worst-state glyph, Reset Sign-In and Reset Certificate on a row, an `unreachable` state apart from `asleep`. *Tests:* `ConnectionPopoverRowsTests.swift` (the acceptance's three rows, Use greyed on the row in use, the text budget, Restart on a stopped engine); `SharedRowAvailabilityTests.swift` (an answer is connected with its time, a failed read is asleep, Reconnect asks past the throttle). *Test:* `ConnectionPopoverRowsTests.swift` (slice 1 written; the rows from a paired list and two states, the problem line and its button, the summary badge, the word counts), the existing `HeartbeatLowersAlarmTests.swift` and `PairingKeepsLocalEngineTests.swift`.
 - `sharing.ios.shared-library-chooser` — **[PARTIAL]** (→ #5396, #5734, #3371) app, iPhone and iPad. After pairing, the phone or tablet shows a list of only the libraries shared with the signed-in person (the same `PairedMachineStore` the Mac's Shared Libraries section reads, from the host's `GET /api/authz/libraries` for that person or this device), each labelled by its host Mac; tapping one opens it through the same host switch the Mac row uses. With none yet, the list says how to pair (the empty-state sentence, with "Connect" in place of the File menu). *Built:* the phone's pairing screen (`RemoteConnectionSetupView` in `ConnectPairingIOS.swift`: nearby Macs, QR scan, typed entry) calls the shared `RemoteClientPairing.pairAndPersistHost`, which records the host in `PairedMachineStore` (#6360). *Built (#5396):* the list (`SharedLibraryChooserView`) behind a Libraries toolbar button, and as the screen when no library is open; tapping a row writes that host and library and runs the phone's one connect path (`SharedLibraryOpener.openOnDevice`); the list refreshes on every pairing (`adoptPairedRemoteLibrary`). *Not built:* asking the host for its current list (the list holds what pairing confirmed), a live look on a phone. *Tests:* `SharedLibraryChooserIOSTests.swift`.
@@ -877,7 +877,7 @@ Owner rulings 2026-11-05: the accounts and people issues stay in this milestone;
 
   *Built:* `SharingFailurePrompt` turns a `PairingFailure` (or whatever a pairing threw: a transport code becomes its step, our own sentences stay, anything else is a plain line with the raw text in Copy Details only) into the generic `FailureAlertPrompt` that `FailureAlert` shows (lane-onboard's component, #6354): the table's title, the step's sentence, its fix where the view can do it, Copy Details, OK. The Mac connect sheet (`MacRemoteClientPairingSection`) offers every fix (Paste Link Again reads the pasteboard, Sign In… shows the person fields, Check for Updates… is Sparkle's); the phone's Connect screen and link sheet offer the URL fixes, Try Again and Paste Link Again; a host that stopped sharing and a Shared Libraries row that would not open are `LibraryManager.sharingFailure`, shown at the app's root on Mac and iPhone (a row that would not open says which: a revoked key is `deviceForgotten`'s words with no Try Again, a certificate that no longer matches is `certificateName`'s, a host that timed out is "<host> is slow to answer" (it may be busy opening a large library; Try Again), anything else is "isn't responding"; `SharedLibraryOpener.failureWords`, #6459) (it replaces `sharingStoppedNotice`, which no view showed); `PairingFailureButtons` is gone. *Not built:* the missing tailnet forward (#6358) and the Keychain refusal as their own titled rows (the Keychain one has its title in `make(pairing:)`, the forward reaches the person as `refused` or `noAnswer`); Try Again for `tooManyTries` is offered at once, not after the wait. *Tests:* `Sharing/SharingFailureAlertTests.swift`, `SharedLibraryOpenerFailureTests.swift` (each cause its own words; a revoked key offers no Try Again).
 - `sharing.alerts.no-bottom-strip` — **[PARTIAL]** (→ #6361) app. The raw error lines go: the connect sheet's error `Label`, the connection view's failure text for a paired host, and any text set from `error.localizedDescription` for a sharing failure. Each becomes the alert above. *Built:* the Mac connect sheet's `Label`, the phone's red line and its buttons, the link sheet's error page, the pane's and the Share sheet's error writes are all `SharingFailurePrompt` alerts; `PairingCodeRenewal.Outcome.failed` carries the error, not its text; a scanned QR that is not a pairing payload is the "This isn't a pairing link" alert; the which-projects dialog's share failure (`ShareWhichProjectsSheet`), the Users pane's account and role changes (`UsersContent+AccountActions`, `+RoleActions`), the Share sheet's member changes and Create Person (`ShareLibrarySheet+Members`, `+UserManagement`) and the sidebar badge's member changes (`LibrarySharingBadge`) are the alert too, each offering Sign In as Owner on a 403; a member list that will not load says so in plain words, and a roles snapshot that will not load hides the roles section without an alert on every open. The Add Account sheet shows only the engine's words (`SharingFailurePrompt.engineWords`), else "Couldn't add the account". *Tests:* `Sharing/SharingFailureAlertTests.swift` (a client error's text never reaches the message). Built (re-read 2026-12-01, was [OK]): `fichero/fichero/Views/Connect/OwnMacsSection.swift::RemoteConnectionSetupView.connectOwnMac` and `fichero/fichero/Views/Connect/ConnectPairingIOS.swift::body (red `Text(errorMessage)`)`.
-- `sharing.people.one-way-to-do-people` — **[PARTIAL]** (→ #2083, #2403, #5735, #3284) app and engine. The one design for people, end to end (manager's default, owner may veto, 2026-11-06): **people** live in Settings › Sharing › Accounts on the host (add a person with a name and a sign-in, remove or disable one; Step 8.1, `sharing.people.settings-screen`); **what each person can see** is set in the project's Share sheet (a person and a role, owner / editor / viewer, and one line per person saying what they can see, e.g. "Maya can edit Diaries"); **the guest** signs in on the connect sheet when the host uses accounts (`personRequired`, the alert of Step 8.8, then the name and password fields; Step 8.2, `sharing.people.device-is-a-person`); **every connection** is that person (Step 8.3, `sharing.people.every-connection-signed-in`); and the guest's sidebar and chooser show only that person's libraries (Steps 8.5, 8.7). This step adds no new mechanism; it ties those together and adds the Share sheet's one-line summary. *Built:* the Accounts screen and access matrix (`AccessMatrixView`, `UsersStore.loadAccessMatrix`), the Share sheet's member rows with a role menu and Remove (`ShareLibrarySheet+Members.memberRow`, `setLibraryRole`), the connect sheet's person fields on `personRequired`, the person filter on the host (`GET /api/authz/libraries`). *Not built:* the Share sheet's one line per person in words (the row shows the name and a role menu), the walk-through as one live run. Open for the owner: Step 8.1's text also lets Accounts edit a library role from the grid; this design sets roles in the Share sheet; both can stand (the grid edits through the same `setLibraryRole`), or the grid can be read-only with each cell opening that project's Share sheet. *Tests:* `test_access_matrix_to_spec.py` (a person sees only their libraries); not built: `SharePeopleSummaryTests.swift`.
+- `sharing.people.one-way-to-do-people` — **[PARTIAL]** (→ #2083, #2403, #5735, #3284) app and engine. The one design for people, end to end (manager's default, owner may veto, 2026-11-06): **people** live in Settings › Sharing › Accounts on the host (add a person with a name and a sign-in, remove or disable one; Step 6.1, `sharing.people.settings-screen`); **what each person can see** is set in the project's Share sheet (a person and a role, owner / editor / viewer, and one line per person saying what they can see, e.g. "Maya can edit Diaries"); **the guest** signs in on the connect sheet when the host uses accounts (`personRequired`, the alert of Step 2.6, then the name and password fields; Step 6.2, `sharing.people.device-is-a-person`); **every connection** is that person (Step 0.2, `sharing.people.every-connection-signed-in`); and the guest's sidebar and chooser show only that person's libraries (Steps 8.5, 8.7). This step adds no new mechanism; it ties those together and adds the Share sheet's one-line summary. *Built:* the Accounts screen and access matrix (`AccessMatrixView`, `UsersStore.loadAccessMatrix`), the Share sheet's member rows with a role menu and Remove (`ShareLibrarySheet+Members.memberRow`, `setLibraryRole`), the connect sheet's person fields on `personRequired`, the person filter on the host (`GET /api/authz/libraries`). *Not built:* the Share sheet's one line per person in words (the row shows the name and a role menu), the walk-through as one live run. Open for the owner: Step 6.1's text also lets Accounts edit a library role from the grid; this design sets roles in the Share sheet; both can stand (the grid edits through the same `setLibraryRole`), or the grid can be read-only with each cell opening that project's Share sheet. *Tests:* `test_access_matrix_to_spec.py` (a person sees only their libraries); not built: `SharePeopleSummaryTests.swift`.
 - `sharing.multiuser-shares-by-address` — **[PARTIAL]** (#6568; owner 2026-11-12) app. With Multi-user on, sharing a Mac is
   its Tailscale address and an account, not a pairing link: **Add Device…** shows the Mac's Tailscale address
   (`https://<mac>.<tailnet>.ts.net:<port>`, its one line and **Copy**) and says to choose Connect to Another Mac on the other
@@ -1236,317 +1236,27 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
 
 ## Build order
 
-Steps a long-running builder can take from the heading. `Depends on` defaults to the step before. Order: what is written gets built and walked on two Macs first; then the engine, the shared Swift, the Mac panes, Set Up, and the phone last (§8, §10.9). A step with no number has no issue yet. No dates (no deadline, do it right). Each step's test is written first and red, as §10.9 says.
+Steps a long-running builder can take from the heading, in the order of the five aims: every network caller authorised (Stage 0, the multi-user hole first), pair two Macs simply (Stages 1-2), share a library (Stage 3), see the other's changes (Stage 4), never lose an edit (Stage 5); then the people, the panes and Set Up, the phone, and the copies. `Depends on` defaults to the step before, in its stage. Each step's test is written first and red, as §10.9 says. A test named by its file name alone is not written yet. No dates.
 
-### Stage 0 — built: build it, run its tests, walk the live script
+Rewritten 2026-12-01: every [PARTIAL], [GAP] and [BROKEN] id of §9 is in exactly one step; [OK] ids are in none (built: §9 cites the code). The owner's acceptance and rulings move with their ids. Step numbers changed; a test or code comment naming an old step reads by this map (old → new): 1.1 → 1.1, 1.5 → 1.2, 1.6 → 0.4, 2.1 → 2.1, 4.2 → 7.3, 4.3 → 7.4, 5.1 → 8.1, 5.5 → 8.4, 6.1 → 4.2, 7.1 → 4.1, 7.2 → 5.1, 7.3 → 4.3, 7.4 → 0.5, 8.1 → 6.1, 8.2 → 6.2, 8.3 → 0.2, 8.5 → 3.3, 8.6 → 3.4, 8.7 → 8.3, 8.8 → 2.6, 8.9 → 6.3, 8.10 → 3.1, 8.11 → 1.3, 8.12 → 3.2, 8.13 → 0.3, 8.14 → 3.5; old 0.1-0.3, 0.5, 1.2-1.4, 1.7, 2.4, 3.2, 4.1, 5.2-5.4 and 8.4 took only ids now [OK] or ids moved into the steps above (1.3 and 1.7 → 2.2, 2.3 and 2.4 → 2.3, 5.2-5.4 → 8.2).
 
-The engine slices E1-E3 and the Swift slices S1, S2, M1, M2, M3 are on integration; the Swift ones are written and not yet built. These steps build them, run the tests, fix only what those runs find, and move no tag without the run. Step 0.5 is the owner's two-Mac check, §10.8 steps 1-7, 10 and 11. If §10.8 step 10 reads `unknown` on a DMG (#5317), the Tailscale row cannot pass on that build, and the owner hears that before Stage 1.
+### Stage 0 — every network caller is authorised: the multi-user hole first
 
-#### Step 0.1 — the code card keeps its code; one QR per link (#5915)
-- Behaviours: `sharing.card-keeps-its-code`, `sharing.qr-drawn-once-per-payload`
-- Tests: fichero/Tests/Unit/general/Sharing/ShareSettingsRefreshKeyTests.swift, fichero/Tests/Unit/general/Sharing/PairingCodeRenewalTests.swift, fichero/Tests/Unit/general/Transport/PairingLinkEncodingTests.swift, fichero/Tests/UI/mac/SharingPaneUITests.swift
-- Size: S
+Only this Mac's own app, over the Unix socket, turns multi-user on or off and sets the owner password; a network caller never does (the ruling in the brief of 2026-11-30, `docs/contributor_manual/security-model.md`). Today a signed-in network caller can flip the switch (`sharing.multiuser-switch-only-from-the-socket`, [BROKEN]), so this stage comes before any other: close the hole, then make every connection a signed-in person, then retire the switch, then make removal bite.
 
-#### Step 0.2 — the guest saves its token on every build; a failed save spends nothing
-- Behaviours: `sharing.token-saves-on-every-build`, `sharing.failed-save-spends-nothing`
-- Tests: fichero/Tests/Unit/general/Transport/KeychainTokenAccessibilityTests.swift, fichero/Tests/Unit/general/Transport/PairingPersistFailureTests.swift, fichero-server/tests/unit/security/test_a_device_revokes_its_own_pairing_6133.py
-- Size: S
-
-#### Step 0.3 — the Add Device and project Share sheets offer both addresses (#5318)
-- Behaviours: `sharing.share-sheet-offers-both-addresses`
-- Tests: fichero/Tests/Unit/general/Sharing/AddressChoiceModelTests.swift, fichero/Tests/UI/mac/SharingPaneUITests.swift
-- Size: S
-
-#### Step 0.4 — the Multi-user switch says the refusal; the Mac half of the People off-state, whose id closes in Step 5.1 (#6299)
-- Behaviours: `sharing.multiuser-switch-says-the-refusal`
-- Tests: fichero/Tests/Unit/general/Sharing/MultiuserSwitchWordsTests.swift, fichero/Tests/Unit/general/Sharing/PeoplePaneOffStateTests.swift, fichero/Tests/UI/mac/SharingPaneUITests.swift
-- Size: S
-
-#### Step 0.5 — the live two-Mac script on the built app, one record per step (#5049)
-- Behaviours: `sharing.sandboxed-engine-says-it-cannot-ask-tailscale`, `sharing.state-names-every-address`, `sharing.tailnet-forward-whenever-tailscale-is-up`, `sharing.multiuser-switch-needs-no-library`, `sharing.cli-mints-a-link`
-- Tests: docs/contributor_manual/testing/sharing-two-mac-checklist.md, fichero-server/tests/unit/security/test_forward_made_with_a_local_sharing_address_to_spec.py, fichero-server/tests/unit/api/test_sharing_state_names_every_address_to_spec.py, fichero-server/tests/unit/api/test_multiuser_switch_needs_no_library_to_spec.py, fichero-cli/tests/test_cli_mints_a_link_to_spec.py
-- Depends on: 0.1, 0.2, 0.3, 0.4
+#### Step 0.1 — only the socket turns multi-user on or off or sets the owner password; the engine never leaves loopback by itself (#3284, #NEW-4)
+- Behaviours: `sharing.multiuser-switch-only-from-the-socket`, `sharing.switch-from-cli`, `sharing.hand-started-engine-stays-on-loopback`, `sharing.tailscale-never-funnel`
+- Tests: test_multiuser_switch_only_from_the_socket_to_spec.py, test_sharing_switch_action_to_spec.py, fichero-server/tests/unit/security/test_bind_host.py, fichero-server/tests/unit/security/test_tailscale_serve.py
 - Size: M
 
-### Stage 1 — the engine: names, the address list, what it reports
-
-One contract regen for the stage, in Step 1.6, so the 404 question (open question 4) never forces a regen of its own. The §8.1 headless file starts here and gains a case with each step that has one.
-
-#### Step 1.1 — one key per Mac, a certificate naming every address, the `.local` name is the Bonjour name; open question 5 first (#2603, #5311)
-- Behaviours: `sharing.certificate-names-every-address`, `sharing.host-name-is-the-bonjour-name`
-- Tests: fichero-server/tests/unit/security/test_remote_access_tls.py, test_certificate_keeps_its_key_when_a_name_is_added_to_spec (exists), RemoteAccessConfigTests (exists)
-- Depends on: 0.5
+#### Step 0.2 — every connection is signed in: a device acts as its binding, no ambient owner (#3284, #5888, #NEW-6)
+- Behaviours: `sharing.people.every-connection-signed-in`, `sharing.device-acts-as-its-binding`, `sharing.private-by-default`, `sharing.multiuser-pairing`
+- Tests: fichero-server/tests/unit/transport/test_sharing_state_and_multiuser_switch_to_spec.py, fichero-server/tests/unit/security/test_sharing_probe_2026_10_01.py, test_multiuser_always_on_to_spec.py
 - Size: M
 
-#### Step 1.2 — the trust rule as one table both clients read
-- Behaviours: `sharing.trust-rule-is-one-function`
-- Tests: test_trust_rule_table_to_spec (exists), fichero/Tests/Unit/general/Transport/RemoteCertificatePinningTests.swift
-- Depends on: 0.5
-- Size: S
-
-#### Step 1.3 — `GET /api/pair/addresses`, and a forward Fichero did not make is reported with the command that frees it (#5320)
-- Behaviours: `sharing.stale-forward-says-so`
-- Tests: fichero-server/tests/unit/security/test_tailscale_serve.py, test_tailnet_conflict_is_reported_to_spec (exists), test_pair_addresses_to_spec (exists)
-- Depends on: 1.1
-- Size: M
-
-#### Step 1.4 — the `sharing` block in health, and `multiuser_blocker` in the sharing state (#5751)
-- Behaviours: `sharing.health-reports-sharing`
-- Tests: test_health_reports_sharing_to_spec (exists)
-- Size: S
-
-#### Step 1.5 — the listener follows the network; a stale server holding the port gets a sentence (#5736)
-- Behaviours: `sharing.listener-follows-the-network`, `sharing.stale-server-holding-the-port`
-- Tests: test_listener_rebinds_when_the_address_changes_to_spec (exists), test_port_in_use_message_to_spec (exists)
-- Depends on: 1.3
-- Size: M
-
-#### Step 1.6 — the stage's one regen; 404 becomes 409 in it only on the owner's ruling, else the id stays held
-- Behaviours: `sharing.multiuser-404-is-a-409-in-the-engine`
-- Tests: fichero-server/tests/integration/test_device_pairing_e2e.py
-- Depends on: 1.3, 1.4
-- Size: S
-
-#### Step 1.7 — the link carries every address, within the QR's size
-- Behaviours: `sharing.link-carries-every-address`, `sharing.ios-qr-payload-size`
-- Tests: test_pair_payload_carries_every_address_to_spec (exists), PairingPayloadTests (exists), PairingQRSizeTests (exists)
-- Depends on: 1.2, 1.6
-- Size: M
-
-### Stage 2 — one table of words, one client sequence
-
-#### Step 2.1 — the failure table: every step's sentence, the versions named, a forgotten device told so (#3335)
-- Behaviours: `sharing.failure-names-the-step`, `sharing.version-mismatch-says-which-side`, `sharing.token-expired-or-rotated`, `sharing.ios-certificate-name`
-- Tests: PairingFailureWordsTests (exists), test_cli_pair_words_match_the_spec (exists), fichero-server/tests/integration/test_device_pairing_e2e.py
-- Depends on: 0.5
-- Size: M
-
-#### Step 2.2 — one person-facing error function, and the guard rule against a raw response in words (#6299)
-- Behaviours: `sharing.undocumented-never-reaches-the-person`
-- Tests: PersonFacingErrorTests (exists), fichero-server/tests/unit/scripts/test_check_swift_transport.py
-- Depends on: 0.5
-- Size: S
-
-#### Step 2.3 — the client tries every address in turn, 5 seconds each, in Swift and the CLI (#4224)
-- Behaviours: `sharing.client-tries-every-address`, `sharing.ios-link-has-one-address`
-- Tests: PairingAddressTryTests (exists), test_two_macs_names_and_addresses_to_spec (exists)
-- Depends on: 1.7, 2.1
-- Size: M
-
-#### Step 2.4 — one pairing sequence for Mac and phone; a link with no library lists the host's (#3273, #5734)
-- Behaviours: `sharing.both-clients-run-the-same-checks`, `sharing.ios-bad-library-path`
-- Tests: PairingSequenceTests (exists), test_two_macs_names_and_addresses_to_spec (exists)
-- Size: M
-
-### Stage 3 — the Mac panes
-
-#### Step 3.1 — the sheet draws the engine's address list, with each row's reason; open questions 1 and 6 first
-- Behaviours: `sharing.address-choice`, `sharing.tailnet-down-says-so`
-- Tests: test_pair_addresses_to_spec (exists), fichero/Tests/Unit/general/Sharing/AddressChoiceModelTests.swift, fichero/Tests/UI/mac/SharingPaneUITests.swift
-- Depends on: 1.6, 2.1
-- Size: M
-
-#### Step 3.2 — the firewall sentence, and no link that cannot work
-- Behaviours: `sharing.firewall-prompt-says-what-to-click`
-- Tests: a model test of the sheet's firewall sentence (not yet written; §4 names none)
-- Size: S
-
-#### Step 3.3 — accounts off says so and offers the way on; accounts without sharing says what it means (#5908, #5319)
-- Behaviours: `sharing.multiuser-off-says-so`, `sharing.multiuser-needs-sharing-for-anyone-else`
-- Tests: MultiuserOffPaneTests (not yet written), fichero-server/tests/unit/security/test_owner_session_sets_the_switch_5908.py
-- Depends on: 1.6, 2.2
-- Size: M
-
-### Stage 4 — Set Up asks
-
-#### Step 4.1 — the questions-only stage is offered, in its words
-- Behaviours: `sharing.setup-stage-is-offered-without-jobs`, `sharing.setup-stage-wording`
-- Tests: test_sharing_stage_to_spec (exists)
-- Depends on: 0.5
-- Size: S
-
-#### Step 4.2 — the sharing question on the page, with the same controls as Settings (#2054, #5731)
-- Behaviours: `sharing.setup-asks-sharing`, `sharing.setup-answers-change-later`
-- Tests: SharingStageTests (exists)
-- Depends on: 3.1, 4.1
-- Size: M
-
-#### Step 4.3 — the accounts question, and the saved answers beside the engine's state; open question 3 first
-- Behaviours: `sharing.setup-asks-accounts`, `sharing.setup-answer-is-per-library`
-- Tests: SharingStageTests (exists), test_sharing_stage_to_spec (exists)
-- Depends on: 3.3, 4.2
-- Size: M
-
-### Stage 5 — iPhone and iPad, and the whole thing live
-
-#### Step 5.1 — a Settings surface on iPhone and iPad; People's off-state in the phone's words (#5917)
-- Behaviours: `sharing.ios-settings-surface`, `sharing.people-pane-off-state`
-- Tests: fichero/Tests/Unit/general/Sharing/PeoplePaneOffStateTests.swift, IOSSettingsPeopleUITests (not yet written), IPadSettingsPeopleUITests (not yet written)
-- Depends on: 0.4
-- Size: M
-
-#### Step 5.2 — the phone's sheet says the step, with Try again, Copy details and Open Tailscale (#5317)
-- Behaviours: `sharing.ios-says-which-step`, `sharing.ios-tailscale-not-on-the-phone`
-- Tests: PairingFailureWordsTests (exists)
-- Depends on: 2.4
-- Size: S
-
-#### Step 5.3 — a denied Local Network permission gets its sentence and Open Settings
-- Behaviours: `sharing.ios-local-network-permission`
-- Tests: NearbyHostsPolicyDeniedTests (exists)
-- Depends on: 2.4
-- Size: S
-
-#### Step 5.4 — the link opens the app from Messages: the entitlement, and the site file on the owner's word
-- Behaviours: `sharing.ios-link-opened-from-messages`
-- Tests: PairingLinkRoundTripTests (exists)
-- Depends on: 1.7
-- Size: S
-
-#### Step 5.5 — on real devices: all of §8.2 and §10.8, two Macs, iPhone, iPad (#5049)
-- Behaviours: `sharing.ios-end-to-end`, `sharing.ios-app-transport-security`
-- Tests: IOSConnectPairingUITests (not yet written), IPadConnectPairingUITests (not yet written), fichero/Tests/Unit/general/Transport/RemoteCertificatePinningTests.swift, fichero-server/tests/unit/scripts/test_check_swift_transport.py
-- Depends on: 3.2, 4.3, 5.1, 5.2, 5.3, 5.4
-- Size: M
-
-### Stage 6 — the marks in the sidebar (added 2026-11-05, §11)
-
-Stages 6-8 take the issues placed by the owner's rulings of 2026-11-05. Order: the marks first (Swift written, unbuilt), then the sync (engine mostly built, the app halves small), then the people last, because every-connection-signed-in changes the most and waits on a ruling. None of these blocks Stage 5.
-
-#### Step 6.1 — the shared marks on both Macs: the guest's row, the host's row with its people, greyed when sharing stops (#5737, #5738, #5739)
-- Behaviours: `sharing.marks.guest-row`, `sharing.marks.host-row`, `sharing.marks.off-greys-row`
-- Tests: fichero/Tests/Unit/general/Sharing/SharedProjectRowTests.swift, fichero/Tests/Unit/general/Sharing/HostSharedMarkTests.swift, fichero/Tests/Unit/general/Sharing/SharingOffGreysRowTests.swift, SharingSidebarMarksUITests.swift (not yet written), fichero-server/tests/unit/transport/test_pair_devices_name_the_person_to_spec.py
-- Depends on: 0.5, 4.2
-- Size: M
-
-### Stage 7 — two Macs editing one library
-
-#### Step 7.1 — the stream keeps every event; the audit key never waits on the keychain (#5314)
-- Behaviours: `sharing.sync.stream-keeps-every-event`
-- Tests: fichero-server/tests/unit/api/test_changes_stream_endpoint.py, fichero-server/tests/unit/actions/test_action_audit_chain.py, docs/contributor_manual/testing/sharing-two-mac-checklist.md
-- Depends on: 0.5
-- Size: S
-
-#### Step 7.2 — a stale document edit is refused and offered the choice, as a note is (#5348)
-- Behaviours: `sharing.sync.stale-document-edit-offers-a-choice`
-- Tests: fichero/Tests/Unit/general/Sharing/DocumentStaleResolutionTests.swift, fichero-server/tests/unit/transport/test_stale_document_edit_to_spec.py
-- Depends on: 0.5
-- Size: S
-
-#### Step 7.3 — a run from the paired Mac lives in the host's Activity; undo per window holds after a remote edit (#5732, #5733)
-- Behaviours: `sharing.sync.remote-run-live-in-activity`, `sharing.sync.undo-per-window-after-remote-edit`
-- Tests: test_remote_run_live_on_the_hosts_stream_to_spec.py (not yet written), fichero/Tests/Unit/general/Models/ActivityRowStartedByTests.swift, fichero/Tests/Unit/general/Models/UndoableChangeTests.swift, fichero-server/tests/unit/transport/test_undo_after_remote_edit_to_spec.py
-- Depends on: 7.1
-- Size: M
-
-#### Step 7.4 — removing a device removes the devices it paired, named first, and bites at once (#5351)
-- Behaviours: `sharing.sync.revoke-cascades-and-bites-at-once`
-- Tests: fichero-server/tests/unit/transport/test_revoke_cascades_to_spec.py, fichero/Tests/Unit/general/Transport/RemoteAccessConfigTests.swift, docs/contributor_manual/testing/sharing-two-mac-checklist.md
-- Depends on: 0.5
-- Size: S
-
-### Stage 8 — the people: accounts, a device is a person, every connection signed in
-
-#### Step 8.1 — Settings › Sharing › Accounts: who is signed in, add and remove people, access across every library (#2083)
-- Behaviours: `sharing.people.settings-screen`
-- Tests: fichero/Tests/Unit/general/Sharing/AccountsAccessMatrixTests.swift, fichero-server/tests/unit/security/test_access_matrix_to_spec.py, fichero-server/tests/unit/security/test_auth_accounts.py
-- Depends on: 3.3
-- Size: M
-
-#### Step 8.2 — a paired device is a chosen person on every entry point, and its edits carry the name (#2403, #5735)
-- Behaviours: `sharing.people.device-is-a-person`
-- Tests: fichero/Tests/Unit/general/Sharing/PairingPersonPickerTests.swift, fichero/Tests/Unit/general/Sharing/EditNamesPersonTests.swift, fichero-server/tests/unit/transport/test_two_accounts_names_on_edits_to_spec.py
-- Depends on: 6.1, 8.1
-- Size: M
-
-#### Step 8.3 — every connection is signed in: no ambient owner; the switch's removal only on the owner's ruling (#3284)
-- Behaviours: `sharing.people.every-connection-signed-in`
-- Tests: test_multiuser_always_on_to_spec.py (not yet written), scripts/check_no_ambient_owner_in_tests.py
-- Depends on: 8.2
-- Size: M
-
-#### Step 8.4 — a deny on a document covers the records addressed by their own id: confirm, name the tests, close #4917 (#4917)
-- Behaviours: `sharing.people.deny-reaches-the-documents-records`
-- Tests: fichero-server/tests/unit/security/test_authz_ancestor_adversarial.py, fichero-server/tests/unit/api/test_segments_multiuser_access.py
-- Depends on: 8.1
-- Size: S
-
-#### Step 8.5 — the connecting Mac shows and opens the shared library: a paired-machines group and File › Connect to Project… (#6360)
-- Behaviours: `sharing.guest.machines-group`, `sharing.guest.connect-to-library`, `sharing.guest.empty-state-says-how-to-pair`, `sharing.guest.no-section-until-paired`
-- Tests: PairedMachinesGroupTests.swift, ConnectToLibraryTests.swift (not yet written)
-- Depends on: 6.1
-- Size: M
-
-Acceptance (the owner's, 2026-11-06): two Macs pair and the host shares a library, and the connecting Mac can see it and open it. (1) After pairing, the sidebar's paired-machines group lists the host and the libraries it gave this device; choosing one shows it. (2) File › Connect to Project… with a pair link adds the host and opens the project the link names. (3) With no paired Mac the group says how to pair, in one sentence. (4) The group and the menu item read one list. What stands in the way is that the app has one app-wide engine host: a first slice may make choosing a library switch the app to that host (what pairing does today) while the list and the menu item are built; a library that sits beside the local ones needs each library pinned to its own host (#2866 follow-up) and is Step 8.6.
-
-Owner rulings (2026-11-06): each Mac that shares libraries with this person gets its own sidebar section below Projects, a bar like Projects titled by that Mac's name, listing only the libraries it shares with this person (this replaced, the same day, one "Shared Libraries" section labelled by host); with no Mac paired, the Mac sidebar shows no section (ruling of 2026-11-11, replacing the earlier one that held a how-to-pair sentence there). A host whose Sharing is off keeps its greyed row (`sharing.marks.off-greys-row`). It shows only what is shared with the signed-in person: the list comes from the host's `GET /api/authz/libraries` for that person (their library roles in multiuser, the device's grants for a device with no person), so a library shared with someone else never appears. Tested on the host by `test_access_matrix_to_spec.py` (a person sees only the library they hold a role on). On iPhone and iPad the person chooses the library from a list of only these (Step 8.7). File › Connect to Project… stays the way to add a host.
-
-Built: one sidebar section per sharing Mac with its empty state, the list behind it (written on each pairing), and File › Connect to Project… opening the connect sheet. Built (#6360): a row opens its library through the host switch (the whole window switches to that Mac). Not built: the host's own library list, greying on Sharing off, and a library opening beside the local projects (Step 8.6): the Air test reaches the list and the connect sheet, not the beside-local open.
-
-#### Step 8.6 — a shared library opens beside the local ones: each library dials its own host (#6360, #2866)
-- Behaviours: `sharing.guest.library-pinned-to-its-host`
-- Tests: LibraryPinnedToHostTests.swift (endpoint and open beside local)
-- Depends on: 8.5
-- Size: M
-
-Status 2026-11-08: item (3), the status pill and heartbeat also showing a pinned host that is down, is CLOSED AS BY DESIGN after the lane-sharing audit of 2026-11-08: the Shared Libraries sidebar row shows a down host, one place; no code. The connection popover (Step 8.14) lists every connection's state instead.
-
-#### Step 8.10 — sharing comes on with nothing shared: a dialog asks which projects, and who can open them (#6366)
-- Behaviours: `sharing.host.asks-which-projects-when-nothing-is-shared`, `sharing.host.which-projects-dialog`, `sharing.host.dialog-errors-are-alerts`
-- Tests: test_sharing_state_counts_shared_libraries.py, ShareWhichProjectsDialogTests.swift, ShareWhichProjectsUITests.swift (not yet written)
-- Depends on: 8.6
-- Size: M
-
-Acceptance (the owner's, 2026-11-06): when sharing is allowed but no project is shared yet, the person is not left with a bare settings pane and raw error text; a clear dialog asks which project(s) to share, a list with check boxes and who can open each, with a Share button and a Not Now; errors in this flow are the proper alerts of #6361. Order: the engine's one count (`shared_library_count`) with its test red then green; the dialog's model and sheet (one new view, `ShareWhichProjectsSheet`, in `Views/Settings/Sharing/Share/`), opened from the three turn-on points and the pane's button; the pane's error writes replaced by the alert. Numbered 8.10 because lane-sharing's unlanded branch holds 8.7-8.9 (8.8 is the alerts step this one leans on, #6361); it lists `Depends on: 8.6` only because this checkout has no 8.8 to name; it runs after 8.8, and if 8.8 has not landed when this is built, this step builds the one alert component for its own three cases and 8.8 reuses it.
-
-- test (to write): `test_sharing_state_counts_shared_libraries.py` in fichero-server/tests/unit/api/ (zero grants → 0; one person-role on one of two libraries → 1; a library given to a paired device → counted once)
-- test (to write): `ShareWhichProjectsDialogTests.swift` in fichero/Tests/Unit/general/Sharing/ (the model: opens only when the count is 0; rows from the libraries list; Share's payloads per check and person; Not Now sends nothing; a 403 keeps the checks)
-- test (to write): `ShareWhichProjectsUITests.swift` in fichero/Tests/UI/mac/ (XCUITest beside `SharingPaneUITests.swift`: switch on with nothing shared → the sheet; check one project, Share; the pane no longer shows the button; switch on again → no sheet)
-#### Step 8.7 — iPhone and iPad choose a shared library from a list of only theirs (#5396, #5734, #3371)
-- Behaviours: `sharing.ios.shared-library-chooser`, `sharing.ios.no-empty-detail`
-- Tests: SharedLibraryChooserIOSTests.swift
-- Depends on: 8.5
-- Size: M
-
-Acceptance (the owner's, 2026-11-06): on iPhone or iPad, the person pairs with a Mac and chooses which library to show from a list of only the libraries shared with them; it opens. The stopgap of 8.5 holds here too: opening switches the app to that Mac.
-
-#### Step 8.8 — every pairing and sharing failure is a native alert with its fix (#6361)
-- Behaviours: `sharing.alerts.one-alert-per-failure`, `sharing.alerts.no-bottom-strip`
-- Tests: SharingFailureAlertTests.swift
-- Depends on: 8.7
-- Size: M
-
-Acceptance (the owner's, 2026-11-06): no sharing or pairing error appears as raw text at the bottom of the window; each is an alert saying what happened, why, and the fix, with a button where there is one. One alert component serves runs and sharing (`specs/compute/runner-reliability.md` Step 5.1, carried from the failure-alerts spec, its Step 2.1, on 2026-11-18); if that step has not landed when this is built, this step builds the component and 2.1 reuses it.
-
-#### Step 8.9 — one way to do people: people in Accounts, roles in the Share sheet, the guest signs in (#2083, #2403, #5735, #3284)
-- Behaviours: `sharing.people.one-way-to-do-people`, `sharing.people.sign-in-without-a-code`
-- Tests: test_access_matrix_to_spec.py, SharePeopleSummaryTests.swift (not yet written), test_sign_in_without_a_code_to_spec.py, SignInWithoutCodeTests.swift
-- Depends on: 8.1, 8.2, 8.3, 8.8
-- Size: M
-
-Acceptance (the owner's, 2026-11-06, through the manager's design): on the host, the owner adds Maya in Settings › Sharing › Accounts; in the Diaries project's Share sheet gives Maya Editor and reads "Maya can edit Diaries"; on the Air, Connect to Project… with the link asks Maya to sign in (an alert, then the fields); after signing in the Air's sidebar shows the host's section with Diaries only; a project not shared with Maya does not appear; her edits show "edited by Maya on <the Air>" on the host. The owner's further sentences (2026-11-06): (a) people are chosen in Settings, where the list of people lives; (b) the Share sheet then picks from that list who gets this library and with what role; (c) the share link is a link to the library, and it carries the way to reach the Mac (the host's address and its key pin), as the payload does today; (d) entering only the Mac's address in Connect to Project… also works, and then shows the libraries that Mac shares with that person, each under that Mac's section. (e) Sign-in works with just the address, a username and a password, no pair code: the link carries the address, the key pin and the library; the username and password are told separately; the guest is asked for them and gets only that person's libraries; the pair code stays for a device with no person. The password is never in the link, never stored; only the device token, in the Keychain.
-
-#### Step 8.11 — the listener and the link follow the network; links name Tailscale first (#6367, #5317)
-- Behaviours: `sharing.listener-slots-bind-alone`, `sharing.listener-follows-the-network-by-itself`, `sharing.link-counts-a-live-tailnet-forward`, `sharing.share-this-mac-is-this-mac`, `sharing.listener-binds-private-interfaces` (#6383)
-- Tests: test_listeners_bind_on_their_own_to_spec.py, test_link_counts_a_live_tailnet_forward_to_spec.py, SharingFollowsTheNetworkTests.swift, test_listener_binds_private_interfaces_to_spec.py
-- Depends on: 8.5
-- Size: M
-
-Acceptance (the owner's, 2026-11-06): with Sharing on, the Mac always listens (one failing address never takes the others down), a link names an address something listens on after the network changes, and when Tailscale runs the link names the Tailscale address first. And (2026-11-07, #6383): another Mac connects over the Thunderbolt bridge (Air 10.10.10.1, Pro 10.10.10.2, M4 10.10.10.3) with the engine's port on every call.
-
-#### Step 8.12 — Share… on every project row in every mode; the sheet is a link with Multi-user off (#6373)
-- Note (owner 2026-11-08, #3284): "with Multi-user off" here reads "with no accounts yet" once Step 8.13 lands; the link is a person-bound invite, authentication is never off.
-- Behaviours: `sharing.host.share-in-every-mode`
-- Tests: ShareWithoutAccountsTests.swift
-- Depends on: 8.5
-- Size: S
-
-Acceptance (the owner's, 2026-11-06): with Multi-user off, right-clicking a project in the sidebar offers Share…; it gives a link for that project (turning Sharing on first when it is off), and the other Mac opens that project from the link.
-
-#### Step 8.13 — multi-user is always on: the switch retired everywhere, every connection authenticated (#3284)
-- Behaviours: `sharing.multiuser-always-on`
-- Tests: test_acl_status_multiuser_off_to_spec.py, test_multiuser_always_on_to_spec.py (not yet written), MultiuserAlwaysOnTests.swift (not yet written)
-- Depends on: 8.9, 8.12
+#### Step 0.3 — multi-user is always on: the switch retired everywhere, every connection authenticated (#3284, #NEW-7)
+- Behaviours: `sharing.multiuser-always-on`, `sharing.multiuser-mode-single-source`, `sharing.acl-status-when-multiuser-off`, `sharing.multiuser-off-says-so`, `sharing.multiuser-needs-sharing-for-anyone-else`
+- Tests: fichero-server/tests/unit/transport/test_acl_status_multiuser_off_to_spec.py, fichero-server/tests/unit/security/test_multiuser_accounts_dont_flip.py, fichero/Tests/Unit/general/Sharing/AccountsOnSequenceTests.swift, test_multiuser_always_on_to_spec.py, MultiuserAlwaysOnTests.swift
 - Size: M
 
 Owner ruling 2026-11-08, P1. The engine side is `transport/multiuser-always-on.md` slice 10 (no ambient owner; the switch and `sharing.set_multiuser` removed); this step is the app and contract side and the migration. Steps 8.9 and 8.12 keep their acceptance as written, with the Note that "with Multi-user off" there now reads "with no accounts yet": a share link still works for a project with no people, because the link is itself a person-bound invite, not because authentication is off. `sharing.multiuser-off-says-so`, `sharing.acl-status-when-multiuser-off` and `sharing.multiuser-needs-sharing-for-anyone-else` describe today's code until this step lands and are retired by it.
@@ -1554,13 +1264,290 @@ Owner ruling 2026-11-08, P1. The engine side is `transport/multiuser-always-on.m
 - test (to write): `test_multiuser_always_on_to_spec.py` in fichero-server/tests/unit/transport/ (no switch route in the contract; a remote request with no session is 401 in words; the loopback launch secret still opens the owner's libraries; an old `multiuser.enabled: false` setting is read as nothing)
 - test (to write): `MultiuserAlwaysOnTests.swift` in fichero/Tests/Unit/general/Views/Settings/ (no Multi-user row in Settings › Sharing or Set Up; the Share sheet for a project with no people still gives a link)
 
-#### Step 8.14 — the connection popover lists every connection: This Mac and each paired host, a glyph, its library, Use and Disconnect (#6434)
-- Behaviours: `sharing.connections.popover-lists-every-connection`
-- Tests: fichero/Tests/Unit/general/App/HeartbeatLowersAlarmTests.swift, ConnectionPopoverRowsTests.swift (not yet written)
-- Depends on: 8.6
+#### Step 0.4 — the switch's words retire with it; 404 becomes 409 only in the regen that retires it (#6299, #5917, #NEW-8)
+- Behaviours: `sharing.multiuser-switch-says-the-refusal`, `sharing.multiuser-404-is-a-409-in-the-engine`, `sharing.people-tab-names-the-multiuser-switch`, `sharing.two-toggles-wording`
+- Tests: fichero/Tests/Unit/general/Sharing/MultiuserSwitchWordsTests.swift, fichero/Tests/Unit/general/Sharing/SharingTogglesTests.swift, fichero-server/tests/integration/test_device_pairing_e2e.py
+- Size: S
+
+#### Step 0.5 — removing a device removes the devices it paired, ends its streams at once, and every account change is audited (#5351, #5913, #5765, #NEW-9)
+- Behaviours: `sharing.sync.revoke-cascades-and-bites-at-once`, `sharing.revoke-cascades`, `sharing.revoke`, `sharing.revoke-closes-the-stream`, `sharing.account-changes-are-audited`
+- Tests: fichero-server/tests/unit/transport/test_revoke_cascades_to_spec.py, fichero-server/tests/unit/transport/test_revoke_closes_the_stream_5913.py, fichero-server/tests/unit/security/test_account_changes_are_audited_to_spec.py, fichero/Tests/Unit/general/Transport/RemoteAccessConfigTests.swift
+- Depends on: 0.2
+- Size: M
+
+### Stage 1 — the engine: one key, the listeners, the addresses it reports
+
+One contract regen for the stage, the one Step 0.4 rides on. The §8.1 headless file gains a case with each step that has one.
+
+#### Step 1.1 — one key per Mac, a certificate naming every address, the `.local` name is the Bonjour name (#2603, #5311) (#2603, #5311, #NEW-10)
+- Behaviours: `sharing.certificate-names-every-address`, `sharing.host-name-is-the-bonjour-name`, `sharing.certificate-pinned`, `sharing.ios-certificate-name`, `sharing.ios-app-transport-security`
+- Tests: fichero-server/tests/unit/security/test_remote_access_tls.py, test_certificate_keeps_its_key_when_a_name_is_added_to_spec.py, fichero/Tests/Unit/general/Transport/RemoteAccessConfigTests.swift, fichero/Tests/Unit/general/Transport/RemoteCertificatePinningTests.swift
+- Depends on: 0.1
+- Size: M
+
+#### Step 1.2 — with Sharing on the Mac always listens: each address binds alone, on every private interface; a stale server holding the port gets a sentence (#6367, #6383, #5897, #NEW-11)
+- Behaviours: `sharing.listener`, `sharing.listener-slots-bind-alone`, `sharing.listener-binds-private-interfaces`, `sharing.listener-follows-the-network-by-itself`, `sharing.stale-server-holding-the-port`
+- Tests: fichero-server/tests/unit/transport/test_listeners_bind_on_their_own_to_spec.py, fichero-server/tests/unit/transport/test_listener_binds_private_interfaces_to_spec.py, fichero-server/tests/unit/transport/test_share_on_listeners_to_spec.py, fichero-server/tests/unit/security/test_port_in_use_message_to_spec.py
+- Depends on: 0.1
+- Size: M
+
+#### Step 1.3 — the link follows the network: it names only an address something listens on, Tailscale first (#6367, #6358, #5897)
+- Behaviours: `sharing.link-counts-a-live-tailnet-forward`, `sharing.share-this-mac-is-this-mac`, `sharing.link-names-a-listener`, `sharing.link-never-names-a-dead-tailnet`, `sharing.share-on-choice`
+- Tests: fichero-server/tests/unit/security/test_link_counts_a_live_tailnet_forward_to_spec.py, fichero-server/tests/unit/security/test_link_names_a_listener.py, fichero/Tests/Unit/general/Sharing/SharingFollowsTheNetworkTests.swift, fichero/Tests/Unit/general/Sharing/AddressChoiceModelTests.swift, ShareThisMacIsThisMacTests.swift
+- Size: M
+
+Acceptance (the owner's, 2026-11-06): with Sharing on, the Mac always listens (one failing address never takes the others down), a link names an address something listens on after the network changes, and when Tailscale runs the link names the Tailscale address first. And (2026-11-07, #6383): another Mac connects over the Thunderbolt bridge (Air 10.10.10.1, Pro 10.10.10.2, M4 10.10.10.3) with the engine's port on every call.
+
+#### Step 1.4 — Tailscale by `serve` only: the tailnet name without the CLI, the command on the sheet, a sandboxed engine says it cannot ask (#6554, #5317, #5320, #NEW-12)
+- Behaviours: `sharing.tailscale-serve`, `sharing.tailnet-name-known-without-the-cli`, `sharing.tailnet-serve-command-on-the-sheet`, `sharing.sandboxed-engine-says-it-cannot-ask-tailscale`, `sharing.tailnet-down-says-so`
+- Tests: fichero-server/tests/unit/security/test_tailscale_serve.py, fichero-server/tests/unit/security/test_tailnet_name_known_without_the_cli_to_spec.py, fichero-server/tests/unit/security/test_forward_made_with_a_local_sharing_address_to_spec.py, fichero-server/tests/unit/transport/test_tailnet_invite_has_no_pin_to_spec.py, fichero/Tests/Unit/general/Sharing/AddressChoiceModelTests.swift
+- Depends on: 1.3
+- Size: M
+
+#### Step 1.5 — one writer of the engine host: a switch restarts the engine once, and only the app writes the server URL (#5909, #5916, #NEW-13)
+- Behaviours: `sharing.toggle-restarts-engine`, `sharing.switching-restarts-the-engine-once`, `sharing.one-writer-of-the-engine-host`, `sharing.settings.server-url-one-writer`
+- Tests: fichero/Tests/Unit/general/Sharing/EngineHostSwitchTests.swift, fichero/Tests/Unit/general/Settings/ServerAdvancedModelTests.swift, fichero-server/tests/unit/scripts/test_check_swift_transport.py
+- Depends on: 1.2
+- Size: S
+
+### Stage 2 — pair two Macs simply: one sequence, one table of words
+
+Mac and phone run one pairing sequence; every failure is a sentence from one table, shown in one alert.
+
+#### Step 2.1 — the failure table: every step's sentence, the versions named, a forgotten device told so (#3335, #5910, #NEW-14)
+- Behaviours: `sharing.failure-names-the-step`, `sharing.version-mismatch-says-which-side`, `sharing.token-expired-or-rotated`, `sharing.undocumented-never-reaches-the-person`, `sharing.pair-code-refusals-in-words`
+- Tests: fichero/Tests/Unit/general/Sharing/PairingFailureWordsTests.swift, fichero-cli/tests/test_cli_pair_words_match_the_spec.py, fichero/Tests/Unit/general/Sharing/PersonFacingErrorTests.swift, fichero-server/tests/unit/transport/test_person_bound_invite_5910.py
+- Depends on: 0.4
+- Size: M
+
+#### Step 2.2 — the link carries every address and the client tries each in turn, 5 seconds each, within the QR's size (#4224, #NEW-15)
+- Behaviours: `sharing.client-tries-every-address`, `sharing.address-choice`, `sharing.ios-link-has-one-address`, `sharing.ios-qr-payload-size`, `sharing.invite`
+- Tests: fichero/Tests/Unit/general/Sharing/PairingAddressTryTests.swift, test_pair_addresses_to_spec.py, fichero/Tests/Unit/general/Sharing/PairingQRSizeTests.swift
+- Depends on: 1.3
+- Size: M
+
+#### Step 2.3 — one pairing sequence for Mac and phone: the code, the pin, the library confirmed, nothing kept for a library not given (#3273, #4224, #NEW-16)
+- Behaviours: `sharing.mac-pairs`, `sharing.pairing-over-uds`, `sharing.library-confirmed`, `sharing.library-not-given-keeps-nothing`, `sharing.ios-bad-library-path`
+- Tests: fichero/Tests/Unit/general/Sharing/PairingSequenceTests.swift, fichero/Tests/Unit/general/Transport/PairingTransportTests.swift, fichero-server/tests/unit/scripts/test_check_swift_transport.py
+- Size: M
+
+#### Step 2.4 — the code card and the link: the code renews, Copy Link says why, the invite is bound to a person, the CLI pairs too (#5910, #5891, #5907, #2403)
+- Behaviours: `sharing.pairing-code-renews-at-expiry`, `sharing.pairing.copy-link-says-why`, `sharing.person-bound-invite`, `sharing.cli-pairs-a-device`, `sharing.cli-pairs-over-tailscale`
+- Tests: fichero/Tests/Unit/general/Sharing/PairingCodeRenewalTests.swift, fichero/Tests/Unit/general/Sharing/PairingLinkCopyTests.swift, fichero-server/tests/unit/transport/test_person_bound_invite_5910.py, fichero-cli/tests/test_cli_pairs_a_device_5907.py, fichero-cli/tests/test_cli_pairs_over_tailscale_5907.py
+- Size: M
+
+#### Step 2.5 — finding the host: Bonjour on Mac and phone, a tap on a nearby Mac pairs with it, a synced copy asks its host (#5734, #3371, #5898)
+- Behaviours: `sharing.mac-finds-host`, `sharing.ios-discovers-host`, `sharing.ios.nearby-tap-pairs-with-that-mac`, `sharing.synced-device-registers`, `sharing.synced-device-pairs-by-host-code`
+- Tests: fichero/Tests/Unit/general/Sharing/HostChoicesTests.swift, fichero/Tests/Unit/general/Sharing/SyncedHostAskTests.swift, fichero-server/tests/unit/security/test_sharing_probe_2026_10_01.py
+- Size: M
+
+#### Step 2.6 — every pairing and sharing failure is a native alert with its fix (#6361)
+- Behaviours: `sharing.alerts.one-alert-per-failure`, `sharing.alerts.no-bottom-strip`, `sharing.badge.failed-change-is-shown`
+- Tests: fichero/Tests/Unit/general/Sharing/SharingFailureAlertTests.swift
+- Depends on: 2.1
+- Size: M
+
+Acceptance (the owner's, 2026-11-06): no sharing or pairing error appears as raw text at the bottom of the window; each is an alert saying what happened, why, and the fix, with a button where there is one. One alert component serves runs and sharing (`specs/compute/runner-reliability.md` Step 8.1, carried from the failure-alerts spec, its Step 2.1, on 2026-11-18); if that step has not landed when this is built, this step builds the component and 2.1 reuses it.
+
+### Stage 3 — share a library: the host chooses, the guest sees and opens it
+
+#### Step 3.1 — sharing comes on with nothing shared: a dialog asks which projects, and who can open them; the link grants its project (#6366, #6359, #5967)
+- Behaviours: `sharing.host.asks-which-projects-when-nothing-is-shared`, `sharing.host.which-projects-dialog`, `sharing.host.dialog-errors-are-alerts`, `sharing.share-sheet-chooses-what`, `sharing.link-grants-its-project`
+- Tests: test_sharing_state_counts_shared_libraries.py, ShareWhichProjectsDialogTests.swift, ShareWhichProjectsUITests.swift, fichero-server/tests/unit/transport/test_share_scope_5967.py, fichero-server/tests/unit/transport/test_link_grants_its_project_to_spec.py
+- Depends on: 2.6
+- Size: M
+
+Acceptance (the owner's, 2026-11-06): when sharing is allowed but no project is shared yet, the person is not left with a bare settings pane and raw error text; a clear dialog asks which project(s) to share, a list with check boxes and who can open each, with a Share button and a Not Now; errors in this flow are the proper alerts of #6361. Order: the engine's one count (`shared_library_count`) with its test red then green; the dialog's model and sheet (one new view, `ShareWhichProjectsSheet`, in `Views/Settings/Sharing/Share/`), opened from the three turn-on points and the pane's button; the pane's error writes replaced by the alert. Numbered 8.10 because lane-sharing's unlanded branch holds 8.7-8.9 (8.8 is the alerts step this one leans on, #6361); it lists `Depends on: 8.6` only because this checkout has no 8.8 to name; it runs after 8.8, and if 8.8 has not landed when this is built, this step builds the one alert component for its own three cases and 8.8 reuses it.
+
+- test (to write): `test_sharing_state_counts_shared_libraries.py` in fichero-server/tests/unit/api/ (zero grants → 0; one person-role on one of two libraries → 1; a library given to a paired device → counted once)
+- test (to write): `ShareWhichProjectsDialogTests.swift` in fichero/Tests/Unit/general/Sharing/ (the model: opens only when the count is 0; rows from the libraries list; Share's payloads per check and person; Not Now sends nothing; a 403 keeps the checks)
+- test (to write): `ShareWhichProjectsUITests.swift` in fichero/Tests/UI/mac/ (XCUITest beside `SharingPaneUITests.swift`: switch on with nothing shared → the sheet; check one project, Share; the pane no longer shows the button; switch on again → no sheet)
+
+#### Step 3.2 — Share… on every project row in every mode; a synced project names its host (#6373, #5898)
+- Note (owner 2026-11-08, #3284): "with Multi-user off" here reads "with no accounts yet" once Step 0.3 lands; the link is a person-bound invite, authentication is never off.
+- Behaviours: `sharing.host.share-in-every-mode`, `sharing.settings.project-share-sheet`, `sharing.synced-project-names-its-host`
+- Tests: fichero/Tests/Unit/general/Sharing/ShareWithoutAccountsTests.swift, fichero/Tests/Unit/general/Views/Sidebar/FolderShareTargetTests.swift, fichero-server/tests/unit/security/test_synced_host_file_5898.py, ProjectShareSheetModelTests.swift
+- Size: S
+
+Acceptance (the owner's, 2026-11-06): with Multi-user off, right-clicking a project in the sidebar offers Share…; it gives a link for that project (turning Sharing on first when it is off), and the other Mac opens that project from the link.
+
+#### Step 3.3 — the connecting Mac shows and opens the shared library: one section per Mac and File › Connect to Project… (#6360, #6556)
+- Behaviours: `sharing.guest.machines-group`, `sharing.guest.connect-to-library`, `sharing.guest.empty-state-says-how-to-pair`, `sharing.guest.no-section-until-paired`, `sharing.guest.one-section-per-mac`
+- Tests: fichero/Tests/Unit/general/Sharing/PairedMachinesGroupTests.swift, fichero/Tests/Unit/general/Sharing/SharedMachineSectionsTests.swift, ConnectToLibraryTests.swift
+- Depends on: 2.3
+- Size: M
+
+Acceptance (the owner's, 2026-11-06): two Macs pair and the host shares a library, and the connecting Mac can see it and open it. (1) After pairing, the sidebar's paired-machines group lists the host and the libraries it gave this device; choosing one shows it. (2) File › Connect to Project… with a pair link adds the host and opens the project the link names. (3) With no paired Mac the group says how to pair, in one sentence. (4) The group and the menu item read one list. What stands in the way is that the app has one app-wide engine host: a first slice may make choosing a library switch the app to that host (what pairing does today) while the list and the menu item are built; a library that sits beside the local ones needs each library pinned to its own host (#2866 follow-up) and is Step 3.4.
+
+Owner rulings (2026-11-06): each Mac that shares libraries with this person gets its own sidebar section below Projects, a bar like Projects titled by that Mac's name, listing only the libraries it shares with this person (this replaced, the same day, one "Shared Libraries" section labelled by host); with no Mac paired, the Mac sidebar shows no section (ruling of 2026-11-11, replacing the earlier one that held a how-to-pair sentence there). A host whose Sharing is off keeps its greyed row (`sharing.marks.off-greys-row`). It shows only what is shared with the signed-in person: the list comes from the host's `GET /api/authz/libraries` for that person (their library roles in multiuser, the device's grants for a device with no person), so a library shared with someone else never appears. Tested on the host by `test_access_matrix_to_spec.py` (a person sees only the library they hold a role on). On iPhone and iPad the person chooses the library from a list of only these (Step 8.3). File › Connect to Project… stays the way to add a host.
+
+Built: one sidebar section per sharing Mac with its empty state, the list behind it (written on each pairing), and File › Connect to Project… opening the connect sheet. Built (#6360): a row opens its library through the host switch (the whole window switches to that Mac). Not built: the host's own library list, greying on Sharing off, and a library opening beside the local projects (Step 3.4): the Air test reaches the list and the connect sheet, not the beside-local open.
+
+#### Step 3.4 — a shared library opens beside the local ones: each library dials its own host; a Mac can be forgotten (#6360, #2866, #5965, #6662, #NEW-17)
+- Behaviours: `sharing.guest.library-pinned-to-its-host`, `sharing.opens-the-library`, `sharing.guest-addresses-the-hosts-library`, `sharing.guest.forget-a-mac`
+- Tests: fichero/Tests/Unit/general/Sharing/PairingKeepsLocalEngineTests.swift, fichero-server/tests/unit/api/test_rejected_library_path_names_no_library_5965.py, fichero/Tests/Unit/general/Models/GuestLibraryChoiceTests.swift, fichero/Tests/Unit/general/Sharing/ForgetPairedMacTests.swift, LibraryPinnedToHostTests.swift
+- Size: M
+
+Status 2026-11-08: item (3), the status pill and heartbeat also showing a pinned host that is down, is CLOSED AS BY DESIGN after the lane-sharing audit of 2026-11-08: the Shared Libraries sidebar row shows a down host, one place; no code. The connection popover (Step 3.5) lists every connection's state instead.
+
+#### Step 3.5 — the connection popover lists every connection: This Mac and each paired host, with Use and Disconnect (#6434, #5893)
+- Behaviours: `sharing.connections.popover-lists-every-connection`, `sharing.connect-section-always-shown`, `sharing.settings.connect-sheet`
+- Tests: fichero/Tests/Unit/general/App/HeartbeatLowersAlarmTests.swift, fichero/Tests/Unit/general/Settings/ConnectSheetModelTests.swift, ConnectionPopoverRowsTests.swift
 - Size: S
 
 The popover's one table (`ConnectionPresentation`'s mapped title, glyph and action, #4400) gains rows, not a second view: one row model built from `PairedMachineStore` plus the pinned libraries' states, the same fix actions, the text budget enforced in the test. Written under the 2026-11-08 spec pause as the manager's one exception.
+
+### Stage 4 — see the other's changes
+
+#### Step 4.1 — the stream keeps every event: edits and renames reach the other Mac, and Sharing off closes the guest (#5314, #5911, #5731, #NEW-18)
+- Behaviours: `sharing.sync.stream-keeps-every-event`, `sharing.edits-both-ways`, `sharing.rename-reaches-the-other-side`, `sharing.off-closes-the-guest`
+- Tests: fichero-server/tests/unit/api/test_changes_stream_endpoint.py, fichero-server/tests/unit/transport/test_guest_cli_reads_the_hosts_rename_5911.py, fichero-server/tests/unit/transport/test_sharing_off_to_spec.py, fichero-server/tests/integration/test_sharing_release_bar_5911.py
+- Depends on: 3.4
+- Size: M
+
+#### Step 4.2 — the shared marks on both Macs: the guest's row, the host's row, greyed when sharing stops (#5737, #5738, #5739)
+- Behaviours: `sharing.marks.guest-row`, `sharing.marks.off-greys-row`, `sharing.sidebar.guest-row`, `sharing.sidebar.host-mark`, `sharing.sidebar.off-greys-row`
+- Tests: fichero/Tests/Unit/general/Sharing/SharedProjectRowTests.swift, fichero/Tests/Unit/general/Sharing/HostSharedMarkTests.swift, fichero/Tests/Unit/general/Sharing/SharingOffGreysRowTests.swift, SharingSidebarMarksUITests.swift
+- Size: M
+
+#### Step 4.3 — a run from the paired Mac lives in the host's Activity, and every edit names who made it (#5732, #5735)
+- Behaviours: `sharing.sync.remote-run-live-in-activity`, `sharing.remote-run-in-host-activity`, `sharing.names-on-edits`
+- Tests: fichero-server/tests/unit/transport/test_remote_run_in_activity_to_spec.py, fichero/Tests/Unit/general/Models/ActivityRowStartedByTests.swift, fichero-server/tests/unit/transport/test_two_accounts_names_on_edits_to_spec.py, fichero/Tests/Unit/general/Sharing/EditNamesPersonTests.swift
+- Size: M
+
+### Stage 5 — never lose an edit
+
+#### Step 5.1 — a stale edit is refused and offered the choice, for a note and a document, both ways; a deleted note stays deleted (#5348)
+- Behaviours: `sharing.sync.stale-document-edit-offers-a-choice`, `sharing.stale-note-edit-is-refused-and-offered-a-choice`, `sharing.stale-edit-both-ways`, `sharing.note-deleted-elsewhere-stays-deleted`
+- Tests: fichero-server/tests/unit/transport/test_stale_document_edit_to_spec.py, fichero/Tests/Unit/general/Sharing/NoteStaleResolutionTests.swift, fichero/Tests/Unit/general/Sharing/DocumentStaleResolutionTests.swift, fichero-server/tests/unit/security/test_sharing_probe_2026_10_01.py
+- Depends on: 4.1
+- Size: M
+
+#### Step 5.2 — undo per window holds after a remote edit (#5733)
+- Behaviours: `sharing.sync.undo-per-window-after-remote-edit`, `sharing.undo-after-remote-edit`
+- Tests: fichero-server/tests/unit/transport/test_undo_after_remote_edit_to_spec.py, fichero/Tests/Unit/general/Models/UndoableChangeTests.swift
+- Size: S
+
+### Stage 6 — the people: accounts, a device is a person
+
+#### Step 6.1 — Settings › Sharing › Accounts: who is signed in, add and remove people, every library shared with whom (#2083, #2054)
+- Behaviours: `sharing.people.settings-screen`, `sharing.accounts-and-users-settings`, `sharing.settings.accounts-add-sheet`, `sharing.owner-shared-libraries-view`
+- Tests: fichero/Tests/Unit/general/Sharing/AccountsAccessMatrixTests.swift, fichero-server/tests/unit/security/test_access_matrix_to_spec.py, fichero/Tests/Unit/general/Settings/AccountsPaneModelTests.swift
+- Depends on: 0.3
+- Size: M
+
+#### Step 6.2 — a paired device is a chosen person on every entry point (#2403, #5735)
+- Behaviours: `sharing.people.device-is-a-person`, `sharing.device-chooses-person`
+- Tests: fichero-server/tests/unit/transport/test_device_chooses_person_to_spec.py, fichero/Tests/Unit/general/Sharing/PairingPersonPickerTests.swift
+- Depends on: 6.1, 4.3
+- Size: M
+
+#### Step 6.3 — one way to do people: people in Accounts, roles in the Share sheet, the guest signs in with an address (#2083, #2403, #5735, #3284, #6568)
+- Behaviours: `sharing.people.one-way-to-do-people`, `sharing.people.sign-in-without-a-code`, `sharing.multiuser-shares-by-address`
+- Tests: fichero-server/tests/unit/security/test_access_matrix_to_spec.py, fichero-server/tests/unit/transport/test_sign_in_without_a_code_to_spec.py, fichero/Tests/Unit/general/Sharing/SignInWithoutCodeTests.swift, fichero/Tests/Unit/general/Settings/AddDeviceSheetModelTests.swift, SharePeopleSummaryTests.swift
+- Depends on: 6.2, 2.6
+- Size: M
+
+Acceptance (the owner's, 2026-11-06, through the manager's design): on the host, the owner adds Maya in Settings › Sharing › Accounts; in the Diaries project's Share sheet gives Maya Editor and reads "Maya can edit Diaries"; on the Air, Connect to Project… with the link asks Maya to sign in (an alert, then the fields); after signing in the Air's sidebar shows the host's section with Diaries only; a project not shared with Maya does not appear; her edits show "edited by Maya on <the Air>" on the host. The owner's further sentences (2026-11-06): (a) people are chosen in Settings, where the list of people lives; (b) the Share sheet then picks from that list who gets this library and with what role; (c) the share link is a link to the library, and it carries the way to reach the Mac (the host's address and its key pin), as the payload does today; (d) entering only the Mac's address in Connect to Project… also works, and then shows the libraries that Mac shares with that person, each under that Mac's section. (e) Sign-in works with just the address, a username and a password, no pair code: the link carries the address, the key pin and the library; the username and password are told separately; the guest is asked for them and gets only that person's libraries; the pair code stays for a device with no person. The password is never in the link, never stored; only the device token, in the Keychain.
+
+### Stage 7 — the Settings panes and Set Up
+
+#### Step 7.1 — three panes, each sheet one job, a disabled switch says why (#5928)
+- Behaviours: `sharing.settings.three-panes`, `sharing.settings.add-device-sheet`, `sharing.settings.multiuser-out-of-sharing`, `sharing.settings.switch-disabled-says-why`, `sharing.settings.button-ellipsis`
+- Tests: fichero/Tests/Unit/general/Settings/SharingPaneTextTests.swift, fichero/Tests/Unit/general/Settings/AddDeviceSheetModelTests.swift, fichero/Tests/UI/mac/SharingPaneUITests.swift, SettingsLayoutTests.swift
+- Depends on: 6.1
+- Size: M
+
+#### Step 7.2 — the capture policy lives in the engine, and the panes show in a release build (#5928, #3776)
+- Behaviours: `sharing.settings.capture-policy-in-engine`, `sharing.settings.visible-in-release`
+- Tests: test_capture_policy_in_engine_to_spec.py, SettingsLayoutTests.swift
+- Size: S
+
+#### Step 7.3 — Set Up asks about sharing, with the same controls as Settings (#2054, #5731, #NEW-19)
+- Behaviours: `sharing.setup-asks-sharing`, `sharing.setup-answers-change-later`
+- Tests: fichero/Tests/Unit/general/Sharing/SharingStageTests.swift, fichero-server/tests/unit/recipes/test_sharing_stage_to_spec.py
+- Size: M
+
+#### Step 7.4 — Set Up asks about people; the saved answers sit beside the engine's state; open question 3 first (#2054, #NEW-20)
+- Behaviours: `sharing.setup-asks-accounts`, `sharing.setup-answer-is-per-library`
+- Tests: fichero/Tests/Unit/general/Sharing/SharingStageTests.swift, fichero-server/tests/unit/recipes/test_sharing_stage_to_spec.py
+- Size: M
+
+### Stage 8 — iPhone and iPad
+
+#### Step 8.1 — a Settings surface on iPhone and iPad: the host pick, and an unpaired phone opens on Connect (#5917, #5396, #NEW-21)
+- Behaviours: `sharing.ios-settings-surface`, `sharing.settings.ios-host-pick`, `sharing.ios.unpaired-phone-opens-on-connect`
+- Tests: fichero/Tests/Unit/general/Views/Shell/IOSNoTierChromeTests.swift, IOSHostPickModelTests.swift, IOSSettingsPeopleUITests.swift
+- Depends on: 7.1
+- Size: M
+
+#### Step 8.2 — the phone's own failures: Tailscale not on the phone, Local Network denied, the link opened from Messages (#5317, #NEW-22)
+- Behaviours: `sharing.ios-tailscale-not-on-the-phone`, `sharing.ios-local-network-permission`, `sharing.ios-link-opened-from-messages`
+- Tests: fichero/Tests/Unit/general/Sharing/PairingFailureWordsTests.swift, fichero/Tests/Unit/general/Sharing/NearbyHostsPolicyDeniedTests.swift, fichero/Tests/Unit/general/Sharing/PairingLinkRoundTripTests.swift
+- Depends on: 2.6
+- Size: S
+
+#### Step 8.3 — iPhone and iPad choose a shared library from a list of only theirs; the device token is kept safe (#5396, #5734, #3371, #3290)
+- Behaviours: `sharing.ios.shared-library-chooser`, `sharing.ios.no-empty-detail`, `sharing.ios-device-token-hygiene`
+- Tests: fichero/Tests/Unit/general/Models/MobileCaptureQueueFileProtectionTests.swift, SharedLibraryChooserIOSTests.swift
+- Depends on: 3.3
+- Size: M
+
+Acceptance (the owner's, 2026-11-06): on iPhone or iPad, the person pairs with a Mac and chooses which library to show from a list of only the libraries shared with them; it opens. The stopgap of 8.5 holds here too: opening switches the app to that Mac.
+
+#### Step 8.4 — on real devices: §8.2 and §10.8 on two Macs, an iPhone and an iPad (#5049, #NEW-23)
+- Behaviours: `sharing.ios-end-to-end`
+- Tests: IOSConnectPairingUITests.swift, IPadConnectPairingUITests.swift
+- Depends on: 8.1, 8.2, 8.3
+- Size: M
+
+### Stage 9 — copies, and the whole thing live on two Macs
+
+#### Step 9.1 — clone a shared library into a copy of one's own (#5239)
+- Behaviours: `sharing.clone-a-shared-library`
+- Tests: fichero-server/tests/unit/api/test_library_sync_routes.py
+- Depends on: 3.4
+- Size: S
+
+#### Step 9.2 — keep a copy in sync with its host; the open question on who writes a synced copy first (#5239, #2029, #NEW-3)
+- Behaviours: `sharing.keep-a-copy-in-sync`
+- Tests: test_keep_a_copy_in_sync_to_spec.py
+- Size: M
+
+#### Step 9.3 — the live two-Mac walk on the built app, one record per step (#5049, #NEW-24)
+- Behaviours: `sharing.two-macs-end-to-end`
+- Tests: fichero-server/tests/unit/transport/test_two_macs_end_to_end_to_spec.py, docs/contributor_manual/testing/sharing-two-mac-checklist.md
+- Depends on: 5.2, 6.3, 7.4
+- Size: M
+
+### Issues to file
+
+Each is filed on the sharing milestone; the spec's `#NEW-n` becomes its number in the same commit that files it.
+
+- NEW-1 — `sharing.pair-answers-in-words`: built ([OK], §4); filed so the line has an issue on the milestone.
+- NEW-2 — `sharing.loopback-is-owner`: built ([OK], §12), retired by Step 0.3; filed so the line has an issue on the milestone.
+- NEW-3 — `sharing.keep-a-copy-in-sync`: keep a copied library up to date with its host (Step 9.2).
+- NEW-4 — `sharing.multiuser-switch-only-from-the-socket`: a network caller can turn multi-user on or off; only the socket may (Step 0.1, [BROKEN]).
+- NEW-5 — `sharing.hand-started-engine-stays-on-loopback`: an engine started by hand never listens beyond loopback (Step 0.1).
+- NEW-6 — Step 0.2: the ids whose only issue is the umbrella #5049: `sharing.multiuser-pairing`.
+- NEW-7 — Step 0.3: the ids whose only issue is the umbrella #5049: `sharing.multiuser-needs-sharing-for-anyone-else`.
+- NEW-8 — Step 0.4: the ids whose only issue is the umbrella #5049: `sharing.multiuser-404-is-a-409-in-the-engine`.
+- NEW-9 — Step 0.5: the ids whose only issue is the umbrella #5049: `sharing.revoke`.
+- NEW-10 — Step 1.1: the ids whose only issue is the umbrella #5049: `sharing.certificate-names-every-address`, `sharing.host-name-is-the-bonjour-name`, `sharing.certificate-pinned`, `sharing.ios-certificate-name`, `sharing.ios-app-transport-security`.
+- NEW-11 — Step 1.2: the ids whose only issue is the umbrella #5049: `sharing.stale-server-holding-the-port`.
+- NEW-12 — Step 1.4: the ids whose only issue is the umbrella #5049: `sharing.tailnet-down-says-so`.
+- NEW-13 — Step 1.5: the ids whose only issue is the umbrella #5049: `sharing.toggle-restarts-engine`.
+- NEW-14 — Step 2.1: the ids whose only issue is the umbrella #5049: `sharing.token-expired-or-rotated`, `sharing.undocumented-never-reaches-the-person`.
+- NEW-15 — Step 2.2: the ids whose only issue is the umbrella #5049: `sharing.client-tries-every-address`, `sharing.address-choice`, `sharing.ios-link-has-one-address`, `sharing.ios-qr-payload-size`, `sharing.invite`.
+- NEW-16 — Step 2.3: the ids whose only issue is the umbrella #5049: `sharing.mac-pairs`, `sharing.ios-bad-library-path`.
+- NEW-17 — Step 3.4: the ids whose only issue is the umbrella #5049: `sharing.opens-the-library`.
+- NEW-18 — Step 4.1: the ids whose only issue is the umbrella #5049: `sharing.edits-both-ways`.
+- NEW-19 — Step 7.3: the ids whose only issue is the umbrella #5049: `sharing.setup-asks-sharing`, `sharing.setup-answers-change-later`.
+- NEW-20 — Step 7.4: the ids whose only issue is the umbrella #5049: `sharing.setup-asks-accounts`, `sharing.setup-answer-is-per-library`.
+- NEW-21 — Step 8.1: the ids whose only issue is the umbrella #5049: `sharing.ios-settings-surface`.
+- NEW-22 — Step 8.2: the ids whose only issue is the umbrella #5049: `sharing.ios-tailscale-not-on-the-phone`, `sharing.ios-local-network-permission`, `sharing.ios-link-opened-from-messages`.
+- NEW-23 — Step 8.4: the ids whose only issue is the umbrella #5049: `sharing.ios-end-to-end`.
+- NEW-24 — Step 9.3: the ids whose only issue is the umbrella #5049: `sharing.two-macs-end-to-end`.
 
 ## Open questions: decided, defaulted, or for the owner
 
