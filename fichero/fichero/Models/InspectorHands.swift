@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Inspector's Hands section (#5161; `build-notes-inspector.md` 5.4). Who wrote the INK and who
+/// The Inspector's Hands section (#5161; `segment-editor.md`, the Inspector ruling). Who wrote the INK and who
 /// made the RECORD are kept apart (`source.hand.not-provenance`): each attribution names the hand, how
 /// sure the judgement is, and who judged it -- a person, or the imported file. Rival attributions are
 /// all shown, never merged (`source.hand.attributed`).

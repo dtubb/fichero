@@ -1,7 +1,7 @@
 """Source-model slice 9 (#4938) — setting the cascade's facts at the levels
 ABOVE a segment: the project, and a node (a folder, a document, a page).
 
-Spec: `build-notes-readings-cascade-orders.md`, "Slice 9", and the build note
+Spec: `languages-scripts-signs.md`, `source.lang.cascade`, which holds the former "Slice 9" build note and its note
 "The write path" there.
 
 **WHY THIS DOES NOT HANDLE SEGMENTS, ruled 2026-09-26 (option A).** The build

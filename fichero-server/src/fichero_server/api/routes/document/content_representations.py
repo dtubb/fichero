@@ -169,7 +169,7 @@ async def create_revision(
 # ===========================================================================
 # Source-model slice 8 (#4934, #4929, #4932) — a reading is a written record
 #
-# Spec: `build-notes-readings-cascade-orders.md`, "Slice 8", section
+# Spec: `readings-and-apparatus.md` (`source.reading.*`), which holds the former build note's "Slice 8", section
 # "Actions". Every params model below is `extra="forbid"` and carries NO `id`
 # and NO `provenance_kind`: the engine decides who made a reading, from how
 # the write arrived (#4868, #4869).

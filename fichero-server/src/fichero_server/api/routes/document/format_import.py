@@ -1,8 +1,7 @@
 """Importing an interchange file INTO a library (#4943).
 
 Spec: `formats-and-training.md` — `source.format.import-is-pass`,
-`source.format.reimport-recognised`; build notes:
-`build-notes-formats-harness.md`.
+`source.format.reimport-recognised`.
 
 **Why this matters more than a fourth format.** Until now `SourcePage` never left
 `formats/`: a PAGE XML file could be read into a transient object and written back

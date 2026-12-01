@@ -92,13 +92,15 @@ uncertainty, so the people doing the reading can argue from the same evidence.
   list number. Instances are found by code point, so a sign with no code point cannot yet be
   gathered (`source.sign.*`, #4939). In the app, the Inspector's Signs section shows a character's
   declared sign and how many instances it has, read-only, and the Segments pane gathers every
-  instance of a sign (`build-notes-ux-wiring.md`). Declaring, editing and searching signs have no
+  instance of a sign (the `Built, app half` notes on `source.sign.declared` and
+  `source.sign.gather-instances` in `languages-scripts-signs.md`). Declaring, editing and searching signs have no
   surface yet (#5166).
 - **Letterforms and hands:** the character, allograph and hand chain; components and features
   from open lists; and rival hand attributions with certainty and judge (`source.letterform.*`,
   `source.hand.attributed`, #4935), all [PARTIAL]. The Inspector's Hands section attributes a
   segment to a hand, the Signs section reads a character's letterform, and the Segments pane gathers
-  everything in a hand (`build-notes-ux-wiring.md`); comparing letterforms has no surface yet.
+  everything in a hand (the `Built` notes on `source.hand.attributed`, `source.hand.record` and
+  `source.letterform.chain` in `readings-and-apparatus.md`); comparing letterforms has no surface yet.
 - **Segments:** a character or sign is a segment with an open kind, cut to its shape
   (`source.segment.one-primitive`, `source.segment.picture-by-shape`). Every segment and reading
   records its maker.
@@ -523,6 +525,223 @@ Sharing:
   as a notebook that works from the package alone.
 - `decipher.share.import-attributed` — **[GAP]** (#5335) another team's package imports beside the
   project's own, attributed and never merged.
+
+## Build order
+
+### Stage 1 — Marks and identifications
+
+#### Step 1.1 — A mark with no identification, and identifications as rival claims with a maker (#5329)
+- Behaviours: `decipher.mark.before-sign`, `decipher.ident.is-a-judgement`, `decipher.ident.rivals-coexist`, `decipher.ident.unclear-is-a-value`
+- Tests: fichero-server/tests/unit/api/ (to write: test_sign_identifications)
+- Size: M
+
+#### Step 1.2 — The project's rule says which identification counts, and a line's text follows it (#5329)
+- Behaviours: `decipher.ident.counting-rule`, `decipher.text.derived-from-identifications`
+- Tests: fichero-server/tests/unit/api/ (to write: test_sign_identifications), fichero-server/tests/unit/api/ (to write: test_line_text_from_identifications)
+- Depends on: 1.1
+- Size: M
+
+#### Step 1.3 — A sign's instances are gathered through its identifications, code point or not (#4939)
+- Behaviours: `decipher.instances.without-code-point`
+- Tests: fichero-server/tests/unit/api/test_declared_signs.py (extended)
+- Depends on: 1.2
+- Size: S
+
+### Stage 2 — Sign lists
+
+#### Step 2.1 — A project holds several attributed sign lists, each with versions that stay readable (#5330)
+- Behaviours: `decipher.list.several`, `decipher.list.versioned`
+- Tests: fichero-server/tests/unit/api/ (to write: test_sign_lists), fichero-server/tests/unit/api/test_declared_signs.py (extended)
+- Depends on: 1.1
+- Size: M
+
+#### Step 2.2 — A published list imports from CSV, TEI or another project's export (#5330)
+- Behaviours: `decipher.list.import`
+- Tests: fichero-server/tests/unit/formats/ (to write: test_sign_list_import), fichero-server/tests/unit/formats/test_tei.py (extended)
+- Depends on: 2.1
+- Size: M
+
+#### Step 2.3 — Concordances are claims with authors, and the corpus reads through any list (#5330)
+- Behaviours: `decipher.concordance.claims`, `decipher.list.read-through`
+- Tests: fichero-server/tests/unit/api/ (to write: test_sign_lists), fichero-server/tests/unit/api/ (to write: test_line_text_from_identifications)
+- Depends on: 1.2, 2.1
+- Size: M
+
+### Stage 3 — Ground truth with annotators
+
+#### Step 3.1 — A blind campaign withholds other annotators' identifications until it closes (#5329)
+- Behaviours: `decipher.campaign.blind`
+- Tests: fichero-server/tests/unit/api/ (to write: test_annotation_campaigns)
+- Depends on: 1.1
+- Size: M
+
+#### Step 3.2 — Agreement per sign, annotator and page, and the lead's adjudication (#5329)
+- Behaviours: `decipher.campaign.agreement`, `decipher.campaign.adjudication`
+- Tests: fichero-server/tests/unit/api/ (to write: test_annotation_campaigns)
+- Depends on: 1.2, 3.1
+- Size: M
+
+### Stage 4 — Parts of signs
+
+#### Step 4.1 — A sign's components are recorded as sub-segments as well as features (#4935)
+- Behaviours: `decipher.parts.recorded`
+- Tests: fichero-server/tests/unit/api/test_letterforms.py (extended)
+- Size: S
+
+#### Step 4.2 — Two forms that differ by a component are compared by distribution and by context (#5331)
+- Behaviours: `decipher.parts.distribution-test`, `decipher.parts.covariates`
+- Tests: fichero-server/tests/unit/api/ (to write: test_sign_distribution)
+- Depends on: 1.2, 4.1
+- Size: M
+
+### Stage 5 — Sequences of signs
+
+#### Step 5.1 — Counts and n-grams over any page set and list, each beside its baselines (#5333)
+- Behaviours: `decipher.seq.counts`, `decipher.seq.ngrams`, `decipher.seq.baselines`
+- Tests: fichero-server/tests/unit/api/ (to write: test_sign_sequences)
+- Depends on: 1.2, 2.3
+- Size: M
+
+#### Step 5.2 — Recurring groups are proposed, and signs get vectors from their contexts (#5333)
+- Behaviours: `decipher.seq.recurring-groups`, `decipher.seq.context-vectors`
+- Tests: fichero-server/tests/unit/api/ (to write: test_sign_sequences)
+- Depends on: 5.1
+- Size: M
+
+#### Step 5.3 — A sequence model restores a damaged sign, flags improbable identifications and scores rival lists (#5333)
+- Behaviours: `decipher.seq.restore`, `decipher.seq.flag-improbable`, `decipher.seq.compare-lists`
+- Tests: fichero-server/tests/unit/api/ (to write: test_sign_sequence_model)
+- Depends on: 5.1
+- Size: M
+
+### Stage 6 — Known values and hypotheses
+
+#### Step 6.1 — Known values are entered for signs, and stated totals are checked against their sums (#5334)
+- Behaviours: `decipher.known.values`, `decipher.known.sums-check`
+- Tests: fichero-server/tests/unit/api/ (to write: test_sign_values_and_sums)
+- Depends on: 1.2
+- Size: M
+
+#### Step 6.2 — A hypothesis is a record, and accepting one is a person's undoable act (#5334)
+- Behaviours: `decipher.hyp.record`, `decipher.hyp.accept-is-a-person`
+- Tests: fichero-server/tests/unit/api/ (to write: test_sign_hypotheses)
+- Depends on: 1.1
+- Size: M
+
+#### Step 6.3 — A hypothesis is applied as a lens, and each analysis answers with and without it (#5334)
+- Behaviours: `decipher.hyp.as-lens`
+- Tests: fichero-server/tests/unit/api/ (to write: test_sign_hypotheses), fichero-server/tests/unit/api/test_routes_hermeneutics.py (extended)
+- Depends on: 4.2, 5.1, 6.2
+- Size: M
+
+### Stage 7 — Models that propose
+
+#### Step 7.1 — A detector trained from the project's boxes proposes marks as a pass (#5332)
+- Behaviours: `decipher.model.detect`
+- Tests: fichero-server/tests/unit/training/test_yolo_regions_training.py (extended), fichero-server/tests/unit/formats/test_hocr_and_yolo.py (extended)
+- Depends on: 1.1
+- Size: M
+
+#### Step 7.2 — Every mark's picture has a vector from a named encoder, and "more like this mark" works (#5332)
+- Behaviours: `decipher.model.picture-vectors`
+- Tests: fichero-server/tests/unit/api/ (to write: test_mark_picture_vectors)
+- Depends on: 1.1
+- Size: M
+
+#### Step 7.3 — A classifier proposes identities, measured per sign on held-out tablets (#5332)
+- Behaviours: `decipher.model.classify`, `decipher.model.measured-per-sign`
+- Tests: fichero-server/tests/unit/training/ (to write: test_sign_classifier)
+- Depends on: 1.1, 2.1
+- Size: M
+
+#### Step 7.4 — Clustering proposes groups with their stability, and marks are ordered for labelling (#5332)
+- Behaviours: `decipher.model.groups-with-stability`, `decipher.model.active-learning`
+- Tests: fichero-server/tests/unit/api/ (to write: test_mark_groups)
+- Depends on: 7.2, 7.3
+- Size: M
+
+#### Step 7.5 — Training and large embedding jobs run on a cluster and land as passes (#5240)
+- Behaviours: `decipher.model.runs-where-it-fits`
+- Tests: fichero-server/tests/unit/training/test_train_on_a_cluster_5769.py (extended)
+- Depends on: 7.2, 7.3
+- Size: M
+
+### Stage 8 — Sharing
+
+#### Step 8.1 — The list, marks, identifications, sequences and analyses leave as one package (#5335)
+- Behaviours: `decipher.share.package`
+- Tests: fichero-server/tests/unit/export/ (to write: test_sign_package)
+- Depends on: 2.3, 5.1
+- Size: M
+
+#### Step 8.2 — Every analysis is a recipe that re-runs, and exports as a notebook (#5335)
+- Behaviours: `decipher.share.recipes`
+- Tests: fichero-server/tests/unit/export/ (to write: test_sign_analysis_recipes)
+- Depends on: 5.1, 8.1
+- Size: M
+
+#### Step 8.3 — Another team's package imports beside the project's own, and a package is published for a DOI (#5335)
+- Behaviours: `decipher.share.import-attributed`, `decipher.share.publish`
+- Tests: fichero-server/tests/unit/export/ (to write: test_sign_package)
+- Depends on: 8.1
+- Size: M
+
+### Stage 9 — Tablets: 3D sources and vector glyphs
+
+#### Step 9.1 — A 3D scan or RTI set is a source, and each segment names the rendition it was drawn on (#5366)
+- Behaviours: `decipher.source.3d-and-rti`
+- Tests: fichero-server/tests/unit/importers/ (to write: test_3d_and_rti_sources), fichero-server/tests/unit/api/test_renditions_route.py (extended)
+- Size: M
+
+#### Step 9.2 — A sign's instance becomes a vector glyph by tracing, by its wedges or from a model's draft (#5366)
+- Behaviours: `decipher.glyph.vector`
+- Tests: fichero-server/tests/unit/api/ (to write: test_sign_vector_glyphs)
+- Depends on: 1.1
+- Size: M
+
+### Stage 10 — Seeing and correcting, in the app
+
+#### Step 10.1 — The Signs view: the sign list as a table, and a sign's instance sheet (#5339)
+- Behaviours: `decipher.see.list-table`, `decipher.see.instance-sheet`
+- Tests: fichero-server/tests/unit/api/ (to write: test_sign_lists), fichero/Tests/Unit/general/Views/Signs/ (to write: SignListTableTests), fichero/Tests/Unit/general/Views/Signs/ (to write: SignInstanceSheetTests)
+- Depends on: 1.3, 2.1
+- Size: M
+
+#### Step 10.2 — Marks are corrected in any view, and the selection carries between views (#5339)
+- Behaviours: `decipher.see.correct-in-any-view`, `decipher.see.selection-carries`
+- Tests: fichero/Tests/Unit/general/Views/Signs/ (to write: SignSelectionAndCorrectionTests)
+- Depends on: 10.1
+- Size: M
+
+#### Step 10.3 — A sign in context, the transition diagram and the position grid (#5339)
+- Behaviours: `decipher.see.in-context`, `decipher.see.sequences`
+- Tests: fichero/Tests/Unit/general/Views/Signs/ (to write: SignSequenceViewsTests)
+- Depends on: 5.1, 10.1
+- Size: M
+
+#### Step 10.4 — Two signs side by side, instances by component, and a sign across place and time (#5339)
+- Behaviours: `decipher.see.side-by-side`, `decipher.see.components`, `decipher.see.variation`
+- Tests: fichero/Tests/Unit/general/Views/Signs/ (to write: SignComparisonViewsTests)
+- Depends on: 4.2, 10.1
+- Size: M
+
+#### Step 10.5 — A sign's instances overlaid as average and variance images (#5339)
+- Behaviours: `decipher.see.overlay`
+- Tests: fichero-server/tests/unit/api/ (to write: test_sign_overlay), fichero/Tests/Unit/general/Views/Signs/ (to write: SignOverlayTests)
+- Depends on: 10.1
+- Size: M
+
+#### Step 10.6 — The map of the picture space, linked to the map of the context space (#5339)
+- Behaviours: `decipher.see.picture-map`, `decipher.see.linked-maps`
+- Tests: fichero/Tests/Unit/general/Views/Signs/ (to write: SignPictureMapTests)
+- Depends on: 5.2, 7.2, 10.2
+- Size: M
+
+#### Step 10.7 — The confusion grid of one judge against another (#5339)
+- Behaviours: `decipher.see.confusion-grid`
+- Tests: fichero/Tests/Unit/general/Views/Signs/ (to write: SignConfusionGridTests)
+- Depends on: 3.2, 10.1
+- Size: S
 
 ## Documentation matrix, preview harness, accessibility identifiers, UX completeness
 

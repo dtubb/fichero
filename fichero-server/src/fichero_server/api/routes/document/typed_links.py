@@ -1,6 +1,6 @@
 """Source-model slice 10 (#4931) — writing and reading the one typed link.
 
-Spec: `build-notes-readings-cascade-orders.md`, "Slice 10 → One typed-link
+Spec: `segments-and-geometry.md`, which holds the former build note's "Slice 10 → One typed-link
 record". Behaviours: `source.link.typed`, `source.link.any-depth`,
 `source.link.both-ways`.
 

@@ -1,7 +1,7 @@
 """ALTO, in and out (#4944).
 
 Spec: `formats-and-training.md` (`source.format.alto-in`, `.alto-out`,
-`.round-trip-alto`); build notes: `build-notes-formats-harness.md`.
+`.round-trip-alto`); the harness: `source.format.one-model-one-harness`.
 
 **ALTO is where the one-harness design gets its first real test.** PAGE XML to ALTO
 is PAGE XML in, ALTO out, through `SourcePage` — never a PAGE-to-ALTO path. Where a

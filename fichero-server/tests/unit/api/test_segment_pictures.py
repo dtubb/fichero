@@ -1,7 +1,7 @@
 """Slice 7 (#4925) -- a segment's picture, cut to its SHAPE.
 
-Spec: `build-notes-shapes-and-anchor.md`, "A segment's picture, cut to its
-shape". Behaviour `source.segment.picture-by-shape`, and the pictures part of
+Spec: `segments-and-geometry.md`, "Its picture". Behaviour
+`source.segment.picture-by-shape`, and the pictures part of
 `source.derived.recomputable`.
 
 WHY THE ASSERTIONS ARE ON PIXELS. "Cut to its shape" is a claim about an image.

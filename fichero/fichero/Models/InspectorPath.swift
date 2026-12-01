@@ -2,7 +2,7 @@ import FicheroAPIClient
 import Foundation
 
 /// What the Inspector inspects, as segments, and the path head above it (ruled 2026-09-27,
-/// `build-notes-inspector.md`): Source › page › block › line › word, where clicking a crumb inspects
+/// `segment-editor.md`, the Inspector ruling): Source › page › block › line › word, where clicking a crumb inspects
 /// that level. Pure, like `ReadingOrderMove`: the rules live where a test can reach them.
 struct InspectorPath: Equatable {
     struct Crumb: Equatable, Identifiable {

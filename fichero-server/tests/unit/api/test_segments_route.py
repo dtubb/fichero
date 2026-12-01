@@ -813,7 +813,8 @@ class TestSegmentProvenanceKind:
 
 class TestSlice1bAdditions:
     """SegmentRead.page_index, PassRead.text, PassRead.provider (#4919,
-    slice 1b -- build-notes-identity-and-storage.md)."""
+    slice 1b -- docs/contributor_manual/specs/source/segments-and-geometry.md,
+    `source.seam.read-either-store`)."""
 
     def test_each_segment_carries_its_page_index_and_filtering_isolates_pages(
         self, client, db,

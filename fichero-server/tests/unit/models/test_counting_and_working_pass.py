@@ -1,7 +1,7 @@
 """Source-model slice 8, part 2 (#4934, #4929) -- the truth tables of
 "which reading counts" and "which pass am I working on".
 
-Spec: `build-notes-readings-cascade-orders.md`, "Slice 8", section
+Spec: `readings-and-apparatus.md` and `segments-and-geometry.md`, which hold the former build note's "Slice 8", section
 `"Which counts" is worked out`. Behaviours pinned:
 * `source.reading.chosen-is-worked-out`
 * `source.reading.chosen-follows-project-rule`

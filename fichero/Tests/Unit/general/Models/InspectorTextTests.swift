@@ -1,7 +1,7 @@
 @testable import Fichero
 import Testing
 
-/// The Inspector's Text section (ruled 2026-09-27, `build-notes-inspector.md` 5.1). What breaks
+/// The Inspector's Text section (ruled 2026-09-27, `segment-editor.md`, the Inspector ruling). What breaks
 /// without these: a machine's unchecked guess shown as "the text" (the basis dropped), a retracted
 /// reading still listed as a live one, or half of a sic/corr pair shown alone.
 struct InspectorTextTests {

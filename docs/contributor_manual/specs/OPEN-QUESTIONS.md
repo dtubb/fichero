@@ -43,9 +43,9 @@ All four answered 2026-10-04 (see spec "Rulings"):
 
 ## kg/
 
-### archival-data-model-plan.md
+### The earlier staged plan (removed 2026-11-30)
 
-_(The spec lives at `source/archival-data-model-plan.md`.)_
+_(Its questions were all answered; the answers are in `source/source-model.md`, "Rulings of 2026-10-04, carried from the staged plan".)_
 
 - [x] **Profile detection** — detected from the page and recipe, shown, editable; a change can
       cascade to the folder (maintainer, 2026-10-04).
@@ -179,7 +179,7 @@ the spec's lean)". Questions in these specs not listed here stay open in the spe
   the claim-editing spec.
 - `safety/undo-trash-rollback.md` — older records stop being written and their undo
   retires; redo of a create keeps the id.
-- `source/build-notes-formats-harness.md` — write PAGE XML 2019-07-15, read both.
+- `source/formats-and-training.md` (`source.format.pagexml-in`) — write PAGE XML 2019-07-15, read both.
 - `source/checking.md` — statement/entity corrections in a later slice.
 - `source/editable-reader.md` — typing never waits; a line saves within 300 ms, measured first.
 - `source/historical-text-normalization.md` — one shared fold (`histnorm.one-shared-fold`, #3320);

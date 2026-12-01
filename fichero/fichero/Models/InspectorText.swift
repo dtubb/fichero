@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Inspector's Text section (ruled 2026-09-27, `build-notes-inspector.md` 5.1): every live
+/// The Inspector's Text section (ruled 2026-09-27, `segment-editor.md`, the Inspector ruling): every live
 /// reading of the inspected segment, which one counts for each kind, and WHY.
 ///
 /// The why is never optional here. The contract's own words for `CountingBasis`: a caller that reads

@@ -1,5 +1,5 @@
 """Source-model slice 10 — named reading orders (spec:
-``build-notes-readings-cascade-orders.md``, "Slice 10"; #4930).
+``segments-and-geometry.md``, ``source.order.named-multiple``, which holds the former build note's "Slice 10"; #4930).
 
 WHAT THIS IS FOR. A page's lines have a place on the paper; they do not have a
 single reading order. A marginal commentary is read after the entry it comments

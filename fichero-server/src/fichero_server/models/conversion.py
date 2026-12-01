@@ -1,7 +1,7 @@
 """Source-model slice 8b (#4924) — the record of one whole-project conversion.
 
 Spec: `segments-and-geometry.md`, "Converting a whole project: the rules", and
-`build-notes-readings-cascade-orders.md`, "Slice 8b".
+`source.convert.report` there, which holds the former build note's "Slice 8b".
 
 **Where the report lives, and why not the activity record.** The build notes
 call this "the build lane's first question: one home, not both". It is its own

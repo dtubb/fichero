@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Inspector's Links section (`build-notes-inspector.md` 5.7; `source.link.typed`,
+/// The Inspector's Links section (`segment-editor.md`, the Inspector ruling; `source.link.typed`,
 /// `source.link.both-ways`, `source.segment.citable`, #5164): every typed link touching this segment,
 /// read FROM THIS END -- "Is continued by Line 2" here, "Continues Line 1" there -- with how sure and
 /// why. Verbs: link the two segments picked (first to second), withdraw a link, copy this segment's

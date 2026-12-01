@@ -686,7 +686,7 @@ See section 7.2 below for what exists. The design:
   characters' marks, a dashed mark for a cut
   under 0.5 (the box the page draws does not carry the cut's confidence yet). *Tests:*
   `fichero-server/tests/unit/api/test_segment_move_cut.py`; `fichero/Tests/Unit/general/Views/Source/CutMarksTests.swift`.
-- `segment-editor.word-view` — **[GAP]** (→ #5212; app; ties to `../source/line-editor.md`) with the word layer on, words
+- `segment-editor.word-view` — **[GAP]** (→ #5212; app; ties to `../source/editable-reader.md`) with the word layer on, words
   are shown as alternating tints of the line's hue (two steps) or, by a setting, as outlines
   only; hovering a word shows its text; selecting a word selects its stretch of the reading in
   the Reader and the line editor, and selecting text there selects the word on the page (one

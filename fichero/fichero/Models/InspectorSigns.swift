@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Inspector's Signs section (`build-notes-inspector.md` 5.6; `source.sign.declared`,
+/// The Inspector's Signs section (`segment-editor.md`, the Inspector ruling; `source.sign.declared`,
 /// `list-authority`, `gather-instances`): the project's declared signs that THIS segment uses or was
 /// declared from, each with its name, its character or list number, and how often the project uses
 /// it. On a character segment it also shows the letterform, read-only: character › allograph › hand,

@@ -1,8 +1,7 @@
 """Slice 7 (#4925) -- shapes beyond the rectangle on the anchor.
 
-Spec: `build-notes-shapes-and-anchor.md`, "`SourceAnchor` gains shapes
-(additive)" and "The derived box"; design in `segments-and-geometry.md`
-("Shape"). Behaviours pinned here: `source.segment.shape-kinds`, and the rule
+Spec: `segments-and-geometry.md` ("Shape"; the built detail is on
+`source.segment.shape-kinds`). Behaviours pinned here: `source.segment.shape-kinds`, and the rule
 that the rectangle's own checks do not loosen to let the new ones in.
 
 The anchor grew four new ways to say "where" in one slice. The risk that

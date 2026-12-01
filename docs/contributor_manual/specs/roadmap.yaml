@@ -122,21 +122,10 @@ targets:
     at_1_0: "release (Find Words beta, characters alpha)"
     milestones: [source-model, segment-representations, reader-view, preview-surface, preview-image-editing, preview-magnifier, reading-markup-annotations, reader-overlay-frame-identity, editable-reader, panes, checking, layers-on-the-source]
     specs:
-      source/acceptance-2026-09-27.md: null
-      source/archival-data-model-plan.md: null
-      source/build-notes-formats-harness.md: null
-      source/build-notes-identity-and-storage.md: null
-      source/build-notes-inspector.md: null
-      source/build-notes-marks-pdfkit.md: null
-      source/build-notes-preview-inventory.md: null
-      source/build-notes-readings-cascade-orders.md: null
-      source/build-notes-shapes-and-anchor.md: null
-      source/build-notes-ux-wiring.md: null
       source/checking.md: checking
       source/editable-reader.md: editable-reader
       source/ground-truth.md: source-model
       source/languages-scripts-signs.md: null
-      source/line-editor.md: null
       source/panes.md: panes
       source/readings-and-apparatus.md: null
       source/segment-actions.md: null
@@ -337,7 +326,6 @@ targets:
       source/iiif.md: iiif
       source/maps-and-georeference.md: null
       source/rights-and-access.md: null
-      source/source-survey.md: null
       source/structured-data.md: null
       source/undeciphered-scripts.md: null
       source/recipes-run-by-themselves.md: automation
@@ -387,24 +375,13 @@ gaps:
     - {spec: kg/project-gazetteer-and-names.md, why: "to be folded into kg/entities-things-and-places.md when its part 3 lands (owner 2026-12-15); its eight behaviours stay defined here until then", target: knowledge-and-research, proposed: "entities-things-and-places"}
     - {spec: kg/review-names-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
     - {spec: release/platform-floor-and-ci.md, why: "declares `platform-floor-and-ci`, which the plan's 11.2 does not list", target: release-and-channels, proposed: "release-and-versioning"}
-    - {spec: source/acceptance-2026-09-27.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: a dated acceptance run"}
-    - {spec: source/archival-data-model-plan.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: a plan, superseded by source/source-model.md"}
     - {spec: source/attributes-and-prototypes.md, why: "declares `attributes-and-prototypes`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
-    - {spec: source/build-notes-formats-harness.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
-    - {spec: source/build-notes-identity-and-storage.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
-    - {spec: source/build-notes-inspector.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
-    - {spec: source/build-notes-marks-pdfkit.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
-    - {spec: source/build-notes-preview-inventory.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
-    - {spec: source/build-notes-readings-cascade-orders.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
-    - {spec: source/build-notes-shapes-and-anchor.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
-    - {spec: source/build-notes-ux-wiring.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
     - {spec: source/catalogue-export.md, why: "declares `catalogue-export`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
     - {spec: source/cataloguing.md, why: "declares `cataloguing`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
     - {spec: source/engine-silent-failures.md, why: "no Milestone line", target: quality, proposed: "none: a review; its findings are issues in the `Bugs - *` buckets"}
     - {spec: source/formats-and-training.md, why: "declares `formats-and-training`, which the plan's 11.2 does not list", target: teach, proposed: "remote-compute"}
     - {spec: source/image-preparation.md, why: "declares `image-preparation`, which the plan's 11.2 does not list", target: recipes, proposed: "image-enhancement"}
     - {spec: source/languages-scripts-signs.md, why: "declares `languages-scripts-signs`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
-    - {spec: source/line-editor.md, why: "declares `line-editor`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
     - {spec: source/maps-and-georeference.md, why: "declares `maps-and-georeference`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
     - {spec: source/models-chains-and-projects.md, why: "declares `models-chains-and-projects`, which the plan's 11.2 does not list", target: recipes, proposed: "recipes-window, once question 29's split gives each part the milestone of the area it owns"}
     - {spec: source/readings-and-apparatus.md, why: "declares `readings-and-apparatus`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
@@ -414,7 +391,6 @@ gaps:
     - {spec: source/segment-editor.md, why: "declares `segment-editor`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
     - {spec: source/segment-metadata.md, why: "declares `segment-editor`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
     - {spec: source/segments-and-geometry.md, why: "declares `segments-and-geometry`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
-    - {spec: source/source-survey.md, why: "declares `source-survey`, which the plan's 11.2 does not list", target: after-1.0, proposed: "none: a survey, not a build spec"}
     - {spec: source/structured-data.md, why: "declares `structured-data`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
     - {spec: source/synced-folder.md, why: "declares `synced-folder`, which the plan's 11.2 does not list", target: in-and-out, proposed: "importer"}
     - {spec: source/undeciphered-scripts.md, why: "declares `undeciphered-scripts`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}

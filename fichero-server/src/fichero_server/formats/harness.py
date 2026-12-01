@@ -1,7 +1,7 @@
 """Source-model — the ONE interchange harness (#4943).
 
-Spec: `formats-and-training.md`, "Rules for every format"; build notes:
-`build-notes-formats-harness.md`.
+Spec: `formats-and-training.md`, "Rules for every format"
+(`source.format.one-model-one-harness`, `source.format.loss-report`).
 
 `source.format.one-model-one-harness`: **every format reads INTO and writes OUT OF
 the one source model, and adding a format adds a reader and a writer and no field

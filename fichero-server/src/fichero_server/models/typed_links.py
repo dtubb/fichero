@@ -1,6 +1,6 @@
 """Source-model slice 10 (#4931) — one typed link record, and one vocabulary.
 
-Spec: ``build-notes-readings-cascade-orders.md``, "Slice 10 → One typed-link
+Spec: ``segments-and-geometry.md`` (``source.link.typed``), which holds the former build note's "Slice 10 → One typed-link
 record".
 
 WHAT THIS IS FOR. Four records already hold "this thing relates to that thing":

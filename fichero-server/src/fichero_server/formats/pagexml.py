@@ -1,7 +1,7 @@
 """PAGE XML, in and out (#4944).
 
 Spec: `formats-and-training.md` (`source.format.pagexml-in`, `.pagexml-out`,
-`.round-trip-pagexml`); build notes: `build-notes-formats-harness.md`.
+`.round-trip-pagexml`); the harness: `source.format.one-model-one-harness`.
 
 **Why PAGE XML is first.** Its shape is the one the source model already matches —
 `Coords` is slice 2's polygon, `Baseline` is slice 2's baseline, TextRegion /

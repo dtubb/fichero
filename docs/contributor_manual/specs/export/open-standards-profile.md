@@ -44,6 +44,16 @@ One row per layer: what is exported, the standard it speaks, the existing piece 
 | `training/` | Croissant (JSON-LD) + model cards | `training/kraken_set.py`, `training/line_pairs.py`, `recipes/cards.py` (no Croissant, no card file) | the HF dataset bundle (`export.huggingface-dataset-ready-bundle`) |
 | `fichero/` | the choices and the id map (JSON) | `page_export.ExportChoices`; `fichero:segment/…` references (`SegmentReference`, `POST /api/locations/resolve`) | deep links, re-import matching |
 
+From the earlier staged plan's standards map (folded 2026-11-30; see `../source/source-model.md`,
+"History"), the rows this map did not hold: it named **BagIt** and **METS** beside IIIF for the
+package, where this profile's bundle is RO-Crate (ruling 1) and neither is specified; it named
+**W3C Media Fragments** for anchors, which is the box selector of `annotations/`
+(`../source/iiif.md`, "Out"); it named **Linked Art** and **CIDOC-CRM** for claims, which wait on
+`kg.enrich.ontology-layer` (`../kg/kg-enrichment.md`); and its authority list (VIAF, Wikidata, the
+Library of Congress, GeoNames, Pleiades, Getty TGN and AAT) is the source list of
+`../kg/kg-enrichment.md`. Formats for a page (abbyyXML, METS structMap, CoNLL-U) are noted in
+`../source/formats-and-training.md`, "The formats".
+
 ## The kinds (one table, used by export and import)
 
 Export (Part 1) and import (Part 6) cover IDENTICAL kinds: this table is the list both read (owner, 2026-11-08). A kind not in it is not in the bundle; a kind in it is exported, imported, matched and reported. **Merge key** is what import matches on, in order; **yours wins** says what happens when the library's copy was set by a person: the incoming value is kept beside it, never over it.

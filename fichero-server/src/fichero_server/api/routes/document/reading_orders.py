@@ -1,7 +1,7 @@
 """Source-model slice 10 (#4930) — named reading orders: the writes, and the
 reads that answer "what comes next" only when an order is named.
 
-Spec: `build-notes-readings-cascade-orders.md`, "Slice 10 — named reading
+Spec: `segments-and-geometry.md`, which holds the former build note's "Slice 10 — named reading
 orders". Behaviours: `source.order.named-multiple`, `source.order.next-previous`,
 `source.segment.flow`.
 

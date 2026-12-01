@@ -1,7 +1,7 @@
 """hOCR, in and out (#4944).
 
 Spec: `formats-and-training.md` (`source.format.hocr-in`, `.hocr-out`,
-`.round-trip-hocr`); build notes: `build-notes-formats-harness.md`.
+`.round-trip-hocr`); the harness: `source.format.one-model-one-harness`.
 
 hOCR is not XML with a schema; it is **HTML with an agreed microformat**: classes
 name the granularity (`ocr_page`, `ocr_carea`, `ocr_par`, `ocr_line`, `ocrx_word`)

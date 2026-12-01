@@ -1,7 +1,7 @@
 """Source-model slice 8 — the reading tables, their indexes, and an OLD
 library opened twice (#4934, #4929, #4932).
 
-Spec: `build-notes-readings-cascade-orders.md`, "Slice 8" — "`ContentRepresentation`
+Spec: `readings-and-apparatus.md` (`source.reading.set`), which holds the former build note's "Slice 8" — "`ContentRepresentation`
 gains (all optional, added on open; no data migration)" and the last test in
 its list: "Old library: opens twice; existing representations read unchanged
 with every new field empty."

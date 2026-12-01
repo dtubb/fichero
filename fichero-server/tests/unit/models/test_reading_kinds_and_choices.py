@@ -1,7 +1,7 @@
 """Source-model slice 8, part 1 (#4934, #4929) -- a reading IS the
 representation record, grown; and the kinds list is OPEN.
 
-Spec: `build-notes-readings-cascade-orders.md`, "Slice 8 -- readings on
+Spec: `readings-and-apparatus.md` (`source.reading.kinds`), which holds the former build note's "Slice 8 -- readings on
 segments, and 'which counts' worked out", sections "A reading IS this record,
 grown", "`kind` opens" and "The revision's `reviewer` default is the same
 defect as machine claims stored as human".

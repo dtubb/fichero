@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Inspector's Certainty and Damage section (`build-notes-inspector.md` 5.5): the text as the
+/// The Inspector's Certainty and Damage section (`segment-editor.md`, the Inspector ruling): the text as the
 /// editor prints it (drawn from the facts, never typed), each fact with where, how much, why, who and
 /// how sure, and the verbs -- mark the whole segment's reading, withdraw a fact. Each verb is one
 /// audited action, undoable with ⌘Z.

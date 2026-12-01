@@ -1,7 +1,7 @@
 """TEI XML, in and out (#4945).
 
 Spec: `formats-and-training.md` (`source.format.tei-in`, `.tei-out`,
-`.round-trip-tei`); build notes: `build-notes-formats-harness.md`.
+`.round-trip-tei`); the harness: `source.format.one-model-one-harness`.
 
 **TEI is not PAGE XML with different element names.** PAGE XML is a tree of shapes with text
 hung on them. TEI is a DOCUMENT -- `<text>` with its own structure -- plus, separately, a

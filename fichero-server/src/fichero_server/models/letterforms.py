@@ -1,7 +1,7 @@
 """Letterforms, described the way palaeographers describe them (slice 14, #4935).
 
 Spec: `readings-and-apparatus.md`, "Letterforms" (`source.letterform.*`); the model is Archetype's
-(DigiPal), `source-survey.md`: character > allograph > a scribe's own form > the mark on the page,
+(DigiPal), same spec, "Prior art / best practices": character > allograph > a scribe's own form > the mark on the page,
 described by component and feature ("ascender: wedged").
 
 - An **allograph** is a recognised form of a character ("uncial a", "insular a"): a project record,

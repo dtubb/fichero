@@ -1,7 +1,7 @@
 """Guard 1 (#5056): what a library MUST have the moment it opens.
 
 Spec: `source.store.bounded-reads` for the indexes; the schema-on-open ruling
-recorded in `build-notes-identity-and-storage.md` ("schema on open, data on
+recorded in `segments-and-geometry.md`, `source.store.never-converted-by-a-migration` ("schema on open, data on
 first edit, never a side effect of a GET") for the tables.
 
 WHY THIS GUARD EXISTS. On 2026-09-26, three tables slice 8 reads once per page

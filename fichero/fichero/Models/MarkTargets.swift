@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a mark made on the SELECTION is attached to (Q6, ruled 2026-09-27: a mark applies to the
-/// selection, or attaches to whatever it is drawn over; `build-notes-marks-pdfkit.md`). The mark still
+/// selection, or attaches to whatever it is drawn over; `source.editor.marks` in `segment-editor.md`). The mark still
 /// carries the strip it is drawn at; `targets` says which segments it is ABOUT, so it follows them
 /// rather than a rectangle that may since have moved.
 enum MarkTargets {

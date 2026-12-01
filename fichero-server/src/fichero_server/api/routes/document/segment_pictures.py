@@ -1,7 +1,7 @@
 """`GET /api/segments/{segment_id}/picture` -- a segment's picture (slice 7, #4925).
 
-Spec: `build-notes-shapes-and-anchor.md`, "A segment's picture, cut to its
-shape". Behaviour `source.segment.picture-by-shape`.
+Spec: `segments-and-geometry.md`, "Its picture". Behaviour
+`source.segment.picture-by-shape`.
 
 Its own module rather than another block in `segments.py` for the reason that
 file's own header gives about length, and because everything here is about

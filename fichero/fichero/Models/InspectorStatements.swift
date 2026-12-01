@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Inspector's statements (`build-notes-inspector.md` 5.7, second half; `source.statement.on-segment`,
+/// The Inspector's statements (`segment-editor.md`, the Inspector ruling; `source.statement.on-segment`,
 /// `both-ways`): what is SAID about this segment -- the claims whose anchor, or a supporting source's,
 /// names it, and the entities it mentions -- each opening its claim or entity in the knowledge views,
 /// and each corrected from here (`source.extract.corrected-in-place`, #5602): a name re-pointed or its

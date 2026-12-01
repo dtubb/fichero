@@ -1,7 +1,7 @@
 """Source-model slice 8, part 6 (#4934, #4932) -- what a split and a merge do
 to readings, and the lasting reference in the anchor.
 
-Spec: `build-notes-readings-cascade-orders.md`, "Slice 8" -- the section that
+Spec: `readings-and-apparatus.md` (`source.reading.follows-split-and-merge`), which holds the former build note's "Slice 8" -- the section that
 opens **"Owed by this slice to the text editor (13b), so it is not
 retrofitted"**, plus "Corrected 2026-09-20: ... The lasting segment id lives in
 the anchor, `SourceAnchor.segment_id`, one shape for readings, marks, supports

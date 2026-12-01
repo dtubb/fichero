@@ -2886,8 +2886,20 @@ How a result was made
   model and run.
 - `source.making.walkable` — **[GAP]** (#4949) the chain behind any reading can be walked back step
   by step to the image rendition it started from.
-- `source.making.in-inspector` — **[GAP]** (#4949) the Inspector shows the selected segment's making
+- `source.making.in-inspector` — **[PARTIAL]** (#4949) the Inspector shows the selected segment's making
   as a readable chain.
+  Was `[GAP]`. Built (#5149, #5156, #5163): at page level the Inspector's Making section lists the
+  page's passes, an imported one first with its file, its format and what it holds, with Show
+  Original, the working pass saying so and why, and Make Working on the others
+  (`fichero/fichero/Models/InspectorMaking.swift`,
+  `fichero/fichero/Views/Inspector/Source/Sections/InspectorMakingSection.swift`); at segment level
+  it shows the segment's picture, its baseline in words and its versions with Restore
+  (`fichero/fichero/Views/Inspector/Source/Sections/InspectorSegmentMakingSection.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/InspectorMakingTests.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testTheImportedPageSaysHowItWasMadeAndShowsItsOriginal`,
+  `testMakeWorkingSendsPassChooseWorkingAndUndoes`). Not built: the chain of a reading in words
+  (found by, read by, corrected by), which is `source.making.walkable`.
 - `source.making.same-everywhere` — **[GAP]** (#4949) the same making is returned over MCP and the
   command line, and shown for a run in the workflow bar and its Activity row.
 - `source.making.compare-chains` — **[GAP]** (#4949) two chains' results on one page can be compared
@@ -4891,6 +4903,11 @@ To be filled at approval. The legs this slice will need, so the gap is visible:
 
 ## Rulings
 
+- **2026-11-30 (history):** the Inspector build note and the UX-wiring audit (both 2026-09-27) were
+  folded into the owner specs and removed. Held here: `inspector.multi-selection.acts-at-once`
+  (#6082), as a `Built since` note on `source.inspector.multi-selection`, and the app half of the
+  Inspector's Making section, on `source.making.in-inspector`. The Inspector's rulings are in
+  `segment-editor.md`.
 - **2026-11-28 (#7162), owner direction, in this spec's words:** each project has a translation language, chosen in
   onboarding, changeable later and settable per collection; it may be a modernised form of the material's own language,
   English, or any other language. Names and statements are shown in the original and in it, together; the original is
@@ -5226,6 +5243,10 @@ comparison of line-by-line against whole-page reading by vision-language models;
 Hugging Face revisions in the example exist (they are illustrative).
 
 ## Triaged from the backlog (2026-10-04)
+- `survey.box-libraries-commentary` — **[GAP]** (#4498) the #4496 commentary heuristic is re-run on the 4 Box-backed libraries that timed out, with a network-appropriate timeout, so "archive is clean" covers them.
+  Was triaged into the survey of the field, which had no behaviours of its own; moved here on 2026-11-30 because the
+  check it re-runs is the reading jobs' own (`fichero-server/src/fichero_server/workflows/tools/transcription_output.py`,
+  `commentary_reason`, #4496). Not built: no script or test re-runs it over a library on a network volume.
 - `source.segments.align-page-text-to-lines` **[GAP]** (#5217; split into the `source.align.*` entries below, to the "properly" bar): when a page's text belongs to the page and not to its lines, the Segments list says so ('text on the page, not aligned to lines') and offers one Align Text to Lines tool, as a dialog or a tool option, whose result is a pass the person confirms. Run by hand, it runs by itself only where the match is known to be perfect, such as a reliable import (ruled 2026-10-01). In a recipe the tie is automatic above a match threshold, with doubtful lines flagged for review and kept out of the training set until checked (ruled 2026-10-04, #5444; see `source.job.tie-text-to-lines` and Rulings).
 
 ### Align Text to Lines, to the "properly" bar (#5217, #5486; ruled 2026-10-17)
@@ -5365,6 +5386,7 @@ Each is described in the paragraph named; the id lets a test cite it.
 - `source.inspector.multi-selection` — **[PARTIAL]** (#6082; owner item B, 2026-10-24; display built, uncompiled) With several lines selected the Inspector describes the lines, not their common parent: the Inspector's form (`source.editor.inspector-is-a-form-at-every-level`) reads the value the lines
   share or "Mixed" where they differ, from the engine (`GET /api/segments/inspect`), and sets a change on every selected line in one `segment.update_many` (one audit id, one undo); it replaced `InspectorLanguage.rows(selection:)` and the Segment menu in the Inspector's head. The per-line sections (text, hands, editorial,
   signs, links, statements, rights) say "Select one line to see its text, hands, certainty, rights and links." Text is never bulk-edited (`InspectorLanguageTests.swift`). The selection is read under a task keyed on its ids (a newer selection cancels the older read, and the answer is applied only if the ids still match); a failed read, an unknown id, or more than 500 segments says so under the head instead of showing agreement (`InspectorForm.unavailableNote`, `SegmentInspectorFormTests.swift`). *Not built:* Hands, Certainty and Rights set on a selection, which need r1's batch actions; one engine call for many lines' settings, which replaces the per-line reads.
+  Built since (#6082; the line above says not built; was `inspector.multi-selection.acts-at-once` in the Inspector build note, folded in 2026-11-30): a multi-selection is read in ONE request and edited in ONE audited step each, never one request per line. Read: `POST /api/source-settings/resolve-many` (`segment_ids`, up to 500) answers, per segment, its resolved language, script, direction and encoding (each with the rung that answered), its live hands, its whole-segment certainty facts, its rights records and the restriction and model use they add up to, and `mixed` (per field, whether the selection disagrees); a segment that does not exist, or is on a page the caller may not read, is left out and counted in `withheld` (never a 404). Writes, each all or nothing, one audit id, one undo: `hand.attribute_many` (`POST /api/hands/attributions/many`; a line already in that hand is skipped and listed in `skipped`) and `hand.unattribute_many`; `editorial.record_many` (`POST /api/editorial/many`, a whole-segment fact, no span) and `editorial.withdraw_many`; `rights.set_many` (`POST /api/rights/many`, a target named twice refused) and `rights.withdraw_many`. A withdraw changes, and so undoes, only what was live. Language, script and direction stay `segment.update_many`. Engine: `fichero-server/src/fichero_server/api/routes/document/source_settings.py`, `hands.py`, `editorial.py` and `rights.py` beside it; `fichero-server/tests/unit/api/test_inspector_batch_actions_6082.py`. App: `SegmentService.resolvedSettings(segmentIds:)` (`fichero/fichero/Services/SegmentService.swift`) reads the selection in one call, and `fichero/fichero/Views/Inspector/Source/Bulk/InspectorBulkSection.swift` offers Hand, Certainty and Rights menus that each send one audited action over every selected line (`fichero/fichero/Models/SegmentBulkEdit.swift` builds the request and refuses an empty or over-500 selection in words); `fichero/Tests/Unit/general/Models/SegmentBulkEditTests.swift`. Not built: a certainty value or span, rights holders or conditions, and withdraw controls for a batch.
 - `source.inspector.reading-says-who-read-it` — **[PARTIAL]** (#6084; owner item, 2026-10-24; engine built, app uncompiled) Every Transcription reading row in the Inspector says who read it ("<model> via <provider>"), in which step (the workflow the run ran, e.g. "Read each line"), and when ("14 min ago"), and offers View Run when it was made by a run. The engine sends `producer_model`, `producer_provider`, `producer_run_id` and `producer_step` on each reading (`GET /api/segments/{id}/readings`; provider and model from the reading's own pass, the step from the run's workflow); a typed or corrected reading has no run, so it shows who and when only (`test_reading_says_who_read_it.py`, `InspectorTextReadingTests.swift`). Engine run green on the Pro 2026-11-04: `test_reading_says_who_read_it.py` 2 passed. Open: the Swift (`InspectorTextReadingTests.swift`) is unrun.
 
 - `source.items.icon-filmstrip-when-short` — **[PARTIAL]** (owner item 2026-10-24; built, uncompiled; not run on a screen) The Items pane in Icon view, when it is short (the transcribe layout: one row of thumbnails at the bottom), is a filmstrip: one row that scrolls left-right, not up-down. It decides from the pane's height: when a second row of tiles would not fit (`LibraryView.iconIsFilmstrip(paneHeight:scale:)`), it is a `LazyHGrid` of one row; a taller pane stays the adaptive grid (`IconGridNarrowPaneTests`). *Built (#6086; Swift, uncompiled):* Up and Down in a filmstrip step one tile, not the pane-width column count (`LibraryView.verticalStep(isIcon:columns:filmstrip:)`, fed by `gridIsFilmstrip`, which `iconsView` sets from the pane's height; `IconFilmstripArrowStepTests`).

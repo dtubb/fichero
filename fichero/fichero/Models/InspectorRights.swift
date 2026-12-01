@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Inspector's Rights section (`build-notes-inspector.md` 5.8; `source.rights.record`,
+/// The Inspector's Rights section (`segment-editor.md`, the Inspector ruling; `source.rights.record`,
 /// `tighten-only`, `who-acts`): what applies HERE, worked out by the engine from the library down
 /// (`GET /api/rights/effective`), said in words, with the records that added up to it. Records only
 /// tighten, so the effect is never looser than any record above. Pure: the words live where a test

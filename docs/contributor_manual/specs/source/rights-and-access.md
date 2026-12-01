@@ -115,6 +115,22 @@ against their sources before approval.)
   undoable (`fichero-server/tests/unit/api/test_rights_records.py::TestARecordSaysWhatItSays::test_a_record_hangs_on_the_library_a_source_or_a_segment_with_open_labels`,
   `::TestWithdrawingAndUndo::test_a_withdrawn_record_stops_applying_and_undo_brings_it_back`). A restriction
   that names nobody is refused. **Not built:** any surface; enforcement (`one-check`).
+  Built since (the surface, #5167; "any surface" above is no longer true): the Inspector's Rights
+  section says what applies to the selection (who may see it, where it may be sent, its labels) and
+  where each record sits, library first, and sets a model rule or a label and withdraws a record as
+  audited actions; the engine's refusal is shown in the section
+  (`fichero/fichero/Models/InspectorRights.swift`, `fichero/fichero/Services/RightsService.swift`,
+  `fichero/fichero/Views/Inspector/Source/Sections/InspectorRightsSection.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/InspectorRightsTests.swift`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  (`testTheRightsSectionSaysWhatAppliesAndWhereEachRecordSits`). Not built: restricting to named
+  readers from the app (it cannot list accounts), holders and consent.
+  Built (re-read 2026-11-30): enforcement is built (see `source.rights.one-check`), and the Inspector has a Rights
+  section on a page or a segment that says what applies and the records behind it, library first, adds a label,
+  sets a model rule and withdraws a record (`fichero/fichero/Views/Inspector/Source/Sections/InspectorRightsSection.swift`,
+  `fichero/fichero/Models/InspectorRights.swift`, `fichero/fichero/Services/RightsService.swift`). Tests:
+  `fichero/Tests/Unit/general/Models/InspectorRightsTests.swift`. Not built: the app cannot enter holders, consent
+  or conditions, cannot restrict to named readers (it cannot list accounts), and has no section on the project itself.
 - `source.rights.tighten-only` — **[OK]** (→ #4953) a record passes downward; a lower level may restrict further
   and never loosen. `effective_rights` combines every live record from the library down: restricted if ANY
   record restricts, readers the INTERSECTION of each restricting record's names, model use the STRICTEST
@@ -147,15 +163,79 @@ against their sources before approval.)
 
 ## Build order
 
-The spec is DRAFT; the guard reads this section as warnings. Only the step the milestone `Security and dependencies`
-asks for is written (`transport/cryptography-policy.md`, "Security build order"); the rest of the spec's [GAP] bullets
-are not yet cut into steps.
+The spec is DRAFT; the guard reads this section as warnings. Step 1.1 is the step the milestone `Security and
+dependencies` asks for (`transport/cryptography-policy.md`, "Security build order").
+The steps cover every bullet of this file that is not `[OK]`, the three under "Triaged from the backlog" included.
+Stage 5 (purge) is blocked until the audited-action layer splits each record into a chained part and a content part
+(see the header's BLOCKED note); no step before it waits on that.
 
-### Stage 1 — Engine-wide stores follow the library
+### Stage 1 — The access checks that exist are finished
 
 #### Step 1.1 — a store that mentions a library's content is filtered by that library's permissions; global settings are owner-only (#5181)
 - Behaviours: `source.rights.engine-wide-stores-follow-the-library`
-- Tests: to write: a row of an engine-wide store that mentions a library's content is not returned to a person that library denies, and a global setting is refused to a person who is not the owner
+- Tests: fichero-server/tests/unit/security/test_a_page_deny_reaches_every_read.py (extended): a row of an engine-wide store that mentions a library's content is not returned to a person that library denies, and a global setting is refused to a person who is not the owner
+- Size: M
+
+#### Step 1.2 — Every read counts what it withheld, and a claim resting on a readable and a denied page shows only the readable evidence (#5182)
+- Behaviours: `source.rights.claims-with-only-denied-evidence-are-hidden`
+- Tests: fichero-server/tests/unit/security/test_holds_close_6320.py (extended)
+- Size: S
+
+#### Step 1.3 — An action that names two things refuses unless both belong to the same document (#4958)
+- Behaviours: `source.rights.every-id-in-a-request-is-checked`
+- Tests: fichero-server/tests/unit/security/test_body_id_routes_check_their_documents_6320.py (extended)
+- Size: S
+
+### Stage 2 — A restriction holds wherever content leaves the page
+
+#### Step 2.1 — Exports, training sets and the synced folder leave restricted material out and say how many segments they left out (#4953)
+- Behaviours: `source.rights.exports-leave-out`
+- Tests: fichero-server/tests/unit/core/test_export_reads_the_record.py (extended), fichero-server/tests/unit/security/test_rights_enforcement.py (extended)
+- Size: M
+
+#### Step 2.2 — The engine refuses a workflow that would send a segment to a model its record forbids, and says why (#4953)
+- Behaviours: `source.rights.model-use`
+- Tests: fichero-server/tests/unit/security/test_rights_enforcement.py (extended)
+- Size: M
+
+#### Step 2.3 — A page says that something on it is hidden, and a refusal says it is a restriction (#4953)
+- Behaviours: `source.rights.restricted-is-said`, `source.rights.one-check`
+- Tests: fichero-server/tests/unit/security/test_rights_enforcement.py (extended), fichero/Tests/Unit/general/Models/InspectorRightsTests.swift (extended)
+- Size: M
+
+#### Step 2.4 — A reference to a restricted segment opens to "restricted" for someone not allowed (#4953)
+- Behaviours: `source.rights.citation-does-not-leak`
+- Tests: fichero-server/tests/unit/security/test_rights_enforcement.py (extended), fichero/Tests/Unit/general/Models/ (to write)
+- Depends on: 2.3
+- Size: S
+
+### Stage 3 — The whole record in the app
+
+#### Step 3.1 — The Rights section enters holders, consent and conditions, restricts to named readers, and works on the project (#4953)
+- Behaviours: `source.rights.record`
+- Tests: fichero/Tests/Unit/general/Models/InspectorRightsTests.swift (extended)
+- Size: M
+
+### Stage 4 — Redaction
+
+#### Step 4.1 — Redaction covers a segment's content visibly wherever it would appear, and deletes nothing (#4953)
+- Behaviours: `source.rights.redact`
+- Tests: fichero-server/tests/unit/api/test_rights_records.py (extended), fichero/Tests/Unit/general/Models/ (to write)
+- Depends on: 2.3
+- Size: M
+
+### Stage 5 — Purge
+
+#### Step 5.1 — Purge is an owner-only action in the audited registry: it removes a segment's content, cannot be undone, and leaves a note of who, when and why (#4953)
+- Behaviours: `source.rights.purge-is-an-action`, `source.rights.purge`, `source.rights.who-acts`
+- Tests: fichero-server/tests/unit/api/test_rights_records.py (extended), fichero-server/tests/unit/actions/test_action_registry.py (extended)
+- Depends on: 4.1
+- Size: M
+
+#### Step 5.2 — A purge also removes search entries, vectors, pictures, synced-folder files and quoted evidence; a claim that rested on it is kept with a stated absence (#4953)
+- Behaviours: `source.rights.purge-reaches-derivatives`
+- Tests: fichero-server/tests/unit/api/test_rights_records.py (extended), fichero-server/tests/unit/jobs/test_synced_folder.py (extended)
+- Depends on: 5.1
 - Size: M
 
 ## Test matrix
@@ -170,6 +250,9 @@ Rulings.
 
 ## Rulings
 
+- **2026-11-30 (history):** the UX-wiring audit and the Inspector build note (both 2026-09-27) were
+  folded into the owner specs and removed. Held here: the app half of the Inspector's Rights
+  section, as a `Built since` note on `source.rights.record`.
 - **2026-10-04 (#4953): one check.** The existing permission layer enforces; a rights record says
   what is meant and why, and is turned into grants and denies on segment ids, inherited the way
   they already are. There is no second permission system (`source.rights.one-check`).
@@ -244,7 +327,7 @@ Rulings.
 - File access to a moved project's originals (one folder grant, kept per project, relinking every missing original) is `transfer.machine.originals-relinked-from-one-grant` in `moving-between-projects.md` (#5535): access to files, not a rights record.
 - `source.rights.engine-wide-stores-follow-the-library` — **[GAP]** (#5181) engine-wide stores that mention a library's content (agent write audit, PyKEEN jobs and predictions, etc.) are filtered by that library's permissions, and truly global settings are owner-only.
 - `source.rights.claims-with-only-denied-evidence-are-hidden` — **[PARTIAL]** (#5182; `fichero-server/tests/unit/security/test_holds_close_6320.py::test_n4_plain_reads_of_claims_agent_memory_and_conversations_leave_out_what_rests_on_a_denied_page`, `::test_n5_the_entity_and_kg_routes_hide_what_rests_on_a_denied_page_and_aggregates_are_refused`; left: the `withheld` count on every read and the claim supported by a readable page showing only the readable evidence are not pinned by a test) a claim whose only evidence is a denied page is hidden, and one also supported by a readable page stays showing only the readable evidence, across entity, claim and project reads. Each read counts what it filtered out as withheld; an entity or claim with no source page at all stays visible. (Ruled 2026-09-28, restated 2026-10-04.)
-- `source.rights.every-id-in-a-request-is-checked` **[PARTIAL]** (#4958; `fichero-server/tests/unit/security/test_holds_close_6320.py::test_h5_a_query_name_no_route_declares_is_not_a_target`, `::test_h7_the_write_check_reads_ids_and_items`, `::test_h1_h8_n6_a_run_over_a_folder_source_is_shown_and_acted_on_only_to_a_caller_who_reads_its_pages`; left: the dataset-query, resolve-location and two-things-same-document cases are not pinned by a test of their own) a read whose ids travel in the request body (resolving a location, a dataset query, search explain) is checked against every document it names, and an action that names two things (a pass and its source result, two matched segments) refuses unless both belong to the same document.
+- `source.rights.every-id-in-a-request-is-checked` **[PARTIAL]** (#4958; `fichero-server/tests/unit/security/test_holds_close_6320.py::test_h5_a_query_name_no_route_declares_is_not_a_target`, `::test_h7_the_write_check_reads_ids_and_items`, `::test_h1_h8_n6_a_run_over_a_folder_source_is_shown_and_acted_on_only_to_a_caller_who_reads_its_pages`; left: the dataset-query, resolve-location and two-things-same-document cases are not pinned by a test of their own) a read whose ids travel in the request body (resolving a location, a dataset query, search explain) is checked against every document it names, and an action that names two things (a pass and its source result, two matched segments) refuses unless both belong to the same document. Built (re-read 2026-11-30): the dataset-query and resolve-location cases have tests of their own. Tests: `fichero-server/tests/unit/security/test_body_id_routes_check_their_documents_6320.py::test_dataset_query_of_a_denied_folder_and_of_the_whole_project`, `::test_locations_resolve`. Not built: a test of the two-things-same-document refusal.
 - `source.rights.a-viewer-cannot-spend-keys-or-network` — **[OK]** (`fichero-server/tests/unit/security/test_holds_close_6320.py::test_viewers_cannot_spend_keys_or_use_the_network`, `::test_item6_a_viewer_does_not_make_a_library_of_his_own_and_so_an_owner_role_to_spend_keys`, `::test_a_viewer_does_not_add_or_bookmark_a_model_card`) `POST /api/model-comparison/compare`, `/compare-node`, `/api/research/tools/web-search` and `/browser-navigate`, and the model card routes `POST /api/recipes/candidates/add` and `POST` / `DELETE /api/recipes/candidates/bookmark`, need an editor or the owner; a viewer cannot make a library of their own to become its owner (`POST /api/library` is the app owner's).
 - `source.rights.shared-folder-editor-writes-notes-on-that-folder` — **[OK]** (`fichero-server/tests/unit/security/test_holds_close_6320.py::test_o2_a_person_shared_one_folder_writes_notes_and_annotations_on_that_folder_only`) a person shared one folder to edit writes notes and annotations on that folder only; outside it, or naming nothing, is 403.
 - `sharing.every-route-keeps-a-denied-page-private` — **[OK]** (#6325; `fichero-server/tests/unit/security/test_route_sweep_permissions_6325.py::test_no_unlisted_leak`) every served route and action, fired as a caller with a deny on a folder, a viewer, and a person shared one folder, shows no text from the denied page and runs no machine-owned or spend route; a leak not named in the sweep's `HOLES` fails the test.

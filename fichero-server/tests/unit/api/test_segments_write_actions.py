@@ -815,7 +815,7 @@ class TestRealPassIsDrawable:
     to report `box_index=None` and `artifact_type=None` unconditionally,
     which is exactly what the app refuses to draw (a pass whose box indexes
     are not dense `0..count` is refused; a pass with no artifact_type is
-    excluded from ranking). Per the spec (build-notes-identity-and-storage.md,
+    excluded from ranking). Per the spec (segment-editor.md, `source.app.index-is-the-engines`,
     the slice 1 seam's own docstring, and App slice A stage 2's "a pass made
     from an artifact carries that artifact's type"): the seam reports the
     RESOLVED read order (`metadata['box_index']` when a converted box

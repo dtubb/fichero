@@ -1,7 +1,7 @@
 """Source-model slice 8, part 4 (#4934) -- a page's text is WORKED OUT, and a
 stretch of a reading survives the reading changing under it.
 
-Spec: `build-notes-readings-cascade-orders.md`, "Slice 8", sections "A page's
+Spec: `segments-and-geometry.md` (`source.point.text-is-derived`), which holds the former build note's "Slice 8", sections "A page's
 text is worked out" and "A stretch of a reading".
 
 Behaviours pinned:

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Inspector's Making section at PAGE level (#5149; `build-notes-inspector.md` 5.9): how each of
+/// The Inspector's Making section at PAGE level (#5149; `segment-editor.md`, the Inspector ruling): how each of
 /// the page's passes came to be -- "Imported from 0065.xml · PAGE XML · 22 lines, 4 regions" -- and
 /// whether its original can be shown. Pure, over what the segment store already holds.
 enum InspectorMaking {

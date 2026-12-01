@@ -1,7 +1,7 @@
 """A segment's picture, cut to its SHAPE (slice 7, #4925).
 
-Spec: `build-notes-shapes-and-anchor.md`, "A segment's picture, cut to its
-shape"; behaviour `source.segment.picture-by-shape`, and the pictures part of
+Spec: `segments-and-geometry.md`, "Its picture"; behaviour
+`source.segment.picture-by-shape`, and the pictures part of
 `source.derived.recomputable`.
 
 WHY A SHAPE AND NOT A RECTANGLE. A line of handwriting on a slanted page is a

@@ -426,8 +426,15 @@ The coordinate reference system
   `as_entered` and `conversion` recorded; lat,lon turned round
   (`fichero-server/tests/unit/api/test_a_control_point_has_a_place_on_the_earth.py::test_latitude_first_is_turned_round_not_misread`).
   PARTIAL: converting any other CRS waits on `proj-at-build`.
-- `source.geo.crs-exchange-default` — **[GAP]** (#4933) EPSG:4326 is the exchange default and the
+- `source.geo.crs-exchange-default` — **[PARTIAL]** (#4933) EPSG:4326 is the exchange default and the
   axis order written is recorded, never assumed.
+  Built: a `world-point` write names its axis order and the stored point keeps it as `axis_order_in`
+  (`fichero-server/src/fichero_server/models/geo.py`;
+  `fichero-server/tests/unit/api/test_a_control_point_has_a_place_on_the_earth.py::test_latitude_first_is_turned_round_not_misread`);
+  the three exports that exist write EPSG:4326, longitude first (IIIF Georeference, GeoJSON, and the
+  QGIS `.points` export's WGS 84 `#CRS` line, `fichero-server/src/fichero_server/formats/qgis_points.py`).
+  Not built: no export records the axis order it wrote, and no test pins the default as one rule
+  across the exports.
 - `source.geo.crs-unknown` — **[PARTIAL]** (#4933) data imported without a CRS is marked unknown and
   cannot be overlaid or exported as geographic data until a person declares one.
   **Built 2026-09-28 (#5122):** a world point with no CRS, or one that cannot be converted yet, is
@@ -624,6 +631,14 @@ Formats
   exports the image's working georeferencing pass -- each GCP's pixel end (in the page's frame) and
   counted world end, the mask each controls, the pass's transformation -- and it passes the checker;
   a correction made in the library is in the file (`fichero-server/tests/unit/api/test_a_georeference_exports_from_the_library.py`).
+  Built, app half (#5169, #5162): the Inspector's Making section lists a georeferencing pass apart
+  from the text passes, and its Export menu offers IIIF Georeference and QGIS Points for it
+  (`PageExportChoice.georeferenceFormats`, `fichero/fichero/Models/PageExportChoice.swift`;
+  `fichero/Tests/Unit/general/Models/InspectorMakingTests.swift`, `georeferencingListedApart`;
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`,
+  `testExportChoicesOfferWhatTheEngineWritesPerPassAndAsImportedIsTheFile`). A georeferencing pass
+  is never drawn as the page's boxes (`fichero/Tests/Unit/general/Models/SegmentDisplayTests.swift`).
+  Not yet run from a screen on a page that has both a transcription and a georeference.
 - `source.geo.iiif-georef-round-trip` — **[OK]** (→ #5125) the two vendored Allmaps files import,
   export and import again with the same GCPs, mask and transformation type, less what the loss
   report names (`fichero-server/tests/unit/formats/test_iiif_georef.py::TestWriting::test_the_round_trip_keeps_gcps_mask_and_transformation`,
@@ -684,9 +699,141 @@ Formats
   geometry is checked against RFC 7946 instead.
 - `source.geo.duckdb-spatial` — **[GAP]** (#4946) spatial questions in the engine use DuckDB
   Spatial shipped at build time, never installed at run time.
-- `source.geo.fixtures-licensed` — **[GAP]** (#4946) every vendored geographic fixture is real
+- `source.geo.fixtures-licensed` — **[PARTIAL]** (#4946) every vendored geographic fixture is real
   output from other software with a provenance row naming its source, licence and fetch date, and
   none is under a non-commercial or share-alike licence.
+  Built: the four vendored Allmaps files (two annotations, two `.points`) each have a row naming
+  source, licence (MIT) and commit in `fichero-server/tests/unit/formats/fixtures/PROVENANCE.md`.
+  Not built: no test pins it for the geographic fixtures
+  (`fichero-server/tests/unit/formats/test_real_corpus.py::test_every_file_has_a_provenance_row`
+  reads the corpus folder only).
+
+## Build order
+
+Engine before app. The engine half of most behaviours is built and pinned; what is owed is the
+conversion of any CRS (PROJ at build, which three behaviours wait on), the formats not yet written,
+and every screen. The map view itself waits on the map-view UI spec (#5120).
+
+### Stage 1 — Engine: the coordinate reference system
+
+#### Step 1.1 — PROJ ships with the app, any CRS converts to WGS 84, and a held point converts once its CRS is declared (#5124)
+- Behaviours: `source.geo.proj-at-build`, `source.geo.crs-stored-as-wgs84`, `source.geo.crs-unknown`, `source.geo.crs-explicit`
+- Tests: fichero-server/tests/unit/api/test_a_control_point_has_a_place_on_the_earth.py (extended), fichero-server/tests/unit/api/test_gcp_tables_qgis_points.py (extended)
+- Size: M
+
+#### Step 1.2 — Every export writes EPSG:4326 longitude first and records the axis order it wrote (#4933)
+- Behaviours: `source.geo.crs-exchange-default`
+- Tests: fichero-server/tests/unit/api/test_place_segments_export_as_geojson.py (extended), fichero-server/tests/unit/api/test_a_georeference_exports_from_the_library.py (extended)
+- Depends on: 1.1
+- Size: S
+
+### Stage 2 — Engine: what control points still lack
+
+#### Step 2.1 — A control point records its certainty, and a sheet with two masks imports through a library (#4933)
+- Behaviours: `source.geo.gcp-is-a-segment`, `source.geo.mask`
+- Tests: fichero-server/tests/unit/api/test_a_georeferencing_file_imports_as_a_pass.py (extended)
+- Size: S
+
+#### Step 2.2 — A turned image records its angle, so its control points carry to the page (#4933)
+- Behaviours: `source.geo.gcp-other-image`
+- Tests: fichero-server/tests/unit/api/test_gcps_on_another_image.py (extended)
+- Size: M
+
+### Stage 3 — Engine: gazetteers and places
+
+#### Step 3.1 — Pleiades, TGN, GeoNames and WHG records are refreshed like Wikidata's, and WHG's URI form is checked against its published one (#5123)
+- Behaviours: `source.geo.gazetteer-authorities`
+- Tests: fichero-server/tests/unit/api/test_gazetteer_authorities.py (extended)
+- Size: M
+
+#### Step 3.2 — A merged place keeps its names as names, and as-of answers use the full date model (#5127)
+- Behaviours: `source.geo.names-over-time`, `source.geo.geometry-over-time`
+- Tests: fichero-server/tests/unit/api/test_places_over_time.py (extended)
+- Size: M
+
+#### Step 3.3 — A relative place measures from every rival anchor geometry and from a polygon's edge; the vara is verified (#5127)
+- Behaviours: `source.geo.relative-place`, `source.geo.historical-units`
+- Tests: fichero-server/tests/unit/api/test_a_place_relative_to_another.py (extended), fichero-server/tests/unit/api/test_the_unit_values_are_the_recorded_ones.py (extended)
+- Size: M
+
+### Stage 4 — Engine: formats
+
+#### Step 4.1 — Every geographic fixture has a provenance row, and a test says so (#4946)
+- Behaviours: `source.geo.fixtures-licensed`
+- Tests: fichero-server/tests/unit/formats/test_real_corpus.py (extended)
+- Size: S
+
+#### Step 4.2 — The library's georeference export names what it could not carry (#4946)
+- Behaviours: `source.geo.iiif-georef-out`
+- Tests: fichero-server/tests/unit/api/test_a_georeference_exports_from_the_library.py (extended)
+- Size: S
+
+#### Step 4.3 — GeoJSON carries place entities and entity movements (#4946)
+- Behaviours: `source.geo.geojson-out`
+- Tests: fichero-server/tests/unit/api/test_place_segments_export_as_geojson.py (extended)
+- Size: M
+
+#### Step 4.4 — Linked Places exports the whole library (#5126)
+- Behaviours: `source.geo.linked-places-out`
+- Tests: fichero-server/tests/unit/api/test_places_export_as_linked_places.py (extended)
+- Size: S
+
+#### Step 4.5 — DuckDB Spatial ships at build, and the same layers export as a GeoPackage in any CRS (#5126)
+- Behaviours: `source.geo.duckdb-spatial`, `source.geo.geopackage-out`
+- Tests: fichero-server/tests/unit/api/ (to write: test_places_export_as_geopackage)
+- Depends on: 1.1, 4.3
+- Size: M
+
+#### Step 4.6 — Mapwarper's GCP CSV and KML go in and out, on real licensed exports (#5122)
+- Behaviours: `source.geo.gcp-tables`, `source.geo.kml`
+- Tests: fichero-server/tests/unit/formats/ (to write: test_mapwarper)
+- Depends on: 4.1
+- Size: M
+
+#### Step 4.7 — An affine pass exports as a world file with its .prj, and any pass as a GeoTIFF with tie points (#5125)
+- Behaviours: `source.geo.world-file-geotiff`
+- Tests: fichero-server/tests/unit/formats/ (to write: test_world_file)
+- Depends on: 1.1, 4.1
+- Size: M
+
+### Stage 5 — The app: import, passes and gazetteers
+
+#### Step 5.1 — A georeferencing file imports from the app, and the Inspector shows its pass, whose it is and whether a person chose it (#5169)
+- Behaviours: `source.geo.iiif-georef-in`, `source.geo.georef-is-a-pass`, `source.geo.machine-gcps-unchosen`
+- Tests: fichero/Tests/Unit/general/Models/InspectorMakingTests.swift (extended), fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift (extended)
+- Size: M
+
+#### Step 5.2 — A person chooses and rejects gazetteer candidates on a place entity, and a geocoder's guess is labelled (#5169)
+- Behaviours: `source.geo.gazetteer-candidates`, `source.geo.gazetteer-typed-record`, `source.geo.gazetteer-offline`, `source.geo.geocoder-is-not-identity`, `source.geo.place-segment-names-entity`
+- Tests: fichero/Tests/Unit/general/Models/EntityStoreTests.swift (extended)
+- Depends on: 3.1
+- Size: M
+
+#### Step 5.3 — A place entity's screen lists every segment that names it and says its coordinates are WGS 84 (#5169)
+- Behaviours: `source.geo.gazetteer-query`, `source.geo.crs-declared-on-existing`
+- Tests: fichero/Tests/Unit/general/Models/EntityStoreTests.swift (extended)
+- Depends on: 5.2
+- Size: S
+
+### Stage 6 — The app: the map view (waits on the map-view UI spec, #5120)
+
+#### Step 6.1 — Control points are placed, moved, retyped and withdrawn on a screen that shows the transform, its type and each residual (#5120)
+- Behaviours: `source.geo.gcp-corrected-alone`, `source.geo.transform-is-derived`, `source.geo.transformation-type`, `source.geo.residuals`
+- Tests: fichero/Tests/Unit/general/Views/Library/ (to write: GeoreferenceEditorTests)
+- Depends on: 5.1
+- Size: M
+
+#### Step 6.2 — A segment shows its place in the world or "outside the map"; a boundary is adopted and the map's depicted date set from the screen (#5120)
+- Behaviours: `source.geo.world-shape`, `source.geo.outside-the-mask`, `source.geo.boundary-from-map`, `source.geo.map-depicts-date`
+- Tests: fichero/Tests/Unit/general/Views/Library/ (to write: GeoreferenceEditorTests)
+- Depends on: 6.1
+- Size: M
+
+#### Step 6.3 — A page marked as a map is laid over a basemap by its control points (#1755)
+- Behaviours: `source.geo.map-view-georeference-overlay`
+- Tests: fichero/Tests/Unit/general/Views/Library/MapLensScopeTests.swift (extended)
+- Depends on: 6.1
+- Size: M
 
 ### The map surface (ruled by the owner, 2026-11-30)
 
@@ -740,10 +887,11 @@ For the archive lane to apply; this file edits none of them. **Applied 2026-09-2
   ends are segment, note, document, claim and canvas item.
 - **`segments-and-geometry.md`, Shape**: a point shape is required (already listed as what the
   anchor must gain); GCPs are its first user.
-- **`archival-data-model-plan.md`, section 3** ("geographic: lat/lon + warp transform") **and P11**:
+- **The earlier staged plan, section 3** ("geographic: lat/lon + warp transform") **and P11**:
   a geographic place is not an anchor kind; a segment's world place is worked out through a
-  georeferencing pass of GCP segments, with an explicit CRS. The 5a table's P11 row should name
-  this file.
+  georeferencing pass of GCP segments, with an explicit CRS. Done 2026-11-30: the plan was removed,
+  and `source-model.md`, "Where the staged plan's phases live", names this file for P11 and says
+  a geographic place is not an anchor kind.
 - **`formats-and-training.md`**: `source.format.geo-in` / `geo-out` point at this file's Formats
   behaviours; the formats table's last row adds IIIF Georeference Annotation, GCP tables,
   GeoPackage and Linked Places Format; the W3C/IIIF row's "control points for maps" points here.
@@ -896,6 +1044,12 @@ slice has no screen.
 3. **Answered** (design lead 2026-10-04, applying the spec's lean): DuckDB Spatial (which also gives GeoPackage), bundled at build time, subject to its size in the bundle. PROJ's database is several megabytes. Ship it through `pyproj`, or through DuckDB Spatial
    (which bundles PROJ and GDAL and also gives GeoPackage writing)? Recommended: DuckDB Spatial,
    one native dependency for queries, CRS and GeoPackage, subject to its size in the bundle.
+
+## History
+
+- **2026-11-30:** the UX-wiring audit of 2026-09-27 (where the app reaches what the engine does)
+  was folded into the owner specs and removed. Held here: the app's listing and export of a
+  georeferencing pass, as a `Built, app half` note on `source.geo.iiif-georef-out`.
 
 ## Triaged from the backlog (2026-10-04)
 - `source.geo.map-view-georeference-overlay` — **[GAP]** (#1755) a page marked as a map can be laid over a real basemap by control points (2D, several maps at once) and later on a 3D globe; the map surface waits on the map-view UI spec (#5128).

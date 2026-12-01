@@ -90,8 +90,8 @@ canvas (`finddocs.canvas.drawn`) is a gap; review today is a list.
 The source model already ruled that these converge on `TypedLink` and that a line drawn on a canvas
 is that record with a position (`../source/segments-and-geometry.md` "Links", "On the canvas";
 `source.link.typed`, #4931, which left the canvas half to this spec). The zones-and-relationships
-layer planned in `../source/archival-data-model-plan.md` P5 (#4639: reply-to, continues, part-of
-across documents) is this spec.
+layer planned as phase P5 of the earlier staged plan (#4639: reply-to, continues, part-of
+across documents; `../source/source-model.md`, "Where the staged plan's phases live") is this spec.
 
 **Physical evidence** is specified only in passing: `../source/undeciphered-scripts.md` §12 records
 leaves, conjugate bifolia and quires and names stains and offsets as adjacency evidence;

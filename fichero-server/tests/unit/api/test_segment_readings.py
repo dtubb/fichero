@@ -1,7 +1,7 @@
 """Source-model slice 8, part 3 (#4934, #4929, #4932) -- readings written,
 chosen, and read back from BOTH stores.
 
-Spec: `build-notes-readings-cascade-orders.md`, "Slice 8", sections "Where
+Spec: `readings-and-apparatus.md` (`source.reading.set`), which holds the former build note's "Slice 8", sections "Where
 readings actually live today", "Actions", "Routes" and "Refusals".
 
 Behaviours pinned:
@@ -761,7 +761,7 @@ class TestRefusals:
 class TestConversionWritesReadings:
     """Slice 8b: each converted segment's words become a READING on it (#4924).
 
-    Spec: `build-notes-readings-cascade-orders.md`, "Slice 8b" — "With readings
+    Spec: `segments-and-geometry.md` (`source.convert.words-move-with-the-boxes`), which holds the former build note's "Slice 8b" — "With readings
     on segments (why 8 comes first)". Until this, a converted page's shapes lived
     in rows and its WORDS lived only in the artifact's kept block: one home for
     the geometry, another for the text.

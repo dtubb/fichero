@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Inspector's Language & script section (#5158; `build-notes-inspector.md` 5.3): the three facts
+/// The Inspector's Language & script section (#5158; `segment-editor.md`, the Inspector ruling): the three facts
 /// and the encoding for the inspected segment, each saying WHERE it came from
 /// (`source.lang.says-where-from`) -- set on this segment, inherited from the page or the project,
 /// read from the file, detected, or only a fallback. A fallback is shown as one, never as a fact.

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Inspector at the selection's LEVEL (ruled 2026-09-27, `build-notes-inspector.md`): a path head
+/// The Inspector at the selection's LEVEL (ruled 2026-09-27, `segment-editor.md`, the Inspector ruling): a path head
 /// -- Page › block › line › word, where clicking a crumb inspects that level -- then the same sections
 /// at every level, a section with nothing to say hidden. Slice 1 has two: Text and Order.
 ///

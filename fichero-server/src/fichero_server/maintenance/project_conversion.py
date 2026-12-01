@@ -1,7 +1,7 @@
 """Source-model slice 8b (#4924) — converting a whole project: THE PREFLIGHT.
 
 Spec: `segments-and-geometry.md`, "Converting a whole project: the rules";
-`build-notes-readings-cascade-orders.md`, "Slice 8b". Pins covered by this
+the `source.convert.*` behaviours there hold the former build note's "Slice 8b". Pins covered by this
 part: `source.convert.snapshot-first-and-proved`,
 `.refused-when-disk-is-short`, and the "anything to do?" half of
 `.starts-when-a-project-opens`.

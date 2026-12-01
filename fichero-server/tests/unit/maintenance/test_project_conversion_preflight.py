@@ -1,7 +1,7 @@
 """Source-model slice 8b part 1 (#4924) — the preflight, before any page converts.
 
 Spec: `segments-and-geometry.md`, "Converting a whole project: the rules";
-`build-notes-readings-cascade-orders.md`, "Slice 8b" steps 1–3 and 5.
+the `source.convert.*` behaviours there hold the former build note's "Slice 8b" steps 1–3 and 5.
 
 Behaviours pinned:
 * `source.convert.starts-when-a-project-opens` (its "anything to do?" half) —

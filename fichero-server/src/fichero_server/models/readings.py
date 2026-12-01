@@ -1,5 +1,5 @@
 """Source-model slice 8 — readings on segments, and "which counts" worked
-out (spec: ``build-notes-readings-cascade-orders.md``, "Slice 8 — readings on
+out (spec: ``readings-and-apparatus.md``, ``source.reading.*``, which holds the former build note's "Slice 8 — readings on
 segments, and 'which counts' worked out"; #4934, #4929, #4932).
 
 WHAT THIS MODULE IS FOR, and why it is not a second store. A reading is a

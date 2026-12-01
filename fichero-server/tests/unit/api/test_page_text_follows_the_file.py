@@ -1,6 +1,6 @@
 """The page's text follows the FILE's order and the script's direction, through the LIBRARY (#5137).
 
-Found by the acceptance run (`acceptance-2026-09-27.md`, defects 7-9), not by the format harness:
+Found by the acceptance run of 2026-09-27 (defects 7-9; `segments-and-geometry.md`, `source.order.named-multiple`), not by the format harness:
 the harness never puts a library in the middle. Here each real file goes in through
 `format.import`, the text comes back through `document_text` (what `GET
 /api/segments/document/{id}/text` serves) and the export through `page_from_library`, and the

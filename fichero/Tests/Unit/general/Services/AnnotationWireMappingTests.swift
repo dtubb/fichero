@@ -160,7 +160,7 @@ struct AnnotationWireMappingTests {
     //
     // SPEC: `source.builds-on-the-anchor`, slice 6b under #4990 -- "Does the
     // interim rescue marks? The engine half does; the app must ask" in
-    // `build-notes-identity-and-storage.md`. The engine works out where the
+    // `segments-and-geometry.md`, `source.point.unpointed-anchor-follows-its-box`. The engine works out where the
     // anchor points now and sends it beside the stored one; the app's ONE
     // accessor draws it. These assert on the value every mark is drawn from,
     // not on the source of the accessor.

@@ -1,7 +1,7 @@
 """YOLO text labels, in and out (#4944).
 
 Spec: `formats-and-training.md` (`source.format.yolo-in`, `.yolo-out`,
-`.round-trip-yolo`); build notes: `build-notes-formats-harness.md`.
+`.round-trip-yolo`); the harness: `source.format.one-model-one-harness`.
 
 One line per box: `class cx cy w h`, all four numbers **normalised 0–1**, centre
 first. That is the whole format — no text, no language, no order, no nesting, no

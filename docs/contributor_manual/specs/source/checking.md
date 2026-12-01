@@ -94,6 +94,10 @@ arm trains on (`distillation.md`, `distill.set.keeps-reasons`).
   entity; the site's page, claim index and entity page say so, by whom; the unchecked statement says nothing
   about a check.
 
+## Build order
+
+Every behaviour is built; no step is owed.
+
 ## Open questions
 
 1. Should a person's *confirm* of a reading also choose it (`reading.choose`)? *Proposal: no; choosing

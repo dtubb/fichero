@@ -1,7 +1,7 @@
 """Source-model slice 8 (#4934, #4929, #4932) — the ONE read of a segment's
 readings, answering from both stores.
 
-Spec: `build-notes-readings-cascade-orders.md`, "Slice 8", sections "Where
+Spec: `readings-and-apparatus.md` (`source.reading.set`), which holds the former build note's "Slice 8", sections "Where
 readings actually live today" and "Routes".
 
 THE PROBLEM, stated plainly because it decides the whole shape of this file.

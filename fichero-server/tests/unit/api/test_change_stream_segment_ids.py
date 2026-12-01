@@ -6,8 +6,8 @@ list is de-duplicated with order kept. Nothing emits a segment event yet —
 no segment action exists until slice 4 — so there is no emitter to test here,
 only the seam.
 
-Spec: docs/contributor_manual/specs/source/build-notes-identity-and-storage.md,
-"Slice 2 — the change stream names segments and passes". Each test names the
+Spec: docs/contributor_manual/specs/source/segments-and-geometry.md,
+`source.events.segment-ids`. Each test names the
 behaviour id it pins.
 """
 

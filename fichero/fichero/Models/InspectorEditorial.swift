@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Inspector's Certainty and Damage section (`build-notes-inspector.md` 5.5;
+/// The Inspector's Certainty and Damage section (`segment-editor.md`, the Inspector ruling;
 /// `source.sure.editorial-facts`, `source.sure.brackets-are-drawn`): what the editor knows about the
 /// state of this text -- unclear, lost, restored, supplied, superfluous, deleted, added -- each a FACT
 /// with where it lies, how much, why, who said so and how sure. The text as the editor prints it

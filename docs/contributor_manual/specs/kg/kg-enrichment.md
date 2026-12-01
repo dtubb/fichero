@@ -402,7 +402,8 @@ graph.
 
 Ties: #4641 (authority/Web of Data), #4640 (exporter — add JSON-LD beside JSONL), #4636
 (provenance for enriched/imported values), #4624 (KG tables surface the affordances),
-`source/archival-data-model-plan.md` P8 (authority/linked data).
+`source/source-model.md`, "Where the staged plan's phases live", row P8 (authority/linked data: the
+earlier staged plan's phase, whose behaviours are this spec's).
 
 ## Open questions for the owner
 

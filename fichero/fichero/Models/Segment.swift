@@ -190,7 +190,7 @@ struct Segment: Codable, Hashable, Identifiable {
     /// (`source.segment.open-kinds`). `nil` until a tool records one.
     var kindRaw: String?
     /// The segment this one sits in (a word's line, a line's block), or nil at the top of the page.
-    /// It is how the Inspector walks up a level (`build-notes-inspector.md`, the path head).
+    /// It is how the Inspector walks up a level (`segment-editor.md`, the Inspector ruling: the path head).
     var parentSegmentId: String?
     /// The version the app read (#5152): an edit sends it back as `expected_version`, so an edit
     /// against a copy somebody has since changed is refused. Nil for a provisional segment.
