@@ -222,15 +222,26 @@ def test_the_security_lane_takes_the_oldest_open_batch_only_when_idle_and_never_
     (root / "harness.toml").write_text(TOML + 'security_lane = "security"\nsecurity_worktree = "/w/wt-security"\n')
     batches = [{"number": 52, "title": "later", "body": "<!-- sync-alerts: 20 -->"}, {"number": 50, "title": "oldest", "body": "<!-- sync-alerts: 1,2,3 -->"}]
     queued = []
-    enq = lambda lane, tree, step, path: queued.append((lane, tree, step, open(path).read()))
-    gs.main_run(root, apply=True, run=fake_gh([], batches=batches), out=lambda s: None, now=NOW, lane_of=lambda l: (False, set()), enqueue=enq)
+    def enq(lane, tree, step, path):
+        queued.append((lane, tree, step, open(path).read()))
+
+    def idle(_lane):
+        return (True, set())
+
+    def busy(_lane):
+        return (False, set())
+
+    def ran(_lane):
+        return (True, {"sec-50"})
+
+    gs.main_run(root, apply=True, run=fake_gh([], batches=batches), out=lambda s: None, now=NOW, lane_of=busy, enqueue=enq)
     assert queued == [], "a busy lane takes nothing"
-    gs.main_run(root, run=fake_gh([], batches=batches), out=lambda s: None, now=NOW, lane_of=lambda l: (True, set()), enqueue=enq)
+    gs.main_run(root, run=fake_gh([], batches=batches), out=lambda s: None, now=NOW, lane_of=idle, enqueue=enq)
     assert queued == [], "a dry run queues nothing"
-    gs.main_run(root, apply=True, run=fake_gh([], batches=batches), out=lambda s: None, now=NOW, lane_of=lambda l: (True, set()), enqueue=enq)
+    gs.main_run(root, apply=True, run=fake_gh([], batches=batches), out=lambda s: None, now=NOW, lane_of=idle, enqueue=enq)
     assert [q[:3] for q in queued] == [("security", "/w/wt-security", "sec-50")] and "Fixes #50" in queued[0][3] and "alert #1" in queued[0][3]
     queued.clear()
-    gs.main_run(root, apply=True, run=fake_gh([], batches=batches), out=lambda s: None, now=NOW, lane_of=lambda l: (True, {"sec-50"}), enqueue=enq)
+    gs.main_run(root, apply=True, run=fake_gh([], batches=batches), out=lambda s: None, now=NOW, lane_of=ran, enqueue=enq)
     assert [q[2] for q in queued] == ["sec-52"], "the next oldest once sec-50 has run"
     g = __import__("fichero_builder.console", fromlist=["x"]).now_view(journal.read(), [])["github"]
     assert g["security_oldest"] == 50 and g["security_lane"] == "taking" and g["extraction_errors"] == 0
