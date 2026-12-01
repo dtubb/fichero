@@ -606,10 +606,34 @@ For the card (section 7) and the trees of categories (section 8). The steps that
 
 `catalogue-export.md` stage 1 depends on steps 1.1 to 1.3 here; `../ui/catalogue-table.md` on 2.1.
 
-The card and the taxonomy (sections 7 and 8) have no steps here: their lines are built in `structured-data.md`'s
-Build order, Steps 2.1 (the card on an entity), 2.2 (the taxonomy), 2.4 (asked fields) and 4.1 (the browser), on
-the resolvers of Stage 1 above. Step 2.6 there builds the several categories, the trees about people, the training
-rows and the offered starter trees.
+### Stage 4 — The card and the taxonomy (sections 7 and 8), built in `structured-data.md`'s Build order
+
+Each step here is the step of `structured-data.md` it names, listed so that every line of sections 7 and 8 has a
+step in this spec; the work is done once, there, on the resolvers of Stage 1 above.
+
+#### Step 4.1 — The card on an entity (structured-data.md Steps 2.1 and 2.4) (#5365)
+- Behaviours: `proto.entity.card-is-the-prototype-on-an-entity`, `proto.entity.values-and-sources-as-on-a-node`, `proto.entity.questions-answered-from-the-evidence`
+- Tests: test_entity_card_prototype.py, test_entity_card_values_and_sources.py, test_card_questions_from_evidence.py (to write)
+- Depends on: 1.2
+- Size: M
+
+#### Step 4.2 — The taxonomy is the prototype tree (structured-data.md Step 2.2) (#5365)
+- Behaviours: `proto.taxonomy.is-the-prototype-tree`, `proto.taxonomy.edits-keep-what-rests-on-them`, `proto.taxonomy.category-is-proposed-and-a-person-accepts`
+- Tests: test_taxonomy_is_the_prototype_tree.py, test_taxonomy_edits.py, test_category_proposals.py (to write)
+- Depends on: 4.1
+- Size: M
+
+#### Step 4.3 — Several categories, trees about people, training rows, starter trees (structured-data.md Step 2.6) (#5365)
+- Behaviours: `proto.taxonomy.several-categories-fields-merged`, `proto.taxonomy.trees-about-people-say-whose`, `proto.taxonomy.accepted-memberships-are-training-rows`, `proto.taxonomy.starter-trees-are-offered-never-imposed`
+- Tests: test_several_categories.py, test_people_categories_say_whose.py, test_membership_training_rows.py, test_starter_trees_offered.py (to write)
+- Depends on: 4.2
+- Size: M
+
+#### Step 4.4 — The taxonomy browser (structured-data.md Step 4.1) (#5365)
+- Behaviours: `proto.taxonomy.browser-is-a-table-with-counts`
+- Tests: TaxonomyBrowserTests.swift (to write)
+- Depends on: 4.2
+- Size: M
 
 ## Test matrix
 

@@ -614,6 +614,17 @@ Waits for the saved-view record (#5063). → #7030
 
 → #NEW-C2
 
+### Stage 6 — Words against the categories of things, built in `../source/structured-data.md`'s Build order
+
+This step is Step 3.3 of `../source/structured-data.md`, listed so that the line has a step in this spec; the work
+is done once, there, on the vocabulary of Step 1.1 here.
+
+#### Step 6.1 — A source word's sheet lists the categories of its things, and a category lists its words (#5032)
+- Behaviours: `terms.things.words-and-categories-are-shown-against-each-other`
+- Tests: test_words_against_categories.py (to write)
+- Depends on: 1.1
+- Size: S
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |

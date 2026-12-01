@@ -1000,14 +1000,23 @@ of `../source/models-chains-and-projects.md`; the second paragraph is Step 5.1 o
 - Depends on: 9.2
 - Size: S
 
-### Section L — built elsewhere
+### Stage 10 — Section L, built in `../source/structured-data.md`'s Build order
 
-Section L has no steps here. Its lines are built in `../source/structured-data.md`'s Build order: Step 2.1
-(`kg.card.kinds-reach-things-and-works`), 2.2 (`kg.card.person-is-never-under-thing`), 2.3
-(`kg.card.transaction-is-an-event-with-roles`), 2.5 (`kg.card.book-copy-and-work`, `kg.card.parts-are-links`), 2.7
-(`kg.card.enslavement-is-an-event-the-source-asserts`, `kg.card.person-first-wording-in-every-view-and-export`) and
-4.1 (`kg.card.shown-and-edited-where-the-entity-is`). They wait on Step 1.5 here (the mention is the link) for a
-row's words to count as a thing's mention.
+Each step here is the step of `../source/structured-data.md` it names, listed so that every line of section L has a
+step in this spec; the work is done once, there. They wait on Step 1.5 here (the mention is the link) for a row's
+words to count as a thing's mention.
+
+#### Step 10.1 — Things and works are kinds; a person is never under a thing; a transaction is an event; books and parts (structured-data.md Steps 2.1, 2.2, 2.3 and 2.5) (#6283)
+- Behaviours: `kg.card.kinds-reach-things-and-works`, `kg.card.person-is-never-under-thing`, `kg.card.transaction-is-an-event-with-roles`, `kg.card.book-copy-and-work`, `kg.card.parts-are-links`
+- Tests: test_entity_kinds_things_and_works.py, test_person_never_under_thing.py, test_rows_second_reading.py, test_book_copy_and_work.py, test_parts_are_links.py (to write)
+- Depends on: 1.5
+- Size: M
+
+#### Step 10.2 — The enslavement is an event the source asserts; person-first wording; the card where the entity is (structured-data.md Steps 2.7 and 4.1) (#6283)
+- Behaviours: `kg.card.enslavement-is-an-event-the-source-asserts`, `kg.card.person-first-wording-in-every-view-and-export`, `kg.card.shown-and-edited-where-the-entity-is`
+- Tests: test_enslavement_is_an_event.py, test_person_first_wording.py, EntityCardSectionTests.swift (to write)
+- Depends on: 10.1
+- Size: M
 
 ## Test matrix (legs this surface touches)
 
