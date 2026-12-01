@@ -300,6 +300,7 @@ def test_guardrail_would_reject_get_task_allow_in_engine_entitlements(tmp_path: 
 # ---- the App Store build is a CONFIGURATION of the one target (#5730) ----
 
 import importlib.util  # noqa: E402
+import re  # noqa: E402
 import sys  # noqa: E402
 
 import pytest  # noqa: E402
@@ -353,3 +354,32 @@ def test_sparkle_is_removed_from_the_app_store_build():
 def test_sparkle_is_weak_linked_and_the_updater_is_gated_on_the_app_store_flag():
     problems = _mod.check()
     assert not any("weak-linked" in p or "SparkleUpdater.swift" in p for p in problems)
+
+
+# ---- no sandboxed "Dev Embedded" build of the App Store app (#3993) ----
+
+
+@pytest.mark.build_config
+def test_another_configuration_signed_with_the_app_store_entitlements_is_caught(tmp_path):
+    pbx = _mod.PROJ.read_text(encoding="utf-8")
+    dev = "CODE_SIGN_ENTITLEMENTS = fichero/Fichero.entitlements;"
+    assert dev in pbx
+    problems = _run_against(tmp_path, pbx.replace(dev, "CODE_SIGN_ENTITLEMENTS = fichero/FicheroAppStore.entitlements;"))
+    assert any("Dev Embedded" in p and "only the 'App Store' configuration" in p for p in problems)
+
+
+@pytest.mark.build_config
+def test_the_app_store_scheme_running_a_dev_configuration_is_caught(tmp_path, monkeypatch):
+    text = _mod.SCHEME.read_text(encoding="utf-8")
+    run = re.search(r"<LaunchAction\s+buildConfiguration = \"([^\"]+)\"", text)
+    assert run, "the scheme has a LaunchAction configuration"
+    scheme = tmp_path / _mod.SCHEME.name
+    scheme.write_text(text.replace(run.group(0), run.group(0).replace(run.group(1), "Dev Embedded")), encoding="utf-8")
+    monkeypatch.setattr(_mod, "SCHEME", scheme)
+    assert any("Dev Embedded" in p and "runs, tests or archives" in p for p in _mod.check())
+
+
+@pytest.mark.build_config
+def test_the_real_project_has_no_sandboxed_dev_build_of_the_app_store_app():
+    problems = _mod.check()
+    assert not any("only the 'App Store' configuration" in p or "runs, tests or archives" in p for p in problems)
