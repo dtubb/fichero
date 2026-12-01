@@ -1180,13 +1180,40 @@ _STATUS_LOCK = threading.Lock()
 STATUS_TTL_S = 3.0
 
 
+_STATUS_BUSY = [False]  # a background recompute is running
+
+
+def _status_recompute() -> dict:
+    data = api_status(rows_of(ROOT), queue.load())
+    _STATUS.update(data=data, at=time.time())
+    return data
+
+
+def _status_background() -> None:
+    try:
+        with _STATUS_LOCK:
+            _status_recompute()
+    except Exception as e:  # noqa: BLE001 - a row, never a dead thread; the last answer keeps being served
+        journal.append("console", who="status", verb="recompute", state="ended", ok=False, rc=1, detail=str(e)[-500:])
+    finally:
+        _STATUS_BUSY[0] = False
+
+
 def status_cached() -> dict:
-    """#6498: /api/status took 3-10 s and the page asked on every journal row; one compute serves STATUS_TTL_S, and requests that
-    overlap wait for the one in flight instead of each running their own."""
-    with _STATUS_LOCK:
-        if _STATUS["data"] is None or time.time() - _STATUS["at"] > STATUS_TTL_S:
-            _STATUS.update(data=api_status(rows_of(ROOT), queue.load()), at=time.time())
-        return _STATUS["data"]
+    """#6498, #6589 (owner 2026-12-01: the page took 14 s to over 90 s at load 57): one compute serves STATUS_TTL_S. Once an answer exists a
+    request never waits for a recompute: past the TTL it gets the last answer with `status_age_s` and one background thread recomputes
+    (stale-while-revalidate). Only the first-ever request waits, and requests that overlap it wait for that one compute."""
+    d = _STATUS["data"]
+    if d is None:
+        with _STATUS_LOCK:
+            return _STATUS["data"] if _STATUS["data"] is not None else _status_recompute()
+    age = time.time() - _STATUS["at"]
+    if age <= STATUS_TTL_S:
+        return d
+    if not _STATUS_BUSY[0]:
+        _STATUS_BUSY[0] = True
+        threading.Thread(target=_status_background, daemon=True).start()
+    return {**d, "status_age_s": round(age, 1)}
 
 
 def _cache() -> Path:
