@@ -5168,6 +5168,25 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   test_a_ready_stage_review_lands_the_stage_and_leaves_the_session_writing_the_next_stage,
   test_a_not_ready_stage_review_waits_while_the_session_writes_the_next_stage and a refused landing while 2.1 is sent
   keeps the cursor on 2.1). (#7175)
+- `local.speed.worker-predicts-red-before-done` [OK] — when a worker's turn ends on a good DONE line, the loop runs the
+  ladder's cheap rungs over that head from the pinned copy (`queue.precheck`: the guards, contract-current and
+  since-guards) and ruff on the changed Python files; a red goes back into the same session as its next message, with the
+  rung's output and fix hints, and the step is not said done. At most two DONEs of a step are sent back; the third goes to
+  the ladder as today, which still runs every rung. Today the first red of 5.6% of 3,190 ready runs and 18.7% of 2,568
+  guard runs costs a whole check (median 292 s) and a new session turn. ponytail: `ready` and SwiftLint `--since` are the
+  next rungs. Test: fichero-builder/tests/test_dry_run.py (a red prediction is told twice, then the run ends; a green one
+  ends at the first DONE). (#6589)
+- `local.speed.big-steps-are-split-before-they-are-sent` [OK] — a step whose milestone names more than five issues is
+  queued as parts `<step>.p1`, `.p2`, ... of near-equal size in issue order; each part's brief carries only its issues and
+  the spec map of the whole step, part k waits for part k-1, and a step that waited for the whole waits for the last part.
+  Today a step of eleven issues is one brief and one check: 53 steps took four or more rounds and hold 63% of all rounds.
+  ponytail: only the issue count splits; a brief or an earlier diff near `[check].max_lines` does not yet. Test:
+  fichero-builder/tests/test_milestone_verb.py (eleven issues give parts of 4, 4 and 3 in a chain). (#6589)
+- `local.speed.briefs-carry-only-what-the-prompt-does-not` [OK] — the code brief's preamble no longer repeats the standing
+  prompt's one-commit and list-every-reader rules; it keeps the `Fixes #N` line, the `Already built` line and
+  the DONE line. The preamble is 636 bytes, 732 before; the `reading` row's `tokens_before_first_commit` is the yardstick
+  to compare a week of steps before and after. Test: fichero-builder/tests/test_milestone_verb.py (the preamble is at most
+  650 bytes and the prompt still carries the rules). (#6589)
 - `local.speed.cap-parks-at-a-step-boundary` [GAP] — past 90% of `[spend].day_usd` no new step is sent; a session that
   is writing a step goes on to its DONE line or until the day's spend passes the cap by that lane's median cost of a
   step, whichever comes first, and is parked then. Today a cap parks a session mid-step: 158 sessions, 979 USD. Not to
@@ -5659,6 +5678,21 @@ The steps of "Speed and cost", the yardstick first, then the cheapest. 12.6 and 
 - Behaviours: `local.speed.unchecked-done-holds-no-in-flight-place`, `local.speed.paused-done-head-is-told-daily`
 - Tests: fichero-builder/tests/test_loop_lane_set.py
 - Depends on: 12.3
+- Size: S
+
+#### Step 12.9 — a DONE is predicted red in the session
+- Behaviours: `local.speed.worker-predicts-red-before-done`
+- Tests: fichero-builder/tests/test_dry_run.py
+- Size: S
+
+#### Step 12.10 — big steps are split before they are sent
+- Behaviours: `local.speed.big-steps-are-split-before-they-are-sent`
+- Tests: fichero-builder/tests/test_milestone_verb.py
+- Size: S
+
+#### Step 12.11 — smaller briefs
+- Behaviours: `local.speed.briefs-carry-only-what-the-prompt-does-not`
+- Tests: fichero-builder/tests/test_milestone_verb.py
 - Size: S
 
 ### Stage 13 — the builder's MCP does what a manager does by hand (owner 2026-12-01)
