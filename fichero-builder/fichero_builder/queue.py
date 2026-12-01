@@ -145,6 +145,7 @@ def moved_on(lane: dict, left: str) -> None:
 
 
 RETRY_NOTE = "Retried by the manager:"
+QUOTED_ALERT = (RETRY_NOTE, "Sent back by the manager:", "QUESTION")  # lines that quote an alert's text, never the brief's ask
 
 
 def brief_of(s: dict) -> str:
@@ -1685,7 +1686,11 @@ def intake_sha(lane: dict, branch: str, commits: int, hours: float, now: float |
 
 def brief_preflight(text: str, lane_id: str, gh_ok: bool = False) -> list[str]:
     """#6495 (run.loop-brief-preflight): what a managed worker, the jail user, cannot do that this brief asks for, each with what
-    to put in the brief instead (short: an alert's text is one line). ponytail: three regexes; a fourth kind when one turns up."""
+    to put in the brief instead (short: an alert's text is one line). ponytail: three regexes; a fourth kind when one turns up.
+    A line that quotes an alert (the retry note, a send-back, a QUESTION) is not scanned: gains-auto item 15, masterplan-1 alerts
+    2878/2879, the retry note quoted `gh (gh issue list)` and every retry was refused on its own quote. The owner's brief and the
+    manager's new text (`Note:`, `Answer:`) still are."""
+    text = "\n".join(ln for ln in text.splitlines() if not ln.startswith(QUOTED_ALERT))
     out = []
     if m := OWNER_PATH.findall(text):
         out.append(f"owner paths ({', '.join(dict.fromkeys(x.rstrip('.') for x in m))}): paste their text in")

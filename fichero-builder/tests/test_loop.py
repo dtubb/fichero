@@ -1572,6 +1572,25 @@ def test_a_retry_keeps_the_steps_head_and_reruns_the_check_from_the_failed_rung_
     assert next(x for x in queue.load() if x["id"] == "m2")["steps"][0]["state"] == "queued", "no check behind it: re-queued as before"
 
 
+def test_a_retry_note_quoting_the_preflight_refusal_is_not_refused_again_but_the_managers_new_text_is_scanned(state):
+    """gains-auto item 15 (masterplan-1, alerts 2878/2879, a loop): the retry note quotes the refusal `gh (gh issue list) ...` and
+    the preflight refused the retry on that quote. It scans the owner's brief and the manager's `Note:`, never the quoted lines."""
+    (state / "b").write_text("Run gh issue list for the milestone.\n")
+    queue.add("m1", "/w/m1", "1.1", str(state / "b"), [7])
+    fake = Fake()
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    a = [r for r in journal.read() if r["event"] == "alert"]
+    assert fake.starts == [] and len(a) == 1 and "gh issue list" in a[0]["what"]
+    (state / "b").write_text("The milestone's issues: #7 the import, #8 the export.\n")  # the owner pasted the issue text in
+    assert queue.answer(a[0]["id"], "retry", text="the issue text is pasted in")[0] == 0
+    assert "gh issue list" in Path(steps()["1.1"]["resume_brief"]).read_text(), "the note quotes the refusal"
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    assert len(fake.starts) == 1, "the quoted refusal is not refused again"
+    t = f"brief\n\n{queue.RETRY_NOTE} the brief asks for what a managed worker cannot do; gh (gh issue list): paste\nNote: run gh pr list\n"
+    assert any("gh pr list" in x for x in queue.brief_preflight(t, "m1")), "the manager's new text is scanned"
+    assert not any("gh issue list" in x for x in queue.brief_preflight(t, "m1"))
+
+
 def test_a_brief_written_before_dispatch_is_made_worker_safe_before_the_preflight_so_an_owner_file_no_longer_blocks(state, tmp_path):
     """Alert 544: lane-ie's brief was written for the owner's session before the lane was dispatched. Before the preflight the brief is
     rewritten in place for the worker (the owner file inlined, the lane's done line cut): one `brief-inlined` row, the session starts."""
