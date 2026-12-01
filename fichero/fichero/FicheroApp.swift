@@ -426,7 +426,7 @@ struct FicheroApp: App {
             // NOT here (#3945). A window no longer triggers connect/auth — it only
             // observes EngineSession — so opening a second window/tab can't re-run
             // the sequence, which is what shouldReuseExistingConnection existed to
-            // suppress (#3394/#3407). That guard is now unreachable from the app.
+            // suppress (#3394/#3407). That guard is deleted.
         }
         .defaultSize(ContentView.defaultWindowSize)
         .windowStyle(.titleBar)
