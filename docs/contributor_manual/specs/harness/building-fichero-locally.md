@@ -5141,8 +5141,9 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   goes back to the step as a local red does. Today only `unit` may come from Actions, and guards are 179.2 h of 472.5.
   Not to be built before the owner answers question 3 of the review (hosted minutes). Test: an owed test in
   fichero-builder/tests/test_ci_train.py (a batch that edits a guard is judged by the pinned one; a late run falls back
-  to the local rung). (#6589) Built: the loop dispatches `.github/workflows/guards.yml`
-  from the land branch, never the batch's copy, with the head, the pinned sha, the guard names and a key of the three in
+  to the local rung). (#6589) Built: the loop pushes the pinned land-branch commit to
+  `builder/guards`, a ref no other workflow runs on, and dispatches `.github/workflows/guards.yml` from there, never the
+  batch's copy and never the land branch (the batch's code could write Actions caches in that ref's scope), with the head, the pinned sha, the guard names and a key of the three in
   the run's name, so a run of another guard set is never read (`actions.fetch_guards`); the workflow lays the pinned
   sha's `[check].check_paths` over the head and runs each guard as `python -I` with its own base dir and timeout, starts
   only on `workflow_dispatch`, needs no secret and keeps no token in the checkout. A guard naming swiftlint or the Xcode
