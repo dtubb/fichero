@@ -480,6 +480,8 @@ check_footprint_mb = 14336  # passed to the verify run as GATE_FOOTPRINT_MB (the
 # local.github-sync.loop: `builder github-sync --apply` hourly: milestone order lines and due dates, batched code-scanning issues, held Dependabot majors
 enabled = true
 every_s = 3600
+# owner 2026-12-01: a standing lane like deps: the oldest open security batch is its next step whenever it is idle
+security_lane = "security"
 
 [ci]
 xcode_cloud_hours_month = 24
@@ -487,7 +489,7 @@ xcode_cloud_hours_month = 24
 [loop]
 # manager 2026-11-04 (alerts 315, 316): the lanes the loop ticks, named; a lane not here (an old milestone lane in queue.json) never starts.
 # Build-order milestones are taken only with feed_milestones = true: a lane is queued on purpose.
-only = ["lane-sharing", "lane-onboard", "lane-ie", "harness-gen3", "harness-unblock", "dev-workflows", "spec-writer", "lane-qwen", "lane-qwen2", "builder-6466", "builder-harness", "ux", "builder-autofix", "release-hardening", "release-defaults", "fixes", "perf-review", "duckdb-busy", "deps-security", "issue-close", "code-org", "code-org-g1", "code-org-g2", "code-org-p1", "code-org-s5", "code-org-g0", "code-org-v1", "loop-lanes"]  # spec-writer: a Fable session writing specs (2026-11-06); lane-qwen: the Qwen trial, #6380 (2026-11-07)
+only = ["lane-sharing", "lane-onboard", "lane-ie", "harness-gen3", "harness-unblock", "dev-workflows", "spec-writer", "lane-qwen", "lane-qwen2", "builder-6466", "builder-harness", "ux", "builder-autofix", "release-hardening", "release-defaults", "fixes", "perf-review", "duckdb-busy", "deps-security", "issue-close", "code-org", "code-org-g1", "code-org-g2", "code-org-p1", "code-org-s5", "code-org-g0", "code-org-v1", "loop-lanes", "security"]  # spec-writer: a Fable session writing specs (2026-11-06); lane-qwen: the Qwen trial, #6380 (2026-11-07)
 # owner 2026-11-06: two lanes' chains at once (the pool was one worker, so [check].parallel = 2 was never used)
 lanes = 2
 feed_milestones = false
