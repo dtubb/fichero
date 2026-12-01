@@ -442,6 +442,21 @@ function Log({ st }) {
         <td><pre>${r.detail || ""}</pre></td></tr>`)}</tbody></table></div>`;
 }
 
+// builder-console.machines.panel: which machines are up and what runs in each gate dir, from /api/machines (the journal's `runner` rows)
+function Machines({ st }) {
+  const d = useApi("/api/machines", refetchKey(st));
+  if (!d || !d.hosts) return html`<p class="muted">Machines: loading…</p>`;
+  return html`<h2>Machines <span class="muted" style="font-weight:400">${d.slots_counted} slot(s) counted, ${d.parallel} at most</span></h2>
+    <div class="wrap"><table><thead><tr><th>Host</th><th>Up</th><th>Gate dir</th><th>Cores</th><th>Load/core</th><th>Free RAM</th><th>Swap used</th><th>Free disk</th><th>Runs now</th><th>Slot</th></tr></thead><tbody>
+    ${d.hosts.map(h => h.slots.map((s, i) => html`<tr class="row"><td>${i === 0 ? html`<b>${h.host}</b> <span class="muted">${h.in_use} of ${h.listed} in use</span>` : ""}</td>
+      <td>${i === 0 ? html`<span class=${"pill " + (h.up ? "green" : "red")}>${h.up ? "up" : "down"}</span> <span class="muted">since <${Ago} ts=${h.since} /></span>` : ""}</td>
+      <td class="mono">${s.path}</td><td>${s.cores ?? "-"}</td><td>${s.load_per_core ?? "-"}</td><td>${s.free_ram_gb != null ? s.free_ram_gb + " GiB" : "-"}</td>
+      <td>${s.swap_used_gb != null ? s.swap_used_gb + " GiB" : "-"}</td><td>${s.free_disk_gb != null ? s.free_disk_gb + " GiB" : "-"}</td>
+      <td>${s.running ? html`<span class="mono">${s.running.lane} ${s.running.rung}</span> <span class="muted">${s.running.minutes ?? "?"} min</span>` : html`<span class="muted">idle</span>`}</td>
+      <td>${s.counted ? html`<span class="pill green">counted</span>` : html`<span class="pill orange" title=${s.withheld}>withheld</span> <span class="muted">${s.withheld}</span>`}</td></tr>`))}
+    </tbody></table></div>`;
+}
+
 // builder-console.control.lanes-and-steps: what is running, in the queue's order, with the controls beside each lane and step
 function Now({ st }) {
   const d = useApi("/api/now", refetchKey(st));
@@ -621,7 +636,7 @@ function App() {
       ${(st.open_questions || []).length > 0 && html`<h2>Questions</h2><div class="alerts">${st.open_questions.map(q => html`<div class="alert"><div><b class="mono">${q.lane} ${q.step}</b></div><div class="what">${q.question}</div></div>`)}</div>`}
       ${{ progress: Progress, history: History, roadmap: Roadmap, manager: Manager, now: Now, log: Log, alerts: AlertsPage, milestones: Milestones, worktrees: Worktrees, activity: Activity, landing: Landing, hotspots: Hotspots, issues: Issues, release: Release, review: Review }[tab]
         ? html`<${{ progress: Progress, history: History, roadmap: Roadmap, manager: Manager, now: Now, log: Log, alerts: AlertsPage, milestones: Milestones, worktrees: Worktrees, activity: Activity, landing: Landing, hotspots: Hotspots, issues: Issues, release: Release, review: Review }[tab]} st=${st} />`
-        : html`<h2>Lanes</h2><${Lanes} lanes=${st.lanes} />`}
+        : html`<h2>Lanes</h2><${Lanes} lanes=${st.lanes} /><${Machines} st=${st} />`}
     </main>`;
 }
 render(html`<${App} />`, document.getElementById("app"));

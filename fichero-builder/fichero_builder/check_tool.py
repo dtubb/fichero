@@ -552,7 +552,8 @@ def _runners_for_base(cfg: Config) -> tuple:
 
 PROBE = r"""sysctl -n hw.ncpu; sysctl -n vm.loadavg | tr -d '{}' | awk '{print $1}'
 vm_stat | awk '/page size/ {ps=$8} /Pages (free|inactive|speculative)/ {sub(/\./, "", $NF); n+=$NF} END {printf "%.1f\n", n*ps/1073741824}'
-df -g BASE /tmp | awk 'NR>1 {print $4}' | sort -n | head -1"""
+df -g BASE /tmp | awk 'NR>1 {print $4}' | sort -n | head -1
+sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'"""
 
 
 def probe_runner(remote: str) -> dict:
@@ -564,7 +565,8 @@ def probe_runner(remote: str) -> dict:
         cores, load, ram, disk = int(vals[0]), float(vals[1]), float(vals[2]), float(vals[3])
     except (IndexError, ValueError):
         return {"runner": remote, "reachable": False, "detail": (r.stderr.decode(errors="replace").strip() or "no answer")[-200:]}
-    return {"runner": remote, "reachable": True, "cores": cores, "load": load, "free_ram_gb": ram, "free_gb": disk}
+    swap = float(vals[4]) if len(vals) > 4 and vals[4].replace(".", "", 1).isdigit() else None  # swap used, GiB
+    return {"runner": remote, "reachable": True, "cores": cores, "load": load, "free_ram_gb": ram, "free_gb": disk, "swap_used_gb": swap}
 
 
 def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[int, dict]:
