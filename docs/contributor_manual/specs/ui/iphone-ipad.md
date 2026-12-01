@@ -11,7 +11,7 @@
 > "What was measured (2026-11-21)"); no screen of the app was seen on a simulator or a device. The rest was written from a code review of the iOS targets on
 > integration at 6192c54e5e (no simulator or device run: every Swift claim below is from reading the code and is tagged no
 > higher than **[PARTIAL]** unless a unit test pins it), the engine's own tests (60 passed, see "What was measured"), and the
-> owner's rulings already recorded in `ui/modes-to-panes.md` (the iOS shell section), `transport/library-sharing.md`,
+> owner's rulings already recorded in `ui/modes-to-panes.md` (the iOS shell section), `source/sharing-two-macs.md` §12,
 > `transport/ios-sign-in.md`, `transport/transport-http-uds.md` and `source/sharing-two-macs.md`. Those files keep their
 > lines; this page is the one place that says what the phone and the tablet do as a whole, and it names their ids where a
 > rule already lives there.

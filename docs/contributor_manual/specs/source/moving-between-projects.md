@@ -19,7 +19,7 @@
 > and `compute/targets-and-connection.md` (the carriers and the paired machines a copy between
 > machines reuses), `source/models-chains-and-projects.md` (a project is what the code calls a
 > library; recipes and models), `compute/training-and-evaluation.md` (a model's card),
-> `transport/library-sharing.md` (people and permissions).
+> `source/sharing-two-macs.md` §12 (people and permissions).
 
 ## Intent
 

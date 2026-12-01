@@ -1,7 +1,7 @@
 # Two Macs (and an iPhone) share a library, reliably — Spec
 
-> Milestone: Sharing & Pairing — Dead-Simple UX. Companion to `transport/library-sharing.md` (the
-> design and its rulings), `transport/transport-http-uds.md` and `transport/multiuser-always-on.md`.
+> Milestone: Sharing & Pairing — Dead-Simple UX. The design and its rulings are §12 below (folded from
+> `transport/library-sharing.md`, now a pointer). Companions: `transport/transport-http-uds.md` and `transport/multiuser-always-on.md`.
 > Manual: docs/contributor_manual/manual-facts/2026-11-02-sharing.md (the researcher-facing section authored in the user manual, tracked by this file: a "Share a library with another Mac or your iPhone" section: turn Sharing on, pick the address, send the link, and what each failure sentence means).
 > **Status: APPROVED by the owner 2026-11-02 (the build order added 2026-11-02; #5908 ruled the same day: 409 in the engine; the manual facts page written the same day at the owner's word).**
 > Before that: DRAFT, 2026-10-30; every claim re-checked against the code 2026-10-31 (file:line cited). §10 (2026-10-31, approved
@@ -83,7 +83,7 @@ check lists: `sharing.both-clients-run-the-same-checks` (§4).
 
 ## 2. Failure modes the specs already name
 
-`library-sharing.md` names: `.local` does not resolve where mDNS does not cross (campus networks:
+§12 names: `.local` does not resolve where mDNS does not cross (campus networks:
 `sharing.bonjour-advertises`); a link to an address nothing listens on (`sharing.link-names-a-listener`); no pin
 yet (`sharing.pairing.copy-link-says-why`); the wrong/absent pin or plain http (`#5891`); person required
 (`sharing.device-chooses-person`); host stopped sharing (`sharing.off-closes-the-guest`); revoked
@@ -177,7 +177,7 @@ An **address** here is one `https://<name>:<port>` the host can be reached at. T
   7. **Person** — 401 `person required`: "*host* uses accounts. Enter the username and password of your account on *host*."
   8. **Version** — `contractMismatch`: "*host* runs Fichero 2026.10.27 and this Mac 2026.10.28. Update the older one." (both versions named; `sharing.version-mismatch-says-which-side`)
   9. **Library** — `libraryPathNotConfirmed`: "*host* didn't give this device that project. Ask for a new link."
-  10. **Stopped** — the host stopped sharing / revoked this device: `sharing.stopped`, `sharing.revoked` words from `library-sharing.md`.
+  10. **Stopped** — the host stopped sharing / revoked this device: `sharing.stopped`, `sharing.revoked` words from §12.
   A `.ts.net` address tried **by its 100.x number** fails TLS (seen: `tlsv1 alert internal error`; Tailscale's certificate names the MagicDNS name only), so a link never carries a 100.x address and step 5 for a `100.*` host reads "Tailscale addresses work by name, not by number. Ask for a new link."
   Each step's sentence is a single table in one Swift file keyed by a typed `PairingFailure` case, so a test can walk the table; the raw `NSError` code goes to the log only (and to **Copy details**). The Mac sheet (`MacRemoteClientPairingSection.swift:181`) and both iOS sheets show the table's sentence, never `localizedDescription`. The CLI's `check_trust` (`fichero_cli/pairing.py:87-110`) has its own four sentences today; they are kept in step with the table by name (`test_cli_pair_words_match_the_spec.py`, exists: each CLI refusal contains the step's key phrase). *Test:* `PairingFailureWordsTests.swift` (exists): every `PairingFailure` case has a non-empty sentence that contains no digit-only code and none of "undocumented", "NSURLError", "statusCode", "SSL"; every `URLError.Code` the transport can throw maps to a case. *Built:* (#6431) a step that fails with an error that is not a network error is its own sentence in step 3 (`PairingFailure.unexpected`): "*host* and this Mac could not finish this; try again, and if it happens again use Copy Details", with the real error in the log, no longer "didn't answer"; step 5's pin mismatch on a `.ts.net` address adds that a Tailscale web proxy replaces the key and the pass-through port is the one to use. *Tests:* `PairingFailureWordsTests.swift`.
 - `sharing.both-clients-run-the-same-checks` — **[OK]** (→ #5049, umbrella; file its own issue when taken) a Mac and a phone pair through **one** sequence: decode → try addresses (`sharing.client-tries-every-address`) → contract check → `POST /api/pair` → token → `GET /api/authz/libraries` confirms the invite's library (or, with no library in the link, lists the host's and lets the person pick; never `missingLibraryPath` before the network) → persist → (Mac only) engine host switch. Before this step the Mac skipped the library confirm and iOS skipped the contract check, so a phone paired into a host whose contract it could not read and a Mac persisted a library path nothing confirmed (#3372's rule); both now call the one sequence (`pairAndPersistHost`), and the sequence undoes a pairing a later step refused. *Test:* `PairingSequenceTests.swift` (exists): one fake host; the Mac entry point and the iOS entry point produce the same ordered call log (`health`, `pair`, `authz/libraries`), and a contract mismatch stops both before `pair`. Built (re-read 2026-12-01, was [PARTIAL]): `fichero/fichero/Services/RemoteClientPairingFlow+Exchange.swift::pairAndPersistHost` and `fichero/fichero/Services/PairingSequence.swift::PairingSequence.run`; tests `fichero/Tests/Unit/general/Sharing/PairingSequenceTests.swift`.
@@ -241,7 +241,7 @@ The owner reports iOS cannot connect, cause unknown. Likeliest causes, ranked (n
 - `sharing.ios-bad-library-path` — **[PARTIAL]** (→ #5049) a host with no project open mints a payload with `libraryPath == nil`. The pairing field check no longer throws `missingLibraryPath` for it (the same code runs on a Mac and a phone): the sequence pairs, lists `/api/authz/libraries` and, with one project, uses it (`PairingSequence`, `RemoteAccessConfigTests.testRemoteClientPairingFieldsAcceptAMissingLibraryPathAndAskTheHost`). **Left:** when the host shares several, there is no picker yet; the pairing is discarded and the person is told to ask for a link that names one. Check (person): a host with two projects, QR shown with none open.
 - `sharing.ios-says-which-step` — **[OK]** (→ #5049, umbrella; file its own issue when taken) the iOS pairing sheet (`PairingIncomingLinkSheet.swift:68`) shows `error.localizedDescription` — for a network failure that is the system's "The request timed out." / "A server with the specified hostname could not be found." — in a red triangle (`:26`) with a Cancel button (`:40`) and no retry; the connect screen shows the same string (`ConnectPairingIOS.swift:246`, `:254`, `:317`), and so does the Mac (`MacRemoteClientPairingSection.swift:181`). Same rule as the Mac: `sharing.failure-names-the-step` (shared Swift), a **Try again** button and **Copy details** (log text, never the token) on the sheet. *Test:* `PairingFailureWordsTests` (shared). Built (re-read 2026-12-01, was [PARTIAL]): `fichero/fichero/Views/Connect/PairingIncomingLinkSheet.swift::pair` and `fichero/fichero/Models/SharingFailurePrompt.swift::make`; tests `fichero/Tests/Unit/general/Sharing/PairingFailureWordsTests.swift`.
 
-`sharing.ios-end-to-end` — **[GAP]** nobody has paired a phone since the 2026-10-20 build (`library-sharing.md`: "a paired iPhone showed nothing"); no device was available for this investigation. The owner's check after the fixes: on the phone, with Wi-Fi off and Tailscale on, tap the link; it pairs through the tailnet name.
+`sharing.ios-end-to-end` — **[GAP]** nobody has paired a phone since the 2026-10-20 build (§12: "a paired iPhone showed nothing"); no device was available for this investigation. The owner's check after the fixes: on the phone, with Wi-Fi off and Tailscale on, tap the link; it pairs through the tailnet name.
 
 ## 8. Tested against spec: the plan
 
@@ -509,7 +509,7 @@ signed-in key session while Multi-user is off (`:601`), 409 until the owner chos
 pane's `+` is enabled whatever the state (`UsersContent+Layout.swift:24-27`), the Add sheet offers **Create Account** with a password
 (`AccountsAddSheetModel.buttonTitle`), and the store shows the raw enum (`UsersStore.swift:166`). **#5917 is not built in the UI**:
 `SharingToggles.multiUserOffHint` exists with its test (`SharingTogglesTests.swift`) but no view uses it (grep 2026-10-31: the definition
-only). `library-sharing.md` marks it [PARTIAL]; it is **[GAP]** at the UI.
+only). §12 marks it [PARTIAL]; it is **[GAP]** at the UI.
 
 - `sharing.multiuser-switch-needs-no-library` — **[OK]** (→ #5751; new issue 3 below; engine, slice E1, 2026-10-31: `app_action_context` + the global library database, no library header) `PUT /api/pair/multiuser` takes no library
   dependency: the action is invoked against the global library package (`global.fichero`, where the known-library registry's app-wide
