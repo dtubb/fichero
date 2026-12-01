@@ -28,17 +28,17 @@ def repo(tmp_path, monkeypatch):
     return r
 
 
-def fake_gh(tmp_path, monkeypatch, head, runs, steps=None, fail=False, shards=12, per_shard=None):
+def fake_gh(tmp_path, monkeypatch, head, runs, steps=None, fail=False, shards=18, per_shard=None):
     """A `gh` first on PATH, answering what ci.Hosted asks. `runs`: Actions runs (headSha "HEAD" = the batch head); each run of a sha
-    shows `shards` check runs of that sha, named as tests.yml names its jobs, `engine (N/12)`, plus a contracts job. `steps`: {step name:
+    shows `shards` check runs of that sha, named as tests.yml names its jobs, `engine (N/18)`, plus a contracts job. `steps`: {step name:
     conclusion} on each engine job; `per_shard`: {N: {step: conclusion}} overrides."""
     runs = [{**r, "headSha": head if r.get("headSha") == "HEAD" else r.get("headSha")} for r in runs]
     steps = steps or {}
-    names = [f"engine ({n}/12)" for n in range(1, shards + 1)] + ["contracts"]
+    names = [f"engine ({n}/18)" for n in range(1, shards + 1)] + ["contracts"]
     checks = {r["headSha"]: [{"name": nm, "id": i, "status": r["status"], "conclusion": r["conclusion"], "app": {"slug": "github-actions"},
                               "details_url": f"https://github.com/o/r/actions/runs/{r['databaseId']}/job/{i}"} for i, nm in enumerate(names, 1)]
               for r in runs}
-    jobs = [{"id": n, "name": f"engine ({n}/12)", "steps": [{"name": k, "conclusion": v} for k, v in {**steps, **(per_shard or {}).get(n, {})}.items()]}
+    jobs = [{"id": n, "name": f"engine ({n}/18)", "steps": [{"name": k, "conclusion": v} for k, v in {**steps, **(per_shard or {}).get(n, {})}.items()]}
             for n in range(1, shards + 1)]
     jobs.append({"id": shards + 1, "name": "contracts", "steps": [{"name": "Unit tests", "conclusion": "failure"}]})
     script = tmp_path / "gh"
@@ -104,21 +104,21 @@ def test_one_red_shard_is_red_whatever_the_last_shard_says(repo, tmp_path, monke
     assert not u["ok"] and "failure" in u["stdout_tail"]
 
 
-def test_fewer_than_twelve_shards_is_no_usable_run(repo, tmp_path, monkeypatch):
+def test_fewer_than_eighteen_shards_is_no_usable_run(repo, tmp_path, monkeypatch):
     head = _git(repo, "rev-parse", "HEAD")
-    fake_gh(tmp_path, monkeypatch, head, [RUN], GREEN, shards=11)
+    fake_gh(tmp_path, monkeypatch, head, [RUN], GREEN, shards=17)
     ran = []
     _fa(repo, head, cfg(), _local(ran))
     assert ran == [1]
     assert _origin_has(tmp_path, head), "the push comes before the wait: the head is on origin although the rung ran locally"
-    assert "11 of 12" in (tmp_path / "journal.jsonl").read_text()
+    assert "17 of 18" in (tmp_path / "journal.jsonl").read_text()
 
 
 def test_the_jobs_tests_yml_really_names_are_read(repo, tmp_path, monkeypatch):
-    """The workflow's job name is `engine (N/12)`; a guard on the file keeps the fake and the workflow together."""
+    """The workflow's job name is `engine (N/18)`; a guard on the file keeps the fake and the workflow together."""
     import pathlib
     wf = (pathlib.Path(__file__).resolve().parents[2] / ".github/workflows/tests.yml").read_text()
-    assert "name: engine (${{ matrix.shard }}/12)" in wf and actions.SHARDS == 12
+    assert "name: engine (${{ matrix.shard }}/18)" in wf and actions.SHARDS == 18
 
 
 def test_the_guards_rung_never_reads_actions(repo, tmp_path, monkeypatch):
@@ -133,7 +133,7 @@ def test_no_run_in_time_runs_the_rung_locally_with_one_journal_row(repo, tmp_pat
     assert r["stdout_tail"] == "local" and len(ran) == 1
     rows = [json.loads(x) for x in (tmp_path / "journal.jsonl").read_text().splitlines()]
     why = [x for x in rows if x.get("state") == "actions-local" and x["rung"] == "unit"]
-    assert len(why) == 1 and "0 of 12 engine jobs" in why[0]["reason"]
+    assert len(why) == 1 and "0 of 18 engine jobs" in why[0]["reason"]
     assert _origin_has(tmp_path, head), "the push comes before the wait: the head is on origin although the rung ran locally"
 
 

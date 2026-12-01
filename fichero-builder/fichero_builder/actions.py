@@ -1,8 +1,8 @@
 """GitHub Actions as a source for the `unit` rung (spec github-ci.md: ci.builder-reads-actions, ci.actions-or-local).
 
-`fetch` pushes the batch head to the lane's branch on origin through `ci.Hosted`, waits with `ci.wait` for the twelve `engine (N/12)`
+`fetch` pushes the batch head to the lane's branch on origin through `ci.Hosted`, waits with `ci.wait` for the eighteen `engine (N/18)`
 check runs of exactly that sha and returns what the `Unit tests` step of every one of those jobs concluded. It runs in the loop, with
-the loop's credentials, never in a worker. Anything that is not twelve finished jobs of that sha (none in time, no `gh`, a bad reply, a
+the loop's credentials, never in a worker. Anything that is not eighteen finished jobs of that sha (none in time, no `gh`, a bad reply, a
 failed push) is `state = "none"` with the reason, and the caller runs the rung on the Macs.
 
 `fetch_guards` does the same for the `guards` rung (local.speed.guards-may-come-from-actions): it dispatches guards.yml from GUARDS_REF
@@ -15,7 +15,7 @@ import time
 from fichero_builder import ci
 
 POLL_S = 20.0
-SHARDS = 12  # the matrix of tests.yml's engine job; fewer finished jobs is no usable run
+SHARDS = 18  # the matrix of tests.yml's engine job; fewer finished jobs is no usable run
 NAMES = tuple(f"engine ({n}/{SHARDS})" for n in range(1, SHARDS + 1))  # the check-run names tests.yml gives its unit-tier jobs
 GUARDS_WORKFLOW = "guards.yml"
 GUARDS_REF = "builder/guards"  # guards.yml is dispatched here, never on the land branch: the batch's code runs in that job and could

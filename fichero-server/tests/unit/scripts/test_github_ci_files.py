@@ -104,23 +104,23 @@ def test_xcode_cloud_scripts_never_start_python():
         assert p.stat().st_mode & 0o111, f"{p.name} must be executable for Xcode Cloud to run it"
 
 
-def test_the_python_tiers_run_on_linux_with_the_unit_tier_in_twelve_shards_and_macos_runs_only_the_macos_only_tests():
-    """ci.python-tiers: Linux runs everything but `macos_only` (the unit tier as twelve shards that together are the whole tier,
-    each inside 30 minutes, the spec guards once, from the repo root); engine-macos runs exactly the `macos_only` tests on a
+def test_the_python_tiers_run_on_linux_with_the_unit_tier_in_eighteen_shards_and_macos_runs_only_the_macos_only_tests():
+    """ci.python-tiers: Linux runs everything but `macos_only` (the unit tier as eighteen shards that together are the whole tier,
+    each inside 15 minutes, the spec guards once, from the repo root); engine-macos runs exactly the `macos_only` tests on a
     macOS runner, or says NOT RUN with the reason when the engine does not install there. Every engine job is on the
     engine's Python (3.12), and every pytest run has a per-test timeout and names its failures."""
     jobs = _workflow("tests.yml")["jobs"]
     for name in ("engine", "contracts", "builder"):
         assert jobs[name]["runs-on"] == "ubuntu-latest", name
     engine = jobs["engine"]
-    assert engine["strategy"]["matrix"]["shard"] == list(range(1, 13)) and engine["strategy"]["fail-fast"] is False
-    assert engine["name"] == "engine (${{ matrix.shard }}/12)" and engine["timeout-minutes"] <= 30
+    assert engine["strategy"]["matrix"]["shard"] == list(range(1, 19)) and engine["strategy"]["fail-fast"] is False
+    assert engine["name"] == "engine (${{ matrix.shard }}/18)" and engine["timeout-minutes"] <= 15
     steps = _steps(engine)
-    assert steps["Spec guards"]["if"] == "matrix.shard == 1", "the guards run once, not twelve times"
+    assert steps["Spec guards"]["if"] == "matrix.shard == 1", "the guards run once, not in every shard"
     assert "working-directory" not in steps["Spec guards"], "the guards scan docs/ from the repo root (run 45666948572)"
     assert "for g in scripts/check_spec_*.py" in steps["Spec guards"]["run"] and "--project fichero-server" in steps["Spec guards"]["run"]
     assert steps["Unit tests"]["if"] == "${{ !cancelled() }}", "a red guard still lets the shard's tests run"
-    assert "ci_shard_tests.py tests/unit ${{ matrix.shard }} 12" in steps["Unit tests"]["run"]
+    assert "ci_shard_tests.py tests/unit ${{ matrix.shard }} 18" in steps["Unit tests"]["run"]
     assert "-m 'not macos_only'" in steps["Unit tests"]["run"] and "-m 'not macos_only'" in _steps(jobs["contracts"])["Contract tests"]["run"]
     for name, step in (("engine", "Unit tests"), ("contracts", "Contract tests"), ("engine-macos", "macOS-only tests")):
         run = _steps(jobs[name])[step]["run"]
@@ -153,7 +153,7 @@ def test_the_shards_together_are_the_whole_unit_tier_each_entry_once():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     items = mod.entries(ROOT / "fichero-server" / "tests" / "unit")
-    shards = mod.shards(items, 12)
+    shards = mod.shards(items, 18)
     flat = [p for s in shards for p in s]
     assert sorted(flat) == sorted(p for p, _ in items) and len(flat) == len(set(flat))
     assert all(shards), "no shard is empty"
@@ -161,8 +161,37 @@ def test_the_shards_together_are_the_whole_unit_tier_each_entry_once():
                                        if "__pycache__" not in p.parts}, "every test file once"
     weight = dict(items)
     loads = [sum(weight[p] for p in s) for s in shards]
-    assert max(loads) <= 1.1 * min(loads), f"the shards are even by test count: {loads}"
+    assert max(loads) <= 1.1 * min(loads), f"the shards are even by recorded duration: {loads}"
     assert mod.shards([("a", 5), ("b", 3), ("c", 2), ("d", 1)], 2) == [["a", "d"], ["b", "c"]], "largest first, to the lightest shard, a tie to the lowest"
+
+
+def test_a_file_weighs_its_recorded_test_times_plus_the_noise_floor_per_test_and_a_missing_baseline_is_refused(tmp_path):
+    """ci.python-tiers: the stored timings are the perf ratchet's `test::` rows (tests/perf_baseline.json), which hold every test
+    at or above its noise floor; a test with no row ran under it, so each `def test_` adds the floor and each row its time."""
+    import importlib.util
+    import json
+
+    import pytest
+    spec = importlib.util.spec_from_file_location("ci_shard_tests", ROOT / "scripts" / "ci_shard_tests.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    unit = tmp_path / "tests" / "unit"
+    (unit / "a").mkdir(parents=True)
+    (unit / "a" / "test_slow.py").write_text("def test_one():\n    pass\n\ndef test_two():\n    pass\n")
+    (unit / "test_fast.py").write_text("async def test_x():\n    pass\n")
+    (unit / "test_none.py").write_text("x = 1\n")
+    with pytest.raises(FileNotFoundError):
+        mod.entries(unit)
+    (tmp_path / "tests" / "perf_baseline.json").write_text(json.dumps({
+        "test::tests/unit/a/test_slow.py::test_one": {"ms": 1000.0},
+        "test::tests/unit/a/test_slow.py::test_two[p]": {"ms": 500.0},
+        "test::tests/integration/test_slow.py::test_one": {"ms": 9000.0},
+        "mem::session::tests/unit": {"mb": 1.0},
+    }))
+    floor = mod.NOISE_FLOOR_MS
+    assert floor == 25.0
+    assert dict((str(__import__("pathlib").Path(p).relative_to(unit)), w) for p, w in mod.entries(unit)) == {
+        "a/test_slow.py": 1500.0 + 2 * floor, "test_fast.py": floor, "test_none.py": floor}
 
 
 def test_apple_only_dependencies_carry_a_darwin_marker_so_the_lock_syncs_on_linux():
