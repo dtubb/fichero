@@ -695,6 +695,31 @@ def route(argv, cfg: Config, kind: str, busy=(), heavy_: bool | None = None, oth
     return place
 
 
+
+def run_routed(argv, root, cfg: Config) -> int:
+    """`builder run -- <cmd>` (local.flow.one-router, manager msg-6): route() decides where; on a runner the tree is shipped, a
+    python word becomes the runner's gate python and the runner's own heavy lock is held (_remote_run), its copy removed after;
+    in place (light, no runner fits, or the runner is down) a heavy command holds this machine's heavy lock. One `ran` row; the
+    command's exit code is returned. ponytail: the runner's output comes back as run_command's tails, not streamed."""
+    place = route(argv, cfg, kind="run")
+    r = None
+    if place:
+        try:
+            r = _remote_run("run", [_py(cfg) if _PY.match(Path(a).name) else a for a in argv], root, cfg.build_timeout_s, cfg,
+                            None, Path.cwd(), remote=place)
+        finally:
+            _drop_remote(cfg)
+    if r is not None:
+        print(r.get("stdout_tail", ""), end="")
+        print(r.get("stderr_tail", ""), end="", file=sys.stderr)
+        rc = r["exit_code"]
+    else:
+        with journal.heavy("run: " + shlex.join(map(str, argv))[:80]) if heavy(argv) else contextlib.nullcontext():
+            rc = subprocess.run(list(argv), env={**os.environ, journal.HEAVY_ENV: "1"} if heavy(argv) else None).returncode
+    journal.append("ran", cmd=shlex.join(map(str, argv))[:300], where=place if r is not None else "here", exit_code=rc)
+    return rc
+
+
 HOST_DOWN_S = 600  # a host that failed to connect is not tried for this long, by any ladder or tick (owner 2026-12-01: 164 ssh timeouts overnight)
 SSH_CONNECT_FAIL = re.compile(r"timed out|connection (refused|closed|reset)|could not resolve|no route|network is unreachable|operation timed out|marked down", re.I)
 

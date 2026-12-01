@@ -1,5 +1,5 @@
-"""local.flow.one-router (#6589, manager msg-5/6/7 2026-12-01): the check rungs (and, once its name is settled, the CLI msg-6
-calls `builder run -- <cmd>`) ask one function where a command runs: a light one in place, a heavy one on the least-loaded runner
+"""local.flow.one-router (#6589, manager msg-5/6/7 2026-12-01): the check rungs and the CLI
+`builder run -- <cmd>` (msg-6) ask one function where a command runs: a light one in place, a heavy one on the least-loaded runner
 that fits (load, memory, disk, swap), one `route` row each."""
 from __future__ import annotations
 
@@ -84,3 +84,47 @@ def test_the_runner_probe_reads_the_swap_in_use_and_a_row_without_it_is_unreacha
     assert row["reachable"] and row["swap_mb"] == 1024.0 and row["load"] == 2.5
     out["text"] = b"8\n2.5\n10.0\n50\n"
     assert check_tool.probe_runner("imac:~/g")["reachable"] is False
+
+
+def _ran(tmp_path):
+    return [r for r in journal.read() if r["event"] == "ran"]
+
+
+def test_builder_run_runs_a_light_command_in_place_and_passes_its_exit_code(tmp_path, monkeypatch):
+    """msg-6: `builder run -- <cmd>`: the builder decides; a light command runs here, its exit code is the CLI's."""
+    from fichero_builder import __main__ as cli
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(check_tool, "pinned_root", lambda root: tmp_path)
+    monkeypatch.setattr(check_tool, "load", lambda root: THREE)
+    assert cli.main(["run", "--", "sh", "-c", "exit 3"]) == 3
+    assert [(r["kind"], r["where"]) for r in journal.read() if r["event"] == "route"] == [("run", "here")]
+    assert [(r["where"], r["exit_code"]) for r in _ran(tmp_path)] == [("here", 3)]
+
+
+def test_builder_run_sends_a_heavy_command_to_the_router_pick_with_the_runner_python(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    for n, load in (("air:~/g", 6.0), ("imac:~/g", 0.5)):
+        journal.append("runner", **_row(n, load=load, at=__import__("time").time()))
+    sent, dropped = [], []
+    monkeypatch.setattr(check_tool, "_remote_run", lambda name, argv, root, t, cfg, extra, cwd, remote="": sent.append((remote, argv)) or
+                        {"exit_code": 1, "ok": False, "stdout_tail": "1 failed", "stderr_tail": "", "remote": "imac", "runner": remote})
+    monkeypatch.setattr(check_tool, "_drop_remote", lambda cfg: dropped.append(1))
+    assert check_tool.run_routed(["python", "-m", "pytest", "-q"], tmp_path, THREE) == 1
+    assert sent == [("imac:~/g", [check_tool._py(THREE), "-m", "pytest", "-q"])], "the python word becomes the one the runner swaps"
+    assert dropped == [1], "the shipped copy is removed after"
+    assert [(r["where"], r["exit_code"]) for r in _ran(tmp_path)] == [("imac:~/g", 1)]
+
+
+def test_builder_run_runs_here_under_the_heavy_lock_when_the_picked_runner_is_down(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    journal.append("runner", **_row("imac:~/g", load=0.5, at=__import__("time").time()))
+    monkeypatch.setattr(check_tool, "_remote_run", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool, "_drop_remote", lambda cfg: None)
+    held = []
+    real = journal.heavy
+    monkeypatch.setattr(journal, "heavy", lambda what, **k: held.append(what) or real(what, **k))
+    stub = tmp_path / "pytest"
+    stub.write_text("#!/bin/sh\nexit 4\n")
+    stub.chmod(0o755)
+    assert check_tool.run_routed([str(stub), "tests/"], tmp_path, THREE) == 4
+    assert held and [(r["where"], r["exit_code"]) for r in _ran(tmp_path)] == [("here", 4)]
