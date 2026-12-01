@@ -33,7 +33,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, client, journal
+from fichero_builder import actions, client, journal, runner_prep
 
 
 @dataclass(frozen=True)
@@ -502,6 +502,8 @@ def _skipped(name: str) -> dict:
             "stdout_tail": "skipped: not configured", "stderr_tail": ""}
 
 
+_TREES: dict = {}  # a check tree's directory -> its runner_prep.TreeSpec: what a runner needs to make the same tree itself
+_PREP: dict = {}  # (tree, runner) -> {prep_s, bundle_bytes, pro_s, prep_where}: what making the tree there cost (journalled on the rung row)
 _SHIPPED: dict = {}  # local tree -> its copy on [check].remote; removed by the ladder that shipped it at its end (_drop_remote)
 _MINE = threading.local()  # the local trees THIS thread's ladder shipped: two ladders run at once (speed 3) and one's end must not delete the other's copy
 _DOWN: list = []  # a remote failed in this ladder (one alert per runner); with every runner down the runs are here
@@ -598,7 +600,8 @@ def _ssh(host: str, script: str, timeout_s: float, stdin=None) -> subprocess.Com
 
 
 def _ship(root, cfg: Config, remote: str = "") -> str:
-    """The tree's files (tracked and the overlay's untracked ones, never .git) into a fresh dir on the remote; its absolute path."""
+    """The tree's directory on the remote, made THERE from the runner's own clone (runner_prep): the Pro sends only the commit objects
+    the runner lacks, never a tar. A fresh dir in the gate dir; its absolute path. `_PREP` keeps what the prep cost."""
     remote = remote or cfg.remote
     root = str(root)
     if not hasattr(_MINE, "roots"):
@@ -610,16 +613,16 @@ def _ship(root, cfg: Config, remote: str = "") -> str:
     free = _ssh(host, f"df -g {base or '.'} /tmp | awk 'NR>1 {{print $4}}' | sort -n | head -1", 30).stdout.decode().strip()
     if free.isdigit() and int(free) < cfg.remote_min_free_gb:  # the iMac is 98% full: never fill it
         raise OSError(f"{host}: {free} GiB free, under {cfg.remote_min_free_gb:g}")
+    spec = _TREES.get(root) or runner_prep.spec_of_checkout(root)
     mk = _ssh(host, f'mkdir -p {base or "."} && cd {base or "."} && d=$(mktemp -d "$PWD/run-XXXXXX") && echo "$d"', 30)
     rdir = mk.stdout.decode().strip()
     if mk.returncode or not rdir.startswith("/"):
         raise OSError(f"{host}: {(mk.stderr.decode().strip() or 'no run dir')[-200:]}")
-    names = subprocess.run(_git_argv(root, ["ls-files", "-z", "-co", "--exclude-standard"]), cwd=root, capture_output=True, env=_git_env()).stdout
-    tar = subprocess.run(["tar", "-C", root, "--null", "-T", "-", "-czf", "-"], input=names, capture_output=True)
-    up = _ssh(host, f"tar -xzf - -C {shlex.quote(rdir)}", 600, stdin=tar.stdout)
-    if tar.returncode or up.returncode:
-        _ssh(host, f"rm -rf {shlex.quote(rdir)}", 60)
-        raise OSError(f"{host}: copy failed: {(tar.stderr or up.stderr).decode().strip()[-200:]}")
+    try:
+        _PREP[(root, remote)] = {**runner_prep.prepare(_ssh, host, rdir, spec), "prep_where": host}
+    except OSError:
+        runner_prep.drop(_ssh, host, rdir)
+        raise
     _SHIPPED[(root, remote)] = rdir
     return rdir
 
@@ -629,7 +632,8 @@ def _drop_remote(cfg: Config) -> None:
     is cleared when no ladder runs."""
     for key in list(getattr(_MINE, "roots", ())):
         if rdir := _SHIPPED.pop(key, None):
-            _ssh(key[1].partition(":")[0], f"rm -rf {shlex.quote(rdir)}", 120)
+            runner_prep.drop(_ssh, key[1].partition(":")[0], rdir)
+            _PREP.pop(key, None)
     _MINE.roots = set()
     if _JAIL_USERS[0] <= 0:
         _DOWN.clear()
@@ -682,7 +686,7 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
     if r["exit_code"] == 255:  # ssh's own failure, never pytest's
         return _remote_down(cfg, r["stderr_tail"][-200:], remote)
     _remote_back(remote)
-    return {**r, "remote": host, "runner": remote}  # the gate dir too: imac:~/fichero-gate and ~/fichero-gate2 read apart
+    return {**r, "remote": host, "runner": remote, **_PREP.pop((str(root), remote), {})}  # prep on the first rung that used the tree  # the gate dir too: imac:~/fichero-gate and ~/fichero-gate2 read apart
 
 
 def _outages() -> Path:
@@ -754,9 +758,10 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
 
 
 def _local(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, log=None) -> dict:
+    prep = _materialize(root)  # a rung's row says where its tree was made and what that cost (prep_s, prep_where)
     env = _env(root, cfg, extra)
     try:
-        return run_command(name, argv, cwd or root, timeout_s, env, log=log)
+        return {**run_command(name, argv, cwd or root, timeout_s, env, log=log), **({"prep_s": prep, "prep_where": "pro"} if prep else {})}
     finally:
         for d in (env["HOME"], env.get(cfg.base_path_env or "")):
             if d:
@@ -785,7 +790,7 @@ def _top_package(root, f: str) -> bool:
         top = (Path(f).resolve().relative_to(Path(root).resolve()) if Path(f).is_absolute() else Path(f)).parts[0]
     except (ValueError, IndexError):
         return False
-    return (Path(root) / top / "__init__.py").is_file()
+    return _has(root, f"{top}/__init__.py")
 
 
 def pytest_argv(root, files: list[str], cfg: Config, package: str = "") -> list[str]:
@@ -793,7 +798,7 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "") -> list[
     pytest from that package dir, `-c <package>/pyproject.toml` only when it exists, the package dir FIRST on the path
     (so `from tests import x` finds its own `tests`), and only the plugins installed for it."""
     pkg = Path(root) / package if package else None
-    conf = (pkg / "pyproject.toml" if pkg.joinpath("pyproject.toml").is_file() else None) if pkg else (Path(root) / cfg.pytest_config if cfg.pytest_config else None)
+    conf = (pkg / "pyproject.toml" if _has(root, f"{package}/pyproject.toml") else None) if pkg else (Path(root) / cfg.pytest_config if cfg.pytest_config else None)
     cfgfile = ["-c", str(conf)] if conf else []
     plugins = [x for p in cfg.pytest_plugins for x in ("-p", p)]
     paths = [str(Path(root) / p) for p in cfg.python_path]
@@ -1845,7 +1850,10 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
     if not files and (r := red("no test file changed: a source change needs a test (red on base, green on the branch)")):
         return r
     sha = _git(root, "rev-parse", head)["stdout_tail"].strip()  # `HEAD` inside the scratch tree would be `since`
-    base = _mkdtemp("check-base-tree-", readable=True)
+    since_sha = _git(root, "rev-parse", since)["stdout_tail"].strip()
+    if not since_sha:  # infra, never a code verdict: an approve would skip the proof (manager 2026-11-07, alert 416)
+        raise RuntimeError(f"scratch tree failed: could not make the base tree at {since[:9]}: no such commit")
+    base = _new_tree(root, since_sha, True, checkout_sha=sha, checkout_files=tuple(files), since=since_sha)  # lazy: a runner makes it
     # the head's green run and the base runs go at once, each from its own shipped copy (its own gate dir): 2026-11-24 throughput
     # review, the two ran in a row. The base runs take the runners after the head run's (_runners_for_base); one runner's heavy lock
     # still lets one pytest at a time there.
@@ -1854,11 +1862,6 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
     pool = ThreadPoolExecutor(max_workers=1)
     here_f = pool.submit(_in_thread, shipped, _KEY[0], green_runs, head_tree or root, files, also_green, cfg, timeout_s, slot=SLOT[0]) if files or also_green else None
     try:
-        r0 = _git(root, "worktree", "add", "--detach", "-q", base, since, timeout_s=SCRATCH_CHECKOUT_S)
-        if not r0["ok"]:  # infra, never a code verdict: an approve would skip the proof (manager 2026-11-07, alert 416)
-            why = r0["stderr_tail"].strip() or (f"timed out after {SCRATCH_CHECKOUT_S:g} s" if r0.get("timed_out") else f"exit {r0.get('exit_code')}")
-            raise RuntimeError(f"scratch tree failed: could not make the base tree at {since[:9]}: {why}")
-        _git(base, "checkout", sha, "--", *files)  # a new file is not on base; checkout still copies it
         have = already_built_files(root, since, head, cfg)  # a proving test of a behaviour already there passes on base by design
         data_skipped: set[str] = set()
         moved = pure_moves(root, since, head) if "red-on-base-pure-move" in cfg.auto else {}
@@ -1905,7 +1908,7 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
         return {**here, "name": "red-on-base", **({"stdout_tail": "approved by the manager: " + "; ".join(approved) + "\n" + here.get("stdout_tail", "")} if approved else {})}
     finally:
         pool.shutdown(wait=True)
-        _git(root, "worktree", "remove", "--force", base)
+        drop_tree(root, base)
 
 
 ALREADY_BUILT = re.compile(r"^Already built:?\s*#\d+\s+(\S+?)::\w+", re.M | re.I)
@@ -2094,6 +2097,7 @@ def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True
     from . import affected
     if not cfg.always_tests:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].always_tests", "results": []}
+    _materialize(root)  # the selection reads the tree's files here
     blobs = {row.partition("\t")[2]: row.split()[1] for row in _lines(root, "ls-files", "-s", "*.py") or []}  # "<mode> <blob> <stage>\t<path>"
     sel = ({"whole": "the merge train runs the full unit tier", "tests": [], "changed_tests": [], "always": []} if everything
            else affected.select(root, changed, blobs, cfg.test_globs, cfg.python_path, cfg.always_tests, journal.STATE))
@@ -2736,15 +2740,63 @@ def acceptance_changed(root, since: str, head: str, cfg: Config, ids) -> list[st
 SCRATCH_CHECKOUT_S = 600.0  # a scratch tree's `git worktree add`: minutes under load, never the 60 s other git calls get
 
 
-def _scratch_tree(root, head: str, pinned, cfg: Config, overlay: bool = True, data_from_head: tuple = (), stricter_from_head: tuple = ()) -> str:
-    """A detached worktree of `head` with the pinned copy's check files laid over it: the checks judge the worker's
-    committed code, never its uncommitted edits and never its own copies of the checks. overlay=False: head's own tree,
-    for the pytest rungs (manager 2026-11-02: pinned copies JUDGE, they are not the code under test; a batch that changes a
-    guard and its test, or harness.toml and the code reading it, is tested as it will land). `data_from_head`: guard DATA files
-    (a .json under a check path, e.g. an allowlist a guard reads beside itself) the manager approved by name: head's own copy
-    stays instead of the pinned one, so the pinned guard judges head's routes against head's allowlist; the script stays pinned."""
-    sha = (_lines(root, "rev-parse", head) or [""])[0]
+def _overlay_files(pinned, cfg: Config, data_from_head: tuple, stricter_from_head: tuple) -> tuple:
+    """The pinned copy's check files laid over a tree (relative paths); a symlink among them is refused."""
+    out = []
+    for f in _lines(pinned, "ls-files") or []:
+        if f.startswith(cfg.check_paths):
+            if (f in data_from_head and f.endswith(".json")) or f in stricter_from_head:  # stricter: see `stricter_files`
+                continue
+            if (Path(pinned) / f).is_symlink():
+                raise RuntimeError(f"pinned file {f} is a symlink: refused")
+            out.append(f)
+    return tuple(out)
+
+
+def _new_tree(root, spec_sha: str, lazy: bool, **spec) -> str:
+    """A check tree's directory with its spec registered: made here now, or (lazy) only when a local consumer needs it, so a rung that
+    runs on a runner makes no tree on this machine (`_materialize`)."""
     tree = _mkdtemp("check-tree-", readable=True)
+    sp = runner_prep.TreeSpec(repo=str(root), sha=spec_sha, dest=tree, made=False, **spec)
+    _TREES[tree] = sp
+    if not lazy:
+        try:
+            _materialize(tree)
+        except BaseException:
+            _TREES.pop(tree, None)
+            raise
+    return tree
+
+
+def _materialize(tree) -> float:
+    """The tree's files on this machine, when a local rung needs them (never for a rung a runner runs); the seconds it took here."""
+    sp = _TREES.get(str(tree))
+    if sp is None or sp.made:
+        return 0.0
+    with sp.lock:
+        if sp.made:
+            return 0.0
+        t0 = time.time()
+        try:
+            _make_tree(sp)
+        except RuntimeError as e:
+            if sp.checkout_sha:  # a base tree: infra, never a code verdict (an approve would skip the proof, manager 2026-11-07, alert 416)
+                raise RuntimeError(str(e).replace("scratch tree failed: ", f"scratch tree failed: could not make the base tree at {sp.sha[:9]}: ", 1)) from e
+            raise
+        sp.made = True
+        return round(time.time() - t0, 2)
+
+
+def _has(root, rel: str) -> bool:
+    """Is `rel` a file of the tree, asked of git when the tree is not made here yet."""
+    sp = _TREES.get(str(root))
+    if sp is not None and not sp.made:
+        return _git(sp.repo, "cat-file", "-e", f"{sp.sha}:{rel}")["ok"]
+    return (Path(root) / rel).is_file()
+
+
+def _make_tree(sp) -> None:
+    tree, root, sha = sp.dest, sp.repo, sp.sha
     # no repo hook runs as the owner. A whole checkout at load 100 with Defender scanning every write took over git's default 60 s and
     # was killed (2026-11-07: 'reset died of signal 9', then an empty reason): the checkout gets SCRATCH_CHECKOUT_S
     r = _git(root, "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", "-q", tree, sha, timeout_s=SCRATCH_CHECKOUT_S)
@@ -2760,23 +2812,38 @@ def _scratch_tree(root, head: str, pinned, cfg: Config, overlay: bool = True, da
         why = r["stderr_tail"].strip() or (f"timed out after {SCRATCH_CHECKOUT_S:g} s" if r.get("timed_out") else f"exit {r.get('exit_code')}")
         raise RuntimeError(f"scratch tree failed: {why}")
     try:
-        for f in (_lines(pinned, "ls-files") or []) if overlay else []:
-            if f.startswith(cfg.check_paths):
-                if (f in data_from_head and f.endswith(".json")) or f in stricter_from_head:  # stricter: see `stricter_files`
-                    continue
-                src, dest = Path(pinned) / f, Path(tree) / f
-                if src.is_symlink():
-                    raise RuntimeError(f"pinned file {f} is a symlink: refused")
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                if not dest.parent.resolve().is_relative_to(Path(tree).resolve()):
-                    raise RuntimeError(f"{f} resolves outside the scratch tree: refused")
-                dest.unlink(missing_ok=True)  # never write through a worker-committed symlink (review 4 H1)
-                dest.write_bytes(src.read_bytes())
-                dest.chmod(src.stat().st_mode)
+        if sp.checkout_files:  # a base tree: a new test file is not on base; checkout still copies it
+            r = _git(tree, "checkout", sp.checkout_sha, "--", *sp.checkout_files)
+            if not r["ok"]:
+                raise RuntimeError(f"scratch tree failed: could not put the test files over the base tree at {sha[:9]}: {r['stderr_tail'].strip()}")
+        for f in sp.overlay:
+            src, dest = Path(sp.pinned) / f, Path(tree) / f
+            if src.is_symlink():
+                raise RuntimeError(f"pinned file {f} is a symlink: refused")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if not dest.parent.resolve().is_relative_to(Path(tree).resolve()):
+                raise RuntimeError(f"{f} resolves outside the scratch tree: refused")
+            dest.unlink(missing_ok=True)  # never write through a worker-committed symlink (review 4 H1)
+            dest.write_bytes(src.read_bytes())
+            dest.chmod(src.stat().st_mode)
     except (RuntimeError, OSError):
+        sp.made = True  # the worktree exists: drop_tree removes it, not just the directory
         drop_tree(root, tree)  # a refusal leaves no half-made worktree behind (review -89)
         raise
-    return tree
+
+
+def _scratch_tree(root, head: str, pinned, cfg: Config, overlay: bool = True, data_from_head: tuple = (), stricter_from_head: tuple = (),
+                  lazy: bool = False, since: str = "") -> str:
+    """A detached worktree of `head` with the pinned copy's check files laid over it: the checks judge the worker's
+    committed code, never its uncommitted edits and never its own copies of the checks. overlay=False: head's own tree,
+    for the pytest rungs (manager 2026-11-02: pinned copies JUDGE, they are not the code under test; a batch that changes a
+    guard and its test, or harness.toml and the code reading it, is tested as it will land). `data_from_head`: guard DATA files
+    (a .json under a check path, e.g. an allowlist a guard reads beside itself) the manager approved by name: head's own copy
+    stays instead of the pinned one, so the pinned guard judges head's routes against head's allowlist; the script stays pinned.
+    `lazy`: no files here until a local rung needs them; a runner makes its own (local.speed.runner-prepares-its-own-tree)."""
+    sha = (_lines(root, "rev-parse", head) or [""])[0]
+    files = _overlay_files(pinned, cfg, data_from_head, stricter_from_head) if overlay else ()
+    return _new_tree(root, sha, lazy, pinned=str(pinned), overlay=files, since=since)
 
 
 def stricter_files(root, since: str, head: str, cfg: Config, pinned, rows: bool = False) -> tuple:
@@ -2802,6 +2869,10 @@ def stricter_files(root, since: str, head: str, cfg: Config, pinned, rows: bool 
 def drop_tree(root, tree: str) -> None:
     """Remove a scratch tree, a worktree of `root` or a shared clone (2026-11-11): git forgets it, then the directory goes."""
     if not tree:
+        return
+    sp = _TREES.pop(str(tree), None)
+    if sp is not None and not sp.made:  # never made here: nothing to remove but the empty directory
+        shutil.rmtree(tree, ignore_errors=True)
         return
     if os.path.isdir(os.path.join(tree, ".git")):  # a clone: not a worktree of root; its own dir holds everything
         shutil.rmtree(tree, ignore_errors=True)
@@ -2945,7 +3016,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
     if cfg.base_ref and not _git(root, "rev-parse", "--verify", "-q", f"refs/remotes/{cfg.base_ref}")["ok"]:
         _git(root, "update-ref", f"refs/remotes/{cfg.base_ref}", since)  # a remote-less clone: ready checks diff against it
     tree = _scratch_tree(root, head, pinned, cfg, data_from_head=tuple(guard_data), stricter_from_head=stricter)
-    own = _scratch_tree(root, head, pinned, cfg, overlay=False)  # the pytest rungs: head as it will land
+    own = _scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=since)  # the pytest rungs: head as it will land; a runner makes its own
     try:
         ok_pin = {"name": "pinned-checks", "argv": [], "exit_code": 0, "ok": True, "timed_out": False, "seconds": 0,
                   "stdout_tail": (noted + "\n" if noted else "") + f"checks from the pinned copy over {head}", "stderr_tail": ""}

@@ -1290,6 +1290,7 @@ def test_a_remote_runner_runs_the_engine_pytest_there_and_an_unreachable_one_ale
     g, _ = _git_repo(tree)
     (tree / "test_where.py").write_text("import os\ndef test_where():\n    assert os.environ['FICHERO_FEATURE_TIER'] == 'dev'\n"
                                         f"    open({str(tmp_path / 'ran')!r}, 'a').write(os.path.dirname(__file__) + '\\n')\n")
+    g("add", "."), g("commit", "-q", "-m", "the test")  # a runner makes its tree from the commit
     (tmp_path / "gate").mkdir()
     cfg = ct.Config(test_env={"FICHERO_FEATURE_TIER": "dev"}, remote=f"imac:{tmp_path / 'gate'}", remote_python=sys.executable)
     r = ct.pytest_rung(tree, ["test_where.py"], cfg, timeout_s=120)
@@ -1298,7 +1299,7 @@ def test_a_remote_runner_runs_the_engine_pytest_there_and_an_unreachable_one_ale
     where = (tmp_path / "ran").read_text().split()
     assert len(where) == 2 and where[0] == where[1] and where[0].startswith(str(tmp_path / "gate" / "run-")), "one copy, shipped once"
     ct._drop_remote(cfg)
-    assert [x.name for x in (tmp_path / "gate").iterdir()] == ["heavy.lock"], "the copy is removed at the end; the machine's lock file stays"
+    assert sorted(x.name for x in (tmp_path / "gate").iterdir()) == ["heavy.lock", "repo"], "the copy is removed at the end; the machine's lock file and its clone stay"
     (tmp_path / "down").write_text("")
     r = ct.pytest_rung(tree, ["test_where.py"], cfg, timeout_s=120)
     assert r["ok"] and "remote" not in r, "unreachable: the same tests ran here"
@@ -1324,8 +1325,9 @@ def test_one_ladders_end_keeps_the_other_running_ladders_remote_copy(tmp_path, m
     for n in ("a", "b"):
         t = tmp_path / f"tree-{n}"
         t.mkdir()
-        _git_repo(t)
+        g, _ = _git_repo(t)
         (t / "test_x.py").write_text("def test_x():\n    assert 1\n")
+        g("add", "."), g("commit", "-q", "-m", "the test")
         trees.append(t)
     b_shipped, a_dropped, seen = threading.Event(), threading.Event(), {}
 
@@ -1655,11 +1657,12 @@ def test_a_base_tree_that_cannot_be_made_is_an_infra_error_never_a_red_to_approv
     seen = []
 
     def git(root, *args, timeout_s=60):
-        seen.append((args[0], timeout_s))
-        if args[0] == "worktree":
+        seen.append(("worktree" if "worktree" in args else args[0], timeout_s))
+        if "worktree" in args:
             return {"ok": False, "stderr_tail": "", "timed_out": True, "exit_code": -9}
         return {"ok": True, "stdout_tail": "abc123\n", "stderr_tail": ""}
     monkeypatch.setattr(ct, "_git", git)
+    monkeypatch.setattr(ct, "data_only", lambda *a: False)  # a base run is needed: the base tree is made when something local runs on it
     with pytest.raises(RuntimeError) as e:
         ct.red_on_base(tmp_path, "base0", "HEAD", ["tests/test_x.py"], ct.Config())
     assert "could not make the base tree" in str(e.value) and "timed out" in str(e.value)
