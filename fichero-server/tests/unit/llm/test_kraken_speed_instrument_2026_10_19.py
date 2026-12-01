@@ -22,6 +22,7 @@ def _resident_state(monkeypatch):
     saved = dict(kr._RESIDENT)
     kr._RESIDENT.clear()
     monkeypatch.setattr(kr, "require_installed", lambda: None)
+    monkeypatch.setattr(kr, "_shim_cross_for_2d", lambda: None)  # the seam shims kraken's segmentation module; CI has no kraken package
     monkeypatch.setattr(kr, "assert_memory_available_for_kraken", lambda: None)
     monkeypatch.setattr(kr, "_release_when_idle", lambda: None)
     yield

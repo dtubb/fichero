@@ -137,6 +137,7 @@ def test_a_kraken_page_of_a_persons_run_gets_fast_threads_and_a_background_one_b
     fake_torch = types.SimpleNamespace(set_num_threads=threads.append, set_num_interop_threads=lambda n: None)
     monkeypatch.setitem(sys.modules, "torch", fake_torch)
     monkeypatch.setattr(kr, "require_installed", lambda: None)
+    monkeypatch.setattr(kr, "_shim_cross_for_2d", lambda: None)  # CI has no kraken package
     monkeypatch.setattr(kr, "assert_memory_available_for_kraken", lambda: None)
     monkeypatch.setattr(kr, "_release_when_idle", lambda: None)
     monkeypatch.setattr(kr, "bound_native_thread_pools", lambda n: None)
