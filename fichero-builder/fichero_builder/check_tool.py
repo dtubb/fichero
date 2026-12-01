@@ -2663,6 +2663,9 @@ PINNED_NAMES = ("conftest.py", "pytest.ini", ".pytest.ini", "pytest.toml", ".pyt
                 "setup.cfg", ".gitattributes", "ruff.toml", ".ruff.toml")  # every name pytest's findpaths reads (review 6)
 
 
+MANIFEST_NAMES = ("pyproject.toml", "requirements.txt", "uv.lock", "Package.resolved")  # what a dependency bump changes: guards read head's copy (#7194)
+
+
 def pinned_violations(root, since: str, head: str, cfg: Config, pinned) -> list[str]:
     """What the diff may not do: change or delete a pinned check file, add or touch a file pytest or Python would
     obey before or instead of the checks (sitecustomize, .pth, a pinned NAME anywhere, a pytest.py / _pytest shadow, a
@@ -2758,6 +2761,8 @@ def _overlay_files(pinned, cfg: Config, data_from_head: tuple, stricter_from_hea
     for f in _lines(pinned, "ls-files") or []:
         if f.startswith(cfg.check_paths):
             if (f in data_from_head and f.endswith(".json")) or f in stricter_from_head:  # stricter: see `stricter_files`
+                continue
+            if Path(f).name in MANIFEST_NAMES:  # a manifest is data the guards read, not a check: pinned_violations already refuses an unapproved change to it
                 continue
             if (Path(pinned) / f).is_symlink():
                 raise RuntimeError(f"pinned file {f} is a symlink: refused")
