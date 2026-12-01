@@ -22,8 +22,11 @@ def _run_with(client, monkeypatch, name, *, only_correct=False, calls=None):
     def raising(*args, **kwargs):
         if calls is not None:
             calls.append(name)
-        card = next((a for a in args if isinstance(a, dict) and "steps" in a and "card" in a), None)
-        if only_correct and (card is None or "correct" not in card["steps"]):
+        # The step or card the call is about: a dict whose `steps` lists step names. Only `correct` raises, so the
+        # run's first step reads and holds nothing back (#6673 holds `correct` when an earlier step fails).
+        named = next((a for a in args if isinstance(a, dict) and isinstance(a.get("steps"), list)
+                      and all(isinstance(n, str) for n in a["steps"])), None)
+        if only_correct and (named is None or "correct" not in named["steps"]):
             return real(*args, **kwargs)
         raise TypeError(BOOM)
 
@@ -68,7 +71,7 @@ def test_an_error_in_the_recount_still_checks_the_steps_pages_and_the_run_says_s
 
     real_after = runner._after_the_step
     monkeypatch.setattr(runner, "_after_the_step", lambda *a, **k: (seen.append("after"), real_after(*a, **k))[1])
-    run_ = _run_with(client, monkeypatch, "_recount_on_the_folder")
+    run_ = _run_with(client, monkeypatch, "_recount_on_the_folder", only_correct=True)
     stored = _stored(db, run_)[("correct",)]
     assert stored["state"] == "partial" and stored["failed_ids"], stored
     assert "after" in seen, "the failure accounting still ran"
@@ -78,7 +81,7 @@ def test_an_error_in_the_recount_still_checks_the_steps_pages_and_the_run_says_s
 
 
 def test_an_error_checking_a_steps_pages_does_not_leave_it_reading_done(client, db, pages, steps, with_material, monkeypatch):  # noqa: F811
-    run_ = _run_with(client, monkeypatch, "_after_the_step")
+    run_ = _run_with(client, monkeypatch, "_after_the_step", only_correct=True)
     stored = _stored(db, run_)[("correct",)]
     assert stored["state"] == "partial" and stored["failed_ids"], stored
     assert run_["state"] == "failed" and run_["reason"].startswith("Done with failures"), run_["reason"]
@@ -96,7 +99,8 @@ def test_a_run_that_finished_stays_done_when_only_its_summary_fails(client, db, 
 def test_an_error_in_the_plan_ends_the_run_in_plain_words_with_its_work_kept(client, db, pages, steps, with_material, monkeypatch):  # noqa: F811
     run_ = _run_with(client, monkeypatch, "_tree")
     assert run_["state"] == "failed"
-    assert "stopped on an error in Fichero" in run_["reason"] and "kept" in run_["reason"], run_["reason"]
+    # The run's reason is the failure table's row words for a bug (#6354); the job's own log line keeps "work kept".
+    assert run_["reason"] == "Something went wrong in Fichero", run_["reason"]
     _plain(run_)
 
 
@@ -119,7 +123,7 @@ def test_the_step_list_keeps_a_stored_partial_over_its_jobs_done_6319(client, db
     from fichero_server.execution import jobs
     from fichero_server.recipes import runner
 
-    run_ = _run_with(client, monkeypatch, "_after_the_step")
+    run_ = _run_with(client, monkeypatch, "_after_the_step", only_correct=True)
     correct = _stored(db, run_)[("correct",)]
     assert jobs.read_job(db, correct["child_id"])["state"] == "done"  # its job did finish
     assert _states(run_)[("correct",)]["state"] == "partial", _states(run_)[("correct",)]
@@ -136,7 +140,7 @@ def _lost_pages_run(client, db, monkeypatch):
     from fichero_server.execution import jobs
     from fichero_server.workflows import run_account
 
-    run_ = _run_with(client, monkeypatch, "_after_the_step")
+    run_ = _run_with(client, monkeypatch, "_after_the_step", only_correct=True)
     detail = json.loads(jobs.read_job(db, run_["job_id"])["detail"])
     step = next(s for s in detail["steps"] if s["steps"] == ["correct"])
     step.update(failed_pages=[{"page": "IMG_1", "reason": "no lines"}], pages_lost=1, why="0 of 1 pages done; 1 failed",
@@ -170,7 +174,7 @@ def test_the_plan_offers_a_partial_step_in_its_words_beside_a_proposal_6319(clie
 
     from fichero_server.recipes.project import write_proposed
 
-    _run_with(client, monkeypatch, "_after_the_step")
+    _run_with(client, monkeypatch, "_after_the_step", only_correct=True)
     write_proposed(Path(db.path).parent, {"layers": ["entities"], "steps": ["names"]})
     runs = {tuple(r["steps"]): r for r in client.get("/api/recipes/project/start").json()["runs"]}
     assert runs[("correct",)]["last_run"] == "partial" and runs[("correct",)]["note"].startswith("partial last time"), runs
@@ -179,6 +183,6 @@ def test_the_plan_offers_a_partial_step_in_its_words_beside_a_proposal_6319(clie
 @pytest.mark.parametrize("state", ["failed", "cancelled"])
 def test_a_job_that_failed_or_stopped_still_overrides_a_stored_partial_6319(client, db, pages, steps, with_material, monkeypatch, state):  # noqa: F811
     """Only a job that reads `done` leaves the stored partial in place; a failed or cancelled job is what the step reads."""
-    run_ = _run_with(client, monkeypatch, "_after_the_step")
+    run_ = _run_with(client, monkeypatch, "_after_the_step", only_correct=True)
     db.execute("UPDATE jobs SET state = ? WHERE id = ?", (state, _stored(db, run_)[("correct",)]["child_id"]))
     assert _states(client.get(f"/api/recipes/project/runs/{run_['job_id']}").json())[("correct",)]["state"] == state
