@@ -122,7 +122,7 @@ RANGES = {"30": 30, "90": 90, "all": None}  # the history pages: 30 days by defa
 def views(rng: str = "30", today: str = "") -> dict:
     """The console's History page over a range: a day a bucket for 30 and 90 days, a week a bucket for All. Landings, cost (by
     model), checks (green and red), alerts by kind (the text before its first `;`, numbers masked, as the Alerts page groups them),
-    per-rung times, and per-lane totals."""
+    per-rung times, per-lane totals, and the trains' hosted Swift verdicts against the local ones (`ci_swift`)."""
     days = RANGES.get(rng, 30)
     unit = "week" if days is None else "day"
     since = "TIMESTAMP '1970-01-01'" if days is None else (f"(DATE '{today}' - INTERVAL {days - 1} DAY)" if today else f"(current_date - INTERVAL {days - 1} DAY)")
@@ -131,7 +131,8 @@ def views(rng: str = "30", today: str = "") -> dict:
     first = query(f"SELECT {b} b FROM rows WHERE {w} AND ts IS NOT NULL ORDER BY ts LIMIT 1")
     last = query(f"SELECT {b} b FROM rows WHERE {w} AND ts IS NOT NULL ORDER BY ts DESC LIMIT 1")
     if not first:
-        return {"range": rng, "unit": unit, "buckets": [], "landings": [], "cost": {}, "checks": {}, "alerts": {}, "rungs": [], "lanes": [], "phases": [], "runners": [], "hand_landings": 0}
+        return {"range": rng, "unit": unit, "buckets": [], "landings": [], "cost": {}, "checks": {}, "alerts": {}, "rungs": [], "lanes": [], "phases": [], "runners": [], "hand_landings": 0,
+                "ci_swift": {"agreed": 0, "disagreed": 0, "not_compared": 0}}
     buckets = [r["b"] for r in query(f"SELECT strftime(g, '%Y-%m-%d') b FROM generate_series(date_trunc('{unit}', TIMESTAMP '{first[0]['b']}'), "
                                      f"TIMESTAMP '{last[0]['b']}', INTERVAL 1 {unit}) t(g)")]
 
@@ -169,6 +170,9 @@ def views(rng: str = "30", today: str = "") -> dict:
         "phases": sorted(phases, key=lambda r: order.index(r["phase"])),
         "runners": query(f"SELECT runner, count(*) rungs, round(sum({secs}), 1) AS seconds FROM rows WHERE {w} AND event = 'activity' AND state = 'rung' "
                          f"AND runner IS NOT NULL GROUP BY runner ORDER BY seconds DESC NULLS LAST"),
+        "ci_swift": query(f"SELECT count(*) FILTER (WHERE a = 'true') agreed, count(*) FILTER (WHERE a = 'false') disagreed, "
+                          f"count(*) FILTER (WHERE a IS NULL) not_compared FROM (SELECT json_extract_string(raw, '$.ci.swift.agreed') a FROM rows "
+                          f"WHERE {w} AND event = 'train' AND json_extract(raw, '$.ci.swift') IS NOT NULL)")[0],
         "hand_landings": query(f"SELECT count(*) n FROM landed l WHERE l.ts >= {since} AND NOT EXISTS (SELECT 1 FROM checks c WHERE json_extract_string(c.raw, '$.head') = l.sha)")[0]["n"],
         "lanes": query(f"SELECT lane, count(*) FILTER (WHERE event = 'queue' AND state = 'landed') landings, round(sum(usd) FILTER (WHERE event = 'cost'), 2) usd, "
                        f"count(*) FILTER (WHERE event = 'queue' AND state = 'red') reds FROM rows WHERE {w} AND lane IS NOT NULL AND lane <> '-' "

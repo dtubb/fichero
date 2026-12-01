@@ -107,7 +107,7 @@ class Config:
     swift_tests: tuple = ()             # the build tool's argv up to the action (project, scheme, destination, -testPlan fichero): `swift_tests()` appends build-for-testing, then test-without-building
     rungs: tuple = ()                   # [check].rungs: the rungs to run, in this order, by name (RUNGS and the [[check.rung]] names); () = every RUNGS rung
     rung: tuple = ()                    # [[check.rung]]: {name, argv, timeout_s}: a rung that runs argv in the scratch tree, green on exit 0
-    actions: tuple = ()                 # [check].actions: rungs a GitHub Actions run of the batch head may supply (only "unit"); () = all on the Macs
+    actions: tuple = ()                 # [check].actions: rungs a GitHub Actions run of the batch head may supply ("unit", "guards"); () = all on the Macs
     actions_timeout_s: float = 1500     # how long to wait for that run before the rung runs on the Macs
     engine_repo: str = ""               # the engine-owned repository check and land judge from: outside every home dir, readable by the jailed user ("" = the caller names one)
 
@@ -970,13 +970,18 @@ def untouched_guards(found: list[Path], root: Path, cfg: Config, changed: list[s
     return out
 
 
+def _found_guards(root: Path, cfg: Config) -> list[Path]:
+    """The guard scripts the glob finds, less the skip list (review-2 H10: skipped ones do not count toward min_guards)."""
+    return [s for s in sorted(root.glob(cfg.guard_glob)) if s.stem not in cfg.guard_skip]
+
+
 def _guards(root, cfg: Config, changed: list[str] | None = None) -> dict:
     """Every guard script matching the project's glob and not in its skip list. Fewer than `min_guards` found =
     blind = not green."""
     root = Path(root)
     if not cfg.guard_glob:
         return {"ok": True, "reason": "skipped: not configured", "results": []}
-    found = [s for s in sorted(root.glob(cfg.guard_glob)) if s.stem not in cfg.guard_skip]  # review-2 H10: skipped ones do not count
+    found = _found_guards(root, cfg)
     if len(found) < cfg.min_guards:
         return {"ok": False, "reason": f"fewer than {cfg.min_guards} guards to run ({len(found)}): blind is not green",
                 "results": []}
@@ -2552,6 +2557,47 @@ def from_actions(rung: str, root, head: str, cfg: Config, local, pinned, since: 
             "stdout_tail": f"from GitHub run {res['run']}: step {actions.STEP!r} {res['conclusion']}", "stderr_tail": "" if res["ok"] else res["lines"]}
 
 
+_MAC_ONLY = re.compile(r"\b(swiftlint|xcodebuild|xcrun)\b")  # a guard naming these needs the Mac's tools: never sent to the Linux runner
+
+
+def guards_from_actions(root, head: str, pinned_sha: str, cfg: Config, tree, changed: list[str] | None, local, scan,
+                        lane: str = "", *, since: str = "", pinned=None) -> dict:
+    """local.speed.guards-may-come-from-actions: with "guards" in [check].actions, the portable guards of `tree` (the ones the diff
+    selects, none naming swiftlint or the Xcode tools) run in guards.yml over the batch head with `pinned_sha`'s check paths over it
+    (actions.fetch_guards); a green there leaves `local` (the local rung, given a Config) only the Mac-only guards, and the hosted rows
+    join its result. A red, no run in actions_timeout_s, a push blocker (`pinned` = the pinned dir, `scan()` = the security row) or too
+    few guards found runs `local(cfg)`, the whole rung, with a journal row saying why: a hosted red counts only when red here."""
+    if "guards" not in cfg.actions or not cfg.guard_glob:
+        return local(cfg)
+    tree = Path(tree)
+    found = _found_guards(tree, cfg)
+    if len(found) < cfg.min_guards:
+        return local(cfg)  # its blind red
+    if cfg.guards_by_diff and changed is not None:
+        found = [s for s in found if s not in untouched_guards(found, tree, cfg, changed)]
+
+    def mac_only(s: Path) -> bool:
+        try:
+            return bool(_MAC_ONLY.search(s.read_text(errors="replace")))
+        except OSError:
+            return True
+    portable = sorted(s.stem for s in found if not mac_only(s))
+    if not portable:
+        return local(cfg)
+    if why := push_blocker(root, pinned, since, head, scan()):
+        journal.append("check", state="actions-local", rung="guards", head=head, reason="not pushed: " + why)
+        return local(cfg)
+    res = actions.fetch_guards(root, head, actions.lane_branch(root, lane, head), pinned_sha, portable, cfg.actions_timeout_s)
+    if res["state"] != "green":
+        why = res.get("why") or f"GitHub run {res.get('run')} red: the whole rung runs here, where a red counts"
+        journal.append("check", state="actions-local", rung="guards", head=head, reason=why)
+        return local(cfg)
+    rest = local(replace(cfg, guard_skip=frozenset(cfg.guard_skip) | set(portable), min_guards=0))
+    hosted = [{"name": n, "argv": [], "ok": True, "exit_code": 0, "seconds": 0, "actions_run": res["run"],
+               "stdout_tail": f"green in GitHub run {res['run']}", "stderr_tail": ""} for n in portable]
+    return {**rest, "results": hosted + list(rest.get("results") or []), "actions_run": res["run"]}
+
+
 def rung_not_run(r: dict) -> bool:
     """A rung that was skipped, refused or could not run is "not run" on the ladder and the console, never ok/green."""
     return bool(r.get("not_run") or r.get("skipped"))
@@ -2907,13 +2953,26 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
         if tests and not HEAD_GREEN_ONLY[0] and green_only:
             journal.append("auto", rule="red-on-base-tests-only", head=head, file=",".join(tests),
                            detail="every changed path is a test, a tests directory file or a Markdown file: no red owed; the tests run green on head")
-        seen: dict = {}  # the security row, read by `unit` before it may push the head
+        seen: dict = {}  # the security row, read by `unit` and the hosted guards before they may push the head
+
+        def scan() -> dict:  # run once: the hosted guards may need it before the security rung's turn
+            if "security" not in seen:
+                seen["security"] = security(tree, since, head, names, cfg)
+            return seen["security"]
+
+        def guards_rung() -> dict:
+            local = lambda c: guards_on_current_base(root, since, head, pinned, c, tree, data_from_head=tuple(guard_data), stricter_from_head=stricter)  # noqa: E731
+            if guard_data or stricter:  # the hosted overlay is the pinned copy alone: a head's own guard data or stricter guard stays here
+                return local(cfg)
+            changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
+            return guards_from_actions(root, head, (_lines(pinned, "rev-parse", "HEAD") or [""])[0], cfg, tree, changed, local, scan, lane,
+                                       since=since, pinned=pinned)
         out = ladder(pick_rungs([
             ("ready", lambda: ready(tree, cfg)),
             ("diff-bound", lambda: diff_bound(root, since, head, cfg, maintainer)),
             ("red-on-base", lambda: red_on_base_rung(root, since, head, names, tests, whole, cfg, own, approve_red, green_only)),
-            ("guards", lambda: guards_on_current_base(root, since, head, pinned, cfg, tree, data_from_head=tuple(guard_data), stricter_from_head=stricter)),
-            ("security", lambda: seen.setdefault("security", security(tree, since, head, names, cfg))),
+            ("guards", guards_rung),
+            ("security", scan),
             ("unit", lambda: from_actions("unit", root, head, cfg, lambda: unit(own, [f for _s, _m, f in _changes(root, since, head)], cfg), pinned, since, seen.get("security"), lane)),
             ("contract-current", lambda: contract_current(tree, names, cfg)),
             ("since-guards", lambda: since_guards(tree, since, names, cfg)),

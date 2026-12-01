@@ -1,0 +1,101 @@
+name: Guards
+
+# Spec: docs/contributor_manual/specs/harness/building-fichero-locally.md (local.speed.guards-may-come-from-actions).
+# The guards rung of a lane check, run here when [check].actions lists "guards". Only the builder's loop starts it (gh workflow run
+# from builder/guards, the pinned land-branch commit: never the batch's own copy of this file, and never the land branch, whose
+# Actions cache scope tests.yml restores while the batch's code runs here), with the batch head, the pinned sha the ladder judges by, the
+# guards the ladder chose and a key that names the run. The tree is the batch head with the PINNED sha's check paths over it: a
+# batch never edits the guard that judges it. No secret: the token is read-only and is not left in the checkout.
+on:
+  workflow_dispatch:
+    inputs:
+      head:
+        description: 'The batch head (40-hex sha)'
+        required: true
+      pinned:
+        description: 'The pinned sha whose check paths judge it'
+        required: true
+      guards:
+        description: 'Space-separated guard names (check_*)'
+        required: true
+      key:
+        description: 'The builder key in the run name'
+        required: true
+
+run-name: guards ${{ inputs.key }}
+
+permissions:
+  contents: read
+
+jobs:
+  guards:
+    name: Guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      HEAD_SHA: ${{ inputs.head }}
+      PINNED_SHA: ${{ inputs.pinned }}
+      GUARDS: ${{ inputs.guards }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The batch head with the pinned copy's check files over it
+        run: |
+          # overlay: from here
+          for v in "$HEAD_SHA" "$PINNED_SHA"; do
+            [[ "$v" =~ ^[0-9a-f]{40}$ ]] || { echo "not a 40-hex sha: $v"; exit 1; }
+          done
+          git checkout -q --detach "$HEAD_SHA"
+          paths="$(git show "$PINNED_SHA:harness.toml" | python3 -c 'import sys, tomllib; print("\n".join(tomllib.loads(sys.stdin.read())["check"]["check_paths"]))')"
+          while IFS= read -r p; do
+            p="${p%/}"
+            if [[ -n "$p" ]] && git cat-file -e "$PINNED_SHA:$p" 2>/dev/null; then
+              git checkout -q "$PINNED_SHA" -- "$p"
+            fi
+          done <<< "$paths"
+          # overlay: to here
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false  # the batch's own code runs in this job: setup-uv saves nothing; any cache this job could write lands in builder/guards' scope, which no workflow restores
+          python-version: '3.12'
+      - name: Install the engine
+        working-directory: fichero-server
+        run: uv sync --frozen --all-extras
+      - name: Guards
+        run: |
+          uv run --project fichero-server --frozen --no-sync python - <<'DRIVER'
+          # each guard as check_tool._isolated runs it on the Macs: python -I, the tree's paths after site, its own base dir and timeout
+          import os, re, shutil, subprocess, sys, tempfile, tomllib
+          from pathlib import Path
+          root = Path.cwd()
+          c = tomllib.loads((root / "harness.toml").read_text())["check"]
+          names = os.environ["GUARDS"].split()
+          if bad := [n for n in names if not re.fullmatch(r"check_[A-Za-z0-9_]+", n)]:
+              print(f"not a guard name: {bad}", flush=True)
+              sys.exit(1)
+          red = False
+          for n in names:
+              s = root / "scripts" / f"{n}.py"
+              if not s.is_file():
+                  print(f"GUARD {n} red: scripts/{n}.py is not in the tree", flush=True)
+                  red = True
+                  continue
+              paths = [str(s.parent), *[str(root / p) for p in c.get("python_path", [])]]
+              code = ("import sys, runpy; i = next((n for n, p in enumerate(sys.path) if 'site-packages' in p), len(sys.path)); "
+                      f"sys.path[i:i] = {paths!r}; runpy.run_path({str(s)!r}, run_name='__main__')")
+              b = tempfile.mkdtemp()
+              env = {**os.environ, **({c["base_path_env"]: b} if c.get("base_path_env") else {})}
+              print(f"== {n}", flush=True)
+              try:
+                  ok = subprocess.run([sys.executable, "-I", "-c", code], cwd=root, env=env, timeout=c.get("guard_timeout_s", 60)).returncode == 0
+              except subprocess.TimeoutExpired:
+                  print(f"{n} timed out after {c.get('guard_timeout_s', 60)} s", flush=True)
+                  ok = False
+              finally:
+                  shutil.rmtree(b, ignore_errors=True)
+              red = red or not ok
+              print(f"GUARD {n} {'green' if ok else 'red'}", flush=True)
+          sys.exit(1 if red else 0)
+          DRIVER

@@ -1477,6 +1477,15 @@ Spec-change: manager (owner asked 2026-11-26 for hosted CI in the flow).
   until `builder rung-stats --flow` shows, over the last seven days of `report` rows, that CI's 90th percentile is
   under `wait_min` and that it disagreed with the local result on at most one train in twenty; `--flow` prints that
   line once report rows exist. Tests: `fichero-builder/tests/test_ci_train.py::test_in_report_mode_the_train_lands_on_its_local_rungs_and_records_each_check_and_its_agreement`, `fichero-builder/tests/test_ci_train.py::test_in_required_mode_a_green_local_train_with_a_red_or_missing_check_does_not_land`, `fichero-builder/tests/test_ci_train.py::test_required_is_refused_until_seven_days_of_report_rows_meet_the_time_and_agreement_bars`. Serves: reliable.
+- `local.ci.train-swift-compared-in-report` [OK] (#6589; built 2026-12-01; off with [ci]; the switch to `required` for Swift is the owner's, after a week of agreement) — with `[ci].train` set, the train's
+  journal row's `ci` gains `swift`: the verdict of the tests workflow's `Swift build and unit tests` job on the hosted
+  macOS image (`xcode-27`: macOS 27, Xcode 27) at the candidate, beside the verdict of the train's own `build` and
+  `swift-tests` rungs. Each side is green when both its build and its tests passed, red when one failed, and not run
+  when they were skipped (the image has no Xcode 27), the job did not run (the candidate touches no Swift) or the API
+  could not be reached; `agreed` is set only when both ran, with the hosted job's minutes. The local result decides the
+  train. The History view counts, over its range, the trains whose Swift verdicts agreed, disagreed and were not
+  compared. UI tests (the `ui` rung), the DMG, signing and anything needing a GUI session do not run on the hosted
+  image. Tests: `fichero-builder/tests/test_ci_train.py::test_in_report_mode_the_trains_swift_verdicts_hosted_and_local_are_both_recorded`, `fichero-builder/tests/test_history_index.py::test_the_history_view_counts_the_trains_swift_verdicts_agreed_disagreed_and_not_compared`. Serves: reliable.
 - `local.ci.red-is-retried-once-and-judged-against-base` [OK] (#6589; built 2026-11-26; off with [ci]) — a required check that fails is sorted before
   it counts. Infrastructure (no runner acquired, a cancelled or timed-out job, a failure in a set-up step before any
   test ran): its failed jobs are re-run once; a second such failure is not run, with one alert, and
@@ -5125,14 +5134,22 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   step, whichever comes first, and is parked then. Today a cap parks a session mid-step: 158 sessions, 979 USD. Not to
   be built before the owner answers question 2 of the review (the day cap may be passed by a bounded amount). Test: an
   owed test in fichero-builder/tests/test_watcher.py (at 91% no step starts; a writing session ends at DONE). (#6589)
-- `local.speed.guards-may-come-from-actions` [GAP] — with `guards` in `[check].actions`, the guards rung of a batch may
+- `local.speed.guards-may-come-from-actions` [OK] — with `guards` in `[check].actions`, the guards rung of a batch may
   be supplied by a GitHub Actions run of the batch head in which every guard script and its data files come from the
   pinned copy's sha, never from the batch; the run executes the guards the ladder would run for that diff. No verdict
   in `actions_timeout_s`, or a run whose guard set differs from the ladder's, runs the rung on the Macs. A red guard
   goes back to the step as a local red does. Today only `unit` may come from Actions, and guards are 179.2 h of 472.5.
   Not to be built before the owner answers question 3 of the review (hosted minutes). Test: an owed test in
   fichero-builder/tests/test_ci_train.py (a batch that edits a guard is judged by the pinned one; a late run falls back
-  to the local rung). (#6589)
+  to the local rung). (#6589) Built: the loop pushes the pinned land-branch commit to
+  `builder/guards`, a ref no other workflow runs on, and dispatches `.github/workflows/guards.yml` from there, never the
+  batch's copy and never the land branch (the batch's code could write Actions caches in that ref's scope), with the head, the pinned sha, the guard names and a key of the three in
+  the run's name, so a run of another guard set is never read (`actions.fetch_guards`); the workflow lays the pinned
+  sha's `[check].check_paths` over the head and runs each guard as `python -I` with its own base dir and timeout, starts
+  only on `workflow_dispatch`, needs no secret and keeps no token in the checkout. A guard naming swiftlint or the Xcode
+  tools stays on the Macs; a hosted red, a cancelled or late run, a push blocker, too few guards, or a batch with its own
+  guard data or a stricter guard runs the whole rung on the Macs with an `actions-local` row, and that result is the
+  verdict (`check_tool.guards_from_actions`). The owner answered question 3 on 2026-12-01 (hosted minutes are free).
 
 ## Build order
 

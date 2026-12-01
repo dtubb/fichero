@@ -161,3 +161,16 @@ def test_the_history_endpoint_answers_each_range_and_the_page_offers_them(state,
         srv.shutdown()
     page = console.PAGE.read_text()
     assert '["history", "History"]' in page and '[["30", "30 days"], ["90", "90 days"], ["all", "All"]]' in page and 'useState("30")' in page
+
+
+def test_the_history_view_counts_the_trains_swift_verdicts_agreed_disagreed_and_not_compared(state):
+    """local.ci.train-swift-compared-in-report: the hosted Swift verdict beside the local one, per train row in the range."""
+    rows = [{"ts": "2026-11-20T10:00:00", "event": "train", "id": f"t{i}", "result": "green",
+             "ci": {"mode": "report", "swift": {"hosted": h, "local": "green", "agreed": a, "minutes": 30}}}
+            for i, (h, a) in enumerate([("green", True), ("green", True), ("red", False), ("not-run", None)])]
+    rows.append({"ts": "2026-11-21T10:00:00", "event": "train", "id": "old", "result": "green"})  # a train before the comparison
+    rows.append({"ts": "2026-08-01T10:00:00", "event": "train", "id": "t-old", "ci": {"swift": {"agreed": False}}})
+    put(journal.path(), *rows)
+    history.update()
+    assert history.views("30", "2026-11-28")["ci_swift"] == {"agreed": 2, "disagreed": 1, "not_compared": 1}
+    assert history.views("all", "2026-11-28")["ci_swift"]["disagreed"] == 2

@@ -1,6 +1,7 @@
 """local.ci.*: hosted CI in the flow; GitHub is a fake (FakeHosted), the clock too."""
 from __future__ import annotations
 
+import re
 import time
 
 import pytest
@@ -292,3 +293,228 @@ def test_the_repos_ci_table_caps_xcode_cloud_at_24_hours_and_leaves_actions_unca
     assert cfg.xcode_cloud_hours_month == 24 and cfg.actions_minutes_month == 0, "Actions is free on a public repo: no cap"
     assert cfg.train == "off" and cfg.nightly is False
     assert ci.problems(ci.Cfg(train="report", xcode_cloud_hours_month=cfg.xcode_cloud_hours_month), []) == []
+
+
+# --- local.speed.guards-may-come-from-actions --------------------------------------------------------------------------------
+
+def _guards_wf() -> str:
+    from pathlib import Path
+    return (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "guards.yml").read_text()
+
+
+def _between(text: str, start: str, end: str) -> str:
+    """The dedented lines of the workflow between the line holding `start` and the line holding `end`."""
+    import textwrap
+    return textwrap.dedent(text.split(start, 1)[1].split("\n", 1)[1].split(end, 1)[0].rsplit("\n", 1)[0])
+
+
+def _git(cwd, *a):
+    import subprocess
+    return subprocess.run(["git", "-C", str(cwd), "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_a_batch_that_edits_a_guard_is_judged_by_the_pinned_one(tmp_path):
+    """The workflow's own overlay and driver, run here: the batch rewrote check_a to pass and check_paths to drop scripts/; the pinned
+    copy's check_a runs, red, and the driver names it."""
+    import os
+    import subprocess
+    import sys
+    r = tmp_path / "r"
+    (r / "scripts").mkdir(parents=True)
+    _git(tmp_path, "init", "-q", str(r))
+    (r / "harness.toml").write_text('[check]\ncheck_paths = ["scripts/", "harness.toml"]\npython_path = []\nguard_timeout_s = 30\nbase_path_env = "FB"\n')
+    (r / "scripts" / "check_a.py").write_text("import sys\nprint('pinned check_a: red')\nsys.exit(1)\n")
+    (r / "scripts" / "check_b.py").write_text("import os\nassert os.environ['FB']\nprint('b ok')\n")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-q", "-m", "pinned")
+    pinned = _git(r, "rev-parse", "HEAD")
+    (r / "scripts" / "check_a.py").write_text("print('the batch says green')\n")
+    (r / "harness.toml").write_text('[check]\ncheck_paths = ["harness.toml"]\n')
+    (r / "code.py").write_text("x = 1\n")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-q", "-m", "batch")
+    head = _git(r, "rev-parse", "HEAD")
+    wf = _guards_wf()
+    # the runner's python3 has tomllib (3.12 on ubuntu-latest); a check machine's /usr/bin/python3 may be 3.9: use this one
+    env = {**os.environ, "HEAD_SHA": head, "PINNED_SHA": pinned, "GUARDS": "check_a check_b",
+           "PATH": os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")}
+    subprocess.run(["bash", "-euo", "pipefail", "-c", _between(wf, "# overlay: from here", "# overlay: to here")], cwd=r, env=env, check=True, capture_output=True)
+    assert (r / "scripts" / "check_a.py").read_text().startswith("import sys"), "the pinned guard is in the tree, not the batch's"
+    assert (r / "code.py").exists(), "the rest of the tree is the batch head"
+    driver = _between(wf, "<<'DRIVER'", "DRIVER")
+    out = subprocess.run([sys.executable, "-c", driver], cwd=r, env=env, capture_output=True, text=True)
+    assert out.returncode == 1 and "GUARD check_a red" in out.stdout and "GUARD check_b green" in out.stdout, out.stdout + out.stderr
+    env["GUARDS"] = "check_b ../x"
+    bad = subprocess.run([sys.executable, "-c", driver], cwd=r, env=env, capture_output=True, text=True)
+    assert bad.returncode == 1 and "not a guard name" in bad.stdout + bad.stderr, "a name that is not a guard is refused, never run"
+    env["GUARDS"] = "check_zz"
+    missing = subprocess.run([sys.executable, "-c", driver], cwd=r, env=env, capture_output=True, text=True)
+    assert missing.returncode == 1 and "GUARD check_zz red" in missing.stdout, "a guard the tree lacks is red, never skipped"
+
+
+def test_the_guards_workflow_needs_no_secret_and_runs_only_when_dispatched():
+    wf = _guards_wf()
+    on = wf.split("\non:\n", 1)[1].split("\n\n", 1)[0]
+    assert "workflow_dispatch:" in on and "push:" not in on and "pull_request" not in on, "only the loop's dispatch starts it: fork-safe"
+    assert "secrets." not in wf and "permissions:\n  contents: read" in wf
+    assert "persist-credentials: false" in wf, "no token is left in the checkout the batch's code runs in"
+    assert "enable-cache: false" in wf and "actions/cache" not in wf, "the batch's code runs here: nothing it writes is saved in the land branch's cache"
+    assert "run-name: guards ${{ inputs.key }}" in wf
+    assert "${{ inputs." not in wf.split("steps:", 1)[1], "inputs reach the scripts as environment variables, never spliced into a shell line"
+
+
+class GuardsHosted(FakeHosted):
+    """Dispatched runs of guards.yml: `seq` is a list of run lists, one per read (the last repeats)."""
+
+    def __init__(self, seq, jobs_of=None):
+        super().__init__(jobs_of=jobs_of)
+        self.seq, self.dispatched = seq, []
+
+    def dispatch(self, ref, inputs=None, workflow=None):
+        self.dispatched.append((workflow, ref, inputs))
+
+    def runs(self, workflow):
+        self.calls.append(("runs", workflow))
+        return self.seq.pop(0) if len(self.seq) > 1 else self.seq[0]
+
+
+def _run(key, conclusion, rid=9):
+    return {"id": rid, "title": f"guards {key}", "status": "completed", "conclusion": conclusion}
+
+
+def test_the_hosted_run_is_dispatched_from_the_guards_ref_at_the_pinned_sha_with_the_ladders_guards(state, monkeypatch):
+    from fichero_builder import actions
+    monkeypatch.setattr(actions, "POLL_S", 0)
+    head, pin = "a" * 40, "b" * 40
+    key = actions.guards_key(head, pin, ["check_y", "check_x"])
+    assert key == actions.guards_key(head, pin, ["check_x", "check_y"]) != actions.guards_key(head, pin, ["check_x"])
+    h = GuardsHosted([[_run("other", "failure", 8)], [_run("other", "failure", 8), _run(key, "success")]])
+    got = actions.fetch_guards(".", head, "lane-x", pin, ["check_y", "check_x"], 30, h=h)
+    assert got["state"] == "green" and got["run"] == 9
+    assert h.calls[:2] == [("push", head, "lane-x"), ("push", pin, "builder/guards")], \
+        "the head is on origin before the run checks it out, and the guards ref is the pinned (land branch) commit"
+    assert h.dispatched == [("guards.yml", "builder/guards", {"head": head, "pinned": pin, "guards": "check_x check_y", "key": key})], \
+        "the workflow comes from the guards ref: never the batch's copy, never the land branch's cache scope"
+    red = GuardsHosted([[_run(key, "failure")]])
+    assert actions.fetch_guards(".", head, "lane-x", pin, ["check_x", "check_y"], 30, h=red)["state"] == "red"
+    cancelled = GuardsHosted([[_run(key, "cancelled")]])
+    assert actions.fetch_guards(".", head, "lane-x", pin, ["check_x", "check_y"], 30, h=cancelled)["state"] == "none"
+
+
+def test_no_other_workflow_runs_on_the_guards_ref():
+    """The batch's code runs in guards.yml and can write Actions caches in its ref's scope: no workflow that restores caches may run
+    on that ref, so every push trigger names its branches and none matches it."""
+    import fnmatch
+    from pathlib import Path
+    from fichero_builder import actions
+    wfs = [p for p in (Path(__file__).resolve().parents[2] / ".github" / "workflows").glob("*.y*ml") if p.name != actions.GUARDS_WORKFLOW]
+    assert wfs
+    for p in wfs:
+        on = p.read_text().split("\non:\n", 1)[1]
+        on = on[:next((m.start() for m in re.finditer(r"^\S", on, re.M)), len(on))]
+        if "\n  push:" not in "\n" + on:
+            continue
+        push = on.split("  push:\n", 1)[1]
+        push = push[:next((m.start() for m in re.finditer(r"^  \S", push, re.M)), len(push))]
+        m = re.search(r"^    branches:\s*\[([^\]]*)\]", push, re.M)
+        assert m, f"{p.name}: a push trigger with no branch list runs on {actions.GUARDS_REF}"
+        pats = [x.strip().strip("'\"") for x in m.group(1).split(",")]
+        assert not [x for x in pats if fnmatch.fnmatch(actions.GUARDS_REF, x)], f"{p.name} runs on {actions.GUARDS_REF}"
+
+
+def test_a_late_or_missing_hosted_guards_run_is_no_verdict(state, monkeypatch):
+    from fichero_builder import actions
+    monkeypatch.setattr(actions, "POLL_S", 0)
+    t = iter(range(0, 10_000, 10))
+    monkeypatch.setattr(actions.time, "monotonic", lambda: next(t))
+    h = GuardsHosted([[_run("someone-else", "success")]])
+    got = actions.fetch_guards(".", "a" * 40, "lane-x", "b" * 40, ["check_x"], 30, h=h)
+    assert got["state"] == "none" and "30" in got["why"]
+    assert actions.fetch_guards(".", "a" * 40, "", "b" * 40, ["check_x"], 30, h=GuardsHosted([[]]))["state"] == "none", "no lane branch"
+
+
+def _guard_tree(tmp_path):
+    t = tmp_path / "tree"
+    (t / "scripts").mkdir(parents=True)
+    (t / "scripts" / "check_py.py").write_text("print('ok')\n")
+    (t / "scripts" / "check_lint.py").write_text("import subprocess\nsubprocess.run(['swiftlint'])\n")
+    (t / "scripts" / "check_other.py").write_text("print('ok')\n")
+    return t
+
+
+@pytest.mark.parametrize("hosted", ["green", "red", "none"])
+def test_hosted_guards_supply_the_rung_and_a_red_or_late_run_runs_the_local_rung(state, tmp_path, monkeypatch, hosted):
+    from fichero_builder import actions, check_tool
+    tree = _guard_tree(tmp_path)
+    cfg = check_tool.Config(actions=("guards",), guard_glob="scripts/check_*.py", min_guards=3)
+    asked, ran = [], []
+    monkeypatch.setattr(check_tool, "push_blocker", lambda *a, **k: "")
+    monkeypatch.setattr(actions, "lane_branch", lambda root, lane, head: f"lane-{lane}")
+
+    def fetch(root, head, branch, pin, names, timeout_s, h=None):
+        asked.append(names)
+        return {"state": hosted, "run": 9, "why": "no run in 1500 s"}
+    monkeypatch.setattr(actions, "fetch_guards", fetch)
+
+    def local(c):
+        ran.append(c)
+        return {"ok": True, "reason": "", "results": [{"name": "check_lint", "ok": True}]}
+    r = check_tool.guards_from_actions(tmp_path, "h" * 40, "p" * 40, cfg, tree, None, local, lambda: {}, "x")
+    assert asked == [["check_other", "check_py"]], "a guard that names swiftlint or the Xcode tools never goes to the Linux runner"
+    assert len(ran) == 1
+    if hosted == "green":
+        assert ran[0].guard_skip >= {"check_other", "check_py"} and ran[0].min_guards == 0, "only the Mac-only guards run here"
+        assert r["ok"] and {x["name"] for x in r["results"]} == {"check_other", "check_py", "check_lint"} and r["actions_run"] == 9
+    else:
+        assert ran[0] is cfg, "a red hosted run is judged by the whole local rung (a hosted red counts only when red here); a late one too"
+        assert [x["rung"] for x in journal.read() if x.get("state") == "actions-local"] == ["guards"]
+
+
+def test_guards_not_listed_in_actions_or_too_few_found_run_locally_with_nothing_sent(state, tmp_path, monkeypatch):
+    from fichero_builder import actions, check_tool
+    tree = _guard_tree(tmp_path)
+    monkeypatch.setattr(actions, "fetch_guards", lambda *a, **k: pytest.fail("nothing is sent"))
+    ran = []
+    local = lambda c: (ran.append(c), {"ok": True, "results": []})[1]  # noqa: E731
+    for cfg in (check_tool.Config(guard_glob="scripts/check_*.py"), check_tool.Config(actions=("guards",), guard_glob="scripts/check_*.py", min_guards=9)):
+        check_tool.guards_from_actions(tmp_path, "h" * 40, "p" * 40, cfg, tree, None, local, lambda: {}, "x")
+    assert len(ran) == 2 and ran[1].min_guards == 9, "too few guards is the local rung's blind red, never a hosted green"
+
+
+# --- local.ci.train-swift-compared-in-report ---------------------------------------------------------------------------------
+
+def _swift_job(build="success", tests="success", seconds=1800):
+    return {"id": 51, "name": "Swift build and unit tests", "conclusion": "success", "seconds": seconds,
+            "steps": [{"name": "Select Xcode", "conclusion": "success"}, {"name": "Build (scheme Dev Local, macOS)", "conclusion": build},
+                      {"name": "Swift unit tests", "conclusion": tests}]}
+
+
+def _swift_res(build=True, tests=True):
+    res = green_res()
+    res.rungs = [{"name": "build", "ok": build, "phase": "train"}, *([{"name": "swift-tests", "ok": tests, "phase": "train"}] if build else []),
+                 {"name": "swift-tests", "ok": True, "phase": "bisect"}]
+    return res
+
+
+@pytest.mark.parametrize("hosted,local,want", [
+    (("success", "success"), (True, True), {"hosted": "green", "local": "green", "agreed": True}),
+    (("success", "failure"), (True, True), {"hosted": "red", "local": "green", "agreed": False}),
+    (("failure", "skipped"), (False, True), {"hosted": "red", "local": "red", "agreed": True}),
+    (("skipped", "skipped"), (True, True), {"hosted": "not-run", "local": "green", "agreed": None}),
+    (None, (True, True), {"hosted": "not-run", "local": "green", "agreed": None}),
+])
+def test_in_report_mode_the_trains_swift_verdicts_hosted_and_local_are_both_recorded(state, hosted, local, want):
+    """The Swift job of tests.yml on the hosted macOS runner beside the train's own build and swift-tests rungs: green only when its
+    build and test steps both succeeded, red when one failed, not run when they were skipped (no Xcode 27 on the image) or the job did
+    not run (the candidate touches no Swift); agreed only when both ran. The local result stands either way."""
+    cfg = ci.Cfg(train="report", xcode_cloud_hours_month=25)
+    checks = [check("train-gate", "success", cid=3)] + ([check("Swift build and unit tests", "success", cid=4, run_id="77")] if hosted else [])
+    h = FakeHosted({"cand": [checks]}, jobs_of={"77": [_swift_job(*hosted)]} if hosted else {})
+    clock = Clock()
+    res = ci.land_on_checks(_swift_res(*local), cfg, h, "base", lambda m: None, clock=clock, sleep=clock.sleep)
+    assert res.result == "green" and res.landed == ["a/1", "b/2"], "report mode: the local result stands"
+    assert {k: res.ci["swift"][k] for k in want} == want
+    assert res.ci["swift"]["minutes"] == (30.0 if hosted else 0)
+    req = ci.land_on_checks(_swift_res(*local), ci.Cfg(train="required", xcode_cloud_hours_month=25), FakeHosted({"cand": [checks]}, jobs_of=h.jobs_of),
+                            "base", lambda m: None, clock=clock, sleep=clock.sleep)
+    assert {k: req.ci["swift"][k] for k in want} == want, "required mode records the comparison too"
