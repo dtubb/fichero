@@ -165,7 +165,7 @@ def test_a_manual_hold_is_a_live_builder_heavy_holder_and_a_dead_one_is_none(tmp
 
 
 def _fit(name, **kw):
-    return {"runner": name, "reachable": True, "cores": 8, "load": 2.0, "free_ram_gb": 10.0, "free_gb": 50.0, "at": 1000.0, **kw}
+    return {"runner": name, "reachable": True, "cores": 8, "load": 2.0, "free_ram_gb": 10.0, "free_gb": 50.0, "swap_mb": 0.0, "at": 1000.0, **kw}
 
 
 def test_ladder_slots_are_the_sum_of_runners_under_the_load_and_memory_limits_and_parallel_is_a_ceiling():

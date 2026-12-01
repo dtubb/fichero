@@ -34,9 +34,13 @@ def machine() -> dict:
     return {"free_mb": free, "pressure": pressure, "load1": round(os.getloadavg()[0], 2)}
 
 
-def swap_mb() -> float | None:
-    """The swap in use, in MB, from `sysctl -n vm.swapusage` ("total = 2048.00M  used = 1023.25M  free = ..."); None when unread."""
-    m = re.search(r"used = ([\d.]+)([MG])", _out(["sysctl", "-n", "vm.swapusage"]))
+SWAP_MB_MAX = 4096  # ponytail: one bound for the Pro and every runner; per machine (`[loop]`/`[check]`) when one needs another
+
+
+def swap_mb(text: str | None = None) -> float | None:
+    """The swap in use, in MB, from `sysctl -n vm.swapusage` ("total = 2048.00M  used = 1023.25M  free = ..."), this Mac's or
+    `text` (a runner's); None when unread."""
+    m = re.search(r"used = ([\d.]+)([MG])", _out(["sysctl", "-n", "vm.swapusage"]) if text is None else text)
     return None if not m else float(m.group(1)) * (1024 if m.group(2) == "G" else 1)
 
 

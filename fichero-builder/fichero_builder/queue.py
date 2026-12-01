@@ -3341,7 +3341,6 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
 LANES_MAX: list = [0]  # [loop].lanes_max: the owner's ceiling on writers that follow the checks; 0 = off, workers_n as started
 WRITERS: list = [0]  # local.flow.writers-follow-the-checks: this tick's writer count; 0 = workers_n as started
 LANES_MIN: list = [1]  # [loop].lanes_min: the floor the writers never go under
-SWAP_MB_MAX = 4096  # ponytail: one constant for every machine; a per-machine `[loop].swap_mb_max` when a second machine runs the loop
 SWAP_UNREAD: list = [False]  # the swap could not be read last tick (one row a spell)
 CHECK_WAITING = ("done", "said-done", "checking")  # a step waiting for (or in) its check
 LOAD_PER_CORE_MAX = 1.5
@@ -3378,9 +3377,9 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
         new, reason = cur - 1, f"checks behind: {waiting} step(s) wait for {slots} check slot(s)"
     elif per_core >= 2 * LOAD_PER_CORE_MAX:
         new, reason = cur - 1, f"load: {per_core:.2f} per core"
-    elif swap_mb is not None and swap_mb > SWAP_MB_MAX:
+    elif swap_mb is not None and swap_mb > budget.SWAP_MB_MAX:
         new, reason = cur - 1, f"swap: {swap_mb:.0f} MB in use"
-    elif (waiting < slots and per_core < LOAD_PER_CORE_MAX and swap_mb is not None and swap_mb < SWAP_MB_MAX / 2
+    elif (waiting < slots and per_core < LOAD_PER_CORE_MAX and swap_mb is not None and swap_mb < budget.SWAP_MB_MAX / 2
           and (not cap or spent < cap)):
         new, reason = cur + 1, f"room: {waiting} step(s) wait for {slots} check slot(s)"
     new = min(max(new, floor), LANES_MAX[0])

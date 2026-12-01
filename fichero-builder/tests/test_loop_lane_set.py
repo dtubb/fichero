@@ -220,7 +220,7 @@ def test_writers_go_down_on_swap_and_load_never_under_lanes_min_and_each_row_nam
     assert (queue.LANES_MAX[0], queue.LANES_MIN[0]) == (4, 2)
     assert "lanes_min" in queue.PER_TICK_KEYS, "read at every tick, like lanes_max"
     (state / "harness.toml").write_text("[spend]\nday_usd = 100\n")
-    swap = queue.SWAP_MB_MAX
+    swap = queue.budget.SWAP_MB_MAX
     assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=swap + 1) == 2, "swapping: down one"
     assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=swap + 1) == 2, "never under lanes_min"
     assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=swap * 0.75) == 2, "still some swap: never up"

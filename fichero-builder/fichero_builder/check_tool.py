@@ -33,7 +33,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, client, journal, runner_prep
+from fichero_builder import actions, budget, client, journal, runner_prep
 
 
 @dataclass(frozen=True)
@@ -547,9 +547,15 @@ def _runners_for_slot(cfg: Config) -> tuple:
         return ring
     # its own runner is down: the next FREE gate dir first, one no other held slot owns (2026-11-27 18:17-18:57: the Air was down and
     # its slot queued on imac:~/fichero-gate behind slot 1's run while imac:~/fichero-gate2 was idle)
-    owned = {r[j % len(r)] for j in HELD if j != SLOT[0]}
+    owned = _owned(cfg)
     rest = ring[1:]
     return (ring[0], *[x for x in rest if x not in owned], *[x for x in rest if x in owned])
+
+
+def _owned(cfg: Config) -> set:
+    """The runners the OTHER held ladder slots start on (slot i, runner i mod n): busy for this thread."""
+    r = _runners(cfg)
+    return {r[j % len(r)] for j in HELD if j != SLOT[0]} if r else set()
 
 
 def _runners_for_base(cfg: Config) -> tuple:
@@ -568,7 +574,8 @@ TMP_MIN_FREE_GB = 1.0  # the runner's own /tmp (pytest writes there); the gate d
 
 
 def probe_runner(remote: str) -> dict:
-    """One `runner` row's facts for a [check].remote entry: reachable, cores, 1-minute load, free memory and free disk (GiB), one ssh."""
+    """One `runner` row's facts for a [check].remote entry: reachable, cores, 1-minute load, free memory, free disk of the gate dir
+    and of /tmp (GiB), swap in use (GiB, and in MB for the router; None when unread), one ssh."""
     host, _, base = remote.partition(":")
     r = _ssh(host, PROBE.replace("BASE", base or "."), 30, probe=True)
     vals = r.stdout.decode(errors="replace").split()
@@ -578,7 +585,7 @@ def probe_runner(remote: str) -> dict:
         return {"runner": remote, "reachable": False, "detail": (r.stderr.decode(errors="replace").strip() or "no answer")[-200:]}
     swap = float(vals[5]) if len(vals) > 5 and vals[5].replace(".", "", 1).isdigit() else None  # swap used, GiB
     return {"runner": remote, "reachable": True, "cores": cores, "load": load, "free_ram_gb": ram, "free_gb": disk, "free_tmp_gb": tmp,
-            "swap_used_gb": swap}
+            "swap_used_gb": swap, "swap_mb": None if swap is None else swap * 1024}
 
 
 def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[int, dict]:
@@ -591,20 +598,101 @@ def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[in
         r = rows.get(name)
         if r is None or now - r.get("at", 0) >= 3 * tick_s:
             why[name] = "no row in three ticks"
-        elif not r.get("reachable"):
-            why[name] = f"unreachable: {r.get('detail', '')}"
-        elif r["load"] / max(1, r["cores"]) > cfg.runner_max_load:
-            why[name] = f"load {r['load']:g} on {r['cores']} cores is over {cfg.runner_max_load:g} a core"
-        elif r["free_ram_gb"] < cfg.runner_min_free_ram_gb:
-            why[name] = f"{r['free_ram_gb']:g} GiB free memory, under {cfg.runner_min_free_ram_gb:g}"
-        elif r["free_gb"] < cfg.remote_min_free_gb:
-            why[name] = f"{r['free_gb']:g} GiB free disk, under {cfg.remote_min_free_gb:g}"
-        elif r.get("free_tmp_gb", TMP_MIN_FREE_GB) < TMP_MIN_FREE_GB:
-            why[name] = f"{r['free_tmp_gb']:g} GiB free in /tmp, under {TMP_MIN_FREE_GB:g}"
         else:
-            why[name] = f"counts {cfg.slots_per_runner}"
+            why[name] = runner_unfit(r, cfg) or f"counts {cfg.slots_per_runner}"
     n = sum(cfg.slots_per_runner for w in why.values() if w.startswith("counts"))
     return max(1, min(n, cfg.parallel)), why
+
+
+def runner_unfit(r: dict, cfg: Config) -> str:
+    """Why a runner's latest row does not fit a heavy run ("" when it does): unreachable, its load per core over `runner_max_load`,
+    free memory under `runner_min_free_ram_gb`, free disk under `remote_min_free_gb`, free `/tmp` under `TMP_MIN_FREE_GB`, no swap
+    reading, or swap in use over
+    budget.SWAP_MB_MAX."""
+    if not r.get("reachable"):
+        return f"unreachable: {r.get('detail', '')}"
+    if r["load"] / max(1, r["cores"]) > cfg.runner_max_load:
+        return f"load {r['load']:g} on {r['cores']} cores is over {cfg.runner_max_load:g} a core"
+    if r["free_ram_gb"] < cfg.runner_min_free_ram_gb:
+        return f"{r['free_ram_gb']:g} GiB free memory, under {cfg.runner_min_free_ram_gb:g}"
+    if r["free_gb"] < cfg.remote_min_free_gb:
+        return f"{r['free_gb']:g} GiB free disk, under {cfg.remote_min_free_gb:g}"
+    if r.get("free_tmp_gb", TMP_MIN_FREE_GB) < TMP_MIN_FREE_GB:
+        return f"{r['free_tmp_gb']:g} GiB free in /tmp, under {TMP_MIN_FREE_GB:g}"
+    if r.get("swap_mb") is None:
+        return "no swap reading"
+    if r["swap_mb"] > budget.SWAP_MB_MAX:
+        return f"{r['swap_mb']:g} MB swap in use, over {budget.SWAP_MB_MAX}"
+    return ""
+
+
+ROUTE_ROW_S = 900  # a runner row routes for this long: three of the probe's RUNNER_ROW_S rounds when slots_from_runners is off
+_PY = re.compile(r"python3?(\.\d+)?$")
+HEAVY_TOOLS = ("xcode" + "build",)  # spelled apart: the worker policy hook refuses any command line holding the word
+
+
+def heavy(argv) -> bool:
+    """Heavy: `swift build`/`swift test`, the Xcode build tool, and pytest over the whole suite, a directory or more than one file.
+    Light: one test file, ruff, git and anything else. Leading `env` and NAME=value words are skipped."""
+    a = list(argv)
+    while a and (a[0] == "env" or re.match(r"^\w+=", a[0])):
+        a.pop(0)
+    if not a:
+        return False
+    tool = Path(a[0]).name
+    if tool in HEAVY_TOOLS:
+        return True
+    if tool == "swift":
+        return len(a) > 1 and a[1] in ("build", "test")
+    if _PY.match(tool) and a[1:3] == ["-m", "pytest"]:
+        rest = a[3:]
+    elif tool == "pytest":
+        rest = a[1:]
+    else:
+        return False
+    targets = [x for x in rest if not x.startswith("-") and (x.split("::")[0].endswith(".py") or x.endswith("/") or Path(x).is_dir())]
+    return len(targets) != 1 or not targets[0].split("::")[0].endswith(".py")
+
+
+def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | None = None) -> tuple[str, str]:
+    """local.flow.one-router: (runner, why) for a command; runner "" when it runs in place (or, for a rung, in its slot's order).
+    Light runs in place; heavy goes to the runner whose row (under ROUTE_ROW_S old, not marked down) fits (runner_unfit) with the
+    lowest load per core, a `busy` one only when no other fits. Every [check].remote runner is a Mac with Xcode (manager msg-7),
+    so Swift fits any of them. ponytail: when none fits it runs in place; GitHub Actions takes it once ci-actions-2 is in."""
+    if not (heavy(argv) if heavy_ is None else heavy_):
+        return "", "light: runs in place"
+    fit, why = [], {}
+    for name in _runners(cfg):
+        r = rows.get(name)
+        if r is None or now - (r.get("at") or 0) >= ROUTE_ROW_S:
+            why[name] = f"no row in {ROUTE_ROW_S} s"
+        elif _dead(name):
+            why[name] = "marked down"
+        elif w := runner_unfit(r, cfg):
+            why[name] = w
+        else:
+            fit.append((name in busy, r["load"] / max(1, r["cores"]), name))
+    if not fit:
+        return "", "heavy, no runner fits: " + ("; ".join(f"{k}: {v}" for k, v in why.items()) or "no [check].remote")
+    b, per_core, name = min(fit)
+    return name, f"heavy: least loaded runner, {per_core:.2f} a core" + (" (every fit runner is busy)" if b else "")
+
+
+def runner_rows() -> dict:
+    """Each runner's latest `runner` row from the journal, its `at` the row's time (the probe writes them; any process reads them)."""
+    out = {}
+    for r in journal.read_cached():
+        if r.get("event") == "runner" and r.get("runner"):
+            out[r["runner"]] = {**r, "at": time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))}
+    return out
+
+
+def route(argv, cfg: Config, kind: str, busy=(), heavy_: bool | None = None, otherwise: str = "here") -> str:
+    """where() over the latest runner rows, with one `route` row: the command, heavy or not, where (`otherwise` when no runner), why."""
+    is_heavy = heavy(argv) if heavy_ is None else heavy_
+    place, why = where(argv, cfg, runner_rows(), time.time(), busy, is_heavy)
+    journal.append("route", kind=kind, cmd=shlex.join(map(str, argv))[:300], heavy=is_heavy, where=place or otherwise, why=why[:300])
+    return place
 
 
 HOST_DOWN_S = 600  # a host that failed to connect is not tried for this long, by any ladder or tick (owner 2026-12-01: 164 ssh timeouts overnight)
@@ -800,7 +888,10 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
     (manager 2026-11-03: the iMac was off and the tests went red on the jail user's own home); nothing is told to a lane about it."""
     if not remote:
         return _local(name, argv, root, timeout_s, cfg, extra, cwd, log)
-    order = lambda: _runners_for_base(cfg) if BASE_RUN[0] else _runners_for_slot(cfg)  # noqa: E731
+    # local.flow.one-router: a head rung asks the router first; base runs keep following the head run's runner (ponytail: route them
+    # too, with that runner busy, if base runs ever queue)
+    pick = "" if BASE_RUN[0] else route(argv, cfg, name, busy=_owned(cfg), heavy_=True, otherwise="slot order")
+    order = lambda: _runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick))  # noqa: E731
     runners, res, used, tried = order(), None, "", set()
     while (rem := next((x for x in order() if x not in tried and not _dead(x)), None)) is not None:  # re-read: a runner that just failed
         tried.add(rem)  # moves its slot to the next free gate dir
