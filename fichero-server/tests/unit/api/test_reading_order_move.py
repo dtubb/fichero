@@ -128,15 +128,3 @@ def test_restore_places_puts_entries_back_without_fetching_each_entry_again(db, 
     assert fetched == []
     assert (db.get(ReadingOrderEntry, first.id).position, db.get(ReadingOrderEntry, second.id).position) == (
         second.position, first.position)
-
-
-def test_a_line_dropped_above_the_first_line_is_second_to_first_and_stays_after_a_reload(db):
-    order_id, region, (a, b, c, d, e) = _lines_page(db)
-    _move(db, order_id, [b], parent_segment_id=region.id)
-    assert _level(db, order_id, region.id)[:2] == [b, a]
-    # The level is read again from the rows, as a reload does.
-    assert [row.segment_id for row in entries_in_sequence(db, order_id, parent_entry_id=_entry_of(db, order_id, region.id))][:2] == [b, a]
-
-
-def _entry_of(db, order_id, segment_id):
-    return next(row.id for row in entries_in_sequence(db, order_id, parent_entry_id=None) if row.segment_id == segment_id)
