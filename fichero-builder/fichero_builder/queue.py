@@ -1044,7 +1044,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             if s["state"] == "sent":
                 s["restarts"] += 1
                 if s["restarts"] > RESTARTS:
-                    return block(s, f"the worker ended {end!r} {s['restarts']} times on this step")
+                    return start_error_block(block, lane, s, f"the worker ended {end!r} {s['restarts']} times on this step", procs.last_output(lane))
                 start_backoff(lane, s, f"the worker ended {end!r}")
                 move(s, "queued", f"the worker ended {end!r}: a new session after {s['start_after'] - _now():.0f} s")
                 return True
@@ -1211,7 +1211,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                     return _refused_block(block, s, refused, tail)
                 s["restarts"] += 1
                 if s["restarts"] > RESTARTS:
-                    return block(s, f"the step lost its session {s['restarts']} times", evidence=tail)
+                    return start_error_block(block, lane, s, f"the step lost its session {s['restarts']} times", tail, evidence=tail)
                 start_backoff(lane, s, "no session was at work on it")
                 move(s, "queued", f"no session was at work on it: a new session after {s['start_after'] - _now():.0f} s")
                 return True
@@ -2498,6 +2498,30 @@ def start_backoff(lane: dict, s: dict, why: str) -> None:
     wait = START_BACKOFF_S * 2 ** (s["restarts"] - 1)
     s["start_after"] = _now() + wait
     journal.append("recover", rule="start-backoff", lane=lane["id"], step=s["step"], wait_s=wait, restarts=s["restarts"], detail=f"{why}: started again after {wait} s")
+
+
+START_ERRORS = (("tmux", re.compile(r"\btmux\b|no server running|can't find (?:pane|window|session)", re.I)),
+                ("sign-in", re.compile(r"/login|sign.?in|log.?in|oauth|unauthori[sz]ed|\b401\b|credential", re.I)),
+                ("session-gone", re.compile(r"\bsession\b.{0,20}\b(?:gone|ended|not found|died)\b|\bno session\b", re.I)))
+
+
+def start_error_class(tail: str) -> str:
+    """#6589 gains-auto: the class of a failed start's last output: tmux, sign-in, session-gone, or other."""
+    return next((name for name, rx in START_ERRORS if rx.search(tail or "")), "other")
+
+
+def start_error_block(block, lane: dict, s: dict, why: str, tail: str, evidence: str = "") -> bool:
+    """#6589 gains-auto: a step past RESTARTS blocks naming its start error class; while an alert of that class is open, the block
+    is quiet and one `recover` row (rule start-error-one-alert) names that alert, so N lanes dying on one cause are one alert."""
+    cls = start_error_class(tail)
+    why, mark = f"{why} (start error class: {cls})", f"(start error class: {cls})"
+    rows = journal.read()
+    answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
+    if same := next((r["id"] for r in rows if r.get("event") == "alert" and r["id"] not in answered and mark in r.get("what", "")), None):
+        journal.append("recover", rule="start-error-one-alert", lane=lane["id"], step=s["step"], error_class=cls, alert=same,
+                       detail=f"{why}: alert {same} is open for this class")
+        return block(s, why, evidence=evidence, quiet=True)
+    return block(s, why, evidence=evidence)
 
 
 QUICK_GONE_S = 60  # a session that ends 'gone' this soon is probed for a revoked sign-in at the next tick
