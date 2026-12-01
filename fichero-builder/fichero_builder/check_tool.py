@@ -561,7 +561,7 @@ TMP_MIN_FREE_GB = 1.0  # the runner's own /tmp (pytest writes there); the gate d
 def probe_runner(remote: str) -> dict:
     """One `runner` row's facts for a [check].remote entry: reachable, cores, 1-minute load, free memory and free disk (GiB), one ssh."""
     host, _, base = remote.partition(":")
-    r = _ssh(host, PROBE.replace("BASE", base or "."), 30)
+    r = _ssh(host, PROBE.replace("BASE", base or "."), 30, probe=True)
     vals = r.stdout.decode(errors="replace").split()
     try:
         cores, load, ram, disk, tmp = int(vals[0]), float(vals[1]), float(vals[2]), float(vals[3]), float(vals[4])
@@ -598,12 +598,55 @@ def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[in
     return max(1, min(n, cfg.parallel)), why
 
 
-def _ssh(host: str, script: str, timeout_s: float, stdin=None) -> subprocess.CompletedProcess:
+HOST_DOWN_S = 600  # a host that failed to connect is not tried for this long, by any ladder or tick (owner 2026-12-01: 164 ssh timeouts overnight)
+SSH_CONNECT_FAIL = re.compile(r"timed out|connection (refused|closed|reset)|could not resolve|no route|network is unreachable|operation timed out|marked down", re.I)
+
+
+def _hosts_down() -> Path:
+    return journal.STATE / "hosts-down.json"
+
+
+def _hosts_read() -> dict:
     try:
-        return subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], input=stdin,
-                              capture_output=True, timeout=timeout_s)
+        return json.loads(_hosts_down().read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _host_marked(host: str) -> bool:
+    """Is `host` marked down on disk (shared by every ladder and every loop tick) and the mark younger than HOST_DOWN_S?"""
+    t = _hosts_read().get(host)
+    return t is not None and time.time() - t < HOST_DOWN_S
+
+
+def _host_mark(host: str, down: bool) -> None:
+    with journal.Lock("hosts-down"):
+        marks = {h: t for h, t in _hosts_read().items() if time.time() - t < HOST_DOWN_S}
+        if down == (host in marks):
+            return
+        marks.pop(host, None)
+        if down:
+            marks[host] = time.time()
+        _hosts_down().parent.mkdir(parents=True, exist_ok=True)
+        _hosts_down().write_text(json.dumps(marks))
+
+
+def _ssh(host: str, script: str, timeout_s: float, stdin=None, probe: bool = False) -> subprocess.CompletedProcess:
+    """One ssh. A host marked down answers 255 at once without connecting; a connect failure marks it. `probe`: goes through the mark,
+    and a connect clears it."""
+    if not probe and _host_marked(host):
+        return subprocess.CompletedProcess([], 255, b"", f"{host} marked down (a connect failed in the last {HOST_DOWN_S // 60} min)".encode())
+    try:
+        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], input=stdin,
+                           capture_output=True, timeout=timeout_s)
     except (subprocess.TimeoutExpired, OSError) as e:
+        _host_mark(host, True)
         return subprocess.CompletedProcess([], 255, b"", str(e).encode())
+    if r.returncode == 255 and SSH_CONNECT_FAIL.search(r.stderr.decode(errors="replace")):
+        _host_mark(host, True)
+    elif probe and r.returncode == 0:
+        _host_mark(host, False)
+    return r
 
 
 def _ship(root, cfg: Config, remote: str = "") -> str:
@@ -721,6 +764,7 @@ def _remote_down(cfg: Config, why: str, remote: str = "") -> None:
     remote = remote or cfg.remote
     _DOWN.append(why)
     _DEAD[remote] = time.time()
+    _host_mark(remote.partition(":")[0], True)
     left = [r for r in _runners(cfg) if not _dead(r)]
     if remote in _ALERTED:
         return None
@@ -759,7 +803,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
         for rem in runners:
             if rem == used:
                 continue
-            if _dead(rem) and _ssh(rem.partition(":")[0], "true", 15).returncode == 0:
+            if _dead(rem) and _ssh(rem.partition(":")[0], "true", 15, probe=True).returncode == 0:
                 _DEAD.pop(rem, None)  # it is back
             if not _dead(rem) and (again := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
                 journal.append("runner-retry", rung=name, first=used or "here", retried=rem, ok=bool(again.get("ok")))
