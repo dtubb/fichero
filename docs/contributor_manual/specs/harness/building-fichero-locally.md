@@ -1121,18 +1121,26 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
   the `security` milestone (created if absent), one per batch of 3 to 5 alerts of one rule, labels `security` and the rule, never
   one issue per alert (a rule with fewer open alerts gets one batch of that size; more than 5 are split into near-equal batches).
   The issue body ends with `<!-- sync-alerts: <numbers> -->`: an alert stays in the batch it was put in, so a second pass files
-  nothing again, and an issue none of whose alerts is open is closed with a comment. Tests: the same file.
+  nothing again, and an issue none of whose alerts is open is closed with a comment. Tests: `fichero-builder/tests/test_github_sync.py`.
+- `local.github-sync.security-lane` [OK] (owner 2026-12-01; built 2026-12-01) — security work is regular, not a one-off. With
+  `[github_sync].security_lane` set, a pass that finds the lane absent or past its last step queues the oldest open alert-batch issue
+  (lowest number) that the lane has no `sec-<issue>` step for as step `sec-<issue>`, its brief naming the issue and its open alerts
+  (fix the cause, `Fixes #<issue>`, `WAITING:` on a false positive); a busy lane takes nothing and a dry run queues nothing. The lane
+  must also be in `[loop].only`. A CodeQL category whose newest analysis (`code-scanning/analyses`) reports an error or warning is
+  one `security` issue marked `<!-- sync-extraction: <category> -->`, filed once and closed when the newest analysis reports none.
+  The pass's row and the Now line carry the oldest open batch, the lane's state (off, busy, idle, taking) and the extraction errors
+  open, beside the open alerts and batches. Tests: `fichero-builder/tests/test_github_sync.py`.
 - `local.github-sync.deps-majors` [OK] (owner 2026-12-01; built 2026-12-01) — a Dependabot pull request against the land branch with
   a major bump of a package (not a GitHub Actions bump) becomes one issue labelled `dependencies`, with each package from -> to and
   the release-notes links, marked `<!-- sync-dep-pr: <n> -->` so it is filed once, and held for the manager: `builder deps` merges
-  or queues nothing for it. Minor and patch groups stay `builder deps`'s (`local.deps.weekly`). Tests: the same file and `test_deps.py`.
+  or queues nothing for it. Minor and patch groups stay `builder deps`'s (`local.deps.weekly`). Tests: `fichero-builder/tests/test_github_sync.py`, `fichero-builder/tests/test_deps.py`.
 - `local.github-sync.loop` [OK] (owner 2026-12-01; built 2026-12-01) — with `[github_sync].enabled = true` the loop runs
   `builder github-sync --apply` every `[github_sync].every_s` (3600) in a background thread; a failed pass is a `github-sync` row
   with state `error`, never the loop's death. Each pass writes one `github-sync` row (next milestone, its due date, security
-  batches open, alerts open, Dependabot PRs waiting, landing rate). Tests: the same file.
+  batches open, alerts open, Dependabot PRs waiting, landing rate). Tests: `fichero-builder/tests/test_github_sync.py`.
 - `local.github-sync.now` [OK] (owner 2026-12-01; built 2026-12-01) — the console's `/api/now` (and so the MCP `now` tool) carries
   `github`: the newest pass's next milestone and due date, security batches open and Dependabot PRs waiting, `{}` before the
-  first pass; the console's Now page shows it on one line. Tests: the same file.
+  first pass; the console's Now page shows it on one line. Tests: `fichero-builder/tests/test_github_sync.py`.
 - `local.github.watch` [OK] (owner ruling 2026-11-25: watching GitHub is the builder's job, not a manager habit; built
   2026-11-25) — `builder github-watch` and a loop job every `[github_watch].every_s` (600) when `[github_watch].enabled = true`
   (absent, off), with the manager's gh only. The tests workflow on the land branch: its newest completed run (a cancelled one
