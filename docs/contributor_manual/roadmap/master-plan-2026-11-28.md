@@ -101,6 +101,36 @@ One thing the answers leave open: question 1 makes a Step the graph of Tools, an
 tools. What Compare and Teach take as the unit when a step's graph holds several tools (3.3 assumed "a Step uses one
 Tool") is not answered; 3.6's rule, that the measure belongs to the Step, holds either way.
 
+### 0.1 The owner's answers of 2026-12-01
+
+Questions 31 to 52 in `questions.yaml`, each answered on 2026-12-01. The ruling on each issue is also to be a comment on it
+(the manager's message of that day).
+
+| Q | The answer | Where it changes the plan |
+|---|---|---|
+| 31 | The tier 1 engine milestones are approved in intent: `observable-data-layer`, `audited-action-layer`, `engine-startup-lifecycle`, `importer`, `undo-trash-rollback`. `undo-trash-rollback` folds the safety specs (`safety/`, `ui/undo-everywhere.md`) into one current spec. `segment-representations`: slice 0 is approved; it may merge into `source-model` | 1.0 (milestone 1); `build-order.md`, tier 1 and line 10 |
+| 32 | A new milestone, `capture` (#373), with its own spec: the person and the researcher agent capture through one audited path | `build-order.md`, tier 7 planned; the spec is to be written |
+| 33 | #4609: PyMuPDF is replaced by pypdfium2 and pypdf now, as an early importer step | `build-order.md`, line 5 |
+| 34 | #5906 comes first in `source-model` | 1.0 (milestone 1); `build-order.md`, line 7 |
+| 35 | #5272: the engine is never kept warm between launches | `build-order.md`, line 4 |
+| 36 | #3929: litellm and botocore are dropped if unused | track engine-bugs |
+| 37 | #1847: the chat may change data, with a confirm | `build-order.md`, line 3 |
+| 38 | #3129: a request with no user is refused | `build-order.md`, line 3 |
+| 39 | #6749: a region has free key/value fields | `source/segment-metadata.md` |
+| 40 | #5078: a language is stored as a BCP 47 code and shown as a name | `source/languages-scripts-signs.md` |
+| 41 | #5115: the Inspector may offer actions; it never edits shapes or text | the Inspector's spec |
+| 42 | #5067: the pass reading gets a design note; the owner picks from it | none until the note is written |
+| 43 | #6518: hue is stored per region | segments (tier 3) |
+| 44 | #6509: regions map onto the selected rendition | segments (tier 3) |
+| 45 | #6514: Split is ⌥⌘S, Edit Points is ⌥⌘E | segments (tier 3) |
+| 46 | #6522: the wording is "Part of the Text" | segments (tier 3) |
+| 47 | #1798: bilingual text is kept, and tagged | `source/languages-scripts-signs.md` |
+| 48 | #4830: the NLP draft is off until the purge UI exists | none |
+| 49 | IIIF and the W3C annotation model are the first interchange | export (tier 7) |
+| 50 | #5544 is split | `build-order.md`, line 5 |
+| 51 | Builder: slow tests run nightly and each step runs a fast tier; GitHub Actions and Xcode Cloud take checks, within the `[ci]` caps; runners run flat out, limited by swap | 1.0 (Alongside); `build-order.md`, track builder-speed |
+| 52 | The affordances spec (`ui/affordances-and-commands.md`) is extended to the Source view and the editors | the shell (tier 7) |
+
 ---
 
 ## 1. The roadmap on one page
@@ -128,6 +158,10 @@ a build order one, folds `segment-representations.md` into `segments-and-geometr
 | `source/languages-scripts-signs.md` | DRAFT | none | 11 / 26 | a build order (source-audit-1) |
 | `source/formats-and-training.md` | DRAFT | none | 21 / 46 | a build order (source-audit-1) |
 | `ui/layers-on-the-source.md` | DRAFT | none | 11 / 40 | a build order |
+
+The engine milestones this one stands on come first, approved in intent on 2026-12-01 (0.1, question 31): the observable
+data layer, the transport, the audited action layer, startup, the importer, and undo and trash (`build-order.md`, tier 1).
+Within `source-model`, #5906 is first (question 34).
 
 **2. The runner: recipe runner, workflow runner, Activity.** GitHub milestones `recipes-run` and `activity`. The
 workflow runner's failure and resume lines are in `runner-reliability.md`, its rows in `activity-pane.md`. Waits on
@@ -171,7 +205,8 @@ steps of `reviews/2026-11-30-things.md`, section 4.
 
 **Alongside.** `Builder` (`reviews/2026-11-30-builder-speed.md`) and `one-path` (`architecture/one-path.md`, DRAFT
 awaiting the owner, 69 steps in Stages 1 to 5, 2 / 87; next: Step 1.1, the unused log set-up and unreached engine
-modules).
+modules). The builder's checks (0.1, question 51): slow tests nightly, a fast tier per step, GitHub Actions and
+Xcode Cloud taking checks within the `[ci]` caps, and runners run flat out, limited by swap.
 
 **Done and next, 2026-12-01.** Done: the order is in the three plans; structured data's and the card's earlier
 behaviours each have a step (#5636, #5365); one-path and the things review are written. Next: land source-audit-1
