@@ -673,7 +673,7 @@ a live public page; `mkdocs.yml` `nav` controls only site navigation — a page 
 out of `nav` is still public at its URL, just unlinked (`/ROADMAP/`, `/CLAUDE/` and
 `/archive/` all shipped this way before anyone noticed). So:
 
-- **`docs/`** — durable documentation you are content to publish; anything added here is public.
+- **`docs/`** — durable documentation you are content to publish; anything added here is public, except what `mkdocs.yml` `exclude_docs` names (`docs/contributor_manual/` and `docs/contributors.md`: kept for the agents, never built).
 - **`agent-work/`** — AGENT scratch, never part of `docs/` or the build: session notes, handoffs, QA logs, reviews, audits, design explorations, proposals.
 - **`agents/`** — the harness: skills, prompts, `agents/ROADMAP.md` (the priority spine). Operational planning, not documentation.
 - **delete** — pure crud or superseded material: `git rm` it.
@@ -693,8 +693,9 @@ is `docs/`; anything that must never be public goes outside `docs/` entirely.
 - **`contributor_manual` — AI-authored markdown in the repo.** Agents edit these files
   directly; one topic per file, `# Title` H1, plain markdown; `> 🤖 *AI Drafted (Not
   reviewed)*` marks an unreviewed page. Gate every edit with
-  `scripts/check_docs_publication.py` + `mkdocs build --strict` (a new page needs a
-  `mkdocs.yml` nav line).
+  `scripts/check_docs_publication.py` + `mkdocs build --strict`. The contributor manual
+  is not built into the site (owner 2026-12-01): `mkdocs.yml` excludes it, a new page
+  needs no nav line, and the guard refuses one.
 - **`reference_manual` — generated, never hand-written.** Regenerate with
   `scripts/generate_capability_reference.py`; the freshness guardrail fails if the
   committed pages drift from the engine.

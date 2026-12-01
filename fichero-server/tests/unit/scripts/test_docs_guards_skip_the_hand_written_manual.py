@@ -69,10 +69,9 @@ class TestTheAiWrittenManualsAreStillGuarded:
         pages = [p for p in docs_paths.doc_files() if "contributor_manual" in p.parts]
         assert len(pages) > 50, len(pages)
 
-    def test_both_manuals_are_still_subject_to_the_nav_check(self):
+    def test_the_reference_manual_is_still_subject_to_the_nav_check(self):
         pages = docs_publication.built_pages((ROOT / "mkdocs.yml").read_text())
         assert any(p.startswith("reference_manual/") for p in pages)
-        assert any(p.startswith("contributor_manual/") for p in pages)
 
     def test_the_exclusion_matches_a_whole_path_segment(self):
         """`user_manual` and not a prefix: a directory called `user_manual_drafts` is a
@@ -83,6 +82,36 @@ class TestTheAiWrittenManualsAreStillGuarded:
         assert docs_paths.is_hand_written(docs / "user_manual" / "a.md", docs)
         assert not docs_paths.is_hand_written(docs / "contributor_manual" / "a.md", docs)
         assert not docs_paths.is_hand_written(docs / "user_manual_drafts" / "a.md", docs)
+
+
+class TestTheContributorManualIsNotPublished:
+    """Owner 2026-12-01: the site is for people who use the app. The contributor manual
+    and the Contributors page stay in the repository and are never built or linked."""
+
+    def test_the_site_builds_no_contributor_page(self):
+        text = (ROOT / "mkdocs.yml").read_text()
+        assert docs_publication.internal_published(text) == set()
+        pages = docs_publication.built_pages(text)
+        assert not any(p.startswith("contributor_manual/") for p in pages)
+        assert "contributors.md" not in pages
+
+    def test_a_config_that_does_not_exclude_them_is_reported(self):
+        leaked = docs_publication.internal_published("docs_dir: docs\n\nnav:\n  - Home: index.md\n")
+        assert "contributors.md" in leaked
+        assert sum(p.startswith("contributor_manual/") for p in leaked) > 50
+
+    def test_a_nav_line_for_an_excluded_contributor_page_is_reported(self):
+        text = (
+            "docs_dir: docs\nexclude_docs: |\n  contributor_manual/\n  /contributors.md\n\n"
+            "nav:\n  - Spec: contributor_manual/specs/SPEC-PLAN.md\n"
+        )
+        assert docs_publication.internal_published(text) == {"contributor_manual/specs/SPEC-PLAN.md"}
+
+    def test_the_rule_matches_a_whole_path_segment(self):
+        assert not docs_publication.is_internal("contributor_manual_notes/a.md")
+        assert not docs_publication.is_internal("guide/contributors.md")
+        assert docs_publication.is_internal("contributor_manual/a.md")
+        assert docs_publication.is_internal("contributors.md")
 
 
 class TestBothGuardsPassNow:
