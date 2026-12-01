@@ -1,7 +1,7 @@
 """`builder deps` (local.deps.weekly, owner-approved 2026-11-25): the open Dependabot pull requests against the land branch, read
 with the manager's gh. A grouped minor/patch bump or a GitHub Actions bump whose required checks are all green is squash-merged
-(one `deps` row); a major-version bump or one with a red required check is never merged: it becomes a builder step on the deps
-lane, its brief built from the pull request. Anything else (checks still running, an ungrouped minor bump) waits, one row.
+(one `deps` row); a major-version bump is held (one row; `builder github-sync` files its issue, local.github-sync.deps-majors); one with a red
+required check is never merged: it becomes a builder step on the deps lane, its brief built from the pull request. Anything else (checks still running, an ungrouped minor bump) waits, one row.
 A pull request against any other base is left alone, and a land branch named `main` refuses the whole run. Config:
 harness.toml [deps]; absent or `enabled = false` leaves the loop's job off (the verb still runs by hand)."""
 from __future__ import annotations
@@ -70,6 +70,8 @@ def decide(pr: dict, checks: list[dict], branch: str) -> tuple[str, str]:
     # an Actions bump is a tag move (v4 -> v5) whose green required checks ran the new action itself: its major merges too
     major = [] if actions else [f"{p} {a} -> {b}" for p, a, b in found if is_major(a, b)]
     red = [c["name"] for c in checks if c.get("bucket") in RED]
+    if major and not red:
+        return "hold", f"major: {', '.join(major)}; `builder github-sync` files the issue and holds it for the manager"
     if major or red:
         return "queue", "; ".join(x for x in (f"major: {', '.join(major)}" if major else "", f"red: {', '.join(red)}" if red else "") if x)
     if not checks or any(c.get("bucket") not in GREEN for c in checks):

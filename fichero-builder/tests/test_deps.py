@@ -58,20 +58,18 @@ def test_green_grouped_and_actions_bumps_merge_major_and_red_ones_queue_a_step_a
     assert ["--author", "app/dependabot", "--base", "integration"] == calls[0][2:6]
     assert ["pr", "checks", "11", "--required", "--json", "name,bucket"] in calls
     assert all("--required" in c for c in calls if c[1] == "checks"), "only the required checks decide"
-    assert [(q[0], q[1], q[2]) for q in queued] == [("deps", "/w/wt-deps", "dep-13"), ("deps", "/w/wt-deps", "dep-14")]
+    assert [(q[0], q[1], q[2]) for q in queued] == [("deps", "/w/wt-deps", "dep-13")]
     red = (root / "s" / "deps-briefs" / "dep-13.txt").read_text()
     assert "Failing required checks: engine (shard 2)" in red and "- duckdb: 1.4.1 -> 1.4.2" in red and "#13" in red
-    major = (root / "s" / "deps-briefs" / "dep-14.txt").read_text()
-    assert "- fastapi: 0.115.0 -> 1.0.0 (MAJOR)" in major and "https://github.com/fastapi/fastapi/releases" in major
     states = {r["pr"]: r["state"] for r in journal.read() if r["event"] == "deps"}
-    assert states == {11: "merged", 12: "merged", 13: "queued", 14: "queued", 15: "wait", 16: "skip"}
+    assert states == {11: "merged", 12: "merged", 13: "queued", 14: "hold", 15: "wait", 16: "skip"}
 
 
 def test_dry_run_prints_what_it_would_do_and_changes_nothing(root):
     calls, queued, said = [], [], []
     assert deps.main_run(root, run=fake_gh(calls), out=said.append, enqueue=lambda *a: queued.append(a), dry=True) == 0
     assert not [c for c in calls if c[:2] == ["pr", "merge"]] and queued == [] and not journal.read()
-    assert said[0].startswith("would #11") and ": merge (" in said[0] and any(s.startswith("would #14") and ": queue (major: fastapi" in s for s in said)
+    assert said[0].startswith("would #11") and ": merge (" in said[0] and any(s.startswith("would #14") and ": hold (major: fastapi" in s for s in said)
 
 
 def test_a_land_branch_named_main_refuses_the_whole_run(root):
