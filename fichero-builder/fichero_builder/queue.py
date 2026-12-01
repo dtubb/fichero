@@ -574,8 +574,10 @@ def _working(handles: dict) -> int:
 
 
 def _in_flight_full(lane: dict, s: dict, workers_n: int) -> bool:
-    """Steps past DONE and not landed, over every lane, at `[loop].max_in_flight`: no new step starts, one row until it falls below."""
-    n = sum(1 for x in load() for st in x["steps"] if st["state"] in PAST_DONE)
+    """Steps past DONE and not landed, over every lane, at `[loop].max_in_flight`: no new step starts, one row until it falls below.
+    A `done` step whose check never starts (its lane paused, or not one of the lane's live steps) holds no place (2026-12-01: 16 held it 5 h)."""
+    n = sum(1 for x in load() for st in x["steps"]
+            if st["state"] in PAST_DONE and not (st["state"] == "done" and (x.get("paused") or not any(st is v for v in live_steps(x)))))
     cap = MAX_IN_FLIGHT[0] or 3 * workers_n
     if n < cap:
         IN_FLIGHT_SAID[0] = False

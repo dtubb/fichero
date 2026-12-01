@@ -90,3 +90,29 @@ def test_no_step_starts_past_max_in_flight_and_one_row_says_so(state, monkeypatc
         queue.tick(fake.procs, handles, workers_n=5, push=False, out=lambda s: None)
     assert not [s for s in fake.starts if s[0] == "q"]
     assert len([r for r in journal.read() if r.get("state") == "in-flight-cap"]) == 1
+
+
+def test_a_done_step_whose_check_never_starts_holds_no_in_flight_place(state, monkeypatch):
+    """Speed review 12 (2026-12-01: 16 such steps held [loop].max_in_flight 01:21-06:35): a `done` step on a paused lane, or one not at its
+    lane's cursor, is never checked, so it is counted out of the cap; a step its check will take still counts."""
+    monkeypatch.setattr(queue, "MAX_IN_FLIGHT", [2])
+    monkeypatch.setattr(queue, "IN_FLIGHT_SAID", [False])
+    handles = _waiting_lanes(state, ["done", "train"], queued=False)
+    lanes = queue.load()
+    next(x for x in lanes if x["id"] == "w0")["paused"] = True
+    queue.save(lanes)
+    queue.add("off", "/w/off", "1.1", str(state / "b"), [5])
+    queue.add("off", "/w/off", "1.2", str(state / "b"), [6])
+    lanes = queue.load()
+    off = next(x for x in lanes if x["id"] == "off")
+    off["steps"][0].update(state="done", head="hoff")
+    off["steps"][1].update(state="landed", head="hoff2")
+    off["cursor"] = 2
+    queue.save(lanes)
+    queue.add("q", "/w/q", "1.1", str(state / "b"), [99])
+    fake = Fake()
+    fake.procs.alive = lambda h: True
+    queue.tick(fake.procs, handles, workers_n=5, push=False, out=lambda s: None)
+    assert [s[0] for s in fake.starts if s[0] == "q"] == ["q"], "one train step counts, the paused and the off-cursor done steps do not"
+    assert not [r for r in journal.read() if r.get("state") == "in-flight-cap"]
+
