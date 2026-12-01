@@ -156,11 +156,11 @@ parallel pattern to keep.
   fails, the whole action fails (`registry.py:220-233`). The change-stream broadcast that
   follows IS best-effort and never fails the action (`registry.py:259-290`) — an intentional
   asymmetry: silently losing an audit row is unacceptable, silently missing a live-UI nudge is
-  recoverable on next reload. Pinned in `test_action_registry.py::TestRegistryInvoke`:
-  `::test_a_failed_audit_write_fails_the_action_and_keeps_the_change_out` (the mutation rolls back
-  and nothing is broadcast) and `::test_a_failed_broadcast_does_not_fail_the_action` (both
-  `emit_change` and a custom `emit_fn` raising; the action and its audit row stand), beside the
-  happy path and `::test_emit_skipped_without_library_path`.
+  recoverable on next reload. The happy path and the no-library-path case are pinned
+  (`test_action_registry.py::TestRegistryInvoke
+  ::test_invoke_returns_result_writes_audit_and_emits`, `::test_emit_skipped_without_library_path`)
+  but nothing forces an audit-write failure or a broadcast failure to prove the asymmetry itself
+  — filed as #4845. Built: pinned in `test_action_registry.py::TestRegistryInvoke::test_a_failed_audit_write_fails_the_action_and_keeps_the_change_out` and `::test_a_failed_broadcast_does_not_fail_the_action` (both `emit_change` and `emit_fn` raising).
 
 ### B. Every route reaches the registry (the rule this spec exists to test)
 
@@ -217,10 +217,8 @@ parallel pattern to keep.
   original one-line docstring DELETES that operation's description, a diff in the other
   direction (a lesson named in that same landing's own commit message). Verified via
   `build_openapi_schema()` byte-identical checks in the fixing commits (e06b12551, 7523bcf95) —
-  by hand, commit by commit. Pinned: `test_route_wrapping_preserves_openapi.py` holds
-  `assert_openapi_unchanged(before_app, after_app)` (reusable for any route-wrapping change) and one
-  case per trap — the right wrapping keeps the document identical; a new `Depends(action_context)`,
-  an added docstring and a removed docstring each show as a diff.
+  by hand, commit by commit. No standing regression test exists that would catch a FUTURE
+  route-wrapping change breaking either direction — filed as #4846. Built: `test_route_wrapping_preserves_openapi.py` holds the reusable `assert_openapi_unchanged(before_app, after_app)` and one case per trap.
 
 ### C. Attribution — the actor recorded is the real one
 
@@ -475,3 +473,14 @@ Design content carried into this spec; files kept, not moved:
 - `actions.drop-resolves-to-typed-action` — **[GAP]** (#3707) every drop (associate, merge, move/copy, export) resolves to a typed, audited, undoable action; artifacts, annotations and pages have no move/reparent action yet.
 - `audit.params-carry-a-digest-not-content` — **[OK]** (#5057) every create action that takes content records a digest through the `audit_params` hook, not the content: all of the issue's Group A creates (`artifact.create`/`bulk_create`, `document.create`, `annotation.create`, `note.create`, `research.note.create`, `interpretation.create`, `canvas.item.create`, `bibliography.bulk_import`; `representation.create` before them), and each one's redo restores the same row through its own inverse. Left alone on purpose: the updates (`research.note.update`, `interpretation.update`, `canvas.item.update`) and `bibliography.attach`, whose redo replays the new text; `workflow.import`; the restores; the short texts that are themselves the decision (`claim.create`, `citation.create`). Pinned (each reads the persisted ActionAudit row, not the ChangeSpec): `test_routes_artifacts.py::…::test_create_audits_digests_not_the_body`, `test_document_actions.py::…::test_create_audits_a_digest_not_the_page_text`, `test_routes_annotations_actions.py::…::test_create_audits_digests_not_the_marks_content`, `test_routes_notes_actions.py::…::test_create_audits_a_digest_not_the_body`, `test_research_notes_actions.py::test_a_research_note_audits_a_digest_and_its_redo_restores_the_same_note`, `test_hermeneutics_actions.py::…::test_create_audits_digests_not_the_interpretation`, `test_canvas_item.py::test_create_audits_digests_and_redo_restores_the_same_card`, `test_routes_bibliography_bulk_persist.py::test_the_audit_row_holds_the_files_digest_not_the_file`.
 - `audit.applescript-is-a-door-onto-the-action-layer` — **[GAP]** (#5262) AppleScript engine verbs are generated from the registry/OpenAPI and run through POST /api/actions/invoke gated and audited like CLI and MCP, with front-end hooks only for app-only verbs.
+
+## For the owner
+
+One line each: the question, the options, the pick. (Spec audit 2026-12-01; the manager brings these four at a time.)
+
+1. **Missing user becomes 'system' (#3129, #2980).** `actor_from_request` still returns `"system"` when no user is set (`api/auth.py`, the last two returns), yet `audit.actor-cannot-be-forged` above says OK for these issues. Options: (a) request-bound actions refuse a request with no user, and `"system"` stays only for schedulers and jobs; (b) keep the fallback and say so. Pick (a); the bootstrap-fail-closed rule (multi-user on + bootstrap token → 403) then gets its contract tests.
+2. **Per-operation `duckdb.connect` (#2508).** `file_watcher`, `scheduler`, `activity_store` and `tasks` open a handle per operation and the single-connection guardrail excludes them. Options: (a) route them through the shared locked `Database`; (b) declare them safe and say why. Pick (a), because the guardrail cannot see them.
+3. **Duplicate undo-by-run (#2074, #1831).** `safety/run-take-back.md` already supersedes `audit.run-scoped-undo`. Options: (a) mark the line superseded and close both issues into the run-take-back issue; (b) keep both. Pick (a).
+4. **Chat mutating tools (#1847).** `FICHERO_CHAT_TOOLS` denies every mutating call. Options: (a) allow mutating tools after a per-call confirm in the transcript; (b) stay read-only. Pick (a), with the destructive ones confirmed.
+5. **Recovered research tools (#4435).** The 184 recovered lines target the old `fichero-engine/src/fichero/` path. Options: (a) re-apply onto current paths as one step; (b) close the issue and rewrite from the pattern. Pick (a).
+6. **Seven routes that are not a mechanical wrap (#4831).** `rebuild_kg`, `train`, `apply_prediction_run`, the two PyKEEN disk routes, `refresh_external_authority`. Options: (a) a job-shaped action for the long ones, call the cache and disk ones by-design; (b) wrap all in `registry.invoke`. Pick (a).
