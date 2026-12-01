@@ -3,7 +3,7 @@ import Foundation
 import Testing
 import UniformTypeIdentifiers
 
-// Spec: source.editor.order-list-edits-like-finder (#6476), source/segment-editor-crud.md.
+// Spec: source.editor.order-list-edits-like-finder (#6476), source/segment-editor.md.
 //
 // A click anywhere on an Order list row selects it, its words included. The words did not select
 // because the row's content carried `.draggable`, which takes the mouse-down before the List sees

@@ -129,10 +129,8 @@ targets:
       source/panes.md: panes
       source/readings-and-apparatus.md: null
       source/segment-actions.md: null
-      source/segment-editor-crud.md: null
       source/segment-editor.md: null
       source/segment-metadata.md: null
-      source/segment-representations.md: segment-representations
       source/segments-and-geometry.md: null
       source/source-model.md: source-model
       ui/layers-on-the-source.md: layers-on-the-source
@@ -387,7 +385,6 @@ gaps:
     - {spec: source/readings-and-apparatus.md, why: "declares `readings-and-apparatus`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
     - {spec: source/rights-and-access.md, why: "declares `rights-and-access`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
     - {spec: source/segment-actions.md, why: "declares `segment-editor`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
-    - {spec: source/segment-editor-crud.md, why: "declares `segment-editor`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
     - {spec: source/segment-editor.md, why: "declares `segment-editor`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
     - {spec: source/segment-metadata.md, why: "declares `segment-editor`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}
     - {spec: source/segments-and-geometry.md, why: "declares `segments-and-geometry`, which the plan's 11.2 does not list", target: segments-and-the-page, proposed: "source-model"}

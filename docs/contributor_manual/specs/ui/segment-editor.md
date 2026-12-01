@@ -593,7 +593,7 @@ See section 7.2 below for what exists. The design:
   length at which each character starts, in the frame the line was read in) beside
   `char_confidences`, so every later cut can be measured instead of guessed. A reading from a
   reader that gives no positions (a vision model, a cloud reader) has none and says so (absent,
-  never faked: `segment.rep.honest-absence`).
+  never faked: `source.derived.recomputable`).
   *Built (2026-11-13):* `kraken_runtime.char_positions` reads each record's raw cuts (start and end
   along the dewarped line) over the baseline's length; `ReadLine` and the full-page read carry them;
   the read-given-lines path in `vision_base` keeps them (and `char_confidences`) on the box and
@@ -973,7 +973,7 @@ See section 7.2 below for what exists. The design:
 > The owner, 2026-11-28 (`affordances-and-commands.md`, rules 4, 6, 7 and 9): the segment outline
 > (the nested Order list, `ReadingOrderList`) showed Move Up and Move Down as buttons twice. SETTLED
 > (#7111, part 13): the reorder buttons are removed; a row moves by drag and by the keyboard, and Edit › Segments ▸ Move ▸. The outline also gains the density icons the Reader has. These lines restate none of
-> `source.editor.order-list-*` (`../source/segment-editor-crud.md`), which own the drag, the keys and
+> `source.editor.order-list-*` (`../source/segment-editor.md`), which own the drag, the keys and
 > the row's menu; which keys move a row while the outline has focus is question Q3 of
 > `affordances-and-commands.md`, and the row's density is its Q2, with a sketch.
 

@@ -1,4 +1,4 @@
-"""source.editor.order-list-drag-reorders-and-reparents (docs/contributor_manual/specs/source/segment-editor-crud.md, #6476).
+"""source.editor.order-list-drag-reorders-and-reparents (docs/contributor_manual/specs/source/segment-editor.md, #6476).
 
 `segment.reparent`: a line dragged into a region. One audited action, one undo step, all or nothing.
 """

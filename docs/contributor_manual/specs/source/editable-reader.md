@@ -346,7 +346,7 @@ a script or an agent can do it too; the behaviour is `source.editor.agent-parity
   Tests: `fichero/Tests/Unit/general/Views/Reader/ReaderLinesTests.swift::aDoubleClickedBoxOpensTheLinesModesRowForItsSegment`.
   Not built: a field over the line along its baseline, Return on the selected line, Escape, Return moving on, the
   column field. The double-click's newer rule is `source.editor.right-click-selects-first-double-click-edits`
-  (#6413) in [`segment-editor-crud.md`](segment-editor-crud.md).
+  (#6413) in [`segment-editor.md`](segment-editor.md).
 
 ### Comparing readers: the diff lens (#5900)
 

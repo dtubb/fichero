@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// #6413 (segment-editor-crud Step 1.2, menus Step 2.3, part a): the segment verbs live in Edit › Segments ▸, Delete takes
+/// #6413 (source/segment-editor.md Step 5.2, was CRUD step 1.2, menus Step 2.3, part a): the segment verbs live in Edit › Segments ▸, Delete takes
 /// ⌘⌫ when the Preview holds segments, and Select All Segments is one of the submenu's items. The menus cannot be mounted in
 /// a unit target; what they say and act on can.
 @MainActor

@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 // Spec: source.editor.segments-list-has-a-filter-bar (#6476) and the first slice of
-// source.editor.segment-row-shows-its-facts-as-icons (#6482), source/segment-editor-crud.md.
+// source.editor.segment-row-shows-its-facts-as-icons (#6482), source/segment-editor.md.
 //
 // A row's facts (its count, its direction, language and script, own or from a parent, and its
 // reading's state) come from the page's segments alone (`SegmentRowFacts`); the filter keeps the

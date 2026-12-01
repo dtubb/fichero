@@ -76,7 +76,7 @@ margin note can also be spoken: the audio is transcribed and the transcription b
 
 ### The page-level rows of the Levels section
 
-Beside `source.editor.levels-section-and-working-text` in `specs/source/segment-editor-crud.md` (#6429), which says
+Beside `source.editor.levels-section-and-working-text` in `specs/source/segment-editor.md` (#6429), which says
 only "(and the page level of its path)".
 
 At the page level each row counts the page's segments that have that level (for example "Modernised: 112 of 118

@@ -1,4 +1,4 @@
-"""#6412: segments added in the Preview editor are saved (source/segment-editor-crud.md, `segment-editor.*`).
+"""#6412: segments added in the Preview editor are saved (source/segment-editor.md, `segment-editor.*`).
 
 The Preview's draw sends `segment.create` on the shown pass (a region by polygon, a line by baseline into the
 region holding it). The rows must reach the library database: still there after the library is closed and opened

@@ -7,8 +7,8 @@
 >
 > Design-led (Testing Constitution). The creative director owns this intent; tests enforce it; code makes them pass.
 > **Status: DRAFT — a review written 2026-11-28 from the owner's ask of that day; awaiting the answers to the
-> questions below before tests or code.** A companion to `segment-editor.md` (the umbrella), `segment-editor-crud.md`
-> (the row facts, `source.editor.segment-row-shows-its-facts-as-icons`) and `../ui/panes-workspaces.md`
+> questions below before tests or code.** A companion to `segment-editor.md` (the umbrella, which holds
+> the row facts, `source.editor.segment-row-shows-its-facts-as-icons`) and `../ui/panes-workspaces.md`
 > (`panes.chrome.one-filter-pattern`), which it does not reword. Ids here are `source.metadata.*`.
 > Tags: [OK] built · [PARTIAL] exists in part / not wired · [GAP] not built.
 > Read on disk 2026-11-28 with `git grep` and the files named; no code index was reachable. The density rules of the

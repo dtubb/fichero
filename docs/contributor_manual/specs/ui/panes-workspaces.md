@@ -1521,7 +1521,7 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
 - `panes.focus.preview-keeps-its-chrome-and-paging` — **[GAP]** (#6575, #6560; owner 2026-11-13) app, macOS. Focus on a Preview showing a page keeps `ImmersiveReaderView`'s fading chrome and its ← → paging (`preview.full-screen-page`); Focus on any other pane shows that pane's own head as a fading overlay holding only its navigation and Focus's ✕. *Tests:* `PreviewFullScreenTests` (extended, to write: the immersive route under Focus; the overlay head's contents per kind).
 
 **Rulings (owner 2026-11-13; section H and its entries in `sidebar-crud.md`, `reader-view.md` and
-`segment-editor-crud.md` APPROVED with the recommended answer to each of the seventeen questions; the
+`segment-editor.md` APPROVED with the recommended answer to each of the seventeen questions; the
 questions are closed and folded into the entries):**
 
 1. Mac Preview and canvas heads: **float** and fade (the 2026-10-04 ruling stands); only the Items and Reader heads are the 28 pt row.
@@ -1607,7 +1607,7 @@ The inventory table above is the acceptance; ruling 6 fixes the two words.
 
 Rulings 7 and 8: ⌃⌘R, every pane kind; the Preview's route is the existing one.
 
-### Stage 3 — the Reader's content and the orders it follows (`reader-view.md`, `segment-editor-crud.md`)
+### Stage 3 — the Reader's content and the orders it follows (`reader-view.md`, `segment-editor.md`)
 
 #### Step 3.1 — one page by default, the whole document for a document, the options in the bar (#6579)
 - Behaviours: `reader.content.page-only-by-default`, `reader.content.options-in-the-bottom-bar`
@@ -1635,11 +1635,11 @@ Engine first (`same_as` in the list answer), then the picker in the Reader's bar
 - Depends on: 3.3
 - Size: M
 
-This is `segment-editor-crud.md` Step 1.14's combine half, re-scoped by the owner 2026-11-13 (two or more, named, chosen, one undo); the overlay editing half stays there. Rulings 11 (cross-pass refused, compose offered), 12 (interleave by default) and 17 (the sources fold under the result).
+This is `segment-editor.md` Step 8.4's combine half (was CRUD step 1.14), re-scoped by the owner 2026-11-13 (two or more, named, chosen, one undo); the overlay editing half stays there. Rulings 11 (cross-pass refused, compose offered), 12 (interleave by default) and 17 (the sources fold under the result).
 
-### Stage 4 — the segments stay true (`segment-editor-crud.md` Steps 1.31 and 1.32; bug fixes, so they may run first)
+### Stage 4 — the segments stay true (`segment-editor.md` Steps 2.2, 2.3 and 8.2, were CRUD steps 1.31 and 1.32; bug fixes, so they may run first)
 
-The list, the Order tab and the drawing refresh on the page's change event (#6574), a drawn region is always made (#6580), and the drag of a line into a region is restored (#6577) are specified and ordered in `segment-editor-crud.md`.
+The list, the Order tab and the drawing refresh on the page's change event (#6574), a drawn region is always made (#6580), and the drag of a line into a region is restored (#6577) are specified and ordered in `segment-editor.md`.
 
 ### Stage 5 — split and compose: the pane list holds any view, in any number
 
@@ -2339,7 +2339,7 @@ is the source for the manuals' workspace screenshots. (As of 2026-09-16 the buil
 - `kg-entity-inspector.md` — the entity pane's statements → source model.
 - `kg-tables.md` / `kg-interactions.md` — the entities/claims tables this view system hosts;
   claim richness and the shared interaction verb set.
-- `segment-representations.md` — the words/transcription representation that
+- `segments-and-geometry.md` — the words/transcription representation that
   `panes.words.fill-bounding-box` renders into segment geometry.
 
 ## Triaged from the backlog (2026-10-04)

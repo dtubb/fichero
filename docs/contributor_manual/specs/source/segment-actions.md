@@ -4,7 +4,7 @@
 > Manual: the user manual's "Editing the lines" section (tracked by `segment-editor.md`) gains Run Step ▸ once built.
 >
 > Design-led (Testing Constitution). The owner owns this intent; tests enforce it; code makes them pass.
-> **Status: DRAFT — written 2026-11-24 from the owner's scope comments on #6069 (promoted from later to now; the automatic re-run added in scope the same day).** Companion to `segment-editor.md` and `segment-editor-crud.md`, which it does not change.
+> **Status: DRAFT — written 2026-11-24 from the owner's scope comments on #6069 (promoted from later to now; the automatic re-run added in scope the same day).** Companion to `segment-editor.md` (which holds the CRUD spec since 2026-11-30), which it does not change.
 
 ## Intent
 

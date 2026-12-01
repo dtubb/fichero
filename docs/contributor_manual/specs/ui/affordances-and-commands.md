@@ -13,7 +13,7 @@
 > 2026-11-26; cited, not quoted). This file is the APP-WIDE rule and the audit behind it. It restates no
 > other spec: `menus-and-commands.md` stays the owner of the menu bar's structure, the one command table
 > and the chords; `panes-workspaces.md` of the pane heads and bars; `segment-editor.md` and
-> `../source/segment-editor-crud.md` of the segment tools and the Order list; `reader-view.md` of the
+> `../source/segment-editor.md` of the segment tools and the Order list; `reader-view.md` of the
 > Reader; `canvas-organize.md` and `library-view-modes.md` of the canvas; `sidebar-crud.md` of the
 > sidebar's verbs; `../safety/undo-trash-rollback.md` of undo. Ids here are `affordances.*`; the lines this step adds
 > to the Reader and the segment editor are `reader.density.*` and `segment-editor.outline.*` /

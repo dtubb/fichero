@@ -1,7 +1,7 @@
 @testable import Fichero
 import Testing
 
-/// #6413 (segment-editor-crud Step 1.2, part b): the verbs act on the selection with no mode first; Edit Shape is a tool.
+/// #6413 (source/segment-editor.md Step 5.1, was CRUD step 1.2, part b): the verbs act on the selection with no mode first; Edit Shape is a tool.
 @MainActor
 struct SegmentVerbsNeedNoModeTests {
     @Test func theMenuEnablesDeleteAndJoinFromTheSelectionCountAlone() {

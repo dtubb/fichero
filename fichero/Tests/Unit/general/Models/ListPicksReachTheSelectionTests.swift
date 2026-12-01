@@ -3,7 +3,7 @@ import FicheroAPIClient
 import Foundation
 import Testing
 
-// Spec: source.editor.order-list-selection-shows-everywhere (#6476), source/segment-editor-crud.md.
+// Spec: source.editor.order-list-selection-shows-everywhere (#6476), source/segment-editor.md.
 //
 // A row picked in the Segments pane never lit its box in the Preview or showed in the Inspector.
 // The list wrote the pick as `onSelected?(InspectorPath.select(...))`; the Segments pane gives no

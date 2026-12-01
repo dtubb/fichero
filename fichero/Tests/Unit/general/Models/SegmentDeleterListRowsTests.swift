@@ -1,7 +1,7 @@
 @testable import Fichero
 import Testing
 
-// Spec: source.editor.order-list-edits-like-finder (#6476), source/segment-editor-crud.md.
+// Spec: source.editor.order-list-edits-like-finder (#6476), source/segment-editor.md.
 //
 // Delete with several rows of the Order list selected deleted nothing: the list asked the shared
 // selection (empty when it lags behind the list) and its one-row `selection` (nil for several).

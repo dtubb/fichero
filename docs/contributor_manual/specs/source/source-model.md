@@ -98,7 +98,7 @@ Ten things these models get wrong, which ours must not:
 order: Segments and geometry; Readings and apparatus; Languages, scripts and signs; The
 segment editor; Formats and training; Models, chains and projects; Rights and access. The
 survey of the field is the evidence, and it is in each file's "Prior art / best practices". The two older files in this folder
-(`segment-representations.md`, `historical-text-normalization.md`) are the earlier work; where
+(the first slice, folded into `segments-and-geometry.md` on 2026-11-30, and `historical-text-normalization.md`) are the earlier work; where
 they differ from this set, this set wins. (A third, the staged plan `archival-data-model-plan.md`,
 was converted into behaviours and build-order steps on 2026-11-30 and removed: see "Where the
 staged plan's phases live" below.)
@@ -239,7 +239,7 @@ The word **layer** is retired for sets of segments and for ink. It keeps its ord
 elsewhere (the audited action layer; a PDF's text layer; PageXML's own z-layers).
 
 Behaviour ids in this set begin `source.`. The ids beginning `segment.` belong to the first
-slice (`segment-representations.md`) and stay as they are.
+slice (now in `segments-and-geometry.md`, "Representations") and stay as they are.
 
 ### What stands on segments
 
@@ -850,7 +850,7 @@ are unchanged.)
   primitive (the segment), its four slots and its delivery rule are here; its phases are
   behaviours and build-order steps in the specs named under "Where the staged plan's phases
   live" below.
-- `segment-representations.md` — the first slice: read a segment's crop and text, in the
+- `segments-and-geometry.md`, "Representations" — the first slice: read a segment's crop and text, in the
   Inspector, over MCP and CLI, exported.
 - `processing-model.md` — how a source is processed: recipe, step and tool, what each step makes
   (kind, level, language, script), how that meets names and statements, how each is named, and
@@ -868,9 +868,9 @@ held became a behaviour of this file on 2026-11-30 ("Behaviors", "From the stage
 
 | Phase (the plan's words) | Owner spec | Behaviours | Build-order steps |
 |---|---|---|---|
-| P0 read a segment's picture and text | `segment-representations.md`; `segments-and-geometry.md` | `segment.read.list`, `segment.read.representations`, `segment.mcp.get`, `segment.cli.get`, `segment.test.cross-surface`, `segment.export.map`; `source.seam.read-either-store`, `source.one-store` | Step 1.1 here; the first slice's own list ("The first slice") |
+| P0 read a segment's picture and text | `segments-and-geometry.md` | `segment.read.representations`, `segment.mcp.get`, `segment.cli.get`, `segment.test.cross-surface`; `source.seam.read-either-store`, `source.one-store` | Step 1.1 here; the first slice's own list ("The first slice") |
 | P1 editing a segment on the Preview | `segment-editor.md` | `source.editor.draw-shapes`, `source.editor.reshape`, `source.editor.edits-are-actions`, `source.editor.system-undo`, `source.editor.redo-works` | slices 12 and 13 of the Slice plan |
-| P2 transcriptions as a versioned set, editions | `readings-and-apparatus.md`; `segment-editor-crud.md` | `source.reading.set`, `source.reading.kinds`, `source.reading.levels`, `source.reading.equal-alternatives`, `source.reading.corrections-are-new`, `source.reading.chosen-is-worked-out`; `source.editor.levels-shown-side-by-side-and-switched` | slice 8 of the Slice plan |
+| P2 transcriptions as a versioned set, editions | `readings-and-apparatus.md`; `segment-editor.md` | `source.reading.set`, `source.reading.kinds`, `source.reading.levels`, `source.reading.equal-alternatives`, `source.reading.corrections-are-new`, `source.reading.chosen-is-worked-out`; `source.editor.levels-shown-side-by-side-and-switched` | slice 8 of the Slice plan |
 | P3 vectors for a segment | this file; `segments-and-geometry.md`; `ui/search.md` | `source.search.hit-names-its-segments`, `source.vector.made-from-readings-and-pictures`; `source.derived.recomputable`; `search.embedding.change-is-a-re-embed-run` | Step 2.1 here |
 | P4 provenance, versions, reasons | `segments-and-geometry.md`; `readings-and-apparatus.md`; `kg/kg-tables.md`; `compute/distillation.md`; this file | `source.segment.versioned-alone`, `source.seam.maker-for-each-segment`; `source.reading.author-and-guideline`, `source.reading.maker-set-by-engine`; `kg.tables.provenance.author-mark`, `kg.tables.provenance.modification-chain`; `distill.set.keeps-reasons`; `source.reading.keeps-its-reasons` | slice 5 of the Slice plan; Step 2.3 here |
 | P5 zones and relationships | `ui/canvas-organize.md`; `segments-and-geometry.md` | `canvas-organize.link.archival-types`, `canvas-organize.link.document-ends`, `canvas-organize.set.record`, `canvas-organize.order.items`, `canvas-organize.export`, `canvas-organize.mcp-cli`; `source.segment.physical-and-logical`, `source.link.typed` | `ui/canvas-organize.md`, "Build order"; slice 10 of the Slice plan |
@@ -1098,7 +1098,7 @@ The foundation has two of its own. Everything else is in the slices.
 - `source.one-store` — **[OK]** (#4919; engine half pinned by `tests/unit/api/test_segments_route.py::TestReadEitherStore::test_one_provisional_segment_per_box_rect_for_rect`, app half by `fichero/Tests/Unit/general/Models/SegmentMappingTests.swift` (52 passing)) only one engine call returns a segment's shape, and only one returns
   its picture; the Source view, Reader, Inspector, agents, training and export all use them,
   and the app keeps no second store of segments.
-- `source.builds-on-the-anchor` — **[OK]** (#4925 closed; `test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt`) a segment's place is a `SourceAnchor`, and the other three
+- `source.builds-on-the-anchor` — **[OK]** (#4925 closed; `fichero-server/tests/unit/api/test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt`) a segment's place is a `SourceAnchor`, and the other three
   ways of saying "where" (`OCRGeometryBox`'s own box, `AgentNoteSourceAnchor`, and any new
   one) are retired onto it, slice by slice; no new addressing scheme is introduced. This is a
   migration, the largest in the programme, and each slice that retires one says so.
@@ -1645,7 +1645,7 @@ Recorded in the staged plan (`archival-data-model-plan.md`, removed 2026-11-30) 
 2. **Where a representation lives** (design lead, 2026-10-04, "applying the spec's own lean"): "a
    representation is both a file payload and a metadata row. Transcription is already first-class:
    text lives as readings on segments, in passes (`source-model.md`, rulings of 2026-09-20), so no
-   separate transcription table is owed here." (Also recorded in `segment-representations.md`,
+   separate transcription table is owed here." (Also recorded in `segments-and-geometry.md`,
    "Rulings".)
 3. **Which store owns what** (design lead, 2026-10-04, "applying the spec's lean"): "DuckDB is the
    record; LanceDB and the graph are derived from it and rebuilt from it."
@@ -1739,7 +1739,7 @@ action record holding a researcher's words is ruled out.
 - (#4175) Audit whether the library DB reaches LanceDB through the DuckDB Lance extension and migrate if stable; structural, needs migration discipline.
 - (#3311) Strategy seed (diplomatic vs normalized fields, historical dates); already folded as background into historical-text-normalization.md, remaining open questions are Future
 - (#4637) Design-first brief for language/script/character-coverage tiers (loove, CLDR/Glottolog); owned by source/languages-scripts-signs.md (the staged plan's P7; see "Where the staged plan's phases live"), further work is Future
-- (#4638) Design-first brief for edition kinds/methodologies/export formats; edition picker is `source.editor.levels-shown-side-by-side-and-switched` in segment-editor-crud.md (the staged plan's P2), full methodology model is Future
+- (#4638) Design-first brief for edition kinds/methodologies/export formats; edition picker is `source.editor.levels-shown-side-by-side-and-switched` in segment-editor.md (the staged plan's P2), full methodology model is Future
 
 ## Triaged from the backlog (2026-10-04)
 - `source.store.every-model-registered` — **[OK]** (#5055) every persisted model is in `Database._all_schema_models`, so a library open creates every table and index. *Built (under #5178): a guard reads the engine's code for every model it saves, gets or queries and fails on one that is not declared. Test:* `fichero-server/tests/unit/db/test_every_used_model_is_declared.py::test_every_model_the_engine_stores_is_declared`.
