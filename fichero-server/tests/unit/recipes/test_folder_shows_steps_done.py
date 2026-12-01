@@ -42,7 +42,8 @@ def test_the_count_is_current_mid_run_and_a_resume_counts_no_page_twice(client, 
     assert _by_folder(_status(client, job_id)) == {archive["B"]: {"lines,read": (0, 2), "names": (1, 2)}}, (
         "the batch that ended, and each step begun on the batch going (Names on its 2nd page), count while the run goes")
 
-    jobs.resume(db)
+    jobs.resume(db)  # a quit pauses the run; only the person's Continue lets it go (#6584)
+    assert client.post("/api/activity/stopped-at-quit/continue", json={"ids": [job_id]}).json()["continued_ids"] == [job_id]
     run = _finished(client, job_id)
 
     assert _by_folder(run) == {archive["B"]: {"lines,read": (0, 2), "names": (2, 2)}}, "the resumed batch counted twice"
