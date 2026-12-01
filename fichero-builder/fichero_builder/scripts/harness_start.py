@@ -62,8 +62,14 @@ env = f"FICHERO_HARNESS_LOG={shlex.quote(str(Path(jail.workroot) / 'log.jsonl'))
 env += "".join(f" {k}={shlex.quote(v)}" for k, v in S.AUTHOR.items())  # the worker's commits are Claude's, whatever the jail's git config says
 cmd = f"cd {shlex.quote(a.worktree)} && {tok}{env} {' '.join(shlex.quote(x) for x in argv)}"
 has = subprocess.run(["tmux", "has-session", "-t", a.session], capture_output=True).returncode == 0
-r = subprocess.run(["tmux", "new-window" if has else "new-session", "-d", "-P", "-F", "#{pane_id}", "-t" if has else "-s", a.session, "-n", a.name, cmd],
-                   capture_output=True, text=True)
+# "session:" = next free index; several lanes starting in one tick can still race for it, so retry (seen 2026-12-01 at 10 lanes)
+for _ in range(5):
+    r = subprocess.run(["tmux", "new-window" if has else "new-session", "-d", "-P", "-F", "#{pane_id}", "-t" if has else "-s",
+                        a.session + ":" if has else a.session, "-n", a.name, cmd], capture_output=True, text=True)
+    if "in use" not in r.stderr and "duplicate session" not in r.stderr:
+        break
+    has = True
+    time.sleep(0.5)
 if r.returncode:
     print(f"tmux failed: {r.stderr.strip()}", file=sys.stderr)
     sys.exit(1)
