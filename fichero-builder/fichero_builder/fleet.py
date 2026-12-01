@@ -4,7 +4,6 @@ journal through `rows()`: only the events these views need are parsed, only the 
 well under 2 s. The console's Machines panel and the MCP tools call the same functions."""
 from __future__ import annotations
 
-import json
 import time
 from collections import Counter
 
