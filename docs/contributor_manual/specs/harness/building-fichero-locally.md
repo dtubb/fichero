@@ -5109,6 +5109,17 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   51,057 tool calls since 2026-11-15. The session starts with `ENABLE_TOOL_SEARCH=false`, so the tools are not deferred. The
   `reading` row's `index_calls_before_first_commit` counts `jcodemunch` calls. Test: fichero-builder/tests/test_codemap.py (a server
   that answers, and ones that do not). (#6589)
+- `local.speed.unchecked-done-holds-no-in-flight-place` [OK] (#6589; built 2026-12-01) — a step in `done` whose check
+  never starts, because its lane is paused or it is not one of its lane's live steps (the cursor step, or the step that
+  one is stacked on), is not counted against `[loop].max_in_flight`; a `done` step its check will take, and every step
+  checking, reviewing or waiting for the train, still is. Today such steps hold the cap: 16 of them from 01:21 to 06:35
+  on 2026-12-01, while no new step started. Test:
+  `fichero-builder/tests/test_loop_lane_set.py::test_a_done_step_whose_check_never_starts_holds_no_in_flight_place`.
+- `local.speed.paused-done-head-is-told-daily` [OK] (#6589; built 2026-12-01) — while a lane is paused with its cursor
+  step in `done` and its tree has commits `origin/integration` lacks, the loop writes one alert for that lane a day,
+  naming the head, with `resume` and `park` as the answers; a head already on integration raises none, and the alert
+  never moves the step. Today the head waits unseen for a `queue resume`. Test:
+  `fichero-builder/tests/test_loop_lane_set.py::test_a_paused_lanes_done_head_with_commits_not_on_integration_is_one_alert_a_day`.
 - `local.speed.cap-parks-at-a-step-boundary` [GAP] — past 90% of `[spend].day_usd` no new step is sent; a session that
   is writing a step goes on to its DONE line or until the day's spend passes the cap by that lane's median cost of a
   step, whichever comes first, and is parked then. Today a cap parks a session mid-step: 158 sessions, 979 USD. Not to
@@ -5572,6 +5583,12 @@ The steps of "Speed and cost", the yardstick first, then the cheapest. 12.6 and 
 - Tests: fichero-builder/tests/test_ci_train.py
 - Depends on: 12.1
 - Size: M
+
+#### Step 12.8 — a done step that is never checked holds no in-flight place, and a paused DONE head is told daily
+- Behaviours: `local.speed.unchecked-done-holds-no-in-flight-place`, `local.speed.paused-done-head-is-told-daily`
+- Tests: fichero-builder/tests/test_loop_lane_set.py
+- Depends on: 12.3
+- Size: S
 
 ### From `dev-workflows.md` — Build order (history; Step headings demoted so `builder steps` files only this spec's steps)
 

@@ -90,3 +90,69 @@ def test_no_step_starts_past_max_in_flight_and_one_row_says_so(state, monkeypatc
         queue.tick(fake.procs, handles, workers_n=5, push=False, out=lambda s: None)
     assert not [s for s in fake.starts if s[0] == "q"]
     assert len([r for r in journal.read() if r.get("state") == "in-flight-cap"]) == 1
+
+
+def test_a_done_step_whose_check_never_starts_holds_no_in_flight_place(state, monkeypatch):
+    """Speed review 12 (2026-12-01: 16 such steps held [loop].max_in_flight 01:21-06:35): a `done` step on a paused lane, or one not at its
+    lane's cursor, is never checked, so it is counted out of the cap; a step its check will take still counts."""
+    monkeypatch.setattr(queue, "MAX_IN_FLIGHT", [2])
+    monkeypatch.setattr(queue, "IN_FLIGHT_SAID", [False])
+    handles = _waiting_lanes(state, ["done", "train"], queued=False)
+    lanes = queue.load()
+    next(x for x in lanes if x["id"] == "w0")["paused"] = True
+    queue.save(lanes)
+    queue.add("off", "/w/off", "1.1", str(state / "b"), [5])
+    queue.add("off", "/w/off", "1.2", str(state / "b"), [6])
+    lanes = queue.load()
+    off = next(x for x in lanes if x["id"] == "off")
+    off["steps"][0].update(state="done", head="hoff")
+    off["steps"][1].update(state="landed", head="hoff2")
+    off["cursor"] = 2
+    queue.save(lanes)
+    queue.add("q", "/w/q", "1.1", str(state / "b"), [99])
+    fake = Fake()
+    fake.procs.alive = lambda h: True
+    queue.tick(fake.procs, handles, workers_n=5, push=False, out=lambda s: None)
+    assert [s[0] for s in fake.starts if s[0] == "q"] == ["q"], "one train step counts, the paused and the off-cursor done steps do not"
+    assert not [r for r in journal.read() if r.get("state") == "in-flight-cap"]
+
+
+def test_a_paused_lanes_done_head_with_commits_not_on_integration_is_one_alert_a_day(state):
+    """Speed review 12: a paused lane's DONE head is never checked; while its commits are not on integration the manager hears of it
+    once a day, never once a tick, and a head already on integration raises none."""
+    queue.add("p", "/w/p", "1.1", str(state / "b"), [7])
+    lanes = queue.load()
+    lane = next(x for x in lanes if x["id"] == "p")
+    lane["paused"] = True
+    lane["steps"][0].update(state="done", head="hp")
+    queue.save(lanes)
+    fake = Fake()
+    ahead, calls = [False], []
+    fake.procs.ahead_of_origin = lambda lane: calls.append(1) or ahead[0]
+
+    def alerts():
+        return [r for r in journal.read() if r.get("event") == "alert" and r.get("lane") == "p"]
+
+    def set_lane(**kw):
+        lanes = queue.load()
+        lane = next(x for x in lanes if x["id"] == "p")
+        lane.update({k: v for k, v in kw.items() if k != "head"})
+        if "head" in kw:
+            lane["steps"][0]["head"] = kw["head"]
+        queue.save(lanes)
+
+    for _ in range(3):
+        queue.tick(fake.procs, {}, workers_n=2, push=False, out=lambda s: None)
+    assert alerts() == [], "its commits are on integration: nothing to say"
+    assert len(calls) == 1, "a paused tree cannot change: its head is looked up once a day, never once a tick"
+    ahead[0] = True
+    set_lane(head="hp2")  # a new DONE head: looked up again
+    for _ in range(3):
+        queue.tick(fake.procs, {}, workers_n=2, push=False, out=lambda s: None)
+    assert len(calls) == 2
+    assert len(alerts()) == 1 and "paused" in alerts()[0]["what"] and "resume" in alerts()[0]["actions"]
+    set_lane(paused_done_told="2000-01-01T00:00:00", paused_done_checked="2000-01-01 hp2")  # the next day
+    queue.tick(fake.procs, {}, workers_n=2, push=False, out=lambda s: None)
+    assert len(alerts()) == 2, "the next day: one more"
+    assert len(calls) == 3
+    assert next(x for x in queue.load() if x["id"] == "p")["steps"][0]["state"] == "done", "the alert never moves the step"

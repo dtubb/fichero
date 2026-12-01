@@ -645,6 +645,7 @@ nav:
           - Builder Speed Review, where the time and the tokens go (2026-11-30): contributor_manual/reviews/2026-11-30-builder-speed.md
           - Duplicate and Dead Code Review, what should not exist (2026-11-30): contributor_manual/reviews/2026-11-30-duplicate-and-dead-code.md
           - Things Review, inventories as rows, cards and a graph (2026-11-30): contributor_manual/reviews/2026-11-30-things.md
+          - Builder Speed Ideas, more code landed a day at the same rigour (2026-12-01): contributor_manual/reviews/2026-12-01-speed-ideas.md
           - Sidebar/UX Verify-and-Close Checklist: contributor_manual/verify-checklists/sidebar-ux-verify.md
       - UI Map: contributor_manual/ui-map.md
       - API Reference: contributor_manual/api-reference/index.md
