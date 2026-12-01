@@ -160,7 +160,7 @@ parallel pattern to keep.
   (`test_action_registry.py::TestRegistryInvoke
   ::test_invoke_returns_result_writes_audit_and_emits`, `::test_emit_skipped_without_library_path`)
   but nothing forces an audit-write failure or a broadcast failure to prove the asymmetry itself
-  — filed as #4845. Built: pinned in `test_action_registry.py::TestRegistryInvoke::test_a_failed_audit_write_fails_the_action_and_keeps_the_change_out` and `::test_a_failed_broadcast_does_not_fail_the_action` (both `emit_change` and `emit_fn` raising).
+  — filed as #4845. Built: pinned in `fichero-server/tests/unit/actions/test_action_registry.py::TestRegistryInvoke::test_a_failed_audit_write_fails_the_action_and_keeps_the_change_out` and `::test_a_failed_broadcast_does_not_fail_the_action` (both `emit_change` and `emit_fn` raising).
 
 ### B. Every route reaches the registry (the rule this spec exists to test)
 
@@ -218,7 +218,7 @@ parallel pattern to keep.
   direction (a lesson named in that same landing's own commit message). Verified via
   `build_openapi_schema()` byte-identical checks in the fixing commits (e06b12551, 7523bcf95) —
   by hand, commit by commit. No standing regression test exists that would catch a FUTURE
-  route-wrapping change breaking either direction — filed as #4846. Built: `test_route_wrapping_preserves_openapi.py` holds the reusable `assert_openapi_unchanged(before_app, after_app)` and one case per trap.
+  route-wrapping change breaking either direction — filed as #4846. Built: `fichero-server/tests/unit/actions/test_route_wrapping_preserves_openapi.py` holds the reusable `assert_openapi_unchanged(before_app, after_app)` and one case per trap.
 
 ### C. Attribution — the actor recorded is the real one
 
