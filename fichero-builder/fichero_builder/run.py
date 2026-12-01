@@ -47,6 +47,7 @@ class Procs:
     tell: Callable[[str, str], None] = lambda pane, words: None  # a word to the worker (Pi: steer; Claude: the hook tells)
     redeliver: Callable[[str, str], None] | None = None  # a message that started no turn: Enter if its words sit in the input box, else typed again; None = tell
     index_ready: Callable[[object], bool] = lambda root: True  # the code index answers with its tools listed (local.speed.worker-starts-with-the-code-index-loaded)
+    predict: Callable[[str], str] = lambda head: ""  # a DONE's head -> what the ladder's cheap rungs would find red there ("" = green); local.speed.worker-predicts-red-before-done
     sleep: Callable[[float], None] = time.sleep
     now: Callable[[], float] = time.time
 
@@ -110,11 +111,28 @@ def _head(worktree) -> str:
     return subprocess.run(["git", "-C", str(worktree), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
 
 
-def real_procs(home, worktree) -> Procs:
+PREDICT_ROUNDS = 2  # a DONE sent back for a predicted red at most this many times in a step; the ladder judges the rest
+
+
+def predict_red(root, worktree, head: str) -> str:
+    """The cheap rungs of the ladder over `head` from the pinned copy (queue.precheck: guards, contract-current, since-guards) and ruff on
+    the changed Python files; "" when green. Only a prediction: the ladder still runs every rung. ponytail: ready and SwiftLint --since are the next rungs."""
+    from fichero_builder import queue
+    rc, said = queue.precheck(root, worktree, head)
+    g = ["git", "-c", "safe.directory=*", "-C", str(worktree)]
+    base = subprocess.run(g + ["merge-base", head, "origin/integration"], capture_output=True, text=True).stdout.strip()
+    names = [n for n in subprocess.run(g + ["diff", "--name-only", "--diff-filter=AM", base, head], capture_output=True, text=True).stdout.split() if n.endswith(".py")] if base else []
+    lint = subprocess.run(["ruff", "check", *names], cwd=worktree, capture_output=True, text=True) if names else None
+    parts = ([said] if rc else []) + ([lint.stdout.strip()] if lint and lint.returncode else [])
+    return "\n".join(parts)[-3000:]
+
+
+def real_procs(home, worktree, root=None) -> Procs:
     def read():
         f = newest_session(home, worktree)
         return session.parse_session(f) if f else None
-    return Procs(start=_start, alive=_alive, stop=_stop, read=read, head=lambda: _head(worktree), tell=_tell, redeliver=_redeliver, index_ready=codemap.answers)
+    return Procs(start=_start, alive=_alive, stop=_stop, read=read, head=lambda: _head(worktree), tell=_tell, redeliver=_redeliver, index_ready=codemap.answers,
+                 **({"predict": lambda head: predict_red(root, worktree, head)} if root else {}))
 
 
 WAITING = re.compile(r"^WAITING:[ \t]*(\S.*)$", re.M)  # #6855: a worker's end line when it needs an answer, not more work
@@ -293,6 +311,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
     base0, first_commit = base, None
     rules_bad = False  # the last read of the rules failed (one alert per spell)
     ended_ticks = 0  # ticks a delivered message's turn ended with no DONE, WAITING or handoff line (local.run.turn-ended-without-done-alerts)
+    predicts = 0  # DONEs sent back for a predicted red in this run
     running_nudged = False  # the one "run it in the foreground" nudge of this step
     unsaid, nudged = 0, False  # ticks idle with the branch moved and no good DONE line (defect 2: a worker that commits and never says it)
     outstanding, sent_turn = (outstanding if attach else True), -1  # feed: a step is out; and the turn it went in at, so the last step's DONE text is not read as this one's
@@ -369,6 +388,13 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         m = done.search(state.get("last_text", "")) if idle else None
         head = procs.head() if idle else ""
         said = bool(m and head and head.startswith(m.group(1)))
+        if said and predicts < PREDICT_ROUNDS and (red := procs.predict(head)):  # local.speed.worker-predicts-red-before-done: the session fixes it, the ladder is not spent
+            predicts += 1
+            words = f"Your DONE is red under the ladder's cheap rungs (the pinned guards, ruff); fix it, commit, and end your turn with the DONE line again:\n{red}"
+            journal.append("watch", task=name, what=f"predicted red: {red[:200]}")
+            procs.tell(pane, words)
+            sent["at"], sent["text"] = now, state.get("last_text", "")
+            continue
         if idle and not m and feed is not None and (w := WAITING.search(state.get("last_text", ""))):
             step_done(head, head != base, waiting=w.group(1)[:500])  # #6855: the queue raises the ask alert from this row; the session stays
             continue

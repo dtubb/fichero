@@ -816,7 +816,7 @@ def main(argv=None) -> int:
         procs = pi_rpc.pi_procs(root=a.root, scratch=scratch, provider=a.provider, session_dir=scratch / "pi-sessions" / a.name,
                                 agent_dir=agent_dir)
     else:
-        procs = run_mod.real_procs(Path.home(), a.worktree)
+        procs = run_mod.real_procs(Path.home(), a.worktree, a.root)
     end = run_mod.run(a.root, a.worktree, a.brief, name=a.name, model=a.model, kind=a.kind, tmux_session=a.session,
                       tick_s=a.tick, procs=procs, handoff=a.handoff, feed=a.feed, seq=a.seq, role=a.role, rules=a.rules,
                       provider=a.provider if a.kind == "pi" else "claude-code", attach=a.attach, outstanding=not a.idle, base_sha=a.base)

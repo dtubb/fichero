@@ -163,7 +163,7 @@ def test_the_cli_refuses_without_a_cap_and_points_the_journal_at_the_state_dir(t
     from fichero_builder import __main__ as cli
 
     (tmp_path / "harness.toml").write_text("[check]\n")
-    monkeypatch.setattr(run, "real_procs", lambda home, wt: run.Procs(start=lambda *a: "%1", alive=lambda p: True, stop=lambda p: None, read=lambda: None))
+    monkeypatch.setattr(run, "real_procs", lambda home, wt, root=None: run.Procs(start=lambda *a: "%1", alive=lambda p: True, stop=lambda p: None, read=lambda: None))
     rc = cli.main(["run", "--worktree", str(tmp_path / "wt"), "--brief", str(tmp_path / "b.txt"), "--root", str(tmp_path),
                    "--state", str(tmp_path / "state"), "--model", "sonnet"])  # no [models] here: the model is named
     assert rc == 1 and "no cap, no start" in capsys.readouterr().out
@@ -729,3 +729,23 @@ def test_each_run_start_journals_the_rules_it_started_on(root):
     said = []
     assert run.run(root, root / "wt", root / "b.txt", name="w", model="gpt-9", procs=Fake([HEALTHY]).procs, out=said.append, rules=rules) == "refused"
     assert f"rules {rules}, day_usd 5" in said[0] and "['sonnet']" in said[0], "a refusal names the rules and the priced keys it read"
+
+
+def test_a_done_that_the_cheap_rungs_find_red_goes_back_to_the_session_twice_then_the_ladder_judges(root):
+    """local.speed.worker-predicts-red-before-done: a red prediction is told to the worker and the run goes on; after two it ends as today."""
+    done = {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}
+    fake = Fake([HEALTHY, done, {**done, "turns": 2, "last_text": "fixed\nDONE bbbb222"}, {**done, "turns": 3, "last_text": "again\nDONE bbbb222"},
+                 {**done, "turns": 4, "last_text": "still\nDONE bbbb222"}, HEALTHY])
+    told, asked = [], []
+    fake.procs.tell = lambda pane, words: told.append(words)
+    fake.procs.predict = lambda head: asked.append(head) or "FAIL: scripts/check_x.py"
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
+    assert len(asked) == 2 and len(told) == 2 and "FAIL: scripts/check_x.py" in told[0] and "red" in told[0]
+
+
+def test_a_green_prediction_ends_the_run_at_the_first_done(root):
+    fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}, HEALTHY])
+    told = []
+    fake.procs.tell = lambda pane, words: told.append(words)
+    fake.procs.predict = lambda head: ""
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done" and told == []
