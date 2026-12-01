@@ -15,6 +15,12 @@ on:
     branches: ['lane-*', 'integration', 'train/**']
   workflow_dispatch:
     inputs:
+      head:
+        description: 'The batch head (40-hex sha) the builder asks about; empty = the dispatched ref'
+        default: ''
+      key:
+        description: 'The builder key in the run name; empty = GitHub names the run'
+        default: ''
       floor:
         description: 'Floor probe: the deployment target to compile at; none = no probe'
         type: choice
@@ -29,9 +35,13 @@ on:
 permissions:
   contents: read
 
+run-name: ${{ inputs.key && format('tests {0}', inputs.key) || '' }}
+
+# local.ci.dispatch-never-cancelled: a run the builder dispatches for a sha has a group of its own per sha, so no push and no
+# dispatch of another sha cancels it; only the push trigger cancels the run before it on the same ref.
 concurrency:
-  group: tests-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/integration' }}  # integration: a running pass finishes (the engine takes ~25 min, pushes come faster); only the newest waiting run is kept
+  group: ${{ github.event_name == 'workflow_dispatch' && format('tests-sha-{0}', inputs.head || github.sha) || format('tests-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   changes:
@@ -45,6 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.head }}  # empty: the event's own commit
           fetch-depth: 0
       - id: tiers
         run: |
@@ -79,6 +90,8 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -132,6 +145,8 @@ jobs:
         os: [macos-15, macos-26]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -165,6 +180,8 @@ jobs:
     continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -195,6 +212,8 @@ jobs:
     continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -218,6 +237,8 @@ jobs:
       PACKAGES: ${{ github.workspace }}/.ci/SourcePackages
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
       - name: Start the memory sampler
         run: |
           echo "SWIFT_JOB_START=$(date +%s)" >> "$GITHUB_ENV"
