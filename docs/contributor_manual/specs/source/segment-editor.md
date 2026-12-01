@@ -2373,6 +2373,840 @@ change with the answer.
 - `source.editor.rotated-segment-reads-upright` — **[GAP]** (#6494) a rotated segment is shown the right way up wherever its picture is cut: the Reader's line row, Correct This Line and the compare rows crop the box and turn the crop by `rotation` so the writing is horizontal; the reader model is given the same upright crop (one shared crop function, no second path).
 - `source.editor.preview-draws-the-rotated-box` — **[GAP]** (#6494) the Preview draws a rotated segment's box with a small arrow on its top edge showing which way is up; Set Angle shows the angle live while dragging, Escape cancels, release saves.
 
+## Build order
+
+One build order for the whole spec, written 2026-11-30 when the CRUD spec was folded in. Slice 12, the speed trial, is first because "Slice 12: the speed trial, and how it is measured" makes it a hard gate; then the store and the edit path every later step draws through; then slices 13 and 13b; then the stages cut from the CRUD spec's forty steps (written 2026-11-08 for #6413 and #6412, extended to 2026-11-28), engine before app inside each. Every behaviour tagged GAP, PARTIAL, BROKEN or MISSING is in exactly one step, the lines under "Triaged from the backlog" included; a line tagged OK or PROPOSED is in none. `Depends on` names steps of this spec only; a dependency on another spec's step is in the prose line under its stage heading.
+
+A step cut from a CRUD step says "Was CRUD step 1.N" and carries that step's note as written. Inside those notes, and in the behaviours' own text, "Step 1.N" and a bare "1.N" mean the CRUD step; this table says where each is now. A CRUD step of more than five behaviours or of Size L is cut into several steps here, and its note sits under the first. A dependency of a CRUD step that the new order cannot keep as `Depends on` is still named in that step's "Was CRUD step" line.
+
+| CRUD step (2026-11-08) | Now |
+|---|---|
+| 1.1 — N marquees, one audit row, one undo; Delete deletes the segment (#6412, #6419) | Step 2.5 |
+| 1.2 — the gate goes; Edit › Segments ▸ and the same doors on every surface (#6413) | Step 5.1, Step 5.2 |
+| 1.3 — Select All Segments, then one Delete, from the Inspector and the Segments pane; the Reader's half follows in 1.9 and 1.10 (#6413) | Step 5.3 |
+| 1.4 — New Region, New Line, Edit Shape, and seeing them saved (#6413, #6181, #6183) | Step 5.4 |
+| 1.5 — the hierarchy in the Inspector and the Segments pane: up to the page, down to the children, selectable, with the verbs (#6413, #6415) | Step 7.2, Step 3.1, Step 3.2 |
+| 1.6 — Split: the tool, the item, the chord; unsplit as its undo (#6413) | Step 5.6 |
+| 1.7 — two bars: the Reader bar and the Editing bar; Edit Segments becomes Edit Shape (#6413) | Step 5.7 |
+| 1.8 — run the next step on this selection: the item, the chord, the same scope rule (#6413) | Step 5.5 |
+| 1.9 — the Reader's line rows and text use the one item table, no second verb set (#6413) | Step 7.5 |
+| 1.10 — Select All means the focused pane's things, never the sidebar's; a sidebar selection never spans libraries (#6413) | Step 7.6 |
+| 1.11 — labelled shape tools on the Editing bar, and Paint that fits a line or a region to the ink (#6413) | Step 5.8, Step 5.9 |
+| 1.12 — regions nest; a drawn segment takes the smallest containing region; re-parent by drag; deleting a parent asks (#6413) | Step 7.3 |
+| 1.13 — reading orders say where they came from; the page order is chosen and badged, and feeds the Reader, export and next steps (#6421) | Step 8.1 |
+| 1.14 — orders seen on the page three ways, combined, and edited on the overlay (#6421) | Step 8.3, Step 8.4 |
+| 1.15 — select takes you there: one reveal from every surface, every pane scrolls its row, Back and Forward on the window's history (#6413) | Step 7.7 |
+| 1.16 — Group / Make New From Selection and Ungroup: one audit set of existing actions, undone whole (#6413) | Step 7.4 |
+| 1.17 — reading levels: the Levels section, the working text the person can change, levels side by side and switched, the step line (#6429) | Step 11.1, Step 11.2, Step 11.3 |
+| 1.18 — the agreement heat map: legend and non-colour cue, one map on the Preview and the Reader, choose a reading from the popover, levels as sides (#6438) | no step of this spec: its six behaviours are `source.disagree.*`, defined in `readings-and-apparatus.md`; its note is kept under the stage on reading levels |
+| 1.19 — Mark Unclear, Lost and Supplied on a stretch from the Reader, one existing action with a span, drawn everywhere, ⇧⌘U through the uniqueness test (#6451) | Step 11.4 |
+| 1.20 — the shown reading is the counting one and says so: the rule stated from the code, one label and switcher on every line, the live link from the Reader to the source pane (#6451) | Step 11.5, Step 11.6 |
+| 1.21 — the pane title says what is showing when there is room; the Content view shows its tie to the lines and a click lights the line (#6458) | Step 12.1, Step 12.2 |
+| 1.22 — run a workflow on a piece of content and on the latest, the step reading the chosen content, the page's content listed newest first in the pane (#6460, #6461) | Step 12.3 |
+| 1.23 — compare 2 to 4 readings in Reader › Content with the line's picture per row, edit any of them in line through the one editor (#6462) | Step 12.4 |
+| 1.24 — parallel text: source levels line by line beside prose translations, each clause aligned to its line range, both sides and the Preview lit together (#6463) | Step 12.6, Step 12.5 |
+| 1.25 — the Order list edits like Finder: rename, move, menus, drag, selection that follows (#6476) | Step 8.5, Step 8.6, Step 8.7, Step 3.3, Step 3.7, Step 7.5, Step 5.7, Step 2.6, Step 8.2, Step 4.1, Step 7.7, Step 10.8, Step 13.5, Step 12.7 |
+| 1.26 — rotation of sideways text: rotate a region or line as one audited action, read and drawn upright (#6494) | Step 6.4 |
+| 1.27 — one segment row in every lens: picture, hierarchy, every reading indented and editable (#6492) | Step 13.2, Step 13.4, Step 11.5 |
+| 1.28 — the segment's facts as icons, inherited values saying where they came from (#6482) | Step 13.3 |
+| 1.29 — the Segments pane filters: a bar at the bottom, the same rule in every lens (#6476) | Step 13.4 |
+| 1.30 — the Inspector's segment pane in groups: picture first, empty groups hidden, one Add menu (#6413) | Step 14.2 |
+| 1.31 — the segments stay true: list, Order tab and drawing refresh on the page's event; a drawn region is always made; the drag into a region restored (#6574, #6580, #6577) | Step 2.2, Step 2.3 |
+| 1.32 — one order control on every surface, one default, near-duplicates folded, titles with source and date (#6576, #6421) | Step 8.2 |
+| 1.33 — the engine lists a page's layouts and readings, newest first, with Latest and best (#6670) | Step 10.2 |
+| 1.34 — the read routes answer with the shown reading; an unknown one is refused (#6670) | Step 10.3 |
+| 1.35 — set the best reading, and align a page reading onto a layout, each one undoable action (#6670) | Step 10.4 |
+| 1.36 — the one shown layout and reading per page per window, read by every surface (#6670) | Step 10.5 |
+| 1.37 — Layout ▾ and Reading ▾ in the Source head: sections, order, Latest, the best in bold (#6670, #6741) | Step 10.6 |
+| 1.38 — the labels that say what is shown and promoted; Promote…; Align to Layout… (#6670) | Step 10.7 |
+| 1.39 — the page text panel; the renditions menu only where there is a choice (#6670, #6741) | Step 10.8 |
+| 1.40 — seen in the running app, and the manual's section (#6670) | Step 10.9 |
+
+The CRUD spec's order note (the review of 2026-11-08, `agent-work/status/briefs/segment-editor-review-2026-11-08.md`), as written; its step numbers are CRUD steps: 1.1 first; then 1.2 (the gate); then `source/image-preparation.md` Steps 1.4 and 1.5 (one box mapping in one place), which 1.1's marquees, 1.4's new shapes, 1.11's Paint stroke and 1.14's overlays all draw through; then 1.3, 1.5, 1.6. 1.8 rides on `ui/menus-and-commands.md` Step 1.1 (the selection-scoped start). 1.14's Flip is `source/models-chains-and-projects.md` Step 3.1 (`CompareViewModel` has Side by Side, Overlay and Wipe today; Flip is that step's). Engine-first steps run in parallel with the Swift ones: 1.12's kind table, 1.13's words, 1.11's fit. RISKY BLIND IN SWIFT, needing the Air launch check or the owner's eyes before they are called done: 1.7's chrome move, 1.9 and 1.10's ⌫ and ⌘A routing in the Reader, 1.12's drag re-parent, 1.14's draggable overlays, Paint's stroke-to-rendition-frame mapping.
+
+### Stage 1 — The speed trial comes first (slice 12; the hard gate)
+
+"It must stay smooth" and "Slice 12: the speed trial, and how it is measured" make the trial a hard gate before the editor's drawing work; nothing in the drawing stages (3 and 6) is called done on a drawing approach that failed it.
+
+#### Step 1.1 — The trial measures a real run: the worst frame, five runs and their median, the machine named (#4940)
+- Behaviours: `source.perf.worst-frame-not-mean`, `source.perf.five-runs-median`, `source.perf.names-its-machine`
+- Tests: fichero-server/tests/unit/scripts/test_perf_trial.py
+- Size: M
+
+#### Step 1.2 — A throttled run is void, a regression past the baseline fails, memory growth is measured, and the trial may say the target is wrong (#4940)
+- Behaviours: `source.perf.void-when-throttled`, `source.perf.baseline-or-fail`, `source.perf.memory-growth`, `source.perf.may-say-the-target-is-wrong`
+- Tests: fichero-server/tests/unit/scripts/test_perf_trial.py
+- Depends on: 1.1
+- Size: M
+
+#### Step 1.3 — Sixty frames a second with twenty thousand shapes; finer levels appear as you zoom in (#4940)
+- Behaviours: `source.editor.smooth-when-dense`, `source.editor.level-of-detail`
+- Tests: fichero/Tests/Unit/general/Views/Preview/ (to write: SmoothWhenDenseTests)
+- Depends on: 1.2
+- Size: M
+
+### Stage 2 — The store, the page's change event, and every edit one audited action
+
+Bug fixes and the things later stages draw through come here: the one store and overlay (#4954), the segments staying true on the page's event (CRUD steps 1.31 and 1.1), undo and redo (#4957). CRUD step 1.31 depended on 1.25 only for the drag-into-a-region regression (#6577), which stays with the Order list in Stage 8; the owner asked for these fixes first (2026-11-13).
+
+#### Step 2.1 — Boxes over an image and a PDF page draw from the one store; a change patches only the changed segments and keeps each box's place
+- Behaviours: `source.app.overlays-draw-from-the-seam`, `source.editor.one-overlay`, `source.editor.patch-keeps-box-position`
+- Tests: fichero-server/tests/unit/api/test_imported_page_draws_its_boxes.py, fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift, fichero/Tests/Unit/general/Models/SegmentDisplayTests.swift
+- Size: M
+
+#### Step 2.2 — The list, the Order tab and the drawing refresh on the page's change event, during a run too; a deleted segment leaves the lists
+- Behaviours: `source.editor.segments-follow-the-page-change-event`, `source.editor.order-list-follows-segment-edits`, `source.segments-pane.follows-the-working-pass`, `source.segment.live-during-a-run`
+- Tests: fichero/Tests/Unit/general/Models/ReadingOrderStoreTests.swift, fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift, fichero-server/tests/unit/api/test_segments_event_per_page_7115.py, fichero/Tests/Unit/general/Models/SegmentStoreTests.swift, fichero-server/tests/unit/api/ (to write: test_a_runs_pass_raises_the_page_event), fichero/Tests/Unit/general/Views/Preview/ (to write: SegmentsFollowThePageTests), fichero/Tests/Unit/general/Views/Preview/ (to write: RegionDrawTests)
+- Depends on: 2.1
+- Size: M
+
+Was CRUD step 1.31 ("the segments stay true: list, Order tab and drawing refresh on the page's event; a drawn region is always made; the drag into a region restored (#6574, #6580, #6577)", Size M, depended on 1.25). Its note, as written 2026-11-08 or later:
+
+Bug fixes first (owner 2026-11-13): the drag-into-a-region regression (#6577, `source.editor.order-list-drag-reorders-and-reparents`, which stays in Step 1.25) is found by running the existing `OrderListReparentDropTests.swift` against the real drop; then the event refresh, then the draw.
+
+#### Step 2.3 — A drawn region is always made, on a segment pass too
+- Behaviours: `source.editor.drawing-a-region-always-makes-it`, `source.editor.add-region-on-segment-pass`
+- Tests: fichero/Tests/Unit/general/Views/Preview/PreviewRegionDeleteTests.swift
+- Depends on: 2.1
+- Size: S
+
+#### Step 2.4 — Every editor edit is one audited action; undo and redo go through the action path
+- Behaviours: `source.editor.edits-are-actions`, `source.editor.redo-works`, `source.editor.system-undo`
+- Tests: fichero/Tests/Unit/general/Models/SegmentStoreTests.swift, fichero-server/tests/unit/api/test_segment_undo_refuses_after_others_edit.py, fichero-server/tests/unit/api/test_segment_redo_of_delete_translate_simplify.py, fichero-server/tests/unit/api/test_artifact_regions_edit.py, fichero-server/tests/unit/api/test_action_undo.py
+- Size: M
+
+#### Step 2.5 — N marquees are one create batch, one audit row, one undo; Delete in the Preview deletes the segment
+- Behaviours: `source.editor.n-marquees-one-audit-one-undo`, `source.editor.preview-delete-removes-segment`
+- Tests: fichero/Tests/Unit/general/Views/Preview/PreviewRegionDeleteTests.swift, fichero/Tests/Unit/general/Models/BoxKeyIdentityTests.swift, fichero/Tests/Unit/general/Models/RegionSelectionTests.swift, fichero-server/tests/unit/api/ (to write: test_n_marquees_one_audit_row_6412), fichero/Tests/Unit/general/Views/Preview/ (to write: PreviewSegmentCrudTests), fichero-server/tests/unit/api/ (to write: test_preview_delete_deletes_the_segment_6419)
+- Depends on: 2.4
+- Size: S
+
+Was CRUD step 1.1 ("N marquees, one audit row, one undo; Delete deletes the segment (#6412, #6419)", Size S). Its note, as written 2026-11-08 or later:
+
+The regions route already lands segments (`segment.convert_and_edit`); this step changes the grain: ▶ over N marquees sends ONE create batch through the existing segment path (`segment.create_many`, chosen in words over a list-taking regions route), the batch placing its rows in the as-written order as a single create does, and the Preview re-reads the store once. Red test first: on base, N adds give N audit rows. Unverified and NOT claimed: loss on a page whose shown pass has a result artifact; reproduce on a scratch library before saying so. Delete (#6419, lane-ie): the Preview's ⌫ and Delete on an artifact page go through `SegmentDeleter`, not `deleteRegions`; red test first. The Reader's Lines mode is already right; its other surfaces take the same door in Step 1.9.
+
+- test (to write): `test_preview_delete_deletes_the_segment_6419.py` in fichero-server/tests/unit/api/ (two regions deleted from an artifact page are gone as segments, one audit row, one undo restores both)
+
+- test (to write): `test_n_marquees_one_audit_row_6412.py` in fichero-server/tests/unit/api/ (three regions in one batch: three segment rows, one audit row, one undo removes three; a single region unchanged)
+
+#### Step 2.6 — The same edits over MCP and the command line; Split, Merge and Edit Points each one audited action; the Segments pane defines no action of its own
+- Behaviours: `source.editor.agent-parity`, `source.editor.split-and-edit-points-are-audited`, `source.segments-pane.same-actions`
+- Tests: fichero-mcp/tests/test_mcp_generated.py, fichero-server/tests/unit/api/test_segment_split_knife.py, fichero-server/tests/unit/api/test_segment_merge_lines.py, fichero-server/tests/unit/api/test_segment_every_tool_saves_and_undoes.py, fichero/Tests/Unit/general/Views/Source/KnifeStrokeTests.swift
+- Depends on: 2.4
+- Size: M
+
+### Stage 3 — How segments are drawn (slice 13)
+
+#### Step 3.1 — An unselected segment is thin, regions have their own colours, selection is drawn as Preview.app draws it and keeps the region's colour
+- Behaviours: `source.editor.thin-by-default`, `source.editor.regions-in-colours`, `source.editor.selection-like-preview`, `source.editor.hover-and-selection-keep-the-region-colour`
+- Tests: fichero/Tests/Unit/general/Views/Preview/RegionHueSelectionTests.swift, fichero/Tests/Unit/general/Models/HoverReadoutTests.swift
+- Size: M
+
+#### Step 3.2 — The hue is the region's, by a fixed hash of its id; the shade ramps within the region along the order; nothing is random
+- Behaviours: `source.editor.colour.region-hue`, `source.editor.colour.reading-order-gradient`, `source.editor.colour.never-random`, `source.editor.colour.regionless-lines-are-one-region`, `source.editor.colour-by-region-shade-within-it`
+- Tests: fichero/Tests/Unit/general/Models/RegionColoursTests.swift, fichero/Tests/Unit/general/Models/BoxColourThroughTheStoreTests.swift, fichero/Tests/Unit/general/Models/ReadingOrderStoreTests.swift, fichero/Tests/Unit/general/Models/PassShownIsPickedTests.swift
+- Size: M
+
+#### Step 3.3 — The Preview shades along the chosen order, with its switches in the Display menu (the superseded page-wide ramp's line rides here until it is retired)
+- Behaviours: `source.editor.preview-shades-the-order`, `source.editor.colour-by-id-shade-by-page-order`, `source.editor.display-menu-has-order-switches`
+- Tests: fichero/Tests/Unit/general/Models/RegionColoursTests.swift, fichero/Tests/Unit/general/Models/PassShownIsPickedTests.swift, fichero/Tests/Unit/general/Models/BoxColourThroughTheStoreTests.swift, fichero/Tests/Unit/general/Views/Shell/PreviewChromeShortcutGuardTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: PreviewShadesTheOrderTests)
+- Depends on: 3.2
+- Size: M
+
+#### Step 3.4 — A child is drawn as its parent's child; the legend, the Segments list and the Reader show the same hierarchy
+- Behaviours: `source.editor.hierarchy.children-drawn-as-children`, `source.editor.hierarchy.legend`, `source.editor.hierarchy.segments-list-nests`, `source.editor.hierarchy.reader-shows-regions`, `source.editor.regions-under-lines`
+- Tests: fichero/Tests/Unit/general/Models/SegmentHierarchyTests.swift, fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift, fichero/Tests/Unit/general/Models/SegmentsPaneTests.swift, fichero-server/tests/unit/api/test_reader_region_rules.py, fichero/Tests/Unit/general/Models/RegionsUnderLinesTests.swift
+- Depends on: 3.2
+- Size: M
+
+#### Step 3.5 — Labels and inline text are laid out in the segment's direction and fit its box; hover picks the line
+- Behaviours: `source.editor.labels-in-their-direction`, `source.editor.inline-text-in-its-direction`, `source.editor.inline-text-fits-its-box`, `source.editor.hover-picks-the-line`
+- Tests: fichero-server/tests/unit/api/test_reader_directions.py, fichero/Tests/Unit/general/Models/SegmentLabelTests.swift, fichero/Tests/Unit/general/Views/Preview/PreviewVerticalPageTests.swift
+- Size: M
+
+#### Step 3.6 — The highlight sits on its box, overlays move with the image, and each layer switch hides its own layer
+- Behaviours: `source.editor.highlight-on-its-box`, `source.editor.overlay-moves-with-the-image`, `source.editor.two-switches`, `source.editor.switches-hide-their-own-layer`
+- Tests: fichero/Tests/Unit/general/Models/RegionSelectionPerPaneTests.swift, fichero/Tests/Unit/general/Views/Preview/DocumentBoxMappingTests.swift, fichero/Tests/Unit/general/Views/Preview/PreviewLayerSwitchesTests.swift, fichero/Tests/Unit/general/Views/Preview/ImageLayerTests.swift, fichero/Tests/Unit/general/Views/Preview/OverlaySwitchesTests.swift
+- Size: M
+
+#### Step 3.7 — Every kind of segment has its own icon (#6482)
+- Behaviours: `source.editor.kind-has-its-own-icon`
+- Tests: fichero/Tests/Unit/general/Models/SegmentKindSymbolTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: SegmentKindIconTests)
+- Size: S
+
+### Stage 4 — One selection on every surface
+
+#### Step 4.1 — Selecting a segment in the Source view, the Reader, the Inspector or the Segments pane selects it in the others, with or without a Preview
+- Behaviours: `source.editor.selection-shared`, `source.editor.selection-is-shared-without-a-preview`, `source.textedit.one-selection`
+- Tests: fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift, fichero/Tests/Unit/general/Models/SegmentSelectionTests.swift, fichero/Tests/Unit/general/Models/LineRevealTests.swift, fichero/Tests/Unit/general/Models/RegionSelectionPerPaneTests.swift, fichero/Tests/Unit/general/Views/Reader/ReaderLinesTests.swift
+- Size: M
+
+#### Step 4.2 — The arrow keys move and extend the segment selection from every surface, and start one from nothing
+- Behaviours: `source.editor.arrows-move-the-segment-selection`, `source.editor.arrows-step-from-the-inspector`, `source.editor.shift-arrows-extend-in-the-lists`, `source.editor.arrows-start-the-selection-from-nothing`
+- Tests: fichero/Tests/Unit/general/Models/SegmentSelectionStepTests.swift, fichero/Tests/Unit/general/Models/SelectionStepsAcrossSurfacesTests.swift, fichero/Tests/UI/general/Reader/ReaderArrowKeysUITests.swift
+- Depends on: 4.1
+- Size: M
+
+### Stage 5 — CRUD on every surface with no mode gate; the bars and the tools
+
+From CRUD steps 1.2 to 1.4 and 1.6 to 1.11. Cross-spec, from the CRUD spec's order note: `source/image-preparation.md` Steps 1.4 and 1.5 (one box mapping in one place) come before the steps here that draw (new shapes, Paint); "Run the next step on this selection" rides on `ui/menus-and-commands.md` Step 1.1 (the selection-scoped start).
+
+#### Step 5.1 — The gate goes: the segment verbs act on a selection with no mode first; right-click selects first, double-click edits (#6413)
+- Behaviours: `source.editor.no-mode-gate-selection-is-the-edit-state`, `source.editor.verbs-need-no-mode-built`, `source.editor.right-click-selects-first-double-click-edits`
+- Tests: fichero/Tests/Unit/general/Views/Preview/SegmentVerbsNeedNoModeTests.swift, fichero/Tests/Unit/general/Models/RegionSelectionTests.swift, fichero/Tests/Unit/general/Views/Preview/SegmentEditingModeTests.swift, fichero/Tests/Unit/general/App/PageMenuTests.swift, fichero/Tests/Unit/general/Views/Shell/MenuShortcutUniquenessTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: SegmentDoorsAgreeTests), fichero/Tests/Unit/general/Views/Preview/ (to write: PDFSegmentDoorsTests)
+- Size: M
+
+Was CRUD step 1.2 ("the gate goes; Edit › Segments ▸ and the same doors on every surface (#6413)", Size M, depended on 1.1). Its note, as written 2026-11-08 or later:
+
+Swift only. Order: the guards at the sites named on the bullet go (the Fable review counts eleven `isEditingSegments` reads in `ZoomableImagePreviewMac+Regions.swift` alone; every one), the menu's reason loses its mode clause; nudge after the gate is tested; Edit Segments becomes the Edit Shape tool-bar state; right-click selects first and double-click opens the edit, the popover becoming the edit's text field; `SegmentMenuContent` moves under Edit › Segments ▸ and is rendered by the four context menus with the table's icons and the proposed shortcuts, the uniqueness test run before any chord is kept.
+
+- test (to write): `SegmentVerbsNeedNoModeTests.swift` in fichero/Tests/Unit/general/App/ (enabled state and reason from the selection count alone; Edit Shape is a tool, not a precondition)
+- test (to write): `SegmentDoorsAgreeTests.swift` in fichero/Tests/Unit/general/App/ (one item table rendered by the submenu and every context menu; icons and shortcuts equal; no chord repeats another in the app)
+- test (to write): `PDFSegmentDoorsTests.swift` in fichero/Tests/Unit/general/Views/Preview/ (the PDF page renders the same table on a box; New Region, Split, Join and Delete reach the same calls; nudge works with no gate)
+
+#### Step 5.2 — Edit › Segments ▸ and the same doors on every surface: every operation one action, a menu item and a key
+- Behaviours: `source.editor.edit-segments-submenu-and-doors`, `source.editor.segments-submenu-in-edit`, `source.editor.crud-one-action-each-every-door`, `source.editor.delete-segment-on-the-standard-chord`, `source.editor.keyboard-complete`
+- Tests: fichero/Tests/Unit/general/App/PageMenuTests.swift, fichero/Tests/Unit/general/App/SegmentEditMenuTests.swift, fichero/Tests/Unit/general/Views/Preview/SegmentVerbsNeedNoModeTests.swift, fichero/Tests/Unit/general/Views/Shell/MenuShortcutUniquenessTests.swift, fichero/Tests/Unit/general/Views/Preview/SegmentVerbMenuTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: SegmentDoorsAgreeTests)
+- Depends on: 5.1
+- Size: M
+
+#### Step 5.3 — Select All Segments, then one Delete, from the Inspector and the Segments pane (#6413)
+- Behaviours: `source.editor.select-all-then-one-delete`
+- Tests: fichero/Tests/Unit/general/Models/RegionSelectionSelectAllTests.swift, fichero/Tests/Unit/general/App/SegmentEditMenuTests.swift, fichero/Tests/Unit/general/Models/SegmentDeleterTests.swift, fichero/Tests/Unit/general/Models/RegionSelectionTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: SelectAllThenDeleteTests)
+- Depends on: 5.2
+- Size: S
+
+Was CRUD step 1.3 ("Select All Segments, then one Delete, from the Inspector and the Segments pane; the Reader's half follows in 1.9 and 1.10 (#6413)", Size S, depended on 1.2). Its note, as written 2026-11-08 or later:
+
+Swift only: Select All Segments over the shared `RegionSelection` from the Inspector and the Segments pane here; the Reader's half (⌘A selecting lines, ⌫ routing) lands with Steps 1.9 and 1.10, not with this step alone; Delete through `SegmentDeleter` as today, with the count on the item.
+
+- test (to write): `SelectAllThenDeleteTests.swift` in fichero/Tests/Unit/general/Models/ (all the page's segments selected from the Inspector; one delete plan with every id; one audit id; the refusal in words)
+
+#### Step 5.4 — New Region, New Line, Edit Shape, and seeing them saved
+- Behaviours: `source.editor.add-region-and-line-from-anywhere`, `source.editor.preview-crud`, `source.editor.make-new-in-the-preview`
+- Tests: fichero/Tests/Unit/general/Views/Preview/PreviewMakeNewSegmentTests.swift, fichero-server/tests/unit/api/test_preview_added_segments_persist_6412.py, fichero/Tests/Unit/general/Views/Preview/DrawTargetTests.swift, fichero/Tests/Unit/general/Views/Preview/PreviewRegionDeleteTests.swift, fichero/Tests/Unit/general/Models/RegionSelectionTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: PreviewSegmentCrudTests)
+- Depends on: 5.2, 2.5
+- Size: M
+
+Was CRUD step 1.4 ("New Region, New Line, Edit Shape, and seeing them saved (#6413, #6181, #6183)", Size M, depended on 1.1, 1.2). Its note, as written 2026-11-08 or later:
+
+Also needs `source/image-preparation.md` Step 1.5 (the one mapping) for a shape drawn on a rendition. Swift on the engine's existing actions: New Region and New Line as items and from the Inspector, the drawn shape through the same create, the handles under Edit Shape, the saved state read from the store.
+
+- test (to write): `PreviewMakeNewSegmentTests.swift` and `PreviewSegmentCrudTests.swift` in fichero/Tests/Unit/general/Views/Source/ (the create call built from a menu press and from a drawn shape; the new segment selected; the store re-read; one undo)
+
+#### Step 5.5 — Run the next step on this selection: the item, the chord, the same scope rule (#6413)
+- Behaviours: `source.editor.run-the-next-step-on-this-selection`
+- Tests: fichero/Tests/Unit/general/App/PageMenuTests.swift, fichero/Tests/Unit/general/App/RunStepOnSegmentsTests.swift, fichero/Tests/Unit/general/App/MenuTerminologyBoundaryTests.swift, fichero/Tests/Unit/general/Views/Shell/MenuShortcutUniquenessTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: RunNextStepItemTests)
+- Depends on: 5.2
+- Size: M
+
+Was CRUD step 1.8 ("run the next step on this selection: the item, the chord, the same scope rule (#6413)", Size M, depended on 1.2). Its note, as written 2026-11-08 or later:
+
+Depends across specs on `ui/menus-and-commands.md` Step 1.1 (the selection-scoped start, #6411), which lands first: the step name from the page's steps-done, the label from kind and count, Run Again ▸ from `redo_steps`, the item in Edit › Segments ▸, Project › Read › Reading ▸ and the context menus, ⌥⌘⏎ through the uniqueness test. Engine: the selection-scoped start takes the step to run, as the folder's redo already does.
+
+- test (to write): `RunNextStepItemTests.swift` in fichero/Tests/Unit/general/App/ (the next step from steps-done; the label per kind and count; the three disabled reasons; the scope and step passed to the start)
+
+#### Step 5.6 — Split has a door: the tool, the item, the chord, unsplit as its undo (#6413)
+- Behaviours: `source.editor.split-has-a-door`
+- Tests: fichero/Tests/Unit/general/Models/RegionSelectionTests.swift, fichero/Tests/Unit/general/Views/Source/KnifeStrokeTests.swift, fichero/Tests/Unit/general/Views/Shell/MenuShortcutUniquenessTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: SplitDoorTests)
+- Depends on: 5.2
+- Size: M
+
+Was CRUD step 1.6 ("Split: the tool, the item, the chord; unsplit as its undo (#6413)", Size S, depended on 1.2). Its note, as written 2026-11-08 or later:
+
+Engine none (`segment.split`, `segment.unsplit` exist). Swift: the Split tool on the Editing bar cutting at the click, Split… in the item table with `scissors`, ⌥⌘S run through the uniqueness test before it is kept.
+
+- test (to write): `SplitDoorTests.swift` in fichero/Tests/Unit/general/Views/Source/ (the cut point to the split params for a line and a region; the item in the submenu and the four context menus; the chord unique)
+
+#### Step 5.7 — Two bars, the Reader bar and the Editing bar; the Preview's three modes and the tool row that follows the mode
+- Behaviours: `source.editor.two-bars-reader-and-editing`, `source.editor.preview-has-three-modes`, `source.editor.toolbar-follows-the-mode`
+- Tests: fichero/Tests/Unit/general/Views/Shell/MenuShortcutUniquenessTests.swift, fichero/Tests/Unit/general/Models/PreviewWorkModeToolsTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: TwoBarsTests), fichero/Tests/Unit/general/Views/Preview/ (to write: PreviewModeTests), fichero/Tests/Unit/general/Views/Preview/ (to write: PreviewModeToolsTests)
+- Depends on: 5.2, 5.6
+- Size: M
+
+Was CRUD step 1.7 ("two bars: the Reader bar and the Editing bar; Edit Segments becomes Edit Shape (#6413)", Size M, depended on 1.2, 1.6). Its note, as written 2026-11-08 or later:
+
+Swift only, moving the existing controls: the head controls and the Reader toolbar's navigation, zoom and Display menu become the Reader bar; the image tools, Edit Shape with its kind, Split and the markup row become the Editing bar with its show rule; the two Edit Segments toggles go.
+
+- test (to write): `TwoBarsTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (every control's bar as a table; the Editing bar's show rule; no Edit Segments control; the accessibility names)
+
+#### Step 5.8 — Labelled shape tools on the Editing bar (#6413)
+- Behaviours: `source.editor.labelled-shape-tools`
+- Tests: fichero/Tests/Unit/general/Models/ShapeDrawingEscapeTests.swift, fichero/Tests/Unit/general/Views/Preview/SegmentToolChoiceTests.swift, fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: LabelledShapeToolsTests), fichero-server/tests/unit/api/ (to write: test_paint_fits_a_shape), fichero/Tests/Unit/general/Views/Preview/ (to write: PaintToolTests)
+- Depends on: 5.4, 5.7
+- Size: S
+
+Was CRUD step 1.11 ("labelled shape tools on the Editing bar, and Paint that fits a line or a region to the ink (#6413)", Size M, depended on 1.4, 1.7). Its note, as written 2026-11-08 or later:
+
+The design look is section 7 of `agent-work/status/briefs/segment-editor-review-2026-11-08.md`; the owner reads it before this step is approved. Also needs `source/image-preparation.md` Step 1.5: a stroke painted on a rendition is mapped to the photograph's frame before the fit. Engine first: the fit as the pure runner function of the `refine-shapes` job kind, red then green on synthetic ink, then the `stroke` anchor kind on `segment.create` resolved by it at create time (no new field, no new route). Swift: the labelled tools replace the kind menu on the Editing bar, keys and cursor, the remembered tool; the Paint stroke, its width, the create call, the handles after.
+
+- test (to write): `test_paint_fits_a_shape.py` in fichero-server/tests/unit/recipes/ (the five synthetic cases through the `refine-shapes` runner function; a `segment.create` with a `stroke` anchor stores the fitted outline and baseline as one audited row)
+- test (to write): `LabelledShapeToolsTests.swift` and `PaintToolTests.swift` in fichero/Tests/Unit/general/Views/Preview/ (the tool table and keys; the remembered kind; the stroke's call and width keys; handles shown after a fit)
+
+#### Step 5.9 — Paint fits a line or a region to the ink under the stroke (the engine's fit first, then the brush) (#6413)
+- Behaviours: `source.editor.paint-fits-a-shape`
+- Tests: fichero-server/tests/unit/api/test_segment_create_from_brush.py, fichero/Tests/Unit/general/Views/Source/PaintbrushToolTests.swift, fichero-server/tests/unit/api/ (to write: test_paint_fits_a_shape), fichero/Tests/Unit/general/Views/Preview/ (to write: PaintToolTests)
+- Depends on: 5.8
+- Size: M
+
+### Stage 6 — Shapes and attributes (slice 13b)
+
+#### Step 6.1 — Box, polygon, point, line and baseline are drawn; points dragged, added and removed; several selected boxes move together
+- Behaviours: `source.editor.draw-shapes`, `source.editor.reshape`, `source.editor.multi-selection-moves-together`, `source.editor.shapes-in-source-view`
+- Tests: fichero-server/tests/unit/api/test_imported_page_draws_its_boxes.py, fichero/Tests/Unit/general/Views/Preview/DrawTargetTests.swift, fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift, fichero/Tests/Unit/general/Models/ShapeDrawingEscapeTests.swift, fichero-server/tests/unit/api/test_segment_undo_twice.py
+- Size: M
+
+#### Step 6.2 — Join in one press; lines grouped into a region and ungrouped
+- Behaviours: `source.editor.join-group`, `source.editor.join-is-easy`
+- Tests: fichero/Tests/Unit/general/Views/Preview/SegmentGroupLinesTests.swift, fichero/Tests/Unit/general/Views/Shell/MenuShortcutUniquenessTests.swift, fichero/Tests/Unit/general/Views/Source/SegmentJoinTests.swift
+- Size: S
+
+#### Step 6.3 — Set the selection's kind, direction, language and script, hand and campaign (#4941)
+- Behaviours: `source.editor.set-kind`, `source.editor.set-direction`, `source.editor.set-language-script`, `source.editor.set-hand-campaign`
+- Tests: fichero-server/tests/unit/api/test_segment_update_many.py, fichero/Tests/Unit/general/Models/SegmentEditTests.swift, fichero/Tests/Unit/general/Models/SegmentEditCommandTests.swift, fichero/Tests/Unit/general/Models/HandAssignmentTests.swift
+- Size: M
+
+#### Step 6.4 — Sideways text: a segment's text orientation, rotating it as one action, read and drawn upright
+- Behaviours: `source.segment.text-orientation`, `source.editor.rotate-a-segment-as-one-action`, `source.editor.rotated-segment-reads-upright`, `source.editor.preview-draws-the-rotated-box`
+- Tests: fichero-server/tests/unit/api/test_segment_orientation_7108.py, fichero-server/tests/unit/formats/test_orientation_formats_7108.py, fichero-server/tests/unit/llm/test_upright_crops_7108.py, fichero/Tests/Unit/general/Views/SegmentOrientationFormTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: SegmentRotationTests), fichero/Tests/Unit/general/Views/Preview/ (to write: UprightCropTests), fichero-server/tests/unit/api/ (to write: test_segment_rotation_6494)
+- Depends on: 5.1
+- Size: M
+
+Was CRUD step 1.26 ("rotation of sideways text: rotate a region or line as one audited action, read and drawn upright (#6494)", Size M, depended on 1.2, 1.9). Its note, as written 2026-11-08 or later:
+
+Engine first: confirm `segment.update` / `update_many` accept an anchor whose only change is `rotation` (normalised to 0 ≤ r < 360), one audit row, undo by `restore_version`; one red test. App: `SegmentRotation` (pure: right/left/180/set, normalise), the four items in the one `SegmentVerbMenu`, then the shared upright crop used by `ReaderLinesView`, `CorrectLine` and the compare rows, last the Preview box and arrow. Each its own commit. Test list for the owner after each commit: (1) rotate a line right, one ⌘Z undoes it; (2) three lines selected, one rotate, one ⌘Z; (3) the Reader row shows the writing upright; (4) the Preview box shows the up arrow.
+
+#### Step 6.5 — The engine proposes a shape on a click; control points; a typed link by drag; a match across passes (#4941)
+- Behaviours: `source.editor.propose-shape`, `source.editor.control-points`, `source.editor.draw-link`, `source.editor.match-across-passes`
+- Tests: fichero-server/tests/unit/api/test_a_control_point_has_a_place_on_the_earth.py, fichero-server/tests/unit/api/test_one_control_point_is_corrected_alone.py, fichero/Tests/Unit/general/Models/InspectorLinksTests.swift, fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift, fichero-server/tests/unit/api/test_a_pages_matches_can_be_listed.py
+- Size: M
+
+### Stage 7 — The hierarchy: listed once, selectable, nested, grouped; then what waits on it
+
+From CRUD steps 1.5, 1.12 and 1.16, then 1.9, 1.10 and 1.15, which name the hierarchy step as a dependency (the Reader's region header row, the one reveal).
+
+#### Step 7.1 — Each segment is listed once; a seeded order nests lines under their regions
+- Behaviours: `source.editor.inspector-lists-each-segment-once`, `source.editor.seeded-order-nests-lines-under-regions`
+- Tests: fichero/Tests/Unit/general/Models/ReadingOrderStoreTests.swift, fichero/Tests/Unit/general/Models/SegmentHierarchyTests.swift, fichero-server/tests/unit/api/test_reading_orders.py, fichero-server/tests/unit/workflows/test_a_converted_pass_nests_lines_under_regions_6425.py, fichero/Tests/Unit/general/Views/Preview/ (to write: InspectorHierarchyTests)
+- Size: S
+
+#### Step 7.2 — The hierarchy in the Inspector and the Segments pane: up to the page, down to the children, selectable, with the verbs (#6413)
+- Behaviours: `source.editor.hierarchy-selectable-with-verbs`
+- Tests: fichero/Tests/Unit/general/Models/InspectorPathTests.swift, fichero/Tests/Unit/general/Models/SegmentsFilterTests.swift, fichero/Tests/Unit/general/Models/RegionSelectionTests.swift, fichero/Tests/Unit/general/Models/ReadingOrderStoreTests.swift, fichero/Tests/Unit/general/Models/RegionColoursTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: InspectorHierarchyTests)
+- Depends on: 7.1, 5.2
+- Size: M
+
+Was CRUD step 1.5 ("the hierarchy in the Inspector and the Segments pane: up to the page, down to the children, selectable, with the verbs (#6413, #6415)", Size M, depended on 1.2). Its note, as written 2026-11-08 or later:
+
+Swift on the Segments store: the "Where it sits" section from `InspectorPath` and the children list, rows selectable into the shared selection, the item table on each row; Up in the Segments pane. First, the small fix (lane-ie): the second `ReadingOrderList` under the hierarchy and the Order mode's duplicate nesting go, the reorder verbs move onto the tree's rows, each segment listed once; reproduce in the app which of the two sources the owner saw before removing both. With #6419 (lane-ie): `RegionColours.tones` hashes the hue by the region's id and kind and ramps the shade within each region along the page order; the legend's words. The page row's Ignore is `models-chains-and-projects.md` Step 3.5's verb.
+
+- test (to write): `InspectorHierarchyTests.swift` in fichero/Tests/Unit/general/Views/Inspector/ (the rows for a word, a line, a region and the page; a click's selection; the parent's children lit; the item table present on every row)
+
+#### Step 7.3 — Regions nest; a drawn segment takes the smallest containing region; re-parent by drag; deleting a parent asks (#6413)
+- Behaviours: `source.editor.regions-nest`, `source.editor.deleting-a-parent-asks`
+- Tests: fichero-server/tests/unit/api/test_segment_reparent.py, fichero-server/tests/unit/api/test_segment_group_lines.py, fichero/Tests/Unit/general/Models/OrderListReparentDropTests.swift, fichero/Tests/Unit/general/Models/InspectorPathTests.swift, fichero/Tests/Unit/general/Models/RegionSelectionTests.swift, fichero-server/tests/unit/api/ (to write: test_regions_nest_6413), fichero/Tests/Unit/general/Views/Preview/ (to write: HierarchyDragTests), fichero-server/tests/unit/api/ (to write: test_deleting_a_parent_asks_6413)
+- Depends on: 7.2
+- Size: M
+
+Was CRUD step 1.12 ("regions nest; a drawn segment takes the smallest containing region; re-parent by drag; deleting a parent asks (#6413)", Size M, depended on 1.5). Its note, as written 2026-11-08 or later:
+
+Engine first: the parent-kind table and the cycle check on `segment.update`, the smallest-containing-region default on create, the two delete ways as one audited batch each. Swift: the drag in Step 1.5's hierarchy, the parent set on a drawn or painted shape, the delete question. The hierarchy up to the page and down to the children is Step 1.5.
+
+- test (to write): `test_regions_nest_6413.py` and `test_deleting_a_parent_asks_6413.py` in fichero-server/tests/unit/api/ (the kind table; the cycle refusal; the containing-region default; delete with children and lift as one undo each)
+- test (to write): `HierarchyDragTests.swift` and `DeleteParentChoiceTests.swift` in fichero/Tests/Unit/general/Views/Inspector/ (the drag's update call and refusals on the row; the question's three ways and when it is not asked)
+
+#### Step 7.4 — Group / Make New From Selection and Ungroup: one audit set of existing actions, undone whole (#6413)
+- Behaviours: `source.editor.group-makes-a-parent-from-the-selection`
+- Tests: fichero-server/tests/unit/api/test_segment_group_lines.py, fichero/Tests/Unit/general/Views/Preview/SegmentGroupLinesTests.swift, fichero/Tests/Unit/general/Models/RegionSelectionTests.swift, fichero/Tests/Unit/general/Views/Shell/MenuShortcutUniquenessTests.swift, fichero-server/tests/unit/api/ (to write: test_group_is_one_audit_set_6413), fichero/Tests/Unit/general/Views/Preview/ (to write: GroupUngroupTests)
+- Depends on: 7.3
+- Size: M
+
+Was CRUD step 1.16 ("Group / Make New From Selection and Ungroup: one audit set of existing actions, undone whole (#6413)", Size M, depended on 1.12). Its note, as written 2026-11-08 or later:
+
+Engine: `segment.update_many` takes `parent_segment_id` with the kind and cycle checks of Step 1.12 (no new action); the set undo already exists. Swift: the two items in the one table with icons and proposed chords, the two calls held as one ⌘Z step through the set undo, the hull from the selection's shapes.
+
+- test (to write): `test_group_is_one_audit_set_6413.py` in fichero-server/tests/unit/api/ (create + update_many undone whole; update_many's parent checks; Ungroup's lift + delete)
+- test (to write): `GroupUngroupTests.swift` in fichero/Tests/Unit/general/Views/Inspector/ (the enabled rule; the calls; the set as one undo step)
+
+#### Step 7.5 — The same segment verbs on every surface from one table; the Reader's line rows and text use it, no second verb set
+- Behaviours: `source.editor.reader-uses-the-one-item-table`, `source.editor.segment-verbs-are-the-same-everywhere`
+- Tests: fichero/Tests/Unit/general/Models/RegionSelectionTests.swift, fichero/Tests/Unit/general/Views/Preview/SegmentVerbMenuTests.swift, fichero/Tests/Unit/general/App/PageMenuTests.swift, fichero/Tests/Unit/general/Views/Shell/MenuShortcutUniquenessTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: ReaderUsesTheOneItemTableTests), fichero/Tests/Unit/general/Views/Preview/ (to write: SegmentVerbsTableTests)
+- Depends on: 5.2, 5.6, 7.2
+- Size: M
+
+Was CRUD step 1.9 ("the Reader's line rows and text use the one item table, no second verb set (#6413)", Size M, depended on 1.2, 1.5, 1.6). Its note, as written 2026-11-08 or later:
+
+Swift only, on the one table of Step 1.2: `ReaderLineRow`'s context menu and the focused Reader selection render `SegmentMenuContent`, with Correct This Line… and Create Named Order as its last rows; `LineVerbsTarget` adapts the Reader's selection (rows, a region header, the lines a text run touches) onto the table's target; New Line, Join, Split, Edit Shape and the hierarchy header as the bullet says; ⌫ routing kept. Nothing new in the engine.
+
+- test (to write): `ReaderUsesTheOneItemTableTests.swift` in fichero/Tests/Unit/general/Views/Reader/ (the item list on a row equals the table plus two; a text run maps to its lines; the header row's target is the region; ⌫ routes to rows only with no focused field)
+
+#### Step 7.6 — Select All means the focused pane's things, never the sidebar's; a sidebar selection never spans libraries (#6413)
+- Behaviours: `ui.select-all.focused-pane-and-its-meaning`, `sidebar.selection-never-spans-libraries`
+- Tests: fichero/Tests/Unit/general/App/SelectAllRoutingPolicyTests.swift, fichero/Tests/Unit/general/App/MenuShortcutBoundaryTests.swift, fichero/Tests/Unit/general/Views/Library/SelectAllVisibleSurfaceTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: SidebarSelectionOneLibraryTests)
+- Depends on: 7.5
+- Size: S
+
+Was CRUD step 1.10 ("Select All means the focused pane's things, never the sidebar's; a sidebar selection never spans libraries (#6413)", Size S, depended on 1.9). Its note, as written 2026-11-08 or later:
+
+Swift only: the per-pane meaning as a table on `SelectAllRoutingPolicy`, the Reader's route onto the shared selection, the sidebar's refusal kept and tested again; the one-library rule on the sidebar's selection set over `CrossLibraryRoute`.
+
+- test (to write): `SidebarSelectionOneLibraryTests.swift` in fichero/Tests/Unit/general/Views/Sidebar/ (⌘-click into another library replaces; a range stops at the library; the sidebar refuses ⌘A with and without a rename field)
+
+#### Step 7.7 — Select takes you there: one reveal from every surface, every pane scrolls its row, Back and Forward; the top path names the selection
+- Behaviours: `source.editor.select-takes-you-there-and-back`, `source.editor.top-path-names-the-selection`
+- Tests: fichero/Tests/Unit/general/Models/ContentViewRestoredSelectionTests.swift, fichero/Tests/Unit/general/Models/SegmentCrumbsTests.swift, fichero/Tests/Unit/general/Models/RegionSelectionTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: RevealAndBackTests)
+- Depends on: 4.1, 7.2, 7.5
+- Size: M
+
+Was CRUD step 1.15 ("select takes you there: one reveal from every surface, every pane scrolls its row, Back and Forward on the window's history (#6413)", Size S, depended on 1.5, 1.9). Its note, as written 2026-11-08 or later:
+
+Swift only: the Segments pane's and the Inspector rows' single click call `WindowState.revealSegments`; each pane scrolls its row on `revealCount`; a reveal pushes an entry on the window's existing navigation history with the view state and selection before it; Back and Forward are the existing items. No new engine call.
+
+- test (to write): `RevealAndBackTests.swift` in fichero/Tests/Unit/general/Models/ (the one reveal from each surface; the scroll per pane; the history entry; Back and Forward restore state and selection)
+
+### Stage 8 — Reading orders and the Order list
+
+From CRUD steps 1.13, 1.14, 1.25 and 1.32. Cross-spec, from the CRUD spec's order note: the Flip way of seeing an order is `source/models-chains-and-projects.md` Step 3.1.
+
+#### Step 8.1 — Reading orders say where they came from; the page order is chosen and badged; a secondary order can be deleted (#6421)
+- Behaviours: `source.editor.orders.say-where-they-came-from`, `source.editor.orders.the-page-order-is-chosen-and-badged`, `source.editor.orders.a-secondary-order-can-be-deleted`
+- Tests: fichero/Tests/Unit/general/Models/ReadingOrderPassSectionsTests.swift, fichero-server/tests/unit/api/test_reading_orders.py, fichero/Tests/Unit/general/Models/ReadingOrderStoreTests.swift, fichero-server/tests/unit/api/ (to write: test_orders_say_where_from_6421), fichero-server/tests/unit/api/ (to write: test_page_order_feeds_reader_export_next_steps_6421)
+- Depends on: 5.2
+- Size: M
+
+Was CRUD step 1.13 ("reading orders say where they came from; the page order is chosen and badged, and feeds the Reader, export and next steps (#6421)", Size M, depended on 1.2). Its note, as written 2026-11-08 or later:
+
+For lane-onboard after #5727. Engine first: the words on `ReadingOrderRead` from its pass's step, model and run; the page-order field and its choice as one audited action (the working pass's as-written by default); the rule that Reader, export, neighbours and next steps read the page order, checked against `page_export.py`, `segment_readings.py`, `compare_readings.py` and the recipe runner. Swift: the words and the badges on the picker and the list head; Delete Order on the picker, the row and its context menu with the sentence. Engine: the two refusals on `reading_order.delete`. No new route.
+
+- test (to write): `test_orders_say_where_from_6421.py` and `test_page_order_feeds_reader_export_next_steps_6421.py` in fichero-server/tests/unit/api/ (the words per provenance; the choice as one undo; every reader of the order reads the page order)
+
+#### Step 8.2 — One order control on every surface, one default, near-duplicates folded; the order's name a plain heading; the empty state fills the pane
+- Behaviours: `source.editor.orders.one-control-on-every-surface`, `source.editor.orders.one-default-not-near-duplicates`, `source.editor.layout-order-is-plainly-labelled`, `source.editor.empty-order-fills-the-pane`
+- Tests: fichero-server/tests/unit/api/ (to write: test_orders_same_as), fichero/Tests/Unit/general/Views/Preview/ (to write: ReadingOrderHeadingTests), fichero/Tests/Unit/general/Views/Preview/ (to write: OrderControlEverywhereTests)
+- Depends on: 8.1, 2.2
+- Size: M
+
+Was CRUD step 1.32 ("one order control on every surface, one default, near-duplicates folded, titles with source and date (#6576, #6421)", Size M, depended on 1.13, 1.31). Its note, as written 2026-11-08 or later:
+
+Engine first (`same_as` on the list answer; the title with source and date on `ReadingOrderRead`), then the picker on the Source bar, the Segments head and the Reader's bar. The combine of two or more orders, named and chosen, is Step 1.14 as re-scoped 2026-11-13; `ui/panes-workspaces.md`'s build order (Stage 3) orders it after this step.
+
+#### Step 8.3 — Orders seen on the page three ways (#6421)
+- Behaviours: `source.editor.orders.seen-on-the-page-three-ways`
+- Tests: fichero/Tests/Unit/general/Models/CompareViewTests.swift, fichero/Tests/Unit/general/Models/RegionColoursTests.swift, fichero-server/tests/unit/api/test_reading_orders.py, fichero/Tests/Unit/general/Views/Preview/ (to write: OrdersSeenOnThePageTests), fichero-server/tests/unit/api/ (to write: test_combine_orders_6421), fichero/Tests/Unit/general/Views/Preview/ (to write: OrderOverlayEditTests)
+- Depends on: 8.1, 7.2
+- Size: M
+
+Was CRUD step 1.14 ("orders seen on the page three ways, combined, and edited on the overlay (#6421)", Size M, depended on 1.5, 1.13). Its note, as written 2026-11-08 or later:
+
+Also needs `source/models-chains-and-projects.md` Step 3.1 (the Flip mode) and `source/image-preparation.md` Step 1.5 (the mapped boxes). Engine: Combine Orders as one `reading_order.create` with its entries by the interleave or take-then rule. Swift: the numbered overlay on the mapped boxes (`prep.preview-draws-segments-on-the-selected-rendition`), the two-sided Compare component with orders as its sides in Side by Side, Overlay, Wipe and Flip, the overlay edits through the existing `reading_order.place` and `.renumber` and the one item table's segment verbs.
+
+- test (to write): `test_combine_orders_6421.py` in fichero-server/tests/unit/api/ (interleave and take-then; sources untouched; one undo)
+- test (to write): `OrdersSeenOnThePageTests.swift` and `OrderOverlayEditTests.swift` in fichero/Tests/Unit/general/Views/Preview/ (the numbered overlay; the three modes and the flip with two orders; a dragged number's place call; a renumber)
+
+#### Step 8.4 — Orders combined and edited on the page; a flow made and followed across pages; reordering by clicking segments in turn
+- Behaviours: `source.editor.orders.combined-and-edited-on-the-page`, `source.editor.orders.a-flow-is-made-and-followed-across-pages`, `source.editor.reorder`
+- Tests: fichero/Tests/Unit/general/Views/Source/OrderToolTests.swift, fichero-server/tests/unit/api/test_reading_order_renumber_by_clicks.py, fichero-server/tests/unit/api/test_flows_that_could_continue_onto_a_page.py, fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift, fichero/Tests/Unit/general/Models/ReadingOrderMoveTests.swift, fichero-server/tests/unit/api/ (to write: test_combine_orders_6421), fichero/Tests/Unit/general/Views/Preview/ (to write: OrderOverlayEditTests), fichero/Tests/Unit/general/Views/Preview/ (to write: ReadingOrderFlowTests)
+- Depends on: 8.3
+- Size: M
+
+#### Step 8.5 — The Order list edits like Finder: rename, a selection that shows everywhere, one number per region (#6476)
+- Behaviours: `source.editor.order-list-edits-like-finder`, `source.editor.order-list-selection-shows-everywhere`, `source.editor.a-region-has-one-number-everywhere`
+- Tests: fichero/Tests/Unit/general/Models/OrderRenameTests.swift, fichero/Tests/Unit/general/Models/SegmentDragRowTests.swift, fichero/Tests/Unit/general/Models/ListPicksReachTheSelectionTests.swift, fichero/Tests/Unit/general/Models/SegmentsFilterTests.swift, fichero/Tests/Unit/general/Models/ReadingOrderMoveTests.swift, fichero-server/tests/unit/api/ (to write: test_segment_name_6476), fichero/Tests/Unit/general/Views/Preview/ (to write: OrderListSelectionTests), fichero/Tests/Unit/general/Views/Preview/ (to write: OrderListMoveKeysTests)
+- Depends on: 7.2, 7.5, 7.7
+- Size: M
+
+Was CRUD step 1.25 ("the Order list edits like Finder: rename, move, menus, drag, selection that follows (#6476)", Size L, depended on 1.5, 1.9, 1.15). Its note, as written 2026-11-08 or later:
+
+Owner 2026-11-09, in order, each its own commit and test: (a) Return renames, double-click reveals, a click selects only (line text through `CorrectLine`; the region name needs the engine's optional segment name, one red test first); (b) ⌘↑/⌘↓ move; (c) the context menu from the one item table, then the menu-bar commands; (d) selection both ways with the Segments list and the Preview; (e) drag out and drag onto a workflow; (f) check the Preview's order shading. Pure functions (the edit state, the move target, the payload) carry the tests; what only the window can show is marked "not run" for the owner's check in Xcode.
+
+#### Step 8.6 — The Order list moves rows: ⌘ arrows, Tab and Shift-Tab, drag to reorder and re-parent, in the Segments pane too
+- Behaviours: `source.editor.order-list-moves-with-command-arrows`, `source.editor.order-list-indents-with-tab`, `source.editor.order-list-drag-reorders-and-reparents`, `source.segments-pane.reorders`
+- Tests: fichero/Tests/Unit/general/Models/OrderListIndentTests.swift, fichero/Tests/Unit/general/Models/OrderListReparentDropTests.swift, fichero/Tests/Unit/general/Views/ReadingOrderListKeysTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: OrderListMoveKeysTests)
+- Depends on: 8.5
+- Size: M
+
+#### Step 8.7 — The Order list's row menu is the one item table; rows drag out and into a workflow (#6476)
+- Behaviours: `source.editor.order-list-context-menu-and-menu-commands`, `source.editor.order-list-drags-out-and-into-a-workflow`
+- Tests: fichero/Tests/Unit/general/Models/OrderListMenuTests.swift, fichero/Tests/Unit/general/Views/Shell/MenuShortcutUniquenessTests.swift, fichero/Tests/Unit/general/Models/SegmentDragRowTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: OrderListDragTests)
+- Depends on: 8.5
+- Size: M
+
+### Stage 9 — Editing a page by its text in the Reader
+
+The `source.textedit.*` lines (#5001, #5190, #5208). `editable-reader.md` holds the Reader's line editor as `reader.edit.*`; see Open questions for the pairs.
+
+#### Step 9.1 — The Reader shows the working pass's lines, one per manuscript line, each in its direction
+- Behaviours: `source.textedit.reader-shows-segments`, `source.textedit.a-line-per-line`, `source.textedit.every-direction`
+- Tests: fichero-server/tests/unit/api/test_textedit_engine_primitives.py, fichero-server/tests/unit/api/test_textedit_reader_blocks.py, fichero-server/tests/unit/api/test_reader_directions.py, fichero-server/tests/unit/api/test_reader_line_map.py, fichero-server/tests/unit/api/test_a_line_without_letters_takes_its_pages_direction.py
+- Size: M
+
+#### Step 9.2 — Typing is a new reading; a run of keys is one action; a stale edit keeps your words (#5001)
+- Behaviours: `source.textedit.typing-is-a-new-reading`, `source.textedit.a-run-of-keys-is-one-action`, `source.textedit.stale-keeps-your-words`
+- Tests: fichero-server/tests/unit/api/test_textedit_engine_primitives.py, fichero-server/tests/unit/api/test_reader_typing.py, fichero-server/tests/unit/api/test_a_correction_counts.py, fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift, fichero-server/tests/unit/api/test_reader_runs_and_empty_lines.py
+- Depends on: 9.1
+- Size: M
+
+#### Step 9.3 — Return splits the line, Backspace joins in reading order, whole lines move in the order; the text defines no action of its own (#5001)
+- Behaviours: `source.textedit.return-splits-the-line`, `source.textedit.backspace-joins-in-reading-order`, `source.textedit.lines-move-in-the-order`, `source.textedit.no-second-path`
+- Tests: fichero-server/tests/unit/api/test_textedit_engine_primitives.py, fichero-server/tests/unit/api/test_return_splits_the_line.py, fichero-server/tests/unit/api/test_reader_typing.py, fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift, fichero-server/tests/unit/api/test_segments_write_actions.py
+- Depends on: 9.2
+- Size: M
+
+#### Step 9.4 — Deleting words keeps the ink; a retired word in the edit, the Inspector and the export (#5190)
+- Behaviours: `source.textedit.deleting-words-keeps-ink`, `source.textedit.retiring-is-part-of-the-edit`, `source.textedit.a-retired-word-in-the-inspector`, `source.textedit.retired-words-in-the-export`
+- Tests: fichero-server/tests/unit/api/test_reader_runs_and_empty_lines.py, fichero-server/tests/unit/api/test_imported_page_draws_its_boxes.py, fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift, fichero-server/tests/unit/api/test_a_word_left_out_of_its_line_is_retired.py
+- Depends on: 9.2
+- Size: M
+
+#### Step 9.5 — Transcribe by line: the line's picture above its reading, Return to the next line (#4941)
+- Behaviours: `source.editor.transcribe-by-line`
+- Tests: fichero/Tests/Unit/general/Views/Reader/ReaderLinesTests.swift
+- Depends on: 9.1
+- Size: S
+
+### Stage 10 — Layout and Reading: what a page shows
+
+From CRUD steps 1.33 to 1.40 (#6670), engine first; "Layout and Reading" in Behaviors holds the model, the screens and the rulings.
+
+#### Step 10.1 — The pass shown is picked (the Pass menu that Layout ▾ and Reading ▾ replace) (#6670)
+- Behaviours: `source.editor.pass-shown-is-picked`
+- Tests: fichero/Tests/Unit/general/Models/PassShownIsPickedTests.swift
+- Size: S
+
+#### Step 10.2 — The engine lists a page's layouts and readings, newest first, with Latest and best (#6670)
+- Behaviours: `source.editor.shown.layouts-and-readings-are-listed`, `source.editor.shown.latest-and-best-are-marked`
+- Tests: fichero-server/tests/unit/api/ (to write: test_page_layouts_and_readings)
+- Depends on: 8.2
+- Size: M
+
+Was CRUD step 1.33 ("the engine lists a page's layouts and readings, newest first, with Latest and best (#6670)", Size M, depended on 1.32). Its note, as written 2026-11-08 or later:
+
+Engine only. The route and its answer model; a line reading's stable id; `is_latest` from the page's last step run;
+`is_best` for the layout from the working pass; the reading's `is_best` and its test case come with Step 1.35. Regenerate the
+OpenAPI client with the project's generator; no hand edit.
+
+#### Step 10.3 — The read routes answer with the shown reading; an unknown one is refused (#6670)
+- Behaviours: `source.editor.shown.reads-take-the-shown-reading`
+- Tests: fichero-server/tests/unit/api/ (to write: test_reads_take_the_shown_reading)
+- Depends on: 10.2
+- Size: M
+
+Was CRUD step 1.34 ("the read routes answer with the shown reading; an unknown one is refused (#6670)", Size M, depended on 1.33). Its note, as written 2026-11-08 or later:
+
+Engine only. `layout` and `reading` on the segments answer, `reading` on the page's text route, both on the Reader's
+page view route; the 404 and the 409 in words; no write of any kind. List every reader of `_with_texts` and the text
+route's shared cache first and run their tests. Regenerate the OpenAPI client.
+
+#### Step 10.4 — Set the best reading, and align a page reading onto a layout, each one undoable action (#6670)
+- Behaviours: `source.editor.shown.best-is-set-as-one-action`, `source.editor.shown.page-reading-aligns-onto-a-layout`
+- Tests: fichero-server/tests/unit/api/ (to write: test_set_best_and_align), fichero/Tests/Unit/general/Views/Preview/ (to write: ShownReadingMenuTests)
+- Depends on: 10.3
+- Size: M
+
+Was CRUD step 1.35 ("set the best reading, and align a page reading onto a layout, each one undoable action (#6670)", Size M, depended on 1.34). Its note, as written 2026-11-08 or later:
+
+Engine only; waits for questions 1, 8 and 9. `reading.set_best` and `reading.align_to_layout` as registered actions
+with their inverses and refusals; the alignment calls `align_and_build_artifact` and adds no second aligner. The
+existing align-transcript route stays until its callers are counted. Regenerate the OpenAPI client.
+
+#### Step 10.5 — The one shown layout and reading per page per window, read by every surface (#6670)
+- Behaviours: `source.editor.shown.one-shown-layout-and-reading-per-page-per-window`
+- Tests: fichero/Tests/Unit/general/Views/Preview/ (to write: ShownReadingSurfacesTests)
+- Depends on: 10.3
+- Size: M
+
+Was CRUD step 1.36 ("the one shown layout and reading per page per window, read by every surface (#6670)", Size M, depended on 1.34). Its note, as written 2026-11-08 or later:
+
+App; waits for questions 2, 3 and 6. `pickedPassByDocument` becomes the shown pair, keyed by window and page, in one
+renaming commit; then the Segments rows, the Reader's lines, the Reader's page text and the Source's text each ask
+the engine with it. The menus still list passes after this step; a pass picked changes the text too.
+
+#### Step 10.6 — Layout ▾ and Reading ▾ in the Source head: sections, order, Latest, the best in bold (#6670)
+- Behaviours: `source.editor.shown.layout-and-reading-menus`
+- Tests: fichero/Tests/Unit/general/Views/Preview/ (to write: ShownReadingMenuTests)
+- Depends on: 10.2, 10.5
+- Size: M
+
+Was CRUD step 1.37 ("Layout ▾ and Reading ▾ in the Source head: sections, order, Latest, the best in bold (#6670, #6741)", Size M, depended on 1.33, 1.36). Its note, as written 2026-11-08 or later:
+
+App; waits for the owner's head work (#6741) to land and for questions 5 and 10. `PassChoice` builds both menus'
+rows from the listing as a pure function (the test's subject); `PassPickerMenu` draws them; the Pass menu's two
+mounts become the one component. Align to Layout… and Promote… are listed and disabled until Step 1.38.
+
+#### Step 10.7 — The labels that say what is shown and promoted; Promote…; Align to Layout… (#6670)
+- Behaviours: `source.editor.shown.every-surface-says-what-is-shown-and-promoted`
+- Tests: fichero/Tests/Unit/general/Models/ShownReadingLabelTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: ShownReadingMenuTests)
+- Depends on: 10.4, 10.6
+- Size: M
+
+Was CRUD step 1.38 ("the labels that say what is shown and promoted; Promote…; Align to Layout… (#6670)", Size M, depended on 1.35, 1.37). Its note, as written 2026-11-08 or later:
+
+App. One label function for the three places; Promote… through the set-best action and the window's undo; Align to
+Layout… through the align action, its refusal shown as worded. The app half of
+`source.editor.shown.page-reading-aligns-onto-a-layout` is this step's; its line stays in Step 1.35.
+
+#### Step 10.8 — The page text panel; the renditions menu only where there is a choice, one group with the flip arrows
+- Behaviours: `source.editor.shown.page-text-has-a-panel`, `source.editor.shown.renditions-stay-their-own-menu-shown-where-there-is-a-choice`, `source.editor.renditions-sit-with-the-flip-arrows`
+- Tests: fichero/Tests/Unit/general/Views/Preview/ (to write: ShownReadingSurfacesTests), fichero/Tests/Unit/general/Views/Preview/ (to write: RenditionsMenuShownTests), fichero/Tests/Unit/general/Views/Preview/ (to write: RenditionMenuOrderTests)
+- Depends on: 10.6
+- Size: M
+
+Was CRUD step 1.39 ("the page text panel; the renditions menu only where there is a choice (#6670, #6741)", Size M, depended on 1.37). Its note, as written 2026-11-08 or later:
+
+App; the renditions half waits for question 4. The panel beside the page and the Reader's page view read the one
+shown value. The always-shown renditions menu of the owner's polish branch goes back to shown-with-a-choice.
+
+#### Step 10.9 — Seen in the running app, and the manual's section (#6670)
+- Behaviours: `source.editor.shown.seen-in-the-running-app`, `source.editor.shown.manual-says-layouts-readings-renditions`
+- Tests: fichero/Tests/UI/ (to write: LayoutAndReadingUITests)
+- Depends on: 10.7, 10.8
+- Size: M
+
+Was CRUD step 1.40 ("seen in the running app, and the manual's section (#6670)", Size M, depended on 1.38, 1.39). Its note, as written 2026-11-08 or later:
+
+The window test last, on the engine harness, its three cases in the order a person does them; then the manual's
+"Renditions, layouts and readings" section, written from what the test showed, and this spec's `Manual:` line naming it.
+
+### Stage 11 — Reading levels, marks on a stretch, the shown reading and the live link
+
+From CRUD steps 1.17, 1.19 and 1.20 (#6429, #6451). CRUD step 1.17 was Size L with three behaviours and is three steps here.
+
+#### Step 11.1 — Reading levels: the Levels section and the working text the person can change, read by the next step (#6429)
+- Behaviours: `source.editor.levels-section-and-working-text`
+- Tests: fichero-server/tests/unit/api/test_reading_levels.py, fichero-server/tests/unit/api/test_compare_readers_5900.py, fichero/Tests/Unit/general/Models/CompareViewTests.swift, fichero/Tests/Unit/general/Views/Shell/MenuShortcutUniquenessTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: InspectorLevelsTests), fichero-server/tests/unit/api/ (to write: test_working_text_is_read_by_later_steps_6429), fichero/Tests/Unit/general/Views/Preview/ (to write: ShownLevelTests)
+- Depends on: 7.2, 8.3
+- Size: M
+
+Was CRUD step 1.17 ("reading levels: the Levels section, the working text the person can change, levels side by side and switched, the step line (#6429)", Size L, depended on 1.5, 1.14). Its note, as written 2026-11-08 or later:
+
+The look is `agent-work/status/briefs/readings-levels-look-2026-11-08.md` with the owner's two answers. Engine first: the working-text setting (page over project, default as_written) as one audited field read by the later steps and the page's constructed text; the compare answer's `levels` sides (the one contract addition); the step line's words from the job table and settings. Swift: the Levels section's rows, badges and verbs on the existing readings list and editor; the shared `shownLevel`, the Reader bar menu and the chords through the uniqueness test; Compare with levels as sides; Make <level>… through the selection-scoped Normalise start.
+
+- test (to write): `InspectorLevelsTests.swift` and `ShownLevelTests.swift` in fichero/Tests/Unit/general/Views/Inspector/ (the rows and badges from a readings list; the verbs' calls; the shared level state and its fallback mark)
+- test (to write): `test_working_text_is_read_by_later_steps_6429.py` and `test_step_line_reads_and_writes_6429.py` in fichero-server/tests/unit/api/ (the default and the page's choice; a Names run reading the chosen level; the step line per job and setting; the compare sides by level)
+
+#### Step 11.2 — The levels are seen side by side and switched (#6429)
+- Behaviours: `source.editor.levels-shown-side-by-side-and-switched`
+- Tests: fichero/Tests/Unit/general/Models/CompareViewTests.swift, fichero-server/tests/unit/api/test_compare_readers_5900.py, fichero/Tests/Unit/general/Views/Preview/ (to write: ShownLevelTests)
+- Depends on: 11.1
+- Size: M
+
+#### Step 11.3 — Every step line says the level it reads and the level it writes (#6429)
+- Behaviours: `source.editor.step-line-reads-and-writes-a-level`
+- Tests: fichero-server/tests/unit/api/ (to write: test_step_line_reads_and_writes_6429), fichero/Tests/Unit/general/Views/Preview/ (to write: StepLineLevelsTests)
+- Depends on: 11.1
+- Size: S
+
+#### Step 11.4 — Mark Unclear, Lost and Supplied on a stretch from the Reader: one existing action with a span, drawn everywhere
+- Behaviours: `source.editor.mark-a-stretch-unclear-from-the-reader`, `source.editor.mark-a-stretch-first-slice`
+- Tests: fichero-server/tests/unit/api/test_editorial_facts.py, fichero/Tests/Unit/general/Views/Shell/MenuShortcutUniquenessTests.swift, fichero/Tests/Unit/general/Models/ReaderMarkTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: ReaderMarkUnclearTests), fichero-server/tests/unit/api/ (to write: test_editorial_record_a_stretch_6451)
+- Depends on: 5.4, 11.1
+- Size: M
+
+Was CRUD step 1.19 ("Mark Unclear, Lost and Supplied on a stretch from the Reader, one existing action with a span, drawn everywhere, ⇧⌘U through the uniqueness test (#6451)", Size S, depended on 1.4, 1.17). Its note, as written 2026-11-08 or later:
+
+Owner 2026-11-08 21:25: improve the spec, then update the code. Engine first: a span inside the reading accepted and out of range refused in words, withdraw as the undo (the action exists; the test pins the span). Swift: the selection to code points per line through the line map, one request per line in one audit set, the Edit › Mark ▸ row in the command table (Step 2.1 of `ui/menus-and-commands.md`), ⇧⌘U through `MenuShortcutUniquenessTests`, the signs drawn in the Lines row and the Preview's inline text as the Inspector draws them. Review note 2026-11-08 23:15: the mark's `representation_id` is the reading SHOWN where the selection was made (the shown level's counting reading, `shownLevel`), as facts are per reading; the Inspector's Certainty and Damage section lists facts per reading with the level named. Not in the dev build.
+
+- test (to write): `ReaderMarkUnclearTests.swift` in fichero/Tests/Unit/general/Models/ (the selection to code points, one request per line, the three kinds' spans, the chord)
+- test (to write): `test_editorial_record_a_stretch_6451.py` in fichero-server/tests/unit/api/ (a span inside the reading; out of range refused; withdraw undoes)
+
+#### Step 11.5 — The shown reading is the counting one and says so: one label and switcher on every line, the row carrying its facts
+- Behaviours: `source.editor.the-shown-reading-is-the-counting-one-and-says-so`, `source.editor.segment-row-carries-the-shown-reading-facts`
+- Tests: fichero/Tests/Unit/general/Models/ShownReadingLabelTests.swift, fichero-server/tests/unit/api/test_shown_text_is_the_counting_answer_6451.py, fichero-server/tests/unit/models/test_counting_and_working_pass.py, fichero-server/tests/unit/api/test_reading_levels.py, fichero/Tests/Unit/general/Models/DisagreementWiringTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: ReaderToSourceLiveLinkTests)
+- Depends on: 11.1
+- Size: M
+
+Was CRUD step 1.20 ("the shown reading is the counting one and says so: the rule stated from the code, one label and switcher on every line, the live link from the Reader to the source pane (#6451)", Size M, depended on 1.17, 1.18). Its note, as written 2026-11-08 or later:
+
+Owner 2026-11-08 21:25 and the manager's addition 21:30. Engine first: the segment list's text is the counting answer under the stated rule, and carries the basis and the maker so the label needs no second request (`counting_readings` already works it out; the list row gains `counting_basis`, `counting_level` and `read_by`, the one contract addition, named here); the none-counts case names the newest person's reading for the label. Swift: ONE row model for the label, the switcher, the Inspector's Text section, the Levels section and the popover; the label and switcher on the Preview's inline text, the Lines row, the Content lens and the compare and disagreement line heads; the lenses that do not post on `.readerTextSelection` post, the disagreement store's selected word becomes the focused selection; the Preview pins the label at the lit line. None counts: the newest person's reading labelled "N readings, none chosen" (owner 2026-11-08 21:50, DECIDED). Not in the dev build.
+
+- test (to write): `ShownReadingLabelTests.swift` and `ReaderToSourceLiveLinkTests.swift` in fichero/Tests/Unit/general/Models/ (the label per basis, the switcher's rows and pick, each lens publishing on the two seams, the label following)
+- test (to write): `test_shown_text_is_the_counting_answer_6451.py` in fichero-server/tests/unit/api/ (the list's text per rule, the basis and maker on the row, none counts)
+
+#### Step 11.6 — The live link from the Reader to the source pane carries the selection, one line or a set
+- Behaviours: `source.editor.live-link-from-the-reader-to-the-source-pane`, `source.editor.live-link-carries-a-set-of-lines`
+- Tests: fichero/Tests/Unit/general/Views/Preview/ReaderPreviewLinkingTests.swift, fichero/Tests/Unit/general/Models/DisagreementWiringTests.swift, fichero/Tests/Unit/general/Models/LineRevealTests.swift, fichero/Tests/Unit/general/Models/OrderListMenuTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: ReaderToSourceLiveLinkTests)
+- Depends on: 11.5
+- Size: M
+
+CRUD step 1.18 ("the agreement heat map: legend and non-colour cue, one map on the Preview and the Reader, choose a reading from the popover, levels as sides (#6438)", Size M, depended on 1.4, 1.17) has no step in this spec: it listed `source.disagree.heat-map-legend-and-cue`, `source.disagree.one-map-on-preview-and-reader`, `source.disagree.choose-a-reading-from-the-popover`, `source.disagree.levels-as-sides`, `source.disagree.popover-lists-every-reader-and-the-lines-other-readings`, `source.disagree.agreement-is-character-similarity-defined-once-and-never-accuracy`, which are defined in `readings-and-apparatus.md` and belong in that spec's build order. Its note, as written, is kept here so it is not lost with the folded file:
+
+The behaviours live in `readings-and-apparatus.md` (APPROVED, no Build order of its own), under "Where the readers disagree"; this step is their home, as 1.17 is for the levels. Owner 2026-11-08: NOT in the dev build. No engine change: the map is `GET /api/documents/{page_id}/disagreement` as built (`source.disagree.route`), the pick is the existing correction (`representation.create`) or the existing choice route, and the level sides ride Step 1.17's compare selector. Swift only: the legend and cue on `DisagreementTint`'s three states, the Preview overlay over the word-box layer from the one store, the window's Agreement flag with its three doors, the popover's two verbs, and the tint over the compare rows.
+
+- test (to write): `test_disagreement_lists_absent_readers_6451.py` in fichero-server/tests/unit/api/ (red first: the absent list per line with its why, N from the line, agreement unchanged) and `DisagreementPopoverEveryReaderTests.swift` in fichero/Tests/Unit/general/Models/ (the rows from the two answers, one verb Make This Count); amended 2026-11-08 21:25 for #6451: the popover's rows come from the disagreement answer (compared readers and the absent list) and the segment's readings list (the other readings), engine first with the failing test; and (manager 21:35) agreement defined once as 1 − d / L per reader, the line's mean, the page's length-weighted mean, the word share kept beneath, the definition one tap away, the CER against a corrected text beside it where one exists, never accuracy (`test_agreement_is_defined_once_6451.py`, `AgreementDefinitionTests.swift`, both to write)
+- test (to write): `DisagreementLegendTests.swift`, `AgreementLayerSharedStateTests.swift` and `DisagreementPopoverVerbsTests.swift` in fichero/Tests/Unit/general/Models/ (the legend's words and the cue per tint; one flag three doors, both surfaces and the selection shared; the text composed for Use This Word and the one call per verb)
+- test (to write): `CompareLevelsTintTests.swift` in fichero/Tests/Unit/general/Models/ (the tint and cue from compare rows with level sides; two sides never red)
+
+### Stage 12 — Content, compare and parallel text
+
+From CRUD steps 1.21 to 1.24 (#6458, #6460 to #6463) and Compare readers (#5900). Cross-spec: the automatic tie of a page-level reading rides on `source/models-chains-and-projects.md` Step 3.7 (CRUD step 1.21 named it as a dependency).
+
+#### Step 12.1 — The pane title says what is showing; the Content view shows its tie to the lines and a click lights the line (#6458)
+- Behaviours: `source.editor.pane-title-says-what-is-showing`, `source.editor.content-shows-its-tie-to-the-lines`
+- Tests: fichero/Tests/Unit/general/Models/PaneTitleSaysWhatIsShowingTests.swift, fichero-server/tests/unit/check/test_tie_text_to_lines.py, fichero/Tests/Unit/general/Models/DisagreementWiringTests.swift, fichero-server/tests/unit/check/test_a_reading_records_who_made_it_6458.py, fichero/Tests/Unit/general/Views/Preview/ (to write: PaneHeadTests), fichero/Tests/Unit/general/Views/Preview/ (to write: ReaderToolbarTests), fichero/Tests/Unit/general/Views/Preview/ (to write: ContentTieMarksTests)
+- Depends on: 11.6
+- Size: M
+
+Was CRUD step 1.21 ("the pane title says what is showing when there is room; the Content view shows its tie to the lines and a click lights the line (#6458)", Size M, depended on 1.20, 3.7 of source/models-chains-and-projects.md). Its note, as written 2026-11-08 or later:
+
+Owner 2026-11-08 22:05, 21:46 and 22:15, spec first then code. Engine first for the two tie bullets: `after_page_reading` for every kind and level, the region unit for a translation, the row fields on every writer, the set undo (red tests first). Swift for the rest: the title's three forms from the row model Step 1.20 builds and the shared `shownLevel`, through the pane head's existing `ViewThatFits`; the margin marks from the Content view's spans and the tie figures the Inspector's glyph already reads (Step 3.7), the Untied block and the head line reused, the click on the two seams of #6455. Defaults taken without a question: glyphs only in the margin, no line numbers; marks at every width. Not in the dev build.
+
+- test (to write): `PaneTitleSaysWhatIsShowingTests.swift` and `ContentTieMarksTests.swift` in fichero/Tests/Unit/general/Models/ (the three title forms and the summary rule; the glyph per span, the page-only state, the click publishing, the level rules)
+
+#### Step 12.2 — A page-level reading of any level is tied to the lines automatically, then by hand (Tie Page Text to Lines); a reading records who made it
+- Behaviours: `source.editor.page-level-reading-of-any-level-is-tied-automatically-then-by-hand`, `source.editor.a-reading-records-who-made-it`, `segment-editor.tie-page-text-to-lines`
+- Tests: fichero-server/tests/unit/check/test_tie_text_to_lines.py, fichero-server/tests/unit/check/test_tie_after_lines_5558.py, fichero-server/tests/unit/check/test_a_reading_records_who_made_it_6458.py, fichero-server/tests/unit/api/test_reading_levels.py, fichero-server/tests/unit/api/ (to write: test_any_page_level_reading_is_tied_6458), fichero/Tests/Unit/general/Views/Preview/ (to write: TieToLinesVerbsTests), fichero-server/tests/unit/api/ (to write: test_level_reading_is_tied_6443)
+- Depends on: 12.1
+- Size: M
+
+#### Step 12.3 — Run a workflow on a piece of content and on the latest; the page's content listed newest first in the pane (#6460)
+- Behaviours: `source.editor.run-a-workflow-on-content-and-on-the-latest`, `source.editor.content-listed-newest-first-in-the-pane`
+- Tests: fichero/Tests/Unit/general/App/RunAndChatMenuTests.swift, fichero-server/tests/unit/api/test_content_listed_newest_first_6460.py, fichero-server/tests/unit/api/test_reading_levels.py, fichero-server/tests/unit/api/ (to write: test_workflow_runs_on_a_reading_6460), fichero/Tests/Unit/general/Views/Preview/ (to write: RunWorkflowOnContentMenuTests), fichero/Tests/Unit/general/Views/Preview/ (to write: MenuTableTests)
+- Depends on: 12.1
+- Size: M
+
+Was CRUD step 1.22 ("run a workflow on a piece of content and on the latest, the step reading the chosen content, the page's content listed newest first in the pane (#6460, #6461)", Size M, depended on 1.20, 1.21). Its note, as written 2026-11-08 or later:
+
+Owner 2026-11-08 22:25 and 22:36, spec first then code. Engine first: `SelectionKind.readings` (the one contract addition) resolved and said, the latest resolved at run time and recorded by id, a step reading its input reading's text and writing its output derived from it with the model and step on the row, the two lists ordered newest first (red tests first). Swift: the one Run Workflow ▸ component on the reading in its three homes and the command-table row (Step 2.1 of `ui/menus-and-commands.md`), the one row model behind the Content tab and the Versions strip. Defaults noted (strip collapsed, one row per run, relative time). Not in the dev build.
+
+- test (to write): `test_workflow_runs_on_a_reading_6460.py` and `test_content_listed_newest_first_6460.py` in fichero-server/tests/unit/api/ (the readings target, the latest, the input and the derived output; the orders)
+- test (to write): `RunWorkflowOnContentMenuTests.swift` and `ContentVersionsStripTests.swift` in fichero/Tests/Unit/general/Models/ (the three homes, the scope sentence; the strip and the list)
+
+#### Step 12.4 — Compare 2 to 4 readings with the line's picture per row and edit in line; Compare mode in the Segments pane, its pick and its ways in
+- Behaviours: `source.editor.compare-two-to-four-readings-with-the-line-picture-and-edit-in-line`, `source.compare.pick`, `source.compare.segments-mode`, `source.compare.ways-in`
+- Tests: fichero/Tests/Unit/general/Models/CompareInLineEditTests.swift, fichero/Tests/Unit/general/Models/CompareViewTests.swift, fichero-server/tests/unit/api/test_compare_readers_5900.py, fichero-server/tests/unit/api/test_correct_a_line.py, fichero-server/tests/unit/api/test_correct_a_chosen_reading_6462.py
+- Depends on: 12.3
+- Size: M
+
+Was CRUD step 1.23 ("compare 2 to 4 readings in Reader › Content with the line's picture per row, edit any of them in line through the one editor (#6462)", Size M, depended on 1.17, 1.18, 1.20, 1.22). Its note, as written 2026-11-08 or later:
+
+Owner 2026-11-08 22:40, spec first then code (the Compare area, lane-onboard). Swift only: the compare answer already carries the picture and every reading's id; `ReaderLineRow` is the editor; the lens title's Compare ▸ picks from the newest-first list; the live link's two seams. No engine change. Not in the dev build.
+
+- test: `CompareInLineEditTests.swift` in fichero/Tests/Unit/general/Models/ (the 2 to 4 rule, the picture per row, the one save path with derived_from and level, the post on the seams)
+
+#### Step 12.5 — A translation is aligned by clause to line ranges (#6463)
+- Behaviours: `source.editor.translation-aligned-by-clause-to-line-ranges`
+- Tests: fichero-server/tests/unit/check/test_tie_text_to_lines.py, fichero-server/tests/unit/api/ (to write: test_translation_aligned_by_clause_6463), fichero-server/tests/unit/api/ (to write: test_tie_after_segments_change_6443)
+- Depends on: 12.2
+- Size: M
+
+#### Step 12.6 — Parallel text: source levels line by line beside prose translations, both sides and the Preview lit together (#6463)
+- Behaviours: `source.editor.parallel-text-view`, `source.editor.parallel-text-lights-both-sides-and-the-preview`
+- Tests: fichero/Tests/Unit/general/Models/CompareViewTests.swift, fichero/Tests/Unit/general/Views/Preview/ReaderPreviewLinkingTests.swift, fichero-server/tests/unit/check/test_tie_text_to_lines.py, fichero/Tests/Unit/general/Views/Preview/ (to write: ParallelTextViewTests), fichero/Tests/Unit/general/Views/Preview/ (to write: ShownLevelTests), fichero/Tests/Unit/general/Views/Preview/ (to write: ParallelTextLiveLinkTests)
+- Depends on: 12.4, 12.5
+- Size: M
+
+Was CRUD step 1.24 ("parallel text: source levels line by line beside prose translations, each clause aligned to its line range, both sides and the Preview lit together (#6463)", Size L, depended on 1.17, 1.21, 1.22, 1.23). Its note, as written 2026-11-08 or later:
+
+Owner 2026-11-08 22:45, the flagship example; spec first then code. Engine first: the `reading_alignments` rows (the one new store, minimal) and their read route, the clause split from the NLP pass, the alignment run through the tie job's chooser with the "translation clause" threshold row, the region fallback, the set undo, re-align on edit, the rows after a segment change (red tests first on the Ann sample page). Swift: Parallel Text as a Compare mode with prose columns, the column heads from the one row model, the in-line editor reused, the two seams for both directions. Export is a hook only, specified in `export/open-standards-profile.md`. Defaults taken without a question: clauses at the NLP pass's sentence and clause boundaries; one to three translation columns; the region as the fallback anchor. Not in the dev build.
+
+- test (to write): `test_translation_aligned_by_clause_6463.py` in fichero-server/tests/unit/check/ (the spans, the ranges and scores, the fallback, the set undo, re-align, a split)
+- test (to write): `ParallelTextViewTests.swift` and `ParallelTextLiveLinkTests.swift` in fichero/Tests/Unit/general/Models/ (the sides and labels, the rule of three; clause to lines and back, the union)
+
+#### Step 12.7 — The Reader shows a segment's other versions on request; a line discloses its versions
+- Behaviours: `source.editor.reader-shows-versions-of-a-segment-on-request`, `source.editor.reader-line-discloses-its-versions`
+- Tests: fichero/Tests/Unit/general/Models/ReadingTreeTests.swift
+- Size: M
+
+### Stage 13 — The Segments pane and the one segment row
+
+From `source.segments-pane.*` (#4942) and CRUD steps 1.27 to 1.29.
+
+#### Step 13.1 — The Segments pane lists the page's segments as a list, a strip or a grid, and shows a gathered set (#4942)
+- Behaviours: `source.segments-pane.exists`, `source.segments-pane.views`, `source.segments-pane.gathers`
+- Tests: fichero/Tests/Unit/general/Models/SegmentsPaneTests.swift, fichero/Tests/Unit/general/Views/SegmentsPaneHostingTests.swift, fichero/Tests/Unit/general/Models/SegmentsGatherTests.swift
+- Size: M
+
+#### Step 13.2 — One segment row in every lens: picture, hierarchy, every reading indented and editable (#6492)
+- Behaviours: `source.editor.segment-row-is-the-same-in-every-lens`, `source.editor.segments-list-shows-other-readings-under-rows`
+- Tests: fichero/Tests/Unit/general/Models/SegmentOtherReadingsTests.swift, fichero/Tests/Unit/general/Views/Reader/ReaderLinesTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: SegmentRowModelTests)
+- Depends on: 13.1, 11.5, 12.4
+- Size: M
+
+Was CRUD step 1.27 ("one segment row in every lens: picture, hierarchy, every reading indented and editable (#6492)", Size M, depended on 1.20, 1.23). Its note, as written 2026-11-08 or later:
+
+One `SegmentRowModel` in Models (picture, shown reading, `ReadingTree`), drawn by the Reader's Lines and Content views, the Segments pane's List, Strip and Grid, the Inspector's children and the Order list; each change updates its one row. Each surface its own commit, each seen in the running app.
+
+#### Step 13.3 — The segment's facts as icons, an inherited value saying where it came from
+- Behaviours: `source.editor.segment-row-shows-its-facts-as-icons`, `source.editor.facts-say-where-they-come-from`
+- Tests: fichero/Tests/Unit/general/Models/SegmentsFilterTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: SegmentFactSourcesTests)
+- Depends on: 13.2
+- Size: M
+
+Was CRUD step 1.28 ("the segment's facts as icons, inherited values saying where they came from (#6482)", Size M, depended on 1.27). Its note, as written 2026-11-08 or later:
+
+The icons from the page's one facts answer on the row of 1.27; inherited values dimmed, their source in the tooltip. The parent-segment walk is the engine's `source.lang.cascade-walks-the-parent-segments` (#4938); until it lands the icons show the levels the engine already reports.
+
+#### Step 13.4 — The list starts at the page with its orders, and filters from a bar at its bottom
+- Behaviours: `source.editor.segments-list-starts-at-the-page-with-its-orders`, `source.editor.segments-list-has-a-filter-bar`
+- Tests: fichero/Tests/Unit/general/Models/SegmentsFilterTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: SegmentsListTreeTests)
+- Depends on: 13.1, 13.2
+- Size: M
+
+Was CRUD step 1.29 ("the Segments pane filters: a bar at the bottom, the same rule in every lens (#6476)", Size M, depended on 1.27). Its note, as written 2026-11-08 or later:
+
+One pure `SegmentsFilter` (query and facets in, the matching ids and their ancestors out), then the bar under the list, then the strip and grid. The row facts it filters on are `SegmentRowFacts` (1.28).
+
+#### Step 13.5 — Double-click a line to edit it in the Inspector; Correct This Line shows the ink (#6476)
+- Behaviours: `source.editor.double-click-a-line-edits-it-in-the-inspector`, `source.editor.correct-this-line-shows-the-ink`
+- Tests: fichero/Tests/Unit/general/Models/LineRevealTests.swift, fichero/Tests/Unit/general/Models/OrderListMenuTests.swift, fichero/Tests/Unit/general/Views/Reader/CorrectThisLineTests.swift
+- Size: M
+
+#### Step 13.6 — The Library lists segments as rows (#4941)
+- Behaviours: `source.editor.library-lists-segments`
+- Tests: fichero-server/tests/unit/api/test_scoped_segment_listing.py
+- Size: M
+
+### Stage 14 — The Inspector
+
+From CRUD step 1.30, the audit of 2026-11-27 (#4530), "Engine facts not yet shown" (#6551) and "Triaged from the backlog".
+
+#### Step 14.1 — A refused change is shown, a failed load is not an empty section, a selected folder never reads 404, a reveal keeps the subject
+- Behaviours: `source.inspector.action-failure-is-shown`, `source.inspector.failed-load-is-not-empty`, `inspector.artifacts-never-404-for-a-selected-folder`, `inspector.reveal-does-not-change-the-subject`
+- Tests: fichero/Tests/Unit/general/Views/Preview/ (to write: ActionFailureIsShownTests)
+- Size: M
+
+#### Step 14.2 — The segment pane in groups: picture first, empty groups hidden, one Add menu; the reading field fills the pane; entities as lozenges
+- Behaviours: `source.editor.inspector-segment-pane-is-laid-out-in-groups`, `source.editor.reading-field-fills-the-pane`, `inspector.attributes.entities-as-lozenges`
+- Tests: fichero/Tests/Unit/general/Models/InspectorSegmentLayoutTests.swift, fichero/Tests/Unit/general/Views/Inspector/InspectorReadingFieldHeightTests.swift, fichero/Tests/Unit/general/Views/Inspector/DisplayAttributesStripDefaultsTests.swift
+- Depends on: 13.3
+- Size: M
+
+Was CRUD step 1.30 ("the Inspector's segment pane in groups: picture first, empty groups hidden, one Add menu (#6413)", Size M, depended on 1.28). Its note, as written 2026-11-08 or later:
+
+A pure `InspectorSegmentLayout` decides which groups show and in what order; the view draws them in the grouped form style. `SegmentInspectorView` is over its line cap, so the groups move out to their own files as they are touched.
+
+#### Step 14.3 — A reading shows its record: doubted letters, why it counts, its chain and run, its own language and script (#6551)
+- Behaviours: `source.reading.doubted-letters-are-tinted`, `source.reading.why-it-counts-is-its-record`, `source.reading.chains-and-runs-are-links`, `source.reading.shows-its-own-language-and-script`
+- Tests: fichero/Tests/Unit/general/Models/ReaderConfidenceBandsTests.swift, fichero/Tests/Unit/general/Models/InspectorTextReadingTests.swift, fichero/Tests/Unit/general/Models/InspectorTextTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: ReadingLetterConfidenceTests), fichero/Tests/Unit/general/Views/Preview/ (to write: InspectorReadingRecordTests), fichero/Tests/Unit/general/Views/Preview/ (to write: InspectorReadingChainTests)
+- Size: M
+
+#### Step 14.4 — The pass list with rank and ground truth; ALTO line types; merged or split in History; carried facts; the project's script on a screen
+- Behaviours: `source.pass.list-shows-ground-truth-rank-and-original`, `source.segment.alto-line-types-are-shown`, `source.segment.history-says-it-was-merged-or-split`, `source.segment.carried-facts-say-where-from`, `source.lang.project-script-is-declared-on-a-screen`
+- Tests: fichero/Tests/Unit/general/Views/Preview/ (to write: InspectorMakingPassesTests), fichero-server/tests/unit/api/ (to write: test_alto_line_types_round_trip), fichero/Tests/Unit/general/Views/Preview/ (to write: SegmentForwardingHistoryTests)
+- Size: M
+
+#### Step 14.5 — The About box names the build's commit (#6474)
+- Behaviours: `source.about.names-the-build-commit`
+- Tests: fichero/Tests/Unit/general/Views/About/AboutInfoTests.swift
+- Size: S
+
+### Stage 15 — Marks, accessibility, the Pencil and the one input seam
+
+#### Step 15.1 — The selection can be noted, highlighted, checked and tagged (#4941)
+- Behaviours: `source.editor.marks`
+- Tests: fichero/Tests/Unit/general/Models/MarkTargetsTests.swift, fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift, fichero-server/tests/unit/importers/test_pdf_annotations_import.py
+- Size: M
+
+#### Step 15.2 — Each visible segment is an accessibility element with kind, reading and order (#4941)
+- Behaviours: `source.editor.voiceover`
+- Tests: fichero/Tests/Unit/general/Views/Preview/ (to write: VoiceoverTests)
+- Size: S
+
+#### Step 15.3 — Pointer, touch and Pencil feed one input path; the Pencil draws shapes and its traces are kept as strokes (#4941)
+- Behaviours: `source.editor.one-input-seam`, `source.editor.pencil-draws`, `source.editor.pencil-traces-strokes`
+- Tests: fichero/Tests/Unit/general/Views/Preview/ (to write: OneInputSeamTests)
+- Size: M
+
 ## Test matrix
 
 The click-around leg matters most here, on the Mac, the iPad and the iPhone. Filled for the
