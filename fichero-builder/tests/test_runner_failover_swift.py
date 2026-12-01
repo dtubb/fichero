@@ -64,12 +64,13 @@ def test_local_is_the_last_fallback_when_allowed(state, monkeypatch):
 
 def test_a_train_whose_swift_rung_was_held_ends_cancelled_and_every_step_waits_again(state):
     def rung(name, cand, only=()):
-        rung.last = {"held": "no build runner reachable"}
-        return False, "NOT RUN"
+        rung.last = {}
+        return (None, "no build runner reachable") if name == "swift-tests" else (True, "ok")
     rung.last = {}
-    res = train.run_train([{"key": "a", "head": "h1"}, {"key": "b", "head": "h2"}], merge=lambda heads: ("c", {}), rung=rung,
-                          rungs_for=lambda h: ["swift-tests"], tid="t1")
-    assert res.result == "cancelled" and res.again == ["a", "b"] and not res.back
+    for side in (False, True):  # side_by_side: the other chain resets `rung.last` while the Swift chain runs
+        res = train.run_train([{"key": "a", "head": "h1"}, {"key": "b", "head": "h2"}], merge=lambda heads: ("c", {}), rung=rung,
+                              rungs_for=lambda h: ["unit", "swift-tests"], tid="t1", side_by_side=side)
+        assert res.result == "cancelled" and res.again == ["a", "b"] and not res.back
 
 
 def test_a_down_smoke_machine_falls_to_the_next_with_a_gui_then_local_and_the_preflight_stays_quiet(tmp_path, monkeypatch):

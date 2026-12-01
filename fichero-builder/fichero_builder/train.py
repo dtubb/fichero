@@ -102,7 +102,7 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
               on_candidate: Callable[[str], None] | None = None, touches: Callable[[str, str, frozenset], bool] | None = None,
               side_by_side: bool = False) -> Result:
     """`steps`: [{key, head}] in queue order. `merge(heads) -> (candidate sha, {head: conflict text})`; `rung(name, candidate) ->
-    (ok, output)` (`rung(name, candidate, only=cases)` for a targeted Swift run); `rungs_for(heads) -> [rung names]`, in RUNG_ORDER.
+    (ok, output)`, ok None = held: no runner (`rung(name, candidate, only=cases)` for a targeted Swift run); `rungs_for(heads) -> [rung names]`, in RUNG_ORDER.
     `deadline` (a clock value): no run starts past it, and the train ends `timeout` with every step waiting again. `touches_swift(head)`:
     a swift-tests red that names new cases looks for its step among the Swift steps only, newest first, never by prefixes.
     `on_candidate(sha)` hears the candidate before any rung runs (local.ci.train-candidate-on-a-branch pushes it). `touches(rung, head,
@@ -142,10 +142,9 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
             _stop(res, t_start, deadline, clock)
             t0 = clock()
             ok, out = rung(name, on)
-            held = (getattr(rung, "last", None) or {}).get("held")  # read before _row clears rung.last
             res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), phase, on))
-            if held:
-                raise OutOfTime(res, t_start, held)
+            if ok is None:  # held: every build runner is down; the signal is the rung's own result, never the shared `rung.last`
+                raise OutOfTime(res, t_start, out)
             if not ok:
                 return name, out
         return None
@@ -759,8 +758,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             check_tool._jail_exit()
             if tree:
                 check_tool.drop_tree(repo, tree)
-        if r.get("runner_down"):  # every build runner is unreachable: the train is held, never red
-            rung.last = {**rung.last, "held": r.get("held") or "no build runner reachable"}
+        if r.get("runner_down"):  # every build runner is unreachable: the train is held, never red (`ok` None says so)
+            return None, r.get("held") or "no build runner reachable"
         row = (r.get("results") or [{}])[0]
         out = (r.get("stdout_tail") or row.get("errors") or row.get("stdout_tail") or "")[-3000:]
         if name == "swift-tests" and not r.get("ok") and not r.get("not_run"):
