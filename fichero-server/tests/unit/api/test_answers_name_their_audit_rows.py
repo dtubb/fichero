@@ -3,12 +3,16 @@
 A mutating route that ran audited actions answers the ids of the rows they wrote in the
 `X-Fichero-Audit-Ids` response header, in the order written, so the app's one undo helper can
 register the step without the response body changing. A route that wrote no row sends no header.
+An answer with more rows than `answered_rows.MAX_NAMED_ROWS` names none and sends their count in
+`X-Fichero-Audit-Ids-Omitted`.
 """
 from __future__ import annotations
 
+from fichero_server.actions import answered_rows
 from fichero_server.models import ActionAudit, DocType, Document, Workflow
 
 HEADER = "X-Fichero-Audit-Ids"
+OMITTED_HEADER = "X-Fichero-Audit-Ids-Omitted"
 
 
 def _doc(db, name: str) -> Document:
@@ -55,6 +59,25 @@ def test_a_route_that_writes_several_rows_names_each_in_the_order_written(client
 
     assert len(written) == 3, "one audit row per deleted workflow"
     assert answer.headers[HEADER].split(",") == written
+    assert OMITTED_HEADER not in answer.headers
+
+
+def test_an_answer_at_the_limit_names_every_row(client, db, monkeypatch):
+    monkeypatch.setattr(answered_rows, "MAX_NAMED_ROWS", 3)
+
+    answer, written = _delete_a_folder_of_workflows(client, db, 3)
+
+    assert answer.headers[HEADER].split(",") == written
+
+
+def test_an_answer_over_the_limit_names_no_row_and_says_how_many_it_left_out(client, db, monkeypatch):
+    monkeypatch.setattr(answered_rows, "MAX_NAMED_ROWS", 2)
+
+    answer, written = _delete_a_folder_of_workflows(client, db, 3)
+
+    assert len(written) == 3
+    assert HEADER not in answer.headers
+    assert answer.headers[OMITTED_HEADER] == "3"
 
 
 def test_the_undo_route_names_the_row_its_reversal_wrote(client, db):
@@ -82,4 +105,4 @@ def test_a_browser_may_read_the_header():
     from starlette.middleware.cors import CORSMiddleware
 
     cors = next(m for m in app.user_middleware if m.cls is CORSMiddleware)
-    assert HEADER in cors.kwargs["expose_headers"]
+    assert {HEADER, OMITTED_HEADER} <= set(cors.kwargs["expose_headers"])

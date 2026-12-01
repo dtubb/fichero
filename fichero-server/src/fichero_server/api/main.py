@@ -1544,7 +1544,7 @@ app.add_middleware(
         "X-Fichero-Library-Path",
         "X-API-Key",
     ],
-    expose_headers=["X-Request-ID", _answered_rows.HEADER],
+    expose_headers=["X-Request-ID", _answered_rows.HEADER, _answered_rows.OMITTED_HEADER],
     max_age=600,
 )
 
