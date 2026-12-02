@@ -18,8 +18,6 @@
 set -u
 ROOT=${0:A:h:h}
 SOCK="$HOME/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock"
-# An owner pid the engine exits with (the app passes its own, #7104); unset or "none" leaves the engine unsupervised.
-PARENT_ENV=(); [ -n "${FICHERO_PARENT_PID:-}" ] && [ "$FICHERO_PARENT_PID" != none ] && PARENT_ENV=(FICHERO_PARENT_PID="$FICHERO_PARENT_PID")
 LOG="$HOME/code/fichero-worktrees/.devlogs/dev_engine.log"; mkdir -p "${LOG:h}"
 # Python, the first that runs: FICHERO_PYTHON_BIN, this checkout's venv, then the gate venv beside this
 # checkout or beside the main one a worktree belongs to (on the M4, /Volumes/Fichero Dev Disk/fichero-gate).
@@ -50,7 +48,7 @@ fi
 rm -f "$SOCK"; mkdir -p "${SOCK:h}"  # the container tmp exists only once a sandboxed build has run on this Mac
 PYTHONPATH="$ROOT/fichero-server/src" "$PY" -m fichero_server.security.real_data_guard "$BASE" || exit 1  # never real data
 cd "$ROOT" && env OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES FICHERO_APP_BUNDLE_ID=app.fichero.fichero FICHERO_DEBUG_APP_BUNDLE_ID=app.fichero.fichero \
-  "${PARENT_ENV[@]}" FICHERO_FEATURE_TIER=dev FICHERO_MULTIUSER=0 FICHERO_PYTHON_BIN="$PY" \
+  FICHERO_FEATURE_TIER=dev FICHERO_MULTIUSER=0 FICHERO_PYTHON_BIN="$PY" \
   FICHERO_BASE_PATH="$BASE" FICHERO_UDS_PATH="$SOCK" \
   FICHERO_LIBRARY_ALLOWED_ROOTS="$ROOTS" \
   FICHERO_MODEL_STORE_ROOT="$HOME/Library/Application Support/Fichero" PYTHONPATH="$ROOT/fichero-server/src" \
