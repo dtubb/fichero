@@ -51,8 +51,9 @@ struct StatusIslandMessageBudgetTests {
             .appendingPathComponent("Views/Shell/Toolbar/StatusIslandToolbarItem.swift")
         let source = try String(contentsOf: url, encoding: .utf8)
         #expect(source.contains("maxWidth: StatusIslandMessage.declaredMaxWidth"))
-        // The renderer's truncation is a backstop, never the length policy.
-        #expect(source.contains(".truncationMode(.tail)"))
+        // The renderer's truncation is a backstop, never the length policy; it cuts in the middle so an item's page number
+        // at the end of its name still shows (#6743).
+        #expect(source.contains(".truncationMode(.middle)"))
     }
 
     /// One budget, shared with the connection mapping, so the engine's short
