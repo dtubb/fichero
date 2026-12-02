@@ -57,9 +57,7 @@ that "flashes," and clicks that "land on the wrong row" all trace back to.
   .getAnnotation`, which reassigned the store's array exactly like its named siblings — a
   store must splice the affected item into its published collection in place — never call its
   own `reload()`/`refresh()`/`load…()`, never reassign the whole collection
-  (`items = …`/`annotations = …`). `DocumentStore.createFolder` is FIXED (#4824): it splices the created
-  folder in place (`insertCreatedFolder`) with no `loadCollections()`; `SidebarInPlaceChangeTests` counts
-  `fullReloadCount` at 0. The rule is now STRUCTURAL: every non-private method of a
+  (`items = …`/`annotations = …`). The rule is now STRUCTURAL: every non-private method of a
   store class other than the load/reload/refresh family is scanned, regardless of its name.
   Verified BROKEN across the codebase, not a theoretical risk: `scripts/check_store_wholesale
   _reload.py`'s structural re-scan (2026-09-18) found **34 distinct (file, method) violations**
@@ -93,6 +91,8 @@ that "flashes," and clicks that "land on the wrong row" all trace back to.
   matching change event. Not independently re-verified against a live beachball this pass — the
   allowlist's own count (34 remaining violations) is the honest measure of how much of this
   symptom's cause is still live, not a guess.
+  *Built:* `DocumentStore.createFolder` splices the created folder in place (`insertCreatedFolder`), with no
+  `loadCollections()` (#4824); `SidebarInPlaceChangeTests` counts `fullReloadCount` at 0.
 - `observable.wholesale-replacement-only-on-identity-change` — **[OK]** this piece of the
   broader wholesale-reload work is fully built and tested even while the parent tracking issue
   stays open for the remaining violations: a store
