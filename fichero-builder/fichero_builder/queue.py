@@ -240,6 +240,7 @@ def requeue_lost_trains() -> list[str]:
             if (rec := _resumable(tid, members)) is not None:
                 RESUME[tid] = rec
                 continue
+            train_record(tid).unlink(missing_ok=True)  # its steps are freed: a record left behind would read as a running train
             for x, st in members:
                 st.pop("train_id", None)
                 st.pop("train_pos", None)
@@ -3152,7 +3153,8 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         lanes, requeued = load(), False
         for x in lanes:  # a train a restart cut short: its steps wait again
             for st in x["steps"]:
-                if not first and st["state"] == "train" and "train_back" not in st and st.get("train_id") not in RESUME and st.pop("train_id", None):
+                if not first and st["state"] == "train" and "train_back" not in st and st.get("train_id") not in RESUME and (old := st.pop("train_id", None)):
+                    train_record(old).unlink(missing_ok=True)
                     requeued = True
                     journal.append("queue", lane=x["id"], step=st["step"], state="train-requeued", detail="the train that held it did not finish: it waits for the next one")
         if requeued:

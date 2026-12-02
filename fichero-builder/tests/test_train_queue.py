@@ -655,6 +655,7 @@ def test_a_record_that_no_longer_matches_its_steps_is_a_lost_train(world):
     queue.save(lanes)
     assert queue.requeue_lost_trains() == ["train-20261201-230000"]
     assert all("train_id" not in x["steps"][0] for x in queue.load())
+    assert not queue.train_record("train-20261201-230000").exists()
 
 
 def test_hold_trains_lets_the_running_train_finish_and_starts_no_new_one(world):
