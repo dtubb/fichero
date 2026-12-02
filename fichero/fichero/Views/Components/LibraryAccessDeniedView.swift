@@ -165,7 +165,7 @@ struct LibraryAccessDeniedView: View {
                 let folder = URL(fileURLWithPath: libraryPath).deletingLastPathComponent().lastPathComponent
                 Button("Allow \u{201C}\(folder)\u{201D}") { Task { await onAllowFolder() } }
                     .buttonStyle(.borderedProminent)
-                    .help("Add this project's folder to the dev engine's library roots and restart it")
+                    .help("Add this project's folder to the dev engine's project folders and restart it")
                 retryButton(title: "Try Again")
             } else {
                 retryButton(title: "Try Again", prominent: true)

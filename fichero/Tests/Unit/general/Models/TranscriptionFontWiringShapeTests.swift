@@ -38,7 +38,7 @@ final class TranscriptionFontWiringShapeTests: XCTestCase {
         XCTAssertEqual(PaneMenuEntries.paneOptions(offersFont: true, offersOrder: false), [.font])
         XCTAssertEqual(PaneMenuEntries.paneOptions(offersFont: false, offersOrder: false), [])
         let menu = try AppSource.code("Views/Shell/PaneHead/PaneChromeMenu.swift")
-        XCTAssertTrue(menu.contains("Menu(\"Pane Options\")"))
+        XCTAssertTrue(menu.contains("case .paneOptions: \"Pane Options\""))
         XCTAssertTrue(menu.contains("TranscriptionFontMenu()"))
         XCTAssertTrue(try AppSource.code("Views/Reader/TranscriptionFontMenu.swift").contains("Menu(\"Font\")"))
         XCTAssertTrue(try AppSource.code("Views/Reader/Page/ReadingPaneView.swift")
