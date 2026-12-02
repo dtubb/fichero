@@ -778,6 +778,7 @@ non-image batch ids return `404`.
 - While a page is in the Trash, statements resting only on trashed pages, and entities with no live source that no person verified, are left out of `GET /api/claims`, `GET /api/entities`, the graph's neighbourhood and `GET /api/kg/search`. Put Back brings them back; Empty Trash removes them.
 - `POST /api/actions/audit/{audit_id}/undo` — take back one step (a set of one). Refusals are declared: 404 and 409 with `{detail, reason, audit_id}`, `detail` a sentence and `reason` one of `changed` (a later step still in effect touched the same things; the step stays), `already-undone`, `gone`, `not-undoable`.
 - `POST /api/actions/audit/undo` — take back a set of steps (`{audit_ids}`), newest first, in one transaction, all or none; a refusal names the step that refused. The answer's `audit_ids` are the new rows: taking those back as a set is the redo.
+- `GET /api/actions/audit/verify` — walk the project's action audit chain and the app's account, invite and session audit chain, and report each: `{ok, library, app}`, where `ok` is true only when both verify and each chain gives `{ok, status, checked, broken_audit_id, reason, anchored}` (`status` one of `ok`, `ok_legacy`, `tampered`, `truncated`, `anchor_missing`; `broken_audit_id` the first row that does not verify).
 - `GET /api/actions/registry/{name}` — one registered action whole, with its parameter schema (an agent's lean answer for one action, beside the list); 404 for a name the registry does not have.
 
 ## Sandbox (Mac App Store)
