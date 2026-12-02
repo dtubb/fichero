@@ -32,6 +32,7 @@ def no_sleep(monkeypatch):
     backoff actually happened and how long it was, without real waiting.
     """
     delays: list[float] = []
+    monkeypatch.setattr("fichero_server.workflows.circuit_breaker._HELD_UNTIL", {})  # a hold left by an earlier test
 
     async def _fake_sleep(delay):
         delays.append(delay)

@@ -371,8 +371,10 @@ Undo covers Delete and Archive (in session; the engine's two actions are undoabl
   provider's fail-fast mark keeps its K-in-a-row rule (#950). **Numbers built (after the review):** `RATE_LIMIT_PAUSE_AFTER`
   (3) consecutive spent calls before the pause, `RATE_LIMIT_WAIT_SECONDS` (60) as the floor of the wait the row asks
   (`wait_seconds` on the recorded pause), no automatic Continue. Not built: the row's inline fix button with its wait
-  (`activity.pane.failure-with-its-fix-in-the-row`); the whole provider cap held during a back-off (the slot is let go, as
-  before). *Tests:*
+  (`activity.pane.failure-with-its-fix-in-the-row`). **Built (2026-12-02), pinned:** the provider's whole cap is held during a
+  back-off: a call that backs off from a 429 holds its provider until its wait is up, and no other call to it starts
+  meanwhile (`circuit_breaker._hold_provider`, read in `_take_slot` by lane and non-lane calls alike;
+  `::test_a_backing_off_provider_has_its_whole_cap_held_so_no_other_call_starts`). *Tests:*
   `fichero-server/tests/unit/llm/test_rate_limit_backs_off_then_pauses_6584.py`; the existing
   `fichero-server/tests/unit/workflows/test_paused_at_cap_event_6349.py`.
   **In-flight budget (#6671):** an OpenRouter 402 whose reason is `in_flight_budget_exhausted` is a slow-down like a 429: (1) it is retried after the in-flight calls settle and never opens the breaker; (2) it halves the in-flight cap for that provider (floor 1) and the cap rises by one per 4 answers back to its start; (3) when the retries are spent the run PAUSES with the `rate-limited` words and its Continue, the page is read again on Continue, no page is recorded failed and the systemic-error rule counts none; (4) a 402 with no such reason (no credit at all) stays fatal. Test: `fichero-server/tests/unit/workflows/test_in_flight_budget_6671.py`.
