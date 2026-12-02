@@ -1141,12 +1141,15 @@ class ReadingGroundTruthParams(BaseModel):
 
 
 def _invert_reading_ground_truth(before, after, ctx: ActionContext):
-    """Undo puts back the reading that was marked before, or unmarks the one this call marked."""
+    """Undo puts back the reading this call cleared, or unmarks the one it newly marked; a call that changed
+    nothing has no inverse."""
     if before.get("reading_ids"):
         return ("reading.ground_truth", {"segment_id": before["segment_id"],
                                          "reading_id": before["reading_ids"][0], "ground_truth": True})
-    return ("reading.ground_truth", {"segment_id": before["segment_id"],
-                                     "reading_id": before["reading_id"], "ground_truth": False})
+    if before.get("newly_marked"):
+        return ("reading.ground_truth", {"segment_id": before["segment_id"],
+                                         "reading_id": before["reading_id"], "ground_truth": False})
+    return None
 
 
 @action(
@@ -1180,20 +1183,24 @@ def mark_reading_ground_truth(
         row for row in db.query(ContentRepresentation, segment_id=segment.id)
         if row.kind == reading.kind and counting_level(row.level) == level
     ]
-    marked_before = [row.id for row in same if row.ground_truth_at is not None]
     now = utc_now()
+    cleared: list[str] = []  # the readings this call unmarks: the only ones undo has to put back
+    newly_marked = False
     for row in same:
-        mark = params.ground_truth and row.id == reading.id
-        if mark:
-            db.save(row.model_copy(update={"ground_truth_by": ctx.actor, "ground_truth_at": now}))
+        if params.ground_truth and row.id == reading.id:
+            if row.ground_truth_at is None:  # an already-marked reading keeps who and when
+                db.save(row.model_copy(update={"ground_truth_by": ctx.actor, "ground_truth_at": now}))
+                newly_marked = True
         elif row.ground_truth_at is not None and (params.ground_truth or row.id == reading.id):
             db.save(row.model_copy(update={"ground_truth_by": None, "ground_truth_at": None}))
+            cleared.append(row.id)
 
-    before = {"segment_id": segment.id, "reading_id": reading.id, "reading_ids": marked_before}
+    before = {"segment_id": segment.id, "reading_id": reading.id, "reading_ids": cleared,
+              "newly_marked": newly_marked}
     after = {"segment_id": segment.id, "reading_ids": [reading.id] if params.ground_truth else []}
     return after, ChangeSpec(
         domains=["representation", "segment"],
-        target_ids=[reading.id, *marked_before],
+        target_ids=[reading.id, *cleared],
         before=before,
         after=after,
         emit_type="reading.ground_truth_changed",

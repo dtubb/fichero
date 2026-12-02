@@ -44,7 +44,9 @@ def test_marking_the_counting_reading_makes_the_line_count_for_the_person_set(cl
     r = client.put(f"/api/segments/{line.id}/readings/{reading}/ground-truth", json={"ground_truth": True})
 
     assert r.status_code == 200, r.text
-    assert r.json() == {"segment_id": line.id, "reading_ids": [reading]}
+    body = r.json()
+    assert body["segment_id"] == line.id and body["reading_ids"] == [reading]
+    assert body["audit_id"]
     row = db.get(ContentRepresentation, reading)
     assert row.ground_truth_by and row.ground_truth_at is not None
     assert line_makers(db, pass_row)[xml_id(line.id)] == "marked"
@@ -98,3 +100,50 @@ def test_line_makers_reads_the_readings_in_one_lookup_not_one_per_line(client, d
 
     assert line_makers(db, pass_row)[xml_id(line.id)] == "marked"
     assert ContentRepresentation not in gets
+
+
+def _other_reading(db, line, first):
+    level = db.get(ContentRepresentation, first).level
+    return registry.invoke(db, "representation.create", {
+        "document_id": line.document_id, "segment_id": line.id, "kind": "transcription",
+        "content": "otra lectura", "level": level,
+    }, A_MODEL).result["id"]
+
+
+def test_the_http_audit_id_undoes_a_reading_mark(client, db, tmp_path, notebook):  # noqa: F811
+    _pass, line, reading = _first_line(db, tmp_path, notebook)
+    audit_id = client.put(f"/api/segments/{line.id}/readings/{reading}/ground-truth",
+                          json={"ground_truth": True}).json()["audit_id"]
+    assert client.post(f"/api/actions/audit/{audit_id}/undo").status_code == 200
+    assert _marked(db, line.id) == set()
+
+
+def test_unmarking_an_unmarked_reading_changes_nothing_and_its_undo_restamps_nothing(client, db, tmp_path, notebook):  # noqa: F811
+    _pass, line, first = _first_line(db, tmp_path, notebook)
+    other = _other_reading(db, line, first)
+    registry.invoke(db, "reading.ground_truth", {"segment_id": line.id, "reading_id": first, "ground_truth": True},
+                    A_PERSON)
+    stamp = db.get(ContentRepresentation, first).ground_truth_at
+
+    audit_id = registry.invoke(db, "reading.ground_truth",
+                               {"segment_id": line.id, "reading_id": other, "ground_truth": False}, A_PERSON).audit_id
+
+    assert _marked(db, line.id) == {first}
+    client.post(f"/api/actions/audit/{audit_id}/undo")
+    assert _marked(db, line.id) == {first}
+    assert db.get(ContentRepresentation, first).ground_truth_at == stamp
+
+
+def test_marking_an_already_marked_reading_keeps_who_and_when(client, db, tmp_path, notebook):  # noqa: F811
+    _pass, line, first = _first_line(db, tmp_path, notebook)
+    registry.invoke(db, "reading.ground_truth", {"segment_id": line.id, "reading_id": first, "ground_truth": True},
+                    A_PERSON)
+    stamp = db.get(ContentRepresentation, first).ground_truth_at
+
+    audit_id = registry.invoke(db, "reading.ground_truth",
+                               {"segment_id": line.id, "reading_id": first, "ground_truth": True}, A_PERSON).audit_id
+
+    assert db.get(ContentRepresentation, first).ground_truth_at == stamp
+    client.post(f"/api/actions/audit/{audit_id}/undo")
+    assert _marked(db, line.id) == {first}
+    assert db.get(ContentRepresentation, first).ground_truth_at == stamp

@@ -1395,7 +1395,7 @@ class SegmentGroundTruthParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     #: One region, a page's regions or a selection; one undo for all of them.
-    segment_ids: list[str] = Field(min_length=1)
+    segment_ids: list[str] = Field(min_length=1, max_length=1000)
     #: True marks them ground truth; False unmarks them.
     ground_truth: bool
 
@@ -1432,7 +1432,9 @@ def _action_segment_ground_truth(db: Database, params: SegmentGroundTruthParams,
     rows = []
     for segment_id in params.segment_ids:
         _assert_not_provisional_http(segment_id, what="segment_id")
-        row = db.get(Segment, segment_id)
+    found = {r.id: r for r in db.query_in(Segment, "id", params.segment_ids)}
+    for segment_id in params.segment_ids:
+        row = found.get(segment_id)
         if row is None or row.deleted_at is not None:
             raise HTTPException(status_code=404, detail=f"Segment not found: {segment_id}")
         if row.kind not in REGION_KINDS:
