@@ -1150,9 +1150,9 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
 - `local.run.fix-round-closes-its-own-session` [OK] (#6589; built 2026-11-25) — a step's fresh session that meets a live tmux window
   of the lane holding that same step's last session (the step the loop recorded as sent, `session_step`) closes it, one
   `window-closed` row, and starts; never the "holds a live session" alert (2026-11-25 21:03-21:06, alerts 1933-1935, right after a
-  red). A window holding a session of another step still refuses. Test:
+  red). A window holding a session no step of the lane owns is closed too, one `window-closed` row with `rule=leftover-session` (`local.run.auto-answer-rules`); the start no longer refuses. Test:
   `fichero-builder/tests/test_lane_role.py::test_a_fix_round_closes_its_own_steps_last_session_and_starts_instead_of_alerting`.
-- `local.run.landed-session-is-done` [OK] (#6589; built 2026-11-26; alert runner-soak-soak-5-2076: soak-4 landed at 20:24, its watcher had ended past DONE, and soak-5 refused to start on soak-4's live window, as read-any-hand 0.2 and seg-finish did) — when a step lands, its session is done with that step. A kept session (`local.queue.session.keep-across-steps`) needs the loop's live watcher; a session whose watcher has ended is gone for the loop, and is never re-attached past its DONE (a new watcher reads the old DONE on screen), so the next step starts fresh, one `session-fresh` row. The start closes a live window holding the session of a step of the lane that has landed (by its chain, a train, or `queue landed`), one `window-closed` row; it never writes the "holds a live session" alert or needs a `queue stop`. A window holding the session of a step that has not landed still refuses. Tests: `fichero-builder/tests/test_queue_batch.py::test_a_landed_steps_session_whose_watcher_ended_is_a_fresh_start_with_no_watcher_and_no_alert`, `fichero-builder/tests/test_lane_role.py::test_a_landed_steps_live_session_is_closed_for_the_next_step_instead_of_alerting`. Serves: reliable.
+- `local.run.landed-session-is-done` [OK] (#6589; built 2026-11-26; alert runner-soak-soak-5-2076: soak-4 landed at 20:24, its watcher had ended past DONE, and soak-5 refused to start on soak-4's live window, as read-any-hand 0.2 and seg-finish did) — when a step lands, its session is done with that step. A kept session (`local.queue.session.keep-across-steps`) needs the loop's live watcher; a session whose watcher has ended is gone for the loop, and is never re-attached past its DONE (a new watcher reads the old DONE on screen), so the next step starts fresh, one `session-fresh` row. The start closes a live window holding the session of a step of the lane that has landed (by its chain, a train, or `queue landed`), one `window-closed` row; it never writes the "holds a live session" alert or needs a `queue stop`. A window holding the session of a step that has not landed is closed by the `leftover-session` rule (`local.run.auto-answer-rules`), not refused. Tests: `fichero-builder/tests/test_queue_batch.py::test_a_landed_steps_session_whose_watcher_ended_is_a_fresh_start_with_no_watcher_and_no_alert`, `fichero-builder/tests/test_lane_role.py::test_a_landed_steps_live_session_is_closed_for_the_next_step_instead_of_alerting`. Serves: reliable.
 - `local.check.guards-by-diff` [OK] (#6589; built 2026-11-26; owner 2026-11-26: per step only what changed, the full gate once a
   day) — with `[check].guards_by_diff = true` (off by default), a lane's guards rung skips a guard when no changed path of the batch
   (since...head, renames as a delete and an add) is under its `[check.guard_inputs]` prefixes and its own script did not change:
@@ -5164,10 +5164,18 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   checking, reviewing or waiting for the train, still is. Today such steps hold the cap: 16 of them from 01:21 to 06:35
   on 2026-12-01, while no new step started. Test:
   `fichero-builder/tests/test_loop_lane_set.py::test_a_done_step_whose_check_never_starts_holds_no_in_flight_place`.
+- `local.run.auto-answer-rules` [OK] (#7196; built 2026-12-02; 235 alerts overnight 2026-12-01, about 65 to 70% needed no person) — an alert a rule can
+  answer is answered by the rule: one `alert-answer` row naming it in `rule`. `hosted-ci` (hosted CI's own state), `runner-down` (the check runner
+  is unreachable) and `watchdog` alerts are dismissed as they are raised; `runner-back` answers the runner-down alert when the runner answers again;
+  `report-only-security` dismisses a report-only security rung's alert; `paused-done-head` resumes a paused lane whose DONE head is not on integration;
+  `leftover-session` closes a tmux window of the lane's name that no step owns and the start goes on; `rebase-boilerplate` retries a step once after its
+  first non-conflict rebase refusal (a `retry` row), and the flag is kept for the step's life, so a later refusal of that step blocks as before. A pinned-check
+  approval and red-on-base stay the manager's; their alert ends with `[changed: files]`. Tests: `fichero-builder/tests/test_auto_rules.py`,
+  `fichero-builder/tests/test_loop.py::test_a_pinned_check_approval_alert_names_what_changed`. Serves: reliable.
 - `local.speed.paused-done-head-is-told-daily` [OK] (#6589; built 2026-12-01) — while a lane is paused with its cursor
   step in `done` and its tree has commits `origin/integration` lacks, the loop writes one alert for that lane a day,
-  naming the head, with `resume` and `park` as the answers; a head already on integration raises none, and the alert
-  never moves the step. Today the head waits unseen for a `queue resume`. Test:
+  naming the head, and answers it itself with `resume` (rule `paused-done-head`, `local.run.auto-answer-rules`): the lane is
+  unpaused and the next tick checks the DONE head; a head already on integration raises none. Test:
   `fichero-builder/tests/test_loop_lane_set.py::test_a_paused_lanes_done_head_with_commits_not_on_integration_is_one_alert_a_day`.
 - `local.speed.one-review-per-stage` [OK] (#7175; built 2026-11-30) — with `[review].per_stage = true` (default false) a step of a worker lane
   that passes its cheap rungs is `held` and the lane goes on to its next step; when every step of one build-order stage

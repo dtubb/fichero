@@ -1840,7 +1840,7 @@ def landed(lane_id: str, step: str, sha: str) -> str:
     return why
 
 
-MECHANICAL = re.compile(r"holds a live session|a live session runs in tmux window|said DONE with no commit")  # the two alerts the manager answered `retry` to, unread
+MECHANICAL = re.compile(r"a live session runs in tmux window|said DONE with no commit")  # the alerts the manager answered `retry` to, unread
 
 
 RETRY_SCANNED = [-1]  # the journal size at the loop's last scan for mechanical alerts

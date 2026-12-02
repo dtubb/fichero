@@ -89,7 +89,7 @@ def _block(state, why):
     return queue.alert("m1", "1.1", why, "ev", ["retry", "park"])
 
 
-@pytest.mark.parametrize("why", ["a tmux window named m1 holds a live session (@3, node): `builder queue stop m1` ends it, then retry",
+@pytest.mark.parametrize("why", ["a live session runs in tmux window @3 and this loop cannot watch it (x): `builder queue stop m1` ends it, then retry",
                                  "the worker said DONE with no commit on this step"])
 def test_a_mechanical_alert_is_retried_once_by_the_loop(state, why):
     aid = _block(state, why)
