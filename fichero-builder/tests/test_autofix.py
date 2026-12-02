@@ -433,3 +433,28 @@ def test_the_precheck_runs_the_ready_check_in_the_scratch_tree_and_a_red_names_i
     toml.write_text(toml.read_text().replace("sys.exit(1)", "sys.exit(0)"))
     rc, said = _precheck(world)
     assert rc == 0 and "FAIL: ready" not in said, said
+
+
+def test_a_dependency_bump_with_an_approved_pyproject_change_passes_the_requirements_guard_and_an_unapproved_one_stays_pinned(world):
+    """deps-7064: pyproject.toml + requirements.txt bumped together; the guard read the PINNED pyproject against head's requirements.txt and
+    stayed red after the manager's approve. An approved (maintainer) pyproject change is head's copy under the guards; unapproved is refused."""
+    lane, pinned = world / "lane", world / "pinned"
+    guard = "import sys\nsys.exit(0 if open('pyproject.toml').read() == open('requirements.txt').read() else 1)\n"
+    (lane / "pyproject.toml").write_text("pin>=1\n"), (lane / "requirements.txt").write_text("pin>=1\n"), (lane / "scripts" / "check_pins.py").write_text(guard)
+    (lane / "harness.toml").write_text((lane / "harness.toml").read_text().replace('["scripts/", "harness.toml"]', '["scripts/", "harness.toml", "pyproject.toml"]') + 'rungs = ["guards"]\n')
+    _g(lane, "add", "."), _g(lane, "commit", "-qm", "pins")
+    _g(lane, "push", "-q", "origin", "HEAD:integration"), _g(pinned, "pull", "-q")  # a fast-forward: no divergent-branch config needed
+    since = _g(lane, "rev-parse", "HEAD").strip()
+    for f in ("pyproject.toml", "requirements.txt"):
+        (lane / f).write_text("pin>=2\n")
+    _g(lane, "commit", "-qam", "bump the pin")
+    head = _g(lane, "rev-parse", "HEAD").strip()
+    cfg = check_tool.load(pinned)
+    refused = check_tool.run_ladder(lane, since, head, pinned, [], jail_required=False)
+    assert refused["failed"] == "pinned-checks"
+    cfg_files = check_tool._overlay_files(pinned, cfg, (), ())
+    assert "pyproject.toml" in cfg_files, "unapproved: the pinned copy is laid over"
+    approved = check_tool._overlay_files(pinned, cfg, (), ("pyproject.toml",))
+    assert "pyproject.toml" not in approved and "scripts/check_pins.py" in approved, "approved: head's pyproject, the guard script stays pinned"
+    r = check_tool.run_ladder(lane, since, head, pinned, [], jail_required=False, maintainer=True)
+    assert r["ok"] and [x["name"] for x in r["rungs"]][-1] == "guards", r

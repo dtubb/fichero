@@ -3106,6 +3106,9 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
         changed = [b for b in bad if b.endswith((": a pinned check file was changed", ": a pinned check file was deleted")) or " is pinned by name anywhere (" in b]  # a conftest.py edit: the manager's approve excuses it (2026-11-02)
         if changed:
             noted, bad = "maintainer batch: " + "; ".join(changed), [b for b in bad if b not in changed]
+            # a dependency bump changes pyproject.toml with requirements.txt; the approved pyproject is then head's copy under the guards (they
+            # compare the two files), else the pinned old pin is judged against head's requirements.txt and stays red. Scripts stay pinned.
+            stricter = (*stricter, *(b.split(": ", 1)[0] for b in changed if b.endswith(": a pinned check file was changed") and b.split(": ", 1)[0].endswith("pyproject.toml")))
     if approve_pinned_new:  # the manager answered the alert with approve: a new file under a pinned path, recorded, not refused
         new = [b for b in bad if b.endswith(": a new file under a pinned path (only a new guard may be added there)")]
         if new:
