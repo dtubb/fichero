@@ -789,6 +789,7 @@ def test_a_refused_precheck_is_not_a_red_to_fix(root, monkeypatch):
 def _predict_with(monkeypatch, root, names, pytest_result):
     from fichero_builder import check_tool, queue
     ran = []
+    monkeypatch.setattr(run, "merge_refusal", lambda w, p, h: "")
     monkeypatch.setenv("PATH", str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"])  # the venv's ruff
     for n in names:  # ruff lints what the diff names, so the files exist and are clean
         (root / "wt" / n).parent.mkdir(parents=True, exist_ok=True)
