@@ -216,13 +216,14 @@ struct SetupFourStepsTests {
             request.url?.path == "/api/recipes/project/start" ? (200, Self.planJSON) : (200, #"{"answers":{},"recipe":null}"#)
         }
         #expect(SetupStep.addMaterial.savesDraft && SetupStep.stages.savesDraft)
+        // A kept save reads the setup back for the steps a folder can run again (#6744): the GET after each PUT.
         #expect(await store.save())
-        #expect(FourStepsURLProtocol.seen.map { "\($0.method) \($0.path)" } == ["PUT /api/recipes/project"])
+        #expect(FourStepsURLProtocol.seen.map { "\($0.method) \($0.path)" } == ["PUT /api/recipes/project", "GET /api/recipes/project"])
 
         FourStepsURLProtocol.seen = []
         #expect(await RecipeReadyFields.start(store: store, keptExports: nil))
         #expect(FourStepsURLProtocol.seen.map { "\($0.method) \($0.path)" }
-                == ["PUT /api/recipes/project", "POST /api/recipes/project/start"])
+                == ["PUT /api/recipes/project", "GET /api/recipes/project", "POST /api/recipes/project/start"])
     }
 
     /// WHY: a refused save on Ready stops Start, with the engine's words on screen; starting after
