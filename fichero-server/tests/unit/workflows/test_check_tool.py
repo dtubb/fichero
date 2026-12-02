@@ -1335,6 +1335,11 @@ def test_one_ladders_end_keeps_the_other_running_ladders_remote_copy(tmp_path, m
         g, _ = _git_repo(t)
         (t / "test_x.py").write_text("def test_x():\n    assert 1\n")
         g("add", "."), g("commit", "-q", "-m", "the test")
+        if not trees:  # an empty runner clone is seeded from the public remote's land branch (#7193)
+            public = tmp_path / "public.git"
+            subprocess.run(["git", "clone", "-q", "--bare", str(t), str(public)], check=True)
+            subprocess.run(["git", "-C", str(public), "update-ref", "refs/heads/integration", "HEAD"], check=True)
+        g("remote", "add", "origin", str(tmp_path / "public.git"))
         trees.append(t)
     b_shipped, a_dropped, seen = threading.Event(), threading.Event(), {}
 
