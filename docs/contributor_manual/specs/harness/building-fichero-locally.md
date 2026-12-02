@@ -5166,7 +5166,8 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   step 1.2's file sends only 1.2; the default off reviews no stage;
   test_a_not_ready_stage_review_blocks_while_a_later_stage_is_held;
   test_a_split_step_is_not_held_and_lands_with_its_part2_pushed_and_queued (the split step is never held; its part2 is pushed and queued);
-  test_a_fix_rounds_head_is_carried_only_to_held_steps_of_its_own_stage (a carried landing reaches only held steps of its own stage);
+  test_a_split_step_lands_only_the_held_steps_of_its_own_stage (a held step of another stage stays held);
+  test_a_fix_rounds_head_is_carried_only_to_held_steps_of_its_own_stage (a fix round's head reaches only held steps of its own stage);
   test_a_ready_stage_review_lands_the_stage_and_leaves_the_session_writing_the_next_stage,
   test_a_not_ready_stage_review_waits_while_the_session_writes_the_next_stage and a refused landing while 2.1 is sent
   keeps the cursor on 2.1). (#7175)

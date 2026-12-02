@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import time
 from pathlib import Path
 
@@ -2844,6 +2845,35 @@ def test_a_split_step_is_not_held_and_lands_with_its_part2_pushed_and_queued(sta
     assert {s["state"] for s in steps_ if s["step"] in ("1.1", "1.2")} == {"landed"}, "the held sibling lands with the split step"
     assert [h for h, _ in fake.landed_calls if h == "h1.1"] == [], "h1.1 is never landed after h1.2 carried it"
     assert ("1.1", [7001], "h1.2") in reconciled, "the held sibling's issues are reconciled when it lands with the split step"
+
+
+def test_a_split_step_lands_only_the_held_steps_of_its_own_stage(state):
+    """local.speed.one-review-per-stage: 2.1 is held (its stage waits for 2.2) while 1.2 splits; 1.2's head carries 1.1 only."""
+    (state / "b1.3").write_text("brief 1.3")
+    (state / "harness.toml").write_text(state.joinpath("harness.toml").read_text() + "[review]\nper_stage = true\n")
+    queue.load_cfg(state)
+    for n in ("2.1", "1.1", "1.2", "2.2"):
+        (state / f"b{n}").write_text(f"brief {n}")
+        queue.add("m1", "/w/m1", n, str(state / f"b{n}"), [7])
+    lanes = queue.load()
+    lanes[0]["steps"][2]["part2"] = "m1-part2"
+    queue.save(lanes)
+    fake = StageFake()
+    reconciled = []
+    fake.procs.reconcile = lambda lane, step, head: (reconciled.append((step["step"], head)) or [])
+    fake.procs.push_part2 = lambda lane, branch: (0, "abc1234 the rest")
+    def stuck(*_):
+        raise AssertionError("the loop did not settle")
+
+    signal.signal(signal.SIGALRM, stuck)  # a wrong landing must fail, not spin
+    signal.alarm(20)
+    try:
+        queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    finally:
+        signal.alarm(0)
+    assert ("1.1", "h1.2") in reconciled, "the split step lands its own stage's held step"
+    assert ("2.1", "h1.2") not in reconciled, "a held step of another stage is not landed with the split step"
+    assert fake.stage_calls[0] == ["2.1", "2.2"], "stage 2 is reviewed once, after its own last step"
 
 
 def test_per_stage_off_reviews_no_stage_and_lands_each_step(state):
