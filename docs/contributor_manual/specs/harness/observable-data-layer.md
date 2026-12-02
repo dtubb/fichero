@@ -57,7 +57,9 @@ that "flashes," and clicks that "land on the wrong row" all trace back to.
   .getAnnotation`, which reassigned the store's array exactly like its named siblings — a
   store must splice the affected item into its published collection in place — never call its
   own `reload()`/`refresh()`/`load…()`, never reassign the whole collection
-  (`items = …`/`annotations = …`). The rule is now STRUCTURAL: every non-private method of a
+  (`items = …`/`annotations = …`). `DocumentStore.createFolder` is FIXED (#4824): it splices the created
+  folder in place (`insertCreatedFolder`) with no `loadCollections()`; `SidebarInPlaceChangeTests` counts
+  `fullReloadCount` at 0. The rule is now STRUCTURAL: every non-private method of a
   store class other than the load/reload/refresh family is scanned, regardless of its name.
   Verified BROKEN across the codebase, not a theoretical risk: `scripts/check_store_wholesale
   _reload.py`'s structural re-scan (2026-09-18) found **34 distinct (file, method) violations**
