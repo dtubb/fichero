@@ -211,6 +211,7 @@ CLASSIFICATION: dict[str, tuple[str, str]] = {
     "KnowledgeClaim.corroborating_source_ids": (MAPPED, "corroborating sources in the set mapped; others cut and listed"),
     "KnowledgeClaim.subject_entity_id": (MAPPED, _KG),
     "KnowledgeClaim.entity_ids": (MAPPED, _KG),
+    "KnowledgeClaim.object_entity_id": (MAPPED, _KG),
     "KnowledgeClaim.speaker_entity_id": (MAPPED, _KG),
     "KnowledgeClaim.subject_of_inquiry_entity_id": (MAPPED, _KG),
     "KnowledgeClaim.scribe_entity_id": (MAPPED, _KG),

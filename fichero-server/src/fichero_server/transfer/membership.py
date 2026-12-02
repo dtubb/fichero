@@ -97,6 +97,7 @@ EXTERNAL_ENDS: dict[str, tuple[str, str]] = {
 ENTITY_REFERENCES: tuple[str, ...] = (
     "KnowledgeClaim.subject_entity_id",
     "KnowledgeClaim.entity_ids",
+    "KnowledgeClaim.object_entity_id",
     "KnowledgeClaim.speaker_entity_id",
     "KnowledgeClaim.subject_of_inquiry_entity_id",
     "KnowledgeClaim.scribe_entity_id",

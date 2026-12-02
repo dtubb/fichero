@@ -1097,6 +1097,8 @@ class Database(DatabaseEmbeddingMixin):
         self._embedder = None  # Lazy init
         self._embedding_model_name = None
         self._tables_created: set[str] = set()
+        #: (table, column) for each column this instance added to a table that already existed.
+        self._columns_added: set[tuple[str, str]] = set()
         self._lock = threading.RLock()
         self._transaction_gate = threading.RLock()
         self._tx_state = threading.local()
@@ -1181,6 +1183,7 @@ class Database(DatabaseEmbeddingMixin):
         # (`_save_workflow_document`), so a library with no default workflows has no empty node.
         self._timed_open_steps((
             self._materialize_schema,
+            self._backfill_claim_object_ids,
             self._seed_builtin_document_prototypes,
             self._seed_builtin_node_classes,
             self._seed_builtin_reading_kinds,
@@ -2675,16 +2678,17 @@ class Database(DatabaseEmbeddingMixin):
 
     @staticmethod
     def _kg_mention_rows(claim: Any) -> list[tuple[str, str, str | None, str]]:
-        """The rows one statement owes: its subject id as `subject`, every other id in `entity_ids` as `named`.
-
-        ponytail: `object` rows wait for the object's id on the statement (#6756).
-        """
+        """The rows one statement owes: its subject id as `subject`, its object id as `object`, every other id in `entity_ids` as `named`."""
         subject = getattr(claim, "subject_entity_id", None)
+        obj = getattr(claim, "object_entity_id", None)
         ids = dict.fromkeys(str(e) for e in (claim.entity_ids or []))
-        if subject:
-            ids.setdefault(str(subject))
+        for end in (subject, obj):
+            if end:
+                ids.setdefault(str(end))
         page = getattr(claim, "source_page_label", None)
-        return [(e, claim.id, page, "subject" if e == subject else "named") for e in ids]
+        return [
+            (e, claim.id, page, "subject" if e == subject else "object" if e == obj else "named") for e in ids
+        ]
 
     def _write_kg_mentions(self, claims: Sequence[Any]) -> None:
         """Replace the rows of these statements; the caller holds the statements' transaction."""
@@ -2812,12 +2816,14 @@ class Database(DatabaseEmbeddingMixin):
                     """
                     INSERT INTO kg_mentions
                     SELECT e.entity_id, c.id, c.source_page_label,
-                           CASE WHEN e.entity_id = c.subject_entity_id THEN 'subject' ELSE 'named' END
+                           CASE WHEN e.entity_id = c.subject_entity_id THEN 'subject'
+                                WHEN e.entity_id = c.object_entity_id THEN 'object' ELSE 'named' END
                     FROM (
                         SELECT id, subject_entity_id,
                                unnest(list_distinct(list_concat(
                                    COALESCE(CAST(json(entity_ids) AS VARCHAR[]), []),
-                                   CASE WHEN subject_entity_id IS NULL THEN [] ELSE [subject_entity_id] END
+                                   CASE WHEN subject_entity_id IS NULL THEN [] ELSE [subject_entity_id] END,
+                                   CASE WHEN object_entity_id IS NULL THEN [] ELSE [object_entity_id] END
                                ))) AS entity_id
                         FROM knowledgeclaims
                     ) e
@@ -2825,6 +2831,42 @@ class Database(DatabaseEmbeddingMixin):
                     """
                 )
                 return self.conn.execute("SELECT count(*) FROM kg_mentions").fetchone()[0]
+
+    def _backfill_claim_object_ids(self) -> None:
+        """On the open that adds `object_entity_id` to an existing statements table (#6756), set it on each
+        statement whose object text `entity_ids_by_lowered_name` resolves (the lookup `save_claim` does at
+        write), then remake the link table. Any other open returns at the first line."""
+        # ponytail: the trigger is the column being added on this open; an open that stops between the
+        # ALTER and this step leaves the ids unset. A `LibrarySetting` marker is the upgrade path.
+        if ("knowledgeclaims", "object_entity_id") not in self._columns_added:
+            return
+        text = (
+            "COALESCE(NULLIF(svo_object, ''), NULLIF(object_phrase, ''), "
+            "NULLIF(json_extract_string(metadata, '$.object'), ''))"
+        )
+        with self._lock:
+            texts = [
+                row[0]
+                for row in self.conn.execute(
+                    f"SELECT DISTINCT {text} FROM knowledgeclaims WHERE {text} IS NOT NULL"
+                ).fetchall()
+            ]
+        ids = self.entity_ids_by_lowered_name([t.strip().lower() for t in texts])
+        pairs = [(t, ids[t.strip().lower()]) for t in texts if t.strip().lower() in ids]
+        if not pairs:
+            return
+        with self.transaction():
+            self._ensure_transaction_started()
+            with self._transaction_gate, self._lock:
+                for start in range(0, len(pairs), 500):
+                    batch = pairs[start : start + 500]
+                    values = ", ".join("(?, ?)" for _ in batch)
+                    self.conn.execute(
+                        f"UPDATE knowledgeclaims SET object_entity_id = m.entity_id "
+                        f"FROM (VALUES {values}) AS m(object_text, entity_id) WHERE {text} = m.object_text",
+                        [v for pair in batch for v in pair],
+                    )
+        self.rebuild_kg_mentions()
 
     def _legacy_all_saved_search_rows(self) -> list[BaseModel]:
         """Read SavedSearch rows from the legacy table without node folding."""
@@ -8607,6 +8649,7 @@ class Database(DatabaseEmbeddingMixin):
                     continue
                 col_type = self._python_to_duckdb_type(field_info.annotation)
                 _execute_locked(f"ALTER TABLE {sql_table} ADD COLUMN {name} {col_type}")
+                self._columns_added.add((table, name))
                 added = True
 
             # WIDEN INT32 COLUMNS TO INT64 (#5059). Changing the type map above
