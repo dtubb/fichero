@@ -31,7 +31,8 @@ final class ViewValueSizeTests: XCTestCase {
     func testStallImplicatedValueSizes() {
         assertSize(Document.self, atMost: 512)
         assertSize(SidebarView.self, atMost: 1536)
-        assertSize(ReaderToolbar.self, atMost: 1024)
+        // 1024 → 1056: the quiet bar's Filter text, one `Binding<String>?` (32 bytes), `panes.chrome.one-filter-pattern` (#6741).
+        assertSize(ReaderToolbar.self, atMost: 1056)
         assertSize(DocumentTabView.self, atMost: 1024)
         assertSize(LibraryView.self, atMost: 4096)
         // 5632 → 5760 (workspaces state) → 5824 (2026-08-30 evening: the
