@@ -1222,6 +1222,23 @@ def _say_boxed(count: int) -> None:
     jobs.note_call_log(boxed_words(count))  # a no-op outside a job's slot
 
 
+#: Kraken's line finder drops skeletons past 400 endpoints (`vectorize_lines(max_endpoints=400)`), so a dense page comes
+#: back with 181-202 lines whatever its height (kraken-scripts-eval finding 4). A page this near the cap probably lost lines.
+#: ponytail: said, not fixed; cutting the page into regions or tiles first is the fix and has no code yet.
+LINE_CAP_NEAR = 180
+
+
+def _say_line_cap(count: int) -> None:
+    from fichero_server.execution import jobs
+
+    jobs.note_call_log(line_cap_words(count))  # a no-op outside a job's slot
+
+
+def line_cap_words(count: int) -> str:
+    return (f"{count} lines found; Kraken stops at about 200 per page, so a dense page may have lost lines "
+            "(cut it into regions first)")
+
+
 def boxed_words(count: int) -> str:
     return f"{count} line{'' if count == 1 else 's'} had no outline; boxed from their baselines"
 
@@ -1267,6 +1284,8 @@ def _segment_raw(image_path: str | Path, direction: str | None = None) -> dict[s
             segmentation = blla.segment(image, model=model, **text_direction(direction))
         width, height = image.width, image.height
     lines = _raw_lines(segmentation)
+    if len(lines) >= LINE_CAP_NEAR:
+        _say_line_cap(len(lines))
     return {"width": width, "height": height, "lines": lines, "regions": _raw_regions(segmentation),
             "boxed_lines": boxed_lines(lines)}
 

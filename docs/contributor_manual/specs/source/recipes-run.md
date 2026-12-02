@@ -687,6 +687,12 @@ The behaviours:
   its baseline with a box drawn round it, so it is still read; the count of such lines is kept on the page's
   run and shown in the summary ("3 lines had no outline; boxed from their baselines"). No line Kraken found
   is dropped without a word. Tests: `fichero-server/tests/unit/llm/test_kraken_line_without_outline_is_boxed_6673.py`. Built: the count is on the page's call log and the geometry's `lines_without_outline`.
+- `recipes-run.kraken.line-cap-said` — **[OK]** (#6752) Kraken's line finder drops skeletons past 400 endpoints, so a
+  dense page comes back with 181-202 lines whatever its height. A page that comes back with 180 or more lines says so on
+  its call log ("202 lines found; Kraken stops at about 200 per page, so a dense page may have lost lines"). Tests:
+  `fichero-server/tests/unit/llm/test_kraken_line_cap_is_said_6752.py`.
+- `recipes-run.kraken.dense-pages-cut-first` — **[GAP]** (#6752) a dense page is cut into regions or tiles before its
+  lines are found, so the cap is not reached; until then the note above is all there is.
 - `recipes-run.kraken.reliability-measured` — **[GAP]** (#6673) Kraken's own reliability is measured, not
   assumed: a trial of 100 pages (the test corpora) on the M4 overnight, Kraken steps only, records per page
   the time, lines found, lines without an outline and any failure; the numbers go in this section.

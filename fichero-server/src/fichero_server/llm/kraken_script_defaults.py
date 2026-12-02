@@ -33,3 +33,30 @@ _BY_SCRIPT: dict[str, SegmenterDefaults] = {
 def segmenter_defaults(script: str | None) -> SegmenterDefaults:
     """The measured base and height for an ISO 15924 script code; the default for none or an unmeasured one."""
     return _BY_SCRIPT.get(script or "", DEFAULT)
+
+
+PP_OCRV6_MEDIUM = "10.5281/zenodo.21788410"
+CATMUS_MEDIEVAL = "10.5281/zenodo.12743230"
+CREMMA_GENERIC = "10.5281/zenodo.7631619"
+BIBLIA_HEBREW = "10.5281/zenodo.5468286"
+
+#: Readers to offer first, best measured first (kraken-scripts-eval section 4 and 7), by ISO 15924 code. An empty tuple:
+#: no public reader read that script untuned (Armenian 82%, Devanagari, Chinese, Newa have none).
+_READERS: dict[str, tuple[str, ...]] = {
+    "Latn": (PP_OCRV6_MEDIUM, CATMUS_MEDIEVAL, CREMMA_GENERIC),
+    "Hebr": (BIBLIA_HEBREW, PP_OCRV6_MEDIUM),
+    "Armn": (),
+    "Deva": (),
+    "Hani": (),
+    "Hans": (),
+    "Hant": (),
+    "Newa": (),
+}
+
+#: A script not listed was measured with PP-OCRv6 medium as the best or only reader (Arabic, Syriac, Greek, Malayalam).
+_DEFAULT_READERS = (PP_OCRV6_MEDIUM,)
+
+
+def reader_defaults(script: str | None) -> tuple[str, ...]:
+    """The repository readers (DOIs) to offer first for an ISO 15924 script code, best first; empty when none read it."""
+    return _READERS.get(script or "", _DEFAULT_READERS)
