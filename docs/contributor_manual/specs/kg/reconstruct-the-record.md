@@ -163,7 +163,7 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
 - `record.check.seeded-with-hard-cases` — **[GAP]** (#5545 → #6979) a script draws the pairs a person is asked to
   decide for version 0: 200 cross-archive pairs, a third near the matcher's line, a third sharing a spelling key and
   differing in context, a third at random, with the draw's seed kept. The person answers same, different or cannot
-  tell in the review surface (`ui/review-names-and-statements.md`), and "cannot tell" is a kept answer that is counted
+  tell in the review surface (`kg/review-names-and-statements.md`), and "cannot tell" is a kept answer that is counted
   and scored as neither. *Test (to write):* test_check_set_seed_draw.py (the three thirds; the seed repeats the draw).
 - `record.check.one-in-ten-held-out` — **[GAP]** (#5545 → #6980) one in ten of a person's decisions of each kind is
   held out by a hash of the decision id and a per-project salt, silently: no response, row or view says which. A

@@ -1,5 +1,7 @@
 # Source — Checking a layer's proposals — Design Spec (#5404, #4642)
 
+> Milestone: checking
+>
 > Tags: **[OK]** built and tested · **[PARTIAL]** built, partly proven · **[GAP]** intended, not built.
 > Tests: `fichero-server/tests/unit/check/test_check_to_spec.py`, one per behaviour, through the API.
 > Sharpens `source.job.check` (`models-chains-and-projects.md`): the one job that checks a layer's

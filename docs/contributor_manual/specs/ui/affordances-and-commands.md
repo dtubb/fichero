@@ -1,6 +1,6 @@
 # Affordances and Command Coverage — every action findable, every control legible — Design Spec (#TBD)
 
-> Milestone: affordances-and-commands (GitHub #TBD)
+> Milestone: affordances-and-commands
 > Manual: TBD — a section of "Finding your way around": that every action is in the menu bar and in the
 > menu of the thing it acts on; what a right-click on empty space and on a path component does; how to
 > reorder an outline by drag and by key; what the small icons in the Reader, the segment outline and the

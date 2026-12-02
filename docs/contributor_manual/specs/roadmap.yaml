@@ -83,7 +83,7 @@ targets:
   - id: segments-and-the-page
     title: "1.0 Segments and the page"
     at_1_0: "release (Find Words beta, characters alpha)"
-    milestones: [source-model, segment-representations, reader-view, preview-surface, preview-image-editing, preview-magnifier, reading-markup-annotations, reader-overlay-frame-identity, editable-reader, panes]
+    milestones: [source-model, segment-representations, reader-view, preview-surface, preview-image-editing, preview-magnifier, reading-markup-annotations, reader-overlay-frame-identity, editable-reader, panes, checking, layers-on-the-source]
     specs:
       source/acceptance-2026-09-27.md: null
       source/archival-data-model-plan.md: null
@@ -95,7 +95,7 @@ targets:
       source/build-notes-readings-cascade-orders.md: null
       source/build-notes-shapes-and-anchor.md: null
       source/build-notes-ux-wiring.md: null
-      source/checking.md: null
+      source/checking.md: checking
       source/editable-reader.md: editable-reader
       source/ground-truth.md: source-model
       source/languages-scripts-signs.md: null
@@ -109,7 +109,7 @@ targets:
       source/segment-representations.md: segment-representations
       source/segments-and-geometry.md: null
       source/source-model.md: source-model
-      ui/layers-on-the-source.md: null
+      ui/layers-on-the-source.md: layers-on-the-source
       ui/preview-image-editing.md: preview-image-editing
       ui/preview-magnifier.md: preview-magnifier
       ui/preview-surface.md: preview-surface
@@ -146,7 +146,7 @@ targets:
     milestones: [ai-settings, cloud-permission-and-spend, readers-measured]
     specs:
       ai/ai-settings.md: ai-settings
-      ai/cloud-permission-and-spend.md: null
+      ai/cloud-permission-and-spend.md: cloud-permission-and-spend
       ai/local-runtimes.md: ai-settings
       ai/where-models-run.md: ai-settings
       source/readers.md: readers-measured
@@ -237,8 +237,6 @@ targets:
       harness/agent-profiles.md: "Builder"
       harness/builder-console.md: "Builder"
       harness/builder-mac-app.md: "Builder"
-      harness/building-fichero-locally-PHASE0-REPORT.md: null
-      harness/building-fichero-locally-REVIEW.md: null
       harness/building-fichero-locally.md: "Builder"
       harness/deterministic-conductor.md: "Builder"
       harness/dev-orchestration-harness.md: "Builder"
@@ -251,23 +249,23 @@ targets:
   - id: knowledge-and-research
     title: "Beta and Alpha: Knowledge and research"
     at_1_0: "beta (knowledge), alpha (the Research window)"
-    milestones: [kg-tables, kg-readable-representation, kg-entity-inspector, kg-enrichment, kg-confidence-and-provenance, kg-rendering, kg-store-and-query, kg-lenses, hermeneutic-layer, research]
+    milestones: [kg-tables, kg-readable-representation, kg-entity-inspector, kg-enrichment, kg-confidence-and-provenance, kg-rendering, kg-store-and-query, kg-interactions, kg-lenses, hermeneutic-layer, research]
     specs:
       kg/hermeneutic-layer.md: hermeneutic-layer
       kg/kg-confidence-and-provenance.md: kg-confidence-and-provenance
       kg/kg-enrichment.md: kg-enrichment
       kg/kg-entities-and-statements.md: null
       kg/kg-entity-inspector.md: kg-entity-inspector
-      kg/kg-interactions.md: null
+      kg/kg-interactions.md: kg-interactions
       kg/kg-paragraph-realisation.md: kg-readable-representation
       kg/kg-readable-representation.md: kg-readable-representation
       kg/kg-rendering.md: kg-rendering
       kg/kg-store-and-query.md: kg-store-and-query
       kg/kg-tables.md: kg-tables
       kg/project-gazetteer-and-names.md: null
+      kg/review-names-and-statements.md: null
       ui/research-agent.md: null
       ui/research.md: research
-      ui/review-names-and-statements.md: null
   - id: sharing-and-devices
     title: "Beta: Sharing and devices"
     at_1_0: "beta (sharing between two Macs; iPhone and iPad on TestFlight)"
@@ -321,7 +319,6 @@ gaps:
     - {milestone: "Sidebar & Launch Performance", target: run-and-watch, proposed: "harness/engine-startup-lifecycle.md"}
     - {milestone: "Performance - Engine", target: run-and-watch, proposed: "none: an ops bucket, by bug and priority (harness/performance-sweep.md holds the method)"}
     - {milestone: "Performance - SwiftUI", target: run-and-watch, proposed: "none: an ops bucket, by bug and priority (harness/performance-sweep.md holds the method)"}
-    - {milestone: "cloud-permission-and-spend", target: models, proposed: "ai/cloud-permission-and-spend.md (add its Milestone line)"}
     - {milestone: "HF", target: teach, proposed: "compute/jobs-and-fine-tuning.md"}
     - {milestone: "ACENet", target: teach, proposed: "compute/hpc-runner-acenet.md"}
     - {milestone: "UX - Mac", target: shell, proposed: "ui/affordances-and-commands.md and ui/menus-and-commands.md, per issue"}
@@ -345,15 +342,12 @@ gaps:
     - {milestone: "Next release", target: triaged-away, proposed: "none: a grab-bag; triage files each issue into its spec's milestone and it closes"}
     - {milestone: "cand 16", target: triaged-away, proposed: "none: a grab-bag; triage files each issue into its spec's milestone and it closes"}
   specs_without_a_milestone:
-    - {spec: ai/cloud-permission-and-spend.md, why: "no Milestone line", target: models, proposed: "cloud-permission-and-spend (build-order.md already names this spec for it; the spec lacks the line)"}
     - {spec: export/public-site.md, why: "declares `public-site`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
-    - {spec: harness/building-fichero-locally-PHASE0-REPORT.md, why: "no Milestone line", target: builder, proposed: "none: a report"}
-    - {spec: harness/building-fichero-locally-REVIEW.md, why: "no Milestone line", target: builder, proposed: "none: a review"}
     - {spec: harness/github-ci.md, why: "declares `harness`, which the plan's 11.2 does not list", target: quality, proposed: "test-environment-contract"}
     - {spec: harness/surfaces-from-openapi.md, why: "declares `SwiftUI/Engine - OpenAPI`, which the plan's 11.2 does not list", target: quality, proposed: "version-and-contract-integrity (target release-and-channels) if its issues are contract drift; else keep the bucket"}
     - {spec: kg/kg-entities-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
-    - {spec: kg/kg-interactions.md, why: "no Milestone line", target: knowledge-and-research, proposed: "kg-rendering"}
     - {spec: kg/project-gazetteer-and-names.md, why: "declares `project-gazetteer-and-names`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-enrichment"}
+    - {spec: kg/review-names-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
     - {spec: release/platform-floor-and-ci.md, why: "declares `platform-floor-and-ci`, which the plan's 11.2 does not list", target: release-and-channels, proposed: "release-and-versioning"}
     - {spec: source/acceptance-2026-09-27.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: a dated acceptance run"}
     - {spec: source/archival-data-model-plan.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: a plan, superseded by source/source-model.md"}
@@ -368,7 +362,6 @@ gaps:
     - {spec: source/build-notes-ux-wiring.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: build notes of source/source-model.md"}
     - {spec: source/catalogue-export.md, why: "declares `catalogue-export`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
     - {spec: source/cataloguing.md, why: "declares `cataloguing`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
-    - {spec: source/checking.md, why: "no Milestone line", target: segments-and-the-page, proposed: "source-model"}
     - {spec: source/engine-silent-failures.md, why: "no Milestone line", target: quality, proposed: "none: a review; its findings are issues in the `Bugs - *` buckets"}
     - {spec: source/formats-and-training.md, why: "declares `formats-and-training`, which the plan's 11.2 does not list", target: teach, proposed: "remote-compute"}
     - {spec: source/image-preparation.md, why: "declares `image-preparation`, which the plan's 11.2 does not list", target: recipes, proposed: "image-enhancement"}
@@ -389,9 +382,7 @@ gaps:
     - {spec: source/undeciphered-scripts.md, why: "declares `undeciphered-scripts`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
     - {spec: ui/canvas-organize.md, why: "declares `canvas-organize`, which the plan's 11.2 does not list", target: after-1.0, proposed: "canvas-organize (GitHub #370, paused; a rotating lane)"}
     - {spec: ui/catalogue-table.md, why: "declares `catalogue-table`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
-    - {spec: ui/layers-on-the-source.md, why: "its line says TBD", target: segments-and-the-page, proposed: "source-model (the spec proposes a new `layers-on-the-source`)"}
     - {spec: ui/recipes-window.md, why: "declares `recipes-window`, which the plan's 11.2 does not list", target: recipes, proposed: "recipes-window (planned in phase-2; to be created)"}
     - {spec: ui/research-agent.md, why: "declares `research-agent`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "research-agent (planned in phase-5; to be created), or `research`"}
-    - {spec: ui/review-names-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
     - {spec: ui/training-window.md, why: "declares `training-window`, which the plan's 11.2 does not list", target: teach, proposed: "training-window (planned in phase-4; to be created)"}
     - {spec: ui/windows-models-recipes-training.md, why: "declares `recipes-window`, which the plan's 11.2 does not list", target: recipes, proposed: "recipes-window (planned in phase-2; to be created)"}

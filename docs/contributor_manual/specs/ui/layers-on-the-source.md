@@ -1,6 +1,6 @@
 # Layers on the source: translation, entities, statements, notes — Design Spec
 
-> Milestone: TBD (proposed: `layers-on-the-source`; until then the work lives on the issues cited per behaviour)
+> Milestone: layers-on-the-source (the work so far lives on the issues cited per behaviour)
 > Manual: TBD — the user manual needs a section, "What is drawn on a page", explaining the layers
 > (boxes, text, translation, names, statements, notes and the rest), how to turn each on or off,
 > what a dashed versus a solid mark means (a model's versus a person's), and that the same layers

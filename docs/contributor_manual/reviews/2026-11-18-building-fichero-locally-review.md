@@ -1,5 +1,7 @@
 # Review of `building-fichero-locally.md` (sceptical pass, Phase 0, 2026-11-18)
 
+> Moved 2026-12-01 from `specs/harness/` (a report, not a spec; `reviews/2026-12-01-spec-map.md`). A bare spec file name below is a file in `../specs/harness/`.
+
 Read against `origin/integration` at `b56999b271` and the branch `harness-phase0-2026-11-18` after the eleven absorbing commits.
 The pattern is `performance-sweep-REVIEW.md`: what is claimed and is not so, what cannot be tested as written, what is missing.
 Nothing here is built; every finding is a sentence in the spec or a step in its build order.
