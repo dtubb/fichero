@@ -247,3 +247,8 @@ def heavy(what: str, yields: bool = False):
         yield
     finally:
         lk.__exit__(None, None, None)
+
+
+def auto_answer(alert_id: str, rule: str, action: str, detail: str) -> None:
+    """An alert answered by a rule, not a person: one `alert-answer` row naming the rule, so the console lists it as resolved."""
+    append("alert-answer", id=alert_id, action=action, ok=True, detail=f"rule {rule}: {detail}", rule=rule)

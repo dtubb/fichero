@@ -151,11 +151,10 @@ def test_a_paused_lanes_done_head_with_commits_not_on_integration_is_one_alert_a
         queue.tick(fake.procs, {}, workers_n=2, push=False, out=lambda s: None)
     assert len(calls) == 2
     assert len(alerts()) == 1 and "paused" in alerts()[0]["what"] and "resume" in alerts()[0]["actions"]
-    set_lane(paused_done_told="2000-01-01T00:00:00", paused_done_checked="2000-01-01 hp2")  # the next day
-    queue.tick(fake.procs, {}, workers_n=2, push=False, out=lambda s: None)
-    assert len(alerts()) == 2, "the next day: one more"
-    assert len(calls) == 3
-    assert next(x for x in queue.load() if x["id"] == "p")["steps"][0]["state"] == "done", "the alert never moves the step"
+    (ans,) = [r for r in journal.read() if r.get("event") == "alert-answer"]
+    assert ans["id"] == alerts()[0]["id"] and ans["action"] == "resume" and ans["rule"] == "paused-done-head", "the rule resumed it, and the journal says so"
+    assert next(x for x in queue.load() if x["id"] == "p")["paused"] is False
+
 
 
 def test_a_done_step_older_than_done_stale_hours_is_not_in_flight_and_one_alert_names_it(state, monkeypatch):

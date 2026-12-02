@@ -438,6 +438,15 @@ def test_a_red_on_base_refusal_is_an_alert_and_approve_reruns_with_approve_red(s
     assert seen[:2] == [False, True] and steps()["1.1"]["state"] == "landed"
 
 
+def test_a_pinned_check_approval_alert_names_what_changed(state):
+    lane(state)
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "red-on-base", "why": "red-on-base at abc: NOT RED ON BASE", "evidence": "/s/ladder.json",
+                                 "findings": "tests/test_x.py: weakened"}]})
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    (a,) = _alerts()
+    assert "[changed: tests/test_x.py]" in a["what"]
+
+
 def test_the_loop_re_execs_itself_between_ticks_when_its_code_changes_and_nothing_is_in_flight(state, monkeypatch):
     """Manager 2026-11-02: restarting the loop by hand to pick up new code is a hand step. Between ticks, with no chain and no
     worker session, a changed source makes it exec itself with the same args, after one row."""
