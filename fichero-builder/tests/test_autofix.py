@@ -477,7 +477,7 @@ def _gap_step(world, routes, rows):
     return lane, since, _g(lane, "rev-parse", "HEAD").strip(), check_tool.load(pinned), pinned, f
 
 
-def test_a_known_gap_row_for_an_endpoint_the_step_adds_is_kept_in_the_train_and_one_for_an_old_endpoint_is_not(world):
+def test_a_known_gap_row_for_an_endpoint_base_already_has_is_not_kept_in_the_train(world):
     lane, since, head, cfg, pinned, f = _gap_step(world, {}, {"GET /x": "#2 an endpoint base already has"})
     assert check_tool.new_route_gap_files(lane, since, head, cfg, pinned) == ()
 

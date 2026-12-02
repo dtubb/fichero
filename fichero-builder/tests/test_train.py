@@ -766,6 +766,7 @@ def test_a_resumed_train_reports_the_saved_row_of_a_rung_it_skips():
 def test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_endpoint_and_drops_a_row_for_an_old_one(tmp_path, monkeypatch):
     """#7196: the pinned copy of a known-gaps list was laid over the candidate, so a step's rows for its own new endpoints were dropped."""
     import json
+    from pathlib import Path
     from fichero_builder import check_tool, journal
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     r = tmp_path / "r"
@@ -775,7 +776,7 @@ def test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_en
     (r / "harness.toml").write_text('[check]\ncheck_paths = ["scripts/", "harness.toml"]\nroutes_file = "api.json"\nguard_glob = "scripts/check_*.py"\n')
     (r / "scripts/check_x.py").write_text("")
     (r / gaps).write_text(json.dumps({"GET /old": "#1 old"}))
-    (r / api).write_text(json.dumps({"paths": {"/old": {"get": {}}}}))
+    (r / api).write_text(json.dumps({"paths": {"/old": {"get": {}}, "/x": {"get": {}}}}))
     g("init", "-q", "-b", "integration"), g("add", "."), g("commit", "-qm", "base")
     base = g("rev-parse", "HEAD")
     pinned = tmp_path / "pinned"
@@ -784,16 +785,16 @@ def test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_en
     def step(rows, paths):
         g("checkout", "-q", base)
         (r / gaps).write_text(json.dumps({"GET /old": "#1 old", **rows}))
-        (r / api).write_text(json.dumps({"paths": {"/old": {"get": {}}, **paths}}))
+        (r / api).write_text(json.dumps({"paths": {"/old": {"get": {}}, "/x": {"get": {}}, **paths}}))
         g("commit", "-qam", "step")
         return g("rev-parse", "HEAD")
     seen = []
 
     def guards(tree, cfg, files):
-        seen.append(json.loads((__import__("pathlib").Path(tree) / gaps).read_text()))
+        seen.append(json.loads((Path(tree) / gaps).read_text()))
         return {"ok": True, "results": []}
     monkeypatch.setattr(check_tool, "guards", guards)
-    for rows, paths, kept in (({"POST /new": "#2 new"}, {"/new": {"post": {}}}, True), ({"GET /old2": "#2 gap on an old one"}, {}, False)):
+    for rows, paths, kept in (({"POST /new": "#2 new"}, {"/new": {"post": {}}}, True), ({"GET /x": "#2 a gap on an endpoint base already has"}, {}, False)):
         h = step(rows, paths)
         _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
         cand, _bad = _merge([h])
