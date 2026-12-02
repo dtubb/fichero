@@ -1392,12 +1392,12 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
 
 - `local.flow.check-slots-from-runners` [OK] (#6589; built 2026-11-26; on with [check].slots_from_runners (default off: [check].parallel, as before); the count reads the pinned copy's [check], as the ladders do; a host with two gate dirs is probed once) — the number of ladders that run at once is counted each tick from
   the runners, not read as a fixed number. Each runner in `[check].remote` writes one `runner` row a tick (reachable,
-  cores, 1-minute load, free memory, free disk). A runner gives `[check].slots_per_runner` slots (default 1) while its
+  cores, 1-minute load, free memory, free disk, free `/tmp`). A runner gives `[check].slots_per_runner` slots (default 1) while its
   row is under three ticks old, its load for each core is at most `[check].runner_max_load` (default 1.0), its free
-  memory is at least `[check].runner_min_free_ram_gb` (default 4) and its free disk at least `remote_min_free_gb`; else
+  memory is at least `[check].runner_min_free_ram_gb` (default 4), its free disk at least `remote_min_free_gb` and its free `/tmp` at least 1 GiB (#7193; measured apart, so a small internal disk does not hide a big gate dir); else
   it gives none and a ladder already on it finishes. `[check].parallel`, when set, is a ceiling; with no runner counted
   one ladder runs on the loop's machine. A change of the count is one `slots` row naming each runner and why it counts
-  or not. This replaces the fixed count of `local.perf.ladder-slots-follow-runners`. Tests: `fichero-builder/tests/test_heavy_lock.py::test_ladder_slots_are_the_sum_of_runners_under_the_load_and_memory_limits_and_parallel_is_a_ceiling`, `fichero-builder/tests/test_heavy_lock.py::test_the_slot_count_reads_the_pinned_check_and_probes_a_host_with_two_gate_dirs_once`, `fichero-builder/tests/test_heavy_lock.py::test_a_runner_over_its_load_or_with_a_stale_row_gives_no_slot_and_one_slots_row_says_why`. Serves: reliable, fast.
+  or not. This replaces the fixed count of `local.perf.ladder-slots-follow-runners`. Tests: `fichero-builder/tests/test_heavy_lock.py::test_ladder_slots_are_the_sum_of_runners_under_the_load_and_memory_limits_and_parallel_is_a_ceiling`, `fichero-builder/tests/test_heavy_lock.py::test_the_slot_count_reads_the_pinned_check_and_probes_a_host_with_two_gate_dirs_once`, `fichero-builder/tests/test_heavy_lock.py::test_a_runner_over_its_load_or_with_a_stale_row_gives_no_slot_and_one_slots_row_says_why`, `fichero-builder/tests/test_heavy_lock.py::test_a_runner_with_under_one_gib_of_tmp_gives_no_slot_and_the_probe_prints_five_values`. Serves: reliable, fast.
 - `local.flow.writers-are-not-capped-by-checks` [OK] (#6589; built 2026-11-26; the same lane's next step stacks with local.step.stacks-on-a-waiting-step) — `[loop].lanes` counts writers: a lane holds one of
   them only while its cursor step is `sent` or `fixing` (a model session at work). A step that is said-done, done,
   checking, reviewing or waiting for the train holds none, so another lane's step starts, or the same lane stacks its
@@ -2281,7 +2281,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   milestones are read from GitHub again after each landing and every 15 minutes (test
   `fichero-builder/tests/test_status_page.py::test_console_tiles_come_from_origin_an_owned_milestone_has_no_start_and_the_spec_twin_is_one_row`).
   Remote checks (manager 2026-11-02, the Pro CPU-bound): `[check].remote` refuses a host under `[check].remote_min_free_gb`
-  (default 5) free, the smaller of its base dir and its `/tmp` (pytest writes there; #6589, test `fichero-server/tests/unit/workflows/test_check_tool.py::test_the_remote_free_space_probe_takes_the_smaller_of_the_base_dir_and_tmp`), as unreachable (an alert, the run here); `[check].remote_guards` (off by default: the guards call git and the
+  (default 5) free in its base dir, or under 1 GiB free in its `/tmp` (pytest writes there; each measured apart, so the M4's 2 GiB internal disk does not refuse a slot its external gate dir can hold; #6589, #7193, test `fichero-server/tests/unit/workflows/test_check_tool.py::test_the_remote_free_space_probe_measures_the_base_dir_and_tmp_apart`), as unreachable (an alert, the run here); `[check].remote_guards` (off by default: the guards call git and the
   shipped tree has none) sends the guards too; the build rung stays on the Pro. A registered maintainer lane (`queue add
   --maintainer`, the harness builder's) runs its checks `--maintainer`. An import-only change to a test file owes no red, like a
   data-only one (test `fichero-server/tests/unit/workflows/test_check_tool.py::test_an_import_only_change_to_a_test_file_owes_no_red`).

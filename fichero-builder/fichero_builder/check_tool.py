@@ -552,8 +552,10 @@ def _runners_for_base(cfg: Config) -> tuple:
 
 PROBE = r"""sysctl -n hw.ncpu; sysctl -n vm.loadavg | tr -d '{}' | awk '{print $1}'
 vm_stat | awk '/page size/ {ps=$8} /Pages (free|inactive|speculative)/ {sub(/\./, "", $NF); n+=$NF} END {printf "%.1f\n", n*ps/1073741824}'
-df -g BASE /tmp | awk 'NR>1 {print $4}' | sort -n | head -1
+df -g BASE | awk 'NR>1 {print $4}'
+df -g /tmp | awk 'NR>1 {print $4}'
 sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'"""
+TMP_MIN_FREE_GB = 1.0  # the runner's own /tmp (pytest writes there); the gate dir's floor is [check].remote_min_free_gb
 
 
 def probe_runner(remote: str) -> dict:
@@ -562,17 +564,18 @@ def probe_runner(remote: str) -> dict:
     r = _ssh(host, PROBE.replace("BASE", base or "."), 30)
     vals = r.stdout.decode(errors="replace").split()
     try:
-        cores, load, ram, disk = int(vals[0]), float(vals[1]), float(vals[2]), float(vals[3])
+        cores, load, ram, disk, tmp = int(vals[0]), float(vals[1]), float(vals[2]), float(vals[3]), float(vals[4])
     except (IndexError, ValueError):
         return {"runner": remote, "reachable": False, "detail": (r.stderr.decode(errors="replace").strip() or "no answer")[-200:]}
-    swap = float(vals[4]) if len(vals) > 4 and vals[4].replace(".", "", 1).isdigit() else None  # swap used, GiB
-    return {"runner": remote, "reachable": True, "cores": cores, "load": load, "free_ram_gb": ram, "free_gb": disk, "swap_used_gb": swap}
+    swap = float(vals[5]) if len(vals) > 5 and vals[5].replace(".", "", 1).isdigit() else None  # swap used, GiB
+    return {"runner": remote, "reachable": True, "cores": cores, "load": load, "free_ram_gb": ram, "free_gb": disk, "free_tmp_gb": tmp,
+            "swap_used_gb": swap}
 
 
 def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[int, dict]:
     """local.flow.check-slots-from-runners: the ladders that may run at once, from each runner's latest row (`rows`: runner -> row
     with `at`), and why each counts or not. A runner gives `slots_per_runner` while its row is under three ticks old, reachable, its
-    load per core at most `runner_max_load`, free memory at least `runner_min_free_ram_gb` and free disk at least `remote_min_free_gb`.
+    load per core at most `runner_max_load`, free memory at least `runner_min_free_ram_gb` free disk at least `remote_min_free_gb` and free `/tmp` at least `TMP_MIN_FREE_GB`.
     `parallel` is a ceiling; no runner counted is one ladder on the loop's machine."""
     why = {}
     for name in _runners(cfg):
@@ -587,6 +590,8 @@ def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[in
             why[name] = f"{r['free_ram_gb']:g} GiB free memory, under {cfg.runner_min_free_ram_gb:g}"
         elif r["free_gb"] < cfg.remote_min_free_gb:
             why[name] = f"{r['free_gb']:g} GiB free disk, under {cfg.remote_min_free_gb:g}"
+        elif r.get("free_tmp_gb", TMP_MIN_FREE_GB) < TMP_MIN_FREE_GB:
+            why[name] = f"{r['free_tmp_gb']:g} GiB free in /tmp, under {TMP_MIN_FREE_GB:g}"
         else:
             why[name] = f"counts {cfg.slots_per_runner}"
     n = sum(cfg.slots_per_runner for w in why.values() if w.startswith("counts"))
@@ -612,9 +617,14 @@ def _ship(root, cfg: Config, remote: str = "") -> str:
     if (root, remote) in _SHIPPED:
         return _SHIPPED[(root, remote)]
     host, _, base = remote.partition(":")
-    free = _ssh(host, f"df -g {base or '.'} /tmp | awk 'NR>1 {{print $4}}' | sort -n | head -1", 30).stdout.decode().strip()
-    if free.isdigit() and int(free) < cfg.remote_min_free_gb:  # the iMac is 98% full: never fill it
-        raise OSError(f"{host}: {free} GiB free, under {cfg.remote_min_free_gb:g}")
+    # the gate dir and the runner's /tmp are measured apart (#7193): the M4's internal disk sits at 2-4 GB free while its gate dir
+    # is on an external disk, so the smaller of the two refused every slot. Each has its own floor.
+    free = _ssh(host, f"df -g {base or '.'} | awk 'NR>1 {{print $4}}'; df -g /tmp | awk 'NR>1 {{print $4}}'", 30).stdout.decode().split()
+    gate_free, tmp_free = (free + ["", ""])[:2]
+    if gate_free.isdigit() and int(gate_free) < cfg.remote_min_free_gb:  # the iMac is 98% full: never fill it
+        raise OSError(f"{host}: {gate_free} GiB free, under {cfg.remote_min_free_gb:g}")
+    if tmp_free.isdigit() and int(tmp_free) < TMP_MIN_FREE_GB:
+        raise OSError(f"{host}: {tmp_free} GiB free in /tmp, under {TMP_MIN_FREE_GB:g}")
     spec = _TREES.get(root) or runner_prep.spec_of_checkout(root)
     mk = _ssh(host, f'mkdir -p {base or "."} && cd {base or "."} && d=$(mktemp -d "$PWD/run-XXXXXX") && echo "$d"', 30)
     rdir = mk.stdout.decode().strip()
