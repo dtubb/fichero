@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import runpy
 import shlex
 import shutil
 import subprocess
@@ -239,9 +240,9 @@ def version_problem(version: str, candidate: str, live: list[str], tag_commit: s
 # --- the real stages and manager -------------------------------------------------------------------------------------------
 
 def _feed(root) -> str:
-    sys.path.insert(0, str(Path(root) / "scripts"))
-    import release_guard
-    return release_guard.fetch_feed()
+    # run from its path, never imported: the builder imports only the standard library (tests/test_no_engine_import.py), and a
+    # sys.path insert would outlive the call
+    return runpy.run_path(str(Path(root) / "scripts" / "release_guard.py"))["fetch_feed"]()
 
 
 def _sh(script: str, machine: str, timeout_s: float) -> tuple:
