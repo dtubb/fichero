@@ -284,3 +284,19 @@ def test_a_green_run_with_nothing_to_run_is_green_not_a_crash(state, tmp_path):
     # 2026-11-30 train-20261130-094603: a bisect half with no changed test files and no whole dirs raised IndexError
     r = check_tool.green_runs(tmp_path, [], (), check_tool.Config(), 5)
     assert r["ok"] and r["runs"] == []
+
+
+def test_a_runner_with_under_one_gib_of_tmp_gives_no_slot_and_the_probe_prints_five_values(monkeypatch):
+    """#7193: the gate dir's disk and the runner's /tmp are measured apart; /tmp under 1 GiB gives no slot, and probe_runner reads the
+    five lines the real PROBE prints (cores, load, memory, gate dir, /tmp)."""
+    import subprocess
+    from fichero_builder import check_tool
+    cfg = check_tool.Config(remotes=("air:~/g",), parallel=4)
+    n, why = check_tool.runner_slots({"air:~/g": _fit("air:~/g", free_tmp_gb=0.5)}, cfg, 1010.0, 30)
+    assert n == 1 and "free in /tmp, under 1" in why["air:~/g"]
+    assert check_tool.runner_slots({"air:~/g": _fit("air:~/g", free_tmp_gb=2.0)}, cfg, 1010.0, 30)[0] == 1 and \
+        check_tool.runner_slots({"air:~/g": _fit("air:~/g", free_tmp_gb=2.0)}, cfg, 1010.0, 30)[1]["air:~/g"] == "counts 1"
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None: subprocess.CompletedProcess([], 0, b"8\n0.5\n9.0\n60\n2\n", b""))
+    r = check_tool.probe_runner("air:~/g")
+    assert r["free_gb"] == 60.0 and r["free_tmp_gb"] == 2.0
+    assert check_tool.PROBE.count("df -g") == 2

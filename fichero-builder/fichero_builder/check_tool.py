@@ -575,7 +575,7 @@ def probe_runner(remote: str) -> dict:
 def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[int, dict]:
     """local.flow.check-slots-from-runners: the ladders that may run at once, from each runner's latest row (`rows`: runner -> row
     with `at`), and why each counts or not. A runner gives `slots_per_runner` while its row is under three ticks old, reachable, its
-    load per core at most `runner_max_load`, free memory at least `runner_min_free_ram_gb` and free disk at least `remote_min_free_gb`.
+    load per core at most `runner_max_load`, free memory at least `runner_min_free_ram_gb` free disk at least `remote_min_free_gb` and free `/tmp` at least `TMP_MIN_FREE_GB`.
     `parallel` is a ceiling; no runner counted is one ladder on the loop's machine."""
     why = {}
     for name in _runners(cfg):

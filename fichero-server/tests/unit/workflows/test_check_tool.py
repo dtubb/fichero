@@ -1294,6 +1294,10 @@ def test_a_remote_runner_runs_the_engine_pytest_there_and_an_unreachable_one_ale
     (tree / "test_where.py").write_text("import os\ndef test_where():\n    assert os.environ['FICHERO_FEATURE_TIER'] == 'dev'\n"
                                         f"    open({str(tmp_path / 'ran')!r}, 'a').write(os.path.dirname(__file__) + '\\n')\n")
     g("add", "."), g("commit", "-q", "-m", "the test")  # a runner makes its tree from the commit
+    public = tmp_path / "public.git"  # an empty runner clone is seeded from the public remote's land branch (#7193)
+    subprocess.run(["git", "clone", "-q", "--bare", str(tree), str(public)], check=True)
+    subprocess.run(["git", "-C", str(public), "update-ref", "refs/heads/integration", "HEAD"], check=True)
+    g("remote", "add", "origin", str(public))
     (tmp_path / "gate").mkdir()
     cfg = ct.Config(test_env={"FICHERO_FEATURE_TIER": "dev"}, remote=f"imac:{tmp_path / 'gate'}", remote_python=sys.executable)
     r = ct.pytest_rung(tree, ["test_where.py"], cfg, timeout_s=120)
@@ -1527,7 +1531,7 @@ def test_auto_remote_guards_go_in_one_batch_a_git_guard_stays_here_and_a_remote_
 @pytest.mark.macos_only(reason='the probe is BSD df -g, run on the Mac check runners')
 def test_the_remote_free_space_probe_measures_the_base_dir_and_tmp_apart(tmp_path, monkeypatch):
     """#6589 2026-11-20: only the runner's base dir (52 GiB) was measured while pytest wrote to its /tmp (0.2 GiB): a check died
-    'No space left on device'. The probe asks `df -g` for both and takes the smallest."""
+    'No space left on device'. Since #7193 the probe asks `df -g` for both and each has its own floor."""
     monkeypatch.setattr(ct, "_SHIPPED", {})
     scripts = []
 
