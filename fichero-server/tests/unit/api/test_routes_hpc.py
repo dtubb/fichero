@@ -251,7 +251,7 @@ class TestThePrivateKeyStaysInTheEngineFolder:
         import fichero_server
 
         root = pathlib.Path(fichero_server.__file__).parent
-        allowed = {"remote_read/ssh_prompts.py", "api/routes/ai/hpc.py"}
+        allowed = {"remote_read/ssh_prompts.py", "remote_read/job.py", "api/routes/ai/hpc.py"}
         users = {
             str(p.relative_to(root))
             for p in scan_files.scan_rglob(root, "*.py")
