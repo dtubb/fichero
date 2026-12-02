@@ -354,12 +354,7 @@ extension LibraryManager {
         @ObservationIgnored lazy var icloudStore = ICloudPagesStore(client: ficheroClient)
 
         /// Import from IIIF and a bound folder's Refresh (#5671).
-        @ObservationIgnored lazy var iiifStore: IIIFImportStore = {
-            let store = IIIFImportStore(client: ficheroClient, folderImports: importService.folderImports)
-            // The engine makes the folder before the job runs: list it at once, and again as the job ends.
-            store.onStarted = { [weak self] in await self?.documentStore.loadCollections() }
-            return store
-        }()
+        @ObservationIgnored lazy var iiifStore = IIIFImportStore(client: ficheroClient, folderImports: importService.folderImports) { [weak self] in await self?.documentStore.loadCollections() }
 
         /// Whether this library's older results are being brought into the page model, and the
         /// report when they have been (#5222 part 3). One per library, shared by its windows.

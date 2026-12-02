@@ -666,7 +666,7 @@ Steps on a remote page:
   reads, at the size it reads them, never the whole source in advance. *Built: the page is
   fetched through the Image API at 2,400 px on its longer side, once, into the bounded cache
   (`iiif_source.py::step_image`, from `workflows/tools/sources.py::_resolve_abs_path`); pinned
-  by `fichero-server/tests/unit/importers/test_iiif_source_5671.py`. A run on a IIIF folder (#7040): the Files
+  by `fichero-server/tests/unit/importers/test_iiif_source_5671.py`. A run on a IIIF folder, #7040, the Files
   source expands the folder to its pages and fetches each one this way, once (`workflows/tools/sources.py::
   _resolve_selection_pairs`'s `_add_remote_page`); when the source does not give some, the run is held with "N of M pages of this
   IIIF folder could not be fetched from <host>"; pinned by

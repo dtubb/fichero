@@ -23,9 +23,10 @@ final class IIIFImportStore {
     /// Called when the engine has made the folder and started the job, so the library lists the folder at once.
     @ObservationIgnored var onStarted: (@MainActor () async -> Void)?
 
-    init(client: FicheroClient, folderImports: FolderImportTracker = FolderImportTracker()) {
+    init(client: FicheroClient, folderImports: FolderImportTracker = FolderImportTracker(), onStarted: (@MainActor () async -> Void)? = nil) {
         self.client = client
         self.folderImports = folderImports
+        self.onStarted = onStarted
     }
 
     /// A pasted source as the engine takes it: an https URL; nil for anything else (an http URL, a word, a file).
