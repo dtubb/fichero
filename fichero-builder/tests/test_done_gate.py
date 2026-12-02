@@ -58,3 +58,16 @@ def test_predict_red_reports_a_merge_commit_before_any_guard(wt):
     commit(w, "c.txt")
     git(w, "merge", "-q", "--no-ff", "-m", "merge", "side")
     assert "merge commit" in run.predict_red(pinned, w, git(w, "rev-parse", "HEAD"), pinned)
+
+
+def test_a_red_touched_guard_is_predicted_red_and_a_clean_step_is_not(wt, monkeypatch):
+    from fichero_builder import queue
+    w, pinned = wt
+    commit(w, "b.txt")
+    head = git(w, "rev-parse", "HEAD")
+    monkeypatch.setattr(queue, "precheck", lambda *a: (1, "FAIL: scripts/check_x.py\nboom"))
+    monkeypatch.setattr(queue, "changed_files", lambda *a: (head, "", []))
+    monkeypatch.setattr("fichero_builder.check_tool.load", lambda p: None)
+    assert "check_x.py" in run.predict_red(pinned, w, head, pinned)
+    monkeypatch.setattr(queue, "precheck", lambda *a: (0, "all green"))
+    assert run.predict_red(pinned, w, head, pinned) == ""
