@@ -67,6 +67,10 @@ class ReadingDryRun(BaseModel):
     longest_hours: float
     script_args: list[str]
     sent: bool
+    # on a cluster (`compute.hpc.plan-before-send`): where the files go, which, and the exact script that would be submitted
+    remote_folder: str | None = None
+    staged_files: list[str] = []
+    sbatch_script: str | None = None
 
 
 class RemoteTimes(BaseModel):

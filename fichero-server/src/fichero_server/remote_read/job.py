@@ -144,19 +144,26 @@ def _adapter_pins(adapter: str, base: str) -> dict[str, str]:
     return {"adapter_revision": str(found["sha"]), "model_revision": str(root["sha"])}
 
 
+def _stored_cluster(cluster_id: str) -> Any:
+    """The cluster as Settings (Compute) stores it, or a refusal by name (`NoKey`)."""
+    from fichero_server.db.app import get_app_db
+    from fichero_server.remote_read.slurm_target import NoKey
+    from fichero_server.workflows.remote_jobs import HpcClusterConfig, load_clusters
+
+    stored = load_clusters(get_app_db()).get(cluster_id)
+    if stored is None:
+        raise NoKey(f"cluster {cluster_id}: it is not set up in Settings (Compute)")
+    return HpcClusterConfig.from_dict(stored)
+
+
 def cluster_target(cluster_id: str, target_class: type | None = None) -> Callable[[], Any]:
     """The target for a stored Slurm cluster, over the one connection `sign-in` opened (`compute.hpc.slurm-target`). A cluster
     that is not set up, or has no key, is refused by name (`NoKey`) when the target is built, never a password prompt."""
-    from fichero_server.db.app import get_app_db
-    from fichero_server.remote_read.slurm_target import NoKey, SlurmReadTarget, SshShell
+    from fichero_server.remote_read.slurm_target import SlurmReadTarget, SshShell
     from fichero_server.remote_read.ssh_prompts import cluster_key_path, control_dir
-    from fichero_server.workflows.remote_jobs import HpcClusterConfig, load_clusters
 
     def build() -> Any:
-        stored = load_clusters(get_app_db()).get(cluster_id)
-        if stored is None:
-            raise NoKey(f"cluster {cluster_id}: it is not set up in Settings (Compute)")
-        cluster = HpcClusterConfig.from_dict(stored)
+        cluster = _stored_cluster(cluster_id)
         return (target_class or SlurmReadTarget)(cluster, SshShell(cluster, cluster_key_path(cluster_id), control_dir()))
 
     return build
@@ -198,23 +205,45 @@ def dry_run(db: Any, request: ReadAtScaleRequest, *, target_factory: Callable[[]
     from fichero_server.training.hf_jobs import HfJobsTarget, job_root
 
     _refuse_unless_it_may_go(db, request, stage)
-    target = (target_factory or (HfJobsTarget if request.target == TARGET else cluster_target(request.target)))()
+    on_cluster = request.target != TARGET
+    if target_factory is not None:
+        target = target_factory()
+    elif on_cluster:  # nothing connects: the plan needs the stored cluster, not its key
+        from fichero_server.remote_read.slurm_target import SlurmReadTarget
+
+        target = SlurmReadTarget(_stored_cluster(request.target), shell=None)
+    else:
+        target = HfJobsTarget()
     step = resolve_step(request, bucket=getattr(target, "bucket", None))
     with tempfile.TemporaryDirectory(prefix="fichero-dry-run-") as scratch:
         made = build_read_package(
             db, job_id="dry-run", scope_ids=request.scope_ids, out_dir=Path(scratch) / "pkg", shard_size=request.shard_size,
             longest=request.longest, library_root=Path(db.path).parent, stage=tuple(stage),
             step=ReadStep(**{k: v for k, v in step.items() if k in ReadStep.__dataclass_fields__}))
-        size = sum(f.stat().st_size for f in (Path(scratch) / "pkg").rglob("*") if f.is_file())
+        staged = sorted(f for f in (Path(scratch) / "pkg").rglob("*") if f.is_file())
+        size = sum(f.stat().st_size for f in staged)
+        staged = [f.relative_to(Path(scratch) / "pkg").as_posix() for f in staged]
     shards, seconds = len(made.shards), _timeout_seconds(request.timeout)
     waves = -(-shards // request.max_in_flight)
     root = job_root("<job>")
-    return {"target": request.target, "image": DEFAULT_UV_IMAGE, "script": RUNNER.name, "reader": step["reader"], "card": request.card,
+    plan = _cluster_plan(target, made, request, staged) if on_cluster else {}
+    return {**plan, "target": request.target, "image": plan.get("image", DEFAULT_UV_IMAGE), "script": RUNNER.name, "reader": step["reader"], "card": request.card,
             "inputs": {"pages": len(made.sources), "shards": shards, "skipped": made.skipped, "package_bytes": size},
             "flavor": request.flavor, "timeout": request.timeout, "price_per_hour_usd": target.price_per_hour(request.flavor),
             "max_in_flight": request.max_in_flight, "longest_hours": waves * seconds / 3600,
             "script_args": ["--package", f"{root}/data", "--shard", "<n>", "--out", f"{root}/out"],
             "sent": False}
+
+
+def _cluster_plan(target: Any, made: Any, request: ReadAtScaleRequest, staged: list[str]) -> dict[str, Any]:
+    """What a start on a cluster would put there and submit: the image, the run's folder, the files staged and the exact
+    sbatch script (the `--array` line, the allocation, the time limit). Nothing is sent (`compute.hpc.plan-before-send`)."""
+    from fichero_server.remote_read.slurm import describe_slurm_read, image_path
+    from fichero_server.remote_read.slurm_target import _walltime
+
+    spec = describe_slurm_read(target.cluster, made, time_limit=_walltime(request.timeout), throttle=request.max_in_flight).spec
+    return {"image": image_path(target.cluster), "remote_folder": target._dir("<job>"), "staged_files": staged,
+            "sbatch_script": spec.sbatch_script}
 
 
 def _timeout_seconds(text: str) -> int:

@@ -490,6 +490,26 @@ def test_a_dropped_connection_leaves_the_cluster_run_running_and_it_carries_on_w
     assert "out_of_reach" not in json.loads(jobs.read_job(db, job_id)["detail"])
 
 
+def test_the_dry_run_on_a_cluster_prints_the_sbatch_script_and_the_files_and_sends_nothing(db, archive, tmp_path):
+    """WHY (`compute.hpc.plan-before-send`): before a cluster is touched the person reads the exact script, where the run's
+    folder is and what is put there; the login node is not called and no row is queued."""
+    from fichero_server.remote_read.slurm_target import SlurmReadTarget
+    from fichero_server.workflows.remote_jobs import HpcClusterConfig
+
+    cluster = HpcClusterConfig(cluster_id="r", name="Rorqual", host_alias="rorqual", username="u",
+                               remote_base_dir="/project/def-lab/u", account="def-lab")
+    shell = FakeClusterShell(tmp_path / "login")
+    request = ReadAtScaleRequest(scope_ids=[archive.id], reader="vlm", card="fichero-trained/sergio", shard_size=2,
+                                 pages_may_leave=True, target="r", max_in_flight=2)
+    plan = read_job.dry_run(db, request, target_factory=lambda: SlurmReadTarget(cluster, shell, get=fake_iiif))
+    assert "#SBATCH --array=0-3%2" in plan["sbatch_script"] and "#SBATCH --account=def-lab" in plan["sbatch_script"]
+    assert plan["image"] == "/project/def-lab/u/fichero/images/fichero-server.sif"
+    assert plan["remote_folder"].startswith("/project/def-lab/u/") and "job.json" in plan["staged_files"]
+    assert plan["sent"] is False and plan["inputs"]["shards"] == 4
+    assert shell.sbatched == [] and shell.scancelled == [] and not (tmp_path / "login").exists()
+    assert db.execute_fetchone("SELECT count(*) FROM jobs WHERE kind = ?", [read_job.KIND])[0] == 0
+
+
 def test_a_remote_run_hangs_under_the_step_that_sent_it(db, archive, tmp_path):
     """WHY (`activity.remote-under-its-step`): the run is a child of its recipe step on the one job model."""
     step = jobs.enqueue_remote(db, "recipe", "step-1", target="this-mac", detail="{}", reason="r", started_by="owner")
