@@ -107,17 +107,6 @@ def reading_order(boxes: list[Box], *, direction: str | None = None, kinds: list
     return [j for i in ordered for j in [i, *host.get(i, [])]]
 
 
-def order_kept(reference: list[Any], read: list[Any]) -> float:
-    """The corpus measure's order figure: the share of the checked text's steps from one line to the next that the
-    read also takes, the next line straight after (1.0 kept, 0.0 for columns read across). A line the read lost
-    loses the steps into and out of it."""
-    steps = list(zip(reference, reference[1:]))
-    if not steps:
-        return 1.0
-    taken = set(zip(read, read[1:]))
-    return sum(step in taken for step in steps) / len(steps)
-
-
 def _bbox(polygon: list[list[float]]) -> Box:
     xs, ys = [p[0] for p in polygon], [p[1] for p in polygon]
     return (min(xs), min(ys), max(xs), max(ys))

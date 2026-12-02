@@ -166,17 +166,3 @@ def test_a_short_line_beside_a_column_does_not_make_the_page_two_columns():
     """A page number off to the side of one column is not a column: it comes where it sits, at the foot."""
     boxes = [(50, y, 700, y + 30) for y in range(50, 900, 40)] + [(850, 950, 900, 980)]
     assert reading_order(boxes) == list(range(len(boxes)))
-
-
-def test_order_kept_is_the_share_of_reference_neighbours_still_next_to_each_other():
-    """The corpus measure's order figure: how many of the checked text's line-to-next-line steps the read kept."""
-    from fichero_server.media.layout_order import order_kept
-
-    reference = ["l1", "l2", "l3", "r1", "r2", "r3"]
-    assert order_kept(reference, reference) == 1.0
-    interleaved = ["l1", "r1", "l2", "r2", "l3", "r3"]
-    assert order_kept(reference, interleaved) == 0.0
-    half = ["l1", "l2", "r1", "r2", "l3", "r3"]
-    assert order_kept(reference, half) == 2 / 5     # l1>l2 and r1>r2 kept; l2>l3, l3>r1 and r2>r3 lost
-    assert order_kept(reference, ["l1", "l2"]) == 1 / 5, "a line the read lost breaks its steps"
-    assert order_kept(["only"], ["only"]) == 1.0
