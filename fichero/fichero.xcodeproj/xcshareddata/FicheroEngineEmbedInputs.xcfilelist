@@ -90,6 +90,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_conv
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_inspect_rows.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_pictures.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_readings.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_representations.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segments.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/signs.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/source_settings.py

@@ -17687,11 +17687,14 @@ def register_generated_openapi_commands(
     def segments_get_get(
         ctx: typer.Context,
         segment_id: str = typer.Argument(..., help='Segment Id'),
+        representations: Optional[str] = typer.Option(None, '--representations', help="The representations to return with the segment, separated by commas: image-crop, text, tokens, image-vector, text-vector. `image-crop` is the segment's picture, cut on asking; `text` is the transcription that counts. Only the kinds named are produced. Unset: none."),
     ) -> None:
         """Get Segment (GET /api/segments/{segment_id})."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/segments/{segment_id}"
-            params = None
+            params = {
+                "representations": representations,
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 

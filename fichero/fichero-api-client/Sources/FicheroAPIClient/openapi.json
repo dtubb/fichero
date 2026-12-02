@@ -7138,7 +7138,7 @@
           "segments"
         ],
         "summary": "Get Segment",
-        "description": "The live row for `segment_id`, resolving through `resolve_segment`\nwhen it has been forwarded (and saying so) -- never a silent\nsubstitution.",
+        "description": "The live row for `segment_id`, resolving through `resolve_segment`\nwhen it has been forwarded (and saying so) -- never a silent\nsubstitution. With `representations`, the kinds named come back beside it\n(`segment.read.representations`).",
         "operationId": "get_segment_api_segments__segment_id__get",
         "parameters": [
           {
@@ -7149,6 +7149,18 @@
               "type": "string",
               "title": "Segment Id"
             }
+          },
+          {
+            "name": "representations",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "description": "The representations to return with the segment, separated by commas: image-crop, text, tokens, image-vector, text-vector. `image-crop` is the segment's picture, cut on asking; `text` is the transcription that counts. Only the kinds named are produced. Unset: none.",
+              "title": "Representations"
+            },
+            "description": "The representations to return with the segment, separated by commas: image-crop, text, tokens, image-vector, text-vector. `image-crop` is the segment's picture, cut on asking; `text` is the transcription that counts. Only the kinds named are produced. Unset: none."
           }
         ],
         "responses": {
@@ -100127,6 +100139,14 @@
             "type": "array",
             "title": "Merged From",
             "default": []
+          },
+          "representations": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentRepresentation"
+            },
+            "type": "array",
+            "title": "Representations",
+            "default": []
           }
         },
         "type": "object",
@@ -100965,6 +100985,85 @@
           "segments"
         ],
         "title": "SegmentReparentParams"
+      },
+      "SegmentRepresentation": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "title": "Reason"
+          },
+          "version": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Version"
+          },
+          "provenance_kind": {
+            "$ref": "#/components/schemas/ProvenanceKind",
+            "nullable": true
+          },
+          "produced_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Produced By"
+          },
+          "source_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Source Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "title": "Created At"
+          },
+          "text": {
+            "type": "string",
+            "nullable": true,
+            "title": "Text"
+          },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "title": "Language"
+          },
+          "script": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script"
+          },
+          "level": {
+            "type": "string",
+            "nullable": true,
+            "title": "Level"
+          },
+          "href": {
+            "type": "string",
+            "nullable": true,
+            "title": "Href"
+          },
+          "media_type": {
+            "type": "string",
+            "nullable": true,
+            "title": "Media Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "available"
+        ],
+        "title": "SegmentRepresentation",
+        "description": "One representation of a segment that the caller asked for, or the reason it cannot be given."
       },
       "SegmentRestoreVersionBody": {
         "properties": {

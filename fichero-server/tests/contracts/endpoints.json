@@ -12075,7 +12075,13 @@
         "path_params": [
           "segment_id"
         ],
-        "query_params": [],
+        "query_params": [
+          {
+            "name": "representations",
+            "required": false,
+            "type": "string"
+          }
+        ],
         "request_model": null,
         "response_model": "SegmentDetailResponse"
       },
