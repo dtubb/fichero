@@ -5167,16 +5167,14 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
 - `local.run.auto-answer-rules` [OK] (#7196; built 2026-12-02; 235 alerts overnight 2026-12-01, about 65 to 70% needed no person) — an alert a rule can
   answer is answered by the rule: one `alert-answer` row naming it in `rule`. `hosted-ci` (hosted CI's own state), `runner-down` (the check runner
   is unreachable) and `watchdog` alerts are dismissed as they are raised, except the one that says there was no live session to nudge, which is a person's call; `runner-back` answers the runner-down alert when the runner answers again;
-  `report-only-security` dismisses a report-only security rung's alert; `paused-done-head` resumes a lane the loop itself paused (never one paused by a person or `release_run`) whose DONE head is not on integration;
-  `leftover-session` closes a tmux window of the lane's name that no step owns and the start goes on; `rebase-boilerplate` retries a step once after its
+  `report-only-security` dismisses a report-only security rung's alert; `leftover-session` closes a tmux window of the lane's name that no step owns and the start goes on; `rebase-boilerplate` retries a step once after its
   first non-conflict rebase refusal (a `retry` row), and the flag is kept for the step's life, so a later refusal of that step blocks as before. A pinned-check
   approval and red-on-base stay the manager's; their alert ends with `[changed: files]`. Tests: `fichero-builder/tests/test_auto_rules.py`,
   `fichero-builder/tests/test_loop.py::test_a_pinned_check_approval_alert_names_what_changed`. Serves: reliable.
 - `local.speed.paused-done-head-is-told-daily` [OK] (#6589; built 2026-12-01) — while a lane is paused with its cursor
   step in `done` and its tree has commits `origin/integration` lacks, the loop writes one alert for that lane a day,
-  naming the head, with `resume` and `park` as the answers; a head already on integration raises none. Only a pause the loop
-  itself made (`paused_by` is `loop`) is lifted by rule `paused-done-head` (`local.run.auto-answer-rules`), one `alert-answer` row; a pause
-  made by the `queue pause` verb (a person's, or `release_run`'s: `paused_by` is `person`) is never lifted, and the alert never moves the step. Test:
+  naming the head, with `resume` and `park` as the answers; a head already on integration raises none, and the alert
+  never moves the step. Today the head waits unseen for a `queue resume`. Test:
   `fichero-builder/tests/test_loop_lane_set.py::test_a_paused_lanes_done_head_with_commits_not_on_integration_is_one_alert_a_day`.
 - `local.speed.one-review-per-stage` [OK] (#7175; built 2026-11-30) — with `[review].per_stage = true` (default false) a step of a worker lane
   that passes its cheap rungs is `held` and the lane goes on to its next step; when every step of one build-order stage

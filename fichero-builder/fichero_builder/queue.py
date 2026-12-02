@@ -1251,20 +1251,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if procs.ahead_of_origin(lane):  # one alert a lane a day
             lane["paused_done_told"] = time.strftime("%Y-%m-%dT%H:%M:%S")
             store(lane)
-            by_loop = next((x.get("paused_by") for x in load() if x["id"] == lane["id"]), "") == "loop"  # the rule resumes only a pause the loop itself made: never a person's or release_run's
-            aid = alert(lane["id"], s["step"], f"{lane['id']} is paused with a DONE head {s.get('head', '')[:9]} whose commits are not on integration; "
-                                               + ("resumed by the rule, to check and land them" if by_loop else "a person paused it: `resume` or `park`"),
-                        str(journal.STATE / "queue.json"), ["resume", "park"])
-            if by_loop:
-                lane["paused"] = False  # the rule resumes it: the next tick checks the DONE head
-                with journal.Lock("queue"):  # store() keeps the file's pause; the rule is the writer of this one
-                    lanes_ = load()
-                    for x in lanes_:
-                        if x["id"] == lane["id"]:
-                            x["paused"] = False
-                            x.pop("paused_by", None)
-                    save(lanes_)
-                journal.auto_answer(aid, "paused-done-head", "resume", f"the loop's own pause on DONE head {s.get('head', '')[:9]} is lifted: it is checked and landed")
+            alert(lane["id"], s["step"], f"{lane['id']} is paused with a DONE head {s.get('head', '')[:9]} whose commits are not on integration; "
+                                         "resume it to check and land them, or park the step", str(journal.STATE / "queue.json"), ["resume", "park"])
         return False
 
     h0 = s.get("head", "")
@@ -4810,10 +4798,6 @@ def main(a) -> int:
                 print(f"REFUSED: no lane {a.lane!r}")
                 return 1
             lane["paused"] = a.action == "pause"
-            if a.action == "pause":
-                lane["paused_by"] = "person"  # a verb pause (a person's, or release_run's) is never lifted by a rule
-            else:
-                lane.pop("paused_by", None)
             unasked = []
             if a.action == "resume":
                 for s in lane["steps"]:
