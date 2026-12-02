@@ -5293,8 +5293,9 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `fichero-builder/tests/test_train.py::test_when_a_train_is_due_follows_the_green_share_of_the_recent_trains`.
 - `local.check.red-on-base-swift-tests-to-train` [OK] (#6589, #6893; built 2026-12-01) — with
   `red-on-base-swift-tests-to-train` in `[check].auto`, a batch whose every added test file is a Swift file under
-  `[check].swift_test_dir` raises neither "no test file changed" nor NOT RED ON BASE: one `auto` row names the rule and the
-  files, and the train's Swift tests judge. A new Python test still owes its red. Test:
+  `[check].swift_test_dir` does not raise "no test file changed": one `auto` row names the rule and the files, and the
+  train's Swift tests judge. A changed or new Python test still owes its red: one passing on base is NOT RED ON BASE, since
+  the train never runs it. Test:
   `fichero-builder/tests/test_ladder_all_reds.py::test_a_step_whose_new_tests_are_swift_only_defers_its_red_on_base_to_the_train`.
 - `local.speed.waiting-rules-are-journalled` [OK] (#6589, #6893; built 2026-12-01) — a repeat WAITING that is parked writes
   one `auto` row with rule `waiting-repeat-parks`, and a "still running" turn that is nudged one with rule
