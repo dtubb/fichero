@@ -18,6 +18,7 @@ def _install_query_counter(monkeypatch) -> Counter[str]:
     original_query_in = Database.query_in
     original_query_committed = Database.query_committed
     original_get = Database.get
+    original_query_page = Database.query_page
     original_scoped_entities = Database.knowledge_entity_ids_scoped_to_documents
 
     def counting_all(self, model_class):
@@ -40,6 +41,10 @@ def _install_query_counter(monkeypatch) -> Counter[str]:
         counts["get"] += 1
         return original_get(self, model_class, record_id)
 
+    def counting_query_page(self, model_class, **kwargs):
+        counts["query_page"] += 1
+        return original_query_page(self, model_class, **kwargs)
+
     def counting_scoped_entities(self, doc_ids):
         counts["knowledge_entity_ids_scoped_to_documents"] += 1
         return original_scoped_entities(self, doc_ids)
@@ -49,6 +54,7 @@ def _install_query_counter(monkeypatch) -> Counter[str]:
     monkeypatch.setattr(Database, "query_in", counting_query_in)
     monkeypatch.setattr(Database, "query_committed", counting_query_committed)
     monkeypatch.setattr(Database, "get", counting_get)
+    monkeypatch.setattr(Database, "query_page", counting_query_page)
     monkeypatch.setattr(
         Database,
         "knowledge_entity_ids_scoped_to_documents",
@@ -158,7 +164,8 @@ def test_claims_list_query_count_does_not_scale_with_row_count(client, db, monke
     )
     assert large_response.status_code == 200
 
-    assert small_delta == Counter({"all": 1})
+    # an unfiltered list with nothing in the Trash reads one bounded page, not the whole table (#6600)
+    assert small_delta == Counter({"query_page": 1})
     assert large_delta == small_delta
 
 
