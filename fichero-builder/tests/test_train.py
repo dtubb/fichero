@@ -62,6 +62,12 @@ def test_two_culprits_are_both_sent_back_by_a_second_search_and_the_rest_lands()
     assert set(r.back) == {"l/b", "l/d"} and r.landed == ["l/a", "l/c"] and r.result == "red" and not r.again
 
 
+def test_a_rest_still_red_after_three_culprit_searches_lands_nothing_unjudged():
+    r = World(bad={"a", "b", "c", "d"}).go(["a", "b", "c", "d", "e"])
+    assert len(r.back) == train.MAX_SEARCHES and r.result == "unresolved" and not r.landed
+    assert len(r.again) == 2 and any("culprit searches made" in b for b in r.bisect)
+
+
 def test_a_flaky_swift_red_never_lands_over_a_guards_red_and_the_guard_culprit_is_named(tmp_path, monkeypatch):
     from fichero_builder import journal
     monkeypatch.setattr(journal, "STATE", tmp_path)
