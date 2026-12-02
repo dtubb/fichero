@@ -78,7 +78,7 @@ done
 [ -n "$DATE" ] || DATE="$(date +%Y.%m.%d)"
 
 # A full version (`YYYY.MM.DD[.N][-beta]`, as the stamp writes it) pins the date, the same-day
-# sub-number and the beta flag, so FICHERO_RELEASE_VERSION=<ver> stamps exactly <ver>.
+# sub-number and the beta flag, so FICHERO_RELEASE_VERSION=<ver> stamps <ver> when it carries .N or -beta.
 PIN_N=""
 if [[ "$DATE" =~ ^([0-9]{4}\.[0-9]{2}\.[0-9]{2})(\.([0-9]+))?(-beta)?$ ]]; then
   # Pin the sub-number only when the argument carries one (.N or -beta); a bare date takes the

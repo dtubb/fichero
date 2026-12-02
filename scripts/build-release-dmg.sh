@@ -34,7 +34,7 @@ for arg in "$@"; do
 done
 
 # ── 0. Stamp the release version ───────────────────────────────────────────
-# The script always stamps. With FICHERO_RELEASE_VERSION=<ver> it stamps exactly <ver>
+# The script always stamps. With FICHERO_RELEASE_VERSION=<ver> it stamps <ver> (a bare date takes the next free same-day number)
 # (set-release-version.sh <ver>); without it, TODAY's date (a second build the same day bumps
 # a sub-number). Channel defaults to the numeric release version; set FICHERO_RELEASE_BETA=1
 # only for an explicitly requested prerelease suffix.

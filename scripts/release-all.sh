@@ -306,7 +306,7 @@ guard auto-notes "$NOTES_VERSION"
 
 # ── Stamp the release version (once, up front) ───────────────────────────────
 # Stamp across frontend + backend before any build path runs, so both the DMG and the
-# TestFlight archive carry the same version. FICHERO_RELEASE_VERSION=<ver> stamps exactly <ver>
+# TestFlight archive carry the same version. FICHERO_RELEASE_VERSION=<ver> stamps <ver> (a bare date takes the next free same-day number) and check-stamp refuses a different stamp
 # (set-release-version.sh <ver>); without it, TODAY's dated version (channel defaults to the
 # numeric release version; FICHERO_RELEASE_BETA=1 only for an explicitly requested prerelease
 # suffix). After the stamp MARKETING_VERSION and the engine version must both equal it, else the
