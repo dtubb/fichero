@@ -17629,7 +17629,7 @@ def register_generated_openapi_commands(
                 "segment_ids": segment_ids,
             }, {
                 "ground_truth": {'type': 'boolean', 'title': 'Ground Truth', 'x-cli-required': True},
-                "segment_ids": {'items': {'type': 'string'}, 'type': 'array', 'minItems': 1, 'title': 'Segment Ids', 'x-cli-required': True},
+                "segment_ids": {'items': {'type': 'string'}, 'type': 'array', 'maxItems': 1000, 'minItems': 1, 'title': 'Segment Ids', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)

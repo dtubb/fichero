@@ -7737,9 +7737,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Set Reading Ground Truth Api Segments  Segment Id  Readings  Reading Id  Ground Truth Put"
+                  "$ref": "#/components/schemas/ReadingGroundTruthResponse"
                 }
               }
             }
@@ -93349,6 +93347,32 @@
         ],
         "title": "ReadingGroundTruthBody"
       },
+      "ReadingGroundTruthResponse": {
+        "properties": {
+          "segment_id": {
+            "type": "string",
+            "title": "Segment Id"
+          },
+          "reading_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reading Ids"
+          },
+          "audit_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Audit Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "segment_id",
+          "reading_ids"
+        ],
+        "title": "ReadingGroundTruthResponse"
+      },
       "ReadingJobStatus": {
         "properties": {
           "job_id": {
@@ -101571,6 +101595,7 @@
               "type": "string"
             },
             "type": "array",
+            "maxItems": 1000,
             "minItems": 1,
             "title": "Segment Ids"
           },

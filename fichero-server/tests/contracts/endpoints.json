@@ -12354,7 +12354,7 @@
         ],
         "query_params": [],
         "request_model": "ReadingGroundTruthBody",
-        "response_model": null
+        "response_model": "ReadingGroundTruthResponse"
       },
       {
         "method": "GET",
