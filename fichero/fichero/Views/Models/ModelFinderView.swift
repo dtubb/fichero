@@ -102,7 +102,7 @@ struct ModelFinderView: View {
                 .accessibilityIdentifier("finder.search")
                 .onSubmit { Task { await store.setSearch(searchText) } }
             Toggle("Show All Models", isOn: Binding(get: { store.showAll }, set: { all in Task { await store.setShowAll(all) } }))
-                .toggleStyle(.checkbox)
+                .setupCheckbox()
                 .controlSize(.small)
                 .accessibilityIdentifier("finder.showAll")
                 .help("List every model that does this step's job, in the order the rules rank them, not only the ones worth using")
