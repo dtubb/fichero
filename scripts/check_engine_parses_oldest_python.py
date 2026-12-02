@@ -14,6 +14,8 @@ import re
 import sys
 from pathlib import Path
 
+from _scan_files import scan_rglob
+
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "fichero-server" / "src"
 PYPROJECT = ROOT / "fichero-server" / "pyproject.toml"
@@ -27,7 +29,7 @@ def oldest_minor(pyproject: Path = PYPROJECT) -> int:
 
 
 def unparsable(src: Path, minor: int) -> list[str]:
-    files = sorted(src.rglob("*.py"))
+    files = sorted(scan_rglob(src, "*.py"))
     if not files:
         raise SystemExit(f"FAIL: no .py files under {src}")
     bad = []
