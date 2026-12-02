@@ -19,7 +19,7 @@ struct CloudRefusedBodyTests {
     @Test func anObjectDetailCarriesTheMessageAndTheTypedRefusal() throws {
         let body = try decode("""
         {"detail": {"message": "Over the project cap",
-                    "refusal": {"kind": "cap", "scope": "project", "words": "Over the project cap", "fixes": []}}}
+                    "refusal": {"kind": "cap-project", "scope": "project", "words": "Over the project cap", "fixes": []}}}
         """)
         #expect(body.detail?.message == "Over the project cap")
         #expect(body.detail?.refusal?.scope == .project)
