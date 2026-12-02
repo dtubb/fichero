@@ -76,3 +76,37 @@ def test_with_guards_by_diff_a_guard_whose_inputs_the_batch_does_not_touch_is_sk
     ran.clear()
     check_tool.guards(tmp_path, check_tool.Config(guard_glob="scripts/check_*.py", guard_inputs=inputs), ["fichero-server/src/x.py"])
     assert ran == ["check_app", "check_engine", "check_whole"], "guards_by_diff off (the default): every guard, as before"
+
+
+def test_a_contract_guard_green_for_the_same_inputs_is_reused_by_the_next_step(tmp_path, monkeypatch):
+    """local.speed.rung-verdicts-by-input-hash: a contract guard's green is kept under the hash of its declared inputs, like a guard's."""
+    import subprocess
+    from fichero_builder import check_tool, journal
+
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    repo = tmp_path / "r"
+    (repo / "scripts").mkdir(parents=True)
+    (repo / "api").mkdir()
+    (repo / "other").mkdir()
+    (repo / "scripts" / "check_c.py").write_text("print('ok')\n")
+    (repo / "api" / "x").write_text("1")
+    (repo / "other" / "y").write_text("1")
+
+    def git(*a):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=repo, check=True, capture_output=True)
+    git("init", "-q"), git("add", "."), git("commit", "-qm", "a")
+    ran = []
+    monkeypatch.setattr(check_tool, "_run", lambda name, *a, **k: ran.append(name) or {"ok": True, "exit_code": 0, "timed_out": False, "stdout_tail": "", "stderr_tail": "", "seconds": 1})
+    monkeypatch.setattr(check_tool, "GUARD_CACHE", [tmp_path / "s" / "guard-cache.json"])
+    cfg = check_tool.Config(contract_guards=["scripts/check_c.py"], contract_paths=("api/",), guard_inputs={"check_c": ["api", "scripts"]})
+    assert check_tool.contract_current(repo, ["api/x"], cfg)["ok"] and ran == ["check_c"]
+    r = check_tool.contract_current(repo, ["api/x"], cfg)
+    assert r["ok"] and ran == ["check_c"] and r["results"][0]["cached"], "the same inputs: not run again"
+    (repo / "other" / "y").write_text("2")
+    git("commit", "-qam", "b")
+    assert check_tool.contract_current(repo, ["api/x"], cfg)["ok"] and ran == ["check_c"], "a path outside its inputs: still the same verdict"
+    (repo / "api" / "x").write_text("2")
+    git("commit", "-qam", "c")
+    check_tool.contract_current(repo, ["api/x"], cfg)
+    assert ran == ["check_c", "check_c"], "an input changed: it runs"

@@ -1224,8 +1224,18 @@ def contract_current(root, changed: list[str], cfg: Config, timeout_s: float = 3
     if not any(f.startswith(cfg.contract_paths) for f in changed):
         return {"ok": True, "skipped": True, "results": []}
     root = Path(root)
-    results = [_run(Path(g).stem, _isolated(root / g, root, cfg), root, timeout_s, cfg)
-               for g in cfg.contract_guards]
+    cache = _guard_cache_load()
+    results = []
+    for g in cfg.contract_guards:  # a green is kept under the guard's input hash, as the guards rung's (local.speed.rung-verdicts-by-input-hash)
+        key = _guard_key(root, root / g, cfg) if GUARD_CACHE[0] else ""
+        if key and key in cache:
+            results.append({**cache[key], "name": Path(g).stem, "argv": [g], "seconds": 0, "cached": True})
+            continue
+        r = _run(Path(g).stem, _isolated(root / g, root, cfg), root, timeout_s, cfg)
+        if key and r["ok"]:
+            cache[key] = {k: r.get(k) for k in ("exit_code", "ok", "timed_out", "stdout_tail", "stderr_tail")}
+        results.append(r)
+    _guard_cache_save(cache)
     return {"ok": all(r["ok"] for r in results), "skipped": False, "results": results}
 
 
