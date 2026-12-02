@@ -3092,7 +3092,8 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     waiting = _under_first([(x, s) for x, s in _waiting_for_train() if not s.get("train_id") and not s.get("train_wait_land")])  # a step another train holds is not taken twice; a held one is rebased first
     keys = {f"{x['id']}/{s['step']}" for x, s in waiting}
     waiting = _under_first([(x, s) for x, s in waiting if not set(_after_no_cycle(waiting).get(f"{x['id']}/{s['step']}", ())) & keys])  # it merges after the step it conflicts with
-    if not train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], RECENT[-5:]) or (base_tid and len(waiting) < TRAIN[0].min_steps):
+    if not (any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], RECENT[-5:])) \
+            or (base_tid and len(waiting) < TRAIN[0].min_steps):
         return
     size = min(TRAIN_SIZE[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
     # 2026-11-27 07:05-10:15: trains of 1-2 (the size halves after each non-green) took the same front steps in queue order every time
@@ -3108,6 +3109,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             st = next(y for z in lanes if z["id"] == x["id"] for y in z["steps"] if y["step"] == s["step"])
             st["train_id"], st["train_pos"] = tid, i
             st["train_rides"] = st.get("train_rides", 0) + 1
+            st.pop("train_due", None)
             if base_tid:
                 st["train_base"] = base_tid  # it lands only after every step of that train
             else:
@@ -3150,10 +3152,11 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 res = train.Result(id=tid, steps=res.steps, again=list(res.steps), result="cancelled")
         TRAIN_DONE[tid] = res
         train.CANCEL.pop(tid, None)
-        RECENT.append(res.result)
-        del RECENT[:-5]
-        TRAIN_SIZE[0] = train.next_size(size, res.result, TRAIN[0])
-        _train_memory(save_it=True)
+        if res.result != "cancelled":  # local.train.speculative-cancel-is-no-result: its base's own result is already counted
+            RECENT.append(res.result)
+            del RECENT[:-5]
+            TRAIN_SIZE[0] = train.next_size(size, res.result, TRAIN[0])
+            _train_memory(save_it=True)
         apply_train(res, spec)
     if base_tid:
         def base_failed(b=base_tid) -> str:  # it stops at its next run once the first train has a result that is not all landed
@@ -3205,6 +3208,8 @@ def apply_train(res: train.Result, spec: list) -> None:
                     st["train_back"] = {"ok": False, **res.back[key]}
                 else:
                     st.pop("train_id", None)
+                    if res.result == "cancelled":  # its base did not land: it boards the next train at once (speed idea 4)
+                        st["train_due"] = res.id
                     continue
                 journal.append("queue", lane=lane["id"], step=st["step"], state="train-cleared" if key in res.landed else "train-sent-back",
                                detail=f"{res.id}: " + ("green; lands in train order" if key in res.landed else res.back[key]["why"][:200]))

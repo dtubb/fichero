@@ -308,6 +308,22 @@ def test_when_the_first_train_sends_a_step_back_the_second_is_cancelled_and_its_
     assert st["l3"]["state"] == "train" and not st["l3"].get("train_id") and "train_back" not in st["l3"], "waits again, sent back to no worker"
 
 
+def test_a_second_train_cancelled_by_its_base_counts_no_result_and_its_steps_board_the_next_train_at_once(world, monkeypatch):
+    """local.train.speculative-cancel-is-no-result (speed idea 4): the first train is red, so the second is cancelled. The cancel adds
+    nothing to the last five results; its steps start the next train at once, below min_steps and before
+    max_wait_min (B starts alone)."""
+    calls = _two_trains(world, monkeypatch, first_back=True)
+    assert queue.RECENT[-5:] == ["green"] * 4 + ["red"], "the first train's red is counted once; the cancel is not a result"
+    queue.TRAIN[0] = train.Cfg(min_steps=6, max_wait_min=45)
+    later = []
+    fake = Fake()
+    fake.procs.train_run = lambda spec, tid, base="": (later.append([x["key"] for x in spec]),
+                                                        train.Result(id=tid, steps=[x["key"] for x in spec], result="green"))[1]
+    queue.train_when_due(fake.procs, None)
+    assert later == [["l3/3", "l4/4"]], f"its steps start the next train at once ({calls})"
+    assert not any(s.get("train_due") for x in queue.load() for s in x["steps"]), "the mark is spent once they board"
+
+
 def test_no_second_train_starts_unless_four_of_the_last_five_were_green(world, monkeypatch):
     calls = _two_trains(world, monkeypatch, greens=3)
     assert len(calls) == 1
