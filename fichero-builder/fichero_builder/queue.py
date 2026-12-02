@@ -1464,7 +1464,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         s["approve_kind"] = r["kind"]
         s["approvals"] = r.get("approvals") or []  # every reason the refusal listed: one approve sets them all
         changed = refused_files(r.get("findings", "")) or pinned_files(r.get("evidence", ""))  # an approve is the manager's: the alert says what changed
-        return block(s, r["why"].rstrip() + (f" [changed: {', '.join(changed[:6])}]" if changed else ""), ("approve", "send-back"), r.get("evidence", ""), red=True)
+        return block(s, (f"[changed: {', '.join(changed[:6])}] " if changed else "") + r["why"].rstrip(), ("approve", "send-back"), r.get("evidence", ""), red=True)
     if r.get("kind") == "conflict" and s.get("conflict_rounds", 0) < 1 and lane.get("kind") != "external":
         # run.rebase-conflict-fix-round (2026-11-25: 4 steps blocked on "conflict left to a person"): the loop's rebase stopped on a conflict;
         # the lane's worker gets ONE fix round naming the files and the commits that touched them. A second conflict is an alert.
@@ -4173,7 +4173,7 @@ def real_procs(root) -> Procs:
                 tmux_as_worker(j, "kill-window", "-t", wid)
                 journal.append("queue", lane=lane["id"], step=step["step"], state="window-closed",
                                detail=f"this step's own last session ({wid}, {cmd}) was closed: its fix round starts in a fresh one")
-            else:  # rule leftover-session: a window no step of this lane owns is stale; closed, and the start goes on in a fresh one
+            else:  # rule leftover-session: a window whose session's step has not landed is stale; closed, and the start goes on in a fresh one
                 tmux_as_worker(j, "kill-window", "-t", wid)
                 journal.append("queue", lane=lane["id"], step=step["step"], state="window-closed", rule="leftover-session",
                                detail=f"a leftover session ({wid}, {cmd}) held the tmux window named {lane['id']}: closed by the rule, the start goes on")
