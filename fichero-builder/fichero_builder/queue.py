@@ -117,11 +117,11 @@ def state_view(lane: dict, s: dict, now: float | None = None, on_origin: bool = 
             "flags": [f for f, on in (("paused", lane.get("paused")), ("held", lane.get("hold"))) if on]}
 
 
-FILE_BOUND = re.compile(r"failed rung: diff-bound\b[\s\S]*?diff bound: (\d+) files, over (\d+)")
-SPLIT = ("Step {step}: the diff is {files} files, over the bound of {bound}. Split it, do not shrink the work: keep the core, at most {bound} files, "
+FILE_BOUND = re.compile(r"failed rung: diff-bound\b[\s\S]*?diff bound: (\d+) (files|lines), over (\d+)")
+SPLIT = ("Step {step}: the diff is {size} {unit}, over the bound of {bound}. Split it, do not shrink the work: keep the core, at most {bound} {unit}, "
          "on this branch; the rest goes to the branch {part2}.\n"
          "1. `git branch -f {part2} HEAD` (everything you have now is kept there).\n"
-         "2. `git reset --soft $(git merge-base HEAD origin/integration)`, `git reset`, then `git add` the core files only (at most {bound} files, "
+         "2. `git reset --soft $(git merge-base HEAD origin/integration)`, `git reset`, then `git add` the core files only (at most {bound} {unit}, "
          "the ones the step cannot do without) and commit them as before, one commit per behaviour.\n"
          "3. Leave the other files to {part2}: `git checkout -- .` and `git clean -fd` remove them from this tree (they are kept on {part2}).\n"
          "The next step brings {part2} back. When the core is committed, end your turn with the exact line DONE <short sha of the branch head>.\n")
@@ -134,7 +134,7 @@ PART2_BRIEF = ("Step {step}-part2: the rest of step {step}, which was over the d
 def split_text(lane_id: str, step: str, findings: str) -> str:
     """The split brief for a step red only on the file bound ('' for any other red): core on the lane branch, the rest on <lane>-part2."""
     m = FILE_BOUND.search(findings)
-    return SPLIT.format(step=step, files=m.group(1), bound=m.group(2), part2=f"{lane_id}-part2") if m else ""
+    return SPLIT.format(step=step, size=m.group(1), unit=m.group(2), bound=m.group(3), part2=f"{lane_id}-part2") if m else ""
 
 
 def moved_on(lane: dict, left: str) -> None:
