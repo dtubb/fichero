@@ -720,3 +720,19 @@ def test_a_second_batch_on_the_same_base_with_another_selection_does_no_base_run
     assert not ok and "failing: PaneTests.c()" in out and runs == [1], "a new red in the same suite is still caught"
     train.against_base(["ZTests.z()"], "RED", "b" * 40, base_run, ["FicheroTests/ZTests"])
     assert runs == [1, 1], "a suite no base run covered is run"
+
+
+def test_a_train_killed_mid_rungs_resumes_on_its_candidate_and_runs_only_the_rungs_not_passed():
+    """2026-12-01/02: a loop restart cut 9 batches; the rungs that had passed ran again from a new merge."""
+    heard = []
+    w = World()
+    steps = [{"key": f"l/{h}", "head": h} for h in "ab"]
+    r = train.run_train(steps, merge=w.merge, rung=w.rung, rungs_for=lambda hs: ["build", "swift-tests", "unit"], tid="t1",
+                        on_progress=lambda kind, v: heard.append((kind, v)))
+    assert heard == [("candidate", "a+b"), ("passed", "build"), ("passed", "swift-tests"), ("passed", "unit")] and r.result == "green"
+    w2 = World()
+    w2.merge = lambda heads: pytest.fail("a resumed train does not merge again")
+    r = train.run_train(steps, merge=w2.merge, rung=w2.rung, rungs_for=lambda hs: ["build", "swift-tests", "unit"], tid="t1",
+                        resume={"candidate": "a+b", "passed": ["build", "swift-tests"]})
+    assert w2.runs == [("unit", "a+b")] and r.result == "green" and r.candidate == "a+b" and r.landed == ["l/a", "l/b"]
+    assert [x.get("resumed") for x in r.rungs] == [True, True, None]
