@@ -12,25 +12,53 @@ struct SourceSectionView: View {
     @Environment(SegmentService.self) private var segmentService: SegmentService?
     /// A selection this Inspector's own Order list wrote, and what it was showing then (#4981, #5424).
     @State private var held: InspectorPath.Hold?
+    /// The bar's Filter text (`panes.chrome.one-filter-pattern`): narrows the Order list as the Segments pane's does.
+    @State private var filterText = ""
 
     var body: some View {
         // A selection on this page is inspected at its level (ruled 2026-09-27); with none, the page.
         // One the Inspector's own Order list wrote leaves it where it was (`InspectorPath.Hold`).
         let selected = InspectorPath.Hold.inspected(selectedSegmentIds, held: held)
-        Group {
-            if selected.isEmpty {
-                documentBody
-            } else {
-                SegmentInspectorView(
-                    documentId: document.id, selectedIds: selected,
-                    onOrderSelected: { held = .init(wrote: $0, shown: selected) }
-                )
+        VStack(spacing: 0) {
+            Group {
+                if selected.isEmpty {
+                    documentBody
+                } else {
+                    SegmentInspectorView(
+                        documentId: document.id, selectedIds: selected,
+                        onOrderSelected: { held = .init(wrote: $0, shown: selected) }
+                    )
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            bottomBar(filters: selected.isEmpty && mode == .order)
         }
         // Any other selection is followed, and ends the hold.
         .onChange(of: selectedSegmentIds) { _, now in
             if now != held?.wrote { held = nil }
         }
+    }
+
+    /// Metadata · Filter on the right, as every bar (`panes.chrome.one-filter-pattern`, owner 2026-11-27). Content's
+    /// Metadata is the Attributes row's own chooser, beside what it shows; the Filter narrows the Order list.
+    private func bottomBar(filters: Bool) -> some View {
+        InspectorBottomMiniToolbar(statusText: "") {
+            if mode != .content {
+                PaneMetadataButton { Text("Nothing to choose yet") }
+            }
+            PaneFilterField(text: filters ? $filterText : .constant(""), accessibilityID: "inspector.source.filter") {
+                Text(filters ? "Lines and regions whose text matches" : "Nothing to filter yet")
+            }
+            .frame(minWidth: 90, maxWidth: 200)
+            .disabled(!filters)
+        }
+    }
+
+    /// The Order list's narrowing: the Segments pane's own filter over this page's working segments.
+    private var orderFilter: SegmentsFilter.Result? {
+        let filter = SegmentsFilter(query: filterText)
+        guard filter.isActive, let segmentService else { return nil }
+        return filter.apply(to: SegmentStore.shared(for: segmentService).workingSegments(documentId: document.id))
     }
 
     /// The focused Source-view pane's selection on THIS page, as segment ids.
@@ -76,7 +104,9 @@ struct SourceSectionView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .order:
                 // Lines grouped under their region, each with its region's tone (#5505), as in the Segments pane.
-                ReadingOrderList(documentId: document.id, onSelected: { held = .init(wrote: $0, shown: []) }, nests: true)
+                ReadingOrderList(
+                    documentId: document.id, onSelected: { held = .init(wrote: $0, shown: []) }, nests: true, filter: orderFilter
+                )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

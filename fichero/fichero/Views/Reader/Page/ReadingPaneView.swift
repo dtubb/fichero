@@ -507,7 +507,11 @@ struct ReadingPaneView: View {
         // whenever both panes were mounted — the multiple-times-per-frame
         // fault survived the active-surface gating. One key, one publisher;
         // the menu prefers the preview's actions and falls back to these.
-        return readerFocusPublishes(on: head)
+        // Pane ▸ Reader ▸ Lines, Split ▸ Reader ▸ … (owner 2026-11-28): the lens asked of this pane.
+        return readerFocusPublishes(on: head.takesRequestedPaneView { raw in
+            if let lens = ReaderLens(rawValue: raw) { readerLensBinding.wrappedValue = lens }
+        })
+            .environment(\.offersTranscriptionFont, true)
             // "Open in New Tab/Window" (#3582) followed the chrome up from the
             // retired bottom bar: right-click the HEAD to pop this document out.
             // (Per-pane — a context menu is not a window-scoped singleton, so it

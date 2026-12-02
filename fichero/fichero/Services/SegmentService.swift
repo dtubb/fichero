@@ -342,6 +342,12 @@ enum SegmentServiceError: Error, LocalizedError {
     case unexpectedResponse(Int)
     case serverError(String)
 
+    /// True for the engine's 404 on `segmentBoxes`: the page has no such rendition, so there is nothing to map.
+    var isNotFound: Bool {
+        if case .unexpectedResponse(404) = self { return true }
+        return false
+    }
+
     var errorDescription: String? {
         switch self {
         case .unexpectedResponse(let code):

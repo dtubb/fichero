@@ -276,51 +276,9 @@ extension ReadingPaneView {
     /// status, previous/next match, clear. The query and current match drive
     /// the shared WebKit surface's CSS-highlight finder; the surface reports
     /// the match count back.
-    @ViewBuilder
-    var readerFindBar: some View {
-        // The app's one filter field (#7102), not a field of the Reader's own: its glyph, its font, its clear button.
-        PaneFilterField(
-            text: Binding(
-                get: { searchState.query },
-                set: { searchState.setQuery($0) }
-            ),
-            prompt: "Find in document",
-            accessibilityID: "readerFindField"
-        )
-        .onSubmit { searchState.next() }
-        .frame(minWidth: 90, maxWidth: 360)
-
-        if !searchState.query.isEmpty {
-            Text(searchState.statusText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-            Button {
-                searchState.previous()
-            } label: {
-                Image(systemName: ToolbarSymbols.findPrevious)
-                    .readerIconTarget()
-            }
-            .buttonStyle(.plain)
-            .disabled(searchState.matchCount == 0)
-            .help("Previous match")
-            .accessibilityLabel("Previous match")
-            Button {
-                searchState.next()
-            } label: {
-                Image(systemName: ToolbarSymbols.findNext)
-                    .readerIconTarget()
-            }
-            .buttonStyle(.plain)
-            .disabled(searchState.matchCount == 0)
-            .help("Next match")
-            .accessibilityLabel("Next match")
-        }
-        Spacer(minLength: 0)
-        // The bar's Metadata menu (`PaneMetadataButton`, every bar's): the transcription font, which left the pane
-        // menu's Pane Options (#7103).
-        PaneMetadataButton { TranscriptionFontMenu() }
-    }
+    /// The Reader's bottom bar, a named view (not `some View`): `ReadingPaneView.body` mounts it from another file, and an
+    /// incremental build that missed this property's changed opaque type crashed there copying the old shape (2026-11-27).
+    var readerFindBar: ReaderFindBar { ReaderFindBar(searchState: searchState) }
 
     /// The page children of the document this reader shows, live from the store.
     /// Page children live in `childrenCache` (the sidebar's cache) and, when the

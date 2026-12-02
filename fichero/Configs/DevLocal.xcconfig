@@ -1,0 +1,6 @@
+// DevLocal.xcconfig — the checkout a Dev Local (Debug) build runs its dev engine from (#7104).
+//
+// Included by Version.xcconfig, the project-level base of every configuration. Set for Debug only, so
+// Info.plist's FicheroDevCheckout is empty in Release, Dev Embedded and the rest, and they never run a script.
+
+FICHERO_DEV_CHECKOUT[config=Debug] = $(SRCROOT)/..

@@ -159,10 +159,10 @@ struct EnvironmentOptionalObservableGuardrailTests {
         // #4703 follow-up
         "Views/Inspector/DisplayAttributesStrip.swift:57 ClaimStore->claimStore",
         // #4703 follow-up
-        // #7101: line pins re-synced to source (+1, unrelated growth above them)
-        "Views/Inspector/Document/DocumentInspector+Sections.swift:127 APIClient->apiClient",
+        // #7101: line pins re-synced to source (+1, unrelated growth above them); #7186 branch: +1 more
+        "Views/Inspector/Document/DocumentInspector+Sections.swift:128 APIClient->apiClient",
         // #4703 follow-up
-        "Views/Inspector/Document/DocumentInspector+Sections.swift:128 StorageService->storageService",
+        "Views/Inspector/Document/DocumentInspector+Sections.swift:129 StorageService->storageService",
         // #4703 follow-up
         // #7101: line pins re-synced to source (+5, unrelated growth above them)
         "Views/Inspector/Document/DocumentInspector.swift:81 DocumentStore->documentStore",

@@ -429,20 +429,37 @@ starting a new one.
   window it opened (neither worked: the header's search did not), and any second filter row ("☰ Filter … ⚙").
   Reader, Segments and the Inspector take the same Filter field and Metadata button where they list things. One
   component for the field and its menu (`PaneFilterField`), one for the Metadata button, so a bar cannot drift.
+  Both are the Items bar's small size in every bar, whatever the host sets (owner 2026-11-27: the sidebar's field read
+  larger than the Items'), and Metadata · Filter always end the bar on the right, Metadata first.
   *Built (Items and the sidebar, 2026-11-13):* `PaneFilterField` / `PaneMetadataButton` (Views/Components); the Items
   bar's + is a menu (New Folder, Import Files…), − is 🗑, the Show kinds and List's entity filter are the Filter's menu,
   Claims/Entities filter through the same field, ⌘F focuses the inline field (the second row is gone), Sort is left
   out on the Map; Export BibTeX (File › Export), the ⚡ bar button and the KG popover are gone from the bar. Sort on the
   Canvas and the Space (2026-11-14, #6575) applies the order, then saves every top-level card at its As Filed slot in
   that order (`CanvasArrangement.rowsBySort`) as ONE `canvas.layout.save` through the actions door (`AuditedAction`, one
-  ⌘Z step, "Arrange by Sort"), whatever Arrange by holds. *Not built:*
+  ⌘Z step, "Arrange by Sort"), whatever Arrange by holds. *Built (Reader, Segments, Inspector, 2026-11-27):* the
+  Reader's find bar, the Segments bar (its facets in the Filter's menu, the old `slider.horizontal.3` button gone) and
+  the Inspector's Notes bar are `PaneMetadataButton` · `PaneFilterField` on the right (Metadata's menu "Nothing to
+  choose yet" there); the Items bar's Metadata button wears the sidebar's style; the Inspector's what-to-show choosers
+  (Info's Choose Attributes, the display-attributes strip, the knowledge graph's Row Detail) wear the Metadata icon,
+  and the knowledge graph's bar puts Row Detail before its Filter. *Built (Source view and the Inspector's Source
+  section, 2026-11-28):* the Source view's bar is `PaneMetadataButton` (What to show) · `PaneFilterField`, the old
+  bigger glyph menus gone; its Filter is the find on the page: the lines whose recognised text holds the typed text,
+  case and accents folded (its words on a page with no lines, never a region), are washed over the image whatever
+  the box toggles show (`PageFind`, `PageFindHighlight`). The Inspector's Source section (Content · Info · Outline ·
+  Order) draws one bar under each mode: Metadata (but in Content, whose chooser is its Attributes row) · Filter, which
+  narrows the Order list by the Segments pane's own `SegmentsFilter` and is inert ("Nothing to filter yet") in
+  Content, Info and Outline. *Built (Segments, #6741, 2026-11-28):* what a Segments row shows (Show in Rows, Other
+  Readings) is the bottom bar's Metadata, gone from the head's view menu (`SegmentsPaneView.headSelector`,
+  `SegmentsFilterBar.metadata`). *Not built:*
   the Run Workflow picker sheet itself (still opened by the toolbar and menu; its search is the owner's complaint),
-  Reader, Segments and Inspector fields, a look on screen. `LibraryFilterToggleModel`
+  a text field in the Inspector's entity-kind filters (they stay icon menus), the Filter in the Inspector's Content,
+  Info and Outline modes, a look on screen. `LibraryFilterToggleModel`
   is unused by the app now (its tests remain). *Tests:* `Views/Library/ItemsBottomBarPatternTests.swift`,
-  `Views/Sidebar/SidebarBottomBarPatternTests.swift`, and the updated `LibraryMiniToolbarTests`,
+  `Views/Sidebar/SidebarBottomBarPatternTests.swift`, `Views/Preview/PageFindTests.swift`, `Views/Segments/SegmentsRowChoicesTests.swift`, and the updated `LibraryMiniToolbarTests`,
   `LibraryPaneSurfaceGuardTests`, `ToolbarGroupingTests`, `IconGridNarrowPaneTests`; Sort arranging:
   `Views/Library/CanvasSortArrangeTests.swift`.
-  *Correction* (read on disk 2026-11-28; owner 2026-11-28): built for Items and the sidebar, as the note above says, so the tag is in part. `PaneMetadataButton` has one caller, the sidebar. The Segments pane's bar (`fichero/fichero/Views/Segments/SegmentsFilterBar.swift`) uses neither shared part and has no Metadata; its "Show in Rows" choice is in the pane head. The Source bar's "What to show" menu and Filter (`fichero/fichero/Views/Reader/ReaderToolbar.swift`) are its own, the Filter a placeholder. The move is specified in `../source/segment-metadata.md`.
+  *Correction* (read on disk 2026-11-28; owner 2026-11-28): built for Items and the sidebar, as the note above says, so the tag is in part. *Superseded (#6741, 2026-11-29):* the Segments bar (`fichero/fichero/Views/Segments/SegmentsFilterBar.swift`) and the Source bar (`fichero/fichero/Views/Reader/ReaderToolbar.swift`) now use the shared `PaneMetadataButton` and `PaneFilterField`; the Source bar's Metadata holds what the page shows (`SourceShowMenuContent`), the Segments bar's holds its row choices or says "Nothing to choose yet". The move is specified in `../source/segment-metadata.md`.
 - `panes.chrome.items-head-has-no-kind-menu` — **[PARTIAL]** (#4880) (owner 2026-11-13, a screenshot) the Items pane head has no
   Documents / Claims / Entities menu: what the Items list shows is not a top-level choice of its head. Claims and
   Entities are reached through their own rows in the sidebar (the project's Entities and Claims,
@@ -755,22 +772,48 @@ the browse→read flow down the centre.
   and the tooltip. Tests: one menu per pane, same order everywhere; each item acts on its own pane; Split ▸ a kind adds that
   pane; closing, splitting and pinning from the menu match today's buttons; the head has no X and no kind menu; the Pane ▸
   check follows the kind. Related: `menus.toolbar.panes-shown-from-the-menus`.
-  *Built (#6741):* Pin Pane is a checked toggle in the menu and the head's pin button is gone; Split Right ▸ and Split Below ▸
+  *Built (#6741):* Pin Pane is a plain entry with an icon in the menu and the head's pin button is gone; Split Right ▸ and Split Below ▸
   are submenus of kinds that add the chosen kind in one step; View As ▸ lists the pane's views after Pane ▸; Pane Options ▸
-  holds the Reader's Font; a pane's own controls (the Source pane's zoom, full screen, renditions, Pass) sit in an island of
+  holds Font ▸ and Order ▸ only; a pane's own controls (the Source pane's zoom, full screen, renditions, Pass) sit in an island of
   their own beside the menu's island. *Built 2026-11-27:* (#7103) the button at the far left with icon, name and chevron; the
-  left view chooser removed (what is shown, #6458, is the button's tooltip and VoiceOver value); Pane Options ▸ removed, Font ▸
-  in the Source bar's What to Show and the Reader bar's Metadata menu (`TranscriptionFontMenu`); Pin Pane and Close Pane with
-  icons; a Focus button on every head (`PaneFocusButton`). Not seen in the running app. *Not built:* the ruled home of Font ▸;
-  a visible name of what is shown on the head (#6458). *Tests:*
+  left view chooser removed (what is shown, #6458, is the button's tooltip and VoiceOver value); Pin Pane and Close Pane with
+  icons; a Focus button on every head (`PaneFocusButton`). #7103 also took Pane Options ▸ out and put Font ▸ in the bars;
+  the owner's later ruling (2026-11-28) keeps Pane Options ▸, holding Font ▸ (`TranscriptionFontMenu`) and Order ▸ only:
+  what a page shows is Metadata, so Source's overlays are the bottom bar's Metadata (`SourceShowMenuContent` there, with its
+  own tooltip). *Built (#6741, 2026-11-28):* Pane Options ▸ Order ▸ holds the
+  Layout Order (Segments) pane's order picker: its orders, New Order…, New Flow…, Continue a Flow Here ▸, Delete This
+  Order… (`ReadingOrderMenuContent`), sharing one state with the list's picker (`ReadingOrderPickerModel`), which keeps the
+  dialogs and Previous / Next; the Inspector's Order list keeps its own menu. *Owner ruling 2026-11-28, later:* the layout order is chosen at the list's own head as well, its name the menu as before; both menus are the one list, one state.
+  Not seen in the running app. *Not built:* a visible name of what is shown on the head
+  (#6458). *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneFocusButtonTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift::viewAsInTheMenu`,
   `fichero/Tests/Unit/general/Models/PaneSplitAddsKindTests.swift::splitAddsTheChosenKind`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuEntriesShapeTests.swift::testNoPinButtonNoSecondPinTitleNoOneStepSplit`,
-  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`.
-  *Not built 2026-11-28 (view choosers review):* no pane head holds an order picker: it is at the top of the order list in the Segments pane and in two Inspector sections (`ReadingOrderPicker`, mounted by `ReadingOrderList`), each with its own shown order; Order ▸ under Pane Options is not built. Section I proposes the bottom bar for it (`panes.choosers.chips-in-the-bottom-bar`), and this entry stands as written until question 10 of the review is answered.
-  No test proves the menu's order.
+  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`,
+  `fichero/Tests/Unit/general/Views/Shell/PaneOptionsTests.swift`,
+  `fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift` (the menu's order the same in every pane, Pin Pane a
+  plain entry with an icon, Font under Pane Options, Focus acting on its own pane).
+  *Owner ruling 2026-11-28:* every pane with a parent in its path has ↑ to it, not only Source, except that the
+  always-there project's root is never a ↑ target, because selecting it routes back to Sources (`PaneHeadUp`, beside the
+  pane menu in the head's far left; the Source head's own ↑ stays beside its page arrows). *Test:*
+  `PaneMenuTests::upToTheParentInEveryPane`. The ruling's other parts (a word for the view on the menu button, Focus
+  in the menu only) give way to #7103's far-left button with the pane's name and the per-head Focus button (manager
+  ruling 2026-11-29).
+  *Owner ruling 2026-11-28, later:* the menu has Focus on Pane (the pane alone in the window), Full Screen (a Source page
+  full screen as ⌃⌘R does; another pane focused and the window full screen), Pin Pane and Close Pane; Link… is Follow
+  Focus ▸, a submenu saying what it will do, not built yet. *Built:* all of it (`PaneMenuItem`). *Tests:*
+  `PaneMenuOrderTests`.
+  *Owner ruling 2026-11-28, later:* under Pane ▸, each kind is a submenu of its views, so a pane becomes Items as a List,
+  or Source in Segments, in one choice. *Built:* Items (its selectable views, saved on the pane) and Source (Read,
+  Segments, Image) (`PaneSpec.Kind.viewChoices`, `PaneKindSwitcher.switchView`); then (the owner's screenshot, the same
+  day) every kind with views: the Reader's lenses, Segments' List/Strip/Grid, Activity's tabs, Chat's, each asked of
+  the pane and taken once by it through its own chooser (`WindowState.paneViewRequests`, `PaneViewRequest`).
+  Split Right ▸ and Split Below ▸ list the same kinds with their views, so a split adds that pane already in that view
+  (the view goes to the leaf the split added, `PaneViewRequest.newLeaf`). *Tests:* `PaneKindViewsTests`.
+  *Not built 2026-11-28 (view choosers review):* no pane head holds an order picker: it is at the top of the order list in the Segments pane and in two Inspector sections (`ReadingOrderPicker`, mounted by `ReadingOrderList`), each with its own shown order. Section I proposes the bottom bar for it (`panes.choosers.chips-in-the-bottom-bar`), and this entry stands as written until question 10 of the review is answered.
+  `PaneMenuOrderTests` prove the menu's order.
 - `panes.head.kind-switcher-everywhere` — **[PARTIAL]** (#4706; Reader fixed d8621ecc3, pinned by
   `PaneHeadKindSwitcherParityTests`; Chat follows → #4705 increment 6) every pane head
   that renders a leaf kind mounts the kind selector, so ANY pane can become a Library, Source or
@@ -1291,10 +1334,15 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   menu. *Built (#6741):* Show as ▸ (as View As ▸), Split Right ▸ / Below ▸ as submenus of kinds, and Pin in the menu
   with the head's pin button removed (`panes.head.one-menu-button`). *Built 2026-11-27:* (#7103) the menu button is the head's far left, with the pane's
   icon, name and chevron (`PaneKindSelector` draws `PaneChromeMenu`; `PaneMenuContext`); the view chooser at the left is
-  removed, its views being View As ▸; Pin Pane and Close Pane are plain labelled entries with icons. Not seen in the
-  running app. *Not built:* What to Show ▸ in the menu, Link…, and a Preview showing a page
-  focused from the menu opening the page reader as ⌃⌘R does (it shows the pane alone). *Tests:*
-  `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`,
+  removed, its views being View As ▸; Pin Pane and Close Pane are plain labelled entries with icons. *Built (#6741, 2026-11-28):*
+  What a page shows is the bottom bar's Metadata (owner ruling 2026-11-28). *Built (#6741, 2026-11-28):* every pane's menu lists every entry in
+  one order, Pane ▸, View As ▸, Pane Options ▸, Split Right ▸, Split Below ▸, Focus on Pane, Full Screen, Pin Pane,
+  Follow Focus ▸, Close Pane (`PaneMenuItem`, `PaneMenuEntries.rows`, `PaneMenuOrderTests.oneOrder`); one a kind lacks is
+  shown disabled; Follow Focus ▸ stands where Link… was and is disabled until `panes.link.from-the-pane-menu` is built.
+  Full Screen is built: a Source page full screen as ⌃⌘R does, another pane focused with the window full screen. Not seen in
+  the running app. *Not built:* Follow Focus ▸ and Unlink acting, and a Preview showing a page focused from the menu opening
+  the page reader as ⌃⌘R does (it shows the pane alone). *Spec-change:* manager (the menu as built). *Tests:*
+  `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`, `fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`.
 - `panes.chrome.head-keeps-only-what-moves` — **[GAP]** (#5435; ruled by the owner 2026-11-13) with the pane menu on
   the right, the head's LEFT is for moving through what the pane shows and nothing else: ‹ › previous and next,
@@ -1309,6 +1357,19 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   since less chrome leaves one component to tune. The path itself stays as `panes.chrome.breadcrumb-only-when-pinned`
   says (owner 2026-11-13): on the Mac only a pinned pane shows it, the window toolbar shows the rest; every pane keeps
   ‹ › ↑.
+  *Owner ruling 2026-11-28:* no ▲▼ rendition steppers in the head; the renditions menu is always there, naming the
+  rendition shown ("Original" when the page has no other), with a tooltip saying what a rendition is
+  (`PreviewHeadLensControls.renditionTitle`; test `PreviewSelectionDefaultsTests::renditionAlwaysNamed`).
+  *Owner ruling 2026-11-28:* every head capsule is one height, a little shorter (22pt, `PaneHeadMetrics.capsuleHeight`),
+  with 6pt clear above the row (`rowTopInset`), small controls inside it. *Owner ruling 2026-11-28, later:* the view's tools
+  sit at the head's far right, not inset from it; the pane menu at the left (`PaneHeadCollapsesTests::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`; the trailing edge, `PaneHeadCollapsesTests::testTheLastToolSitsAtTheHeadsRightEdgeWithOnlyTheStandardInset`;
+  the one-height rule: `PaneHeadCollapsesTests::testEveryCapsuleIsTheOneShortHeight`). A head whose controls show nothing draws no island
+  for them (`PaneHead.showsControls`; the Segments head with no counts).
+  *Not built:* the Canvas's and the 3D Space's tools in the head's centre (still in the bottom bar and over the view);
+  the segment level at the left; retiring the "…" overflow, which today is how a narrow head fits its pane
+  (`PaneHeadCollapsesTests`, #5213), so retiring it waits on where a narrow head's tools go; the PDF footer's
+  repeated close, title and pin. *Tests:*
+  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`.
   *Not built 2026-11-28 (view choosers review):* the Renditions menu and the Pass menu sit on the head's RIGHT, in the controls island beside the pane menu (`PreviewHeadLensControls`), not on its left, and the Reader's head carries the Pass menu too. Whether a page's rendition choice stays in the head or moves to the bottom bar is question 1 of `docs/contributor_manual/reviews/2026-11-28-view-choosers.md` (`panes.choosers.chips-in-the-bottom-bar`); this entry stands as written until its question 10 is answered.
 - `panes.chrome.breadcrumb-only-when-pinned` — **[OK]** (#5437, macOS; iOS keeps the crumb, it has no toolbar path; pinned by `BreadcrumbOnlyWhenPinnedShapeTests`) the breadcrumb shows only on a
   pinned pane; on an unpinned pane it repeats the window toolbar and is hidden.

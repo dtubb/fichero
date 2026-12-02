@@ -56,7 +56,8 @@ extension DocumentInspector {
         // Source section = a Content / Outline mode toggle (#3440). The native
         // document Outline is a hierarchy mode within Source, not a new tab.
         // A selected folder's Source is the folder's own, not its first file's (#5300).
-        withInspectorBar(doc) { SourceSectionView(document: doc) }
+        // It draws its own bar, Metadata · Filter for the mode shown (`panes.chrome.one-filter-pattern`).
+        SourceSectionView(document: doc)
     }
 
     @ViewBuilder

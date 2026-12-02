@@ -57,7 +57,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BASELINE = ROOT / "scripts" / "swiftlint_warning_baseline.json"
 SWIFT_DIR = "fichero/fichero"
 SWIFT_SRC = ROOT / SWIFT_DIR
-CONFIGS = (".swiftlint.yml", "fichero/.swiftlint.yml")
+CONFIGS = (".swiftlint.yml",)
 DISABLE = "swiftlint:disable"
 MEASUREMENT = "swift.lint_warnings"
 CACHE_PATH = ROOT / ".swiftlint-cache"
@@ -86,11 +86,10 @@ def _run_swiftlint() -> list[dict]:
         raise Blind(f"Swift source tree not found at {SWIFT_SRC}")
     swiftlint = _swiftlint_binary()
     try:
-        # cwd=ROOT: the repo-root .swiftlint.yml is the real config. Running
-        # from inside fichero/ would pick up the NESTED fichero/.swiftlint.yml
-        # instead and silently measure a different (false) baseline — the
-        # exact mistake docs/design/... "swiftlint-nested-config-false-
-        # baseline" already burned this repo once.
+        # cwd=ROOT: the repo-root .swiftlint.yml is the one config (the Xcode
+        # lint phase passes it with --config). A nested config once measured a
+        # different (false) baseline — docs/design/... "swiftlint-nested-config-
+        # false-baseline" — so there is none.
         result = subprocess.run(
             [swiftlint, "lint", "--quiet", "--cache-path", str(CACHE_PATH),
              "--reporter", "json", str(SWIFT_SRC)],
@@ -246,8 +245,7 @@ def _count_by_rule(rev: str, files: list[str], configs_rev: str) -> Counter:
         try:
             _extract(configs_rev, list(CONFIGS), tree)
             _extract(rev, files, tree)
-            # Linted with no cache and both configs: the nested one sets line_length, and the root one's
-            # excludes keep their paths.
+            # Linted with no cache and the one root config, so its excludes keep their paths.
             result = subprocess.run(
                 [swiftlint, "lint", "--quiet", "--no-cache", "--reporter", "json", SWIFT_DIR],
                 cwd=tree, capture_output=True, text=True, timeout=300,

@@ -105,6 +105,11 @@ final class StoppedAtQuitAlert {
     }
     var message: String { Self.message(items: items.map { ($0.name, $0.kind) }, folders: items.compactMap(\.folder)) }
 
+    /// What the launch check re-runs on: the open projects and whether the engine is up to be asked.
+    static func checkKey(libraryIds: [UUID], engineReady: Bool) -> [String] {
+        libraryIds.map(\.uuidString) + [engineReady ? "ready" : "waiting"]
+    }
+
     /// Ask each newly opened project what the quit stopped; present when anything was.
     func check(libraries: [LibraryManager.LibraryReference]) async {
         for library in libraries where !asked.contains(library.id) {

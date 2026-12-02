@@ -36,6 +36,12 @@ final class EmbeddedBackendService {
     /// One line saying the launch ended leftover engines from an earlier run (`engine.stale-engines-ended-at-launch`),
     /// shown in the connection status; nil when none were ended.
     var staleEngineNotice: String?
+    /// One line saying the Dev Local build is starting its dev engine (#7104); nil otherwise.
+    var devEngineNotice: String?
+    #if os(macOS)
+    /// The `start_dev_local_engine.sh` run the Dev Local build started (#7104), held so it is not released mid-run.
+    @ObservationIgnored var devEngineScript: Process?
+    #endif
 
     // Plumbing, not observed UI state — exclude from @Observable tracking, and
     // `nonisolated(unsafe)` so the nonisolated Swift-6 `deinit` can read it

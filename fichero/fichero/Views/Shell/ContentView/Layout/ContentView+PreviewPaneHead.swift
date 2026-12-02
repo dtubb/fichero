@@ -100,16 +100,8 @@ extension ContentView {
         return ancestry.isEmpty ? [PaneCrumb(doc)] : ancestry.map(PaneCrumb.init)
     }
 
-    func previewPaneHead(pinnedPreviewDocument: Binding<Document?>) -> some View {
-        // The crumb names what the preview SHOWS — the image / spread /
-        // page / region itself, never the folder it lives in (Daniel,
-        // 2026-08-23). Same resolution the content branches use.
-        let shown = CanvasDocumentPolicy.documentForCanvas(
-            selectedDocumentIds: browserSelection,
-            documents: selectedDocuments,
-            detailDocument: detailDocument,
-            inspectorDocument: inspectorDocument
-        ) ?? detailDocument
+    /// The head's crumbs for the shown document, and the crumb one level above it (the spread a page came from).
+    func previewHeadCrumbs(_ shown: Document?) -> (crumbs: [PaneCrumb], parent: PaneCrumb?) {
         var crumbs = shownDocumentCrumbs(shown)
         // The one-click return to the SPREAD a region/page-part came from
         // (Daniel, 2026-08-29: the crumb is orientation; this lives with the
@@ -125,6 +117,20 @@ extension ContentView {
         } else if shown?.docType != .folder {
             crumbs += previewDetailCrumbs(shown)
         }
+        return (crumbs, parentCrumb)
+    }
+
+    func previewPaneHead(pinnedPreviewDocument: Binding<Document?>) -> some View {
+        // The crumb names what the preview SHOWS — the image / spread /
+        // page / region itself, never the folder it lives in (Daniel,
+        // 2026-08-23). Same resolution the content branches use.
+        let shown = CanvasDocumentPolicy.documentForCanvas(
+            selectedDocumentIds: browserSelection,
+            documents: selectedDocuments,
+            detailDocument: detailDocument,
+            inspectorDocument: inspectorDocument
+        ) ?? detailDocument
+        let (crumbs, parentCrumb) = previewHeadCrumbs(shown)
         let selectionIsFolder = browserSelection.count <= 1 && shown?.docType == .folder
         // Tools slot retired 2026-08-30: the markup row graduated to the
         // WINDOW-level annotation bar (below the toolbar, above the workflow
@@ -165,6 +171,11 @@ extension ContentView {
             // (`panes.focus.any-pane-fills-the-screen`): one full-screen button, never two.
             showsFocusButton: previewFullScreenAction(shown) == nil
         )
+        .environment(\.offersTranscriptionFont, true)
+        // Full Screen, in the menu only (owner 2026-11-28), opens the page full screen as ⌃⌘R does.
+        .environment(\.paneFullScreenAction, shown.flatMap { page in
+            previewFullScreenAction(page).map { PaneFullScreenAction(id: page.id, run: $0) }
+        })
     }
 
     /// The head's View Full Screen (#6560): the shown page or image in the full-window reader; nil where there is none.

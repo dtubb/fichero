@@ -66,12 +66,14 @@ extension DisplayAttributesStrip {
                 }
             }
         } label: {
-            Image(systemName: "line.3.horizontal.decrease.circle")
+            // What to show is Metadata, never the Filter's icon (`panes.chrome.one-filter-pattern`).
+            Image(systemName: PaneMetadataButton<EmptyView>.symbol)
                 .font(.caption)
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
+        .accessibilityLabel("Choose Metadata")
         .help("Choose which attributes, knowledge graph, artifacts, and metadata to show")
     }
 

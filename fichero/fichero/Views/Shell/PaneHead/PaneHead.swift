@@ -86,6 +86,9 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
     /// Whether the head shows its Focus (full-screen) button (#7103). False where the pane's own controls already
     /// hold one: the Source head on a page, whose button opens the page reader.
     var showsFocusButton = true
+    /// Whether the pane's controls have anything to show now: a head whose controls show only when there is something
+    /// (the Segments counts) passes false when there is nothing, so no empty island is drawn (owner 2026-11-28).
+    var showsControls = true
 
     @State private var showsTools = false
     /// Split actions arrive from the pane's own environment, so EVERY
@@ -136,6 +139,7 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
                 Spacer(minLength: PaneHeadMetrics.capsuleSpacing)
                 controlsCapsule
             }
+            .controlSize(.small)
             // The same list as the + (`panes.chrome.one-pane-menu`): right-click anywhere on the head row.
             .contextMenu {
                 PaneMenuEntries(
@@ -160,10 +164,10 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
                     .frame(height: PaneHeadMetrics.toolsRowHeight, alignment: .leading)
             }
         }
+        .padding(.top, PaneHeadMetrics.rowTopInset)
         .padding(.leading, PaneHeadMetrics.inset)
-        // Extra trailing room (Daniel, 2026-08-23): the "+" must not sit
-        // over a scroll bar when the pane has one.
-        .padding(.trailing, PaneHeadMetrics.trailingInset)
+        // The tools sit at the head's far right with only the standard inset (owner 2026-11-28).
+        .padding(.trailing, PaneHeadMetrics.inset)
         // TWO-STATE height (2026-08-23 stall rule, amended 2026-08-30): the
         // head mounts as a top safe-area inset, so its height must never
         // move with CONTENT — but the tools toggle is a deliberate, rare
@@ -223,8 +227,25 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
             } else {
                 selector().environment(\.paneMenuContext, menuContext)
             }
+            // ↑ in every pane with somewhere to go up to (owner 2026-11-28); the Source head's own selector group
+            // already holds its ↑ beside its page arrows.
+            if !(selector() is PreviewHeadSelectorGroup),
+               let parent = PaneHeadUp.parent(of: crumbs, canNavigate: onCrumb != nil), let onCrumb {
+                upButton(to: parent, onCrumb)
+            }
         }
         .reportsFrame(PaneHeadMetrics.menuIslandIdentifier, to: onPartFrame)
+    }
+
+    private func upButton(to parent: PaneCrumb, _ onCrumb: @escaping (PaneCrumb) -> Void) -> some View {
+        Button { onCrumb(parent) } label: {
+            Image(systemName: "arrow.turn.left.up").font(.callout)
+        }
+        .paneBarButtonStyle()
+        .controlSize(.small)
+        .help("Up to \(parent.title)")
+        .accessibilityLabel("Up to \(parent.title)")
+        .accessibilityIdentifier("paneHeadUp")
     }
 
     /// The pane menu's View As ▸: the head's own view chooser's list, when it has one (`panes.head.one-menu-button`).
@@ -458,7 +479,7 @@ extension PaneHead {
     /// at the right. AnyView per rung is load-bearing (the #4331 rule, as the crumb ladder).
     @ViewBuilder
     private var controlsCapsule: some View {
-        if Controls.self != EmptyView.self || hasChrome {
+        if hasControls || hasChrome {
             ViewThatFits(in: .horizontal) {
                 AnyView(HStack(spacing: PaneHeadMetrics.capsuleSpacing) {
                     toolsIsland
@@ -469,20 +490,22 @@ extension PaneHead {
         }
     }
 
+    private var hasControls: Bool { Controls.self != EmptyView.self && showsControls }
+
     private var hasChrome: Bool { hasFocusButton || Tools.self != EmptyView.self }
 
     /// The pane's own controls in their island; none when the pane has no controls.
     @ViewBuilder
     private var toolsIsland: some View {
-        if Controls.self != EmptyView.self {
+        if hasControls {
             capsule { inRowControls }
+                .reportsFrame(PaneHeadMetrics.controlsIdentifier, to: onPartFrame)
         }
     }
 
-    /// The pane's own controls sitting in the row (not folded), reported to the test probe.
+    /// The pane's own controls sitting in the row (not folded); their island's frame is reported to the test probe.
     private var inRowControls: some View {
         HStack(spacing: 6) { controls() }
-            .reportsFrame(PaneHeadMetrics.controlsIdentifier, to: onPartFrame)
     }
 
     /// Shared chrome, automatic: the pane's Focus (full-screen) button and the tools row's toggle. (The pane menu
@@ -527,7 +550,9 @@ extension PaneHead {
     private func capsule<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
             .padding(.horizontal, PaneHeadMetrics.capsulePadding)
-            .padding(.vertical, PaneHeadMetrics.capsuleVerticalPadding)
+            // One height for every capsule, whatever its buttons (owner 2026-11-28: some sat a little taller, and all
+            // should be a bit shorter).
+            .frame(height: PaneHeadMetrics.capsuleHeight)
             .glassEffect(.regular, in: Capsule())
     }
 }
@@ -535,8 +560,6 @@ extension PaneHead {
 /// Shared metrics — one place, so the capsules cannot drift apart.
 enum PaneHeadMetrics {
     static let inset: CGFloat = 8
-    /// Trailing edge clears the scroll bar (Daniel, 2026-08-23).
-    static let trailingInset: CGFloat = 20
     /// The head's ONE height — constant so the safe-area inset never moves
     /// (a moving inset re-lays out the whole lazy list beneath it).
     static let barHeight: CGFloat = 40
@@ -546,7 +569,10 @@ enum PaneHeadMetrics {
     static let rowSpacing: CGFloat = 6
     static let capsuleSpacing: CGFloat = 8
     static let capsulePadding: CGFloat = 8
-    static let capsuleVerticalPadding: CGFloat = 3
+    /// Every head capsule's one height (the menu, the navigation, the tools), small controls inside it.
+    static let capsuleHeight: CGFloat = 22
+    /// Space above the head's row, so its buttons do not sit on the pane's top edge (owner 2026-11-28).
+    static let rowTopInset: CGFloat = 6
     static let dividerHeight: CGFloat = 14
     /// The overflow "…" menu's accessibility identifier (#5213).
     static let overflowIdentifier = "PaneHeadOverflow"
@@ -566,5 +592,18 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+/// ↑ in a pane head: the parent of what the pane shows, from its path (owner 2026-11-28: every pane, not only Source).
+enum PaneHeadUp {
+    /// The crumb above the leaf, when the head can navigate and that crumb can be shown; nil at the top.
+    static func parent(of crumbs: [PaneCrumb], canNavigate: Bool) -> PaneCrumb? {
+        guard canNavigate, crumbs.count >= 2 else { return nil }
+        let parent = crumbs[crumbs.count - 2]
+        // The always-there project's root is never a destination (`OpeningSelection.destination`): selecting it
+        // routes straight back to Sources, so ↑ to it did nothing. At its top there is nowhere to go up to.
+        guard parent.isNavigable, parent.libraryId != LibraryManager.globalLibraryId else { return nil }
+        return parent
     }
 }

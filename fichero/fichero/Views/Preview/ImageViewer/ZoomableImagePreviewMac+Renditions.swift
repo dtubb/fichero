@@ -178,6 +178,8 @@ extension ZoomableImagePreview {
                 }
             } catch {
                 renditionBoxes = nil
+                // The engine answers 404 for a picture it has no rendition row for on this page: nothing to map, not a failure.
+                if (error as? SegmentServiceError)?.isNotFound == true { return }
                 Self.logger.error("Segment boxes on rendition failed: \(String(describing: error), privacy: .public)")
             }
         }

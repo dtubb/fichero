@@ -45,6 +45,9 @@ class LibraryManager {
     /// startup probe; firing document/workflow/search requests during that
     /// window creates noisy Network.framework path-check errors on launch (#1163).
     var backendIsReady = false
+    /// Libraries opened while the engine was not ready: their grant, registry note and load are made when it is
+    /// (`engine.launch.no-engine-call-before-ready`).
+    @ObservationIgnored var openedBeforeReady: [@MainActor () -> Void] = []
     /// Saved library paths whose volume had not answered when restore went on without them (#7105). They stay in the
     /// saved list, and each opens (or is reported missing) when its answer arrives.
     var unansweredSavedLibraryPaths: [String] = []

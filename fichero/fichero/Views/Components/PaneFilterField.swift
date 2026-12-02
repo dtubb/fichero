@@ -18,6 +18,10 @@ struct PaneFilterField<MenuContent: View>: View {
     /// Whether the glyph opens a menu: a pane with no filter toggles shows the glyph alone, never an empty menu.
     static var hasMenu: Bool { MenuContent.self != EmptyView.self }
 
+    /// One size for the Filter and Metadata controls of every bar: the Items bar's small text (owner 2026-11-27), so the
+    /// sidebar, Reader, Source and inspector bars read the same whatever their host sets.
+    static var controlSize: ControlSize { .small }
+
     @ViewBuilder
     private var field: some View {
         let plain = TextField(prompt, text: $text)
@@ -69,6 +73,7 @@ struct PaneFilterField<MenuContent: View>: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
         .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 6))
+        .controlSize(Self.controlSize)
     }
 }
 
@@ -83,6 +88,8 @@ extension PaneFilterField where MenuContent == EmptyView {
 /// The one Metadata button of every bottom bar (`panes.chrome.one-filter-pattern`): what each row shows about an item.
 /// Present in every bar; its menu may be empty where a view has nothing to show yet.
 struct PaneMetadataButton<MenuContent: View>: View {
+    /// The tooltip: what this bar's Metadata chooses.
+    var help: LocalizedStringKey = "Metadata: what each row shows"
     @ViewBuilder var menu: () -> MenuContent
 
     /// The Metadata icon every bar shows (the Items bar's row-attributes menu already used it).
@@ -98,8 +105,9 @@ struct PaneMetadataButton<MenuContent: View>: View {
         .paneBarButtonStyle()
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Metadata: what each row shows")
+        .help(help)
         .accessibilityLabel("Metadata")
+        .controlSize(PaneFilterField<EmptyView>.controlSize)
     }
 }
 

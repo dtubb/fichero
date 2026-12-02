@@ -1,22 +1,21 @@
 import SwiftUI
 
-/// The bar at the bottom of the Segments pane (`source.editor.segments-list-has-a-filter-bar`, Step 1.29, #6476): a
-/// search field, a menu of facets (Kind, Reading, Flagged, Low Confidence, Language, Script, Direction) and "N of M".
+/// The bar at the bottom of the Segments pane (`source.editor.segments-list-has-a-filter-bar`, Step 1.29, #6476): the
+/// shared Filter field, its menu the facets (Kind, Reading, Flagged, Low Confidence, Language, Script, Direction), and "N of M".
 /// Esc in the field clears the whole filter. The rule itself is `SegmentsFilter`; this bar only sets its values.
 struct SegmentsFilterBar: View {
     @Binding var filter: SegmentsFilter
     let options: SegmentsFilter.Options
     /// How many rows match, and how many the page holds at the levels listed; nil while no filter is on.
     let count: (matched: Int, total: Int)?
+    /// What a row shows (Show in Rows, Other Readings), the bar's Metadata (#6741); nil: nothing to choose yet.
+    var metadata: AnyView?
 
     var body: some View {
-        HStack(spacing: 6) {
-            // The app's one filter field (#7102): the facets are its menu, as every pane's filter toggles are.
-            PaneFilterField(text: $filter.query, accessibilityID: "segments.filter.field") { facets }
-                #if os(macOS)
-                .onExitCommand { filter = SegmentsFilter() }
-                #endif
-                .help("Filter by words or kind; the menu filters by kind, reading, language, script or direction")
+        // The bar every pane has (`panes.chrome.one-filter-pattern`, owner 2026-11-27): the count, then Metadata · Filter on
+        // the right, the facets in the Filter's menu. The pane draws its own line above.
+        PaneFilterBar(showsSeparator: false) {
+            Spacer(minLength: 0)
             if let count {
                 Text(SegmentsFilter.countLine(matched: count.matched, of: count.total))
                     .font(.caption)
@@ -24,13 +23,22 @@ struct SegmentsFilterBar: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("segments.filter.count")
             }
+            PaneMetadataButton {
+                if let metadata { metadata } else { Text("Nothing to choose yet") }
+            }
+            // The app's one filter field (#7102): the facets are its menu, as every pane's filter toggles are.
+            PaneFilterField(text: $filter.query, accessibilityID: "segments.filter.field") { facetMenu }
+                .frame(minWidth: 90, maxWidth: 200)
+                #if os(macOS)
+                .onExitCommand { filter = SegmentsFilter() }
+                #endif
+                .help("Filter by words or kind; the menu filters by kind, reading, language, script or direction")
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
     }
 
+    /// The Filter's menu: Kind, Reading, Flagged, Low Confidence, Language, Script, Direction.
     @ViewBuilder
-    private var facets: some View {
+    private var facetMenu: some View {
         Section("Kind") {
             ForEach(options.kinds, id: \.self) { kind in
                 Toggle(kind.capitalized, isOn: member(kind, of: \.kinds))

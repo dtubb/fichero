@@ -63,6 +63,7 @@ extension LibraryManager {
     /// libraries exist as UI state only and do not fire API requests (#1163).
     func backendDidBecomeReady() async {
         backendIsReady = true
+        runOpensWaitingForTheEngine()
         for library in openLibraries { library.reconfigureBackendHost() }
         // THE FRONT LIBRARY FIRST (#5228): every open library was loaded one after another, each with
         // its open-time migrations, before launch finished -- 24 s measured with seven open. The
@@ -117,6 +118,7 @@ extension LibraryManager {
         // Flip readiness before any library work so restore's registry writes
         // cannot race the engine's socket bind.
         backendIsReady = true
+        runOpensWaitingForTheEngine()
         // The paired host's library BEFORE anything loads (#6555): adopting it after `backendDidBecomeReady` let the guest's own
         // local `global.fichero` load first, a path the remote host rejects (403) and the load retried.
         adoptPairedRemoteLibrary()

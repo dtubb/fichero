@@ -14,6 +14,8 @@ struct SegmentsPaneView: View {
     @Environment(ReadingOrderService.self) private var readingOrderService: ReadingOrderService?
     /// ONE order store for the list, the strip and the grid, so all three show the same order.
     @State private var orders: ReadingOrderStore?
+    /// The order menu, which the head's Pane Options ▸ Order ▸ holds (#6741) and the list's picker serves.
+    @State private var orderMenu = ReadingOrderPickerModel()
     /// The picture views' selected segment (the list keeps its own, as the Order list does).
     @State private var picked: String?
     @State private var lens: SegmentsPane.Lens = .list
@@ -58,7 +60,8 @@ struct SegmentsPaneView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            head
+            // Pane ▸ Segments ▸ Grid, Split ▸ Segments ▸ … (owner 2026-11-28): the view asked of this pane.
+            head.takesRequestedPaneView { raw in lens = SegmentsPane.Lens(rawValue: raw) ?? lens }
             Divider()
             if let gather = windowState?.segmentsGather {
                 SegmentsGatheredList(gather: gather, open: open)
@@ -83,7 +86,7 @@ struct SegmentsPaneView: View {
                 let result = filtered
                 SegmentsFilterBar(
                     filter: $filter, options: SegmentsFilter.options(in: segments),
-                    count: result.map { ($0.matched.count, segments.count) }
+                    count: result.map { ($0.matched.count, segments.count) }, metadata: rowChoices
                 )
             }
         }
@@ -143,7 +146,8 @@ struct SegmentsPaneView: View {
                     nests: true,
                     filter: filtered,
                     rowAccessory: rowFacts,
-                    rowFooter: SegmentsOtherReadingsMenu.lines(otherReadings, raw: otherReadersRaw)
+                    rowFooter: SegmentsOtherReadingsMenu.lines(otherReadings, raw: otherReadersRaw),
+                    orderMenu: orderMenu
                 )
             }
         case .loading:
@@ -208,7 +212,17 @@ struct SegmentsPaneView: View {
         return FlaggedLineStore.shared(for: segmentService).flaggedCount(documentId: document.id)
     }
 
+    /// Pane Options ▸ Order ▸ (`panes.head.one-menu-button`, #6741): the Layout Order pane's order picker.
+    private var orderOptions: AnyView? {
+        guard let document, let orders else { return nil }
+        return AnyView(ReadingOrderMenuContent(documentId: document.id, store: orders, model: orderMenu))
+    }
+
     private var head: some View {
+        AnyView(headRow.environment(\.paneOrderOptions, orderOptions))
+    }
+
+    private var headRow: some View {
         if let gather = windowState?.segmentsGather {
             return AnyView(PaneHead(
                 crumbs: [
@@ -224,18 +238,25 @@ struct SegmentsPaneView: View {
         return AnyView(pageHead)
     }
 
-    private var kindSelector: some View {
+    private var kindSelector: some View { Self.headSelector(lens: $lens) }
+
+    /// The head's view chooser: the pane's views only. What a row shows is the bottom bar's Metadata (#6741).
+    static func headSelector(lens: Binding<SegmentsPane.Lens>) -> PaneKindSelector<SegmentsPane.Lens> {
         PaneKindSelector(
             kindTitle: PaneSpec.Kind.segments.title, kindIcon: PaneSpec.Kind.segments.icon,
             currentKind: .segments, lenses: SegmentsPane.Lens.allCases,
             lensTitle: { (lens: SegmentsPane.Lens) in lens.title },
             lensIcon: { (lens: SegmentsPane.Lens) in lens.icon },
-            extraLensMenu: { AnyView(Group { showInRowsMenu; SegmentsOtherReadingsMenu(readings: otherReadings, raw: $otherReadersRaw) }) },
-            lens: $lens
+            lens: lens
         )
     }
 
-    /// The pane's view menu picks which facts a row shows (#6482), saved per window.
+    /// The bottom bar's Metadata (`panes.chrome.one-filter-pattern`): which facts a row shows (#6482), saved per
+    /// window, and the other readers' readings under each line. They were in the head's view menu (#6741).
+    private var rowChoices: AnyView {
+        AnyView(Group { showInRowsMenu; SegmentsOtherReadingsMenu(readings: otherReadings, raw: $otherReadersRaw) })
+    }
+
     private var showInRowsMenu: some View {
         Menu("Show in Rows") {
             ForEach(SegmentRowFacts.Shown.allCases) { fact in
@@ -289,7 +310,9 @@ struct SegmentsPaneView: View {
                     .help("Review the matches proposed on this page: accept or reject each")
                 }
             },
-            tools: { EmptyView() }
+            tools: { EmptyView() },
+            // No island when both counts are zero (owner 2026-11-28: an empty island in the head).
+            showsControls: flaggedOnPage > 0 || (proposedMatches > 0 && document != nil)
         )
     }
 }
