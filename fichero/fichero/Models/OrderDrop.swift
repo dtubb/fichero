@@ -55,7 +55,11 @@ enum OrderDrop {
     ) -> Decision {
         guard let target = segments.first(where: { $0.id == targetId }) else { return .refused("That row is not on this page.") }
         guard !dragged.isEmpty else { return .refused("Nothing is being dragged.") }
-        if target.kind == "region", !accepted(dragged, into: target, in: segments).isEmpty { return .into(targetId) }
+        // Rows already inside the region are not moved into it again: dropping them on their own region reorders nothing.
+        let movers = accepted(dragged, into: target, in: segments).filter { id in
+            segments.first(where: { $0.id == id })?.parentSegmentId != targetId
+        }
+        if target.kind == "region", !movers.isEmpty { return .into(targetId) }
         guard !dragged.contains(targetId) else { return .refused("A row cannot be dropped on itself.") }
         guard let level = level(of: targetId, in: outline), Set(dragged).isSubset(of: level.ids) else {
             return .refused("Drop on a region to move rows into it; between rows only reorders rows of the same level.")

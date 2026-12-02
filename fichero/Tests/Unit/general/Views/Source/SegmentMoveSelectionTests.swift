@@ -23,14 +23,13 @@ struct SegmentMoveSelectionTests {
         #expect(SegmentEdit.selectionAfterMove(moved: ["b", "a"], live: ["a"]) == ["a"])
     }
 
-    @Test("a selection made by identity loses a box whose rect moved; writing it again by segment id finds it")
+    @Test("a selection made by segment id still finds its box after the box's rect moved, and drops one that is gone")
     func selectionByIdSurvivesTheMove() {
         let before = [box("l1", [0.1, 0.1, 0.3, 0.05]), box("l2", [0.1, 0.2, 0.3, 0.05])]
         let selection = RegionSelection()
         selection.select(0, artifactId: "scope", documentId: "p", in: before)
         let after = [box("l1", [0.2, 0.15, 0.3, 0.05]), box("l2", [0.1, 0.2, 0.3, 0.05])]
-        #expect(selection.resolvedIndices(in: after).isEmpty, "this is the bug: the moved box is no longer found")
-        selection.selectAll([0], artifactId: "scope", documentId: "p", in: after)
-        #expect(selection.resolvedIndices(in: after) == [0])
+        #expect(selection.resolvedIndices(in: after) == [0], "the moved box is found by its segment id")
+        #expect(selection.resolvedIndices(in: [after[1]]).isEmpty, "a box the list no longer holds is dropped")
     }
 }
