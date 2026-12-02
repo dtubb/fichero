@@ -31,7 +31,7 @@ from pathlib import Path
 from fichero_builder import deps, gh_watch, journal, roadmap
 
 EXPORT = Path("docs/contributor_manual/roadmap/milestones-export.json")
-ORDER_LINE = re.compile(r"\ATier (\d+) · step (\d+)[ \t]*(?:\n\n?|\Z)")
+ORDER_LINE = re.compile(r"\ATier (\d+) · step (\d+)[ \t]*(?:\r?\n(?:\r?\n)?|\Z)")
 BATCH_MARK = re.compile(r"<!-- sync-alerts: ([\d,]+) -->")
 EXTRACT_MARK = re.compile(r"<!-- sync-extraction: (.+?) -->")
 DEP_MARK = "<!-- sync-dep-pr: {n} -->"
@@ -234,7 +234,7 @@ def fetch_alerts(gh: Gh) -> list[dict]:
 
 
 def fetch_security_issues(gh: Gh) -> list[dict]:
-    return gh.lines("issue", "list", "--label", "security", "--state", "open", "--limit", "300", "--json", "number,title,body", "--jq", ".[]")
+    return gh.lines("issue", "list", "--label", "security", "--state", "open", "--limit", "50000", "--json", "number,title,body", "--jq", ".[]")
 
 
 def open_batches_of(rows: list[dict]) -> list[dict]:
@@ -364,7 +364,7 @@ def main_run(root, *, gh: str = "gh", apply: bool = False, out=print, run=subpro
     else:
         prs = json.loads(g("pr", "list", "--author", "app/dependabot", "--base", branch, "--state", "open", "--limit", "100",
                            "--json", "number,title,body,url,headRefName,baseRefName") or "[]")
-        held = {int(m.group(1)) for i in g.lines("issue", "list", "--label", "dependencies", "--state", "all", "--limit", "500", "--json", "number,body", "--jq", ".[]")
+        held = {int(m.group(1)) for i in g.lines("issue", "list", "--label", "dependencies", "--state", "all", "--limit", "50000", "--json", "number,body", "--jq", ".[]")
                 if (m := re.search(r"<!-- sync-dep-pr: (\d+) -->", i.get("body") or ""))}
     for pr in prs:
         mi = major_issue(pr)

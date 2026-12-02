@@ -56,9 +56,9 @@ def fake_gh(calls, alerts=ALERTS, batches=(), milestones=MS, held=(), analyses=(
         elif a[0] == "api" and "code-scanning" in a[1]:
             out = jl(alerts)
         elif a[:2] == ["issue", "list"] and "security" in a:
-            out = jl(batches)
+            out = jl(batches[:int(a[a.index("--limit") + 1])])  # gh stops at --limit, as the real one does
         elif a[:2] == ["issue", "list"] and "dependencies" in a:
-            out = jl([{"number": 90, "body": f"<!-- sync-dep-pr: {n} -->"} for n in held])
+            out = jl([{"number": 90, "body": f"<!-- sync-dep-pr: {n} -->"} for n in held][:int(a[a.index("--limit") + 1])])
         elif a[:2] == ["pr", "list"]:
             out = json.dumps(PRS)
         return subprocess.CompletedProcess(argv, 0, out, "")
@@ -261,3 +261,17 @@ def test_an_extraction_error_with_no_new_alert_batch_still_creates_the_security_
     made = [i for i, c in enumerate(calls) if c[:2] == ["issue", "create"] and "extraction" in c[3]]
     ms = [i for i, c in enumerate(calls) if c[:3] == ["api", "-X", "POST"] and "title=security" in c]
     assert made and ms and ms[0] < made[0], w
+
+
+def test_more_filed_batches_than_a_page_are_all_read_so_nothing_is_filed_twice(root):
+    """gh stops at --limit: a cap below the number of filed batches drops the oldest, and the next pass files them again."""
+    alerts = [{"number": n, "rule": "r", "path": "p", "line": n} for n in range(1500)]
+    batches = [{"number": 1000 + n, "title": "t", "body": f"<!-- sync-alerts: {n} -->"} for n in range(1500)]
+    calls = []
+    gs.main_run(root, apply=True, run=fake_gh(calls, alerts=alerts, batches=batches, held=[7]), out=lambda s: None, now=NOW)
+    assert [c for c in writes(calls) if c[:2] == ["issue", "create"]] == []
+
+
+def test_an_order_line_followed_by_windows_line_endings_is_replaced_not_doubled():
+    got = gs.with_order_line("Tier 1 · step 2\r\n\r\nbody", "Tier 1 · step 3")
+    assert got.count("Tier 1") == 1 and "step 3" in got and "body" in got
