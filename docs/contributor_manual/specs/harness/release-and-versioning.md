@@ -181,12 +181,12 @@ The 2026.11.22 nightly took about four hours of manager hand work; a manual fix 
 `fichero-builder/tests/test_release_run.py`.
 
 - `release.nightly.one-command` — **[PARTIAL]** (#6665) stages in order: pause, sweep, freeze, guard, verify, build (the Mac DMG, notarize, and
-  the iOS build), publish, merge, restore, text. The candidate is the `origin/integration` head, written to the run's state file. A failed
+  the iOS build), publish, merge, restore, text. The candidate is the `origin/integration` head, journalled by the `freeze` stage. A failed
   stage stops the run, and the next run resumes at that stage, not at the top; a build that failed on disk frees from the
   list and goes on with `release-all.sh --skip-app-build` once the app is staged. The owner is texted when a stage is red or the run ends. Not yet run end to end on the Pro. *Test:* `fichero-builder/tests/test_release_run.py` (stage order, resume, build
   arguments); `fichero-server/tests/unit/scripts/test_release_scripts.py` (the script is one `builder release` call, no push of main).
 - `release.nightly.lanes-paused` — **[OK]** every lane with unfinished work is paused with `builder queue pause`
-  (a lane already paused stays paused when the run ends); the run resumes only the lanes it paused. `[queue].workers = 0`
+  (a lane already paused stays paused when the run ends); the run resumes only the lanes it paused, in `restore` after `merge`: a run that stays red leaves its lanes paused until someone resumes them. `[queue].workers = 0`
   starts no session (it was `max(workers, lanes)`, so it did not). *Test:* `fichero-builder/tests/test_release_run.py`
   (`lanes_to_pause`), `fichero-builder/tests/test_queue_verb.py` (`worker_slots`).
 - `release.nightly.disk-from-a-fixed-list` — **[OK]** (harness-only, builder tooling) the run measures free space and frees only: Time Machine local
@@ -197,20 +197,21 @@ The 2026.11.22 nightly took about four hours of manager hand work; a manual fix 
   says how much is missing. *Test:* `fichero-builder/tests/test_release_run.py`.
 - `release.nightly.version-always-stamped` — **[OK]** `FICHERO_RELEASE_VERSION=<ver>` calls
   `set-release-version.sh <ver>` in `release-all.sh` and `build-release-dmg.sh` instead of skipping the stamp (the
-  "operator controls the version" path is gone); the stamp takes a full `YYYY.MM.DD[.N][-beta]`. After it,
-  `release_guard.py check-stamp` refuses unless `MARKETING_VERSION` and the engine version equal it. *Test:*
+  "operator controls the version" path is gone); the stamp takes a full `YYYY.MM.DD[.N][-beta]`; a bare date takes the next free same-day number (`release.nightly.same-day-number`). After it,
+  `release_guard.py check-stamp` refuses unless `MARKETING_VERSION` and the engine version equal the version that was requested, not the one
+  that got stamped, so a bare date that restamps as `.N` after its tag was pushed is refused. *Test:*
   `fichero-server/tests/unit/scripts/test_release_guard.py`, `fichero-server/tests/unit/scripts/test_set_release_version_xcconfig.py`.
 - `release.nightly.publish-guards` — **[OK]** before publishing, the run refuses when `v<version>` exists on another
   commit than the candidate, or when the version is not newer than the live appcast's newest (an unreadable or empty feed
   refuses too). *Test:* `fichero-builder/tests/test_release_run.py`.
-- `release.nightly.verify-reported-not-gating` — **[PARTIAL]** (#6665) `verify_all.sh --full` runs on the check runner in a fresh clone
-  at the candidate, in parallel with the build, with `.venv` and `fichero-server/.venv` linked to
-  `FICHERO_NIGHTLY_VENV`, swiftlint on `PATH`, and the machine's `GATE_FOOTPRINT_MB` and phase timeout; its result is in the
-  text, and a red result does not block a dev release. Not covered by a test (it needs the check runner).
+- `release.nightly.verify-gates-the-build` — **[PARTIAL]** (#6665; Spec-change: the `verify` stage is its own group before `mac-dmg` and `ios`, so a red verify stops the run before any build, ruled by the manager) the
+  `verify` stage runs `builder verify-all --full` on the check runner at the frozen sha (over ssh as the login user when the runner is remote),
+  and a red result is a red stage: the manager is asked once, and the run resumes at `verify` or stops with one text. Not covered by a test of the real command (it needs the check runner).
 - `release.nightly.merge-by-pr` — **[PARTIAL]** (#6665) after publishing, a PR `integration` to `main` is opened if none is open and merged (`--merge`) at the
   frozen sha; `main` is never pushed. Not covered by a test (it needs GitHub).
-- `release.nightly.testflight-where-signed` — **[PARTIAL]** (#6665) TestFlight runs from the M4 Air only when it has an Apple
-  Distribution identity; otherwise it is skipped and the text says why. Not covered by a test.
+- `release.nightly.testflight-where-signed` — **[PARTIAL]** (#6665; Spec-change: `release_run` has no Apple Distribution identity check, ruled by the manager) the iOS build is the `ios` stage:
+  `release-all.sh --dev --ios-only --skip-dmg` on the iOS machine, or Xcode Cloud when `[ci].testflight` says so. A machine without the identity
+  fails that stage red and the text names it; it is not skipped. Not covered by a test of the real command.
 - `release.nightly.resume-from-stage` — **[OK]** (harness-only, release tooling) the release script's resume flag (the skip-build one) is handed to the
   DMG stage and keeps the staged build number. *Test:* `fichero-server/tests/unit/scripts/test_set_release_version_xcconfig.py`.
 - `release.nightly.same-day-number` — **[OK]** `set-release-version.sh <ver>` pins the same-day number only when the

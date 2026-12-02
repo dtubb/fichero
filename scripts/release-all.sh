@@ -325,9 +325,11 @@ fi
 if [ "$SKIP_DMG" = true ] && [ -z "${FICHERO_BUILD_NUMBER:-}" ]; then
   export FICHERO_BUILD_NUMBER="$(project_setting CURRENT_PROJECT_VERSION)"
 fi
+WANT_VERSION="${FICHERO_RELEASE_VERSION:-}"
 "$ROOT_DIR/scripts/set-release-version.sh" "${STAMP_ARGS[@]+"${STAMP_ARGS[@]}"}"
 export FICHERO_RELEASE_VERSION="$(project_setting MARKETING_VERSION)"
-guard check-stamp "$FICHERO_RELEASE_VERSION" || exit 1
+# A requested version is checked as asked, never as stamped: a bare date that restamps as .N refuses.
+guard check-stamp "${WANT_VERSION:-$FICHERO_RELEASE_VERSION}" || exit 1
 REL_LABEL="Fichero $FICHERO_RELEASE_VERSION ($(project_setting CURRENT_PROJECT_VERSION))"
 if [ "$SKIP_DMG" = false ]; then
   guard check-build "$(project_setting CURRENT_PROJECT_VERSION)" || exit 1

@@ -118,8 +118,8 @@ Current repo intent in the shipped scripts and docs:
 - `verify_all --fast` is the cheap broad guardrail sweep
 - `verify_all --standard` is the combined backend-quality gate
 - managers or integrators own the Xcode legs in `verify_all --full`
-- the nightly dev release is one command, `scripts/nightly-release.sh` (freeze, pause the lanes, free disk from a
-  fixed list, stamp, verify, build and publish, merge, resume the lanes); see `release.nightly.one-command`
+- the nightly dev release is one command, `scripts/nightly-release.sh` (pause the lanes, free disk from a
+  fixed list, freeze, guard the version, verify, build, publish, merge, resume the lanes); see `release.nightly.one-command`
 
 The cheap guardrail that keeps this contract from drifting is
 `scripts/check_verify_all_modes.py`. It asserts that `verify_all.sh` still

@@ -645,6 +645,14 @@ def test_release_all_names_a_single_tier_dmg_fichero_dmg_and_publishes_before_te
     assert "verify-appcast" in r
 
 
+def test_release_all_checks_the_stamp_against_the_requested_version_not_the_stamped_one():
+    """release.nightly.version-always-stamped: a bare date that restamps as .N must not pass check-stamp."""
+    r = _script("release-all.sh")
+    assert 'WANT_VERSION="${FICHERO_RELEASE_VERSION:-}"' in r
+    assert r.index("WANT_VERSION=") < r.index('set-release-version.sh" "${STAMP_ARGS')
+    assert 'guard check-stamp "${WANT_VERSION:-$FICHERO_RELEASE_VERSION}"' in r
+
+
 def test_deploy_site_triggers_a_netlify_build():
     d = _script("deploy-site.sh")
     assert 'curl' in d and 'FICHERO_NETLIFY_BUILD_HOOK' in d
