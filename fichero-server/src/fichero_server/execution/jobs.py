@@ -99,6 +99,7 @@ _KIND_MODULES = (
     "fichero_server.training.evaluation",
     "fichero_server.kept_export",
     "fichero_server.image_op_job",
+    "fichero_server.api.routes.document.segment_cut_into",
     "fichero_server.recipes.discovery",
     "fichero_server.recipes.bakeoff",
     "fichero_server.api.routes.kg.review",

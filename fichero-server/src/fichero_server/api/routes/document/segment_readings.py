@@ -557,6 +557,18 @@ def counting_readings(
     }
 
 
+def counting_readings_of_every_kind(db: Database, rows: list[Segment]) -> dict[str, dict[str, ReadingRead]]:
+    """Each row's counting reading of EVERY kind this library has, by segment id then kind: `counting_readings` once per kind,
+    so the queries are the kinds' and not the rows' (`segments._counting_readings` is the one-row form)."""
+    from fichero_server.models.readings import reading_kinds
+
+    by_segment: dict[str, dict[str, ReadingRead]] = {}
+    for kind in reading_kinds(db):
+        for segment_id, reading in counting_readings(db, rows, kind).items():
+            by_segment.setdefault(segment_id, {})[kind] = reading
+    return by_segment
+
+
 def _readings_for_live_rows(
     db: Database,
     rows: list[Segment],

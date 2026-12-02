@@ -4,6 +4,7 @@ import AppKit
 import FicheroAPIClient
 import OSLog
 import SwiftUI
+import UniformTypeIdentifiers
 
 #if os(macOS)
 
@@ -447,6 +448,8 @@ struct ZoomableImagePreview: View {
             }
             // The menu bar's Segment menu acts on this pane while its window is key (#5229).
             .focusedSceneValue(\.segmentMenu, segmentMenuTarget)
+            // ⌘C, ⌘X and ⌘V follow the responder chain, so a text field keeps its own (`SegmentClipboard`, #7111).
+            .segmentClipboardCommands(self)
             .onChange(of: documentId) { _, _ in handleDocumentIDChanged() }
             .onReceive(NotificationCenter.default.publisher(for: .readerTextSelection)) { note in
                 handleReaderTextSelection(note)

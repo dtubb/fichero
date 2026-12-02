@@ -20,6 +20,13 @@ struct SegmentMenuTarget: Equatable {
     /// Next Doubtful Line: the next line the engine is least sure of (`segment-editor.low-confidence-lens`).
     var nextDoubtful: () -> Void = {}
     let delete: () -> Void
+    /// Duplicate (⌘D), Copy, Cut and Paste of segments (`SegmentClipboard`, #7111), and whether copied segments wait on the pasteboard.
+    var duplicate: () -> Void = {}
+    var copy: () -> Void = {}
+    var cut: () -> Void = {}
+    var paste: () -> Void = {}
+    /// Asked when the menu is validated, never while the pane draws: it reads the pasteboard.
+    var canPaste: () -> Bool = { false }
     let join: () -> Void
     /// Join Lines in the Same Row (⌥⇧⌘J): the selection's lines, or the page's when none is selected, one line per row.
     var joinRows: () -> Void = {}
@@ -47,6 +54,10 @@ struct SegmentMenuTarget: Equatable {
     var cutWords: () -> Void = {}
     /// Cut Characters: the selected words cut into characters at their positions (`segment-editor.cut-characters`).
     var cutCharacters: () -> Void = {}
+    /// Cut into Words / Cut into Characters on regions, lines or words (`source.editor.cut-into-words-or-characters`):
+    /// the levels the selection can be cut into, and the cut.
+    var cutIntoLevels: [SegmentCutter.Level] = []
+    var cutInto: (SegmentCutter.Level) -> Void = { _ in }
     /// Whether the last Cut Words found words broken at a line's end, and Join Broken Words, which joins them.
     var hasBrokenWords = false
     var joinBrokenWords: () -> Void = {}
@@ -77,6 +88,7 @@ extension FocusedValues {
 /// that greys out with no word is how Delete went undiscovered.
 struct SegmentMenuContent: View {
     @FocusedValue(\.segmentMenu) private var target
+    @FocusedValue(\.focusedPaneKind) private var focusedPane
 
     var body: some View {
         let editing = target?.isEditing == true
@@ -99,6 +111,17 @@ struct SegmentMenuContent: View {
         // (`SegmentDeleteRoute`). A bare ⌫ here would take the key from every text field.
         Button(Self.deleteTitle(count), role: .destructive) { target?.delete() }
             .disabled(!Self.canDelete(selected: count))
+        // ⌘D only while the Preview or the outline holds the focus: every other pane keeps its own (`SegmentClipboardRoute`).
+        Button(SegmentClipboard.duplicateTitle(count)) { target?.duplicate() }
+            .keyboardShortcut("d", modifiers: [.command])
+            .disabled(!SegmentClipboardRoute.takesSelection(focusedPane: focusedPane, selectedSegments: count))
+        // ⌘C, ⌘X and ⌘V are the Preview's own copy commands (`ZoomableImagePreviewMac`), so no chord here.
+        Button("Copy Segments") { target?.copy() }
+            .disabled(count == 0)
+        Button("Cut Segments") { target?.cut() }
+            .disabled(count == 0)
+        Button("Paste Segments") { target?.paste() }
+            .disabled(target?.canPaste() != true)
         Button(Self.joinTitle(count)) { target?.join() }
             .keyboardShortcut("j", modifiers: [.command, .option])
             .disabled(!Self.canJoin(selected: count))
@@ -145,6 +168,10 @@ struct SegmentMenuContent: View {
             .disabled(count == 0 || target?.selectionHasBaselines != true)
         Button("Cut Characters") { target?.cutCharacters() }
             .disabled(count == 0)
+        ForEach(SegmentCutter.Level.allCases, id: \.self) { level in
+            Button(level.title) { target?.cutInto(level) }
+                .disabled(target?.cutIntoLevels.contains(level) != true)
+        }
         Button("Join Broken Words") { target?.joinBrokenWords() }
             .disabled(target?.hasBrokenWords != true)
         Menu("Hand") {

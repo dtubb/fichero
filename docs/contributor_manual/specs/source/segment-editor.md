@@ -1685,6 +1685,58 @@ trial's baseline update; readings load once; then a quiet-machine measurement of
 - `source.editor.one-input-seam` — **[GAP]** (#4941) pointer, touch and Pencil feed one input path; the same
   editor runs on Mac, iPad and iPhone.
 
+### Owner batch #7111 (owner 2026-11-28: split by the reader's positions, rename in place, other readings, duplicate, copy and paste, reorder by drag)
+
+Six requests on the segment editor. Each line is designed, not built; the engine half goes through the actions door.
+
+- `source.editor.cut-into-words-or-characters` — **[PARTIAL]** (#7111; engine + app) with regions, lines or words selected, Cut into
+  Words and Cut into Characters make word segments (the reading split at its spaces) and character segments under each line
+  from the reader's per-character positions, each with its stretch of the reading. One action, `segment.cut_into` (`level`:
+  `word` or `character`; a region stands for its lines), one undo; the run shows as one row in Activity. A line with no reading
+  refuses the whole action and names the lines; the app says so in an alert that offers to read them first. Offered in the
+  context menu, Edit › Segments ▸ and on the selection. It reuses `segment.cut_words` and `segment.cut_characters`
+  (`../ui/segment-editor.md`), which stay. **Built 2026-11-28:** the action, its undo by `segment.uncut_words`, the refusal
+  naming the unread lines and the Activity row of kind `cut-into`
+  (`fichero-server/tests/unit/api/test_segment_cut_into.py`); in the app the plan, the alert's words and the two items in
+  Edit › Segments ▸, the page's context menu and the outline's row menu
+  (`fichero/Tests/Unit/general/Views/Segments/SegmentCutterTests.swift`). Still PARTIAL: the Swift half is linted, not
+  compiled or run; a selected word is refused at the word level ("already a word"), a choice with no ruling; no control on
+  the selection itself beyond its two menus.
+- `source.editor.rename-in-place` — **[PARTIAL]** (#7111; engine + app; extends `source.editor.order-list-edits-like-finder`) a
+  region, line, word or character row is edited in place in the outline and in the Inspector: a second click on a selected
+  row's name after a pause (Finder's slow click), or Return on the one selected row; Return commits, Escape cancels. A line
+  edits its text through the one correction path; a region, word or character edits its name, kept as `name` in the
+  segment's metadata by `segment.rename` (an empty name clears it), one undo. **Built 2026-11-28:** the action, its
+  refusal of a line and its undo (`fichero-server/tests/unit/api/test_segment_rename.py`); in the app what begins an edit,
+  the one `segment.rename` call, the slow-click rule (`fichero/Tests/Unit/general/Models/OrderRenameTests.swift`) and a
+  named row's label (`fichero/Tests/Unit/general/Models/SegmentsPaneTests.swift`). Still PARTIAL: the Swift half is
+  linted, not compiled or run, and the click itself (`OrderRowNameLabel`) has no test on a screen; a line's edit is a
+  correction, which has no undo step yet.
+- `source.editor.duplicate` — **[PARTIAL]** (#7111; engine + app) ⌘D duplicates the selection (regions, lines, words, characters,
+  or with nothing selected the page's segments **[GAP]** Not built 2026-11-30: with nothing selected Duplicate does nothing) when the segment editor's canvas or outline has the focus; other panes keep
+  their own ⌘D. `segment.duplicate` makes each copy just after its original in every order, offset on the page, with its
+  children and their text, new ids and the name "<name> copy"; the copies are selected; one undo removes them. Also in the
+  context menu and Edit › Segments ▸. A refusal is said in words.
+  **Built 2026-11-28:** the engine action (`fichero-server/tests/unit/api/test_segment_copy.py`), the pure rules
+  (`SegmentClipboardTests`), Edit › Segments ▸ Duplicate (⌘D while the Preview or outline has focus), and selecting the
+  copies after. An unnamed root stays unnamed rather than gaining a name. Still PARTIAL: the Swift is linted, not compiled
+  or run; the context menu has no Duplicate; ⌘D from the outline's own focus is not wired.
+- `source.editor.copy-cut-paste-segments` — **[PARTIAL]** (#7111; engine + app) ⌘C, ⌘X and ⌘V act on segments when the segment
+  editor has the focus. The pasteboard carries a Fichero type (the segments with geometry and text) and plain text (the
+  transcription). `segment.paste` copies the named segments with their children and text onto a page of the same project: at
+  the same place in the page's fractions (so it scales with the image), offset when it would land on the original, at a
+  point when one is given, and under a parent when one is given; new ids; one undo. Cut is copy then delete. In the Edit menu
+  and the context menu. A refusal is said in words.
+  **Built 2026-11-28:** the engine action (`test_segment_copy.py`), the clip, its plain text and the paste call
+  (`SegmentClipboardTests`), Copy, Cut and Paste in Edit › Segments ▸, and ⌘C, ⌘X and ⌘V on the Preview through the
+  responder chain. Still PARTIAL: the Swift is linted, not compiled or run; Paste Here (at the pointer) and the context
+  menu are not wired; the outline's own focus does not copy.
+- `source.editor.outline-reorders-the-mac-way` — **[GAP]** (#7111; app + engine; extends `segment-editor.list-drag-reorder` in
+  `../ui/segment-editor.md`) in the segment outline a drag shows an insertion line between rows and lights a region row when
+  dropped onto it; the list scrolls near its edges; many rows keep their order; Escape cancels; the drop is one
+  `reading_order.move` (one undo) and the page's order numbers follow at once; ⌘↑/⌘↓ and Tab/⇧Tab do the same from the keys.
+  The drop decision (between, onto, refused) is one pure function.
+
 ### Compare readers (#5900, owner 2026-10-20: the view for choosing between readers)
 
 One view, in the panes that exist, for looking at what several readers made of the same lines and choosing between

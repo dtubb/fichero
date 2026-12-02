@@ -15,6 +15,8 @@ struct SegmentVerbMenu: View {
     @Environment(ActionStore.self) private var actionStore: ActionStore?
     @Environment(WindowSteps.self) private var windowSteps: WindowSteps?
     @Environment(WindowState.self) private var windowState: WindowState?
+    @Environment(LibraryManager.self) private var libraryManager: LibraryManager?
+    @Environment(DocumentStore.self) private var documentStore: DocumentStore?
 
     var body: some View {
         let segments = store?.workingSegments(documentId: documentId) ?? []
@@ -39,6 +41,10 @@ struct SegmentVerbMenu: View {
             Button("Join") { run("Join Lines", selectingJoined: true) { SegmentEdit.join($0) } }
         }
         RunStepOnSegmentsMenu(ids: ids)
+        let picked = segments.filter { ids.contains($0.id) }
+        ForEach(SegmentCutter.Level.allCases.filter { SegmentCutter.isOffered($0, for: picked) }, id: \.self) { level in
+            Button(level.title) { cut(into: level) }
+        }
         Button("Join Lines in the Same Row") { joinRows() }
         let kinds = ids.compactMap { id in segments.first { $0.id == id }?.kind }
         ForEach(Self.regionVerbs(kinds: kinds), id: \.self) { verb in
@@ -108,6 +114,16 @@ struct SegmentVerbMenu: View {
                 note(nil)
             } catch { note("That did not happen: \(error.localizedDescription)") }
         }
+    }
+
+    private func cut(into level: SegmentCutter.Level) {
+        guard let store else { return }
+        let ids = ids, note = onNote
+        let page = SegmentCutter.Page(
+            documentId: documentId, store: store, actions: actionStore?.actionsService, steps: windowSteps
+        )
+        let readFirst = SegmentCutter.reader(for: documentStore, in: libraryManager)
+        Task { note(await SegmentCutter.run(ids, into: level, on: page, readFirst: readFirst)) }
     }
 
     private func joinRows() {
