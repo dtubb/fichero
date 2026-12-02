@@ -1161,6 +1161,16 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
   12:00 to 2026-11-26 09:00: the guards rung was 9.3 h of 24.9 h of checks, and the lock held across the remote batch made 2 h of
   waits). Test:
   `fichero-builder/tests/test_guard_inputs.py::test_with_guards_by_diff_a_guard_whose_inputs_the_batch_does_not_touch_is_skipped_and_the_remote_batch_holds_no_lock`.
+- `local.speed.rung-verdicts-by-input-hash` [OK] (#6589; built 2026-12-02) — a contract guard's green is kept under the hash of its inputs (the
+  guard's bytes, the tree ids of its `[check.guard_inputs]`, the tool versions), as the guards rung's and the build's already are, so
+  a later step with the same inputs reuses it with a `cached` row, across steps and lanes. A red is never kept; a key that cannot be read
+  runs the guard; a changed input or a changed pinned guard runs it. The train and the nightly run every guard uncached by the rules
+  of their own rungs. Test: `fichero-builder/tests/test_guard_inputs.py::test_a_contract_guard_green_for_the_same_inputs_is_reused_by_the_next_step`. Serves: fast.
+- `local.speed.guards-by-declared-inputs` [OK] (#6589; built 2026-12-02) — the worker's own prediction (`builder precheck`, run before DONE)
+  selects guards as the ladder does: with `[check].guards_by_diff` on, a guard whose `[check.guard_inputs]` the whole diff (deletions
+  and renames included) does not touch is skipped; off, or a guard with no declared inputs, every guard runs. Verify and the nightly
+  run every guard. No guards were merged: each `check_spec_*` guard reads different inputs and keeps its own baseline, and no pair was shown to
+  fail the same cases. Test: `fichero-builder/tests/test_autofix.py::test_precheck_runs_only_the_guards_the_diff_can_affect_when_the_pinned_config_says_so`. Serves: fast.
 - `local.run.retry-sends-the-current-brief` [OK] (#6589; built 2026-11-26) — a step's session gets its resume brief (a fix round,
   a retry, a stop, a send-back); when the step's brief was rewritten after that file was made, the file is made again from the
   current brief and its newest addendum (the `Step <step>: the ...` findings, the stop note or the send-back), with one

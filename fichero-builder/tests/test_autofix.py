@@ -125,6 +125,22 @@ def test_precheck_runs_the_pinned_guards_over_the_head_and_a_stale_entry_red_car
     assert "all green" in capsys.readouterr().out
 
 
+def test_precheck_runs_only_the_guards_the_diff_can_affect_when_the_pinned_config_says_so(world):
+    """local.speed.guards-by-declared-inputs: the worker's own prediction selects guards like the ladder (guards_by_diff + guard_inputs)."""
+    lane, toml = world / "lane", world / "pinned" / "harness.toml"
+    (lane / "new.py").write_text("")  # makes the embed guard red if it runs
+    _g(lane, "add", "."), _g(lane, "commit", "-qm", "add a module")
+    rc, said = _precheck(world)
+    assert rc == 1 and "embed filelist is STALE" in said, "off (the default): every guard runs"
+    toml.write_text(toml.read_text() + 'guards_by_diff = true\n[check.guard_inputs]\ncheck_known = ["a.swift", "b.swift", "scripts"]\n'
+                    'check_spec_acceptance = ["spec.md", "scripts"]\ncheck_engine_embed_filelist = ["embed.txt", "scripts"]\n')
+    rc, said = _precheck(world)
+    assert rc == 0, said
+    _g(lane, "rm", "-q", "b.swift"), _g(lane, "commit", "-qm", "drop b")  # an input of check_known (and a deletion, which `names` does not list)
+    rc, said = _precheck(world)
+    assert rc == 1 and "drop from the set" in said and "STALE" not in said, said
+
+
 def test_a_pinned_guard_edit_that_is_not_only_removed_entries_is_still_judged_by_the_pinned_copy(world):
     lane = world / "lane"
     _g(lane, "rm", "-q", "b.swift")
