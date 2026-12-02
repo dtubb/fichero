@@ -722,7 +722,7 @@ def _writable(tree) -> None:
                 os.chmod(p, os.stat(p).st_mode | 0o666)
 
 
-def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | None = None, base: str = "", scans: bool = False):
+def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | None = None, base: str = "", scans: bool = False, approved_new: tuple = ()):
     """(merge, rung, rungs_for) over the engine repo, as the ladder runs them: jailed, in a scratch tree of the candidate. `rung` carries
     `touches_swift(head)` for the Swift search; a swift-tests run is cut at `deadline`."""
     from fichero_builder import check_tool, jail, journal, land_tool
@@ -789,6 +789,9 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             # as in the step's own ladder; a grown one stays pinned (2026-11-27 train 192930: seg-finish's shrunk baseline was replaced
             # by the pinned copy and its stale entries failed check_spec_app_evidence)
             stricter = check_tool.stricter_files(repo, base, cand, cfg, pinned) if name == "guards" else ()
+            if name == "guards":  # a known-gap row for an endpoint this candidate adds stays (#7196); approve_pinned_new files too
+                okf = tuple(f for h in approved_new for f in files_over(h))
+                stricter += tuple(f for f in check_tool.new_route_gap_files(repo, base, cand, cfg, pinned, okf) if f not in stricter)
             tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=(name not in ("unit", "whole-tests")), stricter_from_head=stricter)
             if name == "whole-tests" and only:  # the step search: only those cases, on one step alone
                 r = check_tool.green_runs(tree, list(only), (), cfg, 1800)
