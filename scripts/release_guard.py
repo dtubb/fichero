@@ -20,6 +20,7 @@ Every subcommand is one thing the 2026.11.14 release needed a person for
     summary                   print the one-line-per-part table
     auto-notes VERSION        write RELEASE_NOTES.md / CHANGELOG.md sections from commit
                               the record (issues, milestones, specs) when none are hand-written
+    check-stamp VERSION       the stamped MARKETING_VERSION and engine version equal VERSION
     verify-appcast BUILD      wait for BUILD in the live appcast (publish is not done before)
 
   morning release (scripts/morning-release.sh):
@@ -150,6 +151,33 @@ def published(feed=fetch_feed, tags=tag_subjects) -> list[int]:
 
 
 # ── 5. App Store Connect key ─────────────────────────────────────────────────
+PYPROJECT = ROOT / "fichero-server" / "pyproject.toml"
+
+
+def engine_version(app_version: str) -> str:
+    """The PEP 440 form set-release-version.sh stamps for an app version: YYYY.MM.DD[.N][-beta] -> Y.M.D[.N] / Y.M.DbN."""
+    m = re.fullmatch(r"(\d{4})\.(\d{2})\.(\d{2})(?:\.(\d+))?(-beta)?", app_version)
+    if not m:
+        raise ValueError(f"not a release version: {app_version!r}")
+    y, mo, d, n, beta = m.groups()
+    base = f"{y}.{int(mo)}.{int(d)}"
+    return f"{base}b{n or 1}" if beta else (f"{base}.{n}" if n else base)
+
+
+def stamp_problem(version: str, xcconfig: Path = XCCONFIG, pyproject: Path = PYPROJECT) -> str | None:
+    """None when MARKETING_VERSION and the engine's [project] version both equal VERSION, else what differs."""
+    m = re.search(r"^MARKETING_VERSION = (\S+)", xcconfig.read_text(), re.M)
+    p = re.search(r"^\[project\]\n(?:(?!\[).*\n)*?version = \"([^\"]+)\"", pyproject.read_text(), re.M)
+    got_app, got_engine = (m.group(1) if m else None), (p.group(1) if p else None)
+    want_engine = engine_version(version)
+    bad = []
+    if got_app != version:
+        bad.append(f"MARKETING_VERSION is {got_app}, not {version}")
+    if got_engine != want_engine:
+        bad.append(f"the engine version is {got_engine}, not {want_engine}")
+    return "error: the stamp did not take: " + "; ".join(bad) if bad else None
+
+
 def is_dataless(path: Path) -> bool:
     return bool(getattr(os.stat(path), "st_flags", 0) & SF_DATALESS)
 
@@ -703,6 +731,7 @@ def main(argv: list[str] | None = None) -> int:
     mp.add_argument("version")
     mp.add_argument("build")
     mp.add_argument("dmgs", type=Path, nargs="+")
+    sub.add_parser("check-stamp").add_argument("version")
     sub.add_parser("auto-notes").add_argument("version")
     va = sub.add_parser("verify-appcast")
     va.add_argument("build", type=int)
@@ -773,6 +802,9 @@ def main(argv: list[str] | None = None) -> int:
                 path.write_text(new)
                 print(f"  wrote an auto-generated section into {path.name}")
         return 0
+    elif a.cmd == "check-stamp":
+        problem = stamp_problem(a.version)
+        ok, msg = problem is None, problem or f"  stamp OK: app and engine are at {a.version}"
     elif a.cmd == "verify-appcast":
         ok, msg = wait_for_appcast(a.build, a.minutes)
     elif a.cmd == "may-publish":

@@ -619,10 +619,10 @@ def test_publish_is_verified_against_the_live_appcast():
     assert not rg.appcast_has_build(25, feed=lambda: (_ for _ in ()).throw(OSError("down")))
 
 
-def test_queue_runs_two_workers():
+def test_queue_sets_a_worker_count():
     import tomllib
     cfg = tomllib.loads((_ROOT / "harness.toml").read_text())
-    assert cfg["queue"]["workers"] == 2
+    assert isinstance(cfg["queue"]["workers"], int) and cfg["queue"]["workers"] >= 1, "the owner tunes the count in harness.toml; the test pins only that one is set"
 
 
 def _script(name):
@@ -643,6 +643,14 @@ def test_release_all_names_a_single_tier_dmg_fichero_dmg_and_publishes_before_te
     assert r.index('guard auto-notes') < r.index('check_release_docs_ready.py')
     assert r.index('guard auto-notes') < r.index('set-release-version.sh" "${STAMP_ARGS')
     assert "verify-appcast" in r
+
+
+def test_release_all_checks_the_stamp_against_the_requested_version_not_the_stamped_one():
+    """release.nightly.version-always-stamped: a bare date that restamps as .N must not pass check-stamp."""
+    r = _script("release-all.sh")
+    assert 'WANT_VERSION="${FICHERO_RELEASE_VERSION:-}"' in r
+    assert r.index("WANT_VERSION=") < r.index('set-release-version.sh" "${STAMP_ARGS')
+    assert 'guard check-stamp "${WANT_VERSION:-$FICHERO_RELEASE_VERSION}"' in r
 
 
 def test_deploy_site_triggers_a_netlify_build():
@@ -722,3 +730,28 @@ def test_a_public_release_body_names_only_the_attached_dmg_and_ignores_a_stale_d
     assert have == "false" and "`Fichero-dev.dmg`" in line and "`Fichero.dmg`" not in line
     have, line = _public_download_line(c, "true", "0")  # the two-DMG hand run still names both
     assert have == "true" and "Fichero-dev.dmg" in line
+
+
+# nightly: the stamp must have landed in both the app and the engine
+def _stamped(tmp_path, app, engine):
+    x, p = tmp_path / "Version.xcconfig", tmp_path / "pyproject.toml"
+    x.write_text(f"MARKETING_VERSION = {app}\nCURRENT_PROJECT_VERSION = 3\n")
+    p.write_text(f'[tool.briefcase]\nversion = "{engine}"\n\n[tool.other]\nversion = "7.1.1"\n\n[project]\nname = "x"\nversion = "{engine}"\n')
+    return x, p
+
+
+def test_engine_version_is_the_pep440_form_of_the_app_version():
+    assert [rg.engine_version(v) for v in ("2026.11.30", "2026.11.30.2", "2026.11.30-beta", "2026.11.30.2-beta")] == [
+        "2026.11.30", "2026.11.30.2", "2026.11.30b1", "2026.11.30b2"]
+
+
+def test_stamp_that_landed_in_app_and_engine_passes(tmp_path):
+    x, p = _stamped(tmp_path, "2026.11.30", "2026.11.30")
+    assert rg.stamp_problem("2026.11.30", x, p) is None
+
+
+def test_stamp_refuses_when_the_app_or_the_engine_differs(tmp_path):
+    x, p = _stamped(tmp_path, "2026.11.29", "2026.11.30")
+    assert "MARKETING_VERSION is 2026.11.29, not 2026.11.30" in rg.stamp_problem("2026.11.30", x, p)
+    x, p = _stamped(tmp_path, "2026.11.30", "2026.11.29")
+    assert "engine version is 2026.11.29, not 2026.11.30" in rg.stamp_problem("2026.11.30", x, p)

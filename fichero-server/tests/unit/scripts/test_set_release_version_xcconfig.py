@@ -173,8 +173,11 @@ def test_version_xcconfig_is_unquoted_and_complete() -> None:
         for line in xcconfig.splitlines()
         if " = " in line and not line.lstrip().startswith("//")
     )
-    assert set(settings) == {"MARKETING_VERSION", "CURRENT_PROJECT_VERSION"}
-    for value in settings.values():
+    # The App Store weak-link flag (#7106) is the one other setting the file carries.
+    app_store_flag = "OTHER_LDFLAGS[config=App Store][sdk=macosx*]"
+    assert set(settings) == {"MARKETING_VERSION", "CURRENT_PROJECT_VERSION", app_store_flag}
+    for key in ("MARKETING_VERSION", "CURRENT_PROJECT_VERSION"):
+        value = settings[key]
         assert value == value.strip()
         assert '"' not in value
     assert settings["CURRENT_PROJECT_VERSION"].isdigit()
@@ -231,3 +234,56 @@ def test_the_stamp_leaves_another_tables_own_version_alone(tmp_path: Path) -> No
     assert 'version = "7.1.1"' in pyproject, "the Kraken wheel pin must survive a release stamp"
     # Both of the app's OWN version lines did move.
     assert pyproject.count('version = "2026.9.21"') == 2, pyproject
+
+
+def test_a_full_version_argument_stamps_exactly_that_version(tmp_path: Path) -> None:
+    """release.nightly.version-always-stamped: FICHERO_RELEASE_VERSION=<ver> is passed as the argument, and a sub-number
+    and -beta in it are kept (the forced same-day count of 1 does not win)."""
+    root = _make_fixture(tmp_path)
+    (root / "RELEASE_NOTES.md").write_text("## 2026.07.31.2-beta\n\n- notes\n", encoding="utf-8")
+    result = _run_stamp(root, "2026.07.31.2-beta")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "MARKETING_VERSION = 2026.07.31.2-beta" in (root / "fichero" / "Configs" / "Version.xcconfig").read_text(encoding="utf-8")
+    assert 'version = "2026.7.31b2"' in (root / "fichero-server" / "pyproject.toml").read_text(encoding="utf-8")
+
+
+def test_a_bare_date_takes_the_next_free_same_day_number_and_a_pinned_one_keeps_its_own(tmp_path: Path) -> None:
+    """release.nightly.same-day-number: only `.N` or `-beta` pins the sub-number; a bare date counts the day's tags."""
+    root = _make_fixture(tmp_path)
+    git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    subprocess.run([*git, "tag", "v2026.07.31"], check=True)
+    (root / "RELEASE_NOTES.md").write_text("## 2026.07.31.2\n\n- notes\n", encoding="utf-8")
+    env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(tmp_path)}
+    result = subprocess.run(
+        ["bash", str(root / "scripts" / "set-release-version.sh"), "2026.07.31"],
+        capture_output=True, text=True, env=env, check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    xcconfig = (root / "fichero" / "Configs" / "Version.xcconfig").read_text(encoding="utf-8")
+    assert "MARKETING_VERSION = 2026.07.31.2\n" in xcconfig
+    # A sub-number in the argument is pinned, whatever the tags say.
+    (root / "RELEASE_NOTES.md").write_text("## 2026.07.31.5\n\n- notes\n", encoding="utf-8")
+    result = subprocess.run(
+        ["bash", str(root / "scripts" / "set-release-version.sh"), "2026.07.31.5"],
+        capture_output=True, text=True, env=env, check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "MARKETING_VERSION = 2026.07.31.5\n" in (root / "fichero" / "Configs" / "Version.xcconfig").read_text(encoding="utf-8")
+
+
+def test_a_pinned_version_is_stamped_by_both_release_scripts() -> None:
+    """The 'operator controls version, not auto-stamping' path is gone: a pinned version calls the stamp with it."""
+    for name in ("release-all.sh", "build-release-dmg.sh"):
+        text = (REPO_ROOT / "scripts" / name).read_text(encoding="utf-8")
+        assert "operator controls" not in text and "not auto-stamping" not in text, name
+        assert 'STAMP_ARGS+=("$FICHERO_RELEASE_VERSION")' in text, name
+
+
+def test_release_all_passes_skip_app_build_to_the_dmg_stage_and_keeps_the_staged_build_number() -> None:
+    """release.nightly.resume-from-stage: a resumed run packages the staged app, never rebuilds it."""
+    text = (REPO_ROOT / "scripts" / "release-all.sh").read_text(encoding="utf-8")
+    assert "--skip-app-build) SKIP_APP_BUILD=true" in text
+    assert 'DMG_ARGS+=(--skip-app-build)' in text
+    assert '"$SKIP_APP_BUILD" = true ]; then\n  export FICHERO_BUILD_NUMBER="${FICHERO_BUILD_NUMBER:-$(project_setting CURRENT_PROJECT_VERSION)}"' in text

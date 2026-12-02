@@ -9,7 +9,7 @@ set -euo pipefail
 # Usage:
 #   scripts/release-all.sh [--skip-dmg] [--skip-notarize]
 #                          [--skip-testflight | --skip-mac-testflight | --skip-ios-testflight]
-#                          [--mac-only | --ios-only] [--github] [--draft]
+#                          [--skip-app-build] [--mac-only | --ios-only] [--github] [--draft]
 #                          [--dev | --public | --tier <release|beta|alpha|dev>]
 # Default (no flag) = --dev (owner 2026-11-17: "only push --dev by default"): one dev DMG
 # (ALL features), published as a GitHub PRE-RELEASE on the Sparkle dev channel, no site deploy.
@@ -172,6 +172,7 @@ preflight_codesign_access() {
 
 SKIP_DMG=false
 SKIP_NOTARIZE=false
+SKIP_APP_BUILD=false
 RUN_MAC_TESTFLIGHT=true
 RUN_IOS_TESTFLIGHT=true
 RUN_GITHUB=false
@@ -187,6 +188,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --skip-dmg) SKIP_DMG=true ;;
     --skip-notarize) SKIP_NOTARIZE=true ;;
+    --skip-app-build) SKIP_APP_BUILD=true ;;  # resume a run after the app is built and staged: the DMG stage packages it
     --skip-testflight)
       RUN_MAC_TESTFLIGHT=false
       RUN_IOS_TESTFLIGHT=false
@@ -284,7 +286,9 @@ echo "Sparkle feed: $SPARKLE_FEED_URL"
 # build number is one above BOTH the local stamp and every published build
 # (live appcast + release tags), pinned version or not. A TestFlight-only or
 # publish-only run keeps the build of the DMG it goes with.
-if [ "$SKIP_DMG" = false ]; then
+if [ "$SKIP_DMG" = false ] && [ "$SKIP_APP_BUILD" = true ]; then
+  export FICHERO_BUILD_NUMBER="${FICHERO_BUILD_NUMBER:-$(project_setting CURRENT_PROJECT_VERSION)}"  # the staged app keeps its build number
+elif [ "$SKIP_DMG" = false ]; then
   NEXT_BUILD="$(guard next-build)" || { echo "error: cannot choose a build number (see above)." >&2; exit 1; }
   export FICHERO_BUILD_NUMBER="${FICHERO_BUILD_NUMBER:-$NEXT_BUILD}"
 fi
@@ -300,31 +304,32 @@ echo
 echo "── Preflight: release notes for $NOTES_VERSION (auto-generated when none are hand-written) ──"
 guard auto-notes "$NOTES_VERSION"
 
-# ── Auto-stamp the dated release version (once, up front) ────────────────────
-# Stamp TODAY's date across frontend + backend before any build path runs, so
-# both the DMG and the TestFlight archive carry the same auto-incremented dated
-# version. Opt out by exporting FICHERO_RELEASE_VERSION (operator controls it);
-# channel defaults to the numeric release version. Set FICHERO_RELEASE_BETA=1
-# only for an explicitly requested prerelease suffix. We
-# export FICHERO_RELEASE_VERSION afterward so the nested build-release-dmg.sh
-# sees the version already set and does not re-stamp.
+# ── Stamp the release version (once, up front) ───────────────────────────────
+# Stamp across frontend + backend before any build path runs, so both the DMG and the
+# TestFlight archive carry the same version. FICHERO_RELEASE_VERSION=<ver> stamps <ver> (a bare date takes the next free same-day number) and check-stamp refuses a different stamp
+# (set-release-version.sh <ver>); without it, TODAY's dated version (channel defaults to the
+# numeric release version; FICHERO_RELEASE_BETA=1 only for an explicitly requested prerelease
+# suffix). After the stamp MARKETING_VERSION and the engine version must both equal it, else the
+# run refuses. FICHERO_RELEASE_VERSION is exported afterward so the nested build-release-dmg.sh
+# stamps the same version again (same build number).
+echo
+STAMP_ARGS=()
 if [ -n "${FICHERO_RELEASE_VERSION:-}" ]; then
-  echo
-  echo "── Version: FICHERO_RELEASE_VERSION=$FICHERO_RELEASE_VERSION set — not auto-stamping the date ──"
-  if [ -n "${FICHERO_BUILD_NUMBER:-}" ]; then
-    sed -i '' -E "s/^CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $FICHERO_BUILD_NUMBER/" \
-      "$ROOT_DIR/fichero/Configs/Version.xcconfig"
-    echo "  build number: $(project_setting CURRENT_PROJECT_VERSION)"
-  fi
+  echo "── Version: stamp FICHERO_RELEASE_VERSION=$FICHERO_RELEASE_VERSION ──"
+  STAMP_ARGS+=("$FICHERO_RELEASE_VERSION")
 else
-  echo
   echo "── Version: auto-stamp dated release ──"
-  STAMP_ARGS=()
   [ "${FICHERO_RELEASE_BETA:-0}" = "1" ] && STAMP_ARGS+=(--beta)
-  "$ROOT_DIR/scripts/set-release-version.sh" "${STAMP_ARGS[@]+"${STAMP_ARGS[@]}"}"
-  # Pin the just-stamped MARKETING_VERSION so downstream scripts don't re-stamp.
-  export FICHERO_RELEASE_VERSION="$(project_setting MARKETING_VERSION)"
 fi
+# A publish-only run keeps the build number of the DMG it goes with.
+if [ "$SKIP_DMG" = true ] && [ -z "${FICHERO_BUILD_NUMBER:-}" ]; then
+  export FICHERO_BUILD_NUMBER="$(project_setting CURRENT_PROJECT_VERSION)"
+fi
+WANT_VERSION="${FICHERO_RELEASE_VERSION:-}"
+"$ROOT_DIR/scripts/set-release-version.sh" "${STAMP_ARGS[@]+"${STAMP_ARGS[@]}"}"
+export FICHERO_RELEASE_VERSION="$(project_setting MARKETING_VERSION)"
+# A requested version is checked as asked, never as stamped: a bare date that restamps as .N refuses.
+guard check-stamp "${WANT_VERSION:-$FICHERO_RELEASE_VERSION}" || exit 1
 REL_LABEL="Fichero $FICHERO_RELEASE_VERSION ($(project_setting CURRENT_PROJECT_VERSION))"
 if [ "$SKIP_DMG" = false ]; then
   guard check-build "$(project_setting CURRENT_PROJECT_VERSION)" || exit 1
@@ -567,6 +572,7 @@ if [ "$SKIP_DMG" = false ]; then
     echo
     echo "── DMG [$DMG_TIER → $(basename "$TIER_DMG_PATH")]: build + Developer ID sign ──"
     DMG_ARGS=(--skip-backend)
+    if [ "$SKIP_APP_BUILD" = true ]; then DMG_ARGS+=(--skip-app-build); fi
     # `if`, not `[ … ] && …`. This script is `set -euo pipefail`, so a bare
     # test-and-append whose test fails IS a failing statement and would abort
     # the release the moment somebody passed --skip-notarize.

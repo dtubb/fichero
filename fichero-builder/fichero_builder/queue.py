@@ -283,6 +283,12 @@ def workers(root) -> int:
     return int(tomllib.loads(f.read_text()).get("queue", {}).get("workers", 1)) if f.is_file() else 1
 
 
+def worker_slots(root, lanes_n: int) -> int:
+    """How many sessions the loop may run at once: one per lane at least, but `[queue].workers = 0` is no new start at all."""
+    w = workers(root)
+    return 0 if w == 0 else max(w, lanes_n)
+
+
 def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], waits: list[str] | None = None, kind: str = "worker",
         hold: bool | None = None, pane: str = "", maintainer: bool | None = None, role: str = "", milestone: str = "",
         batch: bool = False, alone: bool = False) -> str:
@@ -4769,7 +4775,7 @@ def main(a) -> int:
             print(f"REFUSED: the rules file cannot run the queue: {e}")
             return 1
         lanes_n = max(1, a.lanes)
-        return run(procs, workers_n=max(workers(a.root), lanes_n), push=a.push, lanes_n=lanes_n, tick_s=a.tick, once=a.once, forever=not a.once,
+        return run(procs, workers_n=worker_slots(a.root, lanes_n), push=a.push, lanes_n=lanes_n, tick_s=a.tick, once=a.once, forever=not a.once,
                    heartbeat=getattr(a, "heartbeat", False))
     for row in table():
         print("\t".join(row))

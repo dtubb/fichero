@@ -817,3 +817,10 @@ def test_a_day_cap_park_the_raised_cap_clears_blocks_nothing_and_any_other_park_
     refused = {**park, "what": "park: the provider refused for quota or credit"}
     assert not queue.day_cap_park_cleared(cost + [refused], "c", 800.0, day), "a provider refusal is still a person's call"
     assert not queue.day_cap_park_cleared(cost, "c", 800.0, day), "no park at all"
+
+
+def test_workers_zero_starts_nothing_while_other_counts_keep_one_per_lane(tmp_path):
+    """dev-workflows.queue.workers-zero-stops-starts: `[queue].workers = 0` is no start; any other count still gives every lane a slot."""
+    for n, lanes, want in ((0, 3, 0), (1, 3, 3), (4, 2, 4)):
+        (tmp_path / "harness.toml").write_text(f"[queue]\nworkers = {n}\n")
+        assert queue.worker_slots(tmp_path, lanes) == want

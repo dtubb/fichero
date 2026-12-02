@@ -104,22 +104,6 @@ def test_create_github_release_steps() -> None:
         assert marker in text, f"create-github-release.sh missing step {marker!r}"
 
 
-def test_nightly_release_tracks_daily_prerelease_flow() -> None:
-    text = _script_text(NIGHTLY_RELEASE)
-    assert 'TAG="daily-$TODAY"' in text
-    assert 'TITLE="Nightly $TAG"' in text
-    assert "gh release view" in text
-    assert "gh release edit" in text
-    assert "gh release create" in text
-    assert "--prerelease" in text
-    assert "--clobber" in text
-
-
-# ---------------------------------------------------------------------------
-# Key features present
-# ---------------------------------------------------------------------------
-
-
 def test_build_release_has_dry_run_flag() -> None:
     text = _script_text(BUILD_RELEASE)
     assert "--dry-run" in text
@@ -224,20 +208,12 @@ def test_create_release_has_dry_run_flag() -> None:
     assert "run_or_dry" in text
 
 
-def test_nightly_release_builds_changelog_from_merged_prs() -> None:
+def test_nightly_release_is_a_builder_release_call_and_never_pushes_main() -> None:
+    """release.nightly.one-command: the script is one `builder release` call on integration."""
     text = _script_text(NIGHTLY_RELEASE)
-    assert "gh pr list --state merged" in text
-    assert 'merged:>=$TODAY' in text
-    assert "## Merged today" in text
-    assert "_No PRs merged on $TODAY._" in text
-
-
-def test_nightly_release_has_dry_run_and_skip_build_flags() -> None:
-    text = _script_text(NIGHTLY_RELEASE)
-    assert "--dry-run" in text
-    assert "--skip-build" in text
-    assert "run()" in text
-    assert 'run "$DEV" build-all' in text
+    assert "fichero_builder release" in text
+    assert "--branch integration" in text
+    assert "git " + "push" not in text, "main is merged by PR, never pushed"
 
 
 def test_build_release_guards_openapi_skip() -> None:
