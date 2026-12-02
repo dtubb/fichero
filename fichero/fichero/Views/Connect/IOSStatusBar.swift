@@ -24,22 +24,10 @@ struct IOSStatusBar<Buttons: View>: View {
     }
 }
 
-/// A Reconnect button that is disabled while its retry runs.
-struct ReconnectButton<Label: View>: View {
-    let onRetry: @MainActor () async -> Void
-    @ViewBuilder let label: () -> Label
-
-    @State private var reconnecting = false
-
-    var body: some View {
-        Button {
-            reconnecting = true
-            Task {
-                await onRetry()
-                reconnecting = false
-            }
-        } label: { label() }
-        .disabled(reconnecting)
+#Preview {
+    IOSStatusBar(sentence: "Not connected to Studio Mac.") {
+        Button("Reconnect") {}
+        Button("Change Server…") {}
     }
 }
 #endif
