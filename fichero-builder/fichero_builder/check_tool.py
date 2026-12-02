@@ -558,11 +558,33 @@ def _runners_for_base(cfg: Config) -> tuple:
 ROW_FRESH_S = 600  # a runner's latest row older than this says nothing about its load now
 
 
+ROW_TAIL_BYTES = 1 << 20  # runner rows are written every 30-300 s per runner: the last ROW_FRESH_S of them are in the journal's last MiB
+
+
 def _runner_rows() -> dict:
-    """runner -> its latest journal `runner` row, when under ROW_FRESH_S old (the rows the loop's probe writes, as fleet reads them)."""
+    """runner -> its latest journal `runner` row, when under ROW_FRESH_S old. Reads only the journal's last ROW_TAIL_BYTES (the file is
+    100+ MB and every ladder process calls this): a partial first line is dropped, a line that does not parse is skipped."""
     from fichero_builder import fleet
-    now = time.time()
-    return {n: v["row"] for n, v in fleet._runner_streaks(fleet.rows()).items() if now - fleet._ts(v["row"].get("ts")) < ROW_FRESH_S}
+    try:
+        with journal.path().open("rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - ROW_TAIL_BYTES))
+            tail = f.read()
+    except OSError:
+        return {}
+    lines = tail.split(b"\n")[1:] if size > ROW_TAIL_BYTES else tail.split(b"\n")
+    now, out = time.time(), {}
+    for ln in lines:
+        if b'"event": "runner"' not in ln:
+            continue
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and r.get("runner") and now - fleet._ts(r.get("ts")) < ROW_FRESH_S:
+            out[r["runner"]] = r  # file order: the last one wins
+    return out
 
 
 def by_idleness(entries: tuple, cfg: Config) -> tuple:

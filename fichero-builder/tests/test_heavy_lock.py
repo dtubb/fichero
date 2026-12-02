@@ -328,5 +328,24 @@ def test_a_ladder_keeps_its_own_runner_first_and_tries_the_idlest_next(monkeypat
     from fichero_builder import check_tool
     monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": _row_of(6.0), "m1:~/g": _row_of(7.9), "m4:~/g": _row_of(1.0)})
     cfg = check_tool.Config(remotes=("imac:~/g", "m1:~/g", "m4:~/g"))
-    check_tool.SLOT[0] = 0
+    monkeypatch.setattr(check_tool.SLOT, "v", [0])
+    monkeypatch.setattr(check_tool, "_DEAD", {})
     assert check_tool._runners_for_slot(cfg) == ("imac:~/g", "m4:~/g", "m1:~/g")
+
+
+def test_runner_rows_reads_only_the_journals_tail_and_only_fresh_rows(tmp_path, monkeypatch):
+    """The journal is 100+ MB and every ladder process asks for the rows: only the last ROW_TAIL_BYTES are read (a cut first line is
+    dropped), the last row per runner wins, and a row older than ROW_FRESH_S is not used."""
+    import json
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(check_tool, "ROW_TAIL_BYTES", 400)
+    now = time.time()
+    f = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t))  # noqa: E731
+    old_beyond_tail = {"event": "runner", "runner": "far:~/g", "ts": f(now), "load": 1, "cores": 4}
+    lines = [old_beyond_tail] + [{"event": "alert", "ts": f(now), "what": "x" * 80}] * 6 + [
+        {"event": "runner", "runner": "a:~/g", "ts": f(now - 5), "load": 9, "cores": 4},
+        {"event": "runner", "runner": "a:~/g", "ts": f(now - 1), "load": 2, "cores": 4},
+        {"event": "runner", "runner": "stale:~/g", "ts": f(now - 3600), "load": 0, "cores": 4}]
+    journal.path().write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in lines))
+    rows = check_tool._runner_rows()
+    assert set(rows) == {"a:~/g"} and rows["a:~/g"]["load"] == 2
