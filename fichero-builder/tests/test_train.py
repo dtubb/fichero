@@ -60,6 +60,7 @@ def test_the_extra_runs_never_pass_ceil_log2_n_plus_one(n):
 def test_two_culprits_are_both_sent_back_by_a_second_search_and_the_rest_lands():
     r = World(bad={"b", "d"}).go(["a", "b", "c", "d"])
     assert set(r.back) == {"l/b", "l/d"} and r.landed == ["l/a", "l/c"] and r.result == "red" and not r.again
+    assert r.extra_runs <= 2 * train.budget(4), "each culprit costs at most one bisect's runs"
 
 
 def test_a_rest_still_red_after_three_culprit_searches_lands_nothing_unjudged():
@@ -853,3 +854,52 @@ def test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_en
         cand, _bad = _merge([h])
         ok, _said = rung("guards", cand)
         assert ok and (set(seen[-1]) - {"GET /old"} == set(rows)) is kept, (rows, seen[-1])
+
+
+def _real_rung(monkeypatch, tmp_path, swift_results):
+    """`real_runners`' rung over a one-commit repo, with every runner call replaced: `swift_tests` answers from `swift_results` in turn."""
+    import subprocess as sp
+    from fichero_builder import check_tool, jail, journal, land_tool
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r = tmp_path / f"r{len(list(tmp_path.glob('r*')))}"
+    r.mkdir()
+    sp.run(["git", "init", "-q", "-b", "integration", str(r)], check=True)
+    sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base"], check=True)
+    head = sp.run(["git", "-C", str(r), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    cfg = check_tool.Config(build_remote="imac:/g1", remotes=("imac:/g1", "air:/g"))
+    calls = []
+    monkeypatch.setattr(check_tool, "load", lambda pinned: cfg)
+    monkeypatch.setattr(jail, "load", lambda pinned: None)
+    monkeypatch.setattr(check_tool, "_jail_enter", lambda j: None)
+    monkeypatch.setattr(check_tool, "_jail_exit", lambda: None)
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tmp_path / "tree"))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool, "contract_types", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool, "swift_affected", lambda *a, **k: ["T/S"])
+    monkeypatch.setattr(land_tool, "resolve_branch", lambda repo, branch: head)
+
+    def swift_tests(tree, c, sel, left):
+        calls.append(c.build_remote)
+        return swift_results.pop(0)
+    monkeypatch.setattr(check_tool, "swift_tests", swift_tests)
+    merge, rung, _ = train.real_runners(r, "integration", "pin", "t")
+    return rung, head, calls
+
+
+def test_a_swift_run_that_did_not_run_is_retried_on_another_runner_and_a_second_not_run_is_held_never_red(monkeypatch, tmp_path):
+    """Any `not_run` row that is not ok (not only the 'could not run the tests' text) goes to the other runner once; a second one is held."""
+    not_run = {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: the runner's build tree is gone"}
+    rung, head, calls = _real_rung(monkeypatch, tmp_path, [dict(not_run), {"ok": True, "results": [{}], "stdout_tail": "ok"}])
+    ok, _ = rung("swift-tests", head)
+    assert ok is True and calls == ["imac:/g1", "air:/g"], "retried once on the other runner, whose green stands"
+    rung, head, calls = _real_rung(monkeypatch, tmp_path, [dict(not_run), dict(not_run)])
+    ok, out = rung("swift-tests", head)
+    assert ok is None and "NOT RUN" in out and calls == ["imac:/g1", "air:/g"], "still not run: held (None), never red"
+
+
+def test_a_check_that_did_not_run_is_held_not_red_for_every_rung(monkeypatch, tmp_path):
+    from fichero_builder import check_tool
+    rung, head, _ = _real_rung(monkeypatch, tmp_path, [])
+    monkeypatch.setattr(check_tool, "build", lambda *a, **k: {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: no runner image"})
+    ok, out = rung("build", head)
+    assert ok is None and "NOT RUN" in out
