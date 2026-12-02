@@ -131,7 +131,12 @@ class SlurmTarget:
         if job_key is None:
             return []
         log = f"{self._dir(job_key)}/slurm-{far_id}.out"
-        return self._run(["tail", "-n", str(n), log]).splitlines()
+        try:
+            return self._run(["tail", "-n", str(n), log]).splitlines()
+        except ConnectionLost:
+            raise
+        except SlurmError:
+            return []  # a task that never started (node failure, cancelled in the queue) has no log; the state's words say why
 
     def cancel(self, far_id: str) -> None:
         self._run(["scancel", far_id])
