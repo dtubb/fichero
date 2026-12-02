@@ -39,6 +39,8 @@ from fichero_server.api.routes.auth.accounts import (
     _require_owner_or_bootstrap,
 )
 from fichero_server.workflows.remote_jobs import (
+    CLUSTERS_SETTING_KEY,
+    load_clusters as _load_clusters,
     HpcClusterConfig,
     HpcConfigError,
     build_bundle_manifest,
@@ -51,7 +53,6 @@ logger = logging.getLogger(__name__)
 # One key-value row holds every configured cluster as a JSON object keyed by
 # cluster_id. Cheap, migration-free persistence for the first slice; a
 # dedicated table can replace this later without changing the route contract.
-_CLUSTERS_SETTING_KEY = "hpc.clusters"
 
 
 router = APIRouter(dependencies=[Depends(_require_authenticated_or_bootstrap)])
@@ -66,20 +67,8 @@ router = APIRouter(dependencies=[Depends(_require_authenticated_or_bootstrap)])
 # =============================================================================
 
 
-def _load_clusters(app_db: AppDatabase) -> dict[str, dict]:
-    raw = app_db.get_setting(_CLUSTERS_SETTING_KEY)
-    if not raw:
-        return {}
-    try:
-        data = json.loads(raw)
-    except (ValueError, TypeError):
-        logger.warning("hpc: stored clusters blob is not valid JSON; ignoring")
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
 def _save_clusters(app_db: AppDatabase, clusters: dict[str, dict]) -> None:
-    app_db.set_setting(_CLUSTERS_SETTING_KEY, json.dumps(clusters, sort_keys=True))
+    app_db.set_setting(CLUSTERS_SETTING_KEY, json.dumps(clusters, sort_keys=True))
 
 
 def _broadcast_hpc_change() -> None:

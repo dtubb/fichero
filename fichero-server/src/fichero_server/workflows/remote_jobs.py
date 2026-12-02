@@ -12,9 +12,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 import json
+import logging
 import shlex
 
 from fichero_server.workflows.run_status import RunStatus
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -245,6 +248,22 @@ class HpcClusterConfig:
         """Run-scoped remote workdir — ``<base>/fichero/runs/<run_id>`` (§2)."""
         base = self.remote_base_dir.rstrip("/")
         return f"{base}/fichero/runs/{run_id}"
+
+#: The app setting that holds every configured cluster, as `{cluster_id: HpcClusterConfig.to_public_dict()}`.
+CLUSTERS_SETTING_KEY = "hpc.clusters"
+
+
+def load_clusters(app_db: Any) -> dict[str, dict[str, Any]]:
+    """The stored clusters (the one reader: the Settings routes and a run's target both use it)."""
+    raw = app_db.get_setting(CLUSTERS_SETTING_KEY)
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+    except (ValueError, TypeError):
+        logger.warning("hpc: stored clusters blob is not valid JSON; ignoring")
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 # =============================================================================

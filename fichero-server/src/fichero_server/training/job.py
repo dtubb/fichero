@@ -154,7 +154,9 @@ def _target_for(place: str) -> Callable[[], Any]:
         return HfJobsTarget
     from fichero_server.remote_read.job import cluster_target
 
-    return cluster_target(place)  # no key yet: refused by name (#5238); tests and the live run inject the target
+    from fichero_server.remote_read.slurm_target import SlurmTrainTarget
+
+    return cluster_target(place, SlurmTrainTarget)
 
 
 def _place_words(target: Any, place: str) -> str:

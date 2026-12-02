@@ -144,15 +144,22 @@ def _adapter_pins(adapter: str, base: str) -> dict[str, str]:
     return {"adapter_revision": str(found["sha"]), "model_revision": str(root["sha"])}
 
 
-def cluster_target(cluster_id: str) -> Callable[[], Any]:
-    """The target for a Slurm cluster. ponytail: the Keychain key and the MFA prompt passed through the app
-    (#5238) are not built, so a cluster is refused by name here; tests and the live run inject the target."""
-    from fichero_server.remote_read.slurm_target import NoKey
+def cluster_target(cluster_id: str, target_class: type | None = None) -> Callable[[], Any]:
+    """The target for a stored Slurm cluster, over the one connection `sign-in` opened (`compute.hpc.slurm-target`). A cluster
+    that is not set up, or has no key, is refused by name (`NoKey`) when the target is built, never a password prompt."""
+    from fichero_server.db.app import get_app_db
+    from fichero_server.remote_read.slurm_target import NoKey, SlurmReadTarget, SshShell
+    from fichero_server.remote_read.ssh_prompts import cluster_key_path, control_dir
+    from fichero_server.workflows.remote_jobs import HpcClusterConfig, load_clusters
 
-    def refuse() -> Any:
-        raise NoKey(f"cluster {cluster_id}: the app's key and sign-in step are not built yet (#5238)")
+    def build() -> Any:
+        stored = load_clusters(get_app_db()).get(cluster_id)
+        if stored is None:
+            raise NoKey(f"cluster {cluster_id}: it is not set up in Settings (Compute)")
+        cluster = HpcClusterConfig.from_dict(stored)
+        return (target_class or SlurmReadTarget)(cluster, SshShell(cluster, cluster_key_path(cluster_id), control_dir()))
 
-    return refuse
+    return build
 
 
 def _refuse_unless_it_may_go(db: Any, request: ReadAtScaleRequest, stage: tuple[str, ...]) -> None:
