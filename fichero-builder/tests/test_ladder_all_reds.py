@@ -165,6 +165,35 @@ def test_the_head_run_and_the_base_runs_start_on_different_runners_at_the_same_t
     assert set(started.values()) == {"imac:~/g", "air:~/g"} and started["pytest-head"] != started["pytest-base"]
 
 
+def test_when_the_router_picks_the_base_runs_first_runner_the_base_runs_take_the_other_one(monkeypatch, tmp_path):
+    """#6589 review: the head run went to the router's pick (air, the slot ring's second runner) while the base runs still put air
+    first, so both queued on air's heavy lock. The base runs now put the head's pick last."""
+    from fichero_builder.check_tool import Config
+    cfg = Config(remotes=("imac:~/g", "air:~/g"))
+    started: dict = {}
+    both = threading.Barrier(2, timeout=10)
+
+    def fake_remote(name, argv, root, timeout_s, cfg, extra, cwd, remote=""):
+        started[name + ("-head" if str(root).endswith("/headtree") else "-base")] = remote
+        both.wait()  # a run that waited for the other one (the same runner's lock) would time out here
+        ok = str(root).endswith("/headtree")
+        return {"name": name, "ok": ok, "exit_code": 0, "stdout_tail": "" if ok else "FAILED t_test.py::test_a", "stderr_tail": "", "argv": [], "seconds": 0, "remote": remote}
+
+    head_tree, base_tree = tmp_path / "headtree", tmp_path / "basetree"
+    head_tree.mkdir()
+    monkeypatch.setattr(check_tool, "route", lambda *a, **k: "air:~/g")  # the router's pick: the base order's first runner
+    monkeypatch.setattr(check_tool, "_remote_run", fake_remote)
+    monkeypatch.setattr(check_tool, "_git", lambda *a, **k: {"ok": True, "stdout_tail": "abc\n", "stderr_tail": ""})
+    monkeypatch.setattr(check_tool, "_lines", lambda *a, **k: [])
+    monkeypatch.setattr(check_tool, "already_built_files", lambda *a, **k: set())
+    monkeypatch.setattr(check_tool, "data_only", lambda *a, **k: False)
+    monkeypatch.setattr(check_tool, "_mkdtemp", lambda *a, **k: str(base_tree))
+    monkeypatch.setattr(check_tool, "_DEAD", {})
+    r = check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, ["t_test.py"], cfg, head_tree=head_tree)
+    assert r["ok"]
+    assert started == {"pytest-head": "air:~/g", "pytest-base": "imac:~/g"}
+
+
 def test_with_one_runner_the_base_runs_wait_on_the_same_one(monkeypatch):
     from fichero_builder.check_tool import Config
     cfg = Config(remotes=("imac:~/g",))

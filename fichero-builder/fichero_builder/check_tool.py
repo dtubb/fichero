@@ -559,9 +559,13 @@ def _owned(cfg: Config) -> set:
 
 
 def _runners_for_base(cfg: Config) -> tuple:
-    """The runners in order for red-on-base's base runs: the first one holds the head run (its heavy lock), so the base runs start
-    on the next one; with one runner they wait on it."""
+    """The runners in order for red-on-base's base runs: the head run's runner (the router's pick, else the slot's first) holds its
+    heavy lock, so the base runs put it last; with one runner they wait on it."""
     r = _runners_for_slot(cfg)
+    if (head := HEAD_PICK.get(_KEY[0])) is not None:
+        head[0].wait()  # set by the head run's route, or when the head run ends
+        if head[1] in r:
+            return (*(x for x in r if x != head[1]), head[1])
     return r[1:] + r[:1]
 
 
@@ -923,9 +927,11 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
     (manager 2026-11-03: the iMac was off and the tests went red on the jail user's own home); nothing is told to a lane about it."""
     if not remote:
         return _local(name, argv, root, timeout_s, cfg, extra, cwd, log)
-    # local.flow.one-router: a head rung asks the router first; base runs keep following the head run's runner (ponytail: route them
-    # too, with that runner busy, if base runs ever queue)
+    # local.flow.one-router: a head rung asks the router first; base runs take the runners after the head run's (_runners_for_base)
     pick = "" if BASE_RUN[0] else route(argv, cfg, name, busy=_owned(cfg), heavy_=True, otherwise="slot order")
+    if not BASE_RUN[0] and (head := HEAD_PICK.get(_KEY[0])) is not None and not head[0].is_set():
+        head[1] = pick  # red-on-base's base runs put this runner last (_runners_for_base)
+        head[0].set()
     order = lambda: _runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick))  # noqa: E731
     runners, res, used, tried = order(), None, "", set()
     while (rem := next((x for x in order() if x not in tried and not _dead(x)), None)) is not None:  # re-read: a runner that just failed
@@ -2101,7 +2107,11 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
     # The pool's exit waits for the head run, so a refusal returns with no run left going.
     shipped = _MINE_ROOTS()  # the head thread records its remote copies here: this thread's set, dropped when the ladder ends
     pool = ThreadPoolExecutor(max_workers=1)
+    if files or also_green:  # the base runs wait for the head run's pick (or its end) before choosing a runner
+        HEAD_PICK[_KEY[0]] = [threading.Event(), ""]
     here_f = pool.submit(_in_thread, shipped, _KEY[0], green_runs, head_tree or root, files, also_green, cfg, timeout_s, slot=SLOT[0]) if files or also_green else None
+    if here_f:
+        here_f.add_done_callback(lambda _f, h=HEAD_PICK[_KEY[0]]: h[0].set())
     try:
         have = already_built_files(root, since, head, cfg)  # a proving test of a behaviour already there passes on base by design
         data_skipped: set[str] = set()
@@ -2149,6 +2159,7 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
         return {**here, "name": "red-on-base", **({"stdout_tail": "approved by the manager: " + "; ".join(approved) + "\n" + here.get("stdout_tail", "")} if approved else {})}
     finally:
         pool.shutdown(wait=True)
+        HEAD_PICK.pop(_KEY[0], None)
         drop_tree(root, base)
 
 
@@ -2193,6 +2204,7 @@ ACTIVITY = _no_activity  # `builder check` and the chain set this to a journal w
 BASE_RUN = _PerThread(False)  # this thread runs red-on-base's base tests: _run takes the runners after the head run's
 _KEY = _PerThread("")  # the running ladder's key, for its rung rows
 HELD: set = set()  # the ladder slots held in this process now (work.ladder_slot adds and removes them): whose runner is busy
+HEAD_PICK: dict = {}  # ladder key -> [Event, runner]: red-on-base's head run's runner, set once it is chosen; the base runs put it last
 RED_STOOD: set = set()  # ladder keys whose retried red stood on another runner: the reds are the code's, so no more retries in that ladder
 SLOT = _PerThread(0)  # this thread's ladder slot (0 = `ladder`, 1 = `ladder-2`, ...): its first runner (_runners_for_slot); work.ladder_slot sets it
 REUSE = _PerThread(None)  # {rung name: its green row} from the SAME head, base and pinned copy: an approve resumes there, it does not start over
