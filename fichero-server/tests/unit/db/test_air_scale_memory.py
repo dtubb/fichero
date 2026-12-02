@@ -52,10 +52,29 @@ ALL_KNOWS_DONE = ("split-pages", "find-regions", "find-lines", "read-a-line", "r
 #: A 63-page folder's pages, in a library of 20k cut pages (the old read: +849 MiB here, +1.2 GiB at 70k). `unit_of_work_ids`
 #: still costs the library: this bounds the metadata, which is the rest.
 CUT_FOLDER_PEAK_MIB = 250
+#: The bulk SQL that builds a library runs on a connection of its own with this DuckDB limit, not the share the engine
+#: gives an instance: in a whole-suite run the test process holds other instances, and the share left (256 MiB with eight
+#: open, the GitHub engine job of 2026-12-02) failed the cut pages' UPDATE before any test ran.
+BUILD_MEMORY_LIMIT = "1GiB"
+#: What building a library needs free: its peak (1.4 GB for the 70k library on an M1 Pro) and room for the rest of the
+#: machine. Under it the build is not started: an 8 GB runner under memory pressure died of SIGBUS mid-build.
+BUILD_NEEDS_FREE_BYTES = 3 * GIB
+
+
+def _room_to_build(docs: int) -> None:
+    """Skip, naming both figures, when this machine cannot hand out what a build needs now; an unreadable figure builds."""
+    from fichero_server.execution.throttle import memory_available_bytes
+
+    free = memory_available_bytes()
+    if free is not None and free < BUILD_NEEDS_FREE_BYTES:
+        pytest.skip(f"building the {docs:,}-document library needs about {BUILD_NEEDS_FREE_BYTES / GIB:.0f} GB free; this "
+                    f"machine has {free / GIB:.1f} GB free now (a build under memory pressure dies of SIGBUS)")
 
 
 def _build(path: Path, docs: int = DOCS, cut: bool = False) -> None:
     """The library, written in SQL (a minute, not ten): rows the model reads back, ids `box<b>`, `f<n>`, `p<n>_<p>`."""
+    import duckdb
+
     from fichero_server.db import Database
     from fichero_server.models import Artifact, ContentRepresentation, DocType, Document, FileType
     from fichero_server.models.anchors import SourceAnchor
@@ -69,7 +88,8 @@ def _build(path: Path, docs: int = DOCS, cut: bool = False) -> None:
     db.save(Segment(id="tmpl", document_id="tmpl", pass_id="tmpl", kind="line", anchor=anchor, bbox_x=0.1, bbox_y=0.1, bbox_w=0.6,
                     bbox_h=0.05, tile="t", doc_kind="tmpl:line", provenance_kind=ProvenanceKind.workflow))
     db.save(ContentRepresentation(id="tmpl", document_id="tmpl", segment_id="tmpl", kind="transcription", content="texto", source_anchor=anchor))
-    c, folders = db.conn, docs // PAGES_PER_FOLDER
+    db.close()  # the schema and the template rows; the bulk rows go in on the build's own connection (BUILD_MEMORY_LIMIT)
+    c, folders = duckdb.connect(str(path), config={"memory_limit": BUILD_MEMORY_LIMIT}), docs // PAGES_PER_FOLDER
     c.execute("""INSERT INTO documents SELECT documents.* REPLACE ('box'||b AS id, NULL AS parent_id, 'folder' AS doc_type,
                  NULL AS file_type, 'B'||b AS name) FROM documents, range(2) t(b) WHERE id = 'tmpl'""")
     c.execute(f"""INSERT INTO documents SELECT documents.* REPLACE ('f'||f AS id, 'box'||(f % 2) AS parent_id,
@@ -110,11 +130,12 @@ def _build(path: Path, docs: int = DOCS, cut: bool = False) -> None:
         c.execute(f"DELETE FROM {table} WHERE id = 'tmpl'")
     c.execute("DELETE FROM documents WHERE id = 'tmpl'")
     c.execute("CHECKPOINT")
-    db.close()
+    c.close()
 
 
 @pytest.fixture(scope="module")
 def built_library(tmp_path_factory) -> Path:
+    _room_to_build(DOCS)
     path = tmp_path_factory.mktemp("air-build") / "fichero.duckdb"
     _build(path)
     return path
@@ -274,6 +295,7 @@ def probed(built_library, tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def cut_library(tmp_path_factory) -> Path:
+    _room_to_build(20_000)
     path = tmp_path_factory.mktemp("air-cut") / "fichero.duckdb"
     _build(path, docs=20_000, cut=True)
     return path
