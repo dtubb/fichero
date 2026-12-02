@@ -772,6 +772,7 @@ def test_a_prediction_that_hits_a_runtime_error_does_not_kill_the_watcher(root):
 def test_the_prediction_judges_with_the_runs_pinned_copy_and_never_makes_one(root, monkeypatch):
     from fichero_builder import check_tool, queue
     seen = {}
+    monkeypatch.setattr(run, "merge_refusal", lambda w, p: "")
     monkeypatch.setattr(queue, "precheck", lambda r, w, h, pinned="": seen.update(pinned=pinned) or (0, "ok"))
     monkeypatch.setattr(check_tool, "load", lambda p: object())
     monkeypatch.setattr(queue, "changed_files", lambda w, h, cfg: ("a", "b", []))
@@ -780,6 +781,7 @@ def test_the_prediction_judges_with_the_runs_pinned_copy_and_never_makes_one(roo
 
 def test_a_refused_precheck_is_not_a_red_to_fix(root, monkeypatch):
     from fichero_builder import queue
+    monkeypatch.setattr(run, "merge_refusal", lambda w, p: "")
     monkeypatch.setattr(queue, "precheck", lambda *a, **k: (2, "REFUSED: no merge base"))
     assert run.predict_red(root, root / "wt", "abc", root / "pin") == ""
 
