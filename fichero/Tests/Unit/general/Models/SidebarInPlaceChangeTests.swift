@@ -43,10 +43,7 @@ struct SidebarInPlaceChangeTests {
 
     @Test("the menu import path asks the store for the live-delivery refresh")
     func menuImportUsesLiveDeliveryRefresh() throws {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("fichero/Views/Sidebar/Components/SidebarActions.swift")
-        let source = try String(contentsOf: url, encoding: .utf8)
+        let source = try AppSource.text("Views/Sidebar/Components/SidebarActions.swift")
         #expect(source.contains("refreshUnlessLiveDelivery(streamConnected: library.changeStream.isConnected)"))
     }
 
