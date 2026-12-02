@@ -30,8 +30,18 @@ tier is finished when every line is `[OK]`, the spec is APPROVED and each line h
 7. **The rest**: search, export, explore, sharing, iOS.
 
 Alongside: the reds on integration, the owner's bugs and the builder's own speed. The other areas' lanes are held.
-The sections below still describe the 2026-11-28 order; the full rewrite to this order follows the source and runner
-audits.
+
+**Updated 2026-12-01: five milestones.** The owner's order of 2026-11-30, as the masterplan step was given it, has five
+milestones: 1. the source model, 2. the runner (recipe runner, workflow runner, Activity), 3. segments, 4. structured
+data and entity cards on the attributes system, 5. the rest. Builder speed and the reuse-first rule (one-path) run
+alongside. It differs from the seven tiers above in one place: structured data comes fourth, before reading and
+recipes, which are now the first of the rest. Section 1 opens with the five milestones, their specs, their build-order
+steps, what is done and what is next; section 7 gives the reasons; `specs/roadmap.yaml` and `specs/build-order.md` hold
+the same order. Section 16 is the old `SPEC-PLAN.md`, the map from pipeline stage to spec. Three audits this order
+rests on had not landed when this was written: source-audit-1 and spec-approval-1 (they fold three source specs into
+others, delete the old source plans and build notes, and give about twenty source specs a build order) and
+runner-audit-1 (no commits yet). Their counts are not used below; each milestone says what it waits on. Sections 2 to
+6 and 8 to 15 still describe the 2026-11-28 phases.
 
 **The new 1.0 date: planned for on or about Sunday 23 May 2027. The range is late April to mid-July 2027.** It was
 18 April. Four answers moved scope into 1.0 (the Models window searching online for every step, training on Hugging
@@ -91,9 +101,122 @@ One thing the answers leave open: question 1 makes a Step the graph of Tools, an
 tools. What Compare and Teach take as the unit when a step's graph holds several tools (3.3 assumed "a Step uses one
 Tool") is not answered; 3.6's rule, that the measure belongs to the Step, holds either way.
 
+### 0.1 The owner's answers of 2026-12-01
+
+Questions 31 to 52 in `questions.yaml`, each answered on 2026-12-01. The ruling on each issue is also to be a comment on it
+(the manager's message of that day).
+
+| Q | The answer | Where it changes the plan |
+|---|---|---|
+| 31 | The tier 1 engine milestones are approved in intent: `observable-data-layer`, `audited-action-layer`, `engine-startup-lifecycle`, `importer`, `undo-trash-rollback`. `undo-trash-rollback` folds the safety specs (`safety/`, `ui/undo-everywhere.md`) into one current spec. `segment-representations`: slice 0 is approved; it may merge into `source-model` | 1.0 (milestone 1); `build-order.md`, tier 1 and line 10 |
+| 32 | A new milestone, `capture` (#373), with its own spec: the person and the researcher agent capture through one audited path | `build-order.md`, tier 7 planned; the spec is to be written |
+| 33 | #4609: PyMuPDF is replaced by pypdfium2 and pypdf now, as an early importer step | `build-order.md`, line 5 |
+| 34 | #5906 comes first in `source-model` | 1.0 (milestone 1); `build-order.md`, line 7 |
+| 35 | #5272: the engine is never kept warm between launches | `build-order.md`, line 4 |
+| 36 | #3929: litellm and botocore are dropped if unused | track engine-bugs |
+| 37 | #1847: the chat may change data, with a confirm | `build-order.md`, line 3 |
+| 38 | #3129: a request with no user is refused | `build-order.md`, line 3 |
+| 39 | #6749: a region has free key/value fields | `source/segment-metadata.md` |
+| 40 | #5078: a language is stored as a BCP 47 code and shown as a name | `source/languages-scripts-signs.md` |
+| 41 | #5115: the Inspector may offer actions; it never edits shapes or text | the Inspector's spec |
+| 42 | #5067: the pass reading gets a design note; the owner picks from it | none until the note is written |
+| 43 | #6518: hue is stored per region | segments (tier 3) |
+| 44 | #6509: regions map onto the selected rendition | segments (tier 3) |
+| 45 | #6514: Split is ⌥⌘S, Edit Points is ⌥⌘E | segments (tier 3) |
+| 46 | #6522: the wording is "Part of the Text" | segments (tier 3) |
+| 47 | #1798: bilingual text is kept, and tagged | `source/languages-scripts-signs.md` |
+| 48 | #4830: the NLP draft is off until the purge UI exists | none |
+| 49 | IIIF and the W3C annotation model are the first interchange | export (tier 7) |
+| 50 | #5544 is split | `build-order.md`, line 5 |
+| 51 | Builder: slow tests run nightly and each step runs a fast tier; GitHub Actions and Xcode Cloud take checks, within the `[ci]` caps; runners run flat out, limited by swap | 1.0 (Alongside); `build-order.md`, track builder-speed |
+| 52 | The affordances spec (`ui/affordances-and-commands.md`) is extended to the Source view and the editors | the shell (tier 7) |
+
 ---
 
 ## 1. The roadmap on one page
+
+### 1.0 The milestones in order (2026-12-01)
+
+A milestone is finished when every line of its specs is `[OK]` with a test, each spec is APPROVED, and its GitHub
+milestone is closed; only then does the next one get lanes. Counts are of `[OK]` and of `[GAP]`, `[PARTIAL]` or
+`[BROKEN]` tags in each spec on 2026-12-01 (legend lines included, so they are close, not exact). "Steps" counts the
+`Step` headings of the spec's build order. "Next" is the first step in that order: no spec marks its built steps in a
+way that can be counted, so what is done is read from the `[OK]` count.
+
+**1. The source model.** GitHub milestone `source-model`. Waits on source-audit-1, which gives the specs below without
+a build order one, folds `segment-representations.md` into `segments-and-geometry.md`, `line-editor.md` into
+`editable-reader.md`, and `segment-editor-crud.md` into `segment-editor.md`.
+
+| Spec | Status | Steps | OK / not | Next |
+|---|---|---|---|---|
+| `source/source-model.md` | APPROVED | 2 (and 9 ranked slices) | 12 / 28 | Step 1.2, one line pass (Step 1.1, one store and the anchor, is built) |
+| `source/segment-metadata.md` | DRAFT | 10 | 2 / 40 | Step 1.1, the segment answer carries every kept field |
+| `source/segment-actions.md` | DRAFT | 6 | 0 / 9 | Step 1.1, run a step on the selected segments (#6069) |
+| `source/ground-truth.md` | DRAFT | 3 | 4 / 12 | Step 1.1, ground truth on a reading and a region (#4947) |
+| `source/segments-and-geometry.md` | APPROVED | none | 64 / 64 | a build order (source-audit-1) |
+| `source/readings-and-apparatus.md` | APPROVED | none | 28 / 47 | a build order (source-audit-1) |
+| `source/languages-scripts-signs.md` | DRAFT | none | 11 / 26 | a build order (source-audit-1) |
+| `source/formats-and-training.md` | DRAFT | none | 21 / 46 | a build order (source-audit-1) |
+| `ui/layers-on-the-source.md` | DRAFT | none | 11 / 40 | a build order |
+
+The engine milestones this one stands on come first, approved in intent on 2026-12-01 (0.1, question 31): the observable
+data layer, the transport, the audited action layer, startup, the importer, and undo and trash (`build-order.md`, tier 1).
+Within `source-model`, #5906 is first (question 34).
+
+**2. The runner: recipe runner, workflow runner, Activity.** GitHub milestones `recipes-run` and `activity`. The
+workflow runner's failure and resume lines are in `runner-reliability.md`, its rows in `activity-pane.md`. Waits on
+runner-audit-1, which has no commits yet; the runner work in flight is on `lane-runner-reliability` (#6354, #7187).
+
+| Spec | Status | Steps | OK / not | Next |
+|---|---|---|---|---|
+| `compute/runner-reliability.md` | DRAFT | 16 (Stages 1 to 5) | 26 / 40 | Step 1.1, the pause-or-fail and retry columns (#6675) |
+| `source/recipes-run.md` | APPROVED | 22 | 56 / 35 | Step 1.1, dead claims requeue and release their lanes (#6203, #6213) |
+| `ui/activity-pane.md` | DRAFT | 89 | 150 / 235 | Step 1.1, the pane kind, the sidebar mode re-homed (#6441) |
+
+**3. Segments.** No GitHub milestone yet: the segment issues sit on `source-model`, and `roadmap.yaml` plans
+`segments-and-geometry`, `segment-editor` and `segment-representations` (the names the specs give). Until the issues
+move, the loop's first milestone with open issues is `source-model` and it takes segment issues before the runner's;
+moving them is the first triage step this order needs.
+
+| Spec | Status | Steps | OK / not | Next |
+|---|---|---|---|---|
+| `source/segment-editor.md` | APPROVED | none | 15 / 103 | one build order with the CRUD spec folded in (source-audit-1: 87 steps) |
+| `source/segment-editor-crud.md` | DRAFT | 40 | 0 / 120 | Step 1.1, N marquees, one audit row, one undo (#6412, #6419) |
+| `ui/segment-editor.md` | DRAFT | 23 | 30 / 61 | Step 1.1, merge joins geometry and readings |
+| `source/segment-representations.md` | DRAFT | none | 3 / 17 | folded into `segments-and-geometry.md` (source-audit-1) |
+| `source/line-editor.md` | DRAFT | none | 0 / 8 | folded into `editable-reader.md` (source-audit-1) |
+| `source/editable-reader.md` | DRAFT | none | 3 / 6 | a build order (source-audit-1) |
+
+**4. Structured data and entity cards on the attributes system.** No GitHub milestone yet; `roadmap.yaml` plans
+`structured-data`, `attributes-and-prototypes` and `kg-entities-and-statements`. The order of the work is the 20 ranked
+steps of `reviews/2026-11-30-things.md`, section 4.
+
+| Spec | Status | Steps | OK / not | Next |
+|---|---|---|---|---|
+| `source/structured-data.md` | DRAFT | 29 (Stages 1 to 6) | 4 / 61 | Step 1.1, a model cuts a run of pages into entries |
+| `source/attributes-and-prototypes.md` | PROPOSED | 12 | 16 / 21 | Step 1.1, declarations gain order, labels, inherits, source and levels |
+| `kg/kg-entities-and-statements.md` | DRAFT | 37 | 5 / 80 | Step 0.1, the review's map confirmed against the code (#6283) |
+| `ui/catalogue-table.md` | PROPOSED | 4 | 1 / 13 | Step 1.1, folders as rows with the effective prototype's columns |
+| `source/cataloguing.md` | DRAFT | none | 15 / 13 | a build order (source-audit-1 gives it 10 steps) |
+
+**5. The rest**, in this order: reading (read any hand, the readers, ground truth scored on marked pages), recipes
+(the Recipe Designer and the words recipe › step › tool), then the milestones of `build-order.md` from
+`image-enhancement` down, and the phases 2 to 5 below for the 1.0 dates.
+
+**Alongside.** `Builder` (`reviews/2026-11-30-builder-speed.md`) and `one-path` (`architecture/one-path.md`, DRAFT
+awaiting the owner, 69 steps in Stages 1 to 5, 2 / 87; next: Step 1.1, the unused log set-up and unreached engine
+modules). The builder's checks (0.1, question 51): slow tests nightly, a fast tier per step, GitHub Actions and
+Xcode Cloud taking checks within the `[ci]` caps, and runners run flat out, limited by swap.
+
+**Done and next, 2026-12-01.** Done: the order is in the three plans; structured data's and the card's earlier
+behaviours each have a step (#5636, #5365); one-path and the things review are written. Next: land source-audit-1
+and spec-approval-1 and recount milestone 1 and 3; write runner-audit-1; move the segment issues off `source-model`;
+then the lanes for milestone 1 only.
+
+The phases below are the 2026-11-28 plan's time boxes. Phase 1 holds milestones 1 to 3; milestone 4 is the phase
+`things` in `roadmap.yaml`; phases 2 to 5 are the rest.
+
+### 1.1 The ladder and the phases (2026-11-28)
 
 The ladder is the app's own channels (`harness/release-channels-and-feature-tiers.md`, #5299, answered 2026-10-04):
 **Dev → Alpha → Beta → Release**. An area climbs a rung when it passes that rung's test:
@@ -624,7 +747,24 @@ asks.
 
 ## 7. The master order (why this order)
 
-Each area stands on the one before.
+**Since 2026-12-01: the five milestones of section 1.0**, each finished before the next gets lanes.
+
+1. **The source model first.** Documents, pages, the segment store, attributes and kinds are what every other part
+   reads and writes. A segment, a run's output and a table row are all kept in it, so a change to it later is a change
+   to everything above it.
+2. **The runner second.** Every reading, segment and row the app makes is made by a run. Until a run pauses, resumes
+   and fails the same way on every runner, and Activity shows it as one row with its steps and jobs beneath, no later
+   milestone can be tested end to end.
+3. **Segments third.** The segment editor and the geometry stand on the store (1) and re-read through the runner (2).
+4. **Structured data and entity cards fourth.** Rows and cards are segments read under a kind's attributes: they need
+   the store's attributes (1), runs that cut and extract (2) and segments a person can correct (3).
+5. **The rest after**, in the order below, which is the 2026-11-28 order for what remains: reading, recipes, then the
+   shell, search, export, sharing and the knowledge graph.
+
+Builder speed and one-path run beside all five: a faster builder shortens every milestone, and removing a second path
+before building on the first keeps each milestone from being built twice.
+
+**The 2026-11-28 order, kept for the rest.** Each area stands on the one before.
 
 1. **Segments, then the runner, then Activity** (Phase 1). Every later feature reads or writes segments; the runner
    makes them; Activity is how anyone knows the runner works. Activity's tree needs the engine to record a tool
@@ -1035,7 +1175,7 @@ Questions already open in specs that this plan depends on: the eleven in `ui/win
 
 ## 14. The next 48 hours
 
-Kept as written on 2026-11-28. Item 8's read-only first pass was dropped by question 15's answer, and item 7 is the
+The next steps from 2026-12-01 are at the end of section 1.0. Kept as written on 2026-11-28. Item 8's read-only first pass was dropped by question 15's answer, and item 7 is the
 step that made the 2026-11-29 update.
 
 **Today, Saturday 28 November**
@@ -1131,3 +1271,131 @@ boxes for handwriting come from the reader's cuts (3.7); for print, the newer Ap
 "Write the missing specs" is one spec-lane step per phase, never a lane of its own: Phase 1, rows 4 and the Apple
 word-container question (into `spec-seg-metadata`); Phase 2, rows 5 to 8; Phase 3, the line-finder measure; Phase 4,
 rows 11, 13, 14; Phase 5, row 3; after 1.0, rows 1, 2, 9, 10 and the vector-store question.
+
+---
+
+## 16. The spec plan: which spec covers what (was `specs/SPEC-PLAN.md`)
+
+This section was `specs/SPEC-PLAN.md` until 2026-12-01, folded here so there is one plan; the spec paths are under
+`specs/`, and the order of work is section 1.0, not this list. The specs exist to be built against and tested against:
+get the spec right, then implement it, test it against the spec, then update the issues, milestones and the reference
+manual. This section is the map from the roadmap (`research-pipeline.md`) and the maintainer's programme of
+2026-10-03 to the specs. It names, for each part, the spec that owns it, how far it is built, and
+the specs still to write, in the order to write them.
+
+Status words: **built** (behaviours mostly [OK]), **partly built**, **specced** (DRAFT, mostly
+[GAP]), **no spec**.
+
+### The pipeline, stage by stage
+
+| Stage | Owning specs | Status | Gaps to spec |
+|---|---|---|---|
+| 1. Ingest and storage | `importer/importer.md`, `importer/capture-and-clip.md` (clips, phone photographs and the research agent's captures as one audited action; DRAFT 2026-12-01), `source/iiif.md`, `source/synced-folder.md`, `source/formats-and-training.md` | partly built; IIIF by reference specced | none new; IIIF by reference to build |
+| 2. Layout and segmentation | `source/image-preparation.md` (the Set Up step: find the page, split at the gutter, turn, blanks, check and correct, detectors and their training, time before Start; DRAFT rewritten 2026-10-29, #5382), `source/image-enhancement.md` (the ported OpenCV pixel steps as renditions; stains, ruling, show-through, versos, prompt fragments, the working rendition; DRAFT 2026-10-26, #6185), `ui/preview-image-editing.md` section T (the editor's tools, one icon each, on the picture; 2026-10-29), `source/segments-and-geometry.md`, `source/segment-editor.md`, `source/languages-scripts-signs.md` (direction), `source/maps-and-georeference.md` | partly built | **hand and style classification before reading** (a job in the registry; see `source.hand.*` in `readings-and-apparatus.md`): add as a job, no new spec |
+| 3. Reading the text | `source/models-chains-and-projects.md` (jobs, recipes, tiers, bake-off), `ai/local-runtimes.md`, `source/readings-and-apparatus.md`, `source/languages-scripts-signs.md` (MUFI, declared signs) | specced; runtimes partly built | none new |
+| 4. Cleaning and post-correction | `source/historical-text-normalization.md`, `source/readings-and-apparatus.md` (editorial facts), `source/formats-and-training.md` (TEI) | partly built | **character-level post-correction** (ByT5-class) as a job, with its A/B; add to the registry |
+| 5. Entities, relations, time, place | `kg/*`, `source/historical-text-normalization.md` (dates), `explore/time.md`, `explore/place.md` | partly built | **project gazetteer and canonical name list** (see below) |
+| 6. Grounding and maps | `source/maps-and-georeference.md`, `kg/kg-enrichment.md` | partly built | Wikidata and gazetteer enrichment at project level (below) |
+| 7. Curation and editing | `source/segment-editor.md`, `ui/segment-editor.md` (the tools: merge, knife, reassign, marker, paintbrush, outline from baseline, order, word and character cuts; DRAFT 2026-11-13), `source/line-editor.md`, `source/editable-reader.md`, `safety/*` | partly built | none new |
+| 8. Model adaptation | `compute/distillation.md` (the ONE loop for every recipe step: teach, correct, train, evaluate, run anywhere, publish; rewritten 2026-11-19), `compute/jobs-and-fine-tuning.md` (the job, the trainers, publishing), `compute/training-and-evaluation.md` (the sheet, the scorers, the A/B), `ui/models-and-compute-window.md` (its UI, the Models and Cluster window), `compute/remote-compute.md` | partly built for reading a line; specced for the other steps (`reviews/2026-11-19-distil-every-step-review.md`) | **the projects harness and the improvement loop** (below) |
+| 9. Knowledge and search | `kg/*`, `ui/search.md`, `explore/meaning.md`, `explore/networks.md` | partly built | graph embeddings as proposals: fold into `explore/networks.md` |
+| 10. Natural-language generation | `kg/kg-readable-representation.md` | partly built | **summaries that show, not tell** (below) |
+| 11. Publishing | `export/exporter.md`, `source/iiif.md` (published folders, static), `source/synced-folder.md` | partly built | **a public family-history site from a regional archive** (below) |
+
+Running all of it: `ui/activity-pane.md` (one job model, the workflow runner inside
+it, automatic reprocessing), `ai/local-runtimes.md` (how each model runs), and the recipe and
+onboarding sections of `source/models-chains-and-projects.md` (what runs, chosen how). These
+three are one connected set and are built together.
+
+Three windows on one layout (DRAFT 2026-11-27, the owner to approve): `ui/windows-models-recipes-training.md` (the shared
+layout, the words Recipe, Step and Tool, the owner's open questions), `ui/models-and-compute-window.md` (Models & Cluster),
+`ui/recipes-window.md` (Recipes: workflows leave the main sidebar) and `ui/training-window.md` (Training).
+
+### Coverage against the maintainer's pipeline list (checked 2026-10-06)
+
+The maintainer's eleven-stage list (ingest; layout and palaeographic classification; tiered reading
+with MUFI/TEI and distillation; post-correction and structure; entities, relations, time, place;
+grounding and maps; curation; model adaptation; knowledge, vectors, graph completion and GraphRAG;
+generation; static publishing) was checked bullet by bullet against the specs and the job registry.
+Almost every bullet has a home above; most are partly built. The recipes catch it through the job
+registry (`recipes/jobs.py`, 31 jobs) and the guided path (`source/models-chains-and-projects.md`):
+every step can be distilled from a frontier teacher, checked, fine-tuned locally or on Hugging
+Face / ACENET, measured, and used, on an 8 GB M1 (`compute/jobs-and-fine-tuning.md`, "Models in
+memory"; `compute/distillation.md`, "Best practice").
+
+Built today: Kraken lines; page and line reading by cloud and local models; spaCy + LLM names; regnal
+years; the KG in DuckDB with rdflib / JSON-LD / Turtle; PyKEEN link prediction; hybrid full-text +
+vector search (LanceDB); Parquet export; the 11ty site; checking by person or model; CER (four
+policies); Allmaps georeference annotations; Nominatim geocoding.
+
+The gaps, most important for the goals first:
+
+| # | Gap | Issue | Home |
+|---|---|---|---|
+| 1 | Hand and script detection before reading | #5456 | a `detect-script-and-hand` job; `recipe.distil.script-and-hand-routed-per-region` |
+| 2 | Corrections trigger retraining (the closed loop) | #5404, #5337 | `compute/distillation.md`, `compute.tune.adopted-by-the-recipe` |
+| 3 | Tiered and cascade routing by confidence | #4948, #5338 | `source.recipe.reader-tiers`, `distill.cascade.*` |
+| 4 | Coreference ("su merced") | #5541 | a `resolve-references` job or `kg/coreference.md` |
+| 5 | Feast days and liturgical dates | #5542 | `source.date.*` |
+| 6 | Character-level post-correction (ByT5-class) | #5543 | a `correct-characters` job with its A/B |
+| 7 | Page furniture, entries, logical structure | #4927, #4949 | `source.segment.furniture`, `source.job.split-into-entries` |
+| 8 | Archive-scale ingest and storage backends | #5544, #5540 | `source/iiif.md`, `source/synced-folder.md` |
+| 9 | ACENET / Slurm training and reading | #5238, #5457 | `compute/targets-and-connection.md` |
+| 10 | F1 and WER as measured behaviours | #5545 | `distill.eval.*` |
+| 11 | Money and institutions as typed entities | #5546 | `kg/kg-tables.md` |
+| 12 | Map warping in the app | #1755 | `source.geo.map-view-georeference-overlay` |
+| 13 | CIDOC-CRM mapping | #1678 | `kg.enrich.ontology-layer` |
+| 14 | Image-patch vectors, federated SPARQL, apparatus and collation, network prose, lemmatisation, crowd transcription, GraphRAG | #5547 | as listed in the issue |
+
+Named tools Fichero does not plan to embed, with what it uses instead: LayPa and LayoutLM (Kraken,
+YOLO planned); PyLaia and Calamari (Kraken); BookNLP (spaCy); GLiNER and NuExtract (LLM jobs, distilled);
+GeospaCy (Nominatim and the gazetteers); JiWER (the engine's own CER); Leaflet and MapLibre (MapKit);
+PostGIS (DuckDB Spatial, planned). Allmaps and Mapwarper are exchanged with by file, not embedded. Any
+of them can enter as a candidate through discovery (#5519) and be measured in the bake-off (#5533).
+
+### The programme beyond the pipeline
+
+**Onboarding is the user manual.** Each setup step explains itself from the job registry, and the
+same text is the manual's page for that step (`source.onboard.*`, "What onboarding teaches"). The
+maintainer's step document (Mellel, to come) sets the order. Build next.
+
+**Specs to write, in this order:**
+
+1. **Projects harness and the improvement loop** (`~/code/fichero-projects/SPEC.md`, its own
+   private repository). Fichero as the harness for real projects that train models: a notebook corpus
+   with its notebooks (one hand, about 400 pages, a Qwen-VL transcription to correct) and the
+   a handwritten diary (one hand) first; then a regional court and civil archive (damaged, many hands, 1870s to 1980s);
+   Spanish hands from the twenty-first century backwards. The loop:
+   1. a frontier model drafts ground truth;
+   2. a person checks it in Fichero;
+   3. small models (Kraken lines and text, YOLO regions, a small Qwen-VL with LoRA, spaCy) train;
+   4. they are measured by character and word error rate against the checked pages;
+   5. the winners become recipe steps;
+   6. good ones are released on Hugging Face as part of Fichero.
+
+   Training is proven on Hugging Face Jobs first, so it is known to work reliably, then on
+   ACENET; and as much as possible runs locally (fine-tuning YOLO and Kraken inside Fichero on a
+   16 GB Mac). The loop also improves Fichero itself: every defect a project hits becomes an
+   issue against the specs here.
+2. **Catalogue entries that show, not tell** (DRAFT written 2026-10-03: `source/cataloguing.md`, with item 3). Today's catalogue text is too long and analyses.
+   Wanted: the facts of each item (what, who, when, where, extent) from its metadata fields and
+   claims, with no AI interpretation. Fold into the cataloguing spec (#5365, prototypes).
+3. **Cataloguing and metadata on prototypes** (#5365).
+4. **Project gazetteer and canonical names** (DRAFT written 2026-10-03: `kg/project-gazetteer-and-names.md`, #5380). One project-level gazetteer and one canonical name
+   list, as good as the evidence allows, enriched from Wikidata and the gazetteers in
+   `kg/kg-enrichment.md`, every enrichment a claim with its source, kept apart from what the pages
+   say.
+5. **Better natural-language summaries.** Written from claims with their sources, in plain prose,
+   showing what the record says (`kg/kg-readable-representation.md`); measured by readers.
+6. **The agents: MCP and the in-app agent.** Clean up and test the MCP surface used by Claude and
+   other external agents, and the in-app agent (an external agent through the same audited
+   actions is the likely path; a vendor's licence decides what can be embedded).
+7. **The public archive site** (DRAFT written 2026-10-03: `export/public-site.md`, #5381). A public, searchable site from a regional archive for people
+   there to look for family history: names, places, dates, the page images by IIIF, built by the
+   publishing stage, with rights and consent respected (`source/rights-and-access.md`).
+
+### How a spec moves
+
+DRAFT (written, reviewed against the code) → reviewed by the maintainer → APPROVED with a filled
+test matrix → built and tested against it → issues closed as each behaviour turns [OK] → the
+reference manual updated (`docs/reference_manual`), and the user manual through onboarding.

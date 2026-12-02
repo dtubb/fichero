@@ -159,7 +159,7 @@ written before a design pass answers the issue's open questions.
 
 ### No new library over a remote connection
 
-Beside `sharing.guest-addresses-the-hosts-library` in `specs/transport/library-sharing.md`. The note attributes it
+Beside `sharing.guest-addresses-the-hosts-library` in `specs/source/sharing-two-macs.md` §12. The note attributes it
 to the maintainer as a constraint; undated (July 2026), no issue cited.
 
 Creating a library is unavailable whenever the connection is to a remote engine, which includes iPhone and iPad. A

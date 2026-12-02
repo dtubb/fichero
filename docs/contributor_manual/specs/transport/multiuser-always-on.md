@@ -7,9 +7,9 @@
 >
 > **Scope (owner, 2026-10-18):** on the same Mac, local clients (the app, the CLI, MCP) connect over the local socket file (UDS) ONLY, never loopback TCP. Loopback/TCP is for the network side (a paired device through Sharing) only. A Linux/Windows server, a web front end and a Mac client/server split are LATER: out of scope, not built here.
 > Written from the owner ruling of 2026-10-18 (`agent-work/status/briefs/multiuser-always-on-2026-10-18.md`)
-> and a read of the code on `m-sharing-p1`. It SUPERSEDES the 2026-10-18 #3331 ruling in `library-sharing.md`
+> and a read of the code on `m-sharing-p1`. It SUPERSEDES the 2026-10-18 #3331 ruling in `library-sharing.md` (now `source/sharing-two-macs.md` §12)
 > (access enforced only while Multi-user is on): there is no switch any more. Every [GAP] names its
-> `(not yet written: …)` test. Companion: `library-sharing.md` (pairing, Sharing switch, transport),
+> `(not yet written: …)` test. Companion: `source/sharing-two-macs.md` (pairing, Sharing switch, transport),
 > `transport-http-uds.md` (how the app dials its engine).
 
 ## Intent
@@ -185,7 +185,7 @@ synced key. Local CLI/MCP clients use plain Keychain keys (never synced; they be
 for review: should Strict be offered at all in the first release? (Cheap to defer; the engine already handles
 both kinds because `credentials.kind` is `synced | device`.)
 
-## What this retires in library-sharing.md
+## What this retires in the sharing spec (`source/sharing-two-macs.md` §12)
 
 - the behaviors named multiuser-mode-single-source, acl-status-when-multiuser-off and private-by-default
   (a single-user paired device is no longer a thing), the "Multi-user" half of `sharing.two-toggles-wording`

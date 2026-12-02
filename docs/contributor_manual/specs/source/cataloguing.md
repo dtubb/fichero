@@ -6,7 +6,7 @@
 > confirmed, how a catalogue entry is made from them, and how it is exported to standard schemas.
 >
 > Design-led (Testing Constitution). **Status: DRAFT** (2026-10-03). Item 2 and 3 of
-> `../SPEC-PLAN.md`. Builds on the prototypes that already exist (`models/node_prototypes.py`,
+> the spec plan (`../../roadmap/master-plan-2026-11-28.md`, section 16). Builds on the prototypes that already exist (`models/node_prototypes.py`,
 > #2591), the job registry (`describe-for-the-catalogue`, `extract-to-a-table` in
 > `models-chains-and-projects.md`), and the cascade (`languages-scripts-signs.md`).
 

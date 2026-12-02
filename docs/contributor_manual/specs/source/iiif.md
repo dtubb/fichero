@@ -409,7 +409,7 @@ That is possible because by reference a page costs almost nothing locally:
 ### Fichero as a IIIF server
 
 A library answers IIIF requests through the engine's one port, with the accounts and permissions
-it already has (`../transport/library-sharing.md`, #5049). There is no second server, no second
+it already has (`sharing-two-macs.md` §12, #5049). There is no second server, no second
 port and no toggle of its own.
 
 **Version 1: pictures for Fichero's own screens, and manifests any viewer can read.**
@@ -758,7 +758,7 @@ Server:
   withheld material is absent from manifests and a `404` from the image service; the routes take
   the same token as every other route.
 - `iiif.serve.no-own-toggle` — **[GAP]** (#5327 → #6935) the IIIF server is part of sharing and has no separate switch
-  (sharing and multi-user stay the only two toggles, `../transport/library-sharing.md`).
+  (sharing and multi-user stay the only two toggles, `sharing-two-macs.md` §12).
 - `iiif.client.asks-at-screen-size` — **[GAP]** (#6572 → #6936) on an iPhone, an iPad or a second Mac, a page from
   a shared library is asked for at the pane's standing size (the thumbnail shows meanwhile), and
   the neighbouring pages at the same size. Today every pane is sent the 2,200 px display copy

@@ -6,7 +6,7 @@
 > Design-led (Testing Constitution). **Status: DRAFT, 2026-11-12** (every [GAP] names its `(not yet written)` test, so
 > `check_specs_have_tests` guards it; APPROVED waits for the owner's answers to the open questions and the manual section).
 > Written from the owner's direction of 2026-11-12 (paraphrased, never quoted) and the rulings already in
-> `library-sharing.md`, `multiuser-always-on.md` and `source/sharing-two-macs.md`; code read on integration at c01d822e91.
+> `multiuser-always-on.md` and `source/sharing-two-macs.md` (which now holds `library-sharing.md` as §12); code read on integration at c01d822e91.
 > Tags: **[OK]** built and seen working · **[PARTIAL]** built, unproven or incomplete · **[GAP]** not built.
 > Secrets (tokens, keys, codes) appear nowhere in this file.
 
@@ -88,7 +88,7 @@ way it arrived, gets its own session the Mac can revoke, and nothing is ever rea
   item (`kSecAttrSynchronizable`, the shared access group, `AfterFirstUnlock`, no user-presence prompt) holding: the engine id,
   the Mac's name, its addresses (`.ts.net` first, then `.local` with its SPKI pin), and a per-enrollment secret the engine
   minted for this purpose and stores only as a hash (`POST /api/pair/enroll` already exchanges such a secret for a device
-  token; nothing mints it today, `library-sharing.md` `sharing.synced-device-pairs-by-host-code`). The item is rewritten
+  token; nothing mints it today, `source/sharing-two-macs.md` `sharing.synced-device-pairs-by-host-code`). The item is rewritten
   whenever an address changes and deleted when the switch goes off. Never the owner key, never a session.
   Acceptance: the item's payload has those fields and nothing else. *Test:* `OwnDevicesKeychainItemTests.swift` (the shape),
   `fichero-server/tests/unit/security/test_enrollment_secret_is_minted_hashed_and_revoked_to_spec.py`. **Built in the engine:** `PUT /api/pair/own-devices` (Unix socket, owner) mints the 32-byte secret, stored only as a hash, retiring earlier ones; test `test_enrollment_secret_is_minted_hashed_and_revoked_to_spec.py`. **Built in Swift:** `OwnDevicesItem` (the four fields, `.ts.net` first), `OwnDevicesKeychain` and the Settings › Sharing › Advanced switch, which writes the item, deletes it when off and rewrites it when an address changes (`PUT /api/pair/own-devices` also names the engine); tests `fichero/Tests/Unit/general/Sharing/OwnDevicesConnectTests.swift`, `fichero-server/tests/unit/security/test_enroll_makes_one_device_per_redeem_to_spec.py`.
