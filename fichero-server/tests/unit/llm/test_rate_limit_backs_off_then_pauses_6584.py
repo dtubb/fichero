@@ -38,7 +38,6 @@ def _fresh(monkeypatch):
     monkeypatch.setattr(retry, "_SPENT", {})
     monkeypatch.setattr(retry, "_PAUSED_FOR_RATE_LIMIT", {})
     monkeypatch.setattr(retry, "_SLOWED", {})
-    monkeypatch.setattr(cb, "_HELD_UNTIL", {})
     monkeypatch.setattr(cb, "compute_backoff_delay", lambda *a, **k: 0.0)  # the provider's Retry-After alone paces the sends
     monkeypatch.setattr(retry, "_runs_on_this_mac", lambda config: False, raising=False)
     import fichero_server.llm as llm
