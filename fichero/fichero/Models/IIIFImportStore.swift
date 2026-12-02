@@ -23,10 +23,9 @@ final class IIIFImportStore {
     /// Called when the engine has made the folder and started the job, so the library lists the folder at once.
     @ObservationIgnored var onStarted: (@MainActor () async -> Void)?
 
-    init(client: FicheroClient, folderImports: FolderImportTracker = FolderImportTracker(), onStarted: (@MainActor () async -> Void)? = nil) {
+    init(client: FicheroClient, folderImports: FolderImportTracker = FolderImportTracker()) {
         self.client = client
         self.folderImports = folderImports
-        self.onStarted = onStarted
     }
 
     /// A pasted source as the engine takes it: an https URL; nil for anything else (an http URL, a word, a file).
@@ -203,5 +202,15 @@ struct IIIFFolderSource: Equatable {
             words += "; \(withdrawn) no longer listed by the source, kept here"
         }
         return words
+    }
+}
+
+extension LibraryManager.LibraryReference {
+    /// The library's IIIF import store; the engine makes the folder before the job runs, so the library lists it
+    /// at once, and again as the job ends.
+    func makeIIIFStore() -> IIIFImportStore {
+        let store = IIIFImportStore(client: ficheroClient, folderImports: importService.folderImports)
+        store.onStarted = { [weak self] in await self?.documentStore.loadCollections() }
+        return store
     }
 }
