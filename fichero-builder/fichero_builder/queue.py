@@ -4591,13 +4591,16 @@ def real_procs(root) -> Procs:
             resume = None
         rec, rec_lock = {"steps": spec, "candidate": "", "passed": []}, threading.Lock()
         if resume:
-            rec.update(candidate=resume["candidate"], passed=list(resume.get("passed", [])))
+            rec.update(candidate=resume["candidate"], passed=list(resume.get("passed", [])), conflicts=resume.get("conflicts", {}))
 
         def progress(kind, value):  # the train's record: what a restart resumes from (a second train, with a base, is never resumed)
             if base:
                 return
             with rec_lock:
-                rec.update(candidate=value) if kind == "candidate" else rec["passed"].append(value)
+                if kind == "passed":
+                    rec["passed"].append(value)
+                else:
+                    rec[kind] = value
                 tmp = train_record(tid).with_suffix(".tmp")
                 tmp.write_text(json.dumps(rec))
                 tmp.replace(train_record(tid))

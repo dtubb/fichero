@@ -114,7 +114,7 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
     `on_candidate(sha)` hears the candidate before any rung runs (local.ci.train-candidate-on-a-branch pushes it). `touches(rung, head,
     names)`: a whole-tests or guards red naming cases or guards is searched among the steps whose diff touches them (red-goes-to-its-step).
     `on_progress("candidate", sha)` / `("passed", rung)` hear the train phase as it goes; a restart hands the same candidate back as
-    `resume={"candidate", "passed"}`: no merge, and a rung that passed on it is not run again."""
+    `resume={"candidate", "passed", "conflicts"}`: no merge, and a rung that passed on it is not run again."""
     t0 = time.time()
     try:
         res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side, resume, on_progress)
@@ -138,7 +138,7 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
                resume=None, on_progress=None) -> Result:
     t_start = clock()
     res = Result(id=tid, steps=[s["key"] for s in steps])
-    cand, conflicts = (resume["candidate"], {}) if resume else merge([s["head"] for s in steps])
+    cand, conflicts = (resume["candidate"], dict(resume.get("conflicts", {}))) if resume else merge([s["head"] for s in steps])
     for s in steps:
         if s["head"] in conflicts:
             res.back[s["key"]] = {"kind": "conflict", "why": f"the step does not merge with the other steps of train {tid}", "findings": conflicts[s["head"]]}
@@ -148,6 +148,8 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
         return res
     res.candidate = cand
     if on_progress is not None and not resume:
+        if conflicts:  # a resumed train keeps them: a step the candidate never held is not landed by it
+            on_progress("conflicts", conflicts)
         on_progress("candidate", cand)
     if on_candidate is not None:
         on_candidate(cand)
