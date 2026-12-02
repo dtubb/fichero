@@ -2774,3 +2774,147 @@ def test_a_second_turn_that_ends_on_a_command_still_running_is_the_alert_of_toda
     told, steps_, watch = _ended_run(dry_root, [HEALTHY, wait, HEALTHY, again, again, again, again])
     assert len(told) == 2 and told[0] == run.RUNNING_NUDGE.format(sha="aaaa111") and told[1].startswith("Your turn ended without the DONE line")
     assert len(steps_) == 1 and "no DONE" in steps_[0]["waiting"] and len(watch) == 1, "the second such turn is the alert of today"
+
+
+# local.speed.one-review-per-stage (#7175)
+class StageFake(Fake):
+    """A chain that holds a step green on the cheap rungs when [review].per_stage is on, and a recorder for the one stage review."""
+
+    def __init__(self, verdicts=(), **k):
+        super().__init__(**k)
+        self.stage_calls, self.verdicts = [], list(verdicts)
+        self.files = {}
+        self.procs.stage_review = self.stage_review
+        self.procs.step_files = lambda lane, step: self.files.get(step["step"], [])
+
+    def chain(self, lane, step, stage):
+        r = super().chain(lane, step, stage)
+        return {**r, "held": True} if queue.PER_STAGE[0] else r
+
+    def stage_review(self, lane, held):
+        self.stage_calls.append([s["step"] for s in held])
+        return self.verdicts.pop(0) if self.verdicts else {"ok": True, "text": "READY"}
+
+
+def stage_lane(state, per_stage):
+    (state / "b1.3").write_text("brief 1.3")
+    (state / "harness.toml").write_text(state.joinpath("harness.toml").read_text() + f"[review]\nper_stage = {str(per_stage).lower()}\n")
+    queue.load_cfg(state)
+    for n in ("1.1", "1.2", "1.3"):
+        queue.add("m1", "/w/m1", n, str(state / f"b{n}"), [7])
+
+
+def test_a_stage_of_three_steps_has_one_review_and_lands_in_order(state):
+    stage_lane(state, True)
+    fake = StageFake()
+    assert queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None) == 0
+    assert fake.stage_calls == [["1.1", "1.2", "1.3"]], "one review for the three steps"
+    assert fake.landed_calls == [("h1.1", False), ("h1.2", False), ("h1.3", False)]
+    assert {s["state"] for s in queue.load()[0]["steps"]} == {"landed"}
+
+
+def test_a_not_ready_stage_review_sends_only_the_step_that_owns_the_named_file(state):
+    stage_lane(state, True)
+    fake = StageFake(verdicts=[{"ok": False, "text": "src/b.py: a bug in the second step"}])
+    fake.files = {"1.1": ["src/a.py"], "1.2": ["src/b.py"], "1.3": ["src/c.py"]}
+    assert queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None) == 0
+    fixes = [t for t in fake.sent if "stage review" in t]
+    assert len(fixes) == 1 and "src/b.py" in fixes[0] and "Step 1.2" in fixes[0]
+    assert fake.stage_calls == [["1.1", "1.2", "1.3"], ["1.1", "1.2", "1.3"]], "the stage is reviewed again after the fix"
+    assert [h for h, _ in fake.landed_calls] == ["h1.1", "h1.2"], "the fix round's head (h1.2) carries step 1.3, so it lands once"
+    assert {s["state"] for s in queue.load()[0]["steps"]} == {"landed"}
+
+
+def test_a_split_step_is_not_held_and_lands_with_its_part2_pushed_and_queued(state):
+    """#6849: the rest of a split goes to origin and becomes the next step; a held landing would skip both."""
+    stage_lane(state, True)
+    lanes = queue.load()
+    lanes[0]["steps"][1]["part2"] = "m1-part2"
+    lanes[0]["steps"][0]["issues"] = [7001]
+    queue.save(lanes)
+    fake = StageFake()
+    reconciled = []
+    fake.procs.reconcile = lambda lane, step, head: (reconciled.append((step["step"], step["issues"], head)) or [])
+    pushed = []
+    fake.procs.push_part2 = lambda lane, branch: (pushed.append(branch) or 0, "abc1234 the rest")
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    assert pushed == ["m1-part2"]
+    assert "1.2-part2" in [s["step"] for s in queue.load()[0]["steps"]]
+    steps_ = queue.load()[0]["steps"]
+    assert {s["state"] for s in steps_ if s["step"] in ("1.1", "1.2")} == {"landed"}, "the held sibling lands with the split step"
+    assert [h for h, _ in fake.landed_calls if h == "h1.1"] == [], "h1.1 is never landed after h1.2 carried it"
+    assert ("1.1", [7001], "h1.2") in reconciled, "the held sibling's issues are reconciled when it lands with the split step"
+
+
+def test_per_stage_off_reviews_no_stage_and_lands_each_step(state):
+    stage_lane(state, False)
+    fake = StageFake()
+    assert queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None) == 0
+    assert fake.stage_calls == []
+    assert fake.landed_calls == [("h1.1", False), ("h1.2", False), ("h1.3", False)]
+
+
+def _mid_step_lane(state, verdict):
+    """Stage 1 (1.1-1.3) held, the lane's session writing 2.1 (`sent`, the cursor on it), the stage's review done with `verdict`."""
+    from concurrent.futures import Future
+    stage_lane(state, True)
+    queue.add("m1", "/w/m1", "2.1", str(state / "b1.1"), [7])
+    lanes = queue.load()
+    lane_ = lanes[0]
+    for s in lane_["steps"]:
+        s["head"] = "h" + s["step"]
+        s["state"] = "held" if s["step"] != "2.1" else "sent"
+    lane_["cursor"] = 3
+    fut = Future()
+    fut.set_result(verdict)
+    fut.heads = ("h1.1", "h1.2", "h1.3")
+    fake = StageFake()
+    fake.files = {"1.1": ["src/a.py"], "1.2": ["src/b.py"], "1.3": ["src/c.py"]}
+    return lane_, fake, {"m1#stage": fut, "pool": None}, {"m1": "live"}
+
+
+def _tick(lane_, fake, chains, handles):
+    def move(s, st, d="", only_head=None):
+        s["state"] = st
+    return queue._stage_tick(lane_, fake.procs, handles, chains, False, move, lambda s, why, red=False: s.update(state="blocked"))
+
+
+def test_a_ready_stage_review_lands_the_stage_and_leaves_the_session_writing_the_next_stage(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": True, "text": "READY"})
+    fake.procs.reconcile = None
+    assert _tick(lane_, fake, chains, handles)
+    assert [s["state"] for s in lane_["steps"]] == ["landed", "landed", "landed", "sent"]
+    assert fake.stops == [] and handles == {"m1": "live"} and lane_["cursor"] == 3, "the session writing 2.1 is not stopped"
+
+
+def test_a_not_ready_stage_review_waits_while_the_session_writes_the_next_stage(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": False, "text": "src/b.py: a bug"})
+    assert not _tick(lane_, fake, chains, handles)
+    assert fake.sent == [] and lane_["cursor"] == 3 and lane_["steps"][3]["state"] == "sent" and "m1#stage" in chains
+    lane_["steps"][3]["state"] = "queued"  # the lane is quiet: the verdict is routed to the one step that owns src/b.py
+    assert _tick(lane_, fake, chains, handles)
+    assert len(fake.sent) == 1 and "src/b.py" in fake.sent[0] and lane_["cursor"] == 1 and lane_["steps"][1]["state"] == "sent"
+
+
+def test_a_refused_landing_after_a_ready_stage_review_leaves_the_cursor_on_the_step_being_written(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": True, "text": "READY"})
+    fake.procs.reconcile = None
+    fake.landed_rc = 1
+    assert _tick(lane_, fake, chains, handles)
+    assert lane_["steps"][0]["state"] == "blocked" and lane_["cursor"] == 3 and lane_["steps"][3]["state"] == "sent"
+
+
+def test_a_not_ready_stage_review_blocks_while_a_later_stage_is_held(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": False, "text": "src/b.py: a bug"})
+    lane_["steps"][3]["state"] = "held"  # 2.1 finished too: its commits sit on top of stage 1's
+    lane_["cursor"] = 4 if len(lane_["steps"]) > 4 else 3
+    assert _tick(lane_, fake, chains, handles)
+    assert fake.sent == [] and lane_["steps"][2]["state"] == "blocked", "no fix brief that would put its commits under 2.1's head"
+
+
+def test_a_fix_rounds_head_is_carried_only_to_held_steps_of_its_own_stage(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": True, "text": "READY"})
+    s = lane_["steps"]
+    s[1]["head"], s[2]["state"], s[3]["state"] = "fixed", "held", "held"  # 1.2 was fixed; 1.3 (its stage) and 2.1 (the next) are held
+    queue.carry_head(lane_["steps"], 1)
+    assert s[2]["head"] == "fixed" and s[3]["head"] == "h2.1"

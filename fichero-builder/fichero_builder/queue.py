@@ -52,6 +52,7 @@ DISK_HELD: list = []  # the lanes the floor held in this tick; `tick` turns them
 STALE_H: list = [dict(stale.HOURS)]  # [loop].stale_hours.<state> over the defaults (builder-console.stale.acted-on)
 SENT_H: list = [3.0]  # [loop].sent_hours: a sent step this old with no row of its own is one alert (retry, park)
 MAX_ROUNDS: list = [3]  # [loop].max_rounds: fix rounds a step is sent in all, across sessions and retries; past it the step is blocked with every finding (#7168)
+PER_STAGE: list = [False]  # [review].per_stage: a worker lane's steps wait `held` for one review of their build-order stage (local.speed.one-review-per-stage)
 BLOCKED_H: list = [4.0]  # [loop].blocked_hours: a blocked step this old is retried once in a fresh session, then parked (#6466)
 _now = time.time  # the tests set the clock
 TRAIN: list = [train.Cfg()]  # [train]: the merge train (local.train.*); re-read at every tick
@@ -81,7 +82,9 @@ def load_cfg(root) -> None:
     if cfg["batch_max"] < 1 or cfg["session_max_steps"] < 1 or not 0 < cfg["session_max_context"] <= 1:
         raise ValueError(f"[queue] batch_max and session_max_steps are at least 1, session_max_context is in (0, 1]: {cfg}")
     CFG.update(cfg)
-    TEST_PYTHON[0] = str((tomllib.loads(f.read_text()).get("check", {}) if f.is_file() else {}).get("python") or "")
+    toml = tomllib.loads(f.read_text()) if f.is_file() else {}
+    TEST_PYTHON[0] = str(toml.get("check", {}).get("python") or "")
+    PER_STAGE[0] = bool(toml.get("review", {}).get("per_stage", False))
 
 
 def parts_of(text: str) -> dict[int, tuple[list[int], str]]:
@@ -92,7 +95,7 @@ def parts_of(text: str) -> dict[int, tuple[list[int], str]]:
             for i, m in enumerate(heads)}
 
 
-STATES = ("queued", "sent", "said-done", "checking", "reviewing", "train", "fixing", "blocked", "red", "done-not-landed", "landed", "parked", "closed-out")
+STATES = ("queued", "sent", "said-done", "checking", "reviewing", "train", "held", "fixing", "blocked", "red", "done-not-landed", "landed", "parked", "closed-out")
 
 
 def state_view(lane: dict, s: dict, now: float | None = None, on_origin: bool = True) -> dict:
@@ -401,6 +404,9 @@ class Procs:
     stack_resume: Callable[[dict, dict, str], str] = lambda lane, step, under: ""
     build_free: Callable[[], bool] = lambda: True  # a runner that can build the app is free for a second train (local.train.second-train-on-the-first)
     train_run: Callable[[list, str], train.Result] | None = None  # ([{key, head}] in queue order, train id) -> the merge train's result; None = no train, each step lands by itself
+    # local.speed.one-review-per-stage: (lane, the held steps of one stage in order) -> {ok, text}: ONE review of their whole range; None = per-step reviews
+    stage_review: Callable[[dict, list], dict] | None = None
+    step_files: Callable[[dict, dict], list] = lambda lane, step: []  # (lane, step) -> the files the step's own commits touch
 
 
 QUIET = ("queued", "blocked", "landed", "parked")  # a step state in which the lane's own worker is not moving its tree
@@ -560,7 +566,7 @@ ACTIVE = ("sent", "said-done", "done", "checking", "reviewing", "fixing", "done-
 
 
 WRITING = ("sent", "fixing", "queued", "blocked", "red")  # local.flow.writers-are-not-capped-by-checks: a model session at work (or its window kept)
-PAST_DONE = ("said-done", "done", "checking", "reviewing", "done-not-landed", "train")  # finished work its checks have not landed yet
+PAST_DONE = ("said-done", "done", "checking", "reviewing", "done-not-landed", "train", "held")  # finished work its checks have not landed yet
 MAX_IN_FLIGHT: list = [0]  # [loop].max_in_flight; 0 = three times [loop].lanes
 IN_FLIGHT_SAID = [False]
 
@@ -713,6 +719,141 @@ def _close_idle(lane: dict, s: dict | None, handles: dict, procs: Procs, why: st
     journal.append("queue", lane=lane["id"], step=s["step"] if s else "-", state="idle-window-closed", detail=f"the lane's tmux window was idle: {why}")
 
 
+def stage_key(step: str) -> str:
+    """The build-order stage of a step: its number before the last dot (1.1, 1.2 and 1.3 are stage 1)."""
+    return step.rsplit(".", 1)[0]
+
+
+def route_findings(text: str, owned: dict[str, list[str]], last: str) -> dict[str, str]:
+    """A stage review's findings by the step to fix them: a blank-line block naming a file one step's commits touch goes to the earliest
+    such step, a block naming no step's file goes to `last` (the stage's last step). ponytail: a file name match, not a diff-line match."""
+    out: dict[str, list[str]] = {}
+    for b in (x.strip() for x in re.split(r"\n\s*\n", text) if x.strip()) or [text.strip() or "the stage review is not READY"]:
+        owner = next((k for k, files in owned.items() if any(f in b for f in files)), last)
+        out.setdefault(owner, []).append(b)
+    return {k: "\n\n".join(v) for k, v in out.items()}
+
+
+def carry_head(steps: list, i: int) -> None:
+    """A fix round's head carries the commits of the held steps after it in its own stage; a later stage's held steps keep their heads."""
+    for x in steps[i + 1:]:
+        if x["state"] == "held" and stage_key(x["step"]) == stage_key(steps[i]["step"]):
+            x["head"] = steps[i]["head"]
+
+
+def _run_stage(procs: Procs, lane: dict, held: list) -> dict:
+    try:
+        return procs.stage_review(lane, held)
+    except Exception as e:  # noqa: BLE001 - one lane's bug is that lane's error, never the loop's death
+        journal.append("loop", state="lane-error", lane=lane["id"], step=held[-1]["step"], detail=traceback.format_exc()[-1500:])
+        return {"ok": False, "error": True, "text": f"{type(e).__name__}: {e}"}
+
+
+def send_fix(lane: dict, s: dict, text: str, findings: str, why: str, procs: Procs, handles: dict, move) -> None:
+    """One fix round for a step: count it, keep its findings, and put the brief into the lane's live session; with none, write the brief
+    plus the findings as the step's resume brief and queue it (a new session)."""
+    s["rounds"] += 1
+    s["fix_rounds"] = s.get("fix_rounds", 0) + 1
+    s.setdefault("fix_findings", []).append(findings[-1500:])
+    live = handles.get(lane["id"])
+    if live is not None and procs.alive(live):  # the findings into the running session (dev-workflows.run.loop-tell)
+        lane["seq"] += 1
+        procs.send(lane, text)
+        move(s, "sent", f"fix brief, round {s['rounds']}: {why}")
+        return
+    fix = journal.STATE / f"fix-{lane['id']}-{s['step']}-{s['rounds']}.txt"  # gone: a new session on the brief plus the findings
+    fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + text)
+    s["resume_brief"], lane["feed"] = str(fix), ""
+    move(s, "queued", f"fix brief, round {s['rounds']}, in a new session: {why}")
+
+
+def land_held(procs: Procs, lane: dict, x: dict, head: str, why: str, move, chains: dict | None) -> None:
+    """The one landing of a held step: its alerts close, it moves to landed, its issues reconcile."""
+    close_alerts(lane["id"], x["step"], f"the step landed at {head[:9]}")
+    move(x, "landed", why)
+    if procs.reconcile:
+        reconcile_landed(procs, lane, x, head, chains)
+
+
+def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, push: bool, move, block) -> bool:
+    """local.speed.one-review-per-stage: once every step of the first held step's stage is held or landed, ONE review reads the stage's
+    range (in the chain pool; inline when `chains` is None). READY lands the held steps in order; a NOT READY sends the earliest step
+    that owns a file its findings name back through the usual fix round. True when it changed a step (the tick ends there).
+    ponytail: a merge train and a base that moves between this review and the landing are not handled for held steps."""
+    steps = lane["steps"]
+    first = next((x for x in steps if x["state"] == "held"), None)
+    if first is None:
+        return False
+    stage = [x for x in steps if stage_key(x["step"]) == stage_key(first["step"])]
+    if any(x["state"] not in ("held", "landed") for x in stage):
+        return False
+    held = [x for x in stage if x["state"] == "held"]
+    writing = lane["cursor"] < len(steps) and steps[lane["cursor"]]["state"] in ACTIVE  # the lane's session is at work on a later step
+    heads, key = tuple(x["head"] for x in held), lane["id"] + "#stage"
+    fut = (chains or {}).get(key)
+    if fut is None and chains is not None:
+        chains[key] = chains["pool"].submit(_run_stage, procs, lane, [dict(x) for x in held])
+        chains[key].heads = heads
+        return False
+    if fut is not None:
+        if not fut.done():
+            return False
+        if fut.heads == heads and not fut.result().get("ok") and writing:
+            return False  # a not-READY waits until the lane's session is quiet: the fix brief must not land in a session writing a later step
+        chains.pop(key)
+        if fut.heads != heads:  # a step moved while the review ran: it is read again
+            journal.append("queue", lane=lane["id"], step=held[-1]["step"], state="stale-result", detail="the stage review read heads that have moved: dropped")
+            return True
+        res = fut.result()
+    else:
+        res = _run_stage(procs, lane, held)
+    idx = {x["step"]: i for i, x in enumerate(steps)}
+    if res.get("error"):
+        lane["cursor"] = idx[held[-1]["step"]]
+        block(held[-1], f"the stage review of {stage_key(first['step'])} could not run: {res['text']}")
+        return True
+    if res["ok"]:
+        done: set = set()
+        for name in [h["step"] for h in held]:
+            x = next(y for y in steps if y["step"] == name)  # store() swaps an untouched step for the file's copy: read it again by name
+            x["product"] = bool(procs.touches_product(lane, x["head"]))
+            rc, output = (0, "") if x["head"] in done else procs.landed(lane, x["head"], push)  # a fix round's head covers the steps after it
+            if rc:
+                if not writing:  # the session is mid-step on a later stage: the cursor stays on that step
+                    lane["cursor"] = idx[x["step"]]
+                block(x, output)
+                return True
+            done.add(x["head"])
+            land_held(procs, lane, x, x["head"], f"landed {x['head'][:9]} after the stage review" + (" (pushed)" if push else " (not pushed)"), move, chains)
+            while lane["cursor"] < len(steps) and steps[lane["cursor"]]["state"] == "landed":
+                lane["cursor"] += 1
+        if writing:  # the session is mid-step on a later stage: it is neither stopped nor told it moved on
+            lane["session_steps"] = lane.get("session_steps", 0) + len(held)
+        else:
+            end_session(lane, held[-1], handles, procs)
+            moved_on(lane, held[-1]["step"])
+        if push and lane["cursor"] >= len(steps) and any(x.get("product") for x in steps):
+            (journal.STATE / VERIFY_PENDING).write_text(held[-1]["head"])
+        store(lane)
+        return True
+    later = next((x for x in steps if x["state"] == "held" and stage_key(x["step"]) != stage_key(first["step"])), None)
+    if later is not None:  # the fix round's commits would sit under a later stage's held step: that stage's head would cover this stage's landing
+        lane["cursor"] = idx[held[-1]["step"]]
+        block(held[-1], f"the stage review of {stage_key(first['step'])} is not READY while stage {stage_key(later['step'])} is held: {res['text'][:300]}")
+        return True
+    routed = route_findings(res["text"], {x["step"]: procs.step_files(lane, x) for x in held}, held[-1]["step"])
+    owner = next(x for x in held if x["step"] in routed)
+    findings = "\n\n".join(f"## {k}\n{v}" for k, v in routed.items())
+    lane["cursor"] = idx[owner["step"]]
+    if owner.get("fix_rounds", 0) >= MAX_ROUNDS[0] or owner["rounds"] >= ROUNDS:
+        every = "\n".join(f"round {i}: {f}" for i, f in enumerate(owner.get("fix_findings", []), 1))
+        block(owner, f"fix rounds spent after the stage review: {res['text'][:300]}\nevery finding:\n{every}", red=True)
+        return True
+    text = fix_text(owner["step"], "stage review", findings)
+    send_fix(lane, owner, text, findings, "the stage review is not READY", procs, handles, move)
+    return True
+
+
 def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: bool, out, chains: dict | None = None) -> bool:
     """One pass over one lane. False when it can do nothing more without a person: finished, blocked or paused."""
     def move(s, state, detail="", only_head=None):
@@ -779,6 +920,14 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             store(lane)
         journal.append("queue", lane=lane["id"], step="-", state="stopped", detail="the session is closed; the tree is kept")
         return False
+    if PER_STAGE[0] and procs.stage_review and lane.get("kind") != "external":
+        if _stage_tick(lane, procs, handles, chains, push, move, block):
+            return True
+        while lane["cursor"] < len(lane["steps"]) - 1 and lane["steps"][lane["cursor"]]["state"] == "held":
+            lane["cursor"] += 1  # a held step waits for its stage's review; the lane goes on to the next step
+            store(lane)
+        if lane["cursor"] < len(lane["steps"]) and lane["steps"][lane["cursor"]]["state"] == "held":
+            return True  # the lane's last step is held: its stage review is pending
     if lane["cursor"] >= len(lane["steps"]):
         if h is not None:
             _close_idle(lane, None, handles, procs, "its lane has no step left")
@@ -1188,6 +1337,12 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     if not store(lane, expect=(s["step"], h0)):
         journal.append("queue", lane=lane["id"], step=s["step"], state="stale-result", detail=f"the check of {h0[:9]} ended after a newer head took the step: dropped")
         return True
+    if r["ok"] and r.get("held") and PER_STAGE[0] and not s.get("part2"):  # a split step lands per step (push_part2, #6849); cheap rungs green: the step waits for its stage's one review (local.speed.one-review-per-stage)
+        carry_head(lane["steps"], lane["cursor"])
+        if lane["cursor"] + 1 < len(lane["steps"]):
+            lane["cursor"] += 1
+        move(s, "held", f"cheap rungs green at {s['head'][:9]}; waits for its stage's review")
+        return True
     if r["ok"]:
         part2_commits = ""
         if s.get("part2"):  # #6849: the rest of a split goes to origin BEFORE the core lands, so it can never be lost with the worktree
@@ -1216,6 +1371,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             s["issues"] = [n for n in s["issues"] if n not in gone]
         left = [] if procs.reconcile else procs.still_open(lane, s)  # the reconcile (below) is off the loop; without one the plain open check
         close_alerts(lane["id"], s["step"], f"the step landed at {r['head'][:9]}")
+        for x in lane["steps"][:lane["cursor"]]:  # held siblings of this step's stage: their commits are in this head and its review read them
+            if x["state"] == "held" and stage_key(x["step"]) == stage_key(s["step"]):
+                land_held(procs, lane, x, r["head"], f"landed with {s['step']} at {r['head'][:9]}", move, chains)
         lane["cursor"] += 1  # ONE write ends the landing: the step is landed and the cursor is past it in the same store, so no `builder done` can run between the two
         if s.get("part2"):  # a split step: its rest is the next step of this lane, so the lane is not landed until it is
             brief = Path(s["brief"]).with_name(f"brief-{lane['id']}-{s['step']}-part2.txt")
@@ -1325,9 +1483,6 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         return block(s, f"fix rounds spent ({s['fix_rounds']} of [loop].max_rounds): {r['why']}\nladder log: {r.get('evidence', '')}\nevery finding:\n{every}\nlast: {r.get('findings', '')}".strip(), ACTIONS,
                      evidence="", red=True)  # the question file above is the evidence: it lists every round
     if r.get("kind") in ("red", "not-ready", "refused") and not ask and s["rounds"] < ROUNDS and lane.get("kind") != "external":  # external: an alert
-        s["rounds"] += 1
-        s["fix_rounds"] = s.get("fix_rounds", 0) + 1
-        s.setdefault("fix_findings", []).append((r.get("findings") or r["why"])[-1500:])
         move(s, "red", r["why"])  # the failed check is its own state with its rung; the fix brief below moves the step on
         text = split_text(lane["id"], s["step"], r.get("findings") or "")
         if text:
@@ -1335,16 +1490,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             journal.append("queue", lane=lane["id"], step=s["step"], state="split", detail=f"over the file bound: the core stays, the rest goes to {s['part2']}")
         else:
             text = fix_text(s["step"], r["kind"], r.get("findings") or r["why"])
-        live = handles.get(lane["id"])
-        if live is not None and procs.alive(live):  # the findings into the running session (dev-workflows.run.loop-tell)
-            lane["seq"] += 1
-            procs.send(lane, text)
-            move(s, "sent", f"fix brief, round {s['rounds']}: {r['why']}")
-            return True
-        fix = journal.STATE / f"fix-{lane['id']}-{s['step']}-{s['rounds']}.txt"  # gone: a new session on the brief plus the findings
-        fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + text)
-        s["resume_brief"], lane["feed"] = str(fix), ""
-        move(s, "queued", f"fix brief, round {s['rounds']}, in a new session: {r['why']}")
+        send_fix(lane, s, text, r.get("findings") or r["why"], r["why"], procs, handles, move)
         return True
     # an external lane fixes its own reds: send-back (findings to its pane, its next done re-takes); park keeps the lane too
     acts = ("send-back", "retry", "park") if lane.get("kind") == "external" else ACTIONS
@@ -3956,7 +4102,8 @@ def real_procs(root) -> Procs:
                                      train=TRAIN[0].enabled,  # a merge train runs the build and ui rungs once for many steps
                                      owe_whole=TRAIN[0].enabled and TRAIN[0].whole_tests,  # and, with [train].whole_tests, the whole-tests dirs
                                      owe_scans=TRAIN[0].enabled and TRAIN[0].security_perf,  # and, with [train].security_perf, the scanners and perf
-                                     stack_base=(step or {}).get("stack_base", "") if (step or {}).get("stacked_on") else "")
+                                     stack_base=(step or {}).get("stack_base", "") if (step or {}).get("stacked_on") else "",
+                                     hold_review=bool(PER_STAGE[0] and lane.get("kind") != "external" and not (step or {}).get("stacked_on") and not (step or {}).get("part2") and not TRAIN[0].enabled))
 
     def model_for(lane) -> tuple[str, dict]:
         """The lane's model from the live harness.toml [models], read at each start (2026-11-28 08:20: builder went to sonnet in the
@@ -4079,6 +4226,17 @@ def real_procs(root) -> Procs:
         if TRAIN[0].enabled and step.get("premerged") is None:  # local.check.conflict-told-at-done for a worker lane: once its head is here
             a.after_fetch = lambda head: mark_conflicts(lane, step, head, premerge(lane, head))
         return work.after_run(a, repo, branch, reviewer, stage=stage)
+
+    def stage_review(lane, held):
+        a = ns(lane, held[-1])
+        a.pinned = work.ensure_pinned(str(root), held[-1]["brief"], land_tool.resolve_branch(repo, branch))
+        return work.stage_review(a, repo, branch, [x["head"] for x in held], reviewer)
+
+    def step_files(lane, step):
+        """The files one step's own commits touch: from the step before it (its head), or the land branch."""
+        i = lane["steps"].index(step)
+        prev = next((x["head"] for x in reversed(lane["steps"][:i]) if x.get("head")), "") or land_tool.resolve_branch(repo, branch)
+        return work.lane_diff(repo, prev, step["head"], "--name-only").split()
 
     def landed(lane, head, push):
         r = subprocess.run(landed_argv(root, lane["id"], head, push), cwd=str(pkg), capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(pkg)})
@@ -4256,7 +4414,7 @@ def real_procs(root) -> Procs:
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",
                  workroot=str(rules.get("jail", {}).get("workroot", "")), blob=blob, root=str(root), jail_gh=bool(rules.get("jail", {}).get("gh")),
-                 inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)))
+                 inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)), stage_review=stage_review, step_files=step_files)
 
 
 PRESUBMIT_TIMEOUT_S = 1200

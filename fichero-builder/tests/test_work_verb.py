@@ -1160,3 +1160,59 @@ def test_a_head_that_merged_origin_and_resolved_the_conflict_is_taken_as_it_is_n
     assert work.do_rebase(scratch.a, "integration") == "", "no new conflict"
     assert _g(scratch.wt, "rev-parse", "HEAD") == head and (scratch.wt / "f").read_text() == "mine and theirs", "taken as it is"
     assert [r for r in journal.read() if r.get("state") == "already-on-base"]
+
+
+def test_a_held_review_step_stops_green_with_no_review_and_no_verdict(chain, monkeypatch):
+    """local.speed.one-review-per-stage: with hold_review the chain ends after the cheap rungs and the base check, starts no review
+    (early or final), runs no land gate, and returns held for the stage's one review."""
+    import types
+    _beside(chain, monkeypatch, red_at="", verdict="READY")
+    monkeypatch.setattr(work, "r_since", lambda repo, branch: (_ for _ in ()).throw(RuntimeError("no git here")))
+    a = types.SimpleNamespace(name="n1", issues=[7], worktree=str(chain.tmp / "wt"), pinned=str(chain.tmp), hold_review=True)
+    r = work.after_run(a, "repo", "integration", "opus")
+    assert r["ok"] and r["held"] and r["head"] == HEAD
+    assert [c[0] for c in chain.calls] == ["rebase", "export", "fetch", "check"], "no review, no land"
+    assert not (chain.tmp / "s" / "verdicts-n1.json").exists()
+
+
+def test_a_stage_review_removes_the_held_ladder_copies_it_read(chain, monkeypatch, tmp_path):
+    """The held copies of a stage's ladder are removed after its one review, ready or not (no unbounded disk use)."""
+    import types
+    a = types.SimpleNamespace(name="n1")
+    (tmp_path / "s").mkdir(exist_ok=True)
+    heads = ["a" * 40, "b" * 40]
+    for h in heads:
+        Path(work.held_ladder("n1", h)).write_text("{}")
+    monkeypatch.setattr(work, "pick_reviewer", lambda *x: "opus")
+    monkeypatch.setattr(work.land_tool, "unreviewed", lambda *x: True)
+    monkeypatch.setattr(work, "do_review", lambda *x: (False, "no"))
+    assert work.stage_review(a, "repo", "integration", heads, "opus") == {"ok": False, "text": "no"}
+    assert not [p for p in (tmp_path / "s").glob("ladder-n1-*")]
+
+
+def test_a_stage_review_with_an_unreachable_reviewer_is_an_error_and_keeps_the_copies(chain, monkeypatch, tmp_path):
+    """No review happened: retried, then an error (a block, never a fix round), and the ladder copies stay for the next try."""
+    import types
+    a = types.SimpleNamespace(name="n1", worktree="wt")
+    (tmp_path / "s").mkdir(exist_ok=True)
+    heads = ["a" * 40]
+    Path(work.held_ladder("n1", heads[0])).write_text("{}")
+    calls = []
+    monkeypatch.setattr(work, "pick_reviewer", lambda *x: "opus")
+    monkeypatch.setattr(work, "unreachable", lambda t: True)
+    monkeypatch.setattr(work, "REVIEW_RETRY_WAITS_S", (0,))
+    monkeypatch.setattr(work.land_tool, "unreviewed", lambda *x: True)
+    monkeypatch.setattr(work, "do_review", lambda *x: (calls.append(1), (False, "SSL error"))[1])
+    r = work.stage_review(a, "repo", "integration", heads, "opus")
+    assert r["ok"] is False and r["error"] is True and len(calls) == 2
+    assert Path(work.held_ladder("n1", heads[0])).exists()
+
+
+def test_a_stage_review_of_a_range_that_has_its_verdict_runs_no_model(chain, monkeypatch, tmp_path):
+    import types
+    a = types.SimpleNamespace(name="n1")
+    (tmp_path / "s").mkdir(exist_ok=True)
+    monkeypatch.setattr(work.land_tool, "unreviewed", lambda *x: False)
+    monkeypatch.setattr(work, "do_review", lambda *x: (_ for _ in ()).throw(AssertionError("model ran")))
+    r = work.stage_review(a, "repo", "integration", ["a" * 40], "opus")
+    assert r["ok"] and "no second model pass" in r["text"]
