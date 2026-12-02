@@ -1389,7 +1389,7 @@ def release_resident_models(reason: str = "unspecified") -> None:
 #: processes stayed in the engine until the next model switch on the lane -- which a job with no
 #: model (`evaluate-models`, `check-lines`) never causes. Long enough that a run's pages, which come
 #: one after another, keep the reader they share (loading one takes seconds).
-IDLE_RELEASE_SECONDS = 120.0
+MODEL_IDLE_GRACE_SECONDS = 120.0
 _idle_timer: threading.Timer | None = None
 
 
@@ -1398,7 +1398,7 @@ def _release_when_idle() -> None:
     global _idle_timer
     if _idle_timer is not None:
         _idle_timer.cancel()
-    _idle_timer = threading.Timer(IDLE_RELEASE_SECONDS, _release_if_idle)
+    _idle_timer = threading.Timer(MODEL_IDLE_GRACE_SECONDS, _release_if_idle)
     _idle_timer.daemon = True
     _idle_timer.start()
 

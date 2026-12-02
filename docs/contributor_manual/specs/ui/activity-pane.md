@@ -376,7 +376,7 @@ Undo covers Delete and Archive (in session; the engine's two actions are undoabl
   `fichero-server/tests/unit/llm/test_rate_limit_backs_off_then_pauses_6584.py`; the existing
   `fichero-server/tests/unit/workflows/test_paused_at_cap_event_6349.py`.
   **In-flight budget (#6671):** an OpenRouter 402 whose reason is `in_flight_budget_exhausted` is a slow-down like a 429: (1) it is retried after the in-flight calls settle and never opens the breaker; (2) it halves the in-flight cap for that provider (floor 1) and the cap rises by one per 4 answers back to its start; (3) when the retries are spent the run PAUSES with the `rate-limited` words and its Continue, the page is read again on Continue, no page is recorded failed and the systemic-error rule counts none; (4) a 402 with no such reason (no credit at all) stays fatal. Test: `fichero-server/tests/unit/workflows/test_in_flight_budget_6671.py`.
-- `activity.limits.load-a-model-once` — **[PARTIAL]** (#6584, decision 17; built in part: `local_inference` keeps the engine's model
+- `activity.limits.load-a-model-once` — **[OK]** (#6584, decision 17; built in part: `local_inference` keeps the engine's model
   server's one loaded model and the lane's `loaded_model`/`loaded_used_at` (`activity.lane.group-by-model`); to verify for Kraken:
   `kraken_runtime.py` loads per call) one loaded instance per model per engine, shared by every job that needs it: pages are fed
   to it from the lane's queue (grouped by model, as the lane already orders), it stays loaded while work for it waits and for
@@ -385,8 +385,8 @@ Undo covers Delete and Archive (in session; the engine's two actions are undoabl
   release it once after the last; the same for the local reading model. **Already there, verified 2026-11-14 and pinned:**
   Kraken's resident cache (`kraken_runtime._resident` under `_LOAD_LOCK`: one segmenter, one reader template with a bounded
   copy pool, a replacement unloading the one held, `release_resident_models` when idle or before another heavy model) and the
-  engine's one local model server. Not verified: the idle grace as a named constant (`MODEL_IDLE_GRACE_SECONDS` 120) and the
-  reader pool's size against the cap. *Tests:* `fichero-server/tests/unit/llm/test_load_a_model_once_6584.py`; the existing
+  engine's one local model server. **Pinned 2026-12-02:** the idle grace is the named constant `MODEL_IDLE_GRACE_SECONDS` (120), twenty pages load once and the idle
+  timer releases once after the last, and the reader pool never keeps more copies than the pages at once allowed. *Tests:* `fichero-server/tests/unit/llm/test_load_a_model_once_6584.py`; the existing
   `fichero-server/tests/unit/jobs/test_a_run_does_not_juggle_models_5939.py`.
 - `activity.pane.row-says-what-ran-on-what` — **[PARTIAL]** (#6441, decision 12) every row of the table answers what ran on what: a
   RUN row names its recipe (or its kind in words for a job of its own), the folder, document or pages it runs over ("Register 3
@@ -2712,7 +2712,7 @@ and node, not by job); a retry action for failed pages.
   waiting 83 s until Run Now; the hold is inside the steps, not the row, and was not reproduced (needs that run's step reasons).
 - `activity.lane.idle-unload` — **[OK]** (#5358, #5529) a resident model with no work is unloaded after a short idle
   time. Kraken's line finder, reader and the reader's two line-extraction processes are let go after 120 s without a
-  page (`llm/kraken_runtime.py` `IDLE_RELEASE_SECONDS`, `_release_if_idle`); an embedding model no embed holds after
+  page (`llm/kraken_runtime.py` `MODEL_IDLE_GRACE_SECONDS`, `_release_if_idle`); an embedding model no embed holds after
   600 s (`db/embeddings.py` `EMBEDDER_IDLE_SECONDS`, `release_idle_embedders`); an engine-started local model server
   after 600 s (`api/routes/ai/local_inference.py` `IDLE_STOP_SECONDS`). Tests: `fichero-server/tests/unit/jobs/test_engine_memory.py`,
   `fichero-server/tests/unit/db/test_embedding_model_only_while_needed.py`.
