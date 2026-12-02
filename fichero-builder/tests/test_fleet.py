@@ -51,10 +51,10 @@ def test_a_fit_runner_counts_and_a_held_ladder_slot_shows_its_lane_and_minutes(t
 
 
 def test_probe_reads_swap_used_when_the_runner_says_it(monkeypatch):
-    out = b"8\n1.5\n6.0\n40\n0.7\n"
+    out = b"8\n1.5\n6.0\n40\n2\n0.7\n"
     monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: type("R", (), {"stdout": out, "stderr": b""})())
     assert check_tool.probe_runner("imac:~/g")["swap_used_gb"] == 0.7
-    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: type("R", (), {"stdout": b"8\n1.5\n6.0\n40\n", "stderr": b""})())
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: type("R", (), {"stdout": b"8\n1.5\n6.0\n40\n2\n", "stderr": b""})())
     assert check_tool.probe_runner("imac:~/g")["swap_used_gb"] is None
 
 
