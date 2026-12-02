@@ -675,7 +675,7 @@ def test_hold_trains_lets_the_running_train_finish_and_starts_no_new_one(world):
 def test_a_resumed_train_counts_the_whole_tests_dirs_that_ran_before_the_restart(world):
     """#7196: the row of a rung skipped on resume is the saved one, with its `dirs`: a step that owes them is cleared, not held as not run."""
     t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=9))
-    spec = _cut_off_train(t, "train-20261201-230000", passed=("build", "whole-tests"))
+    _cut_off_train(t, "train-20261201-230000", passed=("build", "whole-tests"))
     lanes = queue.load()
     lanes[0]["steps"][0]["owed"] = ["pkg/tests"]
     queue.save(lanes)
