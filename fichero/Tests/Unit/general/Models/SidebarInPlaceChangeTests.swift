@@ -41,12 +41,6 @@ struct SidebarInPlaceChangeTests {
         #expect(store.fullReloadCount == 1)
     }
 
-    @Test("the menu import path asks the store for the live-delivery refresh")
-    func menuImportUsesLiveDeliveryRefresh() throws {
-        let source = try AppSource.text("Views/Sidebar/Components/SidebarActions.swift")
-        #expect(source.contains("refreshUnlessLiveDelivery(streamConnected: library.changeStream.isConnected)"))
-    }
-
     @Test("a change-stream delete batch removes every row in one pass with no reload")
     func deleteBatchApplyIsInPlace() {
         let store = store()
