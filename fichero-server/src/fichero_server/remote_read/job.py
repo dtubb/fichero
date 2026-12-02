@@ -379,7 +379,8 @@ def run(db: Any, subject: str, *, target: Any | None = None, sleep: Callable[[fl
             if far.state == "done":
                 _land_done_shard(db, job_id, detail, target, key, work, land, pass_name, started_by)
             else:
-                shard.update(state="failed", why=f"Hugging Face: {far.message or far.stage}",
+                failure = _far_failure(far, key, total)
+                shard.update(state="failed", why=failure["words"], failure=failure,
                              last_lines=target.last_lines(shard["far_id"])[-5:])
         counts = _counts(shards)
         _save(db, job_id, detail, reason=_words(counts, total))
@@ -554,6 +555,14 @@ def times(shards: dict[str, dict[str, Any]], price_per_hour_usd: float | None,
             "cost_usd": round(hours * price_per_hour_usd, 4) if price_per_hour_usd else None}
 
 
+def _far_failure(far: Any, key: str, total: int) -> dict[str, Any]:
+    """A shard the far side ended failed, as `llm/failure.classify` words it (`runner.kinds.one-table`, #6354): the far side's own
+    message is classified and kept redacted as `detail`; it is never the row's words."""
+    from fichero_server.llm import failure
+
+    return failure.classify(None, far.message or far.stage, step=f"shard {key}", total=total).model_dump(mode="json")
+
+
 def status(db: Any, job_id: str) -> dict[str, Any]:
     state, detail = _row(db, job_id)
     from fichero_server.execution import jobs
@@ -562,7 +571,7 @@ def status(db: Any, job_id: str) -> dict[str, Any]:
     shards = detail.pop("shards", {}) or {}
     measured = times(shards, detail.get("price_per_hour_usd"))
     counts = _counts(shards)
-    failed = {k: {"why": s.get("why"), "last_lines": s.get("last_lines")} for k, s in shards.items() if s["state"] == "failed"}
+    failed = {k: {"why": s.get("why"), "failure": s.get("failure"), "last_lines": s.get("last_lines")} for k, s in shards.items() if s["state"] == "failed"}
     seconds = [s["seconds"] for s in shards.values() if s.get("seconds") is not None]
     out = {"job_id": job_id, "state": state, "reason": reason, "counts": counts, "failed_shards": failed,
            "target": (detail.get("request") or {}).get("target", TARGET),
