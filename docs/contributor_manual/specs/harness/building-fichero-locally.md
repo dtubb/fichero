@@ -1438,6 +1438,13 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   every step, the second's result stands and it lands after it; when the first sends a step back or ends any other way,
   the second is cancelled with one `train` row `cancelled: its base did not land` and its steps wait again, sent back
   to no worker. Never more than two. Tests: `fichero-builder/tests/test_train_queue.py::test_a_second_train_runs_on_the_firsts_candidate_and_lands_after_it`, `fichero-builder/tests/test_train.py::test_a_second_train_stops_at_its_next_run_once_its_base_train_failed`, `fichero-builder/tests/test_train_queue.py::test_when_the_first_train_sends_a_step_back_the_second_is_cancelled_and_its_steps_wait_again`, `fichero-builder/tests/test_train_queue.py::test_no_second_train_starts_unless_four_of_the_last_five_were_green`. Serves: fast.
+- `local.train.speculative-cancel-is-no-result` [GAP] (#6589; speed idea 4, 2026-12-01) — a second train cancelled because its
+  base did not land (`local.train.second-train-on-the-first`) is not a train result: it adds nothing to the last five results
+  that `local.train.due-follows-the-green-share` reads and leaves the size of `local.train.size-follows-the-last-result`, so
+  the base's one red is counted once. Its steps start the next train at once, below `min_steps` and before `max_wait_min`
+  (B starts alone); the mark is spent when they board. Test:
+  `fichero-builder/tests/test_train_queue.py::test_a_second_train_cancelled_by_its_base_counts_no_result_and_its_steps_board_the_next_train_at_once`.
+  Serves: fast.
 - `local.train.build-lock-first` [OK] (#6589; built 2026-11-26) — a merge train's build takes the next turn at `[check].build_lock`, ahead of
   any lane's build rung that waits for it: the train writes one wait file beside the lock while it waits, and a lane's build
   rung that gets the lock meanwhile lets it go at once, with one `check` row `build-lock-yield`, and tries again. A wait file
