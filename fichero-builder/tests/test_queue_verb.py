@@ -698,10 +698,10 @@ def test_queue_drop_takes_a_parked_step_out_of_its_lane_with_a_reason_and_refuse
     assert [r["detail"][:24] for r in journal.read() if r.get("state") == "dropped"] == ["superseded by 1aebb9d0e "]
 
 
-def test_stop_kills_the_lanes_windows_by_id_once_its_run_is_gone_and_start_refuses_while_a_same_named_window_lives(state, monkeypatch):
+def test_stop_kills_the_lanes_windows_by_id_once_its_run_is_gone_and_start_closes_a_same_named_window_by_id(state, monkeypatch):
     """#6496: a lost `builder run` left its Claude session alive in a window the loop could not reach, and a second start made a
     second window of the same name. stop ends every window named the lane (by id, as the jail user) when no run watches the feed;
-    start refuses while one exists, naming it."""
+    start closes a leftover one by id (the leftover-session rule) and goes on."""
     (state / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n[jail]\nuser = "wu"\nworkroot = "' + str(state / "wr") + '"\n'
                                         '[models]\nproviders = ["claude-code"]\nbuilder = { provider = "claude-code", model = "sonnet" }\nreviewer = { provider = "claude-code", model = "opus" }\n')
     (state / "wr").mkdir(), (state / "feed").mkdir()
@@ -717,14 +717,18 @@ def test_stop_kills_the_lanes_windows_by_id_once_its_run_is_gone_and_start_refus
     alive[0] = False
     procs.stop(the_lane)
     assert [a for a in calls if a[0] == "kill-window"] == [("kill-window", "-t", "@0"), ("kill-window", "-t", "@1")], "by id, never by the ambiguous name"
-    with pytest.raises(RuntimeError, match=r"@0.*m1|m1.*@0"):
-        procs.start(the_lane, {"step": "1.1", "brief": str(state / "b1.1"), "issues": [7]})
+    calls.clear()
+    monkeypatch.setattr(queue.work, "as_worker", lambda a, s: type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})())
+    monkeypatch.setattr(queue.subprocess, "Popen", lambda argv, **k: object())
+    procs.start(the_lane, {"step": "1.1", "brief": str(state / "b1.1"), "issues": [7]})
+    assert [a for a in calls if a[0] == "kill-window"] == [("kill-window", "-t", "@0"), ("kill-window", "-t", "@1")], "a leftover same-named window is closed by the rule, by id"
+    assert [r["rule"] for r in journal.read() if r.get("state") == "window-closed"] == ["leftover-session"] * 2
 
 
-def test_start_closes_an_idle_window_of_its_own_name_itself_and_refuses_only_one_with_a_live_session(state, monkeypatch):
+def test_start_closes_a_window_of_its_own_name_itself_and_goes_on(state, monkeypatch):
     """Alert 540 (2026-11-11): a step could not start because an idle tmux window of its lane's name was still up, and a person had to
     run `queue stop` and retry. An idle window (its pane runs a shell) is closed by start itself, then the start goes on; a window whose
-    pane runs a live session is still the refusal."""
+    pane runs a live session is closed too, by the leftover-session rule."""
     (state / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n[jail]\nuser = "wu"\nworkroot = "' + str(state / "wr") + '"\n'
                                         '[models]\nproviders = ["claude-code"]\nbuilder = { provider = "claude-code", model = "sonnet" }\nreviewer = { provider = "claude-code", model = "opus" }\n')
     (state / "wr").mkdir()
@@ -741,8 +745,10 @@ def test_start_closes_an_idle_window_of_its_own_name_itself_and_refuses_only_one
     assert [a for a in calls if a[0] == "kill-window"] == [("kill-window", "-t", "@0")], "the idle window was closed; the start went on"
     assert [r["detail"] for r in journal.read() if r.get("state") == "window-closed"] == ["an idle tmux window named m1 (@0, zsh) was closed before the start"]
     windows[0] = "@1\tm1\tclaude\n"
-    with pytest.raises(RuntimeError, match=r"live session"):
-        procs.start(the_lane, {"step": "1.1", "brief": str(state / "b1.1"), "issues": [7]})
+    calls.clear()
+    procs.start(the_lane, {"step": "1.1", "brief": str(state / "b1.1"), "issues": [7]})
+    assert [a for a in calls if a[0] == "kill-window"] == [("kill-window", "-t", "@1")], "a window with a live session is closed by the leftover-session rule"
+    assert [r["rule"] for r in journal.read() if r.get("state") == "window-closed" and r.get("rule")] == ["leftover-session"]
 
 
 def test_a_crashed_daily_builds_verb_is_a_not_run_row_and_a_legible_alert_and_retry_reruns_it_now(state):

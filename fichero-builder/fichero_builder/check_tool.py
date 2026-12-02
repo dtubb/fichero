@@ -763,7 +763,7 @@ def _remote_back(remote: str) -> None:
             return
         aid = down.pop(remote).get("alert", "")
         _outages().write_text(json.dumps(down))
-    journal.append("alert-answer", id=aid, action="runner-back", ok=True, detail=f"{remote} answered again")
+    journal.auto_answer(aid, "runner-back", "runner-back", f"{remote} answered again")
 
 
 def _remote_down(cfg: Config, why: str, remote: str = "") -> None:
@@ -2063,6 +2063,8 @@ def _rung_alert(name: str, detail: str) -> None:
     n = sum(1 for r in rows if r.get("event") == "alert") + 1
     journal.append("alert", id=f"harness-{step}-{n}", lane="harness", step=step, what=what, evidence="", actions=["dismiss"],
                    rung=name, detail=what)
+    if name == "security" and "(report-only)" in what:  # a report-only scan never blocks: the row says what it saw, the rule answers it
+        journal.auto_answer(f"harness-{step}-{n}", "report-only-security", "dismiss", "a report-only security rung would be red: nothing waits on it")
 
 
 def _report_only(name: str, cfg_table: dict, ok: bool, lines: list[str], extra: dict | None = None) -> dict:

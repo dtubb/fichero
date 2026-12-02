@@ -61,9 +61,9 @@ def test_dismiss_through_the_console_clears_every_open_alert_of_the_same_kind_an
     import threading
     import urllib.request
     monkeypatch.setattr(console, "ROOT", state)
-    ids = [queue.alert("check", "remote", f"the check runner imac:~/fichero-gate is unreachable; trying air: ssh port {22 + n}", "imac", [])
+    ids = [queue.alert("check", "remote", f"the daily sync of imac failed; trying air: ssh port {22 + n}", "imac", [])
            for n in range(3)]
-    other = queue.alert("check", "remote", "the check runner air:~/fichero-gate is unreachable; the tests ran here", "air", [])
+    other = queue.alert("check", "remote", "the daily sync of air failed; the tests ran here", "air", [])
     srv = console.server("127.0.0.1", 0)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_address[1]}"
@@ -127,11 +127,11 @@ def test_dismiss_all_parks_every_blocked_step_behind_its_alerts(state):
 def test_a_rung_alert_has_an_id_says_itself_once_and_dismisses(state):
     """#6589: the perf and security rungs journalled id-less alerts; 69 sat on the console and no answer could reach them."""
     from fichero_builder import check_tool
-    journal.append("alert", rung="security", detail="an old id-less row")  # pre-#6589 shape: never open, never answerable
-    check_tool._rung_alert("security", "security (report-only) would be red: REFUSED: bandit has no pinned version")
-    check_tool._rung_alert("security", "security (report-only) would be red: REFUSED: bandit has no pinned version")
+    journal.append("alert", rung="perf", detail="an old id-less row")  # pre-#6589 shape: never open, never answerable
+    check_tool._rung_alert("perf", "perf (report-only) would be red: REFUSED: no pinned version")
+    check_tool._rung_alert("perf", "perf (report-only) would be red: REFUSED: no pinned version")
     open_ = console.status(journal.read(), [])["open_alerts"]
-    assert [a["step"] for a in open_] == ["rung-security"], "one open alert, the id-less row not listed"
+    assert [a["step"] for a in open_] == ["rung-perf"], "one open alert, the id-less row not listed"
     assert queue.answer(open_[0]["id"], "dismiss")[0] == 0
     assert console.status(journal.read(), [])["open_alerts"] == []
 

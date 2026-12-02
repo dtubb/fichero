@@ -1154,6 +1154,11 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             else:
                 if not s.get("stacked_on") and (why := procs.rebase(lane)):  # a stacked step stays on the head under it
                     if work.REBASE_CONFLICT not in why:
+                        if not s.get("rebase_auto"):  # rule rebase-boilerplate: the first rebase refusal is retried once by the rule; a second is the manager's
+                            s["rebase_auto"] = True
+                            journal.append("queue", lane=lane["id"], step=s["step"], state="retry", rule="rebase-boilerplate", detail=f"retried once by the rule: {why[:200]}")
+                            move(s, "queued", why)
+                            return True
                         return block(s, why)
                     # run.rebase-conflict-fix-round: the live session gets the step with the conflict to resolve first, not a block
                     head_line, text = why.split(work.REBASE_CONFLICT, 1)
@@ -1458,7 +1463,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             return True
         s["approve_kind"] = r["kind"]
         s["approvals"] = r.get("approvals") or []  # every reason the refusal listed: one approve sets them all
-        return block(s, r["why"], ("approve", "send-back"), r.get("evidence", ""), red=True)
+        changed = refused_files(r.get("findings", "")) or pinned_files(r.get("evidence", ""))  # an approve is the manager's: the alert says what changed
+        return block(s, (f"[changed: {', '.join(changed[:6])}] " if changed else "") + r["why"].rstrip(), ("approve", "send-back"), r.get("evidence", ""), red=True)
     if r.get("kind") == "conflict" and s.get("conflict_rounds", 0) < 1 and lane.get("kind") != "external":
         # run.rebase-conflict-fix-round (2026-11-25: 4 steps blocked on "conflict left to a person"): the loop's rebase stopped on a conflict;
         # the lane's worker gets ONE fix round naming the files and the commits that touched them. A second conflict is an alert.
@@ -1826,7 +1832,7 @@ def landed(lane_id: str, step: str, sha: str) -> str:
     return why
 
 
-MECHANICAL = re.compile(r"holds a live session|a live session runs in tmux window|said DONE with no commit")  # the two alerts the manager answered `retry` to, unread
+MECHANICAL = re.compile(r"a live session runs in tmux window|said DONE with no commit")  # the alerts the manager answered `retry` to, unread
 
 
 RETRY_SCANNED = [-1]  # the journal size at the loop's last scan for mechanical alerts
@@ -1871,7 +1877,19 @@ def alert(lane_id: str, step: str, why: str, evidence: str, actions: list[str], 
     aid = f"{lane_id.lstrip('-') or 'harness'}-{step}-{n}"  # the console refuses an id that starts with "-": a lane named "-" made Dismiss do nothing
     extra = {"issues": issues} if issues else {}
     journal.append("alert", id=aid, lane=lane_id, step=step, what=(why.strip().splitlines() or [""])[0][:300], evidence=evidence, actions=actions, **extra)
+    for rule, pattern, detail in AUTO_RULES:  # an alert a rule can answer is answered by the rule, in the journal
+        if pattern.match(why.strip()):
+            journal.auto_answer(aid, rule, "dismiss", detail)
+            break
     return aid
+
+
+# (rule, what-pattern, why a person is not needed): the alerts overnight 2026-12-01 that a rule answered 65-70% of
+AUTO_RULES = (
+    ("hosted-ci", re.compile(r"hosted CI check \S+ at \S+ failed on its infrastructure|the merge train \S+ is red on hosted CI"), "hosted CI's own state: the train's steps wait again and the next run judges them"),
+    ("runner-down", re.compile(r"the check runner \S+ is unreachable"), "the check ran on the next runner or here; the outage ends with a runner-back row"),
+    ("watchdog", re.compile(r"watchdog (?!.*no live session)"), "the watchdog's alert names what it did; its second strike stops and retries by itself (an alert that says there was no session to nudge is a person's call)"),
+)
 
 
 def patch_id(diff_path: str) -> str:
@@ -4155,8 +4173,10 @@ def real_procs(root) -> Procs:
                 tmux_as_worker(j, "kill-window", "-t", wid)
                 journal.append("queue", lane=lane["id"], step=step["step"], state="window-closed",
                                detail=f"this step's own last session ({wid}, {cmd}) was closed: its fix round starts in a fresh one")
-            else:
-                raise RuntimeError(f"a tmux window named {lane['id']} holds a live session ({wid}, {cmd}): `builder queue stop {lane['id']}` ends it, then retry")
+            else:  # rule leftover-session: a window whose session's step has not landed is stale; closed, and the start goes on in a fresh one
+                tmux_as_worker(j, "kill-window", "-t", wid)
+                journal.append("queue", lane=lane["id"], step=step["step"], state="window-closed", rule="leftover-session",
+                               detail=f"a leftover session ({wid}, {cmd}) held the tmux window named {lane['id']}: closed by the rule, the start goes on")
         if lane.get("fresh") and not Path(a.worktree).exists() and step.get("head"):  # a retried batch: its head (in the engine repo) travels as a bundle
             bundle, ref = work.shared_state(a) / f"base-{lane['id']}.bundle", f"base-lane-{lane['id']}"  # the ref ensure_worktree fetches
             r = work._git(repo, "update-ref", f"refs/heads/{ref}", step["head"])
