@@ -5183,19 +5183,22 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   since-guards) and ruff on the changed Python files; a red goes back into the same session as its next message, with the
   rung's output and fix hints, and the step is not said done. At most two DONEs of a step are sent back; the third goes to
   the ladder as today, which still runs every rung. Today the first red of 5.6% of 3,190 ready runs and 18.7% of 2,568
-  guard runs costs a whole check (median 292 s) and a new session turn. The prediction also runs `ready` (in
-  the precheck's scratch tree) and the step's changed test files (600 s cap; a run that times out is not a red, the
-  ladder decides). Test: fichero-builder/tests/test_dry_run.py (a red prediction is told twice, then the run ends; a green
-  one ends at the first DONE; the changed test files run and a red one is told; a green or timed-out run is not a red),
-  fichero-builder/tests/test_autofix.py (the precheck runs `ready` and a red names it). (#6589)
+  guard runs costs a whole check (median 292 s) and a new session turn. ponytail: `ready` and SwiftLint `--since` are the
+  next rungs. Built: the prediction also runs `ready` (in the precheck's scratch tree) and the step's changed test files
+  (600 s cap; a run that times out is not a red, the ladder decides). Test: fichero-builder/tests/test_dry_run.py (a red
+  prediction is told twice, then the run ends; a green one ends at the first DONE; the changed test files run and a red one
+  is told; a green or timed-out run is not a red), fichero-builder/tests/test_autofix.py (the precheck runs `ready` and a
+  red names it). (#6589)
 - `local.speed.big-steps-are-split-before-they-are-sent` [OK] — a step whose milestone names more than five issues is
   queued as parts `<step>.p1`, `.p2`, ... of near-equal size in issue order; each part's brief carries only its issues and
   the spec map of the whole step, part k waits for part k-1, and a step that waited for the whole waits for the last part.
   Today a step of eleven issues is one brief and one check: 53 steps took four or more rounds and hold 63% of all rounds.
-  A step red on the line bound (`diff bound: N lines, over M`) gets the same split brief as one red on the file bound, counted
-  in lines. A step of two or more issues whose issue text passes 30,000 bytes is split too, into parts of near-equal text. ponytail: an earlier diff near `[check].max_lines` does not split before it is sent. Test:
-  fichero-builder/tests/test_milestone_verb.py (eleven issues give parts of 4, 4 and 3 in a chain), fichero-builder/tests/test_loop.py
-  (a line-bound red gets the split brief in lines; four 12,000-byte issues give two parts). (#6589)
+  ponytail: only the issue count splits; a brief or an earlier diff near `[check].max_lines` does not yet. Built: a step
+  red on the line bound (`diff bound: N lines, over M`) gets the same split brief as one red on the file bound, counted
+  in lines; a step of two or more issues whose issue text passes 30,000 bytes is split too, into parts of near-equal
+  text. Test: fichero-builder/tests/test_milestone_verb.py (eleven issues give parts of 4, 4 and 3 in a chain; four
+  12,000-byte issues give two parts), fichero-builder/tests/test_loop.py (a line-bound red gets the split brief in
+  lines). (#6589)
 - `local.speed.briefs-carry-only-what-the-prompt-does-not` [OK] — the code brief's preamble no longer repeats the standing
   prompt's one-commit and list-every-reader rules; it keeps the `Fixes #N` line, the `Already built` line and
   the DONE line. The preamble is 636 bytes, 732 before; the `reading` row's `tokens_before_first_commit` is the yardstick
