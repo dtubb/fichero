@@ -19,3 +19,12 @@ def test_a_far_side_shard_failure_is_a_run_failure_not_the_services_words():
 def test_a_far_side_failure_with_no_message_still_says_a_kind():
     failure = read_job._far_failure(FarStatus(state="failed", stage="ERROR", message=None), "0", 1)
     assert failure["kind"] == "unexpected" and failure["words"]
+
+
+def test_a_batch_the_provider_ended_with_a_reason_is_a_run_failure():
+    from fichero_server.remote_read import cloud_batch
+
+    failure = cloud_batch.batch_failure("OpenAI refused the batch: insufficient_quota", "openai", "gpt-4o")
+    assert failure["kind"] == "no-credit" and failure["pauses"] is True
+    assert "OpenAI" in failure["words"] and "insufficient_quota" not in failure["words"]
+    assert cloud_batch.batch_failure(None, "openai") is None

@@ -125,6 +125,14 @@ def book_for(db: Any) -> pb.AnswerBook:
     return pb.AnswerBook(_work_dir("answers-" + hashlib.sha256(library.encode()).hexdigest()[:16]) / "answers.jsonl")
 
 
+def batch_failure(why: str | None, provider: str, model: str | None = None) -> dict | None:
+    """A batch the provider ended with a reason, as `llm/failure.classify` words it (`runner.kinds.one-table`, #6354): the
+    provider's own words are classified and kept redacted as `detail`, never shown as the batch's words. None: no reason."""
+    from fichero_server.llm import failure
+
+    return failure.classify(None, why, provider=provider, model=model).model_dump(mode="json") if why else None
+
+
 def run(db: Any, subject: str, *, client: Any, capture: Callable[[Any, dict[str, Any]], list[pb.BatchRequest]],
         sleep: Callable[[float], None] = time.sleep, now: Callable[[], datetime] | None = None) -> dict[str, int]:
     """Submit what is still to answer (or adopt what is out), poll to the end, keep the answers. {answered, failed}."""
@@ -208,8 +216,10 @@ def _poll_to_the_end(db: Any, job_id: str, detail: dict[str, Any], client: Any, 
                 continue
             lines = client.lines(batch["ids"])
             book.keep(lines)
+            failure = batch_failure(seen.get("why"), provider, model)
             batch.update(state="ended", answered=sum(line.ok for line in lines),
-                         failed=sum(not line.ok for line in lines), why=seen.get("why"), ended_at=at.isoformat(),
+                         failed=sum(not line.ok for line in lines), why=failure and failure["words"], failure=failure,
+                         ended_at=at.isoformat(),
                          tokens={k: sum(line.usage.get(k, 0) for line in lines) for k in ("input_tokens", "output_tokens")})
             costs = [spend.batch_cost_usd(provider, model, line.usage.get("input_tokens", 0),
                                           line.usage.get("output_tokens", 0)) for line in lines if line.ok]
