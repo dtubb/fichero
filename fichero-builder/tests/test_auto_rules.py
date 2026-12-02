@@ -40,6 +40,12 @@ def test_a_report_only_security_alert_is_answered_and_another_rung_is_not(state)
     assert [a["rule"] for a in ans] == ["report-only-security"] and ans[0]["id"].startswith("harness-rung-security")
 
 
+def test_a_watchdog_alert_with_no_session_to_nudge_stays_for_a_person(state):
+    why = "watchdog sent-silent: no output for 40 min; action: none: no live session to nudge (x); the step is sent with no session, a person's call"
+    aid = queue.alert("-", "s", why, "ev", [])
+    assert aid not in _answers()
+
+
 def test_a_runner_that_answers_again_is_answered_by_the_runner_back_rule(state):
     check_tool._outages().parent.mkdir(parents=True)
     check_tool._outages().write_text('{"imac": {"alert": "check-remote-1"}}')

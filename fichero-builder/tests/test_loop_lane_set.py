@@ -146,13 +146,18 @@ def test_a_paused_lanes_done_head_with_commits_not_on_integration_is_one_alert_a
     assert alerts() == [], "its commits are on integration: nothing to say"
     assert len(calls) == 1, "a paused tree cannot change: its head is looked up once a day, never once a tick"
     ahead[0] = True
-    set_lane(head="hp2")  # a new DONE head: looked up again
+    set_lane(head="hp2", paused_by="person")  # a person's pause: told, never lifted by the rule
     for _ in range(3):
         queue.tick(fake.procs, {}, workers_n=2, push=False, out=lambda s: None)
-    assert len(calls) == 2
-    assert len(alerts()) == 1 and "paused" in alerts()[0]["what"] and "resume" in alerts()[0]["actions"]
-    (ans,) = [r for r in journal.read() if r.get("event") == "alert-answer"]
-    assert ans["id"] == alerts()[0]["id"] and ans["action"] == "resume" and ans["rule"] == "paused-done-head", "the rule resumed it, and the journal says so"
+    assert len(alerts()) == 1 and "a person paused it" in alerts()[0]["what"] and not [r for r in journal.read() if r.get("event") == "alert-answer"]
+    assert next(x for x in queue.load() if x["id"] == "p")["paused"] is True, "a person's pause stays"
+    set_lane(head="hp3", paused_by="loop", paused_done_told="")  # a pause the loop made: the rule lifts it
+    for _ in range(3):
+        queue.tick(fake.procs, {}, workers_n=2, push=False, out=lambda s: None)
+    assert len(calls) == 3
+    assert len(alerts()) == 2 and "resume" in alerts()[1]["actions"]
+    (ans,) = [r for r in journal.read() if r.get("event") == "alert-answer" and r.get("rule")]
+    assert ans["id"] == alerts()[1]["id"] and ans["action"] == "resume" and ans["rule"] == "paused-done-head", "the rule resumed it, and the journal says so"
     assert next(x for x in queue.load() if x["id"] == "p")["paused"] is False
 
 

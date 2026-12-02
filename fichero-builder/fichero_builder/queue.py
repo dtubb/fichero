@@ -1251,16 +1251,20 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if procs.ahead_of_origin(lane):  # one alert a lane a day
             lane["paused_done_told"] = time.strftime("%Y-%m-%dT%H:%M:%S")
             store(lane)
+            by_loop = next((x.get("paused_by") for x in load() if x["id"] == lane["id"]), "") == "loop"  # the rule resumes only a pause the loop itself made: never a person's or release_run's
             aid = alert(lane["id"], s["step"], f"{lane['id']} is paused with a DONE head {s.get('head', '')[:9]} whose commits are not on integration; "
-                                               "resumed by the rule, to check and land them", str(journal.STATE / "queue.json"), ["resume", "park"])
-            lane["paused"] = False  # the rule resumes it: the next tick checks the DONE head
-            with journal.Lock("queue"):  # store() keeps the file's pause; the rule is the writer of this one
-                lanes_ = load()
-                for x in lanes_:
-                    if x["id"] == lane["id"]:
-                        x["paused"] = False
-                save(lanes_)
-            journal.auto_answer(aid, "paused-done-head", "resume", f"the paused lane's DONE head {s.get('head', '')[:9]} is checked and landed")
+                                               + ("resumed by the rule, to check and land them" if by_loop else "a person paused it: `resume` or `park`"),
+                        str(journal.STATE / "queue.json"), ["resume", "park"])
+            if by_loop:
+                lane["paused"] = False  # the rule resumes it: the next tick checks the DONE head
+                with journal.Lock("queue"):  # store() keeps the file's pause; the rule is the writer of this one
+                    lanes_ = load()
+                    for x in lanes_:
+                        if x["id"] == lane["id"]:
+                            x["paused"] = False
+                            x.pop("paused_by", None)
+                    save(lanes_)
+                journal.auto_answer(aid, "paused-done-head", "resume", f"the loop's own pause on DONE head {s.get('head', '')[:9]} is lifted: it is checked and landed")
         return False
 
     h0 = s.get("head", "")
@@ -1896,7 +1900,7 @@ def alert(lane_id: str, step: str, why: str, evidence: str, actions: list[str], 
 AUTO_RULES = (
     ("hosted-ci", re.compile(r"hosted CI |the merge train \S+ is red on hosted CI"), "hosted CI's own state: the train's steps wait again and the next run judges them"),
     ("runner-down", re.compile(r"the check runner \S+ is unreachable"), "the check ran on the next runner or here; the outage ends with a runner-back row"),
-    ("watchdog", re.compile(r"watchdog "), "the watchdog's alert names what it did; its second strike stops and retries by itself"),
+    ("watchdog", re.compile(r"watchdog (?!.*no live session)"), "the watchdog's alert names what it did; its second strike stops and retries by itself (an alert that says there was no session to nudge is a person's call)"),
 )
 
 
@@ -4806,6 +4810,10 @@ def main(a) -> int:
                 print(f"REFUSED: no lane {a.lane!r}")
                 return 1
             lane["paused"] = a.action == "pause"
+            if a.action == "pause":
+                lane["paused_by"] = "person"  # a verb pause (a person's, or release_run's) is never lifted by a rule
+            else:
+                lane.pop("paused_by", None)
             unasked = []
             if a.action == "resume":
                 for s in lane["steps"]:
