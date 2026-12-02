@@ -31,6 +31,7 @@ struct ClaimTableRow: Equatable, Sendable {
     enum Provenance: String, Equatable, Sendable {
         case blessed = "Blessed"
         case human = "Human"
+        case measured = "Measured"
         case llm = "LLM"
         case heuristic = "Heuristic"
         case rejected = "Rejected"
@@ -81,16 +82,18 @@ struct ClaimTableRow: Equatable, Sendable {
         }
         let meta = claim.metadata?.additionalProperties.value
         let raw = clean(
-            claim.confidenceSource
+            claim.confidenceSource?.rawValue
                 ?? (meta?["confidence_source"] as? String)
                 ?? (meta?["confidenceSource"] as? String)
         ).lowercased()
         switch raw {
         case "human_review", "human", "manual", "user", "curator", "editor", "researcher":
             return .human
+        case "measured":
+            return .measured
         case "llm_logprob", "llm", "ai", "agent":
             return .llm
-        case "heuristic", "default", "corroboration":
+        case "rule", "prior", "heuristic", "default", "corroboration":
             return .heuristic
         case "":
             return .unknown

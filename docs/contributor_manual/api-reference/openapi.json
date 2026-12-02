@@ -57850,8 +57850,8 @@
             "type": "number",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Confidence",
-            "default": 0.5
+            "nullable": true,
+            "title": "Confidence"
           },
           "source_excerpt": {
             "type": "string",
@@ -63025,8 +63025,8 @@
             "type": "number",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Confidence",
-            "default": 0.5
+            "nullable": true,
+            "title": "Confidence"
           },
           "predicted_confidence": {
             "type": "number",
@@ -63189,6 +63189,11 @@
           },
           "confidence_source": {
             "type": "string",
+            "enum": [
+              "measured",
+              "rule",
+              "prior"
+            ],
             "nullable": true,
             "title": "Confidence Source"
           },
@@ -63523,6 +63528,7 @@
           },
           "confidence": {
             "type": "number",
+            "nullable": true,
             "title": "Confidence"
           },
           "via": {
@@ -63819,6 +63825,11 @@
           },
           "confidence_source": {
             "type": "string",
+            "enum": [
+              "measured",
+              "rule",
+              "prior"
+            ],
             "nullable": true,
             "title": "Confidence Source"
           }
@@ -73462,8 +73473,8 @@
             "type": "number",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Confidence",
-            "default": 0.5
+            "nullable": true,
+            "title": "Confidence"
           },
           "source_document_id": {
             "type": "string",
@@ -73589,8 +73600,8 @@
             "type": "number",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Confidence",
-            "default": 0.5
+            "nullable": true,
+            "title": "Confidence"
           },
           "source_document_id": {
             "type": "string",
@@ -80750,8 +80761,8 @@
             "type": "number",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Confidence",
-            "default": 0.5
+            "nullable": true,
+            "title": "Confidence"
           },
           "predicted_confidence": {
             "type": "number",
@@ -80912,9 +80923,14 @@
           },
           "confidence_source": {
             "type": "string",
+            "enum": [
+              "measured",
+              "rule",
+              "prior"
+            ],
             "nullable": true,
             "title": "Confidence Source",
-            "description": "Where the `confidence` value came from: 'llm_logprob' / 'heuristic' / 'human_review' / 'corroboration' / 'default'. Lets the inspector explain why a claim is rated 0.7 instead of treating the number as load-bearing."
+            "description": "What produced `confidence` (#6761): 'measured' (fitted on the project's check set), 'rule' (a rule whose precision was measured), 'prior' (the maker's measured precision). None: no figure was measured, and `confidence` is None too. A stored row with any other value reads as unmeasured."
           },
           "attribution_chain": {
             "items": {
@@ -92364,6 +92380,7 @@
           },
           "confidence": {
             "type": "number",
+            "nullable": true,
             "title": "Confidence"
           },
           "source_document_id": {
@@ -99919,8 +99936,8 @@
             "type": "number",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Confidence",
-            "default": 0.5
+            "nullable": true,
+            "title": "Confidence"
           },
           "predicted_confidence": {
             "type": "number",
@@ -100081,9 +100098,14 @@
           },
           "confidence_source": {
             "type": "string",
+            "enum": [
+              "measured",
+              "rule",
+              "prior"
+            ],
             "nullable": true,
             "title": "Confidence Source",
-            "description": "Where the `confidence` value came from: 'llm_logprob' / 'heuristic' / 'human_review' / 'corroboration' / 'default'. Lets the inspector explain why a claim is rated 0.7 instead of treating the number as load-bearing."
+            "description": "What produced `confidence` (#6761): 'measured' (fitted on the project's check set), 'rule' (a rule whose precision was measured), 'prior' (the maker's measured precision). None: no figure was measured, and `confidence` is None too. A stored row with any other value reads as unmeasured."
           },
           "attribution_chain": {
             "items": {
@@ -104623,8 +104645,8 @@
             "type": "number",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Support Confidence",
-            "default": 0.5
+            "nullable": true,
+            "title": "Support Confidence"
           },
           "date_values": {
             "items": {

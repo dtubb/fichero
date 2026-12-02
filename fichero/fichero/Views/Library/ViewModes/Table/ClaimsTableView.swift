@@ -241,6 +241,7 @@ struct ClaimProvenanceBadge: View {
         switch provenance {
         case .blessed: return .green
         case .human: return .blue
+        case .measured: return .teal
         case .llm: return .purple
         case .heuristic: return .orange
         case .rejected: return .red

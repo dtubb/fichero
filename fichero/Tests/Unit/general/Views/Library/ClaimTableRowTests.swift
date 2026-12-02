@@ -33,7 +33,9 @@ struct ClaimTableRowTests {
             curationState: curation,
             confidence: confidence,
             temporalContext: temporal,
-            confidenceSource: confidenceSource
+            confidenceSource: confidenceSource.flatMap {
+                Components.Schemas.KnowledgeClaim.ConfidenceSourcePayload(rawValue: $0)
+            }
         )
     }
 
@@ -72,17 +74,15 @@ struct ClaimTableRowTests {
 
     @Test("curation wins over origin — approved is Blessed, rejected is Rejected")
     func curationWins() {
-        #expect(ClaimTableRow(claim(confidenceSource: "llm", curation: .curated)).provenance == .blessed)
-        #expect(ClaimTableRow(claim(confidenceSource: "llm", curation: .rejected)).provenance == .rejected)
+        #expect(ClaimTableRow(claim(confidenceSource: "measured", curation: .curated)).provenance == .blessed)
+        #expect(ClaimTableRow(claim(confidenceSource: "measured", curation: .rejected)).provenance == .rejected)
     }
 
     @Test("an un-curated claim reads as its extractor")
     func provenanceFromSource() {
-        #expect(ClaimTableRow(claim(confidenceSource: "llm_logprob")).provenance == .llm)
-        #expect(ClaimTableRow(claim(confidenceSource: "heuristic")).provenance == .heuristic)
-        #expect(ClaimTableRow(claim(confidenceSource: "human_review")).provenance == .human)
-        // Present-but-unrecognised source is still a model, not a fabricated label.
-        #expect(ClaimTableRow(claim(confidenceSource: "mlx-extractor")).provenance == .llm)
+        #expect(ClaimTableRow(claim(confidenceSource: "measured")).provenance == .measured)
+        #expect(ClaimTableRow(claim(confidenceSource: "rule")).provenance == .heuristic)
+        #expect(ClaimTableRow(claim(confidenceSource: "prior")).provenance == .heuristic)
         // No source at all, not curated → honest unknown.
         #expect(ClaimTableRow(claim(confidenceSource: nil, curation: .unreviewed)).provenance == .unknown)
     }

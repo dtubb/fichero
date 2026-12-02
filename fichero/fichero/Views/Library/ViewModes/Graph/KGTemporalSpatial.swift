@@ -81,8 +81,8 @@ enum KGTemporal {
         guard claim.timeStart != nil else { return .inferred }
         let precision = (claim.timePrecision ?? "").lowercased()
         if precision == "unknown" || precision == "range" { return .inferred }
-        let source = (claim.confidenceSource ?? "").lowercased()
-        if source == "heuristic" || source == "default" { return .inferred }
+        let source = (claim.confidenceSource?.rawValue ?? "").lowercased()
+        if source == "heuristic" || source == "default" || source == "rule" || source == "prior" { return .inferred }
         return .asserted
     }
 }
@@ -97,8 +97,8 @@ enum KGSpatial {
     static func provenance(for claim: Components.Schemas.KnowledgeClaim) -> KGProvenance {
         guard let geo = claim.claimGeo else { return .inferred }
         if let precision = geo.precisionM, precision > 50_000 { return .inferred }
-        let source = (claim.confidenceSource ?? "").lowercased()
-        if source == "heuristic" || source == "default" { return .inferred }
+        let source = (claim.confidenceSource?.rawValue ?? "").lowercased()
+        if source == "heuristic" || source == "default" || source == "rule" || source == "prior" { return .inferred }
         // A gazetteer hit is not evidence from the manuscript — it is an
         // inference about a NAME the manuscript contains, and the engine now
         // says so on the place row rather than leaving the map to guess

@@ -104,7 +104,7 @@ extension ClaimSummaryCard {
         metadata: [String: Any]
     ) -> ProvenanceBadge? {
         guard let raw = (
-            claim.confidenceSource
+            claim.confidenceSource?.rawValue
             ?? metadata["confidence_source"] as? String
             ?? metadata["confidenceSource"] as? String
         )?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
@@ -112,6 +112,9 @@ extension ClaimSummaryCard {
         else { return nil }
         let label: String
         switch raw {
+        case "measured": label = "Measured"
+        case "rule": label = "Rule"
+        case "prior": label = "Prior"
         case "llm_logprob": label = "LLM"
         case "heuristic": label = "Heuristic"
         case "human_review": label = "Human-reviewed"

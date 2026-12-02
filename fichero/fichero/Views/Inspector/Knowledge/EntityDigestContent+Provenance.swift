@@ -100,7 +100,7 @@ extension EntityDigestContent {
     private func provenanceBadgeLabel(for claim: Components.Schemas.KnowledgeClaim) -> String {
         let metadata = claim.metadata?.additionalProperties.value ?? [:]
         let raw = (
-            claim.confidenceSource
+            claim.confidenceSource?.rawValue
             ?? metadata["confidence_source"] as? String
             ?? metadata["confidenceSource"] as? String
         )?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -108,9 +108,11 @@ extension EntityDigestContent {
         switch raw {
         case "human_review", "human", "manual", "user", "curator", "editor", "researcher":
             return "Human"
+        case "measured":
+            return "Measured"
         case "llm_logprob", "llm", "ai", "agent":
             return "Llm"
-        case "heuristic", "default", "corroboration":
+        case "rule", "prior", "heuristic", "default", "corroboration":
             return "Heuristic"
         case let value? where !value.isEmpty:
             return value.replacingOccurrences(of: "_", with: " ").capitalized

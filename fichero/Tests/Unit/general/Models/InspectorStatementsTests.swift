@@ -23,6 +23,14 @@ struct InspectorStatementsTests {
         #expect(Set(rows.map(\.id)).count == 3, "a claim and an entity with one id stay two rows")
     }
 
+    @Test("a claim nobody measured says no figure (#6761)")
+    func unmeasuredClaimSaysNoFigure() {
+        let rows = InspectorStatements.rows(.init(claims: [
+            .init(id: "c1", text: "Abraham begat Isaac", curationState: "unreviewed", confidence: nil, via: "anchor")
+        ]))
+        #expect(rows[0].detail == "unreviewed · anchored here")
+    }
+
     // MARK: Corrected in place (#5602)
 
     private static let line = "En Istmina, Juan de Mosquera vecino"
