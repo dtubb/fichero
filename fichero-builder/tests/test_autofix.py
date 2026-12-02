@@ -403,3 +403,17 @@ def test_a_ratchet_count_only_lowered_in_a_known_literal_is_stricter_and_passes_
     _g(lane, "commit", "-qam", "lower the counts")
     cfg = check_tool.load(pinned)
     assert check_tool.stricter_files(lane, "origin/integration", "HEAD", cfg, pinned) == ("scripts/check_counts.py",)
+
+
+def test_the_precheck_runs_the_ready_check_in_the_scratch_tree_and_a_red_names_it(world):
+    """local.speed.worker-predicts-red-before-done: `ready` (the trailer and commit-count checks) is a cheap rung of the ladder too."""
+    lane = world / "lane"
+    toml = world / "pinned" / "harness.toml"
+    toml.write_text(toml.read_text() + f'ready = ["{sys.executable}", "-c", "import sys; print(\'FAIL: abc has no Written-By trailer\'); sys.exit(1)"]\n')
+    (lane / "x.txt").write_text("x")
+    _g(lane, "add", "."), _g(lane, "commit", "-qm", "a change")
+    rc, said = _precheck(world)
+    assert rc == 1 and "FAIL: ready" in said and "has no Written-By trailer" in said, said
+    toml.write_text(toml.read_text().replace("sys.exit(1)", "sys.exit(0)"))
+    rc, said = _precheck(world)
+    assert rc == 0 and "FAIL: ready" not in said, said

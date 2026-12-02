@@ -1945,6 +1945,17 @@ def test_a_step_red_only_on_the_file_bound_gets_a_split_brief_and_its_rest_is_a_
     assert "Step 1.1-part2" in fake.sent[1] and "brief 1.2" in fake.sent[2], "the rest is the next step of the lane, before 1.2"
 
 
+def test_a_step_red_only_on_the_line_bound_gets_the_split_brief_in_lines(state):
+    """#6589 idea 7: the line bound splits like the file bound, and the brief counts lines."""
+    lane(state)
+    over = {"ok": False, "kind": "red", "why": "red", "findings": "failed rung: diff-bound\ndiff bound: 3000 lines, over 2500"}
+    fake = Fake(chains={"1.1": [over]})
+    fake.procs.push_part2 = lambda the_lane, branch: (0, "abc1234 the rest")
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    split = fake.sent[0]
+    assert "3000 lines" in split and "at most 2500 lines" in split and "m1-part2" in split
+
+
 def test_a_split_whose_part2_cannot_be_pushed_blocks_the_step_before_it_lands(state):
     lane(state)
     over = {"ok": False, "kind": "red", "why": "red", "findings": "failed rung: diff-bound\ndiff bound: 40 files, over 25"}

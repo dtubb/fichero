@@ -5,6 +5,7 @@ and the start path refuses anyone else. Process control is a small `Procs` so a 
 from __future__ import annotations
 
 import dataclasses
+import fnmatch
 import hashlib
 import json
 import os
@@ -111,21 +112,29 @@ def _head(worktree) -> str:
     return subprocess.run(["git", "-C", str(worktree), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
 
 
-PREDICT_ROUNDS = 2  # a DONE sent back for a predicted red at most this many times in a step; the ladder judges the rest
+PREDICT_TEST_S = 600  # the changed tests of a prediction get this long; a longer run is left to the ladder
+PREDICT_ROUNDS = 2 # a DONE sent back for a predicted red at most this many times in a step; the ladder judges the rest
 
 
 def predict_red(root, worktree, head: str, pinned) -> str:
     """The cheap rungs of the ladder over `head` from the run's pinned copy (queue.precheck: guards, contract-current, since-guards) and ruff
     on the changed Python files; "" when green. The pinned copy is passed so this unjailed-looking call never makes one. Only a prediction:
-    the ladder still runs every rung. ponytail: ready and SwiftLint --since are the next rungs."""
+    the ladder still runs every rung. The precheck also runs `ready` and the since-guards (SwiftLint --since); with those green, the
+    changed test files run as the unit rung runs them."""
     from fichero_builder import check_tool, queue
     rc, said = queue.precheck(root, worktree, head, str(pinned))
     if rc == 2:
         return ""  # a setup problem (no merge base), not the worker's code: the ladder judges
-    _, _, names = queue.changed_files(worktree, head, check_tool.load(pinned))
+    cfg = check_tool.load(pinned)
+    _, _, names = queue.changed_files(worktree, head, cfg)
+    tests = [n for n in names if n.endswith(".py") and any(fnmatch.fnmatch(Path(n).name, g) for g in cfg.test_globs)]
     names = [n for n in names if n.endswith(".py")]
     lint = subprocess.run(["ruff", "check", "--", *names], cwd=worktree, capture_output=True, text=True) if names else None
     parts = ([said] if rc == 1 else []) + ([lint.stdout.strip()] if lint and lint.returncode else [])
+    if not parts and tests:  # the step's own tests: the unit rung's changed files; a run that did not finish is the ladder's to judge
+        t = check_tool.pytest_rung(worktree, tests, cfg, PREDICT_TEST_S)
+        if not t.get("ok") and not t.get("timed_out"):
+            parts.append(f"FAIL: the changed tests {', '.join(tests)}\n{(t.get('stdout_tail') or '').rstrip()}\n{(t.get('stderr_tail') or '').rstrip()}".rstrip())
     return "\n".join(parts)[-3000:]
 
 

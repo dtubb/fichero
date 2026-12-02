@@ -117,11 +117,11 @@ def state_view(lane: dict, s: dict, now: float | None = None, on_origin: bool = 
             "flags": [f for f, on in (("paused", lane.get("paused")), ("held", lane.get("hold"))) if on]}
 
 
-FILE_BOUND = re.compile(r"failed rung: diff-bound\b[\s\S]*?diff bound: (\d+) files, over (\d+)")
-SPLIT = ("Step {step}: the diff is {files} files, over the bound of {bound}. Split it, do not shrink the work: keep the core, at most {bound} files, "
+FILE_BOUND = re.compile(r"failed rung: diff-bound\b[\s\S]*?diff bound: (\d+) (files|lines), over (\d+)")
+SPLIT = ("Step {step}: the diff is {size} {unit}, over the bound of {bound}. Split it, do not shrink the work: keep the core, at most {bound} {unit}, "
          "on this branch; the rest goes to the branch {part2}.\n"
          "1. `git branch -f {part2} HEAD` (everything you have now is kept there).\n"
-         "2. `git reset --soft $(git merge-base HEAD origin/integration)`, `git reset`, then `git add` the core files only (at most {bound} files, "
+         "2. `git reset --soft $(git merge-base HEAD origin/integration)`, `git reset`, then `git add` the core files only (at most {bound} {unit}, "
          "the ones the step cannot do without) and commit them as before, one commit per behaviour.\n"
          "3. Leave the other files to {part2}: `git checkout -- .` and `git clean -fd` remove them from this tree (they are kept on {part2}).\n"
          "The next step brings {part2} back. When the core is committed, end your turn with the exact line DONE <short sha of the branch head>.\n")
@@ -134,7 +134,7 @@ PART2_BRIEF = ("Step {step}-part2: the rest of step {step}, which was over the d
 def split_text(lane_id: str, step: str, findings: str) -> str:
     """The split brief for a step red only on the file bound ('' for any other red): core on the lane branch, the rest on <lane>-part2."""
     m = FILE_BOUND.search(findings)
-    return SPLIT.format(step=step, files=m.group(1), bound=m.group(2), part2=f"{lane_id}-part2") if m else ""
+    return SPLIT.format(step=step, size=m.group(1), unit=m.group(2), bound=m.group(3), part2=f"{lane_id}-part2") if m else ""
 
 
 def moved_on(lane: dict, left: str) -> None:
@@ -4537,6 +4537,7 @@ def precheck(root, worktree: str, head: str = "HEAD", pinned: str = "") -> tuple
     try:
         rungs = [("guards", check_tool.guards(tree, cfg)), ("contract-current", check_tool.contract_current(tree, names, cfg)),
                  ("since-guards", check_tool.since_guards(tree, base, names, cfg))]
+        rdy = check_tool.ready(tree, cfg)  # the ladder's first rung, over the same scratch tree (local.speed.worker-predicts-red-before-done)
     finally:
         check_tool.drop_tree(worktree, tree)
     glob_dir = str(Path(cfg.guard_glob).parent) if cfg.guard_glob else "scripts"
@@ -4547,9 +4548,11 @@ def precheck(root, worktree: str, head: str = "HEAD", pinned: str = "") -> tuple
     from fichero_builder import autofix
     fixes = autofix.fix_hints(text, lambda f: subprocess.run(g + ["show", f"{want}:{f}"], capture_output=True, text=True).stdout,
                               work.regen_shown(cfg), tuple(cfg.contract_guards), cfg.rebake_issue)
-    ok = not red and not reasons
-    journal.append("precheck", worktree=str(worktree), head=want, pinned=str(pinned), ok=ok, red=[x["name"] for _, x in red], fixes=fixes)
-    said = [f"precheck {want[:12]} with {pinned}: {ran} guard runs, " + ("all green" if ok else f"{len(red)} red"),
+    if not rdy.get("ok"):
+        text = "\n".join(x for x in [text, f"FAIL: ready\n{(rdy.get('stdout_tail') or '').rstrip()}\n{(rdy.get('stderr_tail') or '').rstrip()}".rstrip()] if x)
+    ok = not red and not reasons and bool(rdy.get("ok"))
+    journal.append("precheck", worktree=str(worktree), head=want, pinned=str(pinned), ok=ok, red=[x["name"] for _, x in red] + ([] if rdy.get("ok") else ["ready"]), fixes=fixes)
+    said = [f"precheck {want[:12]} with {pinned}: {ran} guard runs, " + ("all green" if ok else f"{len(red) + (not rdy.get('ok'))} red"),
             *([f"skipped (the ladder skips them too): {', '.join(sorted(cfg.guard_skip))}"] if cfg.guard_skip else []),
             *reasons, *([text] if text else []), *(f"Fix: {f}" for f in fixes)]
     return (0 if ok else 1), "\n".join(said)
