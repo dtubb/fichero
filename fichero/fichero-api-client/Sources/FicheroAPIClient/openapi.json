@@ -93290,6 +93290,24 @@
           "sent": {
             "type": "boolean",
             "title": "Sent"
+          },
+          "remote_folder": {
+            "type": "string",
+            "nullable": true,
+            "title": "Remote Folder"
+          },
+          "staged_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Staged Files",
+            "default": []
+          },
+          "sbatch_script": {
+            "type": "string",
+            "nullable": true,
+            "title": "Sbatch Script"
           }
         },
         "type": "object",
