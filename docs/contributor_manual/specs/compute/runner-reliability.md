@@ -221,8 +221,10 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   the stub recovers reads pages 4 to 10 only; a bare `RuntimeError` fails that page and the run ends partial.
 - `runner.pause.one-path` — **[PARTIAL]** (#6675, #5933) every pause for a cause goes through
   `execution/cancellation.request_pause` and settles in `_finish_as_paused` with `failure` set; no runner keeps a second
-  paused state. Built: a person's Pause, the cap (`spend._ask_run_to_pause`), a rate limit (`retry._pause_the_run_for`).
-  Not built: `no-credit`, `key-refused`, `network`, `memory` after the hold gives up, `library-closed`; the recipe run parking on
+  paused state. Built: a person's Pause, the cap (`spend._ask_run_to_pause`), a rate limit (`retry._pause_the_run_for`), a dropped
+  connection (`retry._pause_the_run_for_network`, `failure.network_pause_failure`; manager ruling 2026-11-30, the owner may change it:
+  network is a pausing kind, never a failed run; *test:* `fichero-server/tests/unit/llm/test_a_dropped_connection_pauses_the_run_6354.py`).
+  Not built: `no-credit`, `key-refused`, `memory` after the hold gives up, `library-closed`; the recipe run parking on
   the paused step for those causes. *Test:* `fichero-server/tests/unit/llm/test_rate_limit_backs_off_then_pauses_6584.py`
   (extend to each pausing kind).
 - `runner.pause.continue-from-first-not-done` — **[PARTIAL]** (#6569, #6331, #6332) Continue on a paused run re-checks the
@@ -304,7 +306,9 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `recipes-run.engine.embedder-child-*` own it) the search model that cannot load is said ONCE (`model-broken`, health
   `degraded`, the embed job blocked with "Download again"), never a warning per write; a model not downloaded is fetched by
   the app's download job while the embed waits; the embed lane waits while a run's Kraken stage has pages. Built: the ledger
-  entry, the blocked state, the lane wait. Owed: the Swift rows for `degraded`; `installed` only after a load check in
+  entry, the blocked state, the lane wait; no embedding while a recipe run is going (owner ruling 2026-11-30, #7187): the reader stays
+  loaded between pages and the one bulk embed follows the run (`fichero-server/tests/unit/llm/test_kraken_and_embedder_never_resident_together_perf1.py::test_a_recipe_run_between_pages_keeps_kraken_and_the_embedder_waits_7187`).
+  Owed: the Activity row's "waits for" reason for the held embed; the Swift rows for `degraded`; `installed` only after a load check in
   Settings (#6591).
 - `runner.local.mlx` — **[PARTIAL]** (#5267, #4973, #5221; `ai/local-runtimes.md` §C, `settings.local-model-refused-before-it-loads`)
   a served MLX or oMLX model is refused BEFORE it loads when this Mac cannot hold it (`memory`, with smaller models that fit
@@ -491,7 +495,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   display names, where it ran (`activity.summary.where-and-model`'s words), pages done and total, the run's start and
   end, its duration, and the run's Problems lines. Tests: `fichero-server/tests/unit/api/test_bug_report_route_6354.py`
   (every named field present for a stubbed `unexpected` run).
-- `run.fail.bug-report-excludes-the-private` [PARTIAL] (#6354; built: paths, keys, bearer headers, key-shaped values, document and page ids by their names, and a long quoted string in an error message, through `llm/failure.redact`; not built: a person's name from the account chain, a page's text that an error message carries unquoted, and the real engine-log fixtures held to more than their timestamps surviving) — the report never carries: a file path (every `/…/` run is
+- `run.fail.bug-report-excludes-the-private` [PARTIAL] (#6354; built: paths, keys, bearer headers, key-shaped values, document and page ids by their names, and a long quoted string in an error message, through `llm/failure.redact`; a person's name, from the project's knowledge-graph person entities and the macOS account's full name only, never a network lookup (manager ruling 2026-11-30, the owner may change it; `fichero-server/tests/unit/api/test_bug_report_is_redacted_6354.py`); not built: a page's text that an error message carries unquoted, and the real engine-log fixtures held to more than their timestamps surviving) — the report never carries: a file path (every `/…/` run is
   replaced by `<path>`, the home folder by `~`, before anything else), a library or project path, a page's text or a
   model's answer, a prompt, a key, token or bearer header (anything matching a key shape or the words `key`, `token`,
   `secret`, `password`, `authorization` with a value), a person's name from the account chain, or a document id. The

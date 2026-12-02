@@ -7,11 +7,12 @@ import json
 import os
 import platform
 import subprocess
+from collections.abc import Iterable
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
-from fichero_server.llm.failure import redact
+from fichero_server.llm.failure import names_pattern, redact
 
 
 class BugReportAttachment(BaseModel):
@@ -45,17 +46,36 @@ def environment() -> dict[str, Optional[str]]:
             "macos": platform.mac_ver()[0] or platform.platform(), "arch": platform.machine(), "mac_model": model}
 
 
+def account_full_name() -> str | None:
+    """The macOS account's full name, read from the local account database; never a network lookup."""
+    try:
+        import pwd
+
+        return pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0].strip() or None
+    except (ImportError, KeyError, OSError):
+        return None
+
+
+def private_names(db: Any) -> list[str]:
+    """The names a report never carries (manager ruling 2026-11-30, the owner may change it): the person entities of this
+    project's knowledge graph and the macOS account's full name. Nothing else, and nothing from the network."""
+    names = db.person_entity_names()
+    account = account_full_name()
+    return [*names, account] if account else names
+
+
 def _first_sentence(words: str) -> str:
     end = words.find(". ")
     return words if end < 0 else words[: end + 1]
 
 
 def build_report(run: Any, problem_lines: list[str], *, traceback: str | None, env: dict[str, Optional[str]],
-                 where: str | None = None, app: BugReportRequest | None = None) -> BugReport:
+                 where: str | None = None, app: BugReportRequest | None = None, names: Iterable[str] = ()) -> BugReport:
     """The report for a failed run (`run.failure` set): title, plain-text body and two attachments, every text through `redact`.
     `where`: where the run's calls went, in `activity.summary.where-and-model`'s words; `app`: the calling app's version and
-    build. What is not known has no line."""
+    build; `names`: the person names `redact` takes out (`private_names`). What is not known has no line."""
     failure = run.failure or {}
+    names = names_pattern(names)  # one pattern for the four texts below
     fields: dict[str, Any] = {
         "run_id": run.thread_id, "workflow": run.workflow_name, "step": failure.get("step"),
         "failure": {"kind": failure.get("kind"), "words": failure.get("words"), "exception_type": failure.get("exception_type"),
@@ -73,7 +93,7 @@ def build_report(run: Any, problem_lines: list[str], *, traceback: str | None, e
         lines += ["", "traceback:", traceback]
     run_json = json.dumps(fields, indent=2, default=str)
     return BugReport(
-        title=redact(f"{failure.get('kind')}: {_first_sentence(failure.get('words') or '')}"),
-        body=redact("\n".join(lines)),
-        attachments=[BugReportAttachment(name="run.json", text=redact(run_json)),
-                     BugReportAttachment(name="log.txt", text=redact("\n".join(problem_lines)))])
+        title=redact(f"{failure.get('kind')}: {_first_sentence(failure.get('words') or '')}", names),
+        body=redact("\n".join(lines), names),
+        attachments=[BugReportAttachment(name="run.json", text=redact(run_json, names)),
+                     BugReportAttachment(name="log.txt", text=redact("\n".join(problem_lines), names))])

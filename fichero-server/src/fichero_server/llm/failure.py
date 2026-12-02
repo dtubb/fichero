@@ -8,6 +8,7 @@ when it has no type of its own, and what the table does not name is `unexpected`
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from typing import Any, Literal, Optional, get_args
 
 from pydantic import BaseModel, Field
@@ -93,10 +94,18 @@ _LONG_QUOTED = re.compile(r"(['\"])[^'\"\n]{40,}\1")  # a long quoted string in 
 _URL_SECRET = re.compile(r"(?i)([?&](?:api[_-]?key|key|token|access_token|secret|sig|signature)=)[^&\s'\"]+")
 
 
-def redact(text: str) -> str:
+def names_pattern(names: Iterable[str]) -> re.Pattern[str] | None:
+    """One pattern for all of `names` (whole, any case, three letters or more, the longest first), or None when there are none.
+    A caller that redacts several texts builds it once and passes it to `redact`."""
+    kept = sorted({n.strip() for n in names if len(n.strip()) >= 3}, key=len, reverse=True)
+    return re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, kept)) + r")(?!\w)", re.IGNORECASE) if kept else None
+
+
+def redact(text: str, names: Iterable[str] | re.Pattern[str] | None = ()) -> str:
     """Text with what is private taken out: the home folder becomes `~`, every other `/…/` path `<path>`, a bearer header, a key
     shape, a `key=`/`token:` value and a document or page id `<redacted>`, and a long quoted string (a page's text or a model's
-    answer carried in an error message) `<text>`. Order matters: the home folder is named before paths are generalised."""
+    answer carried in an error message) `<text>`, and each of `names` (a person's name, three letters or more, whole, any case)
+    `<name>`. Order matters: the home folder is named before paths are generalised."""
     if not text:
         return ""
     out = _HOME.sub("~", text)
@@ -106,7 +115,9 @@ def redact(text: str) -> str:
     out = _SECRET_WORD.sub(lambda m: f"{m.group(1)}{m.group(2)}<redacted>", out)
     out = _ID_VALUE.sub(lambda m: f"{m.group(1)}{m.group(2)}<redacted>", out)
     out = _LONG_QUOTED.sub(lambda m: f"{m.group(1)}<text>{m.group(1)}", out)
-    return _KEY_SHAPE.sub("<redacted>", out)
+    out = _KEY_SHAPE.sub("<redacted>", out)
+    pattern = names if isinstance(names, re.Pattern) else names_pattern(names or ())
+    return pattern.sub("<name>", out) if pattern else out
 
 
 # --- the table -------------------------------------------------------------------------------------------------------------
@@ -374,6 +385,18 @@ def memory_pause_failure(paused: dict, *, step: str | None = None, done: int | N
     failure.fix = ("Close other apps, or choose a smaller model, then Continue; "
                    "Fichero goes on from the first page not done.")
     failure.actions = [_a("resume"), _a("choose-model")]
+    return failure
+
+
+def network_pause_failure(paused: dict, *, step: str | None = None, done: int | None = None,
+                          total: int | None = None) -> RunFailure:
+    """The failure a run PAUSED for a dropped connection carries (#6354): paused, not failed; Continue goes on from the first
+    page not done once the network is back."""
+    failure = _build("network", None, None, "", step=step, provider=paused["provider"], done=done, total=total)
+    name = failure.provider or "the provider"
+    failure.words = f"Fichero could not reach {name}, so the run is paused. Nothing was lost."
+    failure.fix = "Check the connection, then Continue; Fichero goes on from the first page not done."
+    failure.actions = [_a("resume")]
     return failure
 
 

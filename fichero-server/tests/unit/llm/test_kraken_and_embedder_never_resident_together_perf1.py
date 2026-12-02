@@ -105,3 +105,35 @@ def test_a_kraken_load_and_an_embedder_load_at_once_do_not_deadlock(clean, monke
         thread.join(5)
     assert not any(thread.is_alive() for thread in threads), "a thread is stuck: deadlock"
     assert outcome == {"a": "done", "b": "short"}
+
+
+def test_a_recipe_run_between_pages_keeps_kraken_and_the_embedder_waits_7187(clean, monkeypatch):
+    """No embedding during a recipe run (#7187): with no page inside the gate but a run going, the reader stays loaded, the
+    embedder is never loaded; once the run ends the embedder loads once and Kraken is released once."""
+    from fichero_server.execution import jobs, runner
+
+    monkeypatch.setattr(kraken_runtime, "_a_run_has_pages_in_flight", jobs._kraken_pages_in_flight)
+    monkeypatch.setattr(runner, "_running_workflows", {"run-1": {"status": "running"}})
+    reader = object()
+    kraken_runtime._RESIDENT["recognize"] = ("m", reader)
+    loads = []
+    monkeypatch.setattr(embed_process, "load_text_embedding", lambda *a: loads.append(1) or _Embedder())
+    for _ in range(20):  # twenty pages' worth of embeds asked between pages
+        with pytest.raises(MemoryShortError):
+            embeddings._get_shared_embedder("m", "/nowhere")
+    assert not loads and kraken_runtime._RESIDENT["recognize"][1] is reader
+    runner._running_workflows["run-1"]["status"] = "completed"
+    embeddings._get_shared_embedder("m", "/nowhere")
+    embeddings._get_shared_embedder("m", "/nowhere")
+    assert loads == [1] and not kraken_runtime._RESIDENT
+
+
+def test_a_hand_started_embed_with_no_run_going_runs_at_once_7187(clean, monkeypatch):
+    from fichero_server.execution import jobs, runner
+
+    monkeypatch.setattr(kraken_runtime, "_a_run_has_pages_in_flight", jobs._kraken_pages_in_flight)
+    monkeypatch.setattr(runner, "_running_workflows", {"old": {"status": "paused"}, "done": {"status": "completed"}})
+    kraken_runtime._RESIDENT["recognize"] = ("m", object())
+    monkeypatch.setattr(embed_process, "load_text_embedding", lambda *a: _Embedder())
+    embeddings._get_shared_embedder("m", "/nowhere")
+    assert not kraken_runtime._RESIDENT
