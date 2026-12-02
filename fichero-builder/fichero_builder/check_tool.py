@@ -834,6 +834,9 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "") -> list[
     conf_at = args.index("-c") + 1 if "-c" in args else -1
     code = ("import os, sys, shutil, tempfile; R = os.path.realpath; i = next((n for n, p in enumerate(sys.path) if p.endswith('site-packages')), len(sys.path) - 1) + 1; "
             f"sys.path[i:i] = [R(p) for p in {paths!r}]\n"
+            # a killed or timed-out run never reaches the rmtree below: its prefix stays, so a run first drops those over 2 h old
+            # (2026-12-01: 149 left on the M4 filled its internal disk; 230 on the M1 Air held 24 GB)
+            "import glob, time; [shutil.rmtree(d, ignore_errors=True) for d in glob.glob(os.path.join(tempfile.gettempdir(), 'check-pyc-*')) if time.time() - os.path.getmtime(d) > 7200]\n"
             "sys.pycache_prefix = tempfile.mkdtemp(prefix='check-pyc-')\n"
             f"a = {args!r}; c = {conf_at!r}\n"
             "if c > 0: a[c] = R(a[c])\n"

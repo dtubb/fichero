@@ -191,3 +191,22 @@ def test_a_seeded_clone_is_not_seeded_again_even_when_origin_is_unreachable(worl
     check_tool._ship(t2, cfg)
     assert not any("no-such-remote" in s for s, _n in sent), "no fetch from origin on the second ship"
     check_tool._drop_remote(cfg)
+
+
+def test_a_test_run_drops_pyc_prefixes_left_over_2_h_by_killed_runs_and_keeps_fresh_ones(tmp_path):
+    """2026-12-01: a killed run never reached its rmtree; 149 check-pyc dirs filled the M4's internal disk."""
+    import os
+    import subprocess
+    import sys
+    import time
+
+    from fichero_builder import check_tool
+    old, fresh = tmp_path / "check-pyc-old", tmp_path / "check-pyc-fresh"
+    old.mkdir()
+    fresh.mkdir()
+    os.utime(old, (time.time() - 3 * 3600,) * 2)
+    argv = check_tool.pytest_argv(str(tmp_path), [], check_tool.Config())
+    code = argv[argv.index("-c") + 1].replace("import pytest; rc = pytest.main(a)", "rc = 0")
+    assert "rc = 0" in code, "the run is cut before pytest"
+    subprocess.run([sys.executable, "-I", "-c", code], cwd=tmp_path, env={"TMPDIR": str(tmp_path), "PATH": "/usr/bin:/bin"}, check=True)
+    assert not old.exists() and fresh.exists()
