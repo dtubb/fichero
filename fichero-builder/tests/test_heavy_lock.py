@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -300,3 +301,32 @@ def test_a_runner_with_under_one_gib_of_tmp_gives_no_slot_and_the_probe_prints_f
     r = check_tool.probe_runner("air:~/g")
     assert r["free_gb"] == 60.0 and r["free_tmp_gb"] == 2.0
     assert check_tool.PROBE.count("df -g") == 2
+
+
+def _row_of(load, cores=8, ram=8.0, up=True):
+    return {"reachable": up, "load": load, "cores": cores, "free_ram_gb": ram, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}
+
+
+def test_build_hosts_and_fallback_runners_go_idlest_first_and_a_down_or_short_of_memory_one_goes_last(monkeypatch):
+    """Overnight 2026-12-01 the M4 Air sat at 0.25 load per core while the iMac ran 0.55 and the M1 Air 0.99: the order was fixed.
+    A fake load table sends the build to the idlest host; "local" keeps its place; the heavy lock is untouched."""
+    from fichero_builder import check_tool
+    table = {"imac:~/g": _row_of(4.4), "m1:~/g": _row_of(7.9), "m4:~/g": _row_of(2.0)}
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: table)
+    cfg = check_tool.Config(remotes=("imac:~/g", "m1:~/g", "m4:~/g"), build_remotes=("imac:~/g", "local", "m1:~/g", "m4:~/g"))
+    assert check_tool._build_hosts(cfg) == ("m4:~/g", "local", "imac:~/g", "m1:~/g")
+    table["m4:~/g"] = _row_of(2.0, ram=0.5)  # under runner_min_free_ram_gb: after the usable ones
+    assert check_tool._build_hosts(cfg) == ("imac:~/g", "local", "m1:~/g", "m4:~/g")
+    table["m4:~/g"] = _row_of(0, up=False)
+    assert check_tool._build_hosts(cfg)[-1] == "m4:~/g"
+    assert check_tool.other_runner(check_tool.Config(build_remotes=("imac:~/g", "m1:~/g", "m4:~/g"), build_remote="imac:~/g")) == "m1:~/g"
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {})
+    assert check_tool._build_hosts(cfg) == ("imac:~/g", "local", "m1:~/g", "m4:~/g"), "no rows: the configured order"
+
+
+def test_a_ladder_keeps_its_own_runner_first_and_tries_the_idlest_next(monkeypatch):
+    from fichero_builder import check_tool
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": _row_of(6.0), "m1:~/g": _row_of(7.9), "m4:~/g": _row_of(1.0)})
+    cfg = check_tool.Config(remotes=("imac:~/g", "m1:~/g", "m4:~/g"))
+    check_tool.SLOT[0] = 0
+    assert check_tool._runners_for_slot(cfg) == ("imac:~/g", "m4:~/g", "m1:~/g")

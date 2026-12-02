@@ -540,12 +540,12 @@ def _runners_for_slot(cfg: Config) -> tuple:
     i = SLOT[0] % len(r)
     ring = r[i:] + r[:i]
     if not _dead(ring[0]):
-        return ring
+        return (ring[0], *by_idleness(ring[1:], cfg))  # its own runner first; the fallbacks idlest first
     # its own runner is down: the next FREE gate dir first, one no other held slot owns (2026-11-27 18:17-18:57: the Air was down and
     # its slot queued on imac:~/fichero-gate behind slot 1's run while imac:~/fichero-gate2 was idle)
     owned = {r[j % len(r)] for j in HELD if j != SLOT[0]}
     rest = ring[1:]
-    return (ring[0], *[x for x in rest if x not in owned], *[x for x in rest if x in owned])
+    return (ring[0], *by_idleness(tuple(x for x in rest if x not in owned), cfg), *by_idleness(tuple(x for x in rest if x in owned), cfg))
 
 
 def _runners_for_base(cfg: Config) -> tuple:
@@ -553,6 +553,34 @@ def _runners_for_base(cfg: Config) -> tuple:
     on the next one; with one runner they wait on it."""
     r = _runners_for_slot(cfg)
     return r[1:] + r[:1]
+
+
+ROW_FRESH_S = 600  # a runner's latest row older than this says nothing about its load now
+
+
+def _runner_rows() -> dict:
+    """runner -> its latest journal `runner` row, when under ROW_FRESH_S old (the rows the loop's probe writes, as fleet reads them)."""
+    from fichero_builder import fleet
+    now = time.time()
+    return {n: v["row"] for n, v in fleet._runner_streaks(fleet.rows()).items() if now - fleet._ts(v["row"].get("ts")) < ROW_FRESH_S}
+
+
+def by_idleness(entries: tuple, cfg: Config) -> tuple:
+    """`entries` (runner names; "local" and any entry with no fresh row keep their places) with the others ordered by load per core,
+    the idlest first; a runner that is unreachable or under `runner_min_free_ram_gb` free memory goes after the usable ones. Stable:
+    equal loads keep their configured order. The per-host heavy lock still serialises what lands on one host."""
+    rows = _runner_rows()
+    if not rows:
+        return entries
+    rowed = [e for e in entries if e in rows]
+
+    def key(e: str):
+        r = rows[e]
+        usable = bool(r.get("reachable")) and r.get("free_ram_gb", 0) >= cfg.runner_min_free_ram_gb
+        return (not usable, r["load"] / max(1, r["cores"]) if usable else 0.0)
+
+    ordered = iter(sorted(rowed, key=key))
+    return tuple(next(ordered) if e in rows else e for e in entries)
 
 
 PROBE = r"""sysctl -n hw.ncpu; sysctl -n vm.loadavg | tr -d '{}' | awk '{print $1}'
@@ -2366,13 +2394,13 @@ NOT_IN_PLAN = re.compile(r"isn.t a member of the specified test plan or scheme")
 
 def _build_hosts(cfg: Config, hour: int | None = None) -> tuple:
     """The build runners in the order tried: between `[check].night_hours` the `night_build_remotes`, else `build_remotes`, else the single
-    `build_remote`, else none. "local" is this Mac. ponytail: "the other runners are busy" is not detected; the night order is fixed."""
+    `build_remote`, else none, each ordered by `by_idleness` (load per core from the runners' latest rows). "local" is this Mac and keeps its place."""
     if cfg.night_hours and cfg.night_build_remotes:
         a, b = cfg.night_hours
         h = time.localtime().tm_hour if hour is None else hour
         if (a <= h < b) if a < b else (h >= a or h < b):
-            return tuple(cfg.night_build_remotes)
-    return tuple(cfg.build_remotes) or ((cfg.build_remote,) if cfg.build_remote else ())
+            return by_idleness(tuple(cfg.night_build_remotes), cfg)
+    return by_idleness(tuple(cfg.build_remotes) or ((cfg.build_remote,) if cfg.build_remote else ()), cfg)
 
 
 def _swift_here(root, cfg: Config, cmd: tuple, timeout_s: float | None) -> dict | None:
