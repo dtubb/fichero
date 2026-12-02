@@ -3,7 +3,7 @@
     "file": "fichero/fichero/Models/ArtifactStore.swift",
     "method": "apply",
     "class": "violation",
-    "reason": "known offender traced 2026-09-18, change-stream events carry only document_ids not item ids so a per-row splice is not cheap today",
+    "reason": "known offender traced 2026-09-18; a deleted event now drops its named rows in place, created/updated still schedule a scope reload",
     "issue": 1961
   },
   {

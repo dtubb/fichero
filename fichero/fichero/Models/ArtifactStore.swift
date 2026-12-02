@@ -9,9 +9,8 @@ import OSLog
 /// (`ObservableDomainStore`). A view sets the current document scope and reads
 /// `items`; an `artifact.*` event from any window whose `document_ids` cover the
 /// current scope refreshes the list in place — no manual reload. Mirrors
-/// `DocumentStore+ChangeStream`'s structure, but artifact events carry only the
-/// owning `document_ids` (not artifact ids), so every verb routes through the
-/// debounced scope re-fetch rather than a per-row splice.
+/// `DocumentStore+ChangeStream`'s structure: a `deleted` event drops the rows it
+/// names; created and updated route through the debounced scope re-fetch.
 ///
 /// Wraps the EXISTING `ArtifactService` transport unchanged (the
 /// iterate-never-replace rule): the store owns *when* to fetch; the service
@@ -188,12 +187,19 @@ final class ArtifactStore: ObservableDomainStore {
 
     nonisolated var changeDomain: String { "artifact" }
 
-    /// Apply one `artifact.*` change event. Artifact events carry the owning
-    /// `document_ids` only (not the artifact id), so there's no cheap per-row
-    /// splice: when the event touches the current scope (or is unscoped) arm the
-    /// debounced scope re-fetch; a workflow event storm coalesces into a single
-    /// trailing reload (#1973).
+    /// Apply one `artifact.*` change event. A `deleted` event that names its artifacts
+    /// (`artifact_ids`) drops those rows in place, whatever document they hang off: a page
+    /// child's artifact shows under its parent's scope. Every other event that touches the
+    /// current scope (or is unscoped) arms the debounced scope re-fetch, so a workflow event
+    /// storm coalesces into a single trailing reload (#1973).
+    /// ponytail: created/updated still re-fetch the scope; splice them by id once the list
+    /// order a new row takes is known client-side (#4824).
     func apply(_ event: ChangeEvent) {
+        if event.verb == "deleted", !event.artifactIds.isEmpty {
+            let gone = Set(event.artifactIds)
+            items.removeAll { gone.contains($0.id) }
+            return
+        }
         guard let scope = currentDocumentId else { return }
         let ids = Set(event.documentIds)
         guard ids.isEmpty || ids.contains(scope) else { return }
