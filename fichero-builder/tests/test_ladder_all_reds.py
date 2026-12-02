@@ -327,8 +327,8 @@ def test_security_contract_current_and_the_since_guards_keep_their_green_when_th
 
 def test_a_step_whose_new_tests_are_swift_only_defers_its_red_on_base_to_the_train(monkeypatch, tmp_path):
     """#6589 gains-auto, rule red-on-base-swift-tests-to-train (#6893): when every test file the diff adds is a Swift file under
-    [check].swift_test_dir, neither "no test file changed" nor NOT RED ON BASE is raised; one `auto` row names the rule and the files,
-    and the train's Swift tests judge. Off, or with a new Python test, the refusals stand."""
+    [check].swift_test_dir, "no test file changed" is not raised; one `auto` row names the rule and the files, and the train's Swift
+    tests judge. A changed or new Python test passing on base is still NOT RED ON BASE (the train never runs it); off, the refusals stand."""
     from fichero_builder import journal
     from fichero_builder.check_tool import Config
     rows = []
@@ -343,7 +343,8 @@ def test_a_step_whose_new_tests_are_swift_only_defers_its_red_on_base_to_the_tra
     monkeypatch.setattr(check_tool, "_mkdtemp", lambda *a, **k: str(tmp_path / "base"))
     on = Config(swift_test_dir="fichero/Tests/Unit", auto=("red-on-base-swift-tests-to-train",))
     assert check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, [], on)["ok"], "no Python test: the train judges"
-    assert check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, ["x/test_a.py"], on)["ok"], "a changed Python test passing on base: deferred"
+    r = check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, ["x/test_a.py"], on)
+    assert not r["ok"] and "NOT RED ON BASE: x/test_a.py" in r["stderr_tail"], "a changed Python test passing on base owes its red"
     auto = [k for a, k in rows if a == ("auto",)]
     assert len(auto) == 2 and auto[0]["rule"] == "red-on-base-swift-tests-to-train" and "AFeatureTests.swift" in auto[0]["detail"]
     assert not check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, [], Config(swift_test_dir="fichero/Tests/Unit"))["ok"], "off: refused"

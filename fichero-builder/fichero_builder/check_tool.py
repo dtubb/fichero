@@ -193,8 +193,8 @@ AUTO_RULES = {
                               "prove, and every changed test still runs green on head; code outside red_paths is source, "
                               "and with red_paths unset the rule never applies",
     "red-on-base-swift-tests-to-train": "a batch whose every added test file is a Swift file under [check].swift_test_dir (a Python "
-                                        "test file added keeps the rule off) is refused neither for \"no test file changed\" nor for NOT RED "
-                                        "ON BASE: the merge train's Swift tests judge it; its changed Python tests still run green on head (#6589)",
+                                        "test file added keeps the rule off) is not refused for \"no test file changed\": the merge train's Swift "
+                                        "tests judge it; a changed Python test still owes its red (NOT RED ON BASE) and runs green on head (#6589)",
     "red-on-base-trim-only": "a changed test file whose diff adds no assert and no new test function (a renamed one is a rename) "
                              "owes no red on base: it can only have lost checks, and it still runs green on head",
     "weakened-tests-of-a-deleted-module": "a changed test file whose head is its base with whole top-level tests removed, each of which "
@@ -2087,7 +2087,7 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
     swift = swift_only_new_tests(root, since, head, cfg) if cfg and "red-on-base-swift-tests-to-train" in cfg.auto else []
     if swift:
         journal.append("auto", rule="red-on-base-swift-tests-to-train", head=head, files=swift,
-                       detail=f"the new tests are Swift only ({', '.join(swift)[:300]}): the merge train's Swift tests judge; no red on base owed")
+                       detail=f"the new tests are Swift only ({', '.join(swift)[:300]}): the merge train's Swift tests judge; a changed Python test still owes its red")
     if not files and not swift and (r := red("no test file changed: a source change needs a test (red on base, green on the branch)")):
         return r
     sha = _git(root, "rev-parse", head)["stdout_tail"].strip()  # `HEAD` inside the scratch tree would be `since`
@@ -2135,7 +2135,7 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
                 where = r.get("remote") or "here"
                 tail = " | ".join(ln.strip() for ln in (r.get("stdout_tail") or "").splitlines() if ln.strip())[-300:]
                 journal.append("red-on-base-base", head=sha, since=since, file=f, runner=where, tree=base, stdout_tail=(r.get("stdout_tail") or "")[-3000:])
-                if not swift and (x := red(f"NOT RED ON BASE: {f} passes at {since[:9]}, so it proves nothing (base ran on {where}, tree {base}: {tail})")):
+                if (x := red(f"NOT RED ON BASE: {f} passes at {since[:9]}, so it proves nothing (base ran on {where}, tree {base}: {tail})")):
                     not_red.append(x["stderr_tail"].removesuffix("\nneeds-approval"))
         if not_red and (x := red("\n".join(not_red))):  # each line names an unapproved file: still refused
             return x
