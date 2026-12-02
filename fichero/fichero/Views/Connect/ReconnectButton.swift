@@ -21,7 +21,7 @@ struct ReconnectButton<Label: View>: View {
 }
 
 #Preview {
-    ReconnectButton(onRetry: {}) { Text("Reconnect") }
+    ReconnectButton(onRetry: {}, label: { Text("Reconnect") })
         .padding()
 }
 #endif
