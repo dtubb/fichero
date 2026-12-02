@@ -40206,10 +40206,19 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "The font file (font/otf) or its licence (text/plain).",
             "content": {
-              "application/json": {
-                "schema": {}
+              "font/otf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },

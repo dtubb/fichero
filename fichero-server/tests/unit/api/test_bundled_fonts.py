@@ -153,3 +153,13 @@ def test_every_font_a_script_is_shown_in_is_bundled_with_its_licence():
             if code not in ("Latn", "Latf"):  # the system draws Latin; Junicode is only its medieval fallback
                 assert script_facts(code)["font"] == family
 
+
+
+def test_the_font_file_route_declares_a_binary_reply_so_the_generated_client_can_decode_it():
+    """#5263: the contract's 200 for a font file is binary (font/otf and the licence's text/plain), never application/json."""
+    from fichero_server.api.main import app
+
+    content = app.openapi()["paths"]["/api/fonts/{name}"]["get"]["responses"]["200"]["content"]
+    assert "application/json" not in content
+    assert content["font/otf"]["schema"] == {"type": "string", "format": "binary"}
+    assert "text/plain" in content

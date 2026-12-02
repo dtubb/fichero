@@ -1,6 +1,7 @@
 import CoreText
 import FicheroAPIClient
 import Observation
+import OpenAPIRuntime
 import SwiftUI
 
 /// The fonts the engine bundles for scripts the system lacks (#5210, #5206): Junicode for MUFI's
@@ -47,9 +48,13 @@ final class BundledFonts {
         guard case .ok(let okResponse)? = try? await client.api.listFontsApiFontsGet(.init()),
               let list = try? okResponse.body.json else { return }
         var found: [CTFontDescriptor] = []
-        // Each file is fetched from the url the engine's list names -- the engine's own path, as data.
+        // Each file is fetched through the generated operation, named by the last component of the url the
+        // engine's list gives (#5263); a face that does not answer 200 is left out.
         for url in Self.fontURLs(in: list) {
-            guard let (status, data) = try? await client.requestData(path: url), status == 200 else { continue }
+            guard let name = url.split(separator: "/").last.map(String.init),
+                  case .ok(let file)? = try? await client.api.fontFileApiFontsNameGet(path: .init(name: name)),
+                  let body = try? file.body.fontOtf,
+                  let data = try? await Data(collecting: body, upTo: 1 << 25) else { continue }
             found += Self.descriptors(in: data)
         }
         cascade = found
