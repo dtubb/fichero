@@ -286,8 +286,8 @@ def _counts(shards: dict[str, dict[str, Any]]) -> dict[str, int]:
     return out
 
 
-def _words(counts: dict[str, int], total: int) -> str:
-    return (f"Reading on Hugging Face: {counts['landed']} of {total} shards landed, "
+def _words(counts: dict[str, int], total: int, where: str = "Hugging Face") -> str:
+    return (f"Reading on {where}: {counts['landed']} of {total} shards landed, "
             f"{counts['submitted']} running, {counts['failed']} failed")
 
 
@@ -346,6 +346,7 @@ def run(db: Any, subject: str, *, target: Any | None = None, sleep: Callable[[fl
         except Exception as exc:
             _out_of_reach_if_running_there(db, job_id, detail, exc)
             raise
+    site = getattr(getattr(target, "cluster", None), "name", None) or "Hugging Face"
     work = _work_dir(job_id)
     poll = POLL_SECONDS if poll_seconds is None else poll_seconds
     started_by = (jobs.read_job(db, job_id) or {}).get("started_by") or "owner"
@@ -411,7 +412,7 @@ def run(db: Any, subject: str, *, target: Any | None = None, sleep: Callable[[fl
             shards[key].update(state="submitted", far_id=far_id, tries=shards[key]["tries"] + 1,
                                submitted_at=_now(), running_at=None, ended_at=None)
             running += 1
-        _save(db, job_id, detail, reason=_words(_counts(shards), total))
+        _save(db, job_id, detail, reason=_words(_counts(shards), total, site))
         try:
             seen = target.statuses(job_id)  # ONE call for every shard
         except Exception as exc:
@@ -431,10 +432,10 @@ def run(db: Any, subject: str, *, target: Any | None = None, sleep: Callable[[fl
                 _land_done_shard(db, job_id, detail, target, key, work, land, pass_name, started_by)
             else:
                 failure = _far_failure(far, key, total)
-                shard.update(state="failed", why=failure["words"], failure=failure,
+                shard.update(state="failed", why=f"{site}: {failure['words']}", failure=failure,
                              last_lines=target.last_lines(shard["far_id"])[-5:])
         counts = _counts(shards)
-        _save(db, job_id, detail, reason=_words(counts, total))
+        _save(db, job_id, detail, reason=_words(counts, total, site))
         if counts["pending"] == 0 and counts["submitted"] == 0:
             break
         if _row(db, job_id)[1].get("catch_up"):  # asked to look now (after the Mac slept): skip this wait, once
@@ -490,12 +491,16 @@ def copies_left(db: Any, target: Any, job_id: str) -> str:
 def _out_of_reach_if_running_there(db: Any, job_id: str, detail: dict[str, Any], exc: Exception) -> None:
     """This engine cannot reach Hugging Face for shards that may still run there: the row stays
     running with the reason, never failed (#5449). Anything else is for the caller to raise."""
+    from fichero_server.remote_read.slurm_target import ConnectionLost
     from fichero_server.training.hf_jobs import cannot_reach, out_of_reach_reason
 
     submitted = [s for s in (detail.get("shards") or {}).values() if s.get("state") == "submitted"]
-    if not (submitted and cannot_reach(exc)):
+    lost = isinstance(exc, ConnectionLost)
+    if not (submitted and (lost or cannot_reach(exc))):
         return
-    reason = out_of_reach_reason(f"its {len(submitted)} shards sent there")
+    reason = (f"Needs attention: {exc}. The {len(submitted)} shards sent there may still be running; the row follows them "
+              "again when the connection is back (sign in again in Settings, Compute).") if lost else \
+        out_of_reach_reason(f"its {len(submitted)} shards sent there")
     detail["out_of_reach"] = {"at": datetime.now(timezone.utc).isoformat(), "why": str(exc)}
     _save(db, job_id, detail, reason=reason)
     raise jobs.JobOutOfReach(reason) from exc

@@ -458,6 +458,38 @@ def _cluster_run(db, archive, tmp_path, *, shell=None, **kw):
     return started["job_id"], subject, target
 
 
+def test_a_failed_shard_on_a_cluster_names_the_cluster_not_hugging_face(db, archive, tmp_path):
+    """WHY (`compute.hpc.failure-states-in-words`): the words of a failed shard name where it ran."""
+    job_id, subject, target = _cluster_run(db, archive, tmp_path, shell=FakeClusterShell(tmp_path / "login", fail_once={1}))
+    read_job.run(db, subject, target=target, sleep=lambda s: None)
+    detail = json.loads(jobs.read_job(db, job_id)["detail"])
+    why = detail["shards"]["1"]["why"]
+    assert why.startswith("Rorqual: ") and "Hugging Face" not in why
+
+
+def test_a_dropped_connection_leaves_the_cluster_run_running_and_it_carries_on_when_back(db, archive, tmp_path):
+    """WHY (`compute.hpc.status-from-sacct`): ssh failing says nothing about the array; the row is not failed, it says so
+    and follows the shards again when the connection returns."""
+    class Dropping(FakeClusterShell):
+        down = False
+
+        def run(self, argv):
+            if self.down and argv[0] == "sacct":
+                return 255, "", "Connection closed by remote host"
+            return super().run(argv)
+
+    shell = Dropping(tmp_path / "login")
+    job_id, subject, target = _cluster_run(db, archive, tmp_path, shell=shell)
+    shell.down = True
+    with pytest.raises(jobs.JobOutOfReach, match="may still be running"):
+        read_job.run(db, subject, target=target, sleep=lambda s: None)
+    detail = json.loads(jobs.read_job(db, job_id)["detail"])
+    assert detail["out_of_reach"] and {s["state"] for s in detail["shards"].values()} == {"submitted"}
+    shell.down = False
+    assert read_job.run(db, subject, target=target, sleep=lambda s: None)["landed"] == 4
+    assert "out_of_reach" not in json.loads(jobs.read_job(db, job_id)["detail"])
+
+
 def test_a_remote_run_hangs_under_the_step_that_sent_it(db, archive, tmp_path):
     """WHY (`activity.remote-under-its-step`): the run is a child of its recipe step on the one job model."""
     step = jobs.enqueue_remote(db, "recipe", "step-1", target="this-mac", detail="{}", reason="r", started_by="owner")

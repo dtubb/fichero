@@ -47,6 +47,10 @@ class SlurmError(RuntimeError):
     pass
 
 
+class ConnectionLost(SlurmError):
+    """ssh itself failed (exit 255): the login node could not be reached, which says nothing about the jobs there."""
+
+
 def parse_sacct(output: str) -> dict[str, FarStatus]:
     """`sacct -X -P -n -o JobID,State` → {task id: status}. Rows are `123_4|COMPLETED`; a pending array
     is one row `123_[0-19]|PENDING`, which is every task of it still waiting."""
@@ -79,6 +83,8 @@ class SlurmTarget:
 
     def _run(self, argv: list[str]) -> str:
         code, out, err = self.shell.run(argv)
+        if code == 255:
+            raise ConnectionLost(f"lost the connection to {self.cluster.name}: {(err or out).strip()[:300]}")
         if code:
             raise SlurmError(f"{argv[0]} failed on {self.cluster.name} ({code}): {(err or out).strip()[:300]}")
         return out
