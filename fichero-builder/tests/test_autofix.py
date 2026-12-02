@@ -480,7 +480,6 @@ def _gap_step(world, routes, rows):
 def test_a_known_gap_row_for_an_endpoint_the_step_adds_is_kept_in_the_train_and_one_for_an_old_endpoint_is_not(world):
     lane, since, head, cfg, pinned, f = _gap_step(world, {}, {"GET /x": "#2 an endpoint base already has"})
     assert check_tool.new_route_gap_files(lane, since, head, cfg, pinned) == ()
-    assert check_tool.new_route_gap_files(lane, since, head, cfg, pinned, (f,)) == (f,), "approve_pinned_new keeps the head copy"
 
 
 def test_a_known_gap_row_for_a_new_endpoint_is_kept(world):

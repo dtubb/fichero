@@ -1866,7 +1866,7 @@ def known_gaps_added_only(repo, since: str, head: str, f: str, cfg: Config) -> s
         api = json.loads("\n".join(_lines(repo, "show", f"{head}:{cfg.routes_file}") or ["x"]))
     except ValueError:
         return "a file did not read as JSON at one of the heads"
-    if not (isinstance(old, dict) and isinstance(new, dict)) or any(not ROUTE_KEY.match(k) for k in old):
+    if not (isinstance(old, dict) and isinstance(new, dict) and isinstance(api, dict)) or any(not ROUTE_KEY.match(k) for k in old):
         return "not a dict keyed by routes"
     if removed := [k for k in old if k not in new]:
         return f"removes {removed[:3]}"
@@ -3278,39 +3278,19 @@ def stricter_files(root, since: str, head: str, cfg: Config, pinned, rows: bool 
     return tuple(out)
 
 
-def new_route_gap_files(root, since: str, head: str, cfg: Config, pinned, approved: tuple = ()) -> tuple:
-    """`train-keeps-new-known-gap-rows` (#7196): the `*_known_gaps.json` files (route keys) the diff grows whose head copy keeps every
-    pinned row unchanged and whose added rows each name a route absent from `[check].routes_file` at `since` and present at head (a
-    new endpoint, never a new gap on an old one). The train lays head's copy of these over the pinned ones, as it does for
-    `stricter_files`. `approved`: files a step's approve_pinned_new covers; their head copy is kept whole."""
-    if not cfg.routes_file:
-        return ()
-
-    def routes(rev):
-        try:
-            api = json.loads("\n".join(_lines(root, "show", f"{rev}:{cfg.routes_file}") or ["x"]))
-        except ValueError:
-            return None
-        return {f"{m.upper()} {p}" for p, ops in (api.get("paths") or {}).items() for m in (ops or {})}
-    out, before, after = [], None, None
+def new_route_gap_files(root, since: str, head: str, cfg: Config, pinned) -> tuple:
+    """`train-keeps-new-known-gap-rows` (#7196): the `*_known_gaps.json` check files the diff changes that only ADD rows
+    (`known_gaps_added_only`: routes at head, a reason naming an issue or step) and whose every added row names a route absent from
+    `[check].routes_file` at `since`: a step's own new endpoints, never a new gap on an old one. The train lays head's copy of these
+    over the pinned ones, as it does for `stricter_files`."""
+    out = []
     for _s, _m, f in _changes(root, since, head, "--diff-filter=M"):
-        src = Path(pinned) / f
-        if not (f.startswith(cfg.check_paths) and f.endswith("_known_gaps.json") and src.is_file() and not src.is_symlink()):
+        if not (f.startswith(cfg.check_paths) and (Path(pinned) / f).is_file() and known_gaps_added_only(root, since, head, f, cfg) == ""):
             continue
-        try:
-            old, new = json.loads(src.read_text(errors="replace")), json.loads("\n".join(_lines(root, "show", f"{head}:{f}") or ["x"]))
-        except ValueError:
-            continue
-        if not (isinstance(old, dict) and isinstance(new, dict)) or any(not ROUTE_KEY.match(k) for k in new):
-            continue
-        if f in approved:
-            out.append(f)
-            continue
-        if any(new[k] != old[k] for k in old if k in new) or not (added := [k for k in new if k not in old]):
-            continue
-        if before is None:
-            before, after = routes(since), routes(head)
-        if before is not None and after is not None and all(k not in before and k in after for k in added):
+        old, new = (json.loads("\n".join(_lines(root, "show", f"{rev}:{f}"))) for rev in (since, head))
+        base = json.loads("\n".join(_lines(root, "show", f"{since}:{cfg.routes_file}") or ["{}"]))
+        have = {f"{m.upper()} {p}" for p, ops in (base.get("paths") or {}).items() for m in (ops or {})} if isinstance(base, dict) else set()
+        if all(k not in have for k in new if k not in old):
             out.append(f)
     return tuple(out)
 

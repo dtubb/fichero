@@ -1339,9 +1339,8 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   touches (the `local.check.guards-by-diff` rule over base...candidate); a guard red on the candidate and green on the
   base makes the train red at `guards`. Tests: `fichero-builder/tests/test_train.py::test_two_steps_each_green_alone_that_break_a_guard_together_make_the_train_red_at_guards`. Serves: reliable.
 - `local.train.keeps-new-known-gap-rows` [OK] (#7196) — the train's guards rung lays the pinned copy of the check files over the candidate, but keeps the
-  candidate's copy of a `*_known_gaps.json` of route keys whose every added row names an operation absent from `[check].routes_file` on the
-  base and present on the candidate (a step's own new endpoint; a row for an endpoint the base already has stays dropped and red), and keeps the
-  candidate's copy of a file a step carrying `approve_pinned_new` changed. Tests: `fichero-builder/tests/test_autofix.py::test_a_known_gap_row_for_a_new_endpoint_is_kept`, `::test_a_known_gap_row_for_an_endpoint_the_step_adds_is_kept_in_the_train_and_one_for_an_old_endpoint_is_not`. Serves: reliable.
+  candidate's copy of a `*_known_gaps.json` of route keys that only gains rows (the `guard-data-added-routes` conditions: routes at the candidate, a reason naming an issue or step) when every added row names a route absent from `[check].routes_file` on the
+  base (a step's own new endpoint). A row for an endpoint the base already has, an edited row or a row without an issue or step stays dropped and red; `approve_pinned_new` changes nothing here. Tests: `fichero-builder/tests/test_train.py::test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_endpoint_and_drops_a_row_for_an_old_one`, `fichero-builder/tests/test_autofix.py::test_a_known_gap_row_for_a_new_endpoint_is_kept`. Serves: reliable.
 - `local.train.security-and-perf-once` [OK] (#6589; built 2026-11-26; on with [train].security_perf (default false) beside the train; a finding is matched to a step by the text of the line it names) — with the train on, a step's security rung runs only the
   added-line lints, and its perf rung is skipped with the row `owed to the train`; the train runs the security scanners
   and perf once over base...candidate. A scanner finding goes back to the step whose diff added the line it names, and
