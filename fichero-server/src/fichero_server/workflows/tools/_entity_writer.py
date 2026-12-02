@@ -2515,6 +2515,8 @@ def save_claim(
         )
         return None
 
+    if confidence_origin not in CONFIDENCE_SOURCES:
+        confidence = None  # a figure with no true source is nobody's measurement
     claim_confidence = confidence
     claim_curation_state = ClaimCurationState.unreviewed
     if suppression_action == ClaimSuppressionRuleAction.disable:
@@ -2638,7 +2640,7 @@ def save_claim(
             {support.source_document_id for support in support_values},
         ),
         corroborating_source_ids=sorted({support.source_document_id for support in support_values}),
-        evidential_confidence=claim_confidence if confidence_origin in CONFIDENCE_SOURCES else None,
+        evidential_confidence=claim_confidence,
         evidential_confidence_source=evidential_confidence_source,
         claim_recorded_at=claim_recorded_at,
     )

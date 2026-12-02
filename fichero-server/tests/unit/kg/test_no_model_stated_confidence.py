@@ -50,3 +50,25 @@ def test_a_claim_with_no_true_source_stores_no_evidential_figure():
         )
         loaded = db.get(KnowledgeClaim, claim_id)
         assert loaded.evidential_confidence is None
+
+
+def test_no_sub_row_carries_a_model_stated_figure():
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Database(Path(tmp) / "t.fichero")
+        doc = Document(name="src", doc_type=DocType.file)
+        db.save(doc)
+        claim_id = save_claim(
+            db,
+            text="Pedro owned the mine in 1850 in Lima.",
+            source_document_id=doc.id,
+            predicate_verb="owned",
+            confidence=0.9,
+            time_start="1850",
+            claim_location="Lima",
+            speaker_name="Pedro",
+        )
+        loaded = db.get(KnowledgeClaim, claim_id)
+        figures = [v.confidence for v in loaded.date_values + loaded.place_values + loaded.attribution_chain]
+        figures += [s.support_confidence for s in loaded.source_supports]
+        assert 0.9 not in figures
+        assert all(f is None for f in figures)

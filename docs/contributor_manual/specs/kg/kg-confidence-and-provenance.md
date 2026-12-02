@@ -186,9 +186,8 @@ click on a statement), the claims table's confidence column, the statement card,
 
 - `kg.confidence.statement` — **[PARTIAL]** (#4751) a statement carries a confidence for
   question 1 and its source. Built: `KnowledgeClaim.confidence` and `confidence_source`. Not
-  built: a figure that was measured: today it is a constant chosen in code (0.7 when a model
-  returned both verb and object, 0.5 otherwise, 0.3 when the model called it rejected:
-  `extractors._write_kg_rows`).
+  built: a figure that was measured: no extractor sets a confidence today, so a statement from
+  extraction carries none.
 - `kg.confidence.source-is-true` — **[OK]** (#4869, #6761) `confidence_source` says what
   actually produced the figure. The closed vocabulary is `measured`, `rule`, `prior` and absent;
   `KnowledgeClaim` reads any other value as unmeasured, and `_write_kg_rows` no longer stamps `llm`
@@ -252,7 +251,7 @@ click on a statement), the claims table's confidence column, the statement card,
   with its expected calibration error and a ten-bin reliability table. A row's confidence is the
   fit's value for its score, else the prior, else absent. The table is kept with the run and
   shown on the step card and in Settings; it is refitted when the labelled set grows by a tenth.
-- `kg.confidence.model-says-so-is-not-a-figure` — **[PARTIAL]** (#6386, → #6761) a language model's own stated
+- `kg.confidence.model-says-so-is-not-a-figure` — **[OK]** (#6386, → #6761) a language model's own stated
   certainty is never stored as a confidence: the prompts ask for none and the writer takes none
   from a model (`_write_kg_rows` reads `epistemic_status`, which is about the SOURCE's stance,
   and no confidence field). Built; pinned by

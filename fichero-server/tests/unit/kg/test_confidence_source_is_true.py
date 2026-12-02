@@ -59,3 +59,23 @@ def test_a_patch_with_a_source_and_no_figure_is_refused():
 
     with pytest.raises(ValidationError):
         ClaimPatchRequest(confidence_source="measured")
+
+
+def test_clearing_the_source_of_a_figure_is_refused_and_clearing_the_figure_clears_the_source():
+    import tempfile
+    from pathlib import Path
+
+    from fastapi import HTTPException
+
+    from fichero_server.api.routes.claim.claims import ClaimPatchRequest, patch_claim_impl
+    from fichero_server.db import Database
+
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Database(Path(tmp) / "t.fichero")
+        claim = KnowledgeClaim(text="x", confidence=0.9, confidence_source="measured")
+        db.save(claim)
+        with pytest.raises(HTTPException) as err:
+            patch_claim_impl(db, claim.id, ClaimPatchRequest(confidence_source=None))
+        assert err.value.status_code == 422
+        patched, _ = patch_claim_impl(db, claim.id, ClaimPatchRequest(confidence=None))
+        assert patched.confidence is None and patched.confidence_source is None

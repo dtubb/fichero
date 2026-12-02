@@ -492,6 +492,13 @@ def _apply_claim_patch(
     # request's validated attributes; keys DERIVED above (svo_verb,
     # predicate_canonical, and this method's own entity_ids/text when it
     # computed them) are not on the request and fall back to `data`.
+    if "confidence" in data or "confidence_source" in data:
+        figure = data.get("confidence", claim.confidence)
+        source = data.get("confidence_source", claim.confidence_source)
+        if figure is None and source is not None and "confidence_source" not in data:
+            data["confidence_source"] = None  # clearing the figure clears its source
+        elif (figure is None) != (source is None):
+            raise HTTPException(status_code=422, detail="confidence and confidence_source are set or cleared together")
     for key, value in data.items():
         if typed is not None and key in typed:
             value = typed[key]
