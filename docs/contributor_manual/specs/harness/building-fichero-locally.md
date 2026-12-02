@@ -3633,6 +3633,7 @@ on the measuring side. Machine: **M4** for everything in this section unless a r
   Built 2026-11-02: the owner's reorder from the console is `builder order` (tests `fichero-builder/tests/test_order_verb.py::test_rewrite_renumbers_parks_and_unparks_keeping_each_lines_text`, `::test_save_commits_on_the_build_order_branch_queues_a_tiny_batch_and_refuses_while_one_is_saving`).
 - `issues.pick-order-step-bug-priority` [GAP] — within a milestone: steps in build order, then bugs, then priority. Test: an owed test in `test_milestone_verb.py` (in the `tests` tests; the file exists, the test does not) → #6116
 - `issues.harness-closes-after-integration` [OK] (#6337) — an issue closes only by `builder landed` once its commit is on origin/integration. Test: fichero-builder/tests/test_landed_verb.py → #6116
+  The landing's range is merge-base(origin/<branch> as fetched, sha), never the local branch (which lags origin), and an issue whose comments already name a commit's short sha is not commented again. Tests: `fichero-builder/tests/test_landed_verb.py::test_a_local_branch_behind_origin_does_not_recite_a_commit_that_landed_long_ago`, `::test_an_issue_whose_comments_already_name_the_commit_is_not_commented_again`.
 - `issues.spec-less-milestone-gets-a-spec-issue` [PARTIAL] (#6336) — Test: an owed test `test_triage_tool.py` (for the `workflows` tests) → #6116
 
 
