@@ -44,3 +44,18 @@ def test_no_confidence_is_made_up_by_default():
     assert EvidentialPlace.model_fields["confidence"].default is None
     assert AttributionStep.model_fields["confidence"].default is None
     assert SourceSupport.model_fields["support_confidence"].default is None
+
+
+def test_a_measured_claim_with_no_figure_is_not_unsure():
+    from fichero_server.knowledge.readable import _unsure
+
+    assert _unsure(KnowledgeClaim(text="x", confidence_source="measured")) is False
+
+
+def test_a_patch_with_a_source_and_no_figure_is_refused():
+    from pydantic import ValidationError
+
+    from fichero_server.api.routes.claim.claims import ClaimPatchRequest
+
+    with pytest.raises(ValidationError):
+        ClaimPatchRequest(confidence_source="measured")

@@ -501,7 +501,7 @@ def _person_decided(claim: KnowledgeClaim) -> bool:
 
 def _unsure(claim: KnowledgeClaim) -> bool:
     """Tentative, or a confidence whose source is `measured` below `LOW_BAND`; an unmeasured figure is no doubt."""
-    measured_low = claim.confidence_source == "measured" and claim.confidence < LOW_BAND
+    measured_low = claim.confidence_source == "measured" and claim.confidence is not None and claim.confidence < LOW_BAND
     return claim.epistemic_status == EpistemicStatus.tentative or measured_low
 
 

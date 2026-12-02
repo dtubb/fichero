@@ -1671,6 +1671,7 @@ def enrich_import_impl(db: Database, body: "EnrichImportRequest") -> EnrichImpor
                 # or human/agent-asserted one -- its own closed value, set
                 # here at the ONE place this pipeline creates claims.
                 provenance_kind=ProvenanceKind.external_import,
+                confidence_source="wikidata",
                 subject_canonical=entity.canonical_name,
                 subject_entity_id=entity.id,
                 predicate_verb=stmt.property_label,

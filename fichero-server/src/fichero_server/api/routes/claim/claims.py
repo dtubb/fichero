@@ -287,6 +287,8 @@ class ClaimPatchRequest(BaseModel):
         """A confidence without a `confidence_source` is refused, not dropped (#6761)."""
         if self.confidence is not None and self.confidence_source is None:
             raise ValueError("confidence needs a confidence_source (measured, rule or prior)")
+        if self.confidence is None and self.confidence_source is not None:
+            raise ValueError("a confidence_source without a confidence is refused")
         return self
 
 

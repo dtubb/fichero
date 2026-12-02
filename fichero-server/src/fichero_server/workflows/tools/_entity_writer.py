@@ -24,6 +24,7 @@ from fichero_server.knowledge._common import is_bare_is_a_copula
 from fichero_server.knowledge.svo_quality import is_pronoun_subject
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import (
+    CONFIDENCE_SOURCES,
     AttributionRole,
     AttributionStep,
     ClaimCurationState,
@@ -2637,7 +2638,7 @@ def save_claim(
             {support.source_document_id for support in support_values},
         ),
         corroborating_source_ids=sorted({support.source_document_id for support in support_values}),
-        evidential_confidence=claim_confidence,
+        evidential_confidence=claim_confidence if confidence_origin in CONFIDENCE_SOURCES else None,
         evidential_confidence_source=evidential_confidence_source,
         claim_recorded_at=claim_recorded_at,
     )

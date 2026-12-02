@@ -38,3 +38,15 @@ def test_a_model_stated_figure_is_not_stored():
         )
         loaded = db.get(KnowledgeClaim, claim_id)
         assert loaded.confidence is None
+
+
+def test_a_claim_with_no_true_source_stores_no_evidential_figure():
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Database(Path(tmp) / "t.fichero")
+        doc = Document(name="src", doc_type=DocType.file)
+        db.save(doc)
+        claim_id = save_claim(
+            db, text="Pedro owned the mine.", source_document_id=doc.id, predicate_verb="owned", confidence=0.9
+        )
+        loaded = db.get(KnowledgeClaim, claim_id)
+        assert loaded.evidential_confidence is None
