@@ -103,14 +103,14 @@ struct LibraryActivityIndicator: View {
             // `LibraryActivityAgreementTests` exists to catch, and skipping a
             // lookup is no reason to earn it.
             return ContainerActivity.resolve(
-                isSelfProcessing: document.status == .processing,
+                isSelfProcessing: store.isDocumentBusy(document.id),
                 busyChildren: 0,
                 totalChildren: 0
             )
         }
         let counts = store.childActivityCounts(of: document.id)
         return ContainerActivity.resolve(
-            isSelfProcessing: document.status == .processing,
+            isSelfProcessing: store.isDocumentBusy(document.id),
             busyChildren: counts.busy,
             totalChildren: counts.total
         )

@@ -725,6 +725,15 @@ view's per-step rates (decision 37); no second model.
 - `activity.run.page-opens-in-source` — **[GAP]** (#7118) clicking a page row opens that page in Source, its segments shown as they
   arrive (`source.*`, #7115). Acceptance: clicking the page row of a running Find Lines step opens that page in Source. *Not built:*
   no test yet.
+- `activity.indicators.one-source` — **[PARTIAL]** (#7119; built, the Swift test not yet run) every "working" indicator (Items rows, the sidebar's
+  folders and projects, the page strip, the Source badge) reads one state: the engine's per-item state from the job tree's page rows
+  (`GET /api/activity/item-states`). A row spins exactly while the engine has work running on it or on something under it (a folder
+  rolls up its contents); it stops the moment that work ends; a failed page shows the red mark, and a folder shows it when nothing
+  under it still runs. Acceptance: a run over a folder of 5 pages with one failing reads, on every surface, the same state per item:
+  the working ones spin, the failed one is red, the folder spins until the last page ends and then is red. *Built:*
+  `jobs.item_states`, `ItemStates`; *Test:* `fichero-server/tests/unit/execution/test_item_states_7119.py` (3 passed). *App:* `ActivityStore` reads the state whenever the job tree changes and hands it to `DocumentStore.applyEngineItemStates`;
+  `isDocumentBusy`, `childActivityCounts` (sidebar, Items rows, page strip, Source badge) read only it. *Not built:* the Swift test
+  `ItemStatesOneSourceTests` has not been run (no build in the worker)
 
 - `activity.pane.needs-you-first` — **[OK]** (#6599, #6588; supersedes the plain "sorted by state then start" of
   `activity.pane.one-outline-table`) the default order puts first what NEEDS THE PERSON: failed and partial rows, a row paused

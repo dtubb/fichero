@@ -958,6 +958,24 @@ def _reads_committed(route):
     return answer
 
 
+class ItemStates(BaseModel):
+    """Which documents have work running or failed now (`activity.indicators.one-source`, #7119)."""
+
+    items: dict[str, Literal["running", "failed"]] = Field(
+        description="document id → `running` (the engine has work running on it, or on something under it) or `failed`; "
+        "a document not listed has nothing running or failed")
+
+
+@router.get("/item-states", response_model=ItemStates)
+@single_flight
+@_reads_committed
+async def get_item_states(db: Database = Depends(get_library_database)) -> ItemStates:
+    """The one source every "working" indicator reads (#7119): the job tree's page rows, a folder rolling up its contents."""
+    from fichero_server.execution import jobs as job_queue
+
+    return ItemStates(items=await asyncio.to_thread(job_queue.item_states, db))
+
+
 @router.get("/jobs", response_model=BackgroundJobsResponse)
 @single_flight
 @_reads_committed

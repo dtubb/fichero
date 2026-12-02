@@ -70,7 +70,8 @@ struct ActivityPaneView: View {
     var prefs: ActivityPanePrefs { ActivityPanePrefs.load(prefsData, key: paneKey) }
 
     func update(_ change: (inout ActivityPanePrefs) -> Void) {
-        prefsData = ActivityPanePrefs.store(prefsData, key: paneKey, change: change)
+        let stored = ActivityPanePrefs.store(prefsData, key: paneKey, change: change)
+        if stored != prefsData { prefsData = stored }
     }
 
     // MARK: - Libraries and rows

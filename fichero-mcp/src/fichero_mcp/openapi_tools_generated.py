@@ -279,6 +279,12 @@ def fichero_activity_get_history(
     return _rt.call("GET", "/api/activity/history", params={"minutes": minutes})
 
 
+def fichero_activity_get_item_states(
+) -> Any:
+    'Get Item States\n\nThe one source every "working" indicator reads (#7119): the job tree\'s page rows, a folder rolling up its contents.\n\nRoute: GET /api/activity/item-states (toolset `activity`; reads).'
+    return _rt.call("GET", "/api/activity/item-states")
+
+
 def fichero_activity_list_background_jobs(
     *,
     archived: Annotated[Optional[bool], Field(description='the ARCHIVED rows instead (Show Archived, `activity.pane.archive-old-runs`)')] = None,
@@ -9881,6 +9887,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_activity_continue_all", "activity", "POST", "/api/activity/continue-all", fichero_activity_continue_all),
     GeneratedTool("fichero_activity_put_foreground", "activity", "PUT", "/api/activity/foreground", fichero_activity_put_foreground),
     GeneratedTool("fichero_activity_get_history", "activity", "GET", "/api/activity/history", fichero_activity_get_history),
+    GeneratedTool("fichero_activity_get_item_states", "activity", "GET", "/api/activity/item-states", fichero_activity_get_item_states),
     GeneratedTool("fichero_activity_list_background_jobs", "activity", "GET", "/api/activity/jobs", fichero_activity_list_background_jobs),
     GeneratedTool("fichero_activity_archive_jobs", "activity", "POST", "/api/activity/jobs/archive", fichero_activity_archive_jobs),
     GeneratedTool("fichero_activity_clear_failed_jobs", "activity", "POST", "/api/activity/jobs/clear-failed", fichero_activity_clear_failed_jobs),

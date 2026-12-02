@@ -23,6 +23,16 @@ struct ActivityDefaultColumnsTests {
         #expect(ActivityPanePrefs.load(data, key: "pane").columns[visibility: ActivityPane.Column.model.rawValue] == .visible)
     }
 
+    @Test("columns handed back unchanged write nothing, so a column move never rewrites the preference (#7184)")
+    func unchangedColumnsWriteNothing() {
+        var columns = TableColumnCustomization<ActivityMonitorRow>()
+        columns[visibility: ActivityPane.Column.model.rawValue] = .visible
+        // Bytes that decode to the same prefs but are not what the encoder writes: a rewrite would change them.
+        let data = Data(" ".utf8) + ActivityPanePrefs.store(Data(), key: "pane") { $0.columns = columns }
+        let again = ActivityPanePrefs.store(data, key: "pane") { $0.setColumns(columns, for: .runs) }
+        #expect(again == data)
+    }
+
     @Test("cost: spent and the estimate while running, spent once ended, blank for local work, Free at $0, Not priced")
     func cost() {
         var running = ActivityPaneFixture.row("r", .running, costUsd: 0.42)

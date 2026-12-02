@@ -114,3 +114,17 @@ extension ActivityService {
         }
     }
 }
+
+extension ActivityService {
+    /// Which documents have work running or failed now (`GET /api/activity/item-states`,
+    /// `activity.indicators.one-source`, #7119): document id → "running" or "failed", a folder rolled up from its contents.
+    /// Every working indicator reads this one answer.
+    func itemStates() async throws -> [String: String] {
+        switch try await client.api.getItemStatesApiActivityItemStatesGet() {
+        case .ok(let okResponse):
+            return try okResponse.body.json.items.additionalProperties.mapValues { $0.rawValue }
+        case .undocumented(let statusCode, let payload):
+            throw await ActivityServiceError.failure(statusCode: statusCode, payload: payload)
+        }
+    }
+}

@@ -1071,6 +1071,51 @@ def _tool_of(entry: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def item_states(db: "Database") -> dict[str, str]:
+    """Which documents the engine has work running on, or failed, right now (#7119): the one source of every "working"
+    indicator (Items rows, sidebar, page strip, Source badge).
+
+    A page's state is its newest page row's (a retry that runs supersedes the old failure); `running` and `failed` are
+    listed, `waiting` and `done` are not. A folder takes `running` when anything under it runs, else `failed` when anything
+    under it failed."""
+    _ensure(db)
+    kinds = ", ".join("?" for _ in RUN_KINDS)
+    hidden = _hidden_filter(db)  # a cleared, archived or deleted row says nothing about its page
+    # Only subjects that have a running or failed row are ranked, so the scan does not grow with finished page rows.
+    rows = db.execute_fetchall(
+        "SELECT subject, state FROM (SELECT subject, state, row_number() OVER (PARTITION BY subject "
+        f"ORDER BY created_at DESC, id DESC) AS n FROM jobs WHERE kind NOT IN ({kinds}){hidden} AND subject IN "
+        f"(SELECT subject FROM jobs WHERE state IN ('running', 'failed') AND kind NOT IN ({kinds}){hidden} "
+        "AND subject IS NOT NULL)) WHERE n = 1 AND state IN ('running', 'failed')",
+        list(RUN_KINDS) * 2,
+        committed=True,
+    )
+    own = {subject: state for subject, state in rows}
+    if not own:
+        return {}
+    # Every ancestor of every listed document, in one query.
+    parents = dict(
+        db.execute_fetchall(
+            "WITH RECURSIVE up(id, parent_id) AS (SELECT id, parent_id FROM documents WHERE id IN "
+            f"({', '.join('?' for _ in own)}) UNION SELECT d.id, d.parent_id FROM documents d JOIN up ON d.id = up.parent_id) "
+            "SELECT id, parent_id FROM up",
+            list(own),
+            committed=True,
+        )
+    )
+    rank = {"running": 2, "failed": 1}
+    states = {doc: state for doc, state in own.items() if doc in parents}
+    for doc, state in list(states.items()):
+        seen = {doc}
+        parent = parents[doc]
+        while parent and parent not in seen:
+            seen.add(parent)
+            if rank[state] > rank.get(states.get(parent), 0):
+                states[parent] = state
+            parent = parents.get(parent)
+    return states
+
+
 def tree(db: "Database", job_id: str) -> dict[str, Any] | None:
     """A job and its descendants, each with the pages under it done and in all
     (`activity.jobs-are-a-tree`: "progress ... roll[s] up the tree")."""

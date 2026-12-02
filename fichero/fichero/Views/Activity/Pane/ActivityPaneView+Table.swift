@@ -57,8 +57,12 @@ struct ActivityPanePrefs: Codable, Equatable {
 
     static func store(_ data: Data, key: String, change: (inout ActivityPanePrefs) -> Void) -> Data {
         var all = (try? JSONDecoder().decode([String: ActivityPanePrefs].self, from: data)) ?? [:]
-        var prefs = all[key] ?? ActivityPanePrefs()
+        let before = all[key] ?? ActivityPanePrefs()
+        var prefs = before
         change(&prefs)
+        // The table hands its columns back unchanged while it lays out and while one is dragged (#7184): writing them
+        // again woke every view on the preference and quit the app mid-move. Unchanged prefs are the same bytes.
+        guard prefs != before else { return data }
         all[key] = prefs
         return (try? JSONEncoder().encode(all)) ?? data
     }

@@ -179,7 +179,7 @@ struct SidebarItemRow: View {
     /// tolerance for stale container copies. What changed is that a busy child
     /// no longer collapses into the parent's own spinner.
     var containerActivity: ContainerActivity {
-        guard case .document(let doc) = item.itemType else {
+        guard case .document = item.itemType else {
             return .idle
         }
         // #4295: busy is derived from the RUNNING EXECUTION'S TARGETS
@@ -193,7 +193,7 @@ struct SidebarItemRow: View {
         // re-renders only the rows whose activity changed (2026-11-17 sidebar churn).
         let inputs = activityBox?.inputs ?? RowActivityBox.Inputs()
         return ContainerActivity.resolve(
-            isSelfProcessing: inputs.isSelfProcessing || doc.status == .processing,
+            isSelfProcessing: inputs.isSelfProcessing,
             busyChildren: inputs.busyChildren,
             totalChildren: inputs.totalChildren
         )
