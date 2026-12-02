@@ -12,7 +12,7 @@ import re
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from fichero_server.api.library_header import require_library_path
 from fichero_server.api.auth import action_context, request_actor
@@ -26,6 +26,7 @@ from fichero_server.models.knowledge import (
     ClaimSuppressionRule,
     ClaimSuppressionRuleAction,
     ClaimType,
+    ConfidenceSource,
     EpistemicStatus,
     GeoPoint,
     KnowledgeClaim,
@@ -164,7 +165,7 @@ class ClaimCreateRequest(BaseModel):
     source_ref: str | None = None
     entity_ids: list[str] = Field(default_factory=list)
     curation_state: ClaimCurationState = ClaimCurationState.unreviewed
-    confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     predicted_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     predicted_by: list[str] = Field(default_factory=list)
     prediction: PredictionMetadata | None = None
@@ -203,7 +204,14 @@ class ClaimCreateRequest(BaseModel):
     source_genre: SourceGenre | None = None
     claim_recorded_at: str | None = None
     claim_geo: GeoPoint | None = None
-    confidence_source: str | None = None
+    confidence_source: ConfidenceSource | None = None
+
+    @model_validator(mode="after")
+    def _a_figure_names_its_source(self):
+        """A confidence without a `confidence_source` is refused, not dropped (#6761)."""
+        if self.confidence is not None and self.confidence_source is None:
+            raise ValueError("confidence needs a confidence_source (measured, rule or prior)")
+        return self
     provenance_kind: ProvenanceKind | None = Field(
         default=None,
         description=(
@@ -272,7 +280,14 @@ class ClaimPatchRequest(BaseModel):
     source_genre: SourceGenre | None = None
     claim_recorded_at: str | None = None
     claim_geo: GeoPoint | None = None
-    confidence_source: str | None = None
+    confidence_source: ConfidenceSource | None = None
+
+    @model_validator(mode="after")
+    def _a_figure_names_its_source(self):
+        """A confidence without a `confidence_source` is refused, not dropped (#6761)."""
+        if self.confidence is not None and self.confidence_source is None:
+            raise ValueError("confidence needs a confidence_source (measured, rule or prior)")
+        return self
 
 
 class ClaimSourceResolveRequest(BaseModel):

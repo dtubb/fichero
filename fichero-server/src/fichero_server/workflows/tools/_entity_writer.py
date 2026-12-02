@@ -31,6 +31,7 @@ from fichero_server.models.knowledge import (
     ClaimSuppressionRuleAction,
     ClaimType,
     ClaimRelationType,
+    ConfidenceSource,
     EntityCurationState,
     EntityResolutionRule,
     EntityResolutionRuleType,
@@ -713,7 +714,7 @@ def _range_from_date_text(
     raw_value: object,
     *,
     basis: EvidenceBasis,
-    confidence: float,
+    confidence: Optional[float] = None,
     source_document_id: str,
     source_page_label: Optional[str] = None,
     source_field: Optional[str] = None,
@@ -915,7 +916,6 @@ def _build_attribution_chain(
                 role=AttributionRole.asserter,
                 name=speaker_name,
                 basis=EvidenceBasis.asserted,
-                confidence=0.65,
                 source_excerpt=source_excerpt,
                 order=order,
             )
@@ -930,7 +930,6 @@ def _build_attribution_chain(
                 name=name,
                 label=label,
                 basis=EvidenceBasis.source_anchored,
-                confidence=0.55,
                 source_field=source_field,
                 order=order,
             )
@@ -942,7 +941,6 @@ def _build_attribution_chain(
             document_id=source_document_id,
             label=source_page_label,
             basis=EvidenceBasis.source_anchored,
-            confidence=0.7,
             source_field="KnowledgeClaim.source_document_id",
             order=order,
         )
@@ -955,7 +953,6 @@ def _build_attribution_chain(
                 name=provider,
                 label=model,
                 basis=EvidenceBasis.inferred,
-                confidence=0.5,
                 order=order,
             )
         )
@@ -971,7 +968,7 @@ def derive_evidential_dimensions(
     source_char_start: Optional[int],
     source_char_end: Optional[int],
     source_anchor: Optional[SourceAnchor],
-    confidence: float,
+    confidence: Optional[float],
     asserted_date_values: Optional[list[EvidentialDateRange | dict]] = None,
     asserted_place_values: Optional[list[EvidentialPlace | dict]] = None,
     time_start: Optional[str] = None,
@@ -1021,7 +1018,6 @@ def derive_evidential_dimensions(
             date_value = _range_from_date_text(
                 raw,
                 basis=EvidenceBasis.source_anchored,
-                confidence=0.55,
                 source_document_id=source_document_id,
                 source_page_label=source_page_label,
                 source_field=source_field,
@@ -1071,7 +1067,6 @@ def derive_evidential_dimensions(
                         label=label,
                         geometry_type=PlaceGeometryType.region,
                         basis=EvidenceBasis.source_anchored,
-                        confidence=0.5,
                         source_document_id=source_document_id,
                         source_page_label=source_page_label,
                         source_field=source_field,
@@ -1264,7 +1259,6 @@ def attach_geocoded_places(
                     # INFERRED. See this function's docstring: the manuscript
                     # named a place, it did not give a coordinate.
                     basis=EvidenceBasis.inferred,
-                    confidence=0.5,
                     source_document_id=document_id,
                     source_page_label=claim.source_page_label,
                     rationale=rationale,
@@ -1670,14 +1664,14 @@ def _merge_corroborating_claim(
         canonical.attribution_chain,
         incoming.attribution_chain,
     )
-    bonus = min(0.2, 0.05 * max(0, canonical.corroboration_count - 1))
-    canonical.confidence = min(
-        1.0,
-        max(canonical.confidence, incoming.confidence) + bonus,
-    )
-    canonical.confidence_source = "corroboration"
-    canonical.evidential_confidence = canonical.confidence
-    canonical.evidential_confidence_source = "corroboration"
+    # A second source is evidential weight, never a measured extraction figure: `confidence` and
+    # `confidence_source` are left as they were (#6761, `kg.confidence.source-is-true`). With no figure
+    # on either row there is nothing to raise.
+    figures = [value for value in (canonical.confidence, incoming.confidence) if value is not None]
+    if figures:
+        bonus = min(0.2, 0.05 * max(0, canonical.corroboration_count - 1))
+        canonical.evidential_confidence = min(1.0, max(figures) + bonus)
+        canonical.evidential_confidence_source = "corroboration"
     db.save(canonical)
 
     link_id = f"corroborates:{canonical.id}:{incoming.source_document_id}"
@@ -1688,7 +1682,7 @@ def _merge_corroborating_claim(
                 claim_id=canonical.id,
                 related_claim_id=canonical.id,
                 relation_type=ClaimRelationType.corroborates,
-                link_quality=incoming.confidence,
+                **({"link_quality": incoming.confidence} if incoming.confidence is not None else {}),
                 evidence=incoming.source_excerpt,
                 metadata={
                     "source_document_id": incoming.source_document_id,
@@ -2286,7 +2280,8 @@ def save_claim(
     source_excerpt: Optional[str] = None,
     source_page_label: Optional[str] = None,
     claim_type: ClaimType = ClaimType.fact,
-    confidence: float = 0.5,
+    # #6761: None unless something measured it, and then with its `confidence_origin`.
+    confidence: Optional[float] = None,
     metadata: Optional[dict] = None,
     epistemic_status: Optional[EpistemicStatus] = None,
     source_char_start: Optional[int] = None,
@@ -2329,7 +2324,7 @@ def save_claim(
     # "X said" heuristic below must not name one from the excerpt.
     detect_speaker: bool = True,
     audience: Optional[str] = None,
-    confidence_origin: Optional[str] = None,
+    confidence_origin: Optional[ConfidenceSource] = None,
     claim_location: Optional[str] = None,
     claim_geo: Optional[GeoPoint] = None,
     # A geocoded point is INFERRED and names its geocoder (#4668); the default
@@ -2525,7 +2520,8 @@ def save_claim(
         claim_curation_state = ClaimCurationState.rejected
     elif suppression_action == ClaimSuppressionRuleAction.demote:
         claim_curation_state = ClaimCurationState.rejected
-        claim_confidence = min(confidence, 0.2)
+        if confidence is not None:
+            claim_confidence = min(confidence, 0.2)
 
     # Attribution heuristics (#1123 Phase D): derive speaker / audience /
     # quotation_kind from the claim text + excerpt when not explicitly

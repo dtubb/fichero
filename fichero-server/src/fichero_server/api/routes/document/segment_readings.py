@@ -2249,7 +2249,7 @@ class ClaimOnSegment(BaseModel):
     claim_id: str
     text: str
     curation_state: str
-    confidence: float
+    confidence: float | None
     #: "anchor" when the claim's own anchor names the segment; "support" when one of its supporting
     #: sources does.
     via: str

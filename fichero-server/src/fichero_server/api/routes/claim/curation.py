@@ -183,7 +183,8 @@ class QueueClaimItem(BaseModel):
     curation_state: str
     claim_type: str | None
     epistemic_status: str | None
-    confidence: float
+    #: None: nobody measured it (#6761).
+    confidence: float | None
     source_document_id: str | None
     entity_ids: list[str]
     entity_names: list[str]  # Resolved entity names
@@ -427,9 +428,12 @@ def _merge_claim_provenance(
         survivor.attribution_chain,
         [value for claim in absorbed_claims for value in claim.attribution_chain],
     )
-    survivor.confidence = max(
-        [survivor.confidence, *(claim.confidence for claim in absorbed_claims)]
-    )
+    # The highest measured figure, with the source that produced it; with none measured the survivor
+    # keeps none (#6761, `kg.confidence.source-is-true`).
+    measured = [claim for claim in [survivor, *absorbed_claims] if claim.confidence is not None]
+    if measured:
+        best = max(measured, key=lambda claim: claim.confidence)
+        survivor.confidence, survivor.confidence_source = best.confidence, best.confidence_source
     evidential_values = [
         value
         for value in [
@@ -878,7 +882,8 @@ def prune_trivial_claims_impl(
     now = utc_now()
     suppressed_ids: list[str] = []
     for claim in identified:
-        next_confidence = min(claim.confidence, 0.2)
+        # The cap applies to a figure; an unmeasured claim keeps none (#6761).
+        next_confidence = None if claim.confidence is None else min(claim.confidence, 0.2)
         if (
             claim.curation_state == ClaimCurationState.rejected
             and claim.confidence == next_confidence
