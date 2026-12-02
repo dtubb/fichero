@@ -66,7 +66,7 @@ pytest_config = "fichero-server/pyproject.toml"
 # manager 2026-11-02 (the Pro is CPU-bound): the engine pytest runs go to the M4 iMac, then the M1 Air (added 2026-11-03; each venv
 # synced by `builder machines sync`); a runner unreachable or under 5 GiB free = an alert and the next, then the run here; the build
 # rung and the guards that call git stay on the Pro
-remote = ["m4:~/fichero-gate", "m4:~/fichero-gate2", "m4:~/fichero-gate3", "m4:~/fichero-gate4", "air:~/fichero-gate", "imac:~/fichero-gate", "imac:~/fichero-gate2", "imac:~/fichero-gate3", "imac:~/fichero-gate4", "imac:~/fichero-gate5", "imac:~/fichero-gate6"]  # owner 2026-12-01: run the M4 Air and iMac flat out; swap is the limit
+remote = ["m4:~/fichero-gate", "m4:~/fichero-gate2", "m4:~/fichero-gate3", "m4:~/fichero-gate4", "air:~/fichero-gate", "imac:~/fichero-gate", "imac:~/fichero-gate2", "imac:~/fichero-gate3", "imac:~/fichero-gate4", "imac:~/fichero-gate5", "imac:~/fichero-gate6", "localhost:~/fichero-gate"]  # owner 2026-12-01 21:25: the Pro takes backlog checks too (one slot); owner 2026-12-01: run the M4 Air and iMac flat out; swap is the limit
 # manager 2026-11-06 (the Pro at load 30 to 57 beside the owner's Xcode): "auto" sends every guard that names no git, subprocess, swiftlint
 # or xcodebuild to the first runner in ONE ssh batch (no heavy lock there); a red there is re-run here before it counts
 remote_guards = "auto"
@@ -78,7 +78,7 @@ swift_test_dir = "fichero/Tests/Unit"
 build_remote = "imac:~/fichero-gate"  # manager 2026-12-01 13:05: the M4 Air console is another user and locked, so xcodebuild tests NOT RUN (train-20261201-121144 stuck 50 min); the iMac is the owner's unlocked session. Was m4: manager 2026-11-30: iMac offline on Tailscale, owner: use the M4 Air (was imac; the Pro swapped 14 GB on Swift builds)
 runner_min_free_ram_gb = 1.5  # owner 2026-12-01: the M1 Air (8 GB) never met 4 and sat idle; free counts only free pages, not reclaimable; default 4
 runner_max_load = 2.5  # owner 2026-12-01: run the M4 Air flat out; Apple silicon stays responsive at 2-3 per core; default 1.0
-remote_min_free_gb = 2.5  # manager 2026-12-01: the M4 internal disk sits at 3.5-4 GB (its owner's data); the work is on its external disk; was 4; manager 2026-11-22: checks need about 1-2 GB of /tmp; the M4 internal disk sits near 5 GB with the work on its external disk
+remote_min_free_gb = 1  # owner 2026-12-01 19:45: use the M4 Air (internal disk ~2 GB free; a check run puts ~20 MB in /tmp); was 2.5; manager 2026-12-01: the M4 internal disk sits at 3.5-4 GB (its owner's data); the work is on its external disk; was 4; manager 2026-11-22: checks need about 1-2 GB of /tmp; the M4 internal disk sits near 5 GB with the work on its external disk
 pytest_plugins = ["anyio.pytest_plugin", "_hypothesis_pytestplugin", "langsmith.pytest_plugin", "pytest_timeout", "pytest_asyncio.plugin"]
 
 # A diff under build_paths compiles the app (build only, never a test run: a test run quits the owner's app) in the
