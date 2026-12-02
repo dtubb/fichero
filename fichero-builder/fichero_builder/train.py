@@ -341,9 +341,12 @@ def cases(out: str) -> frozenset:
 def _row(rung, name: str, ok, out: str, seconds: float, phase: str, on: str) -> dict:
     """One rung row of the train: what the rung said about itself (`rung.last`: the Swift selection, the base run's seconds), and a
     red's last lines, so a slow or red train can be read from the journal alone (2026-11-26: a 1651 s swift-tests row said nothing)."""
-    row = {"name": name, "ok": bool(ok), "seconds": seconds, "phase": phase, "on": on, **(getattr(rung, "last", None) or {})}
-    if hasattr(rung, "last"):
-        rung.last = {}
+    # a rung's facts are per thread: the Swift chain and the other rungs run at once, and a shared `rung.last` let the Swift selection
+    # overwrite the whole-tests dirs, so every owed step was held back as not run (train-20261201-214411: 6 green steps)
+    holder = getattr(rung, "facts", rung)
+    row = {"name": name, "ok": bool(ok), "seconds": seconds, "phase": phase, "on": on, **(getattr(holder, "last", None) or {})}
+    if hasattr(holder, "last"):
+        holder.last = {}
     if not ok:
         row["tail"] = (out or "")[-800:]
     return row
@@ -708,8 +711,10 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     def left() -> float | None:
         return None if deadline is None else max(60.0, deadline - time.time())
 
+    facts = threading.local()
+
     def rung(name, cand, only=()):
-        rung.last = {}
+        facts.last = {}
         j = jail.load(pinned)
         if j is not None:
             j.require()
@@ -738,7 +743,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             types = check_tool.contract_types(repo, base, cand, files) if name == "swift-tests" else None
             sel = list(only) or (check_tool.swift_affected(tree, files, cfg, types) if name == "swift-tests" else None)
             if name == "swift-tests":
-                rung.last = {"selection": f"{len(sel)} suite(s)" if sel else f"whole: {check_tool.swift_whole_why(files, cfg, types is not None) or f'more than {check_tool.SWIFT_SELECT_MAX} suites'}"}
+                facts.last = {"selection": f"{len(sel)} suite(s)" if sel else f"whole: {check_tool.swift_whole_why(files, cfg, types is not None) or f'more than {check_tool.SWIFT_SELECT_MAX} suites'}"}
             if sel == []:
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
             r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, cfg, sel or (), left()) if name == "swift-tests"
@@ -754,17 +759,19 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         row = (r.get("results") or [{}])[0]
         out = (r.get("stdout_tail") or row.get("errors") or row.get("stdout_tail") or "")[-3000:]
         if name == "swift-tests" and not r.get("ok") and not r.get("not_run"):
-            ok, said, facts = swift_judge(r, out, base, cfg.swift_test_target, lambda suites: swift_on(base, suites))
-            rung.last = {**rung.last, **facts}
+            ok, said, said_facts = swift_judge(r, out, base, cfg.swift_test_target, lambda suites: swift_on(base, suites))
+            facts.last = {**getattr(facts, "last", {}), **said_facts}
             return ok, said
         return bool(r.get("ok")), out
+
+    rung.facts = facts
 
     def whole_on(tree, cand: str, files: list[str]) -> tuple[bool, str]:
         """local.train.whole-tests-against-base: every [check.whole_tests] dir the combined diff owes, once on the candidate; a red is
         judged on the train's base, kept per base sha and selection: red only for cases that fail here and pass there."""
         from fichero_builder import ci
         dirs = check_tool._whole_tests(files, cfg)
-        rung.last = {"dirs": list(dirs)}
+        facts.last = {"dirs": list(dirs)}
         r = check_tool.green_runs(tree, [], dirs, cfg, 1800)
         out = "\n".join((x.get("stdout_tail") or "") + (x.get("stderr_tail") or "") for x in r.get("runs") or [r])[-3000:]
         if r.get("ok"):
@@ -791,7 +798,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         if name == "perf":
             r = check_tool.perf(tree, base, files, cfg)
             touching = [h for h in heads_now if any(f.startswith(perf_rung.ENGINE_PATHS + perf_rung.APP_PATHS) for f in _git(repo, "diff", "--name-only", f"{base}...{h}").stdout.split())]
-            rung.last = {"steps": touching}
+            facts.last = {"steps": touching}
             return True, f"perf (report-only) for train {tid}; steps touching what it measured: {', '.join(h[:9] for h in touching) or 'none'}\n{r.get('stdout_tail') or ''}"[-3000:]
         r = check_tool.security(tree, base, cand, files, cfg)
         out = r.get("stdout_tail") or ""

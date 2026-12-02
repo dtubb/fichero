@@ -663,3 +663,26 @@ def test_the_rebake_tree_is_writable_by_the_generators_and_a_failed_rebake_row_n
     assert heads[1] in bad
     row = [x for x in journal.read() if x.get("event") == "rebake"][-1]
     assert not row["ok"] and "command 2 failed" in row["detail"] and "PermissionError" in row["detail"]
+
+
+def test_a_rungs_facts_are_its_own_thread_s_so_the_swift_selection_never_replaces_the_whole_tests_dirs():
+    """train-20261201-214411: the Swift chain and whole-tests ran at once over one shared `rung.last`; the Swift selection replaced
+    the whole-tests dirs, so the row named no dirs and all 6 green steps that owed them were held back as not run."""
+    import threading
+    facts = threading.local()
+
+    def rung():
+        pass
+    rung.facts = facts
+    rows, gate = {}, threading.Barrier(2)
+
+    def go(name, said):
+        facts.last = said
+        gate.wait()  # both have set their facts before either reads
+        rows[name] = train._row(rung, name, True, "", 1.0, "train", "c")
+    ts = [threading.Thread(target=go, args=("whole-tests", {"dirs": ["fichero-builder/tests"]})),
+          threading.Thread(target=go, args=("swift-tests", {"selection": "whole: more than 150 suites"}))]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert rows["whole-tests"]["dirs"] == ["fichero-builder/tests"] and "selection" not in rows["whole-tests"]
+    assert rows["swift-tests"]["selection"] == "whole: more than 150 suites" and "dirs" not in rows["swift-tests"]
