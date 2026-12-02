@@ -90,10 +90,11 @@ paged container with a small indicator, where a zoomed picture keeps its own pan
   `problemWords(for:)` and `refusedWords`. Pair Again… is offered after a 401 or 403 and for a refused project, whose
   sentence says to pair again. `GuestLibraryProblemBar` (`Views/Connect/GuestLibraryProblemBar.swift`) draws it at the top
   of whichever column is showing, in `FicheroApp_iOS.swift`, when the connection works. Choose Project… opens the
-  shared-project chooser, Reconnect calls the one connect entry point, and Pair Again… forgets the pairing and returns to
-  Connect. A library that loads clears it. Not run on a device; the clearing and the bar have no test. Test:
+  shared-project chooser, Reconnect calls the one connect entry point, and Pair Again… asks the Mac to revoke this device, forgets the pairing and returns to
+  Connect (`RemoteClientPairing.revokeAndForget`, as Forget This Mac does). A library that loads clears it. Not run on a device; the clearing and the bar have no test. Test:
   `fichero/Tests/Unit/general/Sharing/GuestLibraryProblemBannerTests.swift` (each of the three causes yields its sentence
-  and its buttons). That the iOS window draws the bar is not tested.
+  and its buttons). That the iOS window draws the bar is not tested. Owed: the bar sits at the top of whichever column is showing, not
+  where the items would be.
 - `ios.project.survives-the-macs-restart` — **[GAP]** (#6754) a project the Mac listed to this device is still served to
   it after the Mac's app or engine restarts, with nothing done on the phone: the phone's heartbeat sees the Mac again
   (within 5 s of it answering), the connected edge runs once, the change stream and Activity start again, and the lists
@@ -128,8 +129,8 @@ paged container with a small indicator, where a zoomed picture keeps its own pan
 - `ios.connect.never-a-silent-failure` — **[PARTIAL]** (#5999, #6124; the rule of `m2p.ios.connect-failure-offers-recovery`)
   in every state where the Mac cannot be used the phone shows one sentence and Reconnect / Change Server above whatever
   screen is showing (`IOSConnectionRecoveryPolicy.offersRecovery`: port conflict, access refused, unreachable, failed;
-  pinned by `fichero/Tests/Unit/general/Views/Connect/IOSConnectionRecoveryPolicyTests.swift`). Owed: a refused project is
-  not one of those states, so it shows nothing (`ios.project.problem-is-shown`); not seen on a device.
+  pinned by `fichero/Tests/Unit/general/Views/Connect/IOSConnectionRecoveryPolicyTests.swift`). A refused project is not one of those
+  states; it has its own bar (`ios.project.problem-is-shown`). Not seen on a device.
 - `ios.connect.says-still-connecting-after-3s` — **[PARTIAL]** (#5999) a launch that has had no answer after 3 s says it is still
   connecting to the named Mac and keeps trying every 5 s in the background, never holding the screen for the transport's
   60 s (`LaunchProbePolicy.firstProbeGrace`, `fichero/Tests/Unit/general/Services/LaunchProbePolicyTests.swift`). Not
@@ -159,8 +160,8 @@ paged container with a small indicator, where a zoomed picture keeps its own pan
   siblings). It promises nothing else offline: no project of its own, no reading, no search. Owed: the same capture can
   be imported twice (#5884); capture is not offered before the first pairing.
 - `ios.offline.says-what-it-is` — **[GAP]** (#6754; its own issue → #6868) a phone opened with no connection says "Not connected to <Mac>" and
-  that captures will wait, in place of an empty project. Today the workspace is drawn over the device's own empty
-  reference with the recovery bar above it. Test (not yet written): with `ios.project.never-its-own-path`.
+  that captures will wait, in place of an empty project. A paired device has no reference of its own
+  (`ios.project.never-its-own-path`), so the workspace is drawn over none, with the recovery bar above it. Test (not yet written): with `ios.project.never-its-own-path`.
 - `ios.offline.last-seen-pages` — **[GAP]** (#3278) pages and lists already seen are kept for reading with no connection.
   Not built: nothing is stored on the device on purpose. An owner decision (see Open questions), not a step.
 
