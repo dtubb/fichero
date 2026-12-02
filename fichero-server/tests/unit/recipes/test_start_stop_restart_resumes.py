@@ -104,24 +104,25 @@ def test_lost_with_the_engine_then_resumed_skips_what_is_done_and_finishes(clien
 
 def test_stopped_inside_the_read_stage_then_started_again_reads_only_the_unread_pages(client, db, pages, tmp_path,
                                                                                        engine, monkeypatch):
-    """Stopped while the lines + read stage is on its first page: started again, that stage reads only the pages it had
-    not read (a page read before the Stop is not read again), and the run ends done."""
+    """Stopped while the lines + read stage is on its second page: started again, that stage does not read page 1 again
+    (the page held at the Stop wrote nothing, so it is read once more), and the run ends done."""
     from fichero_server.llm import kraken_runtime
 
-    gate = Gate(monkeypatch, kraken_runtime, "recognize_to_geometry")
+    gate = Gate(monkeypatch, kraken_runtime, "recognize_to_geometry", hold=2)  # page 1 is read; page 2 is held
     try:
         _save(client, _recipe(tmp_path, LINES, READ))
         first = _start(client)
         assert gate.entered.wait(60), _run_status(client, first)
         assert _stop(client, first) == "stopping"
+        assert _finished(client, first)["state"] == "cancelled"  # ends with the held page still held: its result is not kept
         gate.release.set()
-        assert _finished(client, first)["state"] == "cancelled"
     finally:
         gate.release.set()
+    assert _wait(lambda: len(engine.read) == 2), engine.read  # the held page ends on the lane; its result is dropped
     read_before = list(engine.read)
-    assert 1 <= len(read_before) < len(pages) + 1, read_before
+    assert len(read_before) == 2, read_before  # page 1 read and kept; page 2 was held when Stop came
 
     run = _finished(client, _start(client))
 
     assert run["state"] == "done", run
-    assert len(engine.read) == len(set(engine.read)), f"a page was read twice: {engine.read}"
+    assert engine.read[2:] == [read_before[1]], f"the second Start read {engine.read[2:]}, not only the held page"

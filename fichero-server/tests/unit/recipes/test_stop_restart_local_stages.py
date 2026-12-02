@@ -109,6 +109,8 @@ def test_a_local_stage_stopped_mid_stage_and_started_again_does_not_redo_a_page(
         first = _start(client)
         assert gate.entered.wait(60), _run_status(client, first)
         assert _stop(client, first) == "stopping"
+        if stage == "find-lines":  # a page on the lane is not waited for: the run ends with it still held, its result dropped
+            assert _finished(client, first)["state"] == "cancelled"
         gate.release.set()
         assert _finished(client, first)["state"] == "cancelled"
     finally:
@@ -124,6 +126,10 @@ def test_a_local_stage_stopped_mid_stage_and_started_again_does_not_redo_a_page(
     from fichero_server.models import Document, FileType
 
     images = [d for d in db.query(Document) if d.file_type == FileType.image]  # the two pages and the material's
+    if stage == "find-lines":
+        # A page held on the lane at Stop is not waited for and its result is dropped: it is found again. Page 1 is not.
+        assert len(set(calls)) == len(images) and calls[0] not in calls[before:], f"{stage}: page calls {calls}"
+        return
     assert len(calls) == len(images), f"{stage}: the stage's page calls were {calls} for {len(images)} pages"
     if stage != "names":
         assert len(calls) == len(set(calls)), f"{stage}: a page was done twice: {calls}"

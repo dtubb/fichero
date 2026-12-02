@@ -38,15 +38,16 @@ FIND = {"id": "find", "job": "find-documents-in-a-folder", "model": {"builtin": 
 
 
 class Gate:
-    """Wraps `module.name`: the first call waits (saying it entered) until let go; every call is counted."""
+    """Wraps `module.name`: call number `hold` (the first by default) waits (saying it entered) until let go; every call is
+    counted."""
 
-    def __init__(self, monkeypatch, module, name):
+    def __init__(self, monkeypatch, module, name, hold=1):
         self.entered, self.release, self.calls = threading.Event(), threading.Event(), 0
         real = getattr(module, name)
 
         def held(*args, **kwargs):
             self.calls += 1
-            if self.calls == 1:
+            if self.calls == hold:
                 self.entered.set()
                 assert self.release.wait(30), "the test never let the step go"
             return real(*args, **kwargs)
