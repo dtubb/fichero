@@ -440,11 +440,10 @@ def test_a_dependency_bump_with_an_approved_pyproject_change_passes_the_requirem
     stayed red after the manager's approve. An approved (maintainer) pyproject change is head's copy under the guards; unapproved is refused."""
     lane, pinned = world / "lane", world / "pinned"
     guard = "import sys\nsys.exit(0 if open('pyproject.toml').read() == open('requirements.txt').read() else 1)\n"
-    for d in (lane, pinned):
-        (d / "pyproject.toml").write_text("pin>=1\n"), (d / "requirements.txt").write_text("pin>=1\n"), (d / "scripts" / "check_pins.py").write_text(guard)
-        (d / "harness.toml").write_text((d / "harness.toml").read_text().replace('["scripts/", "harness.toml"]', '["scripts/", "harness.toml", "pyproject.toml"]') + 'rungs = ["guards"]\n')
-        _g(d, "add", "."), _g(d, "commit", "-qm", "pins")
-    _g(lane, "push", "-q", "origin", "HEAD:integration"), _g(pinned, "pull", "-q")
+    (lane / "pyproject.toml").write_text("pin>=1\n"), (lane / "requirements.txt").write_text("pin>=1\n"), (lane / "scripts" / "check_pins.py").write_text(guard)
+    (lane / "harness.toml").write_text((lane / "harness.toml").read_text().replace('["scripts/", "harness.toml"]', '["scripts/", "harness.toml", "pyproject.toml"]') + 'rungs = ["guards"]\n')
+    _g(lane, "add", "."), _g(lane, "commit", "-qm", "pins")
+    _g(lane, "push", "-q", "origin", "HEAD:integration"), _g(pinned, "pull", "-q")  # a fast-forward: no divergent-branch config needed
     since = _g(lane, "rev-parse", "HEAD").strip()
     for f in ("pyproject.toml", "requirements.txt"):
         (lane / f).write_text("pin>=2\n")

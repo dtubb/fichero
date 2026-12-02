@@ -2380,6 +2380,10 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   the same approve | send-back alert; approve re-runs with `--approve-red`, which records the refusal in the row and still
   needs the green run. Tests `fichero-server/tests/unit/workflows/test_check_tool.py::test_a_test_file_whose_tests_are_unchanged_owes_no_red_and_any_other_refusal_can_be_approved`,
   `fichero-builder/tests/test_loop.py::test_a_red_on_base_refusal_is_an_alert_and_approve_reruns_with_approve_red`.
+  **Approved `pyproject.toml`** (#7064: a dependency bump changes `pyproject.toml` and `requirements.txt` together): on a `--maintainer` batch
+  whose approved pinned-file change includes a `pyproject.toml`, the guards read head's copy of it (the guard scripts stay pinned), so
+  `check_requirements_matches_pyproject.py` compares head with head. An unapproved change is still refused as pinned-checks. Test
+  `fichero-builder/tests/test_autofix.py::test_a_dependency_bump_with_an_approved_pyproject_change_passes_the_requirements_guard_and_an_unapproved_one_stays_pinned`.
   **New pinned file** (manager 2026-11-02: a dead end on a `--maintainer` batch): a new file under a pinned path that is not a
   guard is the same approve | send-back alert (evidence the added files' diff); approve re-runs with `--approve-pinned-new`,
   recorded as `approved new pinned files: …` in the pinned-checks row. Tests
