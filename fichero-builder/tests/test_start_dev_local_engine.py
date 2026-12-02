@@ -1,4 +1,4 @@
-"""devlocal.engine-script: start_dev_local_engine.sh picks its python from FICHERO_PYTHON_BIN, then
+"""engine.dev-local-starts-its-engine: start_dev_local_engine.sh picks its python from FICHERO_PYTHON_BIN, then
 fichero-server/.venv, then ../fichero-gate/venv (#7104)."""
 import os
 import shutil
