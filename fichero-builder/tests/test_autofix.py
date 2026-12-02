@@ -458,7 +458,7 @@ def test_a_dependency_bump_with_an_approved_pyproject_change_passes_the_requirem
     assert "pyproject.toml" not in approved and "scripts/check_pins.py" in approved, "approved: head's pyproject, the guard script stays pinned"
     r = check_tool.run_ladder(lane, since, head, pinned, [], jail_required=False, maintainer=True)
     assert r["ok"] and [x["name"] for x in r["rungs"]][-1] == "guards", r
-=======
+
 # #7196: a train must keep the known-gap rows a step adds for the endpoints that same step adds
 def _gap_step(world, routes, rows):
     lane, pinned, f = world / "lane", world / "pinned", "scripts/check_x_known_gaps.json"
@@ -485,4 +485,3 @@ def test_a_known_gap_row_for_an_endpoint_the_step_adds_is_kept_in_the_train_and_
 def test_a_known_gap_row_for_a_new_endpoint_is_kept(world):
     lane, since, head, cfg, pinned, f = _gap_step(world, {"/new": {"post": {}}}, {"POST /new": "#2 new"})
     assert check_tool.new_route_gap_files(lane, since, head, cfg, pinned) == (f,)
->>>>>>> a294c60a02 (fix(builder): a train keeps the known-gap rows a step adds for its own new endpoints (#7196))
