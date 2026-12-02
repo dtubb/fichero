@@ -53,7 +53,7 @@ final class BundledFonts {
         for url in Self.fontURLs(in: list) {
             guard let name = url.split(separator: "/").last.map(String.init),
                   case .ok(let file)? = try? await client.api.fontFileApiFontsNameGet(path: .init(name: name)),
-                  let body = try? file.body.font_sol_otf,
+                  let body = try? file.body.fontOtf,
                   let data = try? await Data(collecting: body, upTo: 1 << 25) else { continue }
             found += Self.descriptors(in: data)
         }
