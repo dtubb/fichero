@@ -175,9 +175,11 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
                 on_progress("passed", row)
         return None
 
-    def side(names: list[str], on: str, phase: str) -> tuple[str, str] | None:
-        """local.train.rungs-side-by-side: the Swift chain and the other rungs at once, each chain stopping at its own first red; the
-        red that counts is the first in RUNG_ORDER. The wall time is the longer chain; a chain past the deadline ends the train."""
+    def reds_of(names: list[str], on: str, phase: str) -> list[tuple]:
+        """Every chain's first red (name, output, new cases) of `names` on `on`, in RUNG_ORDER. The Swift chain and the other rungs are
+        two chains, each stopping at its own first red, so a guards or whole-tests red never hides behind a Swift red (train-20261202:
+        13 of 26 batches landed nothing). local.train.rungs-side-by-side: with `side_by_side` the chains run at once; a chain past the
+        deadline ends the train."""
         chains = [[n for n in names if n in SWIFT_CHAIN], [n for n in names if n not in SWIFT_CHAIN]]
         reds, late = [None, None], []
 
@@ -186,154 +188,160 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
                 reds[i] = run(chains[i], on, phase)
             except OutOfTime as e:
                 late.append(e)
-        ts = [threading.Thread(target=go, args=(i,), name=f"train-{tid}-{i}") for i, c in enumerate(chains) if c]
-        [t.start() for t in ts]
-        [t.join() for t in ts]
+        if side_by_side:
+            ts = [threading.Thread(target=go, args=(i,), name=f"train-{tid}-{i}") for i, c in enumerate(chains) if c]
+            [t.start() for t in ts]
+            [t.join() for t in ts]
+        else:
+            for i, c in enumerate(chains):
+                if c and not late:
+                    go(i)
         if late:
             raise late[0]
-        got = [r for r in reds if r]
-        return min(got, key=lambda r: RUNG_ORDER.index(r[0]) if r[0] in RUNG_ORDER else len(RUNG_ORDER)) if got else None
+        got = [(r[0], r[1], cases(r[1])) for r in reds if r]
+        return sorted(got, key=lambda r: RUNG_ORDER.index(r[0]) if r[0] in RUNG_ORDER else len(RUNG_ORDER))
 
     names = rungs_for([s["head"] for s in keep])
-    red = (side if side_by_side else run)(names, cand, "train")
-    if red is None:
+    reds = reds_of(names, cand, "train")
+    if not reds:
         res.landed, res.result = [s["key"] for s in keep], "conflict" if conflicts else "green"
         return res
     res.result = "red"
-    rung_name, tails = red[0], {len(keep): red[1]}
-    rest_names = names[names.index(rung_name):]
-    unresolved = [s["key"] for s in keep]
-    new = cases(red[1])
-    if rung_name == "swift-tests" and touches_swift is not None:  # never a prefix bisect on Swift (train-20261126-192626)
-        # with no names, each Swift step alone runs the suites its own diff can affect (the rung's selection over that step's files)
-        return _swift_search(res, keep, new, red[1], rest_names, merge, rung, tid, clock, deadline, t_start, touches_swift, run)
-    if rung_name == "security" and (heads := _named_heads(red[1])):  # local.train.security-and-perf-once: back to the step that added the line
-        for s in keep:
-            if s["head"] in heads:
-                res.back[s["key"]] = {"kind": "red", "why": f"the merge train {tid}'s security scan names a line this step added",
-                                      "findings": f"The merge train {tid}'s security scan over its candidate names lines this step added:\n{red[1]}"}
-        if res.back:
-            res.landed = [s["key"] for s in keep if s["key"] not in res.back]
-            res.bisect.append(f"security: sent back {', '.join(res.back)}; the rest go on")
+    return _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, touches_swift, touches, reds_of)
+
+
+MAX_SEARCHES = 3  # culprit searches one train makes: the first red, then a rest that is still red, then once more
+
+
+def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, touches_swift, touches, reds_of) -> Result:
+    """Every red of the candidate (`reds`: (rung, output, new cases), in RUNG_ORDER) is searched for its step, the culprit goes back, and
+    the rest runs again; a rest that is still red is searched again (at most MAX_SEARCHES). Nothing lands while any chain's red stands:
+    a flaky Swift red clears only itself."""
+    remaining, pending, searches = list(keep), list(reds), 0
+    rest_names = names[min(names.index(r[0]) for r in reds if r[0] in names):] if any(r[0] in names for r in reds) else list(names)
+
+    def bisect(name, tail):
+        """The red rung over prefixes of the remaining steps; the step that turns it red is the culprit."""
+        tails, lo, hi = {len(remaining): tail}, 1, len(remaining)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            c, bad = merge([s["head"] for s in remaining[:mid]])
+            if bad:
+                res.bisect.append(f"prefix {mid}: does not merge again; stopped")
+                return "none", {}, None, True
+            res.extra_runs += 1
+            r = reds_of([name], c, "bisect")
+            res.bisect.append(f"prefix {mid}: {'red' if r else 'green'} on {name}")
+            if r:
+                hi, tails[mid] = mid, r[0][1]
+            else:
+                lo = mid + 1
+        culprit = remaining[lo - 1]
+        back = {"kind": "red", "why": f"the merge train {tid} is red at {name} with this step in it",
+                "findings": f"The merge train {tid} is red at {name} with this step in it.\n{name} on the train candidate:\n{tails[lo]}"}
+        return "back", {culprit["key"]: back}, cases(tails[lo]), True
+
+    def find(name, tail, new, touching_of):
+        """2026-11-26 (owner: an 88-minute merge is crazy): a red on cases that pass on the base is searched for the step that adds them,
+        never by running the whole suite over each prefix: each step that touches it, newest first, alone, running only the new cases; the
+        first that fails one goes back. local.train.red-goes-to-its-step: a whole-tests or guards red is searched the same way over the
+        steps that touch the failing tests or guards; when none fails alone, the newest of them goes back with the others' names."""
+        culprit, others = None, []
+        touching = [s for s in remaining if touching_of(s["head"])]
+        for s in reversed(touching):
+            _stop(res, t_start, deadline, clock)
+            c, bad = merge([s["head"]])
+            if bad:
+                continue
+            res.extra_runs += 1
+            t0 = clock()
+            ok, out = rung(name, c, only=sorted(new))
+            res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), "search", c))
+            if ok is None:  # held: no runner, never a red
+                raise OutOfTime(res, t_start, out)
+            res.bisect.append(f"{s['key']} alone, {f'the {len(new)} new case(s)' if new else 'the suites its diff affects'}: {'green' if ok else 'red'}")
+            if not ok:
+                culprit = s
+                break
+        if culprit is None and name == "swift-tests" and new and res.candidate:
+            # local.train.flaky-cases: every step alone is green on the new cases (train-20261127-082731: 25 minutes, nothing landed, the
+            # same flake next train). Once more on the full candidate: green there means they are flaky
+            _stop(res, t_start, deadline, clock)
+            res.extra_runs += 1
+            t0 = clock()
+            ok, out = rung(name, res.candidate, only=sorted(new))
+            res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), "flaky", res.candidate))
+            if ok is None:
+                raise OutOfTime(res, t_start, out)
+            res.bisect.append(f"the {len(new)} new case(s) again on the full candidate: {'green: flaky' if ok else 'red'}")
+            if ok:
+                flaky_add(sorted(new), tid)
+                return "flaky", {}, None, True
+        if culprit is None and (name == "swift-tests" or not touching):
+            res.bisect.append(f"no {'Swift ' if name == 'swift-tests' else ''}step alone fails the new {'cases' if name != 'guards' else 'guard reds'}: "
+                              "they come from the steps together; none is sent back")
+            return "none", {}, None, True
+        if culprit is None:  # only two (or more) together break it: the newest goes back, naming the others
+            culprit, others = touching[-1], [s["key"] for s in touching[:-1]]
+            res.bisect.append(f"no step alone fails it: {culprit['key']}, the newest that touches it, goes back naming {', '.join(others) or 'no other'}")
+        what = "alone on the land branch fails" if not others else "and " + ", ".join(others) + " together fail"
+        which = f"{', '.join(sorted(new))}, which pass on the land branch" if new else f"{name} (no case names were read: see the output)"
+        return "back", {culprit["key"]: {"kind": "red", "why": f"the merge train {tid} is red at {name} with this step in it",
+                                         "findings": f"The merge train {tid} is red at {name}: this step {what} {which}.\n{name} on the train candidate:\n{tail}"}}, None, True
+
+    def blame(name, tail, new):
+        if name == "security" and (heads := _named_heads(tail)):  # local.train.security-and-perf-once: back to the step that added the line
+            backs = {s["key"]: {"kind": "red", "why": f"the merge train {tid}'s security scan names a line this step added",
+                                "findings": f"The merge train {tid}'s security scan over its candidate names lines this step added:\n{tail}"}
+                     for s in remaining if s["head"] in heads}
+            if backs:
+                res.bisect.append(f"security: sent back {', '.join(backs)}; the rest go on")
+                return "back", backs, None, False
+        if name == "swift-tests" and touches_swift is not None:  # never a prefix bisect on Swift (train-20261126-192626)
+            return find(name, tail, new, touches_swift)
+        if name in ("whole-tests", "guards") and new and touches is not None:
+            return find(name, tail, new, lambda h: touches(name, h, new))
+        return bisect(name, tail)
+
+    while pending:
+        if searches == MAX_SEARCHES:
+            res.bisect.append(f"{searches} culprit searches made and the rest is still red: none of it lands unjudged")
+            res.again, res.result = [s["key"] for s in remaining], "unresolved"
             return res
-    if rung_name in ("whole-tests", "guards") and new and touches is not None:
-        return _swift_search(res, keep, new, red[1], rest_names, merge, rung, tid, clock, deadline, t_start,
-                             lambda h: touches(rung_name, h, new), run, name=rung_name)
-
-    def subset(n: int) -> str | None:
-        """The candidate of the first n kept steps; None when that merge conflicts (the bisect then cannot judge)."""
-        c, bad = merge([s["head"] for s in keep[:n]])
-        return None if bad else c
-
-    lo, hi = 1, len(keep)
-    while lo < hi:
-        mid = (lo + hi) // 2
-        c = subset(mid)
-        if c is None:
-            res.bisect.append(f"prefix {mid}: does not merge again; stopped")
-            res.again, res.result = unresolved, "unresolved"
+        name, tail, new = pending[0]
+        searches += 1
+        before = list(remaining)
+        kind, backs, same, rerun = blame(name, tail, new)
+        if kind == "none":
+            res.again, res.result = [s["key"] for s in remaining], "unresolved"
             return res
-        res.extra_runs += 1
-        r = run([rung_name], c, "bisect")
-        res.bisect.append(f"prefix {mid}: {'red' if r else 'green'} on {rung_name}")
-        if r:
-            hi, tails[mid] = mid, r[1]
-        else:
-            lo = mid + 1
-    culprit = keep[lo - 1]
-    back = {"kind": "red", "why": f"the merge train {tid} is red at {rung_name} with this step in it", "findings": f"The merge train {tid} is red at {rung_name} with this step in it.\n{rung_name} on the train candidate:\n{tails[lo]}"}
-    rest = [s for i, s in enumerate(keep) if i != lo - 1]
-    if not rest:
-        res.back[culprit["key"]] = back
-        return res
-    c, bad = merge([s["head"] for s in rest])
-    if bad:
-        res.back[culprit["key"]] = back
-        res.bisect.append("rest: does not merge without the culprit; stopped")
-        res.again, res.result = [s["key"] for s in rest], "unresolved"
-        return res
-    res.extra_runs += 1
-    r = run(rest_names, c, "bisect")
-    res.bisect.append(f"rest without {culprit['key']}: {'red on ' + r[0] if r else 'green'}")
-    if r and r[0] == rung_name and (same := cases(r[1])) and same == cases(tails[lo]):
-        # 2026-11-26, train-20261126-120639: every prefix and the rest were red at swift-tests on the same cases, the land branch's own
-        # reds, and the first step was sent back for them. Red with and without the "culprit" alike: no step is to blame, none goes back
-        res.bisect.append(f"the rest is red on the same cases as the prefix: the red is not {culprit['key']}'s; no step is sent back")
-        res.again, res.result = [s["key"] for s in keep], "unresolved"
-        return res
-    res.back[culprit["key"]] = back
-    if r:  # a second culprit: the budget is spent, so none of the rest lands unjudged
-        res.again, res.result = [s["key"] for s in rest], "unresolved"
-    else:
-        res.landed = [s["key"] for s in rest]
-    return res
-
-
-def _swift_search(res, keep, new, tail, rest_names, merge, rung, tid, clock, deadline, t_start, touches_swift, run, name: str = "swift-tests") -> Result:
-    """2026-11-26 (owner: an 88-minute merge is crazy): a train red at swift-tests on cases that pass on its base is searched for the
-    step that adds them, never by running the whole suite over each prefix: each step that touches Swift, newest first, on the base
-    alone, running only the new cases; the first that fails one is sent back and the rest go on as after any bisect.
-    local.train.red-goes-to-its-step: a whole-tests or guards red (`name`) is searched the same way over the steps that touch the
-    failing tests or guards; when none fails alone, the newest of them goes back with the output and the others' names."""
-    culprit, others = None, []
-    touching = [s for s in keep if touches_swift(s["head"])]
-    for s in reversed(touching):
-        _stop(res, t_start, deadline, clock)
-        c, bad = merge([s["head"]])
-        if bad:
+        if kind == "flaky":  # clears its own red only; another chain's red still stands
+            pending = pending[1:]
             continue
-        res.extra_runs += 1
-        t0 = clock()
-        ok, out = rung(name, c, only=sorted(new))
-        res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), "search", c))
-        if ok is None:  # held: no runner, never a red
-            raise OutOfTime(res, t_start, out)
-        res.bisect.append(f"{s['key']} alone, {f'the {len(new)} new case(s)' if new else 'the suites its diff affects'}: {'green' if ok else 'red'}")
-        if not ok:
-            culprit = s
-            break
-    if culprit is None and name == "swift-tests" and new and res.candidate:
-        # local.train.flaky-cases: every step alone is green on the new cases (train-20261127-082731: 25 minutes, nothing landed, the
-        # same flake next train). Once more on the full candidate: green there means they are flaky; the train lands
-        _stop(res, t_start, deadline, clock)
-        res.extra_runs += 1
-        t0 = clock()
-        ok, out = rung(name, res.candidate, only=sorted(new))
-        res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), "flaky", res.candidate))
-        if ok is None:
-            raise OutOfTime(res, t_start, out)
-        res.bisect.append(f"the {len(new)} new case(s) again on the full candidate: {'green: flaky' if ok else 'red'}")
-        if ok:
-            flaky_add(sorted(new), tid)
-            res.landed, res.result = [s["key"] for s in keep], "green"
+        res.back.update(backs)
+        remaining = [s for s in remaining if s["key"] not in backs]
+        if not remaining:
             return res
-    if culprit is None and (name == "swift-tests" or not touching):
-        res.bisect.append(f"no {'Swift ' if name == 'swift-tests' else ''}step alone fails the new {'cases' if name != 'guards' else 'guard reds'}: "
-                          "they come from the steps together; none is sent back")
-        res.again, res.result = [s["key"] for s in keep], "unresolved"
-        return res
-    if culprit is None:  # only two (or more) together break it: the newest goes back, naming the others
-        culprit, others = touching[-1], [s["key"] for s in touching[:-1]]
-        res.bisect.append(f"no step alone fails it: {culprit['key']}, the newest that touches it, goes back naming {', '.join(others) or 'no other'}")
-    what = "alone on the land branch fails" if not others else "and " + ", ".join(others) + " together fail"
-    which = f"{', '.join(sorted(new))}, which pass on the land branch" if new else f"{name} (no case names were read: see the output)"
-    res.back[culprit["key"]] = {"kind": "red", "why": f"the merge train {tid} is red at {name} with this step in it",
-                                "findings": f"The merge train {tid} is red at {name}: this step {what} {which}.\n{name} on the train candidate:\n{tail}"}
-    rest = [s for s in keep if s is not culprit]
-    if not rest:
-        return res
-    c, bad = merge([s["head"] for s in rest])
-    if bad:
-        res.bisect.append("rest: does not merge without the culprit; stopped")
-        res.again, res.result = [s["key"] for s in rest], "unresolved"
-        return res
-    res.extra_runs += 1
-    r = run(rest_names, c, "bisect")
-    res.bisect.append(f"rest without {culprit['key']}: {'red on ' + r[0] if r else 'green'}")
-    if r:
-        res.again, res.result = [s["key"] for s in rest], "unresolved"
-    else:
-        res.landed = [s["key"] for s in rest]
+        if not rerun:
+            pending = pending[1:]
+            continue
+        c, bad = merge([s["head"] for s in remaining])
+        if bad:
+            res.bisect.append("rest: does not merge without the culprit; stopped")
+            res.again, res.result = [s["key"] for s in remaining], "unresolved"
+            return res
+        res.extra_runs += 1
+        pending = reds_of(rest_names, c, "bisect")
+        res.bisect.append(f"rest without {', '.join(backs)}: {'red on ' + ', '.join(r[0] for r in pending) if pending else 'green'}")
+        if same and pending and pending[0][0] == name and (now := pending[0][2]) and now == same:
+            # 2026-11-26, train-20261126-120639: every prefix and the rest were red on the same cases, the land branch's own reds, and the
+            # first step was sent back for them. Red with and without the "culprit" alike: no step is to blame, none goes back
+            for k in backs:
+                del res.back[k]
+            res.bisect.append(f"the rest is red on the same cases as the prefix: the red is not {', '.join(backs)}'s; no step is sent back")
+            res.again, res.result = [s["key"] for s in before], "unresolved"
+            return res
+    res.landed, res.result = [s["key"] for s in remaining], ("red" if res.back else "green")
     return res
 
 
@@ -344,7 +352,7 @@ def search(res: Result, steps: list[dict], new: list[str], merge: Callable, rung
     keep = [s for s in steps if s["key"] in res.landed]
     res.landed, res.result, t_start = [], "red", clock()
 
-    def run(names, on, phase):
+    def reds_of(names, on, phase):
         for name in names:
             t0 = clock()
             ok, out = rung(name, on)
@@ -352,11 +360,11 @@ def search(res: Result, steps: list[dict], new: list[str], merge: Callable, rung
             if ok is None:
                 raise OutOfTime(res, t_start, out)
             if not ok:
-                return name, out
-        return None
+                return [(name, out, cases(out))]
+        return []
     try:
-        return _swift_search(res, keep, frozenset(new), "hosted CI: " + ", ".join(new), ["whole-tests"], merge, rung, res.id, clock, deadline, t_start,
-                             lambda h: touches("whole-tests", h, frozenset(new)), run, name="whole-tests")
+        return _judge(res, keep, [("whole-tests", "hosted CI: " + ", ".join(new), frozenset(new))], ["whole-tests"], merge, rung, res.id, clock,
+                      deadline, t_start, None, touches, reds_of)
     except OutOfTime as e:
         return _stopped(e, steps, clock)
 
@@ -814,7 +822,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, gui=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7)
             r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
                  else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.unit(tree, files, cfg, everything=True))
-            if name == "swift-tests" and r.get("not_run") and scfg.build_remote and "could not run the tests" in (r.get("stdout_tail") or ""):
+            if name == "swift-tests" and r.get("not_run") and not r.get("ok") and scfg.build_remote and "could not run the tests" in (r.get("stdout_tail") or ""):
                 other = check_tool.other_runner(scfg)  # train-20261126-192626: one NOT RUN in the search ended the train; once more elsewhere
                 journal.append("train", id=tid, state="swift-not-run-retry", runner=other, detail=(r.get("stdout_tail") or "")[:200])
                 r = check_tool.swift_tests(tree, replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=()), sel or (), left())
@@ -824,9 +832,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 check_tool.drop_tree(repo, tree)
         if r.get("runner_down"):  # every build runner is unreachable: the train is held, never red (`ok` None says so)
             return None, r.get("held") or "no build runner reachable"
-        if name == "swift-tests" and r.get("not_run"):  # 2026-12-03: a Swift run that ran no case (no runner fits, the host could not
-            # launch, 0 tests) holds the train after its one retry elsewhere: no step is sent back, the train's size is unchanged
-            return None, r.get("stdout_tail") or "swift-tests not run"
+        if r.get("not_run") and not r.get("ok"):  # train-20261202: a 16 s row that never ran counted as red and a step was blamed; held, never red
+            return None, (r.get("stdout_tail") or "the check did not run")[-3000:]
         row = (r.get("results") or [{}])[0]
         out = (r.get("stdout_tail") or row.get("errors") or row.get("stdout_tail") or "")[-3000:]
         if name == "swift-tests" and not r.get("ok") and not r.get("not_run"):

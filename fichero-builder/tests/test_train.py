@@ -44,9 +44,9 @@ def test_a_red_train_of_four_lands_three_and_sends_back_the_culprit_within_three
         assert f"swift-tests failed: {culprit}" in r.back[f"l/{culprit}"]["findings"]
         assert r.landed == [f"l/{h}" for h in "abcd" if h != culprit] and r.result == "red"
         assert r.extra_runs <= 3 == train.budget(4), (culprit, r.bisect)
-    w = World(bad={"c"})  # the first pass stops at the red rung; the bisect re-runs only it over prefixes, then it and the rungs after it over the rest
+    w = World(bad={"c"})  # each chain runs to its own first red; the bisect re-runs only the red rung over prefixes, then it and the rungs after it over the rest
     w.go(["a", "b", "c", "d"])
-    assert [n for n, _ in w.runs] == ["build", "swift-tests", "swift-tests", "swift-tests", "swift-tests", "unit"]
+    assert [n for n, _ in w.runs] == ["build", "swift-tests", "unit", "swift-tests", "swift-tests", "swift-tests", "unit"]
 
 
 @pytest.mark.parametrize("n", [1, 2, 3, 5, 8])
@@ -57,10 +57,57 @@ def test_the_extra_runs_never_pass_ceil_log2_n_plus_one(n):
         assert r.extra_runs <= train.budget(n) and set(r.back) == {f"l/{culprit}"} and len(r.landed) == n - 1
 
 
-def test_two_culprits_land_nothing_unjudged():
+def test_two_culprits_are_both_sent_back_by_a_second_search_and_the_rest_lands():
     r = World(bad={"b", "d"}).go(["a", "b", "c", "d"])
-    assert set(r.back) == {"l/b"} and r.landed == [] and r.again == ["l/a", "l/c", "l/d"] and r.result == "unresolved"
-    assert r.extra_runs <= train.budget(4)
+    assert set(r.back) == {"l/b", "l/d"} and r.landed == ["l/a", "l/c"] and r.result == "red" and not r.again
+
+
+def test_a_flaky_swift_red_never_lands_over_a_guards_red_and_the_guard_culprit_is_named(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    flaked = []
+
+    def rung(name, cand, only=()):
+        if name == "swift-tests" and not only and not flaked:
+            flaked.append(1)
+            return False, "failing: NavTests.testBack()\n"
+        if name == "guards":
+            bad = "b" in cand.split("+")
+            return (not bad), ("failing: check_pair\n" if bad else "ok")
+        return True, "ok"
+    r = train.run_train([{"key": "l/a", "head": "a"}, {"key": "l/b", "head": "b"}], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                        rungs_for=lambda hs: ["build", "swift-tests", "guards"], tid="t", touches_swift=lambda h: True,
+                        touches=lambda name, h, names: h == "b")
+    assert set(r.back) == {"l/b"} and "red at guards" in r.back["l/b"]["why"], "the guard culprit is named"
+    assert r.landed == ["l/a"] and "l/b" not in r.landed
+
+
+def test_a_guards_red_standing_blocks_a_flaky_swift_clearing_when_no_step_is_found(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    seen = []
+
+    def rung(name, cand, only=()):
+        seen.append(name)
+        if name == "swift-tests" and len([n for n in seen if n == "swift-tests"]) == 1:
+            return False, "failing: NavTests.testBack()\n"
+        if name == "guards":
+            return False, "failing: check_pair\n"
+        return True, "ok"
+    r = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                        rungs_for=lambda hs: ["build", "swift-tests", "guards"], tid="t", touches_swift=lambda h: True,
+                        touches=lambda name, h, names: False)
+    assert r.landed == [] and r.result == "unresolved", "a flaky swift red clears only itself; the guards red stands"
+
+
+def test_a_row_that_did_not_run_during_the_search_blames_nobody():
+    def rung(name, cand, only=()):
+        if only:
+            return None, "no build runner reachable"
+        return (len(cand.split("+")) < 2), "failing: X.y()\n"
+    r = train.run_train([{"key": f"l/{h}", "head": h} for h in "ab"], merge=lambda heads: ("+".join(heads), {}), rung=rung,
+                        rungs_for=lambda heads: ["swift-tests"], tid="t", touches_swift=lambda h: True)
+    assert r.back == {} and r.landed == [] and r.again == ["l/a", "l/b"] and r.result in ("timeout", "cancelled")
 
 
 def test_a_merge_conflict_drops_one_step_and_the_train_goes_on():
