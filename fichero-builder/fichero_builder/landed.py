@@ -361,10 +361,13 @@ def main(a) -> int:
         return f"cleared by {a.train} (its candidate {rows[-1]['candidate'][:9]})"
 
     def train_merge():  # the head merged onto the land branch as it is now: the train's order, or a branch that moved since
-        nonlocal sha
+        nonlocal sha, base
         from fichero_builder import train
         _ok(_git(repo, "fetch", "-q", "origin"), "fetch origin")
         tip = _git(repo, "rev-parse", f"refs/remotes/origin/{branch}").stdout.strip()
+        # the range this landing adds is tip..merge: the step's old fork point would sweep in every step landed since, and their
+        # issues would be commented on (or closed) again at each landing (#7186: one commit's comment posted 8 times)
+        base = tip
         cand = (train_rows[-1].get("candidate") or "") if train_rows else ""
         for line in (_git(repo, "rev-list", "--parents", "--merges", cand).stdout.splitlines() if cand else []):
             m, *parents = line.split()

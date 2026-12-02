@@ -635,6 +635,21 @@ def test_a_train_cleared_sha_lands_merged_onto_a_moved_origin_with_no_verdict_or
     assert rc == 1 and "TRAIN MERGE CONFLICT\n" in capsys.readouterr().err and _g(origin, "rev-parse", "integration") == tip
 
 
+def test_a_train_landing_cites_only_its_own_commits_never_a_step_that_landed_before_it(world, capsys):
+    """#7186: a train merges a step onto origin as it is now; the range whose issues are commented is tip..merge. The step's old
+    fork point would take in every step landed since, and post their issue comments again at each landing."""
+    seed = world.seed
+    _g(seed, "checkout", "-q", "integration")
+    (seed / "h").write_text("moved")
+    _g(seed, "add", "h"), _g(seed, "commit", "-qm", "feat: landed first\n\nPart of #4242")
+    _g(seed, "push", "-q", str(world.origin), "integration")
+    journal.append("train", id="train-1", candidate="c" * 40, result="green", landed=["n1/1"], steps=["n1/1"])
+    assert world.go("--push", "--train", "train-1", "--train-step", "n1/1") == 0, capsys.readouterr().err
+    calls = world.gh_log.read_text()
+    assert "issue close 7 " in calls and "issue comment 6116 " in calls, calls
+    assert "4242" not in calls, "a step that landed before this one is never cited again"
+
+
 def test_cleared_steps_land_the_trains_own_merges_so_a_re_baked_identity_conflict_never_sends_one_back(world, capsys):
     """The train re-baked the generated identity in its merge of the second step (both regenerated it); landing each cleared step
     onto origin as the train left it takes the train's own merge commit, never a new merge that would conflict on that file again."""
