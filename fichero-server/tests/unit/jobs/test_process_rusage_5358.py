@@ -10,14 +10,11 @@ from fichero_server.core import background_compute as bc
 @pytest.mark.skipif(sys.platform != "darwin", reason="proc_pid_rusage is macOS")
 def test_rusage_reports_memory_and_energy_then_watts():
     usage = bc.process_rusage()
-    assert usage["memory_bytes"] > 0
-    # A virtual machine (a hosted CI runner) has no energy counter: the kernel reports 0 there, and so must the watts (#7180).
-    has_energy = usage["energy_nj"] > 0
+    assert usage["memory_bytes"] > 0 and usage["energy_nj"] > 0
     bc._energy_last_sample = None
     assert bc.process_energy_watts() is None  # primes
     sum(i * i for i in range(2_000_000))
-    watts = bc.process_energy_watts()
-    assert watts > 0 if has_energy else watts == 0
+    assert bc.process_energy_watts() > 0
 
 
 @pytest.mark.macos_only
