@@ -4537,6 +4537,7 @@ def precheck(root, worktree: str, head: str = "HEAD", pinned: str = "") -> tuple
     try:
         rungs = [("guards", check_tool.guards(tree, cfg)), ("contract-current", check_tool.contract_current(tree, names, cfg)),
                  ("since-guards", check_tool.since_guards(tree, base, names, cfg))]
+        rdy = check_tool.ready(tree, cfg)  # the ladder's first rung, over the same scratch tree (local.speed.worker-predicts-red-before-done)
     finally:
         check_tool.drop_tree(worktree, tree)
     glob_dir = str(Path(cfg.guard_glob).parent) if cfg.guard_glob else "scripts"
@@ -4547,9 +4548,11 @@ def precheck(root, worktree: str, head: str = "HEAD", pinned: str = "") -> tuple
     from fichero_builder import autofix
     fixes = autofix.fix_hints(text, lambda f: subprocess.run(g + ["show", f"{want}:{f}"], capture_output=True, text=True).stdout,
                               work.regen_shown(cfg), tuple(cfg.contract_guards), cfg.rebake_issue)
-    ok = not red and not reasons
-    journal.append("precheck", worktree=str(worktree), head=want, pinned=str(pinned), ok=ok, red=[x["name"] for _, x in red], fixes=fixes)
-    said = [f"precheck {want[:12]} with {pinned}: {ran} guard runs, " + ("all green" if ok else f"{len(red)} red"),
+    if not rdy.get("ok"):
+        text = "\n".join(x for x in [text, f"FAIL: ready\n{(rdy.get('stdout_tail') or '').rstrip()}\n{(rdy.get('stderr_tail') or '').rstrip()}".rstrip()] if x)
+    ok = not red and not reasons and bool(rdy.get("ok"))
+    journal.append("precheck", worktree=str(worktree), head=want, pinned=str(pinned), ok=ok, red=[x["name"] for _, x in red] + ([] if rdy.get("ok") else ["ready"]), fixes=fixes)
+    said = [f"precheck {want[:12]} with {pinned}: {ran} guard runs, " + ("all green" if ok else f"{len(red) + (not rdy.get('ok'))} red"),
             *([f"skipped (the ladder skips them too): {', '.join(sorted(cfg.guard_skip))}"] if cfg.guard_skip else []),
             *reasons, *([text] if text else []), *(f"Fix: {f}" for f in fixes)]
     return (0 if ok else 1), "\n".join(said)

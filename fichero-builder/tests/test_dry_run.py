@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 import types
 
 from pathlib import Path
@@ -780,3 +782,31 @@ def test_a_refused_precheck_is_not_a_red_to_fix(root, monkeypatch):
     from fichero_builder import queue
     monkeypatch.setattr(queue, "precheck", lambda *a, **k: (2, "REFUSED: no merge base"))
     assert run.predict_red(root, root / "wt", "abc", root / "pin") == ""
+
+
+def _predict_with(monkeypatch, root, names, pytest_result):
+    from fichero_builder import check_tool, queue
+    ran = []
+    monkeypatch.setenv("PATH", str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"])  # the venv's ruff
+    for n in names:  # ruff lints what the diff names, so the files exist and are clean
+        (root / "wt" / n).parent.mkdir(parents=True, exist_ok=True)
+        (root / "wt" / n).write_text("X = 1\n" if n.endswith(".py") else "")
+    monkeypatch.setattr(queue, "precheck", lambda *a, **k: (0, "ok"))
+    monkeypatch.setattr(check_tool, "load", lambda p: check_tool.Config())
+    monkeypatch.setattr(queue, "changed_files", lambda w, h, cfg: ("a", "b", names))
+    monkeypatch.setattr(check_tool, "pytest_rung", lambda r, files, cfg=None, timeout_s=0: ran.append(list(files)) or pytest_result)
+    return ran
+
+
+def test_the_prediction_runs_the_changed_test_files_and_a_red_one_is_told(root, monkeypatch):
+    """local.speed.worker-predicts-red-before-done: the step's own changed tests are a cheap rung the worker can fix."""
+    ran = _predict_with(monkeypatch, root, ["pkg/mod.py", "pkg/tests/test_mod.py", "README.md"], {"ok": False, "timed_out": False, "stdout_tail": "1 failed: test_x", "stderr_tail": ""})
+    said = run.predict_red(root, root / "wt", "abc", root / "pin")
+    assert ran == [["pkg/tests/test_mod.py"]] and "1 failed: test_x" in said and "pkg/tests/test_mod.py" in said
+
+
+def test_a_green_or_timed_out_test_run_is_not_a_red_to_fix(root, monkeypatch):
+    _predict_with(monkeypatch, root, ["pkg/tests/test_mod.py"], {"ok": True, "timed_out": False, "stdout_tail": "1 passed", "stderr_tail": ""})
+    assert run.predict_red(root, root / "wt", "abc", root / "pin") == ""
+    _predict_with(monkeypatch, root, ["pkg/tests/test_mod.py"], {"ok": False, "timed_out": True, "stdout_tail": "", "stderr_tail": ""})
+    assert run.predict_red(root, root / "wt", "abc", root / "pin") == "", "the ladder judges a run that did not finish"
