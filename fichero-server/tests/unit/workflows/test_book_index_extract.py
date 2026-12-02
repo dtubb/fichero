@@ -98,7 +98,8 @@ async def test_book_index_extract_writes_topic_entity_and_grounded_claim(
     assert claim.source_char_start == 0
     assert claim.predicate_verb == "used"
     assert claim.svo_verb == "used"
-    assert claim.confidence_source == "llm"
+    assert claim.confidence is None
+    assert claim.confidence_source is None
 
     artifacts = db.query(Artifact, document_id=parent.id)
     assert any(artifact.artifact_type == "book_index_topics" for artifact in artifacts)

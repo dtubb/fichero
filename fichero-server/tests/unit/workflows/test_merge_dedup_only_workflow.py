@@ -293,6 +293,7 @@ def _seed_merge_dedup_library(tmp_path: Path) -> tuple[Path, str]:
             object_phrase="the ledger",
             entity_ids=["ent-john"],
             confidence=0.8,
+            confidence_source="measured",
         )
     )
     db.save(
@@ -306,6 +307,7 @@ def _seed_merge_dedup_library(tmp_path: Path) -> tuple[Path, str]:
             object_phrase="the ledger",
             entity_ids=["ent-jd"],
             confidence=0.8,
+            confidence_source="measured",
         )
     )
     db.save(
@@ -318,6 +320,7 @@ def _seed_merge_dedup_library(tmp_path: Path) -> tuple[Path, str]:
             predicate_verb="said",
             object_phrase="the deed was false",
             confidence=0.7,
+            confidence_source="measured",
         )
     )
     db.save(
@@ -330,6 +333,7 @@ def _seed_merge_dedup_library(tmp_path: Path) -> tuple[Path, str]:
             predicate_verb="is",
             object_phrase="a place",
             confidence=0.9,
+            confidence_source="measured",
             predicate_canonical="is_a",
         )
     )

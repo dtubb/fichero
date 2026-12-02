@@ -203,7 +203,7 @@ class TestSaveClaimAutoAttribution:
                 ),
                 predicate_verb="said",
                 language="es",
-                confidence_origin="llm",
+                confidence_origin="measured",
             )
             loaded = db.get(KnowledgeClaim, claim_id)
             assert loaded is not None
@@ -217,7 +217,7 @@ class TestSaveClaimAutoAttribution:
             # source_language: defaulted from `language`
             assert loaded.source_language == "es"
             # confidence_source: explicit override
-            assert loaded.confidence_source == "llm"
+            assert loaded.confidence_source == "measured"
             # predicate_canonical: "said" is a canonical verb
             assert loaded.predicate_canonical == "said"
 
@@ -254,7 +254,7 @@ class TestSaveClaimAutoAttribution:
             loaded = db.get(KnowledgeClaim, claim_id)
             assert loaded.quotation_kind == QuotationKind.free_indirect
 
-    def test_heuristic_confidence_origin(self):
+    def test_rule_confidence_origin(self):
         # When the extractor flagged SVO synthesis, confidence_origin
         # should be "heuristic" — surfaces in the inspector so users
         # can audit which claims came from the LLM directly vs which
@@ -266,10 +266,10 @@ class TestSaveClaimAutoAttribution:
                 text="Pedro owned the mine.",
                 source_document_id=doc.id,
                 predicate_verb="owned",
-                confidence_origin="heuristic",
+                confidence_origin="rule",
             )
             loaded = db.get(KnowledgeClaim, claim_id)
-            assert loaded.confidence_source == "heuristic"
+            assert loaded.confidence_source == "rule"
 
     def test_no_signals_no_fabrication(self):
         # A claim with no speaker pattern, no audience pattern, and a

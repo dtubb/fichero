@@ -466,8 +466,8 @@ class TestClaimAttribution1113:
         assert c.provider == "openai"
         # No "+heuristic-svo" suffix when the LLM gave us the SVO.
         assert c.model == "gpt-4o-mini"
-        # Higher confidence for explicit-LLM SVO.
-        assert c.confidence == 0.7
+        # Nothing measured a figure (#6761): none is stored.
+        assert c.confidence is None
 
     def test_write_kg_rows_synthesises_svo_for_legacy_context_items(
         self, db, container_doc
@@ -502,8 +502,8 @@ class TestClaimAttribution1113:
         # Honest hybrid label for synthesised SVO.
         assert c.provider == "openai"
         assert c.model == "gpt-4o-mini+heuristic-svo"
-        # Lower confidence for synthesised SVO.
-        assert c.confidence == 0.5
+        # A synthesised SVO is named on the model label, not on a figure.
+        assert c.confidence is None
 
     def test_full_svo_invariant_holds_for_every_written_claim(
         self, db, container_doc

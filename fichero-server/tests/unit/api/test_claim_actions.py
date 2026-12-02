@@ -179,13 +179,13 @@ class TestClaimCrudActions:
         assert db.get(ActionAudit, result.audit_id) is not None
 
     def test_patch_effect_audit_and_undo(self, db):
-        claim = _save_claim(db, text="old text", confidence=0.4)
+        claim = _save_claim(db, text="old text", confidence=0.4, confidence_source="measured")
         ctx = _ctx()
 
         result = registry.invoke(
             db,
             "claim.patch",
-            {"claim_id": claim.id, "patch": {"text": "new text", "confidence": 0.9}},
+            {"claim_id": claim.id, "patch": {"text": "new text", "confidence": 0.9, "confidence_source": "measured"}},
             ctx,
         )
         reloaded = db.get(KnowledgeClaim, claim.id)
@@ -208,9 +208,9 @@ class TestClaimCrudActions:
     def test_patch_only_touches_provided_fields(self, db):
         """(d) exclude-unset semantics: a field omitted from the patch must be
         left untouched (a naive full-replace impl would wipe it)."""
-        claim = _save_claim(db, text="keep me", confidence=0.7)
+        claim = _save_claim(db, text="keep me", confidence=0.7, confidence_source="measured")
         registry.invoke(
-            db, "claim.patch", {"claim_id": claim.id, "patch": {"confidence": 0.1}}, _ctx()
+            db, "claim.patch", {"claim_id": claim.id, "patch": {"confidence": 0.1, "confidence_source": "measured"}}, _ctx()
         )
         reloaded = db.get(KnowledgeClaim, claim.id)
         assert reloaded.text == "keep me"  # untouched
@@ -342,12 +342,14 @@ class TestPatchSubjectEntityIdSync:
             predicate_verb="sold",
             object_phrase="the house",
             entity_ids=[old_subj.id, obj_ent.id],
+            confidence=0.2,
+            confidence_source="measured",
         )
 
         registry.invoke(
             db,
             "claim.patch",
-            {"claim_id": claim.id, "patch": {"confidence": 0.5}},
+            {"claim_id": claim.id, "patch": {"confidence": 0.5, "confidence_source": "measured"}},
             _ctx(),
         )
         reloaded = db.get(KnowledgeClaim, claim.id)
@@ -773,8 +775,8 @@ class TestClaimTransitionActions:
 
 class TestClaimMergeActions:
     def _two_claims(self, db):
-        survivor = _save_claim(db, text="survivor", confidence=0.6)
-        absorbed = _save_claim(db, text="dup", confidence=0.9)
+        survivor = _save_claim(db, text="survivor", confidence=0.6, confidence_source="measured")
+        absorbed = _save_claim(db, text="dup", confidence=0.9, confidence_source="measured")
         return survivor, absorbed
 
     def test_merge_effect_audit_and_undo(self, db, spy_emit):

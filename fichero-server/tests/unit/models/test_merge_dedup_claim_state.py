@@ -19,7 +19,7 @@ from fichero_server.workflows.tools.merge_dedup_only import (
 
 
 def _claim(confidence: float) -> KnowledgeClaim:
-    return KnowledgeClaim(text="subject relates object", confidence=confidence)
+    return KnowledgeClaim(text="subject relates object", confidence=confidence, confidence_source="measured")
 
 
 def test_disable_rejects_but_preserves_confidence() -> None:
