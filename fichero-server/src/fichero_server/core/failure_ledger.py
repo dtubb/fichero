@@ -63,15 +63,18 @@ def reset() -> None:
         _ENTRIES.clear()
 
 
-def note(area: str, site: str, kind: str, *, sentence: str | None = None, now: float | None = None, count: int = 1) -> None:
-    """One failure (or `count` of them) at `site` in `area`; `kind` is the exception class name."""
+def note(area: str, site: str, kind: str, *, sentence: str | None = None, now: float | None = None, count: int = 1,
+         at_once: bool = False) -> None:
+    """One failure (or `count` of them) at `site` in `area`; `kind` is the exception class name.
+
+    `at_once`: degraded from this first hit, with no rate or total to cross (a library whose disk is gone, #6311)."""
     try:
-        _count(f"{area}|{site}|{kind}", area, kind, sentence, time.time() if now is None else now, count)
+        _count(f"{area}|{site}|{kind}", area, kind, sentence, time.time() if now is None else now, count, at_once)
     except Exception:  # noqa: BLE001 -- a ledger that can fail the work it watches is worse than none
         return
 
 
-def _count(key: str, area: str, kind: str, sentence: str | None, now: float, count: int) -> None:
+def _count(key: str, area: str, kind: str, sentence: str | None, now: float, count: int, at_once: bool = False) -> None:
     with _LOCK:
         entry = _ENTRIES.get(key)
         if entry is None:
@@ -81,7 +84,7 @@ def _count(key: str, area: str, kind: str, sentence: str | None, now: float, cou
         entry.count += count
         entry.last_at = now
         entry.recent.append(now)
-        if entry.count >= TOTAL or (len(entry.recent) == RATE_COUNT and now - entry.recent[0] <= RATE_WINDOW_S):
+        if at_once or entry.count >= TOTAL or (len(entry.recent) == RATE_COUNT and now - entry.recent[0] <= RATE_WINDOW_S):
             entry.tripped = True
 
 

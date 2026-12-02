@@ -20,9 +20,12 @@ return ``Any`` for now — they'll get typed in follow-up commits.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import ipaddress
 import os
+import secrets
 import socket
 import re
 import ssl
@@ -327,6 +330,19 @@ def _read_token_without_device(
 
 
 
+def _key_file_keys() -> list[str]:
+    """The distinct keys the two key files hold (plain path, app container)."""
+    keys: list[str] = []
+    for path in (_TOKEN_PATH, _CONTAINER_TOKEN_PATH):
+        try:
+            key = path.read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        if key and key not in keys:
+            keys.append(key)
+    return keys
+
+
 def _connect_error(base_url: str, exc: httpx.ConnectError) -> "FicheroError":
     """Say what actually failed: TLS trust and connection-refused are different
     diagnoses (#4468). Reporting a certificate failure as "is the engine
@@ -539,6 +555,7 @@ class FicheroClient:
         # from disk on demand so the client can survive startup ordering races.
         self._discover_token = token is None
         self._refused: set[str] = set()
+        self._key_file_chosen = False
         self._as_user = as_user.strip() if isinstance(as_user, str) and as_user.strip() else None
         self.token = token if token is not None else _read_token(
             base_url=DEFAULT_BASE_URL if self._uds_path else self.base_url,
@@ -619,6 +636,9 @@ class FicheroClient:
         request from being permanently stale.
         """
         changed = False
+        if self._discover_token and not self._key_file_chosen:
+            self._key_file_chosen = True
+            self._keep_the_dialed_engines_key()
         if self._discover_token:
             if refused and self.token:
                 self._refused.add(self.token)
@@ -636,6 +656,27 @@ class FicheroClient:
                 self.library_path = refreshed_path
                 changed = True
         return changed
+
+    def _keep_the_dialed_engines_key(self) -> None:
+        """Two key files on this Mac are two engines' keys: ask the dialed engine which is its own (#5419).
+
+        `GET /api/health?nonce=` answers HMAC(the engine's key, nonce) without a credential. The key that makes the
+        same proof is this engine's; the other is marked refused, so it is never sent here. No answer, or a proof
+        neither key makes, changes nothing: the newest file is tried and a 401 moves on to the other, as before."""
+        keys = _key_file_keys()
+        if len(keys) < 2 or self.token not in keys:
+            return
+        nonce = secrets.token_hex(16)
+        try:
+            proof = self._client.get("/api/health", params={"nonce": nonce}, timeout=5.0).json().get("server_proof")
+        except (httpx.HTTPError, ValueError, AttributeError):
+            return
+        if not isinstance(proof, str):
+            return
+        for key in keys:
+            if hmac.compare_digest(hmac.new(key.encode(), nonce.encode(), hashlib.sha256).hexdigest(), proof):
+                self._refused.update(other for other in keys if other != key)
+                self.token = key
 
     def _headers(self) -> dict[str, str]:
         self._refresh_auth_context()

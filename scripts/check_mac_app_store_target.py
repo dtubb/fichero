@@ -449,6 +449,19 @@ def check() -> list[str]:
         if "Sparkle" in text:
             fail(f"{SCHEME.name} references Sparkle")
 
+    # 5a. No sandboxed dev build of the App Store app (#3993): the App Store entitlements belong to the
+    #     App Store configuration alone, and its scheme never runs, tests or archives a dev configuration.
+    for cfg_name, settings in configs(objects, mas).items():
+        if cfg_name != MAS_CONFIG and "FicheroAppStore.entitlements" in settings.get("CODE_SIGN_ENTITLEMENTS", ""):
+            fail(
+                f"{MAS_TARGET}/{cfg_name} is signed with FicheroAppStore.entitlements: only the {MAS_CONFIG!r} "
+                "configuration may be (a sandboxed dev build refuses projects outside its container, #3993)"
+            )
+    if SCHEME.is_file():
+        for scheme_cfg in sorted(set(re.findall(r'buildConfiguration = "([^"]+)"', SCHEME.read_text()))):
+            if scheme_cfg not in (MAS_CONFIG, "Release"):
+                fail(f"{SCHEME.name} runs, tests or archives the {scheme_cfg!r} configuration: only 'Release' and {MAS_CONFIG!r} (#3993)")
+
     # 5b. Every shared scheme must reference a target that exists, by its real id and name
     #     (a stale "Fichero (App Store)" blueprint made Archive impossible), and the App Store
     #     scheme must build the app for archiving.

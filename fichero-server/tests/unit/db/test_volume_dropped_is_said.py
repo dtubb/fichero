@@ -119,3 +119,28 @@ def test_an_invalidated_database_on_a_disk_that_answers_is_reopened_not_refused(
     assert library.execute_fetchall("SELECT 1") == [(1,)]
     assert reopened == [1]
     assert not volume_dropped.is_down(library.path)
+
+
+def test_health_is_degraded_at_the_first_failed_request(library, monkeypatch):
+    """One failed request is enough: health names the library's disk without waiting for the ledger's rate (#6311)."""
+    _break(library, monkeypatch)
+    router = APIRouter()
+
+    @router.get("/api/_volume_probe")
+    def probe():
+        return {"n": library.execute_fetchall("SELECT 1")}
+
+    main.app.include_router(router)
+    client = TestClient(main.app, raise_server_exceptions=False)
+    try:
+        assert [d for d in client.get("/api/health").json()["degraded"] if d["area"] == "library-volume"] == []
+        assert client.get("/api/_volume_probe").status_code == 503
+        said = [d for d in client.get("/api/health").json()["degraded"] if d["area"] == "library-volume"]
+        assert len(said) == 1, said
+        assert 'can\'t reach the disk of the library "Archive Work"' in said[0]["reason"] and said[0]["count"] == 1
+        assert "/Volumes" not in said[0]["reason"]
+        assert client.get("/api/_volume_probe").status_code == 503
+        again = [d for d in client.get("/api/health").json()["degraded"] if d["area"] == "library-volume"]
+        assert len(again) == 1 and again[0]["count"] == 2, "one entry per library, counted, never one per request"
+    finally:
+        main.app.router.routes[:] = [r for r in main.app.router.routes if getattr(r, "path", "") != "/api/_volume_probe"]
