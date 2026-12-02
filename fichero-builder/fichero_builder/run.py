@@ -13,7 +13,6 @@ import re
 import subprocess
 import sys
 import time
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -117,14 +116,14 @@ PREDICT_TEST_S = 600  # the changed tests of a prediction get this long; a longe
 PREDICT_ROUNDS = 2 # a DONE sent back for a predicted red at most this many times in a step; the ladder judges the rest
 
 
-def merge_refusal(worktree, pinned) -> str:
+def merge_refusal(worktree, pinned, head: str = "HEAD") -> str:
     """'' or why a branch holding a merge commit over origin/<land branch> may not say DONE (land takes linear history), with the fix."""
-    branch = tomllib.loads((Path(pinned) / "harness.toml").read_text())["land"]["branch"]
-    up = f"origin/{branch}"
-    git = lambda *a: subprocess.run(["git", "-C", str(worktree), *a], capture_output=True, text=True).stdout.split()  # noqa: E731
-    if not (merges := git("rev-list", "--merges", "--reverse", f"{up}..HEAD")):
+    from fichero_builder.__main__ import tomllib_land_branch
+    from fichero_builder.land_tool import _git
+    up = f"origin/{tomllib_land_branch(pinned)}"
+    if not (merges := _git(worktree, "rev-list", "--merges", "--reverse", f"{up}..{head}").split()):
         return ""
-    first = git("rev-parse", f"{merges[0]}^1")[0]
+    first = _git(worktree, "rev-parse", f"{merges[0]}^1").strip()
     return (f"the branch holds a merge commit ({merges[0][:9]}) and land takes linear history only. Fix: `git reset --hard {first}` (the merge's "
             f"first parent), `git fetch origin && git rebase {up}`, then re-apply what the merge resolved and the commits after it "
             "(`git reflog` still has them).")
@@ -136,7 +135,7 @@ def predict_red(root, worktree, head: str, pinned) -> str:
     the ladder still runs every rung. The precheck also runs `ready` and the since-guards (SwiftLint --since); with those green, the
     changed test files run as the unit rung runs them."""
     from fichero_builder import check_tool, queue
-    if merge := merge_refusal(worktree, pinned):
+    if merge := merge_refusal(worktree, pinned, head):
         return merge
     rc, said = queue.precheck(root, worktree, head, str(pinned))
     if rc == 2:
