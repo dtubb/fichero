@@ -5805,6 +5805,7 @@ The steps of "Speed and cost", the yardstick first, then the cheapest. 12.6 and 
 - Behaviours: `local.speed.briefs-carry-only-what-the-prompt-does-not`
 - Tests: fichero-builder/tests/test_milestone_verb.py
 - Size: S
+
 #### Step 12.12 — the builder adjusts and recovers by rule (#6589)
 - Behaviours: `local.flow.writers-follow-the-checks`, `local.train.due-follows-the-green-share`, `local.check.red-on-base-swift-tests-to-train`, `local.speed.waiting-rules-are-journalled`, `local.run.failed-start-backs-off`, `local.run.start-error-class-is-one-alert`, `local.check.tree-not-a-repo-is-rebuilt`, `local.check.runner-trouble-reruns-elsewhere`
 - Tests: fichero-builder/tests/test_loop_lane_set.py, fichero-builder/tests/test_train.py, fichero-builder/tests/test_ladder_all_reds.py, fichero-builder/tests/test_loop.py, fichero-builder/tests/test_queue_verb.py, fichero-builder/tests/test_remote_list.py
