@@ -171,9 +171,10 @@ struct ZoomableImagePreview: View {
                 }
                 // At regular width a horizontal swipe on a fitted page turns to the previous or next image
                 // (#6559, `onPageStep` above, read on the image's own scroll view); it replaced the blue prev/next
-                // buttons (#2420). VoiceOver's way to the same steps, now that the buttons are gone.
-                .accessibilityAction(named: Text("Previous image")) { previousAction?() }
-                .accessibilityAction(named: Text("Next image")) { nextAction?() }
+                // buttons (#2420). VoiceOver's way to the same steps, now that the buttons are gone. Plain Void closures:
+                // `previousAction?()` is Void?, and two accessibilityAction overloads take that (the iOS build said ambiguous).
+                .accessibilityAction(named: Text("Previous image")) { if let previousAction { previousAction() } }
+                .accessibilityAction(named: Text("Next image")) { if let nextAction { nextAction() } }
                 .overlay { if isTurningPage { PageTurnSpinner() } }
 
             }
