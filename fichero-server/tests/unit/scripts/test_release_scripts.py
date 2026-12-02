@@ -208,13 +208,12 @@ def test_create_release_has_dry_run_flag() -> None:
     assert "run_or_dry" in text
 
 
-def test_nightly_release_runs_the_stages_in_order_and_never_pushes_main() -> None:
-    """release.nightly.one-command: freeze, pause, disk, version, verify, build, merge, restore, testflight."""
+def test_nightly_release_is_a_builder_release_call_and_never_pushes_main() -> None:
+    """release.nightly.one-command: the script is one `builder release` call on integration."""
     text = _script_text(NIGHTLY_RELEASE)
-    assert "for s in pause disk version verify build merge restore testflight" in text
-    assert "release-all.sh" in text and "gh pr merge" in text
+    assert "fichero_builder release" in text
+    assert "--branch integration" in text
     assert "git " + "push" not in text, "main is merged by PR, never pushed"
-    assert "nr build-args" in text, "the resume flag comes from the tested rule"
 
 
 def test_build_release_guards_openapi_skip() -> None:
