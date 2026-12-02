@@ -81,5 +81,5 @@ Rules:
 - For 'grounds' / 'warrant', only populate when claim_type is   analysis / argument / interpretation / theory — these are   the Toulmin-model components. 'grounds' = the evidence the   source presents; 'warrant' = the rule connecting grounds to   the claim. Leave empty for plain facts.
 - Return ONLY valid JSON matching this schema (no prose outside JSON):
 
-{"citation_usages": [{"marker": "...", "cited_work": "...", "stance": "cites|supports|extends_reading|contests_reading|critiques|defends", "claim_text": "...", "excerpt": "...", "char_start": 0, "char_end": 12, "confidence": 0.8}]}
+{"citation_usages": [{"marker": "...", "cited_work": "...", "stance": "cites|supports|extends_reading|contests_reading|critiques|defends", "claim_text": "...", "excerpt": "...", "char_start": 0, "char_end": 12}]}
 ```
