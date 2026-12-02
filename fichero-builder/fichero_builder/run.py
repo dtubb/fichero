@@ -116,12 +116,27 @@ PREDICT_TEST_S = 600  # the changed tests of a prediction get this long; a longe
 PREDICT_ROUNDS = 2 # a DONE sent back for a predicted red at most this many times in a step; the ladder judges the rest
 
 
+def merge_refusal(worktree, pinned, head: str = "HEAD") -> str:
+    """'' or why a branch holding a merge commit over origin/<land branch> may not say DONE (land takes linear history), with the fix."""
+    from fichero_builder.__main__ import tomllib_land_branch
+    from fichero_builder.land_tool import _git
+    up = f"origin/{tomllib_land_branch(pinned)}"
+    if not (merges := _git(worktree, "rev-list", "--merges", "--reverse", f"{up}..{head}").split()):
+        return ""
+    first = _git(worktree, "rev-parse", f"{merges[0]}^1").strip()
+    return (f"the branch holds a merge commit ({merges[0][:9]}) and land takes linear history only. Fix: `git reset --hard {first}` (the merge's "
+            f"first parent), `git fetch origin && git rebase {up}`, then re-apply what the merge resolved and the commits after it "
+            "(`git reflog` still has them).")
+
+
 def predict_red(root, worktree, head: str, pinned) -> str:
     """The cheap rungs of the ladder over `head` from the run's pinned copy (queue.precheck: guards, contract-current, since-guards) and ruff
     on the changed Python files; "" when green. The pinned copy is passed so this unjailed-looking call never makes one. Only a prediction:
     the ladder still runs every rung. The precheck also runs `ready` and the since-guards (SwiftLint --since); with those green, the
     changed test files run as the unit rung runs them."""
     from fichero_builder import check_tool, queue
+    if merge := merge_refusal(worktree, pinned, head):
+        return merge
     rc, said = queue.precheck(root, worktree, head, str(pinned))
     if rc == 2:
         return ""  # a setup problem (no merge base), not the worker's code: the ladder judges
@@ -407,7 +422,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 journal.append("watch", task=name, what=f"predict failed: {type(e).__name__}: {e}"[:300])
         if red:  # local.speed.worker-predicts-red-before-done: the session fixes it, the ladder is not spent
             predicts += 1
-            words = f"Your DONE is red under the ladder's cheap rungs (the pinned guards, ruff); fix it, commit, and end your turn with the DONE line again:\n{red}"
+            words = f"Your DONE is red under the ladder's cheap rungs (merge commits, the pinned guards, ruff); fix it, commit, and end your turn with the DONE line again:\n{red}"
             journal.append("watch", task=name, what=f"predicted red: {red[:200]}")
             procs.tell(pane, words)
             sent["at"], sent["text"] = now, state.get("last_text", "")

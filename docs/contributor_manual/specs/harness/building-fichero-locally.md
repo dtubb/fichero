@@ -1373,8 +1373,8 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   `train-after-cycle` row (2026-11-26/27: seg-batch-6 and seg-select-1 each rode after the other and joined no train for 9 h).
   Test: `fichero-builder/tests/test_train_queue.py::test_two_steps_that_conflict_both_ways_never_wait_on_each_other_and_the_older_rides_the_next_train`.
 - `local.step.small-commits-one-landing` [OK] (#6589; built 2026-11-26) — the common worker prompt says: commit each logical change by
-  itself as the work goes; after the first DONE only add commits, never amend, squash or rebase (the loop rebases); a
-  step lands whole. Nothing lands a part of a step. Tests: `fichero-builder/tests/test_profiles.py::test_the_common_prompt_says_small_commits_and_only_added_commits_after_done`. Serves: fast.
+  itself as the work goes; before any DONE rebase onto the land branch (never a merge); after the first DONE only add commits,
+  never amend or squash (the loop rebases); a step lands whole. Nothing lands a part of a step. Tests: `fichero-builder/tests/test_profiles.py::test_the_common_prompt_says_small_commits_and_only_added_commits_after_done`. Serves: fast.
 - `local.flow.report` [OK] (#6589; built 2026-11-26; test `fichero-builder/tests/test_rung_stats.py::test_flow_prints_each_target_from_a_fixture_journal_and_exits_1_when_one_is_over`) — `builder rung-stats --flow [--since TS]` prints, from the journal alone, one line
   for each target with its measured value and `ok` or `over`, and exits 1 when any is over:
 
@@ -5190,15 +5190,16 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   keeps the cursor on 2.1). (#7175)
 - `local.speed.worker-predicts-red-before-done` [OK] — when a worker's turn ends on a good DONE line, the loop runs the
   ladder's cheap rungs over that head from the pinned copy (`queue.precheck`: the guards, contract-current and
-  since-guards) and ruff on the changed Python files; a red goes back into the same session as its next message, with the
+  since-guards) and ruff on the changed Python files, after first refusing a branch that holds a merge commit over
+  origin/<land branch> (the fix named: reset to the merge's first parent, rebase, re-apply); a red goes back into the same session as its next message, with the
   rung's output and fix hints, and the step is not said done. At most two DONEs of a step are sent back; the third goes to
   the ladder as today, which still runs every rung. Today the first red of 5.6% of 3,190 ready runs and 18.7% of 2,568
   guard runs costs a whole check (median 292 s) and a new session turn. ponytail: `ready` and SwiftLint `--since` are the
   next rungs. Built: the prediction also runs `ready` (in the precheck's scratch tree) and the step's changed test files
   (600 s cap; a run that times out is not a red, the ladder decides). Test: fichero-builder/tests/test_dry_run.py (a red
   prediction is told twice, then the run ends; a green one ends at the first DONE; the changed test files run and a red one
-  is told; a green or timed-out run is not a red), fichero-builder/tests/test_autofix.py (the precheck runs `ready` and a
-  red names it). (#6589)
+  is told; a green or timed-out run is not a red), fichero-builder/tests/test_done_gate.py (a merge commit is refused with the fix), fichero-builder/tests/test_autofix.py (the precheck runs `ready` and a
+  red names it). (#6589, #7196)
 - `local.speed.big-steps-are-split-before-they-are-sent` [OK] — a step whose milestone names more than five issues is
   queued as parts `<step>.p1`, `.p2`, ... of near-equal size in issue order; each part's brief carries only its issues and
   the spec map of the whole step, part k waits for part k-1, and a step that waited for the whole waits for the last part.
@@ -5709,7 +5710,7 @@ The steps of "Speed and cost", the yardstick first, then the cheapest. 12.6 and 
 
 #### Step 12.9 — a DONE is predicted red in the session
 - Behaviours: `local.speed.worker-predicts-red-before-done`
-- Tests: fichero-builder/tests/test_dry_run.py
+- Tests: fichero-builder/tests/test_dry_run.py, fichero-builder/tests/test_done_gate.py
 - Size: S
 
 #### Step 12.10 — big steps are split before they are sent

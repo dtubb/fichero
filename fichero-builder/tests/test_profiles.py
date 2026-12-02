@@ -71,7 +71,7 @@ def test_the_trailer_names_the_model_by_its_display_name_from_models_display_and
 def test_the_common_prompt_says_small_commits_and_only_added_commits_after_done():
     """local.step.small-commits-one-landing: every worker hears it, whatever its role."""
     text = profiles.assemble(ROOT, **RUN)
-    for words in ("commit each logical change by itself", "After your first DONE only add commits", "never amend, squash or rebase",
+    for words in ("commit each logical change by itself", "After your first DONE only add commits", "never amend or squash", "Before any DONE, rebase onto the land branch", "never a merge",
                   "A step lands whole"):
         assert words in text, words
 
