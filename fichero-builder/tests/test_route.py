@@ -79,7 +79,7 @@ def test_a_check_rung_runs_first_on_the_runner_the_router_picks(tmp_path, monkey
 
 def test_the_runner_probe_reads_the_swap_in_use_and_a_row_without_it_is_unreachable(monkeypatch):
     out = {"text": b"8\n2.5\n10.0\n50\n2\n1.0\n"}  # the probe's six lines: the gate dir and /tmp apart (#7193), swap in GiB
-    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None: subprocess.CompletedProcess([], 0, out["text"], b""))
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
     row = check_tool.probe_runner("imac:~/g")
     assert row["reachable"] and row["swap_mb"] == 1024.0 and row["load"] == 2.5
     out["text"] = b"8\n2.5\n10.0\n50\n"
