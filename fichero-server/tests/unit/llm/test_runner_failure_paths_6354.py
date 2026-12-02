@@ -28,3 +28,18 @@ def test_a_batch_the_provider_ended_with_a_reason_is_a_run_failure():
     assert failure["kind"] == "no-credit" and failure["pauses"] is True
     assert "OpenAI" in failure["words"] and "insufficient_quota" not in failure["words"]
     assert cloud_batch.batch_failure(None, "openai") is None
+
+
+def test_a_far_job_that_ran_out_of_gpu_memory_classifies_as_memory():
+    from fichero_server.llm import failure
+
+    assert failure.classify(failure.KindedFailure("Too big for this GPU", "memory")).kind == "memory"
+    assert failure.classify(failure.KindedFailure("boom")).kind == "unexpected"
+
+
+def test_a_download_that_gave_up_classifies_as_network():
+    from fichero_server.llm import failure
+    from fichero_server.llm.model_downloads import DownloadInterrupted
+
+    assert failure.classify(failure.KindedFailure("could not finish", "network")).kind == "network"
+    assert failure.classify(DownloadInterrupted("PP-OCRv6")).kind == "network"
