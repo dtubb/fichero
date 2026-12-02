@@ -74,17 +74,21 @@ def list_issues(milestone: str, *, gh: str = "gh", cwd=None) -> list[dict]:
 MAX_ISSUES = 5  # ponytail: a step names at most this many issues (the owner's bundles run 3-5); a constant until a run shows another figure
 
 
+MAX_BODY_BYTES = 30000  # ponytail: issue text that long needs about a diff of [check].max_lines; a constant until a run shows the ratio
+
+
 def split_big(clusters: list[dict]) -> list[dict]:
-    """local.speed.big-steps-are-split-before-they-are-sent: a cluster of more than MAX_ISSUES issues becomes parts `<step>.p1`, `.p2`, ... of
+    """local.speed.big-steps-are-split-before-they-are-sent: a cluster of more than MAX_ISSUES issues, or of two or more whose text passes MAX_BODY_BYTES, becomes parts `<step>.p1`, `.p2`, ... of
     near-equal size, in issue order; part k waits for part k-1, the first part for what the step waited for, and a cluster that waited for
     the step waits for its last part."""
     out, last = [], {}
     for c in clusters:
         n = len(c["issues"])
-        if n <= MAX_ISSUES:
+        body = sum(len(i.get("body") or "") for i in c["issues"])
+        if n <= MAX_ISSUES and (n < 2 or body <= MAX_BODY_BYTES):
             out.append({**c, "waits": [last.get(w, w) for w in c["waits"]]})
             continue
-        k = -(-n // MAX_ISSUES)  # parts, rounded up
+        k = min(n, max(-(-n // MAX_ISSUES), -(-body // MAX_BODY_BYTES)))  # parts, rounded up: by the issue count and by the issue text
         size = -(-n // k)
         for j in range(k):
             step = f"{c['step']}.p{j + 1}"

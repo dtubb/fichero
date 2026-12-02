@@ -341,6 +341,17 @@ def test_a_step_of_more_than_five_issues_is_split_into_chained_parts_before_it_i
     assert {c["of"] for c in out[:3]} == {"2.1"} and milestone.split_big([after]) == [after]
 
 
+def test_a_step_whose_issue_text_is_big_is_split_before_it_is_sent_even_with_few_issues():
+    """local.speed.big-steps-are-split-before-they-are-sent: four issues of 12,000 bytes each are two parts; four short ones stay one."""
+    big = {"step": "3.1", "title": "t", "issues": [{"number": n, "body": "x" * 12000} for n in range(1, 5)], "waits": []}
+    small = {"step": "3.2", "title": "u", "issues": [{"number": n, "body": "x"} for n in range(5, 9)], "waits": ["3.1"]}
+    out = milestone.split_big([big, small])
+    assert [(c["step"], [i["number"] for i in c["issues"]], c["waits"]) for c in out] == [
+        ("3.1.p1", [1, 2], []), ("3.1.p2", [3, 4], ["3.1.p1"]), ("3.2", [5, 6, 7, 8], ["3.1.p2"])]
+    one = {"step": "4.1", "title": "t", "issues": [{"number": 1, "body": "x" * 50000}], "waits": []}
+    assert milestone.split_big([one]) == [one], "one issue cannot be split"
+
+
 def test_the_code_preamble_does_not_repeat_what_the_standing_prompt_already_says():
     """local.speed.briefs-carry-only-what-the-prompt-does-not: the brief's preamble is 636 bytes (732 before), not the prompt's test-first and readers rules again."""
     from fichero_builder import brief_tool

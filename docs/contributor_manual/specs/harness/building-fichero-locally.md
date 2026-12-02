@@ -5193,9 +5193,9 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   the spec map of the whole step, part k waits for part k-1, and a step that waited for the whole waits for the last part.
   Today a step of eleven issues is one brief and one check: 53 steps took four or more rounds and hold 63% of all rounds.
   A step red on the line bound (`diff bound: N lines, over M`) gets the same split brief as one red on the file bound, counted
-  in lines. ponytail: a brief or an earlier diff near `[check].max_lines` does not split before it is sent. Test:
+  in lines. A step of two or more issues whose issue text passes 30,000 bytes is split too, into parts of near-equal text. ponytail: an earlier diff near `[check].max_lines` does not split before it is sent. Test:
   fichero-builder/tests/test_milestone_verb.py (eleven issues give parts of 4, 4 and 3 in a chain), fichero-builder/tests/test_loop.py
-  (a line-bound red gets the split brief in lines). (#6589)
+  (a line-bound red gets the split brief in lines; four 12,000-byte issues give two parts). (#6589)
 - `local.speed.briefs-carry-only-what-the-prompt-does-not` [OK] — the code brief's preamble no longer repeats the standing
   prompt's one-commit and list-every-reader rules; it keeps the `Fixes #N` line, the `Already built` line and
   the DONE line. The preamble is 636 bytes, 732 before; the `reading` row's `tokens_before_first_commit` is the yardstick
