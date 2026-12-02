@@ -698,10 +698,10 @@ def test_queue_drop_takes_a_parked_step_out_of_its_lane_with_a_reason_and_refuse
     assert [r["detail"][:24] for r in journal.read() if r.get("state") == "dropped"] == ["superseded by 1aebb9d0e "]
 
 
-def test_stop_kills_the_lanes_windows_by_id_once_its_run_is_gone_and_start_refuses_while_a_same_named_window_lives(state, monkeypatch):
+def test_stop_kills_the_lanes_windows_by_id_once_its_run_is_gone_and_start_closes_a_same_named_window_by_id(state, monkeypatch):
     """#6496: a lost `builder run` left its Claude session alive in a window the loop could not reach, and a second start made a
     second window of the same name. stop ends every window named the lane (by id, as the jail user) when no run watches the feed;
-    start refuses while one exists, naming it."""
+    start closes a leftover one by id (the leftover-session rule) and goes on."""
     (state / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n[jail]\nuser = "wu"\nworkroot = "' + str(state / "wr") + '"\n'
                                         '[models]\nproviders = ["claude-code"]\nbuilder = { provider = "claude-code", model = "sonnet" }\nreviewer = { provider = "claude-code", model = "opus" }\n')
     (state / "wr").mkdir(), (state / "feed").mkdir()
@@ -725,10 +725,10 @@ def test_stop_kills_the_lanes_windows_by_id_once_its_run_is_gone_and_start_refus
     assert [r["rule"] for r in journal.read() if r.get("state") == "window-closed"] == ["leftover-session"] * 2
 
 
-def test_start_closes_an_idle_window_of_its_own_name_itself_and_refuses_only_one_with_a_live_session(state, monkeypatch):
+def test_start_closes_a_window_of_its_own_name_itself_and_goes_on(state, monkeypatch):
     """Alert 540 (2026-11-11): a step could not start because an idle tmux window of its lane's name was still up, and a person had to
     run `queue stop` and retry. An idle window (its pane runs a shell) is closed by start itself, then the start goes on; a window whose
-    pane runs a live session is still the refusal."""
+    pane runs a live session is closed too, by the leftover-session rule."""
     (state / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n[jail]\nuser = "wu"\nworkroot = "' + str(state / "wr") + '"\n'
                                         '[models]\nproviders = ["claude-code"]\nbuilder = { provider = "claude-code", model = "sonnet" }\nreviewer = { provider = "claude-code", model = "opus" }\n')
     (state / "wr").mkdir()
