@@ -172,18 +172,27 @@ paid model was used).
   usage and book index writers) store no figure and no source; a row has a confidence only when
   a caller passes one.
 - `kg.confidence.source-is-true` — **[OK]** (#4869, → #6761) `confidence_source` says what
-  actually produced the figure. The extractor writers pass no `confidence_origin`, so they no
-  longer stamp `llm` on rows no language model made (`test_confidence_source_is_true.py`). The
-  closed vocabulary is `measured`, `rule`, `prior` and absent; a person's decision is a state, not a
+  actually produced the figure. Today the writer stamps `llm` on rows no language model made:
+  `_write_kg_rows` passes `confidence_origin="heuristic" if svo_synthesised else "llm"` whatever
+  the provider, so 123 of the tagger's 133 measured rows read as a language model's. The closed
+  vocabulary is `measured`, `rule`, `prior` and absent; a person's decision is a state, not a
   source.
-- `kg.confidence.no-made-up-figure` — **[OK]** (#4751, → #6761) nothing is stored as a confidence
-  that nobody measured. `KnowledgeClaim.confidence`, `EvidentialDateRange.confidence`,
-  `EvidentialPlace.confidence`, `AttributionStep.confidence` and
-  `SourceSupport.support_confidence` default to absent, and `derive_evidential_dimensions`
-  writes none of its own. An unmeasured row has NO confidence and shows no band (the app's `ConfidenceBand.recorded`
+  Built: the extractor writers pass no `confidence_origin`, so they stamp no `llm` on rows no language model made
+  (`fichero-server/tests/unit/kg/test_confidence_source_is_true.py`).
+- `kg.confidence.no-made-up-figure` — **[PARTIAL]** (#4751, → #6761) nothing is stored as a confidence
+  that nobody measured. Today 0.5 is the default on `KnowledgeClaim.confidence`,
+  `EvidentialDateRange.confidence`, `EvidentialPlace.confidence`,
+  `AttributionStep.confidence` and `SourceSupport.support_confidence`, and 0.55 and 0.5 are
+  written for a date or place bounded from the document's description
+  (`derive_evidential_dimensions`); a reader cannot tell "half sure" from "never measured". An
+  unmeasured row has NO confidence and shows no band (the app's `ConfidenceBand.recorded`
   already draws nothing for none). Stored rows are not rewritten: a row whose source is not one
-  of the closed vocabulary reads as unmeasured (`knowledge._common.stated_confidence`, used by
-  the claim, graph, segment-claims, claim-analysis and export readers).
+  of the closed vocabulary reads as unmeasured.
+  Built: `KnowledgeClaim.confidence`, `EvidentialDateRange.confidence`, `EvidentialPlace.confidence`,
+  `AttributionStep.confidence` and `SourceSupport.support_confidence` default to absent, `derive_evidential_dimensions` writes
+  none of its own, and `knowledge._common.stated_confidence` reads a stored figure only when its source is `measured`,
+  `rule` or `prior` (`fichero-server/tests/unit/kg/test_confidence_source_is_true.py`). Not built: a Swift test that the
+  band draws nothing for an absent figure.
 - `kg.confidence.name-and-mention` — **[GAP]** (→ #6762, #6385) a name's mention carries the
   tagger's or model's score and the confidence fitted from it; the name carries none of its own
   (a name is as sure as its best mention and its decision). Today `KnowledgeEntity` has no
@@ -232,7 +241,8 @@ paid model was used).
 - `kg.confidence.model-says-so-is-not-a-figure` — **[OK]** (#6386, → #6761) a language model's own stated
   certainty is never stored as a confidence: the prompts ask for none and the writer takes none
   from a model (`_write_kg_rows` reads `epistemic_status`, which is about the SOURCE's stance,
-  and no confidence field). Pinned by `test_no_model_stated_confidence.py`.
+  and no confidence field). Built; not pinned by a test (Step 1.1 writes it).
+  Built: pinned by `fichero-server/tests/unit/kg/test_no_model_stated_confidence.py`.
 - `kg.confidence.token-probabilities` — **[GAP]** (#6386) where a local model exposes token
   log-probabilities, the mean over a statement's or name's tokens is a score like any other and
   goes through the fit; it is never used raw.
