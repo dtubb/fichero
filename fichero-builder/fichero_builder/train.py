@@ -529,6 +529,28 @@ def swift_judge(r: dict, out: str, base: str, target: str, run_base: Callable[[l
     return ok, said, facts
 
 
+def _covered_known(folder, prefix: str, only) -> list[str] | None:
+    """The failing cases of the base runs kept under `prefix` when together they ran every suite of `only` (a run of everything
+    covers any batch); None when some suite was never run on this base, so the base runs it. A case red on the base is thus judged
+    once per base sha, whichever batch met it first."""
+    import json
+    failing: set = set()
+    covered: set = set()
+    for g in sorted(folder.glob(f"{prefix}*.json")):
+        try:
+            d = json.loads(g.read_text())
+            suites = d["suites"]
+            failing |= set(d["failing"])
+        except (OSError, ValueError, KeyError):
+            continue
+        if not suites and g.name.endswith("-all.json"):
+            return sorted(failing)
+        covered |= {x.split("/")[-1] for x in suites}
+    if only and {x.split("/")[-1] for x in only} <= covered:
+        return sorted(failing)
+    return None
+
+
 def against_base(failing: list[str], out: str, base: str, run_base: Callable[[], dict], only: list[str] | tuple = (), label: str = "swift-tests") -> tuple[bool, str]:
     """The train's swift-tests judged like red-on-base: red only for the cases that fail on the candidate and pass on the base. The
     base's failing cases are run once per base sha and kept (`swift-base-<sha>.json` in the state dir); a base that could not be run
@@ -544,12 +566,14 @@ def against_base(failing: list[str], out: str, base: str, run_base: Callable[[],
     try:
         known = json.loads(f.read_text())["failing"]
     except (OSError, ValueError, KeyError):
-        b = run_base()
-        if not b.get("ok") and not b.get("failing"):
-            return False, out
-        known = [] if b.get("ok") else b["failing"]
-        journal.STATE.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps({"failing": known}))
+        known = _covered_known(f.parent, f"{'swift' if label == 'swift-tests' else label}-base-{base}-", only)  # another batch's run on this base
+        if known is None:
+            b = run_base()
+            if not b.get("ok") and not b.get("failing"):
+                return False, out
+            known = [] if b.get("ok") else b["failing"]
+            journal.STATE.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps({"failing": known, "suites": sorted(only)}))
     if label == "swift-tests":
         base_reds_seen(known, only, out, base)
     on_base = sorted(set(failing) & set(known))
