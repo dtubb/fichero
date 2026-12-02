@@ -572,6 +572,7 @@ In, by reference:
   made by the publisher. *Built: from a local folder, text arrives as page text. Not built: a
   remote canvas's annotation pages are read at all (`parse_iiif_url` returns none); lines and
   words with text granularity becoming segments and readings.*
+- `iiif.import.annotations-become-boxes-and-entities` — **[GAP]** (#1646, #1651) a W3C annotation whose target carries an `#xywh` region becomes an annotation box on that canvas's page (and the claim's box where a claim cites it); a `tagging` annotation becomes an entity on the page; a canvas painted from a region of another canvas records `derived_from` and the region (a two-page scan). The same reader serves the portable-output merge (`importer.merge-portable-library-output`), so there is one IIIF reader. Test: test_iiif_annotations_to_boxes_and_entities.py (not yet written).
 - `iiif.folder.source` — **[PARTIAL]** (#5324, #5671) a folder can be bound to a IIIF collection or manifest URL; its
   contents are that source by reference, and it follows the source: additions appear,
   withdrawals are shown as withdrawn, never silently deleted. *Built: the folder remembers its
