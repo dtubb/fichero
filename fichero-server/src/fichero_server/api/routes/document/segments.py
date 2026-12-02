@@ -4523,13 +4523,31 @@ def _action_convert_to_box(db: Database, params: SegmentConvertToBoxParams, ctx:
 
 
 class SegmentConvertLevelParams(BaseModel):
-    """`segment-editor.convert-level`: a region becomes a line, or a line a region."""
+    """`segment-editor.convert-level`: a region becomes a line, a line a region or a word, a word a line."""
 
     model_config = ConfigDict(extra="forbid")
 
     segment_ids: list[str] = Field(min_length=1, description="The segments to convert.")
-    to_kind: Literal["line", "region"] = Field(description="The level they become.")
+    to_kind: Literal["line", "region", "word"] = Field(description="The level they become.")
     expected_versions: dict[str, int] = Field(description="Each segment's version as last read, {segment_id: version}; a changed segment is refused.")
+    parent_segment_id: str | None = Field(
+        default=None, description="The line a line becomes a word of (required for line to word; refused otherwise).")
+
+
+#: The conversions Change Kind allows, (from, to): a signature drawn as a line is one word, and back.
+_CONVERSIONS = {("region", "line"), ("line", "region"), ("line", "word"), ("word", "line")}
+
+
+def _children_noun(kind: str, count: int) -> str:
+    return kind if count == 1 else f"{kind}s"
+
+
+def _children_held(db: Database, rows: list[Segment]) -> dict[str, int]:
+    held: dict[str, int] = {}
+    for child in db.query_in(Segment, "parent_segment_id", [row.id for row in rows]):
+        if child.deleted_at is None:
+            held[child.parent_segment_id] = held.get(child.parent_segment_id, 0) + 1
+    return held
 
 
 @action(
@@ -4542,8 +4560,10 @@ class SegmentConvertLevelParams(BaseModel):
 def _action_convert_level(db: Database, params: SegmentConvertLevelParams, ctx: ActionContext):
     """Change each segment's kind (`segment-editor.convert-level`); shape, id, readings and order entries are kept.
     A region becomes a line with a baseline along the lower third of its box; a line keeps its baseline as a region.
-    A region that holds lines is refused with "This region holds N lines; move or delete them first" (manager's ruling: no merge), as is a segment already at that level.
-    One action, one undo, all or nothing."""
+    A line becomes a word of the line named by `parent_segment_id`; a word becomes a line of the region its line sits in.
+    A segment that holds children (a region its lines, a line its words, a word its characters) is refused with
+    "This <kind> holds N <children>; move or delete them first" (manager's ruling: no merge), as is a segment already
+    at that level. One action, one undo, all or nothing."""
     _refuse_repeated_ids(params.segment_ids)
     rows: list[Segment] = []
     for segment_id in params.segment_ids:
@@ -4552,27 +4572,50 @@ def _action_convert_level(db: Database, params: SegmentConvertLevelParams, ctx: 
     already = [row.id for row in rows if row.kind == params.to_kind]
     if already:
         raise HTTPException(status_code=422, detail=f"already a {params.to_kind}: {already}")
-    if params.to_kind == "line":
-        not_regions = [row.id for row in rows if row.kind != "region"]
-        if not_regions:
-            raise HTTPException(status_code=422, detail=f"only a region becomes a line: {not_regions}")
-        held: dict[str, int] = {}
-        for child in db.query_in(Segment, "parent_segment_id", [row.id for row in rows]):
-            if child.deleted_at is None:
-                held[child.parent_segment_id] = held.get(child.parent_segment_id, 0) + 1
-        if held:
-            raise HTTPException(status_code=422, detail="; ".join(
-                f"This region holds {n} {'line' if n == 1 else 'lines'}; move or delete them first ({region_id})"
-                for region_id, n in held.items()))
-    elif any(row.kind != "line" for row in rows):
-        raise HTTPException(status_code=422, detail="only a line becomes a region")
+    wrong = [row.id for row in rows if (row.kind, params.to_kind) not in _CONVERSIONS]
+    if wrong:
+        raise HTTPException(status_code=422, detail=(
+            f"Change Kind makes a region a line, a line a region or a word, and a word a line; not a {params.to_kind}: {wrong}"))
+    if params.parent_segment_id is not None and params.to_kind != "word":
+        raise HTTPException(status_code=422, detail="parent_segment_id is only for a line becoming a word")
+    # A segment that holds children loses nothing: it is refused (a line becoming a region keeps its words).
+    holders = {("region", "line"): "line", ("line", "word"): "word", ("word", "line"): "character"}
+    child_rows = [row for row in rows if (row.kind, params.to_kind) in holders]
+    held = _children_held(db, child_rows) if child_rows else {}
+    if held:
+        kinds = {row.id: row.kind for row in child_rows}
+        raise HTTPException(status_code=422, detail="; ".join(
+            f"This {kinds[owner]} holds {n} {_children_noun(holders[(kinds[owner], params.to_kind)], n)};"
+            f" move or delete them first ({owner})"
+            for owner, n in held.items()))
+    new_parent: str | None = None
+    if params.to_kind == "word":
+        if not params.parent_segment_id:
+            raise HTTPException(status_code=422, detail="Choose the line this word belongs to (parent_segment_id)")
+        parent = db.get(Segment, params.parent_segment_id)
+        if parent is None or parent.deleted_at is not None or parent.kind != "line":
+            raise HTTPException(status_code=422, detail="A word goes under a line; the parent given is not a live line")
+        if any((parent.document_id, parent.pass_id) != (row.document_id, row.pass_id) for row in rows):
+            raise HTTPException(status_code=422, detail="The line must be on the same page and pass as the segments")
+        if parent.id in {row.id for row in rows}:
+            raise HTTPException(status_code=422, detail="A line cannot become a word of itself")
+        new_parent = parent.id
+
+    word_parent_ids = {row.parent_segment_id for row in rows if row.kind == "word" and row.parent_segment_id}
+    old_lines = {line.id: line for line in db.query_in(Segment, "id", word_parent_ids)} if word_parent_ids else {}
 
     audit_id = uuid.uuid4().hex
     after_versions = []
     for row in rows:
         snapshot_segment_version(db, row, deleted=False, actor=ctx.actor, audit_id=audit_id)
+        was = row.kind
         row.kind = params.to_kind
         row.doc_kind = f"{row.document_id}:{row.kind}"
+        if params.to_kind == "word":
+            row.parent_segment_id = new_parent
+        elif was == "word":
+            line = old_lines.get(row.parent_segment_id)
+            row.parent_segment_id = line.parent_segment_id if line is not None else None
         if params.to_kind == "line" and not row.baseline:
             y = row.bbox_y + row.bbox_h * 2 / 3
             row.baseline = [[row.bbox_x, y], [row.bbox_x + row.bbox_w, y]]

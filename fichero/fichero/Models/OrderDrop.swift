@@ -27,4 +27,65 @@ enum OrderDrop {
         }
         return false
     }
+
+    /// What a drop on a row does (`segment-editor.outline.drop-target`).
+    enum Decision: Equatable {
+        /// The dragged rows become children of this region.
+        case into(String)
+        /// The dragged rows go just before this row, at its level.
+        case before(String)
+        /// Nothing happens; the words say why.
+        case refused(String)
+    }
+
+    /// The siblings of `targetId` and the parent they share (nil: the top of the list shown), searched through the outline.
+    static func level(of targetId: String, in rows: [SegmentsPane.OutlineRow], parent: String? = nil) -> (parent: String?, ids: [String])? {
+        if rows.contains(where: { $0.segmentId == targetId }) { return (parent, rows.map(\.segmentId)) }
+        for row in rows {
+            if let found = level(of: targetId, in: row.children, parent: row.segmentId) { return found }
+        }
+        return nil
+    }
+
+    /// The one decision a drop makes, from the rows dragged, the row dropped on, the page's segments and the outline shown.
+    /// A region that takes the rows one level in takes them; any other row (or a region the rows already sit in) is an
+    /// insertion before it, which needs every dragged row to share that row's level.
+    static func decide(
+        dragged: [String], on targetId: String, segments: [Segment], outline: [SegmentsPane.OutlineRow]
+    ) -> Decision {
+        guard let target = segments.first(where: { $0.id == targetId }) else { return .refused("That row is not on this page.") }
+        guard !dragged.isEmpty else { return .refused("Nothing is being dragged.") }
+        // Rows already inside the region are not moved into it again: dropping them on their own region reorders nothing.
+        let movers = accepted(dragged, into: target, in: segments).filter { id in
+            segments.first(where: { $0.id == id })?.parentSegmentId != targetId
+        }
+        if target.kind == "region", !movers.isEmpty { return .into(targetId) }
+        guard !dragged.contains(targetId) else { return .refused("A row cannot be dropped on itself.") }
+        guard let level = level(of: targetId, in: outline), Set(dragged).isSubset(of: level.ids) else {
+            return .refused("Drop on a region to move rows into it; between rows only reorders rows of the same level.")
+        }
+        return .before(targetId)
+    }
+
+    /// Which row is lit and which row shows the insertion line while a drag is over the list: one value, cleared on a drop,
+    /// when the drag leaves a row and when it is cancelled.
+    struct Indicator: Equatable {
+        private(set) var onto: String?
+        private(set) var before: String?
+
+        mutating func drag(over id: String, _ decision: Decision?, targeting: Bool) {
+            guard targeting else {
+                if onto == id { onto = nil }
+                if before == id { before = nil }
+                return
+            }
+            switch decision {
+            case .into: onto = id; before = nil
+            case .before: before = id; onto = nil
+            case .refused, nil: onto = nil; before = nil
+            }
+        }
+
+        mutating func clear() { onto = nil; before = nil }
+    }
 }

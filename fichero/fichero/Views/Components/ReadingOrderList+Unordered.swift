@@ -77,7 +77,7 @@ extension ReadingOrderList {
     func nestedRows(top: [String]) -> (rows: [String: SegmentsPane.OutlineRow], tones: [String: RegionColours.Tone])? {
         guard nests, let segmentService else { return nil }
         let segments = SegmentStore.shared(for: segmentService).workingSegments(documentId: documentId)
-        let rows = SegmentsPane.pruned(SegmentsPane.outline(segments, top: top), keeping: filter?.shown)
+        let rows = SegmentsPane.pruned(SegmentsPane.outline(segments, top: top, order: store?.sequence ?? []), keeping: filter?.shown)
         return (Dictionary(rows.map { ($0.segmentId, $0) }, uniquingKeysWith: { first, _ in first }),
                 RegionColours.tones(of: segments))
     }

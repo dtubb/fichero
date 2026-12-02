@@ -452,10 +452,10 @@ extension RegionInteractionLayer {
         ) != nil
     }
 
-    /// Click = select; ⇧-click = add/toggle; click-away = deselect (regions
+    /// Click = select; ⌘-click = toggle; ⇧-click = extend; click-away = deselect (regions
     /// AND marquees — the honest reading of "click-away clears").
     func handleTap(at location: CGPoint, in size: CGSize) {
-        let additive = shiftHeld || commandHeld
+        let click = SegmentSelectionGestures.click(shift: shiftHeld, command: commandHeld)
         // Marquees first: they are drawn on top and are what the user
         // most recently made.
         if let marquees, marquees.documentId == documentId,
@@ -472,15 +472,21 @@ extension RegionInteractionLayer {
             let fullIndex = boxes[picked].index
             // A region comes with its lines, whichever way it is added or removed.
             let group = SegmentSelectionGestures.group(of: fullIndex, boxes: shownSelectionBoxes)
-            if additive {
+            switch click {
+            case .toggle:
                 selection.toggleGroup(group, artifactId: artifactId, documentId: documentId, in: allBoxes)
-            } else {
+            case .extend:
+                for index in group where !selection.isSelected(index, in: artifactId) {
+                    selection.toggle(index, artifactId: artifactId, documentId: documentId, in: allBoxes)
+                }
+            case .replace:
                 selection.selectAll(group, artifactId: artifactId, documentId: documentId, in: allBoxes)
             }
             marquees?.selectedIndex = nil
             return
         }
-        // Empty ground: clear everything ephemeral.
+        // Empty ground: clear everything ephemeral (unless ⌘ or ⇧ is held: that is a slip while building a selection).
+        guard SegmentSelectionGestures.emptyClickClears(shift: shiftHeld, command: commandHeld) else { return }
         selection.clear()
         marquees?.clear()
     }

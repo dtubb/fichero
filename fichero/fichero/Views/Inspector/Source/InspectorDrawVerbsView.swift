@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Inspector's drawing verbs on the selected segment (#7083): Add Line on a region, Add Word on a line (the polygon tool
-/// armed at that level, the shape going into the segment it is drawn in), and Change Kind (region ↔ line, one
+/// armed at that level, the shape going into the segment it is drawn in), and Change Kind (region ↔ line ↔ word, one
 /// `segment.convert_level`, one ⌘Z).
 struct InspectorDrawVerbsView: View {
     let selected: [Segment]
@@ -23,14 +23,15 @@ struct InspectorDrawVerbsView: View {
         }
         if SegmentShapes.offersChangeKind(selected) {
             Menu("Change Kind") {
-                Button("Region") { change(to: "region") }
-                Button("Line") { change(to: "line") }
+                ForEach(SegmentShapes.changeKinds(for: selected), id: \.self) { kind in
+                    Button(SegmentShapes.kindTitle(kind)) { change(to: kind) }
+                }
             }
             .menuStyle(.button)
             .buttonStyle(.borderless)
             .fixedSize()
             .font(.caption)
-            .help("Make the selection a region or a line")
+            .help("Make the selection a region, a line or a word")
         }
     }
 
@@ -39,7 +40,9 @@ struct InspectorDrawVerbsView: View {
         let store = SegmentStore.shared(for: segmentService)
         let (documentId, steps, note, chosen) = (documentId, windowSteps, onNote, selected)
         Task {
-            switch SegmentEdit.convertLevel(chosen, to: kind) {
+            let parent = kind == "word"
+                ? SegmentShapes.wordParent(forSelection: chosen, among: store.workingSegments(documentId: documentId)) : nil
+            switch SegmentEdit.convertLevel(chosen, to: kind, parent: parent) {
             case .failure(let refusal): note(SegmentMover.problem(refusal))
             case .success(let call):
                 do {

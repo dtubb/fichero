@@ -49,14 +49,19 @@ final class RegionSelection {
     }
 
     /// The selected boxes' positions in THIS list: found by identity where the writer recorded it,
-    /// by the raw index only where it did not. A box the list no longer holds is dropped -- never
-    /// replaced by whatever now sits at its old index, which is the "below and right" of #5020.
+    /// by the raw index only where it did not; a box with a segment id is found by that id.
+    /// A box the list no longer holds is dropped -- never replaced by
+    /// whatever now sits at its old index, which is the "below and right" of #5020.
     func resolvedIndices(in boxes: [OCRGeometryBox]) -> [Int] {
         var out: [Int] = []
         for (position, index) in indices.enumerated() {
             let key = position < keys.count ? keys[position] : nil
             let found: Int?
-            if let key {
+            if let id = key?.segmentId {
+                // A segment is the same segment after an edit moved its outline: found by id, never by the shape it had
+                // (a vertex drag changed the bbox, the key stopped matching and the selection was dropped, #7111).
+                found = boxes.firstIndex { $0.segmentId == id } ?? key.flatMap { key in boxes.firstIndex { BoxKey($0) == key } }
+            } else if let key {
                 found = boxes.firstIndex { BoxKey($0) == key }
             } else {
                 found = boxes.indices.contains(index) ? index : nil

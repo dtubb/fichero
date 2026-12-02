@@ -265,8 +265,9 @@ extension ZoomableImagePreview {
                 }
                 if let documentId, SegmentShapes.offersChangeKind(selectedSegments(documentId)) {
                     Menu("Change Kind") {
-                        Button("Region") { convertSelected(to: "region") }
-                        Button("Line") { convertSelected(to: "line") }
+                        ForEach(SegmentShapes.changeKinds(for: selectedSegments(documentId)), id: \.self) { kind in
+                            Button(SegmentShapes.kindTitle(kind)) { convertSelected(to: kind) }
+                        }
                     }
                 }
                 Button("Convert to Box") { convertSelectedToBox() }
