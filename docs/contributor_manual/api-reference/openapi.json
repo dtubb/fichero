@@ -8507,6 +8507,658 @@
         }
       }
     },
+    "/api/organize/folders/{folder_id}/relations": {
+      "get": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Folder Relations",
+        "description": "`GET /api/organize/folders/{id}/relations` \u2014 every link, set and order in a folder's scope, paged; what sits\non a page the caller may not read is left out and counted in `withheld`.",
+        "operationId": "folder_relations_api_organize_folders__folder_id__relations_get",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Folder Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopeRelationsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/folders/{folder_id}/filed-order": {
+      "get": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Folder Filed Order",
+        "description": "`GET /api/organize/folders/{id}/filed-order` \u2014 As Filed: the library's own order, never stored, paged; an\nitem the caller may not read is left out and counted in `withheld`.",
+        "operationId": "folder_filed_order_api_organize_folders__folder_id__filed_order_get",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Folder Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiledOrderResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/orders/{order_id}/entries": {
+      "get": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Item Order Entries",
+        "description": "`GET /api/organize/orders/{id}/entries` \u2014 an item order's entries in its own order, paged; an entry whose\nitem the caller may not read is left out and counted in `withheld`.",
+        "operationId": "item_order_entries_api_organize_orders__order_id__entries_get",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemEntryListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/sets": {
+      "post": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Create Set",
+        "operationId": "create_set_api_organize_sets_post",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCreateParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/sets/{set_id}": {
+      "patch": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Rename Set",
+        "operationId": "rename_set_api_organize_sets__set_id__patch",
+        "parameters": [
+          {
+            "name": "set_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Set Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRenameBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetRenamed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Delete Set",
+        "operationId": "delete_set_api_organize_sets__set_id__delete",
+        "parameters": [
+          {
+            "name": "set_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Set Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetDeleted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/orders": {
+      "post": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Create Item Order",
+        "operationId": "create_item_order_api_organize_orders_post",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemOrderCreateParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/orders/{order_id}/place": {
+      "post": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Place In Item Order",
+        "operationId": "place_in_item_order_api_organize_orders__order_id__place_post",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemOrderPlaceBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryPlaced"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/orders/entries/{entry_id}": {
+      "delete": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Remove From Item Order",
+        "operationId": "remove_from_item_order_api_organize_orders_entries__entry_id__delete",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entry Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryRemoved"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/orders/{order_id}": {
+      "delete": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Delete Item Order",
+        "operationId": "delete_item_order_api_organize_orders__order_id__delete",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDeleted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/formats": {
       "get": {
         "tags": [
@@ -60173,7 +60825,8 @@
           "quote",
           "work_note",
           "link",
-          "text"
+          "text",
+          "set"
         ],
         "title": "CanvasItemKind",
         "description": "What a standalone (non-document) canvas item IS."
@@ -72327,6 +72980,47 @@
         "title": "EntityUpsertRequest",
         "description": "Request to create or update a knowledge entity."
       },
+      "EntryPlaced": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "title": "Entry Id"
+          },
+          "position": {
+            "type": "number",
+            "title": "Position"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "position",
+          "version"
+        ],
+        "title": "EntryPlaced"
+      },
+      "EntryRemoved": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "title": "Entry Id"
+          },
+          "removed": {
+            "type": "boolean",
+            "title": "Removed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "removed"
+        ],
+        "title": "EntryRemoved"
+      },
       "EphemeralCropRequest": {
         "properties": {
           "document_id": {
@@ -73514,6 +74208,37 @@
         ],
         "title": "FileType",
         "description": "Type of source file."
+      },
+      "FiledOrderResponse": {
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "title": "Folder Id"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ids"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "withheld": {
+            "type": "integer",
+            "title": "Withheld"
+          }
+        },
+        "type": "object",
+        "required": [
+          "folder_id",
+          "ids",
+          "total",
+          "withheld"
+        ],
+        "title": "FiledOrderResponse"
       },
       "FindDocumentsAcceptRequest": {
         "properties": {
@@ -78355,6 +79080,132 @@
         ],
         "title": "InvokeActionRequest"
       },
+      "ItemEntryListResponse": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ItemEntryRead"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "withheld": {
+            "type": "integer",
+            "title": "Withheld"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id",
+          "entries",
+          "total",
+          "withheld"
+        ],
+        "title": "ItemEntryListResponse"
+      },
+      "ItemEntryRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "position": {
+            "type": "number",
+            "title": "Position"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "item_id",
+          "position",
+          "version"
+        ],
+        "title": "ItemEntryRead"
+      },
+      "ItemOrderCreateParams": {
+        "properties": {
+          "owner_kind": {
+            "type": "string",
+            "enum": [
+              "set",
+              "group",
+              "folder"
+            ],
+            "title": "Owner Kind"
+          },
+          "owner_id": {
+            "type": "string",
+            "title": "Owner Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Kind",
+            "default": "as-read"
+          },
+          "certainty": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "nullable": true,
+            "title": "Certainty"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "owner_kind",
+          "owner_id",
+          "name"
+        ],
+        "title": "ItemOrderCreateParams"
+      },
+      "ItemOrderPlaceBody": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "after_entry_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "After Entry Id"
+          },
+          "at_end": {
+            "type": "boolean",
+            "title": "At End",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item_id"
+        ],
+        "title": "ItemOrderPlaceBody"
+      },
       "ItemStates": {
         "properties": {
           "items": {
@@ -81878,6 +82729,61 @@
         "title": "LineLeftOutResult",
         "description": "A line left out by a Reader edit: its version before and after, which undo restores."
       },
+      "LinkEvidence": {
+        "properties": {
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "recognizer",
+              "model",
+              "unknown"
+            ],
+            "title": "Source Kind",
+            "default": "person"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Source",
+            "default": ""
+          },
+          "method_version": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true,
+            "title": "Method Version"
+          },
+          "score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "nullable": true,
+            "title": "Score"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true,
+            "title": "Reason"
+          },
+          "from_segment_id": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true,
+            "title": "From Segment Id"
+          },
+          "to_segment_id": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true,
+            "title": "To Segment Id"
+          }
+        },
+        "type": "object",
+        "title": "LinkEvidence",
+        "description": "Who or what says a link is so (`canvas-organize.link.evidence`): one row of a link's evidence.\n\nStored inside the link's own row, so evidence cannot outlive or part from its link."
+      },
       "LinkListResponse": {
         "properties": {
           "end_id": {
@@ -81938,6 +82844,14 @@
             "type": "string",
             "nullable": true,
             "title": "Note"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/LinkEvidence"
+            },
+            "type": "array",
+            "title": "Evidence",
+            "default": []
           }
         },
         "type": "object",
@@ -87441,6 +88355,75 @@
         ],
         "title": "OpenLibraryHandlesResponse",
         "description": "Response from GET /api/registry/open \u2014 live backend library handles."
+      },
+      "OrderCreated": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id"
+        ],
+        "title": "OrderCreated"
+      },
+      "OrderDeleted": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id",
+          "deleted"
+        ],
+        "title": "OrderDeleted"
+      },
+      "OrderRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "owner_kind": {
+            "type": "string",
+            "title": "Owner Kind"
+          },
+          "owner_id": {
+            "type": "string",
+            "title": "Owner Id"
+          },
+          "entry_count": {
+            "type": "integer",
+            "title": "Entry Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "owner_kind",
+          "owner_id",
+          "entry_count"
+        ],
+        "title": "OrderRead"
       },
       "OrphanCleanupResponse": {
         "properties": {
@@ -94830,6 +95813,58 @@
         "title": "RelatedDocumentsResponse",
         "description": "One row of GET /api/documents/{doc_id}/related \u2014 another document\nrelated via shared knowledge-graph entities and/or semantic\nsimilarity (#4120). Lives here (not route-local) so the envelope is\nfully typed in the OpenAPI spec and the generated Swift client."
       },
+      "RelationRead": {
+        "properties": {
+          "from_kind": {
+            "type": "string",
+            "title": "From Kind"
+          },
+          "from_id": {
+            "type": "string",
+            "title": "From Id"
+          },
+          "to_kind": {
+            "type": "string",
+            "title": "To Kind"
+          },
+          "to_id": {
+            "type": "string",
+            "title": "To Id"
+          },
+          "link_type": {
+            "type": "string",
+            "title": "Link Type"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "rolled_up": {
+            "type": "boolean",
+            "title": "Rolled Up"
+          },
+          "link_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Link Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from_kind",
+          "from_id",
+          "to_kind",
+          "to_id",
+          "link_type",
+          "count",
+          "rolled_up",
+          "link_ids"
+        ],
+        "title": "RelationRead",
+        "description": "Links between two ends, a segment's rolled up to its page, with how many were folded in."
+      },
       "RelativePlace": {
         "properties": {
           "anchor_entity_id": {
@@ -98339,6 +99374,64 @@
         ],
         "title": "ScheduleRunResponseList"
       },
+      "ScopeRelationsResponse": {
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "title": "Folder Id"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/RelationRead"
+            },
+            "type": "array",
+            "title": "Links"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/SetRead"
+            },
+            "type": "array",
+            "title": "Sets"
+          },
+          "sets_total": {
+            "type": "integer",
+            "title": "Sets Total"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/OrderRead"
+            },
+            "type": "array",
+            "title": "Orders"
+          },
+          "orders_total": {
+            "type": "integer",
+            "title": "Orders Total"
+          },
+          "withheld": {
+            "type": "integer",
+            "title": "Withheld"
+          }
+        },
+        "type": "object",
+        "required": [
+          "folder_id",
+          "links",
+          "total",
+          "sets",
+          "sets_total",
+          "orders",
+          "orders_total",
+          "withheld"
+        ],
+        "title": "ScopeRelationsResponse",
+        "description": "One page of each list: `limit` and `offset` apply to links, sets and orders alike."
+      },
       "ScopeTemplate": {
         "properties": {
           "columns": {
@@ -101803,6 +102896,69 @@
         ],
         "title": "SetAttributesResponse"
       },
+      "SetCreateParams": {
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "title": "Folder Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Label"
+          },
+          "set_kind": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Set Kind"
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 32,
+            "nullable": true,
+            "title": "Color"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "folder_id",
+          "label",
+          "set_kind"
+        ],
+        "title": "SetCreateParams"
+      },
+      "SetCreated": {
+        "properties": {
+          "set_id": {
+            "type": "string",
+            "title": "Set Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "set_id"
+        ],
+        "title": "SetCreated"
+      },
+      "SetDeleted": {
+        "properties": {
+          "set_id": {
+            "type": "string",
+            "title": "Set Id"
+          },
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "set_id",
+          "deleted"
+        ],
+        "title": "SetDeleted"
+      },
       "SetDifferenceResponse": {
         "properties": {
           "field_name": {
@@ -101870,6 +103026,85 @@
         ],
         "title": "SetLibraryRoleRequest",
         "description": "Typed body for ``PUT /api/authz/members`` \u2014 assign/change a library role.\n\nA typed OpenAPI surface over the ``acl.set`` registry action so the Swift\nclient gets a generated method instead of hand-rolling ``/actions/invoke``."
+      },
+      "SetRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "set_kind": {
+            "type": "string",
+            "title": "Set Kind"
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "title": "Color"
+          },
+          "folder_id": {
+            "type": "string",
+            "title": "Folder Id"
+          },
+          "member_count": {
+            "type": "integer",
+            "title": "Member Count"
+          },
+          "member_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Member Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "set_kind",
+          "folder_id",
+          "member_count",
+          "member_ids"
+        ],
+        "title": "SetRead"
+      },
+      "SetRenameBody": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "title": "SetRenameBody"
+      },
+      "SetRenamed": {
+        "properties": {
+          "set_id": {
+            "type": "string",
+            "title": "Set Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "set_id",
+          "label"
+        ],
+        "title": "SetRenamed"
       },
       "SettingResolution": {
         "properties": {
@@ -110248,8 +111483,18 @@
           },
           "note": {
             "type": "string",
+            "maxLength": 500,
             "nullable": true,
             "title": "Note"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/LinkEvidence"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "nullable": true,
+            "title": "Evidence"
           }
         },
         "additionalProperties": false,
