@@ -79,6 +79,7 @@ def main(argv=None) -> int:
     r.add_argument("--attach", default="", help="watch the live session in this tmux pane instead of starting one (a watcher that died; local.run.sessions-survive-watchers)")
     r.add_argument("--base", default="", help="with --attach: the head the step was sent at")
     r.add_argument("--idle", action="store_true", help="with --attach: no step is out (the session waits for its next message)")
+    r.add_argument("--pinned", help="the pinned copy the run starts from: the worker's red prediction judges with it and never makes one")
     r.add_argument("--rules", help="the queue's <feed>/rules.json: the caps and [models], re-read every tick in place of --root's (#6851)")
     r.add_argument("--state", help="where the journal lives (default $FICHERO_BUILDER_STATE, else <[jail].workroot>/state, else the XDG state home)")
     c = sub.add_parser("check", help="run the ladder over SINCE..HEAD from the pinned copy; exit 1 if red")
@@ -330,6 +331,7 @@ def main(argv=None) -> int:
             return 1
         order = milestone.build_order(a.spec, root=a.repo_dir)
         planned = milestone.plan(milestone.list_issues(a.name, gh=a.gh, cwd=str(a.repo_dir)), order, milestone.spec_slug(a.spec))
+        planned = {**planned, "clusters": milestone.split_big(planned["clusters"])}
         rules_doc = tomllib.loads((Path(a.repo_dir) / "harness.toml").read_text())
         base = a.base or resolve(a.repo_dir, "origin/" + rules_doc.get("land", {}).get("branch", ""))
         rules = rules_doc.get("brief", {}).get("rules", "")
@@ -816,7 +818,7 @@ def main(argv=None) -> int:
         procs = pi_rpc.pi_procs(root=a.root, scratch=scratch, provider=a.provider, session_dir=scratch / "pi-sessions" / a.name,
                                 agent_dir=agent_dir)
     else:
-        procs = run_mod.real_procs(Path.home(), a.worktree)
+        procs = run_mod.real_procs(Path.home(), a.worktree, a.root, a.pinned)
     end = run_mod.run(a.root, a.worktree, a.brief, name=a.name, model=a.model, kind=a.kind, tmux_session=a.session,
                       tick_s=a.tick, procs=procs, handoff=a.handoff, feed=a.feed, seq=a.seq, role=a.role, rules=a.rules,
                       provider=a.provider if a.kind == "pi" else "claude-code", attach=a.attach, outstanding=not a.idle, base_sha=a.base)

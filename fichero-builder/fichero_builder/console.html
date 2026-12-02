@@ -457,6 +457,14 @@ function Machines({ st }) {
     </tbody></table></div>`;
 }
 
+// #6589: /api/status can take seconds under load; until it arrives the page shows the lanes from /api/now
+function NowEarly() {
+  const [d, setD] = useState(null);
+  useEffect(() => { fetch("/api/now").then(r => r.json()).then(setD).catch(() => {}); }, []);
+  return html`<div style="padding:16px"><p class="muted">Loading status…</p>
+    ${d && d.lanes && html`<table><tbody>${d.lanes.map(l => html`<tr><td><b>${l.lane}</b></td><td class="muted">${l.kind}</td><td>${l.paused ? "paused" : ""}</td></tr>`)}</tbody></table>`}</div>`;
+}
+
 // builder-console.control.lanes-and-steps: what is running, in the queue's order, with the controls beside each lane and step
 function Now({ st }) {
   const d = useApi("/api/now", refetchKey(st));
@@ -597,7 +605,7 @@ function App() {
   const [tab, setTab] = useState(location.hash.slice(1) || "__TAB__");
   showError = setMsg;
   window.__st = st;
-  if (!st) return html`<p class="muted" style="padding:16px">Loading…</p>`;
+  if (!st) return html`<${NowEarly} />`;
   const go = t => { setTab(t); location.hash = t; };
   const build = [...st.console].reverse().find(r => r.verb === "build");
   const lc = st.last_check, lr = st.last_review, ll = st.last_land;

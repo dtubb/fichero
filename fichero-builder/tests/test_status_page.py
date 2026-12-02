@@ -248,6 +248,14 @@ def test_an_external_lane_is_working_or_idle_by_its_head_the_title_skips_rules_a
     assert st["loop_on"] is True
 
 
+def test_the_parts_of_a_split_step_show_as_the_step_on_the_milestones_tab():
+    """`2.1` split into `2.1.p1`, `2.1.p2` (milestone.split_big): the step is running while a part runs, never `next` or not started."""
+    live = console.live_by_step([{"step": "2.1.p1", "state": "landed"}, {"step": "2.1.p2", "state": "sent"}, {"step": "2.2", "state": "queued"},
+                                 {"step": "2.3.p1", "state": "landed"}, {"step": "2.3.p2", "state": "queued"}])
+    assert live == {"2.1": "sent", "2.2": "queued", "2.3": "queued"}
+    assert console.step_state(False, live["2.1"], False, "") == "running"
+
+
 def test_each_issue_and_step_has_one_status_from_git_and_gh_and_start_is_offered_only_where_nothing_is_built():
     """Owner 2026-11-02: 'done but not landed' was invisible; a milestone whose lane built everything still offered Start."""
     log = lambda *cs: "".join(f"\x1e{sha}\x00subject\n\n{body}\n" for sha, body in cs)  # noqa: E731
@@ -862,3 +870,34 @@ def test_the_history_views_carry_phases_runners_and_hand_landings(tmp_path, monk
     assert ph["queued"]["median_s"] == 120 and ph["checking"]["median_s"] == 600 and ph["train"]["median_s"] == 600
     assert {r["runner"]: (r["rungs"], r["seconds"]) for r in v["runners"]} == {"m4": (2, 300), "imac": (1, 50)}
     assert v["hand_landings"] == 1, "the landed row at sha 2 has no check row"
+
+
+def test_a_slow_status_recompute_never_blocks_a_request_once_an_answer_exists(monkeypatch):
+    """local.speed.console-status-never-waits: past the TTL a request gets the last answer with its age at once; one thread recomputes."""
+    monkeypatch.setattr(console, "_STATUS", {"at": 0.0, "data": None})
+    gate, calls = threading.Event(), []
+
+    def slow(*a, **k):
+        calls.append(1)
+        if len(calls) > 1:
+            gate.wait(10)
+        return {"n": len(calls)}
+    monkeypatch.setattr(console, "api_status", slow)
+    monkeypatch.setattr(console, "rows_of", lambda root: [])
+    monkeypatch.setattr(console.queue, "load", lambda: [])
+    assert console.status_cached() == {"n": 1}, "the first-ever request computes"
+    console._STATUS["at"] -= 60
+    t0 = time.time()
+    a, b = console.status_cached(), console.status_cached()
+    assert time.time() - t0 < 2 and a["n"] == b["n"] == 1 and a["status_age_s"] >= 60, "stale answers at once, with their age"
+    gate.set()
+    for _ in range(100):
+        if console._STATUS["data"] == {"n": 2}:
+            break
+        time.sleep(0.05)
+    assert len(calls) == 2 and console._STATUS["data"] == {"n": 2} and "status_age_s" not in console.status_cached(), "one background recompute, then fresh"
+
+
+def test_the_page_shows_the_lanes_from_api_now_while_status_is_still_loading():
+    page = (Path(console.__file__).parent / "console.html").read_text()
+    assert 'fetch("/api/now")' in page and "NowEarly" in page

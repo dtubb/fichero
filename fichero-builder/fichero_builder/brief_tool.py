@@ -159,8 +159,7 @@ def cluster_for(root, need_tests: bool = False):
 def _CODE_PREAMBLE(numbers: str) -> list[str]:  # noqa: N802 (the default words, as they always were)
     return [f"This step owes {numbers}. Put `Fixes #N` on its own line on the commit that finishes issue N, and `Part of #N` on any commit before that: "
              "an issue closes only through that line when the step lands.",
-             "One commit per issue. Test first, see it fail, then fix. Before changing a shared function, grep every "
-             "reader and run their tests. If the behaviour is already in place, do not commit a test alone: commit the "
+             "Test first, see it fail, then fix. If the behaviour is already in place, do not commit a test alone: commit the "
              "proving test with the line `Already built: #N <test path>::<test name>` in the message (that test passes on "
              "the base by design, so the check owes it no red; the landing comments the issue with the test).",
              "When all are committed print on its own line: DONE <short sha of branch head>, then the list of commits and "

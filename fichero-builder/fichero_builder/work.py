@@ -95,7 +95,7 @@ def run_cmd(a, model: str, *extra) -> str:
     pkg = pinned_package(a.pinned)
     return codemap.index_prefix(a.pinned, a.worktree) + " ".join(["PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin", "PYTHONPATH=" + shlex.quote(str(pkg)), shlex.quote(py), "-m fichero_builder run",
                      *(f"{k} {shlex.quote(str(v))}" for k, v in (
-                         ("--worktree", a.worktree), ("--brief", a.brief), ("--root", a.root), ("--name", a.name), ("--model", model),
+                         ("--worktree", a.worktree), ("--brief", a.brief), ("--root", a.root), ("--pinned", a.pinned), ("--name", a.name), ("--model", model),
                          ("--kind", a.kind), ("--session", a.session), ("--tick", a.tick), ("--state", shared_state(a)))),
                      *(shlex.quote(str(x)) for x in extra)])
 

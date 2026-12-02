@@ -163,7 +163,7 @@ def test_the_cli_refuses_without_a_cap_and_points_the_journal_at_the_state_dir(t
     from fichero_builder import __main__ as cli
 
     (tmp_path / "harness.toml").write_text("[check]\n")
-    monkeypatch.setattr(run, "real_procs", lambda home, wt: run.Procs(start=lambda *a: "%1", alive=lambda p: True, stop=lambda p: None, read=lambda: None))
+    monkeypatch.setattr(run, "real_procs", lambda home, wt, root=None, pinned=None: run.Procs(start=lambda *a: "%1", alive=lambda p: True, stop=lambda p: None, read=lambda: None))
     rc = cli.main(["run", "--worktree", str(tmp_path / "wt"), "--brief", str(tmp_path / "b.txt"), "--root", str(tmp_path),
                    "--state", str(tmp_path / "state"), "--model", "sonnet"])  # no [models] here: the model is named
     assert rc == 1 and "no cap, no start" in capsys.readouterr().out
@@ -729,3 +729,54 @@ def test_each_run_start_journals_the_rules_it_started_on(root):
     said = []
     assert run.run(root, root / "wt", root / "b.txt", name="w", model="gpt-9", procs=Fake([HEALTHY]).procs, out=said.append, rules=rules) == "refused"
     assert f"rules {rules}, day_usd 5" in said[0] and "['sonnet']" in said[0], "a refusal names the rules and the priced keys it read"
+
+
+def test_a_done_that_the_cheap_rungs_find_red_goes_back_to_the_session_twice_then_the_ladder_judges(root):
+    """local.speed.worker-predicts-red-before-done: a red prediction is told to the worker and the run goes on; after two it ends as today."""
+    done = {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}
+    fake = Fake([HEALTHY, done, {**done, "turns": 2, "last_text": "fixed\nDONE bbbb222"}, {**done, "turns": 3, "last_text": "again\nDONE bbbb222"},
+                 {**done, "turns": 4, "last_text": "still\nDONE bbbb222"}, HEALTHY])
+    told, asked = [], []
+    fake.procs.tell = lambda pane, words: told.append(words)
+    fake.procs.predict = lambda head: asked.append(head) or "FAIL: scripts/check_x.py"
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
+    assert len(asked) == 2 and len(told) == 2 and "FAIL: scripts/check_x.py" in told[0] and "red" in told[0]
+
+
+def test_a_green_prediction_ends_the_run_at_the_first_done(root):
+    fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}, HEALTHY])
+    told = []
+    fake.procs.tell = lambda pane, words: told.append(words)
+    fake.procs.predict = lambda head: ""
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done" and told == []
+
+
+def test_a_prediction_that_raises_does_not_kill_the_watcher_the_ladder_judges(root):
+    fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}, HEALTHY])
+    def boom(head):
+        raise FileNotFoundError("ruff")
+    fake.procs.predict = boom
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
+
+
+def test_a_prediction_that_hits_a_runtime_error_does_not_kill_the_watcher(root):
+    fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}, HEALTHY])
+    def boom(head):
+        raise RuntimeError("git worktree add failed")
+    fake.procs.predict = boom
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
+
+
+def test_the_prediction_judges_with_the_runs_pinned_copy_and_never_makes_one(root, monkeypatch):
+    from fichero_builder import check_tool, queue
+    seen = {}
+    monkeypatch.setattr(queue, "precheck", lambda r, w, h, pinned="": seen.update(pinned=pinned) or (0, "ok"))
+    monkeypatch.setattr(check_tool, "load", lambda p: object())
+    monkeypatch.setattr(queue, "changed_files", lambda w, h, cfg: ("a", "b", []))
+    assert run.predict_red(root, root / "wt", "abc", root / "pin") == "" and seen["pinned"] == str(root / "pin")
+
+
+def test_a_refused_precheck_is_not_a_red_to_fix(root, monkeypatch):
+    from fichero_builder import queue
+    monkeypatch.setattr(queue, "precheck", lambda *a, **k: (2, "REFUSED: no merge base"))
+    assert run.predict_red(root, root / "wt", "abc", root / "pin") == ""

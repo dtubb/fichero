@@ -2386,7 +2386,13 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
 - `dev-workflows.run.loop-dispatch` [PARTIAL] (#6466; owner 2026-11-10: the harness runs with no model session watching it) — an external lane named in `[loop].dispatch` whose cursor step is `queued` is taken by the loop itself: the lane becomes a managed worker lane (`kind` worker, `fresh`, its own tree kept as `own_tree`, its pane forgotten; one `queue` row `managed`) in `[jail].workroot/wt-<lane>`, and from then on the worker-lane path runs it: a session started through the start path on the batch's brief (copied into the owner-made inbox, since the owner's state dir is unreadable by the jail user; `builder run` imports `fichero_builder` from the pinned copy for the same reason), its DONE row, the chain, the landing. `fresh`: the session is closed when its batch lands (or is already on origin), so every batch is a fresh session; the tree is rebased onto origin's tip before the next one. A batch retried with a head the worker's origin lacks starts from a bundle of that head (`base-lane-<lane>`, the mirror of the fetch). A lane not in `dispatch` still waits for its own `builder done`. Tests: `fichero-builder/tests/test_loop.py::test_a_dispatched_external_lane_is_managed_by_the_loop_one_fresh_worker_per_batch`, `::test_an_external_lane_outside_dispatch_still_waits_for_its_done`, `::test_the_loop_verb_reads_dispatch_and_blocked_hours_from_the_loop_table`, `fichero-builder/tests/test_work_verb.py::test_run_cmd_takes_the_package_from_the_pinned_copy_not_the_owners_checkout`, `::test_ensure_worktree_bases_a_managed_tree_on_a_bundle_of_the_steps_head`, `fichero-builder/tests/test_queue_verb.py::test_the_real_start_makes_the_worktree_and_runs_the_worker_side_with_its_feed_as_the_jail_user`. Not yet: a real managed session on the owner's Mac.
 - `dev-workflows.run.loop-brief-preflight` [PARTIAL] (#6495; review 2026-11-10: a managed session sat 4.5 h on a brief written for the owner's own session) — before a worker lane's session is started on a brief (or a resume brief), the brief is read for what the jail user cannot do: a path under the owner's home (`~/...`, `/Users/<anyone but Shared>/...`), a `gh` command (unless `[jail].gh = true` says the jail holds a token), or the lane's own `done <lane>` (refused for a worker lane; a managed worker ends with its DONE line). Any of them: no session is spent; the step is `blocked` with one alert (actions retry, park) whose text names each finding and what to put in the brief instead (the files' text, the issue text, no done line). `retry` runs the same preflight again, so a brief that failed is never re-sent unchanged; the fix is to edit the brief file. Test `fichero-builder/tests/test_loop.py::test_a_brief_a_managed_worker_cannot_carry_out_is_refused_before_a_session_is_spent_and_retry_never_resends_it`. Not yet: a `WAITING:` last pane line flagged as needs-you.
 - `dev-workflows.run.loop-session-ends` [PARTIAL] (#6496; review 2026-11-10: a lost `builder run` left its session alive 4 h 48 min, and a second start made a second window of the same name) — `stop` writes the feed's stop marker (a live `builder run` TERMs its pane on it within a tick) and, when no run watches that feed any more, ends every window named the lane on the workers' tmux server BY ID (`kill-window -t @N` as the jail user); `start` refuses while a window of the lane's name is up, naming its id and `builder queue stop <lane>`; the console's latest line reads each window by id, taking the one that moved last when two share a name. Tests `fichero-builder/tests/test_queue_verb.py::test_stop_kills_the_lanes_windows_by_id_once_its_run_is_gone_and_start_refuses_while_a_same_named_window_lives`, `fichero-builder/tests/test_status_page.py::test_live_lines_capture_by_window_id_so_two_windows_of_one_name_show_the_newest`, `fichero-builder/tests/test_queue_verb.py::test_start_closes_an_idle_window_of_its_own_name_itself_and_refuses_only_one_with_a_live_session`. Not yet: the lane remembering its window id at start. **Built** 2026-11-11 (alert 540): `start` closes an idle window of the lane's name itself (its pane runs a shell: `kill-window` by id, one `queue` row `window-closed`) and goes on; it refuses only a window holding a live session.
-- `dev-workflows.run.console-status-cache` [PARTIAL] (#6498; review 2026-11-10: /api/status took 3-10 s and the page asked on every journal row) — `/api/status` is computed once per 3 s (`STATUS_TTL_S`); requests that overlap wait for the compute in flight; a worktree's last commit and its waiting count are read from git once per (worktree, HEAD, landing tip) and served from memory after; the page reloads status 2 s after the last journal row, never on a tick row, and every 15 s. Tests `fichero-builder/tests/test_status_page.py::test_api_status_is_served_from_a_three_second_cache_and_git_reads_are_once_per_head`, `::test_the_page_debounces_status_reloads_to_two_seconds_and_skips_ticks`. Not yet: the journal read once per cache fill (rows_of still reads the file per compute).
+- `dev-workflows.run.console-status-cache` [PARTIAL] (#6498; review 2026-11-10: /api/status took 3-10 s and the page asked on every journal row) — `/api/status` is computed once per 3 s (`STATUS_TTL_S`); (superseded by `local.speed.console-status-never-waits`: past the TTL a request is served the last answer and one background thread recomputes; only the first-ever request waits) a worktree's last commit and its waiting count are read from git once per (worktree, HEAD, landing tip) and served from memory after; the page reloads status 2 s after the last journal row, never on a tick row, and every 15 s. Tests `fichero-builder/tests/test_status_page.py::test_api_status_is_served_from_a_three_second_cache_and_git_reads_are_once_per_head`, `::test_the_page_debounces_status_reloads_to_two_seconds_and_skips_ticks`.
+- `local.speed.console-status-never-waits` [OK] (#6589; owner 2026-12-01: the console took 14 s to over 90 s to open at load 57) — once
+  `/api/status` has an answer, a request never waits for a recompute: past `STATUS_TTL_S` it gets the last answer with
+  `status_age_s` at once and one background thread recomputes; only the first-ever request waits. The journal is already read
+  incrementally (`journal.read_cached`: new bytes only, from 0 again when the file shrinks or is replaced; tests in
+  `fichero-builder/tests/test_journal_cached.py`). Until `/api/status` arrives the page lists the lanes from `/api/now`. Tests:
+  fichero-builder/tests/test_status_page.py (a slow recompute does not block two requests; the page's early lane list).
 - `dev-workflows.run.console-tabs-refetch` [PARTIAL] (#6499; review 2026-11-10: the tabs went stale after 20 console rows) — the Milestones, Worktrees, Activity, Landing, Issues and Release tabs fetch again when the heartbeat, the landing tip or the newest console row's time changes, never on the console row count. Test `fichero-builder/tests/test_status_page.py::test_the_tabs_refetch_on_the_heartbeat_or_a_landing_never_on_the_console_row_count`.
 - `dev-workflows.run.console-gh-in-the-repo` [PARTIAL] (#6497; review 2026-11-10: every planned milestone read 'not a git repository' under launchd) — every gh call that resolves the repository (the milestone's open and closed issue lists, from the console, the loop's build-order intake and `builder milestone`) runs with the checkout as its cwd, so the console's LaunchAgent, whose working directory is the state dir, plans milestones as the terminal did. Tests `fichero-builder/tests/test_milestone_verb.py::test_list_issues_runs_gh_in_the_repo_so_a_launchd_cwd_still_resolves_the_remote`, `fichero-builder/tests/test_status_page.py::test_milestones_run_gh_in_the_root_for_open_and_closed_issues`.
 - `dev-workflows.run.console-worktrees-own` [PARTIAL] (#6505; review 2026-11-10: the tab listed other sessions' scratch checkouts and took 30 s cold) — the Worktrees tab lists only trees beside the checkout (its parent folder) or under `[jail].workroot`; a checkout under `/private/tmp` or anywhere else is another session's and is not shown; the auto refresh thread fills the worktrees cache, so a page open never waits for a cold read. Test `fichero-builder/tests/test_status_page.py::test_worktrees_skip_scratch_checkouts_under_tmp_and_the_refresh_thread_fills_the_cache`.
@@ -5172,6 +5178,25 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   test_a_ready_stage_review_lands_the_stage_and_leaves_the_session_writing_the_next_stage,
   test_a_not_ready_stage_review_waits_while_the_session_writes_the_next_stage and a refused landing while 2.1 is sent
   keeps the cursor on 2.1). (#7175)
+- `local.speed.worker-predicts-red-before-done` [OK] — when a worker's turn ends on a good DONE line, the loop runs the
+  ladder's cheap rungs over that head from the pinned copy (`queue.precheck`: the guards, contract-current and
+  since-guards) and ruff on the changed Python files; a red goes back into the same session as its next message, with the
+  rung's output and fix hints, and the step is not said done. At most two DONEs of a step are sent back; the third goes to
+  the ladder as today, which still runs every rung. Today the first red of 5.6% of 3,190 ready runs and 18.7% of 2,568
+  guard runs costs a whole check (median 292 s) and a new session turn. ponytail: `ready` and SwiftLint `--since` are the
+  next rungs. Test: fichero-builder/tests/test_dry_run.py (a red prediction is told twice, then the run ends; a green one
+  ends at the first DONE). (#6589)
+- `local.speed.big-steps-are-split-before-they-are-sent` [OK] — a step whose milestone names more than five issues is
+  queued as parts `<step>.p1`, `.p2`, ... of near-equal size in issue order; each part's brief carries only its issues and
+  the spec map of the whole step, part k waits for part k-1, and a step that waited for the whole waits for the last part.
+  Today a step of eleven issues is one brief and one check: 53 steps took four or more rounds and hold 63% of all rounds.
+  ponytail: only the issue count splits; a brief or an earlier diff near `[check].max_lines` does not yet. Test:
+  fichero-builder/tests/test_milestone_verb.py (eleven issues give parts of 4, 4 and 3 in a chain). (#6589)
+- `local.speed.briefs-carry-only-what-the-prompt-does-not` [OK] — the code brief's preamble no longer repeats the standing
+  prompt's one-commit and list-every-reader rules; it keeps the `Fixes #N` line, the `Already built` line and
+  the DONE line. The preamble is 636 bytes, 732 before; the `reading` row's `tokens_before_first_commit` is the yardstick
+  to compare a week of steps before and after. Test: fichero-builder/tests/test_milestone_verb.py (the preamble is at most
+  650 bytes and the prompt still carries the rules). (#6589)
 - `local.speed.cap-parks-at-a-step-boundary` [GAP] — past 90% of `[spend].day_usd` no new step is sent; a session that
   is writing a step goes on to its DONE line or until the day's spend passes the cap by that lane's median cost of a
   step, whichever comes first, and is parked then. Today a cap parks a session mid-step: 158 sessions, 979 USD. Not to
@@ -5663,6 +5688,21 @@ The steps of "Speed and cost", the yardstick first, then the cheapest. 12.6 and 
 - Behaviours: `local.speed.unchecked-done-holds-no-in-flight-place`, `local.speed.paused-done-head-is-told-daily`
 - Tests: fichero-builder/tests/test_loop_lane_set.py
 - Depends on: 12.3
+- Size: S
+
+#### Step 12.9 — a DONE is predicted red in the session
+- Behaviours: `local.speed.worker-predicts-red-before-done`
+- Tests: fichero-builder/tests/test_dry_run.py
+- Size: S
+
+#### Step 12.10 — big steps are split before they are sent
+- Behaviours: `local.speed.big-steps-are-split-before-they-are-sent`
+- Tests: fichero-builder/tests/test_milestone_verb.py
+- Size: S
+
+#### Step 12.11 — smaller briefs
+- Behaviours: `local.speed.briefs-carry-only-what-the-prompt-does-not`
+- Tests: fichero-builder/tests/test_milestone_verb.py
 - Size: S
 
 ### Stage 13 — the builder's MCP does what a manager does by hand (owner 2026-12-01)

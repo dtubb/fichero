@@ -242,7 +242,7 @@ _CHARTS_LOCK = threading.Lock()
 
 
 def progress_cached() -> dict:
-    """Requests that overlap wait for the one compute in flight (the pattern of status_cached)."""
+    """Requests that overlap wait for the one compute in flight."""
     with _CHARTS_LOCK:
         if not _CHARTS or time.time() - _CHARTS["at"] > 600:
             f = Path(ROOT) / "harness.toml"
@@ -800,6 +800,21 @@ def own_steps(issue: dict, slug: str, spec: str) -> dict:
             "body": re.sub(r"^Step:?\s+\d+\.\d+.*$", "", issue.get("body") or "", flags=re.M)}
 
 
+PART_RANK = ("landed", "queued", "blocked")  # a split step's parts, least to most advanced; any other state (sent, running...) outranks them
+
+
+def live_by_step(steps: list[dict]) -> dict[str, str]:
+    """The queue's step states keyed by the spec's step number: the parts of a split step (`2.1.p1`, `2.1.p2`, queue.py split_big) fold into
+    `2.1`, which takes the most advanced part's state (a part still to do outranks the landed ones)."""
+    out: dict[str, str] = {}
+    for s in steps:
+        k, st = s["step"].rsplit(".p", 1)[0] if re.search(r"\.p\d+$", s["step"]) else s["step"], s["state"]
+        rank = lambda x: PART_RANK.index(x) if x in PART_RANK else len(PART_RANK)  # noqa: E731
+        if k not in out or rank(st) > rank(out[k]):
+            out[k] = st
+    return out
+
+
 def step_state(finished: bool, live: str | None, is_next: bool, low: str, has_issues: bool = True) -> str:
     """A milestone step's state on the console: `finished` = no open issue left in it; `live` = its queue step's state; `low` = the
     lowest status of its issues. A finished step whose issues are not all landed is `done, not landed yet` (owner 2026-11-03); a step
@@ -890,7 +905,7 @@ def milestones(root, gh: str = "gh", lanes: list[dict] | None = None, reads=None
                     out.append(m)
                     continue
                 lane = held.get(m["lane"]) or {"steps": []}
-                live = {s["step"]: s["state"] for s in lane["steps"]}
+                live = live_by_step(lane["steps"])
                 open_steps = {c["step"]: c for c in planned["clusters"]}
                 nxt = next((c["step"] for c in planned["clusters"] if not c["waits"] and live.get(c["step"]) in (None, "queued")), None)
                 said = {i["number"]: m_.group(1) for i in shut for c in i.get("comments") or []
@@ -1180,13 +1195,39 @@ _STATUS_LOCK = threading.Lock()
 STATUS_TTL_S = 3.0
 
 
+def _status_recompute() -> dict:
+    data = api_status(rows_of(ROOT), queue.load())
+    _STATUS.update(data=data, at=time.time())
+    return data
+
+
+def _status_background() -> None:
+    try:  # the caller took _STATUS_LOCK without waiting; this thread gives it back
+        _status_recompute()
+    except Exception as e:  # noqa: BLE001 - a row, never a dead thread; the last answer keeps being served
+        journal.append("console", who="status", verb="recompute", state="ended", ok=False, rc=1, detail=str(e)[-500:])
+    finally:
+        _STATUS_LOCK.release()
+
+
 def status_cached() -> dict:
-    """#6498: /api/status took 3-10 s and the page asked on every journal row; one compute serves STATUS_TTL_S, and requests that
-    overlap wait for the one in flight instead of each running their own."""
-    with _STATUS_LOCK:
-        if _STATUS["data"] is None or time.time() - _STATUS["at"] > STATUS_TTL_S:
-            _STATUS.update(data=api_status(rows_of(ROOT), queue.load()), at=time.time())
-        return _STATUS["data"]
+    """#6498, #6589 (owner 2026-12-01: the page took 14 s to over 90 s at load 57): one compute serves STATUS_TTL_S. Once an answer exists a
+    request never waits for a recompute: past the TTL it gets the last answer with `status_age_s` and one background thread recomputes
+    (stale-while-revalidate). Only the first-ever request waits, and requests that overlap it wait for that one compute."""
+    d = _STATUS["data"]
+    if d is None:
+        with _STATUS_LOCK:
+            return _STATUS["data"] if _STATUS["data"] is not None else _status_recompute()
+    age = time.time() - _STATUS["at"]
+    if age <= STATUS_TTL_S:
+        return d
+    if _STATUS_LOCK.acquire(blocking=False):  # one recompute in flight; a request that finds the lock taken just serves the stale answer
+        try:
+            threading.Thread(target=_status_background, daemon=True).start()
+        except BaseException:  # a thread that never started never releases the lock
+            _STATUS_LOCK.release()
+            raise
+    return {**d, "status_age_s": round(age, 1)}
 
 
 def _cache() -> Path:
