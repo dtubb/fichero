@@ -197,7 +197,8 @@ struct ReaderHeadShowsWhatItDisplaysTests {
         #expect(!head.contains("pinToggle"))
         #expect(!head.contains("accessibilityIdentifier(\"paneHeadPinToggle\")"))
         let chrome = try source(chromeMenuPath)
-        #expect(chrome.contains("Label(\"Pin Pane\", systemImage: Self.pinIcon(isPinned: isPinned.wrappedValue))"))
+        #expect(chrome.contains("case .pin: \"Pin Pane\""))
+        #expect(chrome.contains("Label(item.title, systemImage: Self.pinIcon(isPinned: pinned))"))
     }
 
     @Test("the pane head's + is the pane menu: split, pin and close from one place (2026-10-17)")
