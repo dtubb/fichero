@@ -20,6 +20,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/__main__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/_pdfium_probe.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/__init__.py
+$(SRCROOT)/../fichero-server/src/fichero_server/actions/answered_rows.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/audit_chain.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/chat_tools.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/highlight_reanchor.py
