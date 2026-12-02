@@ -729,11 +729,13 @@ def test_a_train_killed_mid_rungs_resumes_on_its_candidate_and_runs_only_the_run
     steps = [{"key": f"l/{h}", "head": h} for h in "ab"]
     r = train.run_train(steps, merge=w.merge, rung=w.rung, rungs_for=lambda hs: ["build", "swift-tests", "unit"], tid="t1",
                         on_progress=lambda kind, v: heard.append((kind, v)))
-    assert heard == [("candidate", "a+b"), ("passed", "build"), ("passed", "swift-tests"), ("passed", "unit")] and r.result == "green"
+    assert [(k, v["name"] if k == "passed" else v) for k, v in heard] == [("candidate", "a+b"), ("passed", "build"), ("passed", "swift-tests"), ("passed", "unit")]
+    assert r.result == "green"
+    saved = {v["name"]: v for k, v in heard if k == "passed"}
     w2 = World()
     w2.merge = lambda heads: pytest.fail("a resumed train does not merge again")
     r = train.run_train(steps, merge=w2.merge, rung=w2.rung, rungs_for=lambda hs: ["build", "swift-tests", "unit"], tid="t1",
-                        resume={"candidate": "a+b", "passed": ["build", "swift-tests"]})
+                        resume={"candidate": "a+b", "passed": {n: saved[n] for n in ("build", "swift-tests")}})
     assert w2.runs == [("unit", "a+b")] and r.result == "green" and r.candidate == "a+b" and r.landed == ["l/a", "l/b"]
     assert [x.get("resumed") for x in r.rungs] == [True, True, None]
 
@@ -749,5 +751,13 @@ def test_a_resumed_train_keeps_its_conflicted_step_out_of_the_landed_ones():
     w2 = World(conflict="b")
     w2.merge = lambda heads: pytest.fail("a resumed train does not merge again")
     r = train.run_train(steps, merge=w2.merge, rung=w2.rung, rungs_for=names, tid="t1",
-                        resume={"candidate": "a", "passed": ["build"], "conflicts": dict([heard[0][1]][0])})
+                        resume={"candidate": "a", "passed": {"build": {"name": "build", "ok": True}}, "conflicts": dict(heard[0][1])})
     assert r.landed == ["l/a"] and "l/b" in r.back and r.back["l/b"]["kind"] == "conflict" and r.result == "conflict"
+
+
+def test_a_resumed_train_reports_the_saved_row_of_a_rung_it_skips():
+    w = World()
+    saved = {"name": "whole-tests", "ok": True, "seconds": 3.0, "phase": "train", "on": "a", "dirs": ["pkg/tests"]}
+    r = train.run_train([{"key": "l/a", "head": "a"}], merge=w.merge, rung=w.rung, rungs_for=lambda hs: ["whole-tests", "unit"], tid="t1",
+                        resume={"candidate": "a", "passed": {"whole-tests": saved}})
+    assert w.runs == [("unit", "a")] and r.rungs[0] == {**saved, "resumed": True}

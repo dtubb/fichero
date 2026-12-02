@@ -623,7 +623,7 @@ def _cut_off_train(t, tid, candidate="cand1", passed=("build",)):
         x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_id=tid, train_pos=i)
     queue.save(lanes)
     spec = [{"key": f"{x['id']}/{x['steps'][0]['step']}", "head": x["steps"][0]["head"]} for x in lanes]
-    queue.train_record(tid).write_text(json.dumps({"steps": spec, "candidate": candidate, "passed": list(passed)}))
+    queue.train_record(tid).write_text(json.dumps({"steps": spec, "candidate": candidate, "passed": {n: {"name": n, "ok": True, **({"dirs": ["pkg/tests"]} if n == "whole-tests" else {})} for n in passed}}))
     return spec
 
 
@@ -642,7 +642,7 @@ def test_a_train_cut_off_by_a_restart_resumes_on_its_candidate_with_the_rungs_th
     assert queue.requeue_lost_trains() == []
     assert all(x["steps"][0]["train_id"] == "train-20261201-230000" for x in queue.load())
     queue.train_when_due(t.fake.procs, None)
-    assert asked == [("train-20261201-230000", {"resume": {"steps": spec, "candidate": "cand1", "passed": ["build"]}})]
+    assert asked == [("train-20261201-230000", {"resume": {"steps": spec, "candidate": "cand1", "passed": {"build": {"name": "build", "ok": True}}}})]
     assert [r for r in journal.read() if r.get("state") == "train-resuming"]
     assert all(x["steps"][0]["state"] == "done" for x in queue.load()), "the resumed train's verdict is applied"
 
@@ -670,3 +670,22 @@ def test_hold_trains_lets_the_running_train_finish_and_starts_no_new_one(world):
     assert queue.main(types.SimpleNamespace(action="release-trains")) == 0 and not queue.train_hold().exists()
     queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
     assert len(ran) == 1
+
+
+def test_a_resumed_train_counts_the_whole_tests_dirs_that_ran_before_the_restart(world):
+    """#7196: the row of a rung skipped on resume is the saved one, with its `dirs`: a step that owes them is cleared, not held as not run."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=9))
+    spec = _cut_off_train(t, "train-20261201-230000", passed=("build", "whole-tests"))
+    lanes = queue.load()
+    lanes[0]["steps"][0]["owed"] = ["pkg/tests"]
+    queue.save(lanes)
+
+    def run_train(spec_, tid, resume=None, **kw):
+        keys = [x["key"] for x in spec_]
+        rungs = [{**resume["passed"][n], "resumed": True} for n in ("build", "whole-tests")]
+        return train.Result(id=tid, candidate="cand1", steps=keys, landed=keys, result="green", rungs=rungs)
+    t.fake.procs.train_run = run_train
+    assert queue.requeue_lost_trains() == []
+    queue.train_when_due(t.fake.procs, None)
+    assert all(x["steps"][0]["state"] == "done" for x in queue.load())
+    assert not [r for r in journal.read() if r.get("state") == "owed-not-run"]

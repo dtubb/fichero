@@ -250,7 +250,7 @@ def requeue_lost_trains() -> list[str]:
     for tid, keys in lost.items():
         journal.append("train", state="train-lost", id=tid, steps=keys, detail=f"train {tid} lost to a restart: {', '.join(keys)} wait for the next one")
     for tid, rec in RESUME.items():
-        journal.append("train", state="train-resuming", id=tid, steps=[s["key"] for s in rec["steps"]], passed=rec.get("passed", []),
+        journal.append("train", state="train-resuming", id=tid, steps=[s["key"] for s in rec["steps"]], passed=list(rec.get("passed", {})),
                        detail=f"train {tid} cut off by a restart: it resumes on its candidate {rec['candidate'][:9]}; passed: {', '.join(rec.get('passed', [])) or 'none'}")
     return sorted(lost)
 
@@ -4589,16 +4589,16 @@ def real_procs(root) -> Procs:
         if resume and train._git(repo, "cat-file", "-e", f"{resume['candidate']}^{{commit}}").returncode:  # the ref that pinned it is gone: a fresh merge
             journal.append("train", state="train-resume-gone", id=tid, detail=f"candidate {resume['candidate'][:9]} is not in the repo: the train merges again")
             resume = None
-        rec, rec_lock = {"steps": spec, "candidate": "", "passed": []}, threading.Lock()
+        rec, rec_lock = {"steps": spec, "candidate": "", "passed": {}}, threading.Lock()
         if resume:
-            rec.update(candidate=resume["candidate"], passed=list(resume.get("passed", [])), conflicts=resume.get("conflicts", {}))
+            rec.update(candidate=resume["candidate"], passed=dict(resume.get("passed", {})), conflicts=resume.get("conflicts", {}))
 
         def progress(kind, value):  # the train's record: what a restart resumes from (a second train, with a base, is never resumed)
             if base:
                 return
             with rec_lock:
                 if kind == "passed":
-                    rec["passed"].append(value)
+                    rec["passed"][value["name"]] = value
                 else:
                     rec[kind] = value
                 tmp = train_record(tid).with_suffix(".tmp")
