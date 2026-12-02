@@ -499,13 +499,13 @@ extension PaneHead {
     private var toolsIsland: some View {
         if hasControls {
             capsule { inRowControls }
+                .reportsFrame(PaneHeadMetrics.controlsIdentifier, to: onPartFrame)
         }
     }
 
-    /// The pane's own controls sitting in the row (not folded), reported to the test probe.
+    /// The pane's own controls sitting in the row (not folded); their island's frame is reported to the test probe.
     private var inRowControls: some View {
         HStack(spacing: 6) { controls() }
-            .reportsFrame(PaneHeadMetrics.controlsIdentifier, to: onPartFrame)
     }
 
     /// Shared chrome, automatic: the pane's Focus (full-screen) button and the tools row's toggle. (The pane menu
