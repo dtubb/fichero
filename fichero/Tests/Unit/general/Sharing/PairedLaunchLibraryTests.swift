@@ -26,7 +26,10 @@ struct PairedLaunchLibraryTests {
         let savedHost = EngineConfig.defaults.string(forKey: EngineConfig.userDefaultsKey)
         let savedPath = EngineConfig.defaults.string(forKey: RemoteAccessConfig.pairedLibraryPathKey)
         let savedLegacyHost = EngineConfig.defaults.string(forKey: EngineConfig.legacyUserDefaultsKey)
+        let savedEndpoints = PairedHostEndpointStore.stored()
         defer {
+            PairedHostEndpointStore.clear()
+            savedEndpoints.compactMap(URL.init(string:)).forEach(PairedHostEndpointStore.record)
             AuthTokenMiddleware.clearRemoteToken(hostString: host.absoluteString)
             RemoteCertificatePinning.clearPersistedSPKIPin(hostString: host.absoluteString)
             EngineConfig.defaults.set(savedHost, forKey: EngineConfig.userDefaultsKey)

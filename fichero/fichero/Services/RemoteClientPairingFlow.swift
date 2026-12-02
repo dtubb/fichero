@@ -274,6 +274,15 @@ enum RemoteClientPairing {
         EngineConfig.defaults.removeObject(forKey: RemoteAccessConfig.pairedLibraryPathKey)
     }
 
+    /// Forget This Mac, whichever button asks: the Mac is told first with this device's own token (unreachable, the
+    /// device still forgets), then the pairing is forgotten and the app returns to Connect.
+    @MainActor
+    static func revokeAndForget(engine: EngineSession) async {
+        _ = await revokeOwnPairing()
+        forgetPairing()
+        engine.markSetupNeeded()
+    }
+
     /// Asks the Mac to revoke THIS device's pairing, with the device's own token, so the Mac stops listing it and the
     /// token stops working (`m2p.ios.forget-revokes-on-the-mac`, #6133). Best effort: false when the Mac cannot be reached
     /// or says no, and the caller forgets the pairing locally either way.

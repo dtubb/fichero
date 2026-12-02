@@ -10,7 +10,6 @@ struct IOSConnectionRecoveryBar: View {
     let onRetry: @MainActor () async -> Void
 
     @State private var choosingServer = false
-    @State private var reconnecting = false
 
     private var title: String {
         ConnectionPresentation.status(
@@ -23,37 +22,16 @@ struct IOSConnectionRecoveryBar: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
-            Text(title)
-                .font(.subheadline)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-            HStack(spacing: 12) {
-                Button {
-                    reconnecting = true
-                    Task {
-                        await onRetry()
-                        reconnecting = false
-                    }
-                } label: {
-                    Label("Reconnect", systemImage: "arrow.clockwise")
-                }
-                .disabled(reconnecting)
+        IOSStatusBar(sentence: title) {
+            ReconnectButton(onRetry: onRetry) { Label("Reconnect", systemImage: "arrow.clockwise") }
                 .accessibilityIdentifier("connection.recovery.reconnect")
-                Button {
-                    choosingServer = true
-                } label: {
-                    Label("Change Server…", systemImage: "server.rack")
-                }
-                .accessibilityIdentifier("connection.recovery.change-server")
+            Button {
+                choosingServer = true
+            } label: {
+                Label("Change Server…", systemImage: "server.rack")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .accessibilityIdentifier("connection.recovery.change-server")
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 16)
-        .frame(maxWidth: .infinity)
-        .background(.bar)
         .sheet(isPresented: $choosingServer) {
             ChangeServerSheet { await onRetry() }
         }

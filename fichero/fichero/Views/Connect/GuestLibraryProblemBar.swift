@@ -10,41 +10,17 @@ struct GuestLibraryProblemBar: View {
     let onReconnect: @MainActor () async -> Void
     let onPairAgain: @MainActor () -> Void
 
-    @State private var reconnecting = false
-
     var body: some View {
-        VStack(spacing: 8) {
-            Text(problem.sentence)
-                .font(.subheadline)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-            HStack(spacing: 12) {
-                ForEach(problem.actions, id: \.title) { action in
-                    Button(action.title) { run(action) }
-                        .disabled(action == .reconnect && reconnecting)
+        IOSStatusBar(sentence: problem.sentence) {
+            ForEach(problem.actions, id: \.title) { action in
+                switch action {
+                case .reconnect: ReconnectButton(onRetry: onReconnect) { Text(action.title) }
+                case .chooseProject: Button(action.title) { onChooseProject() }
+                case .pairAgain: Button(action.title) { onPairAgain() }
                 }
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 16)
-        .frame(maxWidth: .infinity)
-        .background(.bar)
         .accessibilityIdentifier("library.problem.bar")
-    }
-
-    private func run(_ action: GuestLibraryProblem.Action) {
-        switch action {
-        case .chooseProject: onChooseProject()
-        case .pairAgain: onPairAgain()
-        case .reconnect:
-            reconnecting = true
-            Task {
-                await onReconnect()
-                reconnecting = false
-            }
-        }
     }
 }
 

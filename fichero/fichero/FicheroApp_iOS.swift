@@ -181,8 +181,7 @@ private struct FicheroSharedPlatformRoot: View {
                     onReconnect: { await reconnectToConfiguredHost() },
                     onPairAgain: {
                         libraryManager.guestLibraryProblem = nil
-                        RemoteClientPairing.forgetPairing()
-                        appState.engine.markSetupNeeded()
+                        Task { await RemoteClientPairing.revokeAndForget(engine: appState.engine) }
                     }
                 )
             }
