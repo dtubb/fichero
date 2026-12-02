@@ -47,7 +47,7 @@ It lives in the recipe runner (`fichero-server/src/fichero_server/recipes/runner
 `FIRST_REASON`, `READING_FIRST_REASON`, `release_idle_models`, `_wait_for_lane_blocking`), the throttle
 (`fichero-server/src/fichero_server/execution/throttle.py`: `memory_short`, `paging_now_on_this_mac`,
 `footprint_bytes`, `peak_rss_bytes`, `decide`), Kraken's page gate (`fichero-server/src/fichero_server/llm/kraken_runtime.py`:
-`pages_at_once`, `page_fan_out`, `PAGES_AT_ONCE_GATE_5929`, `IDLE_RELEASE_SECONDS`), the DuckDB budget
+`pages_at_once`, `page_fan_out`, `PAGES_AT_ONCE_GATE_5929`, `MODEL_IDLE_GRACE_SECONDS`), the DuckDB budget
 (`fichero-server/src/fichero_server/core/duckdb_session.py` `apply_memory_limit`), the derivative queue
 (`fichero-server/src/fichero_server/importers/derivatives.py` `EMBED_KIND`, `NLP_KIND`) and the run's
 account (`fichero-server/src/fichero_server/workflows/run_account.py` `engine_peak_memory_bytes`). The

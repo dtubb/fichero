@@ -1535,6 +1535,19 @@ def _no_workflow_node_leaks_between_tests():
 
 
 @pytest.fixture(autouse=True)
+def _no_provider_hold_leaks_between_tests():
+    """A 429 test holds its provider until its Retry-After is up (`circuit_breaker._hold_provider`); a test that fakes
+    `asyncio.sleep` never lets that time pass, so the hold would make every later call to the provider loop. Only when the
+    module is already imported."""
+    import sys
+
+    yield
+    cb = sys.modules.get("fichero_server.workflows.circuit_breaker")
+    if cb is not None:
+        cb._HELD_UNTIL.clear()
+
+
+@pytest.fixture(autouse=True)
 def _no_gentle_minute_leaks_between_tests():
     """An open that finds interrupted rows starts the gentle minute after a restart (#6216): it would hold every later test's
     lanes to one page for 60 s. Only when the module is already imported."""

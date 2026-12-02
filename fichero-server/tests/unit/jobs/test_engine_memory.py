@@ -220,7 +220,7 @@ class TestKrakenLetsGoOfItsReaders:
         """WHY: a job with no model of its own (a bake-off, a line check) never switched the lane's model,
         so the last reader, the line finder and the reader's two line-extraction processes stayed in the
         engine for good. After a quiet spell with no page they are let go."""
-        monkeypatch.setattr(kraken_runtime, "IDLE_RELEASE_SECONDS", 0.05)
+        monkeypatch.setattr(kraken_runtime, "MODEL_IDLE_GRACE_SECONDS", 0.05)
         kraken_runtime._resident("read", "catmus", lambda: StubReader("catmus"))
         with kraken_runtime._INFERENCE_LOCK:
             kraken_runtime._release_when_idle()

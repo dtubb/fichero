@@ -83,7 +83,32 @@ class _Cap:
 
 _PROVIDER_SLOTS: dict[str, _Cap] = {}
 _IN_FLIGHT: dict[str, int] = {}
+#: A provider that answered "slow down" is held until this `time.monotonic()` moment: no call to it starts before then, whoever
+#: sends it (`activity.limits.rate-limit-backs-off-then-pauses`: the provider's whole cap is held during a back-off).
+_HELD_UNTIL: dict[str, float] = {}
 _SLOTS_LOCK = threading.Lock()
+
+
+def _hold_provider(provider: str | None, seconds: float) -> float:
+    """The provider asked for `seconds` of quiet: no send to it starts until they are up. Returns the moment the caller's own
+    back-off ends, which the caller itself does not wait for twice."""
+    until = time.monotonic() + seconds
+    key = provider or "unknown"
+    with _SLOTS_LOCK:
+        _HELD_UNTIL[key] = max(_HELD_UNTIL.get(key, 0.0), until)
+    return until
+
+
+async def _wait_out_the_hold(provider: str | None, own_until: float = 0.0) -> None:
+    """Wait while another call's back-off holds `provider` (a hold no later than `own_until` is this call's own)."""
+    key = provider or "unknown"
+    while True:
+        with _SLOTS_LOCK:
+            held = _HELD_UNTIL.get(key, 0.0)
+        wait = held - time.monotonic()
+        if wait <= 0 or held <= own_until:
+            return
+        await asyncio.sleep(min(wait, 0.5))
 
 
 def _cap_for(provider: str | None) -> _Cap:
@@ -138,7 +163,8 @@ def _inside_a_lane() -> bool:
         return False
 
 
-async def _take_slot(provider: str | None) -> _Cap | None:
+async def _take_slot(provider: str | None, own_hold: float = 0.0) -> _Cap | None:
+    await _wait_out_the_hold(provider, own_hold)  # a lane's call waits too: the back-off holds the provider, not a kind of caller
     if _inside_a_lane():
         return None
     key = provider or "unknown"
@@ -566,11 +592,12 @@ async def call_with_breaker(
     """
     await breaker.check(provider)
     attempt = 0
+    own_hold = 0.0
     while True:
         token = IN_RETRY_LAYER.set(True)  # the one layer: a call inside this one does not wrap itself again
         try:
             # One slot per provider across the whole engine: the send waits its turn, and lets go during a back-off.
-            slot = await _take_slot(provider)
+            slot = await _take_slot(provider, own_hold)
             try:
                 result = await make_coro()
             finally:
@@ -613,6 +640,8 @@ async def call_with_breaker(
             if asked is not None:
                 delay = max(delay, asked)  # the provider's own Retry-After is a floor
             attempt += 1
+            if kind == "slow-down":
+                own_hold = _hold_provider(provider, delay)
             logger.warning(
                 "Retryable %s error%s (provider=%s): backing "
                 "off %.2fs before retry %d/%d (%s)",
