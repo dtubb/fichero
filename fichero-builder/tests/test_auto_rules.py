@@ -28,6 +28,11 @@ def test_an_alert_a_rule_can_answer_is_answered_by_the_rule(state, rule, why):
     assert _answers()[aid]["rule"] == rule and _answers()[aid]["ok"]
 
 
+def test_the_hosted_ci_spend_warning_stays_open(state):
+    aid = queue.alert("-", "s", "hosted CI has used 80 of its 100 minutes this month (80%): one alert", "ev", [])
+    assert aid not in _answers()
+
+
 def test_an_alert_no_rule_covers_stays_open(state):
     aid = queue.alert("l", "1.1", "the check is red at abc", "ev", ["retry"])
     assert aid not in _answers()
