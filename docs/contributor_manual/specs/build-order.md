@@ -70,7 +70,7 @@ verdicts (`audit/issue-verdicts-<n>.jsonl`, applied by the manager); `Retired` i
 origin, not the live queue, which this audit cannot read; `no lane` means none. GAP and BROKEN are counted as the
 In order lines count them, on the spec named here.
 
-Audited so far: observable-data-layer and transport-http-uds (verdicts file 1). The rest are listed, not yet audited.
+Audited so far: observable-data-layer and transport-http-uds (verdicts file 1), audited-action-layer (verdicts file 2). The rest are listed, not yet audited.
 
 | Milestone | Place | Spec | Builder format | GAP | BROKEN | Open | Closed | Retired | Finished | Lane |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -80,7 +80,7 @@ Audited so far: observable-data-layer and transport-http-uds (verdicts file 1). 
 | ai-settings | in order 42 | ai/ai-settings.md | no | 19 | 8 | 46 | - | no | no | no lane |
 | App - Release & Distribution | parked | - | no spec | - | - | 3 | - | no | no | no lane |
 | applescript | MISSING | - | no spec | - | - | 2 | - | no | no | no lane |
-| audited-action-layer | in order 3 | harness/audited-action-layer.md | no | 9 | 2 | 19 | - | no | no | lane-burn-audited-action-layer |
+| audited-action-layer | in order 3 | harness/audited-action-layer.md | converted | 9 | 2 | 19 | 0 (1 reopened, 1 moved) | no | no | lane-burn-audited-action-layer |
 | automation | MISSING | ui/automation.md | no | 3 | 2 | 3 | - | no | no | no lane |
 | Bugs - Crashes | parked | - | no spec | - | - | 2 | - | no | no | no lane |
 | Bugs - Log Errors | track | - | no spec | - | - | 11 | - | no | no | no lane |
