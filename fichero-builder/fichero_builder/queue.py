@@ -37,7 +37,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, train, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, remote_lane, train, watcher, work, worker_cli
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -2283,7 +2283,7 @@ def other_loop() -> int:
     return pid if "fichero_builder loop" in cmd else 0
 
 
-SHELLS = {"zsh", "bash", "sh", "fish", "login"}
+SHELLS = remote_lane.SHELLS
 
 
 def repane(listing: str | None = None) -> list[str]:
@@ -4159,6 +4159,8 @@ def worker_windows(j, name: str, with_command: bool = False) -> list:
 
 def live_windows(j, lane: dict) -> list:
     """#6850: the ids of the windows named for the lane that run more than an idle shell; [] with no jail user."""
+    if lane.get("host"):  # local.run.workers-on-a-runner: the session is on a runner
+        return [wid for wid, cmd in remote_lane.windows(check_tool._ssh, remote_lane.lane_cfg(lane), lane["host"], lane["id"]) if cmd and cmd.lstrip("-") not in SHELLS]
     if j is None or not j.user:
         return []
     return [wid for wid, cmd in worker_windows(j, lane["id"], with_command=True) if cmd and cmd.lstrip("-") not in SHELLS]
@@ -4176,13 +4178,14 @@ def thin_snapshots(nbytes: int) -> str:
 def session_live(j, lane: dict):
     """True: the lane's window runs more than a shell; False: a successful listing shows only a shell or no such window;
     None: the list could not be read (no jail user, or tmux failed or printed nothing), so nothing is known."""
+    if lane.get("host"):
+        return remote_lane.session_live(check_tool._ssh, remote_lane.lane_cfg(lane), lane["host"], lane["id"])
     if j is None or not j.user:
         return None
     out = tmux_as_worker(j, "list-windows", "-a", "-F", "#{window_id}\t#{window_name}\t#{pane_current_command}")
     if not out.strip():  # ponytail: a server with no window at all reads as unknown too; the sent_hours alert still covers it
         return None
-    rows = [ln.split("\t") for ln in out.splitlines()]
-    return any(len(r) > 2 and r[1] == lane["id"] and r[2] and r[2].lstrip("-") not in SHELLS for r in rows)
+    return remote_lane.running(out, lane["id"])
 
 
 def pid_alive(pid) -> bool:
@@ -4368,8 +4371,14 @@ def real_procs(root) -> Procs:
         codemap.provide_all(root)
         role = lane.get("role", "")  # a lane's [models] role: its model and window; no role = [models].builder
         a.kind, pi = kind
+        host = remote_lane.pick(check_tool._ssh, remote_lane.CFG, lane, load(), step["step"]) if kind[0] == "claude" else ""
+        lane["host"] = host  # '' = the Pro; a host: the session runs there (remote_lane), the watcher here
+        if host:
+            lane["remote_user"] = remote_lane.CFG.user  # the ssh account, kept on the lane for every reader of it
+        else:
+            lane.pop("host"), lane.pop("remote_user", None)
         cmd = work.run_cmd(a, model, "--feed", feed, "--seq", lane["seq"], "--rules", feed / "rules.json",
-                           *(("--role", role) if role else ()), *pi)
+                           *(("--role", role) if role else ()), *(("--host", host) if host else ()), *pi)
         return spawn(j, lane, cmd)
 
     def spawn(j, lane, cmd):
@@ -4513,12 +4522,20 @@ def real_procs(root) -> Procs:
         if lane.get("feed"):
             (Path(lane["feed"]) / "stop").write_text("")
         j = jail.load(root)
-        if j is None or not j.user or run_alive(j, lane.get("feed", "")):
+        if j is not None and j.user and run_alive(j, lane.get("feed", "")):
             return  # a live `builder run` TERMs its pane on the marker within its tick
+        if lane.get("host"):  # the session is on a runner: no jail user on the Pro is needed to end it
+            rc = remote_lane.lane_cfg(lane)
+            for w, _ in remote_lane.windows(check_tool._ssh, rc, lane["host"], lane["id"]):
+                remote_lane.stop(check_tool._ssh, rc, lane["host"], w)
+            return
+        if j is None or not j.user:
+            return
         for w in worker_windows(j, lane["id"]):  # #6496: the run is gone, so nothing else will end the session
             tmux_as_worker(j, "kill-window", "-t", w)
 
     loop_cfg = rules.get("loop", {})
+    remote_lane.CFG = remote_lane.load(rules, check_tool.load(root))
 
     def tell(lane, text):
         if not lane.get("pane"):

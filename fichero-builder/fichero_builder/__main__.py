@@ -71,6 +71,7 @@ def main(argv=None) -> int:
     r.add_argument("--agent-dir", help="pi: an OWNER-owned Pi agent dir holding models.json (prices and base URLs the cap trusts); required for --kind pi")
     r.add_argument("--scratch", help="pi: the scratch path the policy allows writes under (default $TMPDIR)")
     r.add_argument("--session", default="harness")
+    r.add_argument("--host", default="", help="the runner this lane's session runs on (queue start sets it, local.run.workers-on-a-runner); the watcher stays here")
     r.add_argument("--tick", type=float, default=30.0)
     r.add_argument("--handoff", help="the handoff file a successor reads (default <worktree>/HANDOFF.md)")
     r.add_argument("--feed", help="the queue's lane: a folder only the owner writes; DONE ends the step, not the session; msg-<seq+1>.txt is typed into the same pane; `stop` ends it")
@@ -825,6 +826,11 @@ def main(argv=None) -> int:
                                 agent_dir=agent_dir)
     else:
         procs = run_mod.real_procs(Path.home(), a.worktree, a.root, a.pinned)
+        if a.host:
+            from fichero_builder import check_tool as ct, remote_lane
+            import tomllib
+            procs = run_mod.remote_procs(ct._ssh, remote_lane.load(tomllib.loads((Path(a.root) / "harness.toml").read_text())), a.host, a.worktree, a.name, a.pinned)
+            procs.predict = lambda head: ""
     end = run_mod.run(a.root, a.worktree, a.brief, name=a.name, model=a.model, kind=a.kind, tmux_session=a.session,
                       tick_s=a.tick, procs=procs, handoff=a.handoff, feed=a.feed, seq=a.seq, role=a.role, rules=a.rules,
                       provider=a.provider if a.kind == "pi" else "claude-code", attach=a.attach, outstanding=not a.idle, base_sha=a.base)
