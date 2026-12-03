@@ -5746,7 +5746,7 @@ there are. Session hosts come last because nothing before them needs more than e
   seed or a failed bundle fetch is an OSError that carries the last 300 characters of the real stderr, not the command.
   Test: fichero-builder/tests/test_runner_prep.py (an empty clone is seeded and then gets a bundle smaller than the full
   history; a failed seed names the remote's error).
-- `local.speed.mac-and-ios-builds-side-by-side` [GAP] — with `[check].parallel_builds = true` (default false) the build rung runs
+- `local.speed.mac-and-ios-builds-side-by-side` [OK] — with `[check].parallel_builds = true` (default false) the build rung runs
   the Mac build and `[check].build_ios` at the same time on the build runner, each in its own derived data, the iOS one under
   its own build lock (`<build_lock>.ios`) and its own remote lock file (`heavy-ios.lock`). Both results come back: a red Mac
   build does not hide the iOS result. The Swift tests still start only after the rung ends. When the runner reports more swap
