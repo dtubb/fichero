@@ -276,6 +276,12 @@ class GraphAwareRetriever:
         ordered_claims += [c for c in deterministic if c.id not in ranked_set]
         ordered_claims = ordered_claims[:max_kg_claims]
 
+        source_doc_by_id = {}
+        if include_sources:
+            source_ids = {c.source_document_id for c in ordered_claims if c.source_document_id}
+            if source_ids:
+                source_doc_by_id = {d.id: d for d in self.db.query_in(Document, "id", list(source_ids))}
+
         for claim in ordered_claims:
             entity_names = [
                 entity_by_id[eid].canonical_name
@@ -298,7 +304,7 @@ class GraphAwareRetriever:
                 }
             )
             if include_sources:
-                source_doc = self.db.get(Document, claim.source_document_id) if claim.source_document_id else None
+                source_doc = source_doc_by_id.get(claim.source_document_id)
                 payload.sources.append(
                     {
                         "document_id": claim.source_document_id or "",
