@@ -158,9 +158,9 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
   the design's table, each with who decided, when, the stretch or the pair it is about and the archive of each side,
   read from the states and audit rows a person's actions already leave and from no second store. A model's write is
   never a decision. One function returns the set for a project and a kind, and every scorer and every fit calls it.
-  *Test:* fichero-server/tests/unit/kg/test_check_set_from_decisions.py (three merges, one split, one rejected proposal
-  and one cross-archive accept give six pair rows with their truth; a machine actor's accept is not in the set).
-  Built: `knowledge/check_set.py` `check_set(db, kind)` for the two pair kinds (`pair_within`, `pair_across`) from
+  *Test (to write):* test_check_set_from_decisions.py (three merges, one split, one rejected proposal and one
+  cross-archive accept give six pair rows with their truth; a machine actor's accept is not in the set).
+  Built: test in `fichero-server/tests/unit/kg/test_check_set_from_decisions.py`; `knowledge/check_set.py` `check_set(db, kind)` for the two pair kinds (`pair_within`, `pair_across`) from
   accepted and rejected `EntityMatchCandidate` rows and live merge and split `EntityMergeAudit` rows, a machine actor's
   rows left out; the other four kinds raise until their decisions are read. Not built: the other four kinds, and the
   scorers and fits calling it.
