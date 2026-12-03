@@ -514,7 +514,7 @@ async def extract_entities_only(
         # extractor this run selected. The upsert loop below is shared.
         # The fourth element is where the name is written in the text (#5488): the local NER model's own
         # spans, or None for a language model's name, which is then found in the text as written.
-        mentions: list[tuple[str, Any, list[str], list[tuple[int, int]] | None]] = []
+        mentions: list[tuple[str, Any, list[str], list[tuple[int, int]] | None, float | None]] = []
         text = record["text"]
         spans = []
         if use_local_ner and "stalled" not in pre:
@@ -542,6 +542,7 @@ async def extract_entities_only(
                 mentions.append((
                     str(span.name or "").strip(), entity_type, list(span.aliases or []),
                     [(int(s), int(e)) for s, e in written if 0 <= int(s) < int(e) <= len(text)],
+                    span.confidence,
                 ))
             if not mentions and len(record["text"].strip()) > 200:
                 logger.warning(
@@ -566,6 +567,7 @@ async def extract_entities_only(
                             entity_type,
                             list(getattr(entity, "aliases", []) or []),
                             None,
+                            None,
                         )
                     )
 
@@ -576,7 +578,7 @@ async def extract_entities_only(
         writing_until = time.monotonic() + NAMES_PAGE_SECONDS
         stalled_writing = False
         with _one_page_of_writes(db):
-            for canonical_name, entity_type, aliases, written in mentions:
+            for canonical_name, entity_type, aliases, written, score in mentions:
                 if not canonical_name:
                     continue
                 if time.monotonic() > writing_until:
@@ -603,7 +605,7 @@ async def extract_entities_only(
                 mentions_on_lines += write_mentions(
                     db, entity_id, record["doc_id"], text,
                     written if written is not None else name_spans(text, [canonical_name, *aliases]),
-                    lines, name=canonical_name, page_label=None,
+                    lines, name=canonical_name, page_label=None, score=score,
                 )
                 if entity_id in known_entity_ids:
                     reused += 1
