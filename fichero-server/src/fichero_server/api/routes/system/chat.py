@@ -495,8 +495,10 @@ def _build_chat_system_prompt(has_context: bool) -> str:
         "you rely on."
         if has_context
         else
-        "Answer the user's question concisely. If no supporting documents are "
-        "available, say you are answering from the user's prompt alone."
+        "No page in the project matches this question. If the question asks what the "
+        "project holds, say in one sentence that nothing in the project answers it; do "
+        "not list pages or repeat that sentence. Any other question: answer it "
+        "concisely and say you are answering from the user's prompt alone."
     )
     # Imported here: the prompt library (and what it reads) loads on the first chat, not at app start (#3950).
     from fichero_server.llm.prompts import compose_system_prompt
@@ -551,6 +553,9 @@ def _effective_scope(
 # Each turn is one human + one assistant message. Conservative default: keep the
 # last 10 turns (20 messages). Older turns are dropped to stay within context.
 MAX_HISTORY_TURNS = 10
+
+# The search's own floor (SearchRequest.min_score); a chat turn used to ask for everything (min_score 0).
+_CHAT_MIN_SCORE = 0.55
 
 
 def _build_history_messages(
@@ -904,6 +909,7 @@ async def _chat(request: ChatRequest, db: Database, ctx: ActionContext, may_read
             query=request.message,
             max_sources=request.max_sources,
             include_sources=request.include_sources,
+            min_score=_CHAT_MIN_SCORE,
             document_ids=effective_document_ids,
             graph_hops=request.graph_hops,
             max_kg_claims=request.max_kg_claims,
