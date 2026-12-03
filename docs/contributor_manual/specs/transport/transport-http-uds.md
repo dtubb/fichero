@@ -214,9 +214,9 @@ Hard-gate: `transport.same-result` (the cross-transport invariant) + `transport.
 - #4790: a real PythonKit contract test needs the in-memory transport built, and #5271 turned it off. Options: (a) close #4790 as superseded by the compile flag; (b) run the Swift test only in a build with `FICHERO_INMEMORY`. Pick (a) unless the owner wants the transport back.
 - #3281: iOS outbox hardening and the read-cache design are one issue with several behaviours. Options: split the cache design into its own issue, or keep it whole. Pick split.
 - #4789: the 2026-09-09 paragraph of `transport.same-result` ("in-memory is NOT in the sweep", "a THIRD gap") is out of date since the sweep gained the in-process ASGI app, and the acceptance check refuses its removal without a ruling. Options: (a) rule the replacement, so a commit with a `Spec-change:` trailer swaps it for the 2026-12-01 wording; (b) keep it under the `Was:` note. Pick (a).
-- `transport.lan-listener-only-when-checked` (2026-12-03 audit): its issue #5736 is closed, and the owner's ruling of
+- The line `transport.lan-listener-only-when-checked` (2026-12-03 audit): its issue #5736 is closed, and the owner's ruling of
   2026-10-20 in `source/sharing-two-macs.md` removed the "This network" check (`sharing.share-on-choice`, superseded
   by `sharing.listener`). Options: (a) rule the line retired, with a `Spec-change:` trailer, and point at
   `sharing.listener`; (b) keep it and reword it to Sharing on alone. Pick (a): `sharing.listener` owns the listener.
-- `transport.event-delivery` (2026-12-03 audit): it cited #4511, which closed on 2026-11-29 for the test host, not for
+- The line `transport.event-delivery` (2026-12-03 audit): it cited #4511, which closed on 2026-11-29 for the test host, not for
   this test; a new issue is filed for Step 1.2.
