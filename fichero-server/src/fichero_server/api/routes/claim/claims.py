@@ -150,6 +150,13 @@ def _emit_claim_change_spec(ctx: "ActionContext", spec: "ChangeSpec") -> None:
 # =============================================================================
 
 
+def _figure_and_source_together(confidence: float | None, source: ConfidenceSource | None) -> None:
+    if confidence is not None and source is None:
+        raise ValueError("confidence needs a confidence_source (measured, rule or prior)")
+    if confidence is None and source is not None:
+        raise ValueError("a confidence_source without a confidence is refused")
+
+
 class ClaimCreateRequest(BaseModel):
     """Request to create a knowledge claim."""
 
@@ -208,9 +215,8 @@ class ClaimCreateRequest(BaseModel):
 
     @model_validator(mode="after")
     def _a_figure_names_its_source(self):
-        """A confidence without a `confidence_source` is refused, not dropped (#6761)."""
-        if self.confidence is not None and self.confidence_source is None:
-            raise ValueError("confidence needs a confidence_source (measured, rule or prior)")
+        """A figure and its source are set together, on create and on patch (#6761)."""
+        _figure_and_source_together(self.confidence, self.confidence_source)
         return self
     provenance_kind: ProvenanceKind | None = Field(
         default=None,
@@ -284,11 +290,8 @@ class ClaimPatchRequest(BaseModel):
 
     @model_validator(mode="after")
     def _a_figure_names_its_source(self):
-        """A confidence without a `confidence_source` is refused, not dropped (#6761)."""
-        if self.confidence is not None and self.confidence_source is None:
-            raise ValueError("confidence needs a confidence_source (measured, rule or prior)")
-        if self.confidence is None and self.confidence_source is not None:
-            raise ValueError("a confidence_source without a confidence is refused")
+        """A figure and its source are set together, on create and on patch (#6761)."""
+        _figure_and_source_together(self.confidence, self.confidence_source)
         return self
 
 

@@ -79,3 +79,17 @@ def test_clearing_the_source_of_a_figure_is_refused_and_clearing_the_figure_clea
         assert err.value.status_code == 422
         patched, _ = patch_claim_impl(db, claim.id, ClaimPatchRequest(confidence=None))
         assert patched.confidence is None and patched.confidence_source is None
+
+
+@pytest.mark.parametrize("name", ["ClaimCreateRequest", "ClaimPatchRequest"])
+def test_a_source_without_a_figure_is_refused_on_create_and_patch(name):
+    from pydantic import ValidationError
+
+    from fichero_server.api.routes.claim import claims
+
+    cls = getattr(claims, name)
+    base = {"text": "t", "source_document_id": "d"} if name == "ClaimCreateRequest" else {}
+    with pytest.raises(ValidationError):
+        cls(**base, confidence_source="measured")
+    with pytest.raises(ValidationError):
+        cls(**base, confidence=0.5)
