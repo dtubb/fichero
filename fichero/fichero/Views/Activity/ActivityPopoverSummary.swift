@@ -143,8 +143,8 @@ struct ActivityPopoverSummary: Equatable {
         if recentErrors.count < Self.errorsShown {
             // The engine's words (its failure is one line per cause, 1bef3cd4d): the first sentence shown,
             // the whole in the tooltip.
-            recentErrors.append(Item(id: job.id, name: job.name, detail: job.reason.map(Self.firstSentence),
-                                     fullText: job.reason))
+            recentErrors.append(Item(id: job.id, name: job.name, detail: (job.failure?.words ?? job.reason).map(Self.firstSentence),
+                                     fullText: job.failureLine))
         }
     }
 

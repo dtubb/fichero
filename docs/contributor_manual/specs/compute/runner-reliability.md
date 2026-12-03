@@ -536,7 +536,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   choice (Set Up's step for a recipe run, the workflow's model for a hand run), `reconnect` runs
   `engine.silent.originals-one-press-reconnect`'s picker, `report-bug` the flow in D. Tests:
   `fichero/Tests/Unit/general/Views/RunFailureAlertTests.swift` (each action calls its one route on a stub client).
-- `run.fail.activity-says-the-kind` [GAP] (#6354) — a failed row in Activity (DONE TODAY's line, the popover's error
+- `run.fail.activity-says-the-kind` [PARTIAL] (#6354; built: `ActivityJob.failureLine` in the popover's error line and tooltip, `ActivityRowFailureWordsTests`; not built: the DONE TODAY line, the opened run's heading and its action buttons) — a failed row in Activity (DONE TODAY's line, the popover's error
   line, the opened run's heading) says the failure's `words` first and its `fix` under them, from `failure`, falling back
   to `reason` for a row with none (an engine from before this); the opened run has the same action buttons as the
   alert. Tests: `fichero/Tests/Unit/general/Models/ActivityRowFailureWordsTests`.
