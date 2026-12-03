@@ -110,10 +110,8 @@ extension ContentView {
 
     /// Handles typed source-open requests from inspector/KG/search surfaces.
     ///
-    /// `.reader` requests NAVIGATE — today's behavior, unchanged except the
-    /// mode switch is now gated on `isTakeoverMode` instead of firing
-    /// unconditionally, so the one remaining bespoke takeover (`.research`)
-    /// is the only mode a reader-destined reveal still switches away from.
+    /// `.reader` requests NAVIGATE: they show the inspector and focus it, and no
+    /// longer switch the sidebar mode (no mode is a takeover).
     /// `.preview`/`.both` requests REVEAL (#4834): Preview and/or the
     /// Reader's transcript show the source, through `sourceRevealDocument`,
     /// WITHOUT writing the sidebar mode, `browserSelection`/`detailDocument`,
@@ -131,12 +129,6 @@ extension ContentView {
         let isKnowledgeSurface = request.destination != .reader
 
         if !isKnowledgeSurface {
-            // Navigational surfaces legitimately ask to GO there — switch
-            // out of a bespoke takeover, but never for a knowledge-surface
-            // reveal, which must never move the sidebar.
-            if Self.isTakeoverMode(sidebarMode) {
-                sidebarMode = .library
-            }
             showInspectorSidebar = true
             focusedPane = .inspector
         }

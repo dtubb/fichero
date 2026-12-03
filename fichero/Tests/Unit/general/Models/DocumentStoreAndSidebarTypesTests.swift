@@ -263,8 +263,7 @@ final class DocumentStoreAndSidebarTypesTests: XCTestCase {
 
         XCTAssertTrue(source.contains("case .browser(.comparison):"))
         XCTAssertTrue(source.contains("viewMode = .comparison(nil)"))
-        XCTAssertTrue(source.contains("case .browser(.research):"))
-        XCTAssertTrue(source.contains("sidebarMode = .research"))
+        XCTAssertFalse(source.contains("case .browser(.research):"))
     }
 
     // testSidebarDisclosureRowsDisableNestedInsertionAnimation retired: the

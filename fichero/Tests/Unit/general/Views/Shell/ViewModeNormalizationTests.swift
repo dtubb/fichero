@@ -52,26 +52,11 @@ struct ViewModeNormalizationTests {
 
     // MARK: - Regression: the Chat Scope leak (#4705)
 
-    @Test("a selected chat switching to Research no longer keeps a chat view mode")
-    func chatToResearchDropsChatViewMode() {
-        let normalized = ViewModeNormalization.normalizedViewMode(
-            current: .chat(nil),
-            forNewSidebarMode: .research
-        )
-        if case .chat = normalized {
-            Issue.record("expected a non-chat view mode after switching to Research")
-        }
-        if case .comparison = normalized {
-            Issue.record("expected a non-chat view mode after switching to Research")
-        }
-    }
-
     // `chatToKnowledgeGraphDropsChatViewMode` DELETED (#4705 increment 3):
     // `.knowledgeGraph` is no longer a `SidebarMode` case to construct. The
     // regression it pinned (a stale `.chat` view mode surviving a sidebar
     // switch) is still covered generally by
-    // `normalizedResultBelongsToNewMode` above, and concretely for the
-    // surviving takeover mode by `chatToResearchDropsChatViewMode`.
+    // `normalizedResultBelongsToNewMode` above.
 
     // MARK: - Pinned behaviour: unchanged from the pre-#4705 handleSidebarModeChange
 

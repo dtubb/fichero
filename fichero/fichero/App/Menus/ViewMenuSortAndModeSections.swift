@@ -81,7 +81,7 @@ struct PreviewModeSection: View {
             return [.none, .standard, .widescreen]
         case .chat:
             return [.none, .standard, .widescreen]
-        case .workflows, .automation, .activity, .research:
+        case .workflows, .automation, .activity:
             return []
         }
     }

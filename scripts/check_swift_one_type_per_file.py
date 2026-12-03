@@ -511,7 +511,6 @@ KNOWN_VIOLATIONS: dict[str, int] = {
     "Views/Chat/ChatStatusViews.swift": 2,
     "Views/Chat/ChatView+Extensions.swift": 1,
     "Views/Chat/ChatView.swift": 1,
-    "Views/Chat/ChatViewToolbar.swift": 1,
     "Views/Chat/MessageCard.swift": 2,
     "Views/Chat/ModelComparison/ComparisonDetailView+Models.swift": 2,
     "Views/Chat/ModelComparison/ComparisonResultView.swift": 1,

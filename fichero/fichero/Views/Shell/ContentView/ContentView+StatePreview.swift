@@ -96,7 +96,7 @@ extension ContentView {
                 return [.none, .standard]
             }
             return [.none, .standard, .widescreen]
-        case .workflows, .automation, .activity, .research:
+        case .workflows, .automation, .activity:
             return []
         }
     }

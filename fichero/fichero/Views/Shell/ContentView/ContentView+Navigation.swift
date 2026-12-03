@@ -232,55 +232,6 @@ extension ContentView {
         // `.knowledgeGraph` sidebar mode retired; entity/claim browsing
         // lives in the library-wide Entities/Claims tables via the ordinary
         // `.library` routing below.
-        // Research mode intercepts before normal viewMode routing.
-        // The project list lives HERE in the content column (a leading rail),
-        // NOT in the shell sidebar — the persistent library sidebar stays
-        // visible like every other mode (sidebar-persistence fix).
-        if sidebarMode == .research {
-            if Self.shouldUseCompactNavigationFlow(horizontalSizeClass: horizontalSizeClass) {
-                // Compact: project list is the root; selecting a project pushes
-                // its workspace, Back returns to the list (#3010).
-                compactInnerModeStack(
-                    title: "Research",
-                    selection: Binding(
-                        get: {
-                            researchService.projects.first {
-                                $0.id == researchService.selectedProjectId
-                            }
-                        },
-                        set: { researchService.selectedProjectId = $0?.id }
-                    )
-                ) {
-                    ResearchProjectListView()
-                        .environment(researchService)
-                } detail: { project in
-                    ResearchWorkspaceView(project: project)
-                        .environment(researchService)
-                }
-            } else {
-                HStack(spacing: 0) {
-                    ResearchProjectListView()
-                        .environment(researchService)
-                        .frame(minWidth: 220, maxWidth: 280)
-
-                    Divider()
-
-                    if let project = researchService.projects.first(where: { $0.id == researchService.selectedProjectId })
-                        ?? researchService.projects.first {
-                        ResearchWorkspaceView(project: project)
-                            .environment(researchService)
-                            .frame(maxWidth: .infinity)
-                    } else {
-                        ContentUnavailableView(
-                            "No Research Project",
-                            systemImage: "flask",
-                            description: Text("Create a project in the list to start researching.")
-                        )
-                        .frame(maxWidth: .infinity)
-                    }
-                }
-            }
-        } else {
         switch viewMode {
         case .library:
             // F3: the pin lives PER split half in the host, so splitting the
@@ -348,8 +299,7 @@ extension ContentView {
             }
 
         // #4705 increment 4a: `.chain`/`.batches`/`.schedule`/`.trigger` never
-        // had a compact-specific push-stack (only `.workflow`/`.research`/
-        // `.activity` did) — the Library pane is ALWAYS the navigator for
+        // had a compact-specific push-stack (only `.workflow`/`.activity` did) — the Library pane is ALWAYS the navigator for
         // them now, same `LibrarySplitPaneHost` pattern as `.chat`/
         // `.workflow`. Their real content (`ChainEditorView`/`BatchRunView`/
         // `ScheduleDetailView`/`TriggerDetailView`, unchanged) moved to the
@@ -390,7 +340,6 @@ extension ContentView {
                                  onSelect: { windowState.activityPick = $0 })
             }
 
-        }
         }
     }
 }

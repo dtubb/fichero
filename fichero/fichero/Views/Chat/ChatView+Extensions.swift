@@ -98,7 +98,7 @@ enum ChatDocumentScope {
 /// host supplies the resolvable targets; each non-empty one becomes a paperclip
 /// menu item that adds its document ids to the chat scope via the same
 /// `attachScopedDocuments` path as drag-drop. Defaults are empty, so hosts
-/// without library context (e.g. ResearchChatPane) simply get the always-present
+/// without library context (e.g. a research-scoped chat) simply get the always-present
 /// "Add Documents…" search sheet.
 struct ChatAttachContext {
     /// The currently-open document (attach → chat with that document).

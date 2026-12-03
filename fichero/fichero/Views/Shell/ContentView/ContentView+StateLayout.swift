@@ -12,49 +12,10 @@ extension ContentView {
         sidebarMode == .library && !isKGLibrarySelection
     }
 
-    /// Whether the toolbar's pane-visibility toggles (library/preview/reader/chat)
-    /// are offered. Pure + `nonisolated` so it is unit-testable off-view (spec:
-    /// panes-workspaces `panes.toolbar.toggles-consistent`).
-    ///
-    /// The toggles show for ANY library selection — Entity and Claim collections
-    /// included, since they are library sub-views hosting the same panes — not only
-    /// non-KG library. Gating the toggle GROUP on `supportsReadingWorkspace` (which
-    /// excludes `isKGLibrarySelection`) made the whole group AND the Workspaces menu
-    /// vanish when Entities/Claims was selected, leaving no toolbar affordance to
-    /// bring panes back (CD 2026-09-13). Selection kind does not belong here.
-    ///
-    /// #4705 "4a-follow" (#4779): EXHAUSTIVE per-mode, the same pattern
-    /// `CompactShellPolicy.route` already uses (`ShellLayoutPolicy.swift`) —
-    /// a new `SidebarMode` case fails to compile here until its toggle
-    /// visibility is decided, rather than silently defaulting. `.library`,
-    /// `.chat` (no-takeover since 2026-08-12), `.workflows` (increment 2
-    /// moved the canvas to Preview; `.chain`/`.batches` share this sidebar
-    /// mode), `.automation` (schedule/trigger, increment 4a) and `.activity`
-    /// (increment 4a) all route through `LibrarySplitPaneHost` in
-    /// `contentView` today — real Library+Preview+Reader panes exist to
-    /// toggle. Gating on `== .library` alone (the old rule) left every
-    /// migrated mode toolbar-toggle-unreachable even after its panes became
-    /// real. Only `.research` is still a bespoke takeover (`contentView`'s
-    /// own `if sidebarMode == .research` intercept, ahead of the `viewMode`
-    /// switch) with no panes to toggle yet — retires with increment 5.
-    nonisolated static func showsPaneToggles(sidebarMode: SidebarMode, compactFlow: Bool) -> Bool {
-        guard !compactFlow else { return false }
-        return !isTakeoverMode(sidebarMode)
-    }
-
-    /// Whether `sidebarMode` is still a bespoke takeover with no real panes
-    /// to toggle (#4850/#4834 — extracted out of `showsPaneToggles` so a
-    /// second call site, the claim-source reveal's mode-switch guard, has
-    /// the SAME source of truth rather than a hand-listed duplicate). Mode-
-    /// only, deliberately independent of `compactFlow` — that axis is a
-    /// layout concern, not a statement about whether THIS mode has real
-    /// panes. Today only `.research` (retires with increment 5/5b — see
-    /// `showsPaneToggles`'s own doc comment for the full history). A
-    /// pinning test asserts this is EXACTLY `.research`; when that flips,
-    /// the test fails and forces removal of both this special-case and the
-    /// mode-switch guard it feeds, in the same commit.
-    nonisolated static func isTakeoverMode(_ sidebarMode: SidebarMode) -> Bool {
-        sidebarMode == .research
+    /// Whether the toolbar offers the pane toggles: every sidebar mode routes through panes, so only the compact
+    /// navigation flow hides them.
+    nonisolated static func showsPaneToggles(compactFlow: Bool) -> Bool {
+        !compactFlow
     }
 
     /// Whether the Workspaces menu is offered. It hosts the Toolbar-Buttons submenu
@@ -94,7 +55,7 @@ extension ContentView {
                 return [.icon, .list]
             }
             return [.icon, .list, .table]
-        case .chat, .automation, .activity, .research:
+        case .chat, .automation, .activity:
             return [.icon]
         }
     }

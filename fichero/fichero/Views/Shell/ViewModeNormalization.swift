@@ -35,20 +35,6 @@ enum ViewModeNormalization {
         case .workflows: return .workflow(nil)
         case .automation: return .automation
         case .activity: return .activity(nil)
-        case .research:
-            // No dedicated AppViewMode case for this takeover mode, but
-            // viewMode still MUST be reset to a neutral default — leaving a
-            // stale .chat/.workflow view behind is exactly the "Chat Scope
-            // leak" this normalization exists to close, because
-            // Preview/Inspector switch on viewMode independently of
-            // sidebarMode. contentView intercepts on sidebarMode itself for
-            // the actual Research surface, and DocumentInspector (what
-            // `.library(nil)` renders) is an honest, correctly-kinded
-            // fallback there — never a WRONG surface the way ChatInspector
-            // was — so .library(nil) (the same neutral default every other
-            // reset falls back to) is safe here. (`.knowledgeGraph` DELETED,
-            // #4705 increment 3 — the KG sidebar mode retired.)
-            return .library(nil)
         }
     }
 
@@ -77,8 +63,6 @@ enum ViewModeNormalization {
             return automationFamilyHolds(view)
         case .activity:
             if case .activity(let selected) = view { return selected != nil }
-            return false
-        case .research:
             return false
         }
     }

@@ -174,7 +174,7 @@ struct ChatView: View {
             switchConversation(conversation)
         }
         // #4705 "5b" seam (planned, not yet wired by a caller — `researchProject`
-        // has no setter that changes it today) / #4817: `ResearchChatPane`
+        // has no setter that changes it today) / #4817: a research-scoped chat
         // always passes `conversation: nil`, so the bridge above never fires
         // for it — its re-scoping signal is `researchProject` changing, and
         // there is no EXISTING `Conversation` to switch to, only a fresh

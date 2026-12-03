@@ -23,7 +23,7 @@ struct LibraryLayoutSection: View {
         switch mode {
         case .library:
             return true
-        case .chat, .workflows, .automation, .activity, .research:
+        case .chat, .workflows, .automation, .activity:
             return false
         }
     }

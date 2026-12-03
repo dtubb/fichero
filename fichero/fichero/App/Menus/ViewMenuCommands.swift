@@ -204,24 +204,7 @@ struct SidebarModeSection: View {
                 }
             }
 
-            // Research (8) + Knowledge Graph (9) menu entries. These exist in the
-            // sidebar mode-icon bar but had dropped out of the View menu, so the
-            // menu items + ⌃⌘8 / ⌃⌘9 shortcuts that surface the entity browser
-            // (OntologyBrowser) went missing — the lost entry point in #1485.
-            if featureManager.isResearchEnabled {
-                SidebarModeButton(
-                    mode: .research,
-                    label: featureManager.badgedFeatureName(
-                        for: .research,
-                        fallback: SidebarMode.research.label
-                    ),
-                    icon: SidebarMode.research.icon,
-                    shortcut: SidebarMode.research.shortcutNumber,
-                    current: currentMode
-                ) {
-                    sidebarMode?.wrappedValue = .research
-                }
-            }
+            // Research mode menu item DELETED (#6952).
             // Knowledge Graph mode menu item DELETED (#4705 increment 3, creative
             // director 2026-09-18: the KG sidebar mode retires — its entity/claim
             // browsing lives in the library-wide Entities/Claims tables now).

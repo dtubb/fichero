@@ -12,7 +12,6 @@ enum SidebarMode: String, CaseIterable {
     case workflows    // 4: Workflow definitions
     case automation   // 5: Schedules + triggers
     case activity       // 6: All workflow runs (running + completed + failed) with logs/errors
-    case research       // 8: Research projects + workspace
     // `.knowledgeGraph` (9) DELETED (#4705 increment 3, creative director
     // 2026-09-18: "The ⌃⌘1…9 Sidebar-mode entries are removed [for KG now;
     // the rest retire with increments 4-6]") — entity/claim browsing lives
@@ -26,7 +25,6 @@ enum SidebarMode: String, CaseIterable {
         case .library: "folder"
         case .chat: "bubble.left.and.bubble.right"
         case .workflows: "bolt"
-        case .research: "flask"
         case .automation: "gearshape.2"
         case .activity: "clock"
         }
@@ -38,7 +36,6 @@ enum SidebarMode: String, CaseIterable {
         case .library: ItemsPane.name
         case .chat: "Chat"
         case .workflows: "Workflows"
-        case .research: "Research"
         case .automation: "Automation"
         case .activity: "Activity"
         }
@@ -52,7 +49,6 @@ enum SidebarMode: String, CaseIterable {
         case .workflows: "4"
         case .automation: "5"
         case .activity: "6"
-        case .research: "8"
         }
     }
 
@@ -66,8 +62,6 @@ enum SidebarMode: String, CaseIterable {
             body = "Chat — ask questions about your documents in a conversation"
         case .workflows:
             body = "Workflows — build and run AI processing pipelines"
-        case .research:
-            body = "Research — research projects and their workspace"
         case .automation:
             body = "Automation — schedules and triggers that run workflows automatically"
         case .activity:
