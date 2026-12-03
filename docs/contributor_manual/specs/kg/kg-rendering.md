@@ -212,12 +212,12 @@ Three rules follow, and most of what is wrong today breaks one of them.
 - `kg.render.timeline-and-map-for-a-project` — **[GAP]** (→ #5037; owned by
   `explore.time.timeline-of-any-set`, `explore.place.map-of-any-set`) the Entities and Claims
   collections can be seen as a timeline and as a map.
-- `kg.render.a-mark-opens-its-statement` — **[BROKEN]** (#5037, #6776) choosing a mark on the
+- `kg.render.a-mark-opens-its-statement` — **[PARTIAL]** (#5037, #6776) choosing a mark on the
   timeline or a pin on the map selects that statement and offers its page. Today both only
   select the statement's first entity (`KGTimelineView.handleTap`, `KGMapView` pin tap); the
   timeline picks the nearest mark by date alone, so a tap in an empty stretch still selects
   something.
-- `kg.render.view-names-say-what-they-are` — **[BROKEN]** (#5037, #6776) the Graph view's help text
+- `kg.render.view-names-say-what-they-are` — **[PARTIAL]** (#5037, #6776) the Graph view's help text
   names a web renderer the view no longer uses, and the Map view's help text says "a visual
   canvas" for what is a geographic map (`KGSurfaceTab.helpText`).
 - `kg.render.views-are-one-click-in-the-reader` — **[PARTIAL]** (#5037, #6776) Graph, Timeline and

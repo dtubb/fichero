@@ -58,7 +58,7 @@ enum ReaderLens: String, CaseIterable, Identifiable, Sendable {
         case .statements: "Statements"
         case .entities: "Entities"
         case .claims: "Claims"
-        case .graph: "Node Graph"
+        case .graph: "Graph"
         case .timeline: "Timeline"
         case .map: "Map"
         case .related: "Related"

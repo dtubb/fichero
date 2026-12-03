@@ -35,6 +35,7 @@ struct KGMapView: View {
     /// reader's Node Graph had this morning. The old lookup stays as the
     /// fallback for hosts that inject no service.
     @Environment(EntityService.self) private var entityService: EntityService?
+    @Environment(ClaimSourceNavigationState.self) private var claimSourceNavigationState: ClaimSourceNavigationState?
 
     @State private var claims: [Components.Schemas.KnowledgeClaim] = []
     @State private var isLoading = false
@@ -169,6 +170,9 @@ struct KGMapView: View {
                         .onTapGesture {
                             if let entityId = located.primaryEntityId {
                                 selectedEntityId = entityId
+                            }
+                            if let request = ClaimSourceRequest.request(for: located.claim, destination: .reader) {
+                                claimSourceNavigationState?.request(request)
                             }
                         }
                 }

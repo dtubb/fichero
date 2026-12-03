@@ -32,7 +32,7 @@ struct ReaderLensInventoryTests {
     @Test("the surfaces that were menu-bar-only are lenses now")
     func graphAndMapAreReachable() {
         let titles = ReaderLens.allCases.map(\.title)
-        #expect(titles.contains("Node Graph"))
+        #expect(titles.contains("Graph"))
         #expect(titles.contains("Map"))
         // And the rest of the built inventory, so a future edit cannot quietly
         // drop one back to menu-only. Transcript is NOT here (2026-08-23):

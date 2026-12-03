@@ -105,11 +105,10 @@ enum KGSurfaceTab: String, CaseIterable, Identifiable {
         case .transcript: return "Transcript — read the document's full text"
         case .digest: return "Statements — every subject-verb-object statement we know about this entity"
         case .graph:
-            return "Graph — entities and their connections as a network "
-            + "(\(KGGraphRendererFramework.selected.displayName))"
+            return "Graph — entities and their connections as a network"
         case .claims: return "Claims — statements extracted from the document, grouped by source"
         case .timeline: return "Timeline — dated entities and events in chronological order"
-        case .map: return "Map — entities laid out on a visual canvas"
+        case .map: return "Map — located statements as pins on a geographic map"
         case .entities: return "Entities — the people, places, and things named in the document"
         case .related:
             return "Related — other documents sharing this one's entities, "
