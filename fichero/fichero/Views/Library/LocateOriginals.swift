@@ -19,11 +19,12 @@ struct FocusedLocateOriginalsButton: View {
     }
 }
 
-/// The Items pane's count of missing originals, a status line below the rows: the engine's sentence, and the last
-/// relink's. It asks for nothing; the ask is the window's alert (`LocateOriginalsPresenter`, #7077).
+/// The Items pane's count of missing originals, a status line below the rows: the engine's sentence for the project,
+/// and the last relink's. It asks the person for nothing (the ask is the window's alert, `LocateOriginalsPresenter`,
+/// #7077) and the engine for nothing: the answer is the one read at open and after a relink, whatever folder is
+/// shown (#6828).
 struct MissingOriginalsCountLine: View {
     let store: OriginalsStore
-    let folderId: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -31,7 +32,7 @@ struct MissingOriginalsCountLine: View {
                 Text(summary).accessibilityIdentifier("library.relinkSummary")
             }
             // The count only: the missing-originals ask is an alert (#7077), never a strip above the rows.
-            if let missing = store.missing, missing.pages > 0 {
+            if let missing = store.projectMissing, missing.pages > 0 {
                 Text(missing.sentence).lineLimit(1).accessibilityIdentifier("library.missingOriginals")
             }
         }
@@ -39,7 +40,6 @@ struct MissingOriginalsCountLine: View {
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12)
-        .task(id: folderId) { await store.loadMissing(folderId: folderId) }
     }
 }
 
@@ -126,13 +126,12 @@ struct LocateOriginalsSheet: View {
 struct LocateOriginalsPresenter: ViewModifier {
     let store: OriginalsStore?
     let actionsService: ActionsService?
-    let folderId: String?
     @Environment(WindowSteps.self) private var steps: WindowSteps?
 
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let store { MissingOriginalsCountLine(store: store, folderId: folderId) }
+                if let store { MissingOriginalsCountLine(store: store) }
             }
             // A notice that asks the person to act is an alert on the window, never a strip in it (#7077).
             .alert(
@@ -145,8 +144,9 @@ struct LocateOriginalsPresenter: ViewModifier {
                 Text(store?.projectMissing?.sentence ?? "")
             }
             .focusedSceneValue(\.originals, store)
-            // At open, the folder this project's originals were last relinked to, with no panel (#5535).
-            .task {
+            // At open, the folder this project's originals were last relinked to, with no panel (#5535). Once for
+            // each open project (its store), which is also the one read the count below the rows shows (#6828).
+            .task(id: store.map(ObjectIdentifier.init)) {
                 guard let store, let actionsService else { return }
                 await store.loadMissing()
                 await store.relinkFromRememberedRoot(actionsService: actionsService, steps: steps)
@@ -161,6 +161,6 @@ struct LocateOriginalsPresenter: ViewModifier {
 }
 
 #Preview("The Items pane's count of missing originals") {
-    MissingOriginalsCountLine(store: OriginalsStore(client: FicheroClient(libraryPath: nil)), folderId: nil)
+    MissingOriginalsCountLine(store: OriginalsStore(client: FicheroClient(libraryPath: nil)))
         .frame(width: 520)
 }

@@ -12,11 +12,14 @@ import Observation
 final class OriginalsStore {
     let client: FicheroClient
 
-    /// The missing originals, or nil when none are (or before they are read).
+    /// The missing originals Locate Originals is open on (the project's, or one folder's), or nil before they are read.
     private(set) var missing: Components.Schemas.MissingOriginals?
-    /// The last answer for the whole project; a folder's read never writes it. The at-open relink and the alert
-    /// read this one, so a folder's answer arriving in between does not decide them (#7077).
+    /// The last answer for the whole project; a folder's read never writes it. It is asked for at open and after a
+    /// relink, never when a folder is selected (#6828). The at-open relink, the alert, the count below the rows and
+    /// each page's own note read this one, so a folder's answer arriving in between does not decide them (#7077).
     private(set) var projectMissing: Components.Schemas.MissingOriginals?
+    /// `projectMissing.ids` as a set: every cell asks `isMissing`, and the list is the project's missing pages.
+    private var projectMissingIds: Set<String> = []
     /// What relinking to the chosen folder would do, before it is done.
     private(set) var plan: Components.Schemas.RelinkPlan?
     /// The folder chosen, for the plan and the relink.
@@ -78,8 +81,8 @@ final class OriginalsStore {
         self.client = client
     }
 
-    /// Whether this page's original is missing (`missing.ids`).
-    func isMissing(_ documentId: String) -> Bool { missing?.ids.contains(documentId) ?? false }
+    /// Whether this page's original is missing, by the project's last answer.
+    func isMissing(_ documentId: String) -> Bool { projectMissingIds.contains(documentId) }
 
     /// Read which originals are missing, for the project or one folder.
     func loadMissing(folderId: String? = nil) async {
@@ -89,7 +92,10 @@ final class OriginalsStore {
             ) {
                 let answer = try success.body.json
                 missing = answer
-                if folderId == nil { projectMissing = answer }
+                if folderId == nil {
+                    projectMissing = answer
+                    projectMissingIds = Set(answer.ids)
+                }
             }
         } catch {
             if error.isCancellationError { return }
@@ -151,7 +157,11 @@ final class OriginalsStore {
             try await AuditedAction.run(
                 "document.relink_originals", params: RelinkOriginalsRequest(newRoot: newRoot.path, folderId: folder),
                 actionName: "Locate Originals", actionsService: actionsService, steps: steps,
-                afterChange: { [weak self] in await self?.loadMissing(folderId: folder) }
+                afterChange: { [weak self] in
+                    // A folder's relink changes the project's answer too: both are read again.
+                    if folder != nil { await self?.loadMissing() }
+                    await self?.loadMissing(folderId: folder)
+                }
             )
             summarySentence = Self.summary(
                 relinked: plan.matched.count, of: plan.matched.count + plan.notFound.count + plan.ambiguous.count

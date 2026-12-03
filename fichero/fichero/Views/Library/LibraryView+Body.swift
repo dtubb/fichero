@@ -152,8 +152,7 @@ extension LibraryView {
             }
             // Originals that moved: counted below the rows, asked for in an alert, and Locate Originals (#5672, #7077).
             .modifier(LocateOriginalsPresenter(store: activeLibraryReference?.originalsStore,
-                                               actionsService: activeLibraryReference?.actionsService,
-                                               folderId: shownFolderDocumentId))
+                                               actionsService: activeLibraryReference?.actionsService))
             // The folder's proposed documents, for Items to show (`finddocs.review.items`).
             .modifier(ProposedDocumentsLoader(store: activeLibraryReference?.foundDocumentsStore,
                                               folderId: shownFolderDocumentId,
