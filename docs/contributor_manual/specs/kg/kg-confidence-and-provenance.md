@@ -193,7 +193,7 @@ paid model was used).
   none of its own, and `knowledge._common.stated_confidence` reads a stored figure only when its source is `measured`,
   `rule` or `prior` (`fichero-server/tests/unit/kg/test_confidence_source_is_true.py`). Not built: a Swift test that the
   band draws nothing for an absent figure.
-- `kg.confidence.name-and-mention` — **[PARTIAL]** (#6762, #6385) a name's mention carries the
+- `kg.confidence.name-and-mention` — **[PARTIAL]** (→ #6762, #6385) a name's mention carries the
   tagger's or model's score and the confidence fitted from it; the name carries none of its own
   (a name is as sure as its best mention and its decision). Today `KnowledgeEntity` has no
   confidence field, `upsert_entity` takes none, and the score the taggers return
