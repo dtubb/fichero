@@ -130,6 +130,42 @@ class TestSpecFiguresAreNotPublished:
         assert docs_publication.published_figure_folders(text) == ["assets/activity-pane"]
 
 
+class TestTheSiteScreenshots:
+    """Owner 2026-12-03: the site's screenshots are stored under `docs/assets/screens/`, each
+    under 400 KB. A page that names one that is not there shows a broken picture."""
+
+    def _site(self, tmp_path, monkeypatch, page: str, shots: dict[str, int]):
+        screens = tmp_path / "docs" / "assets" / "screens"
+        screens.mkdir(parents=True)
+        for name, size in shots.items():
+            (screens / name).write_bytes(b"\0" * size)
+        (tmp_path / "docs" / "index.md").write_text(page)
+        monkeypatch.setattr(docs_publication, "ROOT", tmp_path)
+        return "docs_dir: docs\n\nnav:\n  - Home: index.md\n"
+
+    def test_the_site_as_committed_has_no_screenshot_fault(self):
+        assert docs_publication.screenshot_faults((ROOT / "mkdocs.yml").read_text()) == []
+
+    def test_a_screenshot_of_400_kb_or_more_is_reported(self, tmp_path, monkeypatch):
+        text = self._site(tmp_path, monkeypatch, "# Home\n", {"hero.png": 400 * 1024, "reader.png": 400 * 1024 - 1})
+        assert docs_publication.screenshot_faults(text) == ["assets/screens/hero.png is 400 KB; the limit is under 400 KB"]
+
+    def test_a_page_naming_a_screenshot_that_is_not_there_is_reported(self, tmp_path, monkeypatch):
+        page = '![The Reader](assets/screens/reader.png)\n<img src="assets/screens/gone.png" alt="x">\n'
+        text = self._site(tmp_path, monkeypatch, page, {"reader.png": 10})
+        assert docs_publication.screenshot_faults(text) == ["index.md names assets/screens/gone.png, which is not there"]
+
+    def test_a_slot_inside_a_comment_is_not_a_reference(self, tmp_path, monkeypatch):
+        text = self._site(tmp_path, monkeypatch, '<!-- <img src="assets/screens/later.png"> -->\n', {})
+        assert docs_publication.screenshot_faults(text) == []
+
+    def test_a_site_with_no_screens_folder_and_no_reference_has_no_fault(self, tmp_path, monkeypatch):
+        (tmp_path / "docs").mkdir()
+        (tmp_path / "docs" / "index.md").write_text("# Home\n")
+        monkeypatch.setattr(docs_publication, "ROOT", tmp_path)
+        assert docs_publication.screenshot_faults("docs_dir: docs\n\nnav:\n  - Home: index.md\n") == []
+
+
 class TestBothGuardsPassNow:
     def test_docs_paths_exits_zero(self):
         import subprocess
