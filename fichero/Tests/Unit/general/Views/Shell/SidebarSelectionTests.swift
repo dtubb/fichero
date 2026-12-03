@@ -85,8 +85,8 @@ struct SidebarSelectionTests {
         let state = SidebarSelectionState()
         state.selectedItemId = "workflow:wf-1"
         #expect(state.selectedDestination == .workflow("wf-1"))
-        state.selectedDestination = .browser(.research)
-        #expect(state.selectedItemId == "research-browser")
+        state.selectedDestination = .browser(.comparison)
+        #expect(state.selectedItemId == "comparison-browser")
     }
 
     @Test("#2548 restored selection that was never handled is reconciled")
