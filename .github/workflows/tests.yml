@@ -39,9 +39,10 @@ run-name: ${{ inputs.key && format('tests {0}', inputs.key) || '' }}
 
 # local.ci.dispatch-never-cancelled: a run the builder dispatches for a sha has a group of its own per sha, so no push and no
 # dispatch of another sha cancels it; only the push trigger cancels the run before it on the same ref, and never on
-# integration, where a running pass finishes (the engine and Swift jobs outlast the gap between pushes).
+# integration, where every pushed sha has a group of its own (a shared group keeps one pending run and cancels the older
+# pending one, so close pushes lost their verdict), so each sha gets a finished run.
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && format('tests-sha-{0}', inputs.head || github.sha) || format('tests-{0}', github.ref) }}
+  group: ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/integration') && format('tests-sha-{0}', inputs.head || github.sha) || format('tests-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'push' && github.ref != 'refs/heads/integration' }}
 
 jobs:
@@ -223,7 +224,7 @@ jobs:
         working-directory: fichero-builder
         env:
           PYTHONPATH: .
-        run: uv run --no-project --python 3.12 --with pytest python -m pytest tests -q -p no:cacheprovider
+        run: uv run --no-project --python 3.12 --with pytest --with ruff==0.16.6 python -m pytest tests -q -p no:cacheprovider
 
   swift:
     name: Swift build and unit tests
