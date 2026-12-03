@@ -116,6 +116,7 @@ Both issues are already on this milestone (#291); no new issues were needed.
   `TestDocumentMoveAction.test_move_into_descendant_rejected`
   (`fichero-server/tests/unit/api/test_document_actions.py`).
 
+- `move.move-to-copy-to-pickers` — **[PARTIAL]** (#6543; built, not yet run in the app) Move To and Copy To submenus on a sidebar row, an Items-list row and the Edit menu act on the whole selection through the drop's own executor (`applyLibraryDrop`), so refusals read as a drop's do. Each offers the folders most recently chosen (per project), the folder tree, and New Folder… (made at the project's top, then acted into). A drag of the selection is one batch, and a copy is one undo step ("Copy N Items"). Pinned: `MoveCopyToTests`, `LibraryMovePlanTests`.
 - `move.drop-on-a-project-moves` — **[GAP]** (#6547; owner 2026-11-11, needs a decision) a plain drop of a folder onto its own project's header moves it to the project's root; only ⌥ copies. One such drop ran `document.duplicate`, then the sidebar re-rendered for a long time (279 rows in one turn); whether ⌥ was held is the open question.
 - `move.self-drop-is-a-noop` — **[PARTIAL]** (#4980 stays open for the highlight half; #6543) dropping an item on itself moves nothing
   and says why: "N can't be moved into itself" in the drop summary (`sidebarDropOutcomeMessage`), alone or among several
