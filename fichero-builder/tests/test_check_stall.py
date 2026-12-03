@@ -2,6 +2,8 @@
 a paused lane never landed the step a train cleared, and the alert's `resume` did not unpause it."""
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from fichero_builder import journal, queue
@@ -48,7 +50,8 @@ def test_the_alerts_resume_action_unpauses_the_lane(st):
     assert queue.load()[0]["paused"] is False
 
 
-def test_a_chain_held_by_a_file_clash_with_a_slot_free_holds_no_other_chain(st, monkeypatch):
+@pytest.mark.parametrize("waiter", [{"since": 0.0, "busy": False}, {"since": 0.0, "busy": True, "stale": True}], ids=["clash", "stale"])
+def test_a_chain_held_by_a_file_clash_with_a_slot_free_holds_no_other_chain(st, monkeypatch, waiter):
     """The stall: seg-x waited for a ladder slot because its batch shared a file with a running ladder, a slot free; every other ready
     chain waited behind it (`... already waits for a ladder slot`), and no check started for two hours."""
     from fichero_builder import __main__ as cli
@@ -58,7 +61,7 @@ def test_a_chain_held_by_a_file_clash_with_a_slot_free_holds_no_other_chain(st, 
     fake = Fake()
     fake.procs.chain = lambda lane_, step, stage: {"ok": True, "head": step["head"], "why": "", "findings": ""}
     chains = {"pool": queue.ThreadPoolExecutor(max_workers=9)}
-    monkeypatch.setattr(work, "SLOT_WAITING", {"seg-x": {"since": 0.0, "busy": False}})
+    monkeypatch.setattr(work, "SLOT_WAITING", {"seg-x": waiter})  # stale: the check-stall watchdog dropped it from the gate
     try:
         queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None, chains=chains)
         assert "ext" in chains, "a wait on a file clash is seg-x's own: ext takes the free slot's worker"
@@ -107,3 +110,43 @@ def test_a_runner_the_probe_finds_reachable_ends_its_outage_and_its_dead_mark(tm
     queue.count_slots(tmp_path, probe=probe, now=1000.0)
     assert set(json.loads((tmp_path / "s" / "runners-down.json").read_text())) == {"m4:~/g"}, "air answered: its outage ends"
     assert set(check_tool._DEAD) == {"m4:~/g"}, "air is tried again at once; m4 stays marked"
+
+
+@pytest.fixture
+def stalled(st, monkeypatch):
+    """m1's step done since t0, one chain waiting on a `busy` slot, the runner answering but marked dead with an open outage."""
+    import json
+
+    from fichero_builder import check_tool, work
+    _set(False, state="done", head="h1", entered_at=1000.0)
+    monkeypatch.setattr(queue, "RUNNERS", {"air:~/g": {"runner": "air:~/g", "reachable": True}, "m4:~/g": {"runner": "m4:~/g", "reachable": False}})
+    monkeypatch.setattr(work, "SLOT_WAITING", {"seg-x": {"since": 0.0, "busy": True}})
+    monkeypatch.setattr(check_tool, "_DEAD", {"air:~/g": 1.0})
+    (journal.STATE / "runners-down.json").write_text(json.dumps({"air:~/g": {"since": "x", "alert": ""}}))
+    return st
+
+
+def test_no_check_for_half_an_hour_with_a_step_done_and_runners_answering_is_one_alert_and_a_self_heal(stalled):
+    """2026-12-03 16:00-18:00: no check started for two hours, 30 steps done, the runners idle and answering; nothing said so."""
+    import json
+
+    from fichero_builder import check_tool, work
+    assert queue.check_stall(now=1000.0 + queue.CHECK_STALL_S - 1) is None, "under half an hour: quiet"
+    aid = queue.check_stall(now=1000.0 + queue.CHECK_STALL_S + 1)
+    assert aid and [r["id"] for r in journal.read() if r["event"] == "alert"] == [aid]
+    assert work.SLOT_WAITING["seg-x"].get("stale") is True, "the busy waiter no longer holds the other chains"
+    assert check_tool._DEAD == {} and json.loads((journal.STATE / "runners-down.json").read_text()) == {}, "the answering runner is back"
+    assert [r for r in journal.read() if r["event"] == "loop" and r.get("state") == "check-stall-healed"]
+    assert queue.check_stall(now=1000.0 + 2 * queue.CHECK_STALL_S) is None, "one alert per silence"
+
+
+def test_a_check_that_starts_ends_the_silence_and_answers_its_alert(stalled):
+    aid = queue.check_stall(now=1000.0 + queue.CHECK_STALL_S + 1)
+    journal.append("queue", lane="m1", step="1", state="checking", detail="")
+    assert queue.check_stall(now=time.time() + 60) is None
+    assert any(r["event"] == "alert-answer" and r["id"] == aid for r in journal.read())
+
+
+def test_no_answering_runner_is_no_check_stall(stalled, monkeypatch):
+    monkeypatch.setattr(queue, "RUNNERS", {"m4:~/g": {"runner": "m4:~/g", "reachable": False}})
+    assert queue.check_stall(now=1000.0 + queue.CHECK_STALL_S + 1) is None, "every runner down is the runner-down alert's, not this one"

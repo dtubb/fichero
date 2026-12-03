@@ -1367,7 +1367,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                  and not x["steps"][x["cursor"]].get("retry_of")]  # #6506 still: an alert's retry never goes before a fresh done
         # owner 2026-11-27 (lanes stay 9): a chain takes a worker only when no other chain already waits for a ladder slot; ready checks
         # wait here, in waiting_since order, instead of pinning workers in the slot wait (9 workers on 4 slots: up to 5 pinned)
-        slot_wait = [x for x, w in dict(work.SLOT_WAITING).items() if x != lane["id"] and w["busy"]]  # a file clash with a free slot holds only its own chain
+        slot_wait = [x for x, w in dict(work.SLOT_WAITING).items() if x != lane["id"] and w["busy"] and not w.get("stale")]  # a file clash with a free slot holds only its own chain; a stale waiter (check_stall) none
         if free <= 0 or len(older) >= free or slot_wait:  # #6506: held HERE (one row per head), never queued FIFO in the pool
             if (told := (str(journal.STATE), lane["id"], s.get("head", ""))) not in WAIT_TOLD:  # one row per head and process: a restarted loop says it again
                 WAIT_TOLD.add(told)
@@ -2197,6 +2197,46 @@ def heartbeat_check(tick_s: float = 30.0, ticks: int = 3, now: float | None = No
     what = f"no loop tick for {int(age)} s (> {ticks} ticks of {tick_s:g} s)" if age is not None else "no loop tick in the journal"
     # ponytail: no action to answer: KeepAlive restarts a dead loop; a wedged one needs the owner (launchctl kickstart -k)
     return alert("loop", "heartbeat", what, str(journal.path()), [])
+
+
+CHECK_STALL_S = 30 * 60
+
+
+def check_stall(now: float | None = None) -> str | None:
+    """2026-12-03 16:00-18:00: no check started for two hours while 30 steps sat at `done` and the runners answered. No `checking`
+    row for CHECK_STALL_S since the later of the last one and the oldest `done` step, with a runner whose latest row is reachable,
+    is one alert per silence (a later `checking` row answers it), and a self-heal with one `check-stall-healed` row: the chains
+    waiting for a busy ladder slot no longer hold the others (marked stale; the gate in tick_lane skips them), and every runner's
+    down mark is cleared, the reachable ones' outages ended. Returns the new alert's id, or None."""
+    from fichero_builder import check_tool
+    t = _now() if now is None else now
+    rows = journal.read_cached(markers=(b'"checking"', b'"check-stall"', b'"alert-answer"'))
+    ts = lambda r: time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))  # noqa: E731
+    i = next((k for k in range(len(rows) - 1, -1, -1) if rows[k].get("event") == "queue" and rows[k].get("state") == "checking"), -1)
+    mine = [r for r in rows[i + 1:] if r.get("event") == "alert" and r.get("step") == "check-stall"]
+    done_since = [s.get("entered_at", t) for x in load() for s in x["steps"] if s["state"] == "done"]
+    since = max(ts(rows[i]) if i >= 0 else 0.0, min(done_since, default=0.0))
+    if not done_since or t - since < CHECK_STALL_S:
+        answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
+        for r in rows[:i]:  # a check started: the silence's alert is answered
+            if r.get("event") == "alert" and r.get("step") == "check-stall" and r.get("id") not in answered:
+                journal.append("alert-answer", id=r["id"], action="check-back", ok=True, detail="a check started again")
+        return None
+    up = [n for n, r in dict(RUNNERS).items() if r.get("reachable")]
+    if not up or mine:
+        return None  # every runner down is the runner-down alert's; this silence is already said
+    stale = [n for n, w in dict(work.SLOT_WAITING).items() if w.get("busy")]
+    for n in stale:
+        work.SLOT_WAITING.get(n, {})["stale"] = True
+    check_tool._DEAD.clear()
+    for n in up:
+        check_tool._remote_back(n)
+    waiting = len(done_since)
+    aid = alert("loop", "check-stall", f"no check started for {int((t - since) / 60)} min with {waiting} step(s) done and {len(up)} runner(s) "
+                f"answering; dropped {len(stale)} slot waiter(s) from the gate and revived the runners", str(journal.path()), [])
+    journal.append("loop", state="check-stall-healed", alert=aid, slot_waiters=stale, runners=up,
+                   detail=f"{len(stale)} slot waiter(s) no longer hold the chains; runner down marks cleared")
+    return aid
 
 
 def restart_loop(root, tick_s: float = 30.0) -> int:
@@ -3702,6 +3742,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         if root:
             reload_rules(root)  # #6589
             follow_capacity(root, workers_n, count_slots(root))
+            check_stall()  # after the probe: it reads the runners' rows
             publish_all(root, out)  # #6851
         if heartbeat:  # after a reboot the lanes' sessions come back in new panes (run.loop-launchd)
             for m in repane():
