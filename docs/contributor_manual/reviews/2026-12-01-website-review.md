@@ -62,7 +62,7 @@ Status: **done** = changed in this step (section 4); **open** = not changed, wit
 | 12 | The published release notes carry internal matter: issue numbers, `/api/` routes, environment variables, a named university cluster and its scheduler, one personal name. | internal | open: the source is `RELEASE_NOTES.md`; a public digest (the first bullets of each release) would need a ruling on what a release note is for |
 | 13 | Every generated reference page opens with "AI Drafted (Not reviewed)". True, but on 194 pages it reads as a warning against the whole reference. | wrong tone | open: one line in the generator; whether to keep the mark is the owner's |
 | 14 | Workflow descriptions in the reference index are internal in voice ("Step 2 of the discrete import-artifacts pipeline"). | internal | open: preset descriptions live in the engine's seed data |
-| 15 | `docs/assets/activity-pane/` (13 figures for one spec) is published with the site's assets although only a spec uses it. One figure has a rendering fault (a coloured block on the right). | internal | open: moving the folder under the contributor manual changes a spec's image paths |
+| 15 | `docs/assets/activity-pane/` (13 figures for one spec) is published with the site's assets although only a spec uses it. One figure has a rendering fault (a coloured block on the right). | internal | done 2026-12-03: `mkdocs.yml` excludes the folder from the build; it stays where the spec cites it, and `scripts/check_docs_publication.py` fails on an asset folder the config does not exclude |
 | 16 | `site_description` said "document library ... using workflows"; it did not say archives, handwriting or transcription. | stale | done |
 | 17 | Comments in `mkdocs.yml` describe a `user/`, `contributor/`, `ai/` layout and exclude seven `user/guide/` folders that no longer exist. | stale | done |
 | 18 | `docs/README.md` links to `user_manual/` pages that are not in the repository. | stale | open: it is the GitHub folder page, not a site page; out of this step |
@@ -92,4 +92,4 @@ Status: **done** = changed in this step (section 4); **open** = not changed, wit
    is marked AI drafted. When the manual is ready it replaces that page.
 5. **The "AI Drafted" mark** on every reference page (finding 13) and the internal voice of the workflow
    descriptions (finding 14).
-6. **The spec figures under `docs/assets/`** (finding 15).
+6. **The spec figures under `docs/assets/`** (finding 15). Done 2026-12-03: not built.
