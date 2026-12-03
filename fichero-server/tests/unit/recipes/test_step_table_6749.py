@@ -20,7 +20,7 @@ from tests.unit.recipes.test_bakeoff_readers import (  # noqa: F401  (fixtures)
     homes,
     no_apple_vision,
 )
-from tests.unit.recipes.test_bakeoff_readers import _corrected
+from tests.unit.recipes.test_bakeoff_readers import _corrected, _page as _made_page
 
 
 def _page(doc, distance: int) -> dict:
@@ -79,3 +79,11 @@ def test_a_model_with_no_measurement_is_listed_with_why(db, tmp_path, pages):
 def test_a_step_with_no_scorer_is_refused_naming_the_steps_that_have_one(db, tmp_path):
     with pytest.raises(bakeoff.BakeoffRefused, match="read-a-line"):
         bakeoff.step_table(db, tmp_path, "find-names-tag-words")
+
+
+def test_a_model_evaluated_only_on_uncorrected_pages_is_not_a_row(db, tmp_path, pages, folder):
+    plain = [_made_page(db, tmp_path, f"u{i}", folder) for i in range(2)]
+    _keep(PPOCR, pages, 2, 10)
+    _keep(MEDIEVAL, plain, 1, 10)
+    table = bakeoff.step_table(db, tmp_path, "read-a-line")
+    assert {r["card"] for r in table["rows"]} == {PPOCR}

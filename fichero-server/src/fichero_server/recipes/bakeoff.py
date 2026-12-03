@@ -559,20 +559,20 @@ def step_table(db: Any, library: Path, step: str) -> dict[str, Any]:
     holds an evaluation on this project's ground-truth pages, scored by the bake-off's own `_scored_row` (error rate,
     speed), with its cost for 1000 pages, and the cheapest model within the noise band named and proposed by `recommend`.
     A model with an evaluation that did not measure is listed with why; a model never run on these pages is not a row."""
-    from fichero_server.models import Document
     from fichero_server.recipes.project import read_noise_band
     from fichero_server.training.evaluation import model_evaluations
 
     if step not in SCORED_STEPS:
         raise BakeoffRefused(f"no scorer for the step '{step}' yet: the steps scored are {', '.join(SCORED_STEPS)}")
     pool = list({c.id: c for c in [*all_seed_cards(), *cloud_readers()]}.values())
+    truth = set(person_made_pages(db))
     rows = []
     for card in pool:
         reader, model, provider = _reader_of(card)
         if reader is None or model is None:
             continue
         kept = [e for e in model_evaluations(model, reader)
-                if (pages := [p for p in e.get("pages") or [] if isinstance(p, str)]) and db.query_in(Document, "id", pages)]
+                if (pages := [p for p in e.get("pages") or [] if isinstance(p, str)]) and truth.issuperset(pages)]
         if not kept:
             continue
         cost = _cost(card, provider, model, TABLE_PAGES)
