@@ -655,3 +655,42 @@ class TestImagePreviewRoute:
         db.save(doc)
         r = client.get(f"/api/images/{doc.id}/preview")
         assert r.status_code == 404
+
+
+class TestFourRotationsReturnTheOriginal:
+    """#7210: four quarter turns, each through the route, leave the page as the photograph was."""
+
+    @pytest.mark.parametrize("angle", [90, -90])
+    def test_four_quarter_turns_render_the_original(self, client, db, tmp_path, angle):
+        from PIL import ImageChops
+
+        from fichero_server.db.storage import resolve_edited_source
+
+        doc = _make_image_doc(db, tmp_path, name=f"turns{angle}.png", size=(80, 50))
+        original = Image.open(doc.path).convert("RGB")
+        for turn in range(1, 5):
+            reply = client.post(f"/api/images/{doc.id}/operations/rotate", json={"angle": angle})
+            assert reply.status_code == 200
+            shown = Image.open(resolve_edited_source(doc, db)).convert("RGB")
+            assert shown.size == (original.size if turn % 2 == 0 else original.size[::-1]), turn
+        assert ImageChops.difference(shown, original).getbbox() is None
+
+    def test_four_turns_of_a_photograph_with_an_exif_orientation(self, client, db, tmp_path):
+        from PIL import ImageChops, ImageOps
+
+        from fichero_server.db.storage import resolve_edited_source
+
+        path = db.path.parent / "files" / "exif.jpg"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        photo = Image.effect_noise((80, 50), 60).convert("RGB")
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        photo.save(path, format="JPEG", exif=exif)
+        doc = Document(name="exif.jpg", path=str(path), file_type=FileType.image)
+        db.save(doc)
+        upright = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+        for _ in range(4):
+            assert client.post(f"/api/images/{doc.id}/operations/rotate", json={"angle": -90}).status_code == 200
+        shown = Image.open(resolve_edited_source(doc, db)).convert("RGB")
+        assert shown.size == upright.size
+        assert ImageChops.difference(shown, upright).getbbox() is None
