@@ -25,11 +25,10 @@ from fichero_server.workflows.tools._entity_run_index import (
     claim_suppression_rules, claims_of_document, entities_of_type, id_by_lowered_name, index_claim_written, first_named, index_entity_removed, index_entity_written, is_rejected,
     note_source_page, record_source_page, resolution_rules, row_of, run_index, save_indexed,
 )
-from fichero_server.knowledge._common import is_bare_is_a_copula
+from fichero_server.knowledge._common import CONFIDENCE_SOURCES, is_bare_is_a_copula
 from fichero_server.knowledge.svo_quality import is_pronoun_subject
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import (
-    CONFIDENCE_SOURCES,
     AttributionRole,
     AttributionStep,
     ClaimCurationState,
