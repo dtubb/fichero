@@ -273,7 +273,9 @@ extension SidebarItemRow {
                         failed += moveIds.count
                     }
                 } else {
-                    DragDropLog.refused("sidebar-row-move", reason: "no library bound to this window (folder \(folderId))")
+                    DragDropLog.refused(
+                        "sidebar-row-move", reason: "no library bound to this window (folder \(folderId))"
+                    )
                     failed += moveIds.count
                 }
             }

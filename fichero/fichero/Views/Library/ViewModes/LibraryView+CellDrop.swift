@@ -299,48 +299,13 @@ extension LibraryView {
         }
         let bareIds = prefixedIDs.map { extractActualId(from: $0) }.filter { !$0.isEmpty }
         windowState.dropErrorMessage = nil
-        var failures: [String] = []
-        var ids = bareIds
-        var refusals = SidebarDropSkipSummary()
-        if operation == .move {
-            // The whole selection (folders and documents together) is ONE audited move batch, one undo
-            // step; a drop into itself or its own child is refused in words (#6543).
-            let plan = libraryMovePlan(
-                draggedIds: bareIds, intoFolderId: folder.id, documents: sidebarAllCachedDocuments(in: documentStore)
-            )
-            ids = plan.ids
-            refusals = plan.skips
-            if !ids.isEmpty,
-               case .failed(let reason) = await moveLibraryItemsIntoFolder(
-                ids, folderId: folder.id, library: library, steps: windowState.steps
-               ) {
-                failures = [reason]
-                cellDropLogger.error(
-                    "move into \(folder.id, privacy: .public) failed: \(reason, privacy: .public)"
-                )
-            }
-        } else {
-            // #4980: refused before any copy or alias is attempted.
-            ids = bareIds.filter { !sidebarDropIsSelfTarget(draggedId: $0, targetId: folder.id) }
-            refusals.selfDrop = bareIds.count - ids.count
-            for id in ids {
-                switch await applyLibraryItemDropOperation(
-                    operation, documentId: id, intoFolderId: folder.id, library: library, steps: windowState.steps
-                ) {
-                case .applied:
-                    break
-                case .failed(let reason):
-                    failures.append(reason)
-                    let verb = String(describing: operation)
-                    cellDropLogger.error(
-                        """
-                        \(verb, privacy: .public) of \(id, privacy: .public) \
-                        into \(folder.id, privacy: .public) failed: \(reason, privacy: .public)
-                        """
-                    )
-                }
-            }
+        let result = await applyLibraryDrop(
+            operation, draggedIds: bareIds, intoFolderId: folder.id, library: library, steps: windowState.steps
+        )
+        for failure in result.failures {
+            cellDropLogger.error("drop into \(folder.id, privacy: .public) failed: \(failure, privacy: .public)")
         }
+        let (ids, failures, refusals) = (result.ids, result.failures, result.skips)
         await documentStore.refresh()
 
         if refusals.total > 0 {

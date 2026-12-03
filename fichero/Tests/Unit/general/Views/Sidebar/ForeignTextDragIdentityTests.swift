@@ -1,6 +1,6 @@
+@testable import fichero
 import UniformTypeIdentifiers
 import XCTest
-@testable import fichero
 
 /// #4530 — a plain-text drag from another app (a selected sentence) is not
 /// taken as one of our own drags: it registers no `ficheroDragItem`, carries no
