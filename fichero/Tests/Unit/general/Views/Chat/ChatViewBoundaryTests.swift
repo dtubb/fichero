@@ -40,25 +40,6 @@ final class ChatViewBoundaryTests: XCTestCase {
         XCTAssertTrue(chrome.contains("visibleConversations.map"))
     }
 
-    func testResearchChatPaneScopesConversationsToProjectFolder() throws {
-        let source = try Self.appSource("Views/Chat/Research/ResearchChatPane.swift")
-
-        XCTAssertTrue(source.contains("conversationFolderPath: Self.conversationFolderPath(for: project)"))
-        XCTAssertEqual(
-            ResearchChatPane.conversationFolderPath(
-                for: ResearchProject(
-                    id: "proj-7",
-                    name: "Research",
-                    description: "",
-                    status: .active,
-                    createdAt: Date(timeIntervalSince1970: 0),
-                    updatedAt: Date(timeIntervalSince1970: 0)
-                )
-            ),
-            "/research/proj-7"
-        )
-    }
-
     // MARK: - #4817: the dock's stale-conversation bridge
 
     /// The dock mount (`PaneSpec.swift`'s `chatSurface`) re-renders `ChatView`
@@ -78,7 +59,7 @@ final class ChatViewBoundaryTests: XCTestCase {
         XCTAssertTrue(source.contains("switchConversation(conversation)"))
     }
 
-    /// `ResearchChatPane` always passes `conversation: nil`, so the bridge
+    /// A research-scoped chat passes `conversation: nil`, so the bridge
     /// above never fires for it — its re-scoping signal is `researchProject`
     /// changing, which needs a PARALLEL observer, not the identical one.
     func testChatViewObservesResearchProjectChangesAndResetsToAFreshConversation() throws {

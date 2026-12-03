@@ -31,10 +31,10 @@ struct LibraryPaneNeverMountsModeSurfaceTests {
     /// bespoke takeover view the #4705 review inventoried, minus
     /// `WorkflowEditor(` (increment 2), `OntologyBrowser(` (increment 3), and
     /// `BatchRunView(`/`ChainEditorView(`/`ScheduleDetailView(`/
-    /// `TriggerDetailView(`/`ActivityWindowLauncherView(` (increment 4a).
-    /// Shrinks by one more when increment 5 lands.
+    /// `TriggerDetailView(`/`ActivityWindowLauncherView(` (increment 4a), and
+    /// `ResearchWorkspaceView(` (#6952, the Research mode deleted).
     private static let allowedTakeovers = [
-        "ResearchWorkspaceView(", "ComparisonDetailView(",
+        "ComparisonDetailView(",
     ]
 
     /// The bare identifier — not just a constructor call — must not appear
@@ -47,7 +47,9 @@ struct LibraryPaneNeverMountsModeSurfaceTests {
     /// not just who calls its named type, before deleting it).
     /// `ActivityWindowLauncherView` (increment 4a) joins `OntologyBrowser`
     /// (increment 3) here.
-    private static let deletedBareIdentifiers = ["OntologyBrowser", "ActivityWindowLauncherView"]
+    private static let deletedBareIdentifiers = [
+        "OntologyBrowser", "ActivityWindowLauncherView", "ResearchWorkspaceView",
+    ]
 
     private static let navigationFile = "Views/Shell/ContentView/ContentView+Navigation.swift"
 

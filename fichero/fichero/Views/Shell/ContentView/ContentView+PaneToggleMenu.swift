@@ -41,7 +41,6 @@ extension ContentView {
     @ViewBuilder
     var paneToggleMenuSection: some View {
         if Self.showsPaneToggles(
-            sidebarMode: sidebarMode,
             compactFlow: Self.shouldUseCompactNavigationFlow(horizontalSizeClass: horizontalSizeClass)
         ) {
             let items = LibraryPaneToggleModel(paneVisibility: paneVisibility)

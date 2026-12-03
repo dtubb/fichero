@@ -112,16 +112,6 @@ final class SidebarWorkspaceNodeTests: XCTestCase {
         XCTAssertTrue(source.contains("itemRegistry.createWorkspace = createNewWorkspace"))
     }
 
-    /// #4705 "5a": the redundant workspace-creation UI is gone from
-    /// `ResearchProjectListView` — `createNewWorkspace()`/the registry above
-    /// was already the real, wired create path.
-    func testResearchProjectListViewHasNoWorkspaceUI() throws {
-        let source = try appSource("Views/Chat/Research/ResearchProjectListView.swift")
-        XCTAssertFalse(source.contains("workspacesSection"))
-        XCTAssertFalse(source.contains("newWorkspaceForm"))
-        XCTAssertFalse(source.contains("showingNewWorkspace"))
-    }
-
     /// Runner note (base reds since 2026-12-04 18:14, when the Swift tests moved to the
     /// M4 Air's test account): every source-reading test here went red while every
     /// assertion held against the source. This file therefore finds the app source
