@@ -256,7 +256,7 @@ class TestSaveClaimAutoAttribution:
 
     def test_rule_confidence_origin(self):
         # When the extractor flagged SVO synthesis, confidence_origin
-        # should be "heuristic" — surfaces in the inspector so users
+        # should be "rule" — surfaces in the inspector so users
         # can audit which claims came from the LLM directly vs which
         # were filled in by our local SVO fallback.
         with tempfile.TemporaryDirectory() as tmp:

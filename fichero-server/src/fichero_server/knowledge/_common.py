@@ -29,7 +29,9 @@ this consolidation:
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, get_args
+
+from fichero_server.models.knowledge import ConfidenceSource
 
 if TYPE_CHECKING:  # pragma: no cover
     from fichero_server.models.knowledge import KnowledgeClaim, ProvenanceKind
@@ -98,8 +100,9 @@ def compose_claim_sentence(
     return f"{subject_text} {pred}{suffix}".strip()
 
 
-#: What may produce a stored confidence. A person's decision is a state, not a source.
-CONFIDENCE_SOURCES = ("measured", "rule", "prior")
+#: What may produce a stored confidence; the one definition is `models.knowledge.ConfidenceSource`.
+#: A person's decision is a state, not a source.
+CONFIDENCE_SOURCES: tuple[str, ...] = get_args(ConfidenceSource)
 
 
 def stated_confidence(confidence: float | None, source: str | None) -> float | None:

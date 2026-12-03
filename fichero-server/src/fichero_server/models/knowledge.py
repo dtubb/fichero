@@ -535,7 +535,6 @@ class AttributionRole(str, Enum):
 #: was measured, or the maker's measured precision. Absent (None) means nobody measured it. A person's decision is a
 #: state (`curation_state`), never a source.
 ConfidenceSource = Literal["measured", "rule", "prior"]
-CONFIDENCE_SOURCES: frozenset[str] = frozenset(ConfidenceSource.__args__)
 
 
 class EvidentialDateRange(BaseModel):
@@ -1772,10 +1771,12 @@ class KnowledgeClaim(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _unmeasured_without_a_true_source(cls, data):
-        """A figure is kept only with a source from `CONFIDENCE_SOURCES` (#6761,
+        """A figure is kept only with a source from `ConfidenceSource` (#6761,
         `kg.confidence.source-is-true`). A row an older build wrote ('llm', 'heuristic', 'corroboration',
         none at all, beside a 0.5 chosen in code) reads as unmeasured; the stored row is not rewritten."""
-        if isinstance(data, dict) and data.get("confidence_source") not in CONFIDENCE_SOURCES:
+        from fichero_server.knowledge._common import stated_confidence
+
+        if isinstance(data, dict) and stated_confidence(1.0, data.get("confidence_source")) is None:
             data = {**data, "confidence": None, "confidence_source": None}
         return data
 
@@ -2202,7 +2203,7 @@ class KnowledgeClaim(BaseModel):
         default=None,
         description=(
             "What produced the `confidence` value: 'measured', 'rule' or 'prior' "
-            "(`knowledge._common.CONFIDENCE_SOURCES`), absent when nothing "
+            "(`models.knowledge.ConfidenceSource`), absent when nothing "
             "measured it. A stored row whose source is not one of those reads "
             "as unmeasured (`knowledge._common.stated_confidence`)."
         ),

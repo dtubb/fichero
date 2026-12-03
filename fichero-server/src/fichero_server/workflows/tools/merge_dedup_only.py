@@ -97,11 +97,6 @@ def _scoped_claims(db, scoped_doc_ids: set[str]) -> list[KnowledgeClaim]:
     ]
 
 
-def _demoted_confidence(confidence: float | None) -> float | None:
-    """Cap a figure at 0.2; an unmeasured claim keeps no figure (#6761, `kg.confidence.no-made-up-figure`)."""
-    return None if confidence is None else min(confidence, 0.2)
-
-
 def _claim_target_state(
     claim: KnowledgeClaim,
     action: ClaimSuppressionRuleAction,

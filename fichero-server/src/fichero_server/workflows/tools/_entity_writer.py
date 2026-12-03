@@ -20,11 +20,10 @@ from functools import lru_cache, wraps
 from typing import Optional
 
 from fichero_server.db import Database
-from fichero_server.knowledge._common import is_bare_is_a_copula
+from fichero_server.knowledge._common import CONFIDENCE_SOURCES, is_bare_is_a_copula
 from fichero_server.knowledge.svo_quality import is_pronoun_subject
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import (
-    CONFIDENCE_SOURCES,
     AttributionRole,
     AttributionStep,
     ClaimCurationState,

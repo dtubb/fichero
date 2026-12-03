@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from fichero_server.models.knowledge import CONFIDENCE_SOURCES, KnowledgeClaim
+from fichero_server.knowledge._common import CONFIDENCE_SOURCES
+from fichero_server.models.knowledge import KnowledgeClaim
 
 
 def test_closed_vocabulary():
-    assert CONFIDENCE_SOURCES == {"measured", "rule", "prior"}
+    assert CONFIDENCE_SOURCES == ("measured", "rule", "prior")
 
 
 @pytest.mark.parametrize("source", sorted(CONFIDENCE_SOURCES))
