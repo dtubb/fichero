@@ -131,149 +131,166 @@ struct ZoomableImagePreview: View {
 
     private var body0: some View {
         VStack(spacing: 0) {
-            ZStack(alignment: .bottom) {
-                Group {
-                    if renderedImage != nil || url != nil {
-                        ImageWithCursorTracking(
-                            url: url,
-                            overrideImage: renderedImage,
-                            scale: $scale,
-                            cursorPosition: $cursorPosition,
-                            imageSize: $imageSize,
-                            visibleRect: $visibleRect,
-                            minScale: minScale,
-                            maxScale: maxScale,
-                            loupeEnabled: loupeEnabled,
-                            loupeLocked: loupeLocked,
-                            loupeMagnification: $loupeMagnification,
-                            loupeSize: $loupeSize,
-                            coordinator: $imageCoordinator,
-                            // Nil inside the iPhone's item pages: the recogniser never begins there.
-                            onPageStep: isCompact ? nil : turnPage
-                        )
-                    } else {
-                        ContentUnavailableView(
-                            "Image Preview",
-                            systemImage: "photo",
-                            description: Text("The image could not be loaded.")
-                        )
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(white: 0.88, opacity: 1.0))
-                // Tap the image to go true full-screen on iPhone and iPad
-                // (#2607; extended to iPad regular width for #2520).
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    if hasImage {
-                        showingFullScreen = true
-                    }
-                }
-                // At regular width a horizontal swipe on a fitted page turns to the previous or next image
-                // (#6559, `onPageStep` above, read on the image's own scroll view); it replaced the blue prev/next
-                // buttons (#2420). VoiceOver's way to the same steps, now that the buttons are gone. One accessibilityActions
-                // block: a second chained accessibilityAction(named:) matches two SwiftUI overloads and the iOS build stops.
-                .accessibilityActions {
-                    Button("Previous image") { previousAction?() }
-                    Button("Next image") { nextAction?() }
-                }
-                .overlay { if isTurningPage { PageTurnSpinner() } }
-
-            }
-
+            imageArea
             // Bottom-anchored mini-toolbar (#3060 / #2670): matches the macOS
             // ReaderToolbar and every other pane bar — content above, bar below.
             Divider()
-
-            MiniToolbar {
-                Spacer(minLength: 0)
-                if isCompact {
-                    Text("\(Int(scale * 100))%")
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-
-                    if hasImage {
-                        Button {
-                            showingFullScreen = true
-                        } label: {
-                            Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.leading, 8)
-                        .accessibilityIdentifier("enterFullScreenImage")
-                        .accessibilityLabel("View Full Screen")
-                    }
-                } else {
-                    Button(action: zoomOut) {
-                        Image(systemName: "minus.magnifyingglass")
-                    }
-                    .buttonStyle(.plain)
-                    .help("Zoom Out")
-                    .accessibilityLabel("Zoom Out")
-
-                    Text("\(Int(scale * 100))%")
-                        .font(.caption)
-                        .monospacedDigit()
-                        .frame(width: 50)
-
-                    Button(action: zoomIn) {
-                        Image(systemName: "plus.magnifyingglass")
-                    }
-                    .buttonStyle(.plain)
-                    .help("Zoom In")
-                    .accessibilityLabel("Zoom In")
-
-                    Divider()
-                        .frame(height: 16)
-
-                    Button(action: fitToWindow) {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    }
-                    .buttonStyle(.plain)
-                    .help("Fit to Window")
-                    .accessibilityLabel("Fit to Window")
-
-                    Button(action: actualSize) {
-                        Image(systemName: "1.square")
-                    }
-                    .buttonStyle(.plain)
-                    .help("Actual Size (100%)")
-                    .accessibilityLabel("Actual Size (100%)")
-
-                    // Immersive full-screen entry on iPad regular width too, not
-                    // just iPhone-compact. Reuses the #2607 FullScreenImagePreview
-                    // cover (black background, page-only, zoom) — no parallel
-                    // viewer (#2520; #2487 is a duplicate of this).
-                    if hasImage {
-                        Divider()
-                            .frame(height: 16)
-
-                        Button {
-                            showingFullScreen = true
-                        } label: {
-                            Image(systemName: "viewfinder")
-                        }
-                        .buttonStyle(.plain)
-                        .help("View Full Screen")
-                        .accessibilityIdentifier("enterFullScreenImageRegular")
-                        .accessibilityLabel("View Full Screen")
-                    }
-                }
-
-                Spacer()
-            }
+            bottomBar
         }
         .task(id: documentId) { await preloadImages() }
         // The page arrived (or the load gave up and this view goes): the spinner goes.
         .onAppear { shownDocumentId = documentId }
-        .onChange(of: renderedImage.map(ObjectIdentifier.init)) { shownDocumentId = documentId }
+        .onChange(of: renderedImageID) { shownDocumentId = documentId }
         .onChange(of: url) { shownDocumentId = documentId }
-        .fullScreenCover(isPresented: $showingFullScreen) {
-            FullScreenImagePreview(
-                url: url, renderedImage: renderedImage, onPageStep: turnPage, isTurningPage: isTurningPage
-            )
+        .fullScreenCover(isPresented: $showingFullScreen) { fullScreenCover }
+    }
+
+    private var imageArea: some View {
+        ZStack(alignment: .bottom) {
+            imageContent
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(white: 0.88, opacity: 1.0))
+            // Tap the image to go true full-screen on iPhone and iPad
+            // (#2607; extended to iPad regular width for #2520).
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if hasImage {
+                    showingFullScreen = true
+                }
+            }
+            // At regular width a horizontal swipe on a fitted page turns to the previous or next image
+            // (#6559, `onPageStep` above, read on the image's own scroll view); it replaced the blue prev/next
+            // buttons (#2420). VoiceOver's way to the same steps, now that the buttons are gone. Its own modifier: two
+            // chained accessibilityAction(named:) were ambiguous, and an inline block was too much for this body's type check.
+            .modifier(PageStepAccessibilityActions(previous: previousAction, next: nextAction))
+            .overlay { if isTurningPage { PageTurnSpinner() } }
+    }
+    }
+
+    /// The swipe's page step; nil inside the iPhone's item pages, where the recogniser never begins.
+    private var pageStep: ((Int) -> Void)? {
+        if isCompact { return nil }
+        return { step in turnPage(step) }
+    }
+
+    private var imageContent: some View {
+        Group {
+            if renderedImage != nil || url != nil {
+                ImageWithCursorTracking(
+                    url: url,
+                    overrideImage: renderedImage,
+                    scale: $scale,
+                    cursorPosition: $cursorPosition,
+                    imageSize: $imageSize,
+                    visibleRect: $visibleRect,
+                    minScale: minScale,
+                    maxScale: maxScale,
+                    loupeEnabled: loupeEnabled,
+                    loupeLocked: loupeLocked,
+                    loupeMagnification: $loupeMagnification,
+                    loupeSize: $loupeSize,
+                    coordinator: $imageCoordinator,
+                    // Nil inside the iPhone's item pages: the recogniser never begins there.
+                    onPageStep: pageStep
+                )
+            } else {
+                ContentUnavailableView(
+                    "Image Preview",
+                    systemImage: "photo",
+                    description: Text("The image could not be loaded.")
+                )
+            }
         }
+    }
+
+    private var bottomBar: some View {
+        MiniToolbar {
+            Spacer(minLength: 0)
+            if isCompact {
+                Text("\(Int(scale * 100))%")
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+
+                if hasImage {
+                    Button {
+                        showingFullScreen = true
+                    } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.leading, 8)
+                    .accessibilityIdentifier("enterFullScreenImage")
+                    .accessibilityLabel("View Full Screen")
+                }
+            } else {
+                Button(action: zoomOut) {
+                    Image(systemName: "minus.magnifyingglass")
+                }
+                .buttonStyle(.plain)
+                .help("Zoom Out")
+                .accessibilityLabel("Zoom Out")
+
+                Text("\(Int(scale * 100))%")
+                    .font(.caption)
+                    .monospacedDigit()
+                    .frame(width: 50)
+
+                Button(action: zoomIn) {
+                    Image(systemName: "plus.magnifyingglass")
+                }
+                .buttonStyle(.plain)
+                .help("Zoom In")
+                .accessibilityLabel("Zoom In")
+
+                Divider()
+                    .frame(height: 16)
+
+                Button(action: fitToWindow) {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                }
+                .buttonStyle(.plain)
+                .help("Fit to Window")
+                .accessibilityLabel("Fit to Window")
+
+                Button(action: actualSize) {
+                    Image(systemName: "1.square")
+                }
+                .buttonStyle(.plain)
+                .help("Actual Size (100%)")
+                .accessibilityLabel("Actual Size (100%)")
+
+                // Immersive full-screen entry on iPad regular width too, not
+                // just iPhone-compact. Reuses the #2607 FullScreenImagePreview
+                // cover (black background, page-only, zoom) — no parallel
+                // viewer (#2520; #2487 is a duplicate of this).
+                if hasImage {
+                    Divider()
+                        .frame(height: 16)
+
+                    Button {
+                        showingFullScreen = true
+                    } label: {
+                        Image(systemName: "viewfinder")
+                    }
+                    .buttonStyle(.plain)
+                    .help("View Full Screen")
+                    .accessibilityIdentifier("enterFullScreenImageRegular")
+                    .accessibilityLabel("View Full Screen")
+                }
+            }
+
+            Spacer()
+    }
+    }
+
+    /// The picture the page shows, by identity: a new render resets the spinner.
+    private var renderedImageID: ObjectIdentifier? {
+        renderedImage.map { ObjectIdentifier($0) }
+    }
+
+    private var fullScreenCover: some View {
+        FullScreenImagePreview(url: url, renderedImage: renderedImage, onPageStep: { turnPage($0) }, isTurningPage: isTurningPage)
     }
 
     /// A sideways swipe's step (`PageSwipe`): -1 for the previous image in the folder, +1 for the next; at either end
@@ -336,3 +353,16 @@ extension ZoomableImagePreview {
 }
 
 #endif
+
+/// VoiceOver's Previous image and Next image actions on the Source picture (#6559, #2420).
+private struct PageStepAccessibilityActions: ViewModifier {
+    let previous: (() -> Void)?
+    let next: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        content.accessibilityActions {
+            Button { previous?() } label: { Text("Previous image") }
+            Button { next?() } label: { Text("Next image") }
+        }
+    }
+}
