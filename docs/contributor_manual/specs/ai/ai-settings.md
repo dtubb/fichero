@@ -761,7 +761,7 @@ There is no shared picker. At least seven implementations render "choose a model
 | **Document island (REFERENCE)** | `Shell/Toolbar/ModelChipToolbarItem.swift` (`ModelChipToolbarItem` + `ModelFamilyMark` + `ModelPickerRow`) | compact chip → popover | selection-aware (vision vs text tier); loads its own provider cache on menu-open |
 | Workflow bar (per step) | `Shell/Toolbar/WorkflowBarModelPicker.swift` (+ `WorkflowBarModelTier`) | Menu | configured tiers first, then provider-grouped, deduped on **provider+model**, vision flag + cost |
 | Settings | `Settings/AI/AIProviders/AIModelSelectionView.swift` (+ `AIModelCatalog`, `ModelRowView`) | full filtered list | filter (capabilities/mode) + sort (cost/…) + search + add-model — a MANAGEMENT view |
-| Chat toolbar | `Chat/ChatViewToolbar.swift` (`ChatModelPicker`) | Menu | its own |
+| Chat toolbar | `Chat/ChatModelPicker.swift` (`ChatModelPicker`) | Menu | its own |
 | Comparison | `Chat/ModelComparison/ModelPickerSheet.swift` | sheet | its own |
 | Workflow node | `Workflow/Nodes/ModelPicker.swift`, `NodeProviderModelSelector.swift` | inline | its own |
 

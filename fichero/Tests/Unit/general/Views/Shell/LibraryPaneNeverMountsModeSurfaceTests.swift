@@ -34,7 +34,7 @@ struct LibraryPaneNeverMountsModeSurfaceTests {
     /// `TriggerDetailView(`/`ActivityWindowLauncherView(` (increment 4a), and
     /// `ResearchWorkspaceView(` (#6952, the Research mode deleted).
     private static let allowedTakeovers = [
-        "ComparisonDetailView(",
+        "ComparisonDetailView("
     ]
 
     /// The bare identifier — not just a constructor call — must not appear
@@ -48,7 +48,7 @@ struct LibraryPaneNeverMountsModeSurfaceTests {
     /// `ActivityWindowLauncherView` (increment 4a) joins `OntologyBrowser`
     /// (increment 3) here.
     private static let deletedBareIdentifiers = [
-        "OntologyBrowser", "ActivityWindowLauncherView", "ResearchWorkspaceView",
+        "OntologyBrowser", "ActivityWindowLauncherView", "ResearchWorkspaceView"
     ]
 
     private static let navigationFile = "Views/Shell/ContentView/ContentView+Navigation.swift"
