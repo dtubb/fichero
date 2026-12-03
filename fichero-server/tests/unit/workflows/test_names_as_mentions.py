@@ -351,8 +351,9 @@ def test_a_statement_after_the_first_500_characters_is_found_on_the_page(db):
     assert text[claim.source_char_start:claim.source_char_end] == late
 
 
+@pytest.mark.usefixtures("reader")
 @pytest.mark.asyncio
-async def test_a_taggers_score_is_kept_on_each_of_the_names_mentions(client, db, test_package, page, reader, monkeypatch):
+async def test_a_taggers_score_is_kept_on_each_of_the_names_mentions(client, db, test_package, page, monkeypatch):
     """kg.confidence.name-and-mention (#6762): the score the tagger returned for a name is on every mention
     written for it (`mention_score` on the entity's supporting source, `score` in the mention record), and
     a model's name, which carries no score, has none."""
