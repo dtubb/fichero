@@ -110,3 +110,16 @@ reader-overlay-frame-identity, reader-view, reading-markup-annotations, sidebar-
 library-view-modes (77), activity-pane (25), iphone-ipad (13), models-and-compute-window (9), menus-and-commands (7),
 segment-editor (2), affordances-and-commands, catalogue-table and undo-everywhere (1 each). Each is a spec-fable step for
 its milestone's burn lane before that lane triages issues.
+
+## For the burn lanes
+
+Open issues in the milestone that no behaviour bullet of its Spec cites (`parse_bullets` owned numbers against the
+export of 2026-12-03). Each needs a bullet, or a verdict, from the milestone's burn lane.
+
+- `panes-workspaces`, 30 of 109: #1856, #2450, #2501, #3370, #4366, #4536, #4706, #4731, #4732, #4795, #4860, #4967,
+  #4972, #4976, #4979, #5270, #5280, #5281, #5629, #5631, #5632, #5633, #6527, #6529, #6530, #6532, #6534, #6535,
+  #6536, #6537.
+- `modes-to-panes`, 9 of 22: #1793, #2498, #4102, #4335, #4417, #4476, #4705 (the spec's own epic), #4862, #6172.
+- `modes-to-panes.md`, Accessibility identifiers: the `library.pane` line cites #4838, the KG readable-paragraph Reader
+  issue, for an identifier that says the Library leaf is stable across selections. The citation looks wrong; the burn
+  lane checks #4838 and moves the number to the bullet that owns it.
