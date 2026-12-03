@@ -280,3 +280,39 @@ def test_files_with_the_same_name_from_different_folders_get_unique_upload_names
     names = [u.name for u in ups]
     assert len(set(names)) == 4 and "002.png" in names
     assert [u.read_bytes() for u in ups] == [p.read_bytes() for p in pages]
+
+
+def cli_command_exists(args: tuple[str, ...]) -> bool:
+    """Whether the real fichero CLI has the command these arguments start with: its group, then its name."""
+    sys.path.insert(0, str(_SCRIPT.parents[1] / "fichero-cli" / "src"))
+    import typer
+    from fichero_cli.__main__ import app
+
+    group = typer.main.get_command(app).commands.get(args[0])
+    return group is not None and args[1] in getattr(group, "commands", {})
+
+
+def test_every_command_the_soak_sends_is_one_the_cli_has(tmp_path):
+    """WHY: the restart's Resume was sent as `activity continue-after-quit`; the command is under `activity-api`, so a soak
+    with --kill-at ended "could not run" after the kill. The fake CLI above answers any command, so it never showed."""
+    cli = FakeCli()
+    engine = _engine_with(cli, tmp_path)
+    engine.root = tmp_path
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "p1.png").write_bytes(b"x")
+    engine.prepare([tmp_path / "in" / "p1.png"], "local", "segment")
+    engine.start_run("segment")
+    engine.status("j1")
+    engine.resume_held()
+    missing = [" ".join(args[:2]) for args in cli.calls if not cli_command_exists(args)]
+    assert missing == [], f"the fichero CLI has no such command: {missing}"
+
+
+
+def test_the_scratch_engine_runs_at_a_tier_that_has_the_activity_routes(tmp_path, monkeypatch):
+    """WHY: Resume after a kill is `POST /api/activity/stopped-at-quit/continue`, and `/api/activity` is registered from the
+    beta tier up. Started with no tier the engine ran at release and the Resume answered 404."""
+    monkeypatch.delenv("FICHERO_FEATURE_TIER", raising=False)
+    assert sr.Engine(tmp_path).env["FICHERO_FEATURE_TIER"] == "beta"
+    monkeypatch.setenv("FICHERO_FEATURE_TIER", "dev")
+    assert sr.Engine(tmp_path).env["FICHERO_FEATURE_TIER"] == "dev", "a tier the caller set is kept"
