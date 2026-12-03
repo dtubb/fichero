@@ -929,10 +929,13 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   commit it stopped applying, every commit on origin since the branch's base that touched those files (sha and subject), and
   the instruction to rebase itself keeping both sides, then end on the DONE line. A live session gets it as its next message; a
   lane with none starts a session on the step's brief plus the round. A conflict found before a step is sent into a kept session
-  goes with that step's brief (`conflict-told` row). Only when the worker's round also ends in a conflict is it an alert; a
+  goes with that step's brief (`conflict-told` row). Every session start rebases the tree onto origin's land branch right after
+  the tree exists (2026-12-02: two idle lanes got steps 1160 and 1285 commits behind), and a conflict there goes into the new
+  session's brief the same way; any other failure of that rebase refuses the start. Only when the worker's round also ends in a conflict is it an alert; a
   rebase that goes through resets the count, so a later conflict has its own round. On 2026-11-25 four steps blocked on
   "conflict left to a person" (seg-tools hands-5161, seg-finish seg-4, builder-batch ci-actions-1 twice). Tests:
   `fichero-builder/tests/test_work_verb.py::test_a_rebase_conflict_names_the_files_and_the_commits_that_touched_them_for_the_worker`,
+  `fichero-builder/tests/test_lane_role.py::test_every_start_rebases_the_tree_after_it_exists`, `::test_a_conflict_at_the_start_goes_to_the_new_session_as_a_fix_round_and_other_failures_refuse_the_start`,
   `fichero-builder/tests/test_loop.py::test_a_rebase_conflict_is_one_fix_round_for_the_lanes_worker_then_an_alert`,
   `::test_a_conflict_with_no_live_session_starts_one_for_the_round`,
   `::test_a_conflict_the_round_resolved_resets_so_a_later_one_gets_its_own_round`,

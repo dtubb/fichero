@@ -1151,10 +1151,6 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             if bad := brief_preflight(fixed, lane["id"], procs.jail_gh):  # #6495: before a session is spent
                 return block(s, "the brief asks for what a managed worker cannot do; " + " / ".join(bad), actions=("retry", "park"))
             if h is None:
-                # 2026-12-02: idle lanes got a step 1160 commits behind origin/integration; the rebase (a reset when the lane has no
-                # commits of its own) runs before a fresh session too, and a conflict holds the step with the files named
-                if not s.get("stacked_on") and (why := procs.rebase(lane)):
-                    return block(s, why.split(work.REBASE_CONFLICT)[0])
                 lane["seq"] += 1
                 handles[lane["id"]] = procs.start(lane, s)
                 lane["session_pid"] = getattr(handles[lane["id"]], "pid", 0)  # #6589: a restarted loop adopts a session whose window was renamed by this pid
@@ -4297,14 +4293,19 @@ def real_procs(root) -> Procs:
             a.base_bundle = str(bundle)
         if why := work.ensure_worktree(a, f"lane-{lane['id']}"):
             raise RuntimeError(why)
-        if lane.get("fresh") and lane["seq"] > 0 and not step.get("stacked_on") and (why := work.do_rebase(a, branch)):  # the tree of the last batch, onto origin's tip
-            raise RuntimeError(why)
+        conflict = ""
+        if not step.get("stacked_on") and (why := work.do_rebase(a, branch)):  # every start: 2026-12-02 idle lanes got steps 1160 commits behind origin's tip
+            if work.REBASE_CONFLICT not in why:
+                raise RuntimeError(why)
+            head_line, text = why.split(work.REBASE_CONFLICT, 1)  # run.rebase-conflict-fix-round: the new session gets the brief plus the round
+            conflict = "\n\n" + fix_text(step["step"], "rebase", text)
+            journal.append("queue", lane=lane["id"], step=step["step"], state="conflict-told", detail=head_line[:300])
         # the owner's folder: a worker cannot write its own next brief. The workroot is world-writable, so the name is one no worker can
         # plant a link at: made exclusively, then opened to reading (the sticky bit keeps a worker from replacing it)
         feed = Path(tempfile.mkdtemp(prefix=f"inbox-{lane['id']}-{lane['seq']}-", dir=j.workroot))
         feed.chmod(0o755)
         lane["feed"] = str(feed)
-        (feed / "brief.txt").write_text(Path(a.brief).read_text())  # #6466: the brief lives under the owner's state dir, which the worker cannot read
+        (feed / "brief.txt").write_text(Path(a.brief).read_text().rstrip("\n") + conflict if conflict else Path(a.brief).read_text())  # #6466: the brief lives under the owner's state dir, which the worker cannot read
         (feed / "brief.txt").chmod(0o644)
         a.brief = str(feed / "brief.txt")
         publish_rules(root, feed)  # #6851: the run's caps, from the live rules, re-read by it every tick
