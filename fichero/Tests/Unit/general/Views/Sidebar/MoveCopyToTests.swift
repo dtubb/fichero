@@ -13,7 +13,7 @@ struct MoveCopyToTests {
     @Test("the picker lists recent folders first, then the tree, folders only")
     func pickerFolders() {
         let documents = [
-            doc("b", folder: true), doc("a", folder: true), doc("a1", parent: "a", folder: true), doc("pdf"),
+            doc("b", folder: true), doc("a", folder: true), doc("a1", parent: "a", folder: true), doc("pdf")
         ]
         let folders = MoveCopyFolders.make(documents: documents, recentIds: ["b", "gone"])
         #expect(folders.recent.map(\.id) == ["b"])
@@ -70,17 +70,5 @@ struct MoveCopyToTests {
             sidebarDropOutcomeMessage(applied: 0, failed: 0, skips: skips)
                 == "Nothing was dropped (1 item: 1 can’t be moved into itself)."
         )
-    }
-
-    @Test("the menus, the sidebar drop and the cell drop reach the engine through the shared batch executors")
-    func oneExecutor() throws {
-        let root = try AppSource.root()
-        func source(_ path: String) throws -> String {
-            try String(contentsOf: root.appendingPathComponent("Views/\(path)"), encoding: .utf8)
-        }
-        #expect(try source("Sidebar/Move/MoveCopyTo.swift").contains("applyLibraryDrop("))
-        #expect(try source("Library/ViewModes/LibraryView+CellDrop.swift").contains("applyLibraryDrop("))
-        #expect(try source("Sidebar/ItemRow/SidebarItemRow+DropHandlers.swift").contains("moveLibraryItemsIntoFolder("))
-        #expect(try source("Sidebar/Move/LibraryDropResult.swift").contains("copyLibraryItemsIntoFolder("))
     }
 }

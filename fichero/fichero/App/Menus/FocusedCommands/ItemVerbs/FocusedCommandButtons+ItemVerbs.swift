@@ -352,7 +352,7 @@ struct FocusedItemOrganiseButtons: View {
         Self.reason(ItemVerbs.bookmarkReason(target))
         AddToWorkspaceMenuItem(target: target)
         Self.reason(ItemVerbs.addToWorkspaceReason(target))
-        MoveCopyToMenuItems(target: target)
+        MoveCopyToMenu(target: target)
     }
 
     /// A reason under its item; "Select an item first" is said once, under Rename.

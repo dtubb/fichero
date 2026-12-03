@@ -72,7 +72,8 @@ struct LibraryDropResult {
 }
 
 /// Apply one resolved operation to every dragged id for a Library folder drop. A move is ONE batch
-/// (`libraryMovePlan`, `moveLibraryItemsIntoFolder`); a copy is one batch too (`copyLibraryItemsIntoFolder`), an alias runs per id; both skip a drop onto itself.
+/// (`libraryMovePlan`, `moveLibraryItemsIntoFolder`); a copy is one batch too (`copyLibraryItemsIntoFolder`),
+/// an alias runs per id; both skip a drop onto itself.
 @MainActor
 func applyLibraryDrop(
     _ operation: SidebarDropOperation,

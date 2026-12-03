@@ -87,7 +87,7 @@ extension SidebarItemRow {
                 // and workspace membership, presented from this row.
                 BookmarkItemMenuItem(target: verbs)
                 AddToWorkspaceMenuItem(target: verbs)
-                MoveCopyToMenuItems(target: verbs)
+                MoveCopyToMenu(target: verbs)
                 if processDoc.docType == .folder {
                     // Find the Documents (#5550): the Project menu's own item, as the library grid offers it.
                     FindDocumentsMenuItem(scopeIds: [processDoc.id], library: library)
