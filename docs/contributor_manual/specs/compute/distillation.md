@@ -455,7 +455,9 @@ for the teacher and the trainer.
   passes the same gate. Built: the adapter path for a vision model on Hugging Face Jobs
   (`training/hf_vision_lora_train.py`). *Test (to write):* test_lora_or_full.py (a tiny model trained both ways on CPU
   loads and scores; a full fine-tune asked of a place too small is refused naming one that fits).
-- `distill.gate.one-rule` — **[GAP]** (#4951, #5337) one rule, one code path, decides whether a trained or downloaded
+- `distill.gate.one-rule` — **[GAP]** (#4951, #5337) the gate is one use of the per-step ground-truth table
+  (`truth.measure.every-model-scored-per-step`, `source/ground-truth.md`): a candidate is a row in that table, scored by the
+  same scorer on the same pages, and the rule below reads that table. One rule, one code path, decides whether a trained or downloaded
   model may replace a step's current model, for every kind of step: on the same held-out corrected pages, by the kind's
   scorer, it is better than the current model by more than the project's noise band
   (`training.ab.beats-current-by-noise-band`, `training.regression.noise-band-one-number`); or, where the current model
