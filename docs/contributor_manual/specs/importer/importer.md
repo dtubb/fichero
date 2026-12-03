@@ -583,9 +583,14 @@ network volume, 5,000 pages in one run (the 5,000 figures are the 2,000 figures 
   *Built:* `missing_originals` reads id and path only, lists each folder once and confines it once
   (`path_security.prepare_roots`), and a volume under /Volumes that is not mounted is one `stat`. *Built:* a listing that does not answer within 10 seconds (`relink.LISTING_DEADLINE_SECONDS`) makes its
   volume's pages missing and the sentence names the volume
-  (`test_a_volume_that_does_not_answer_is_given_up_on_and_named`). *Not built:* the app's one ask per open and after a relink, and
-  `OriginalsStore.isMissing`'s array search; a page the listing does not show still costs the full
-  `original_is_there`. Test: `fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`.
+  (`test_a_volume_that_does_not_answer_is_given_up_on_and_named`). *Built (app):* the project's answer is asked for once for each open project and again after a relink
+  (`LocateOriginalsPresenter`, `OriginalsStore.relink`); selecting a folder asks nothing: the count below the rows
+  (`MissingOriginalsCountLine`) shows the project's sentence whatever folder is shown, and `OriginalsStore.isMissing`
+  looks a page up in a set of the project's missing ids. Opening Locate Originals on a folder still asks for that
+  folder. Tests: `fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift` (`aFoldersReadLeavesThePagesAnswer`,
+  `aFoldersRelinkReadsTheProjectAgain`; Swift, not run on this branch: needs a compile). *Not tested:* that
+  selecting a folder sends no request, in the running app. *Not built:* a page the listing does not show still
+  costs the full `original_is_there`. Test: `fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`.
 
 ## What the person sees
 
