@@ -2506,7 +2506,7 @@ def save_claim(
         claim_curation_state = ClaimCurationState.rejected
     elif suppression_action == ClaimSuppressionRuleAction.demote:
         claim_curation_state = ClaimCurationState.rejected
-        claim_confidence = None if confidence is None else min(confidence, 0.2)
+        # The rejection is the decision; the figure stays what the maker measured.
 
     # Attribution heuristics (#1123 Phase D): derive speaker / audience /
     # quotation_kind from the claim text + excerpt when not explicitly

@@ -692,7 +692,7 @@ def record_claim_delete_rule(db: Database, claim: KnowledgeClaim, actor: str) ->
     it (#5074). Returns the ids of rows THIS call created (empty when none was needed or possible).
 
     WHY `prune`, of the three actions (`disable`, `demote`, `prune`): `disable` and `demote` still
-    WRITE the claim, as `rejected` (demote also caps its confidence), so it comes back into the
+    WRITE the claim, as `rejected` (its confidence is kept), so it comes back into the
     library as a row someone has to notice and dismiss again. A person who deletes a claim is
     saying it should not exist; only `prune` makes the writer skip it. Rejecting a claim is the
     other verb, and it already survives a re-extraction.

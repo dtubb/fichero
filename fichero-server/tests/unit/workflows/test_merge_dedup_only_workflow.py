@@ -102,7 +102,7 @@ def test_merge_dedup_preset_applies_rules_and_is_idempotent(tmp_path: Path):
     trivial_claim = db.get(KnowledgeClaim, "claim-trivial")
     assert trivial_claim is not None
     assert trivial_claim.curation_state == ClaimCurationState.rejected
-    assert trivial_claim.confidence == 0.2
+    assert trivial_claim.confidence == 0.9
 
 
 def test_merge_dedup_collapses_case_variant_duplicates(tmp_path: Path):
