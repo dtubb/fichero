@@ -882,15 +882,10 @@ def prune_trivial_claims_impl(
     now = utc_now()
     suppressed_ids: list[str] = []
     for claim in identified:
-        next_confidence = None if claim.confidence is None else min(claim.confidence, 0.2)
-        if (
-            claim.curation_state == ClaimCurationState.rejected
-            and claim.confidence == next_confidence
-        ):
+        if claim.curation_state == ClaimCurationState.rejected:
             continue
         before_state = claim.model_dump(mode="json")
         claim.curation_state = ClaimCurationState.rejected
-        claim.confidence = next_confidence
         claim.updated_at = now
         db.save(claim)
         _log_claim_curation_mutation(

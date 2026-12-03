@@ -3,9 +3,7 @@
 
 `_claim_target_state` decides the curation state + confidence a claim gets when
 a persisted suppression rule fires. The conservative contract: every action
-rejects the claim, but only `disable` keeps the original confidence — `demote`
-and `prune` cap it at 0.2 so a re-run can't resurrect a suppressed claim at full
-strength.
+rejects the claim and keeps the claim's own confidence: the state is the decision.
 """
 
 from __future__ import annotations
@@ -28,24 +26,27 @@ def test_disable_rejects_but_preserves_confidence() -> None:
     assert confidence == 0.9
 
 
-def test_demote_rejects_and_caps_confidence_at_point_two() -> None:
+def test_demote_rejects_and_keeps_the_figure() -> None:
     state, confidence = _claim_target_state(_claim(0.9), ClaimSuppressionRuleAction.demote)
     assert state == ClaimCurationState.rejected
-    assert confidence == 0.2
+    assert confidence == 0.9
 
 
 def test_demote_leaves_already_low_confidence_unchanged() -> None:
-    # min(0.1, 0.2) == 0.1 — capping never raises a low score.
     _, confidence = _claim_target_state(_claim(0.1), ClaimSuppressionRuleAction.demote)
     assert confidence == 0.1
 
 
-def test_prune_uses_the_same_cap_as_demote() -> None:
-    # Only `disable` is special-cased; prune must also cap (not preserve) so the
-    # contract can't silently widen to "prune keeps full confidence".
+def test_prune_rejects_and_keeps_the_figure() -> None:
     state, confidence = _claim_target_state(_claim(0.95), ClaimSuppressionRuleAction.prune)
     assert state == ClaimCurationState.rejected
-    assert confidence == 0.2
+    assert confidence == 0.95
+
+
+def test_a_claim_with_no_figure_stays_without_one() -> None:
+    claim = KnowledgeClaim(text="subject relates object", confidence=None)
+    for action in ClaimSuppressionRuleAction:
+        assert _claim_target_state(claim, action) == (ClaimCurationState.rejected, None)
 
 
 def test_empty_summary_is_all_zero_with_expected_keys() -> None:

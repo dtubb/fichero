@@ -469,7 +469,7 @@ class TestPruneTrivialClaims:
             "rules_written": 0,
         }
         assert db.get(KnowledgeClaim, "c-trivial").curation_state == ClaimCurationState.rejected
-        assert db.get(KnowledgeClaim, "c-trivial").confidence == 0.2
+        assert db.get(KnowledgeClaim, "c-trivial").confidence == 0.9
         assert db.get(KnowledgeClaim, "c-substantive").curation_state == ClaimCurationState.unreviewed
         assert db.get(KnowledgeClaim, "c-out-of-scope").curation_state == ClaimCurationState.unreviewed
 

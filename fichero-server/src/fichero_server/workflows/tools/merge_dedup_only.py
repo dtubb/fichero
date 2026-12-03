@@ -101,13 +101,8 @@ def _claim_target_state(
     claim: KnowledgeClaim,
     action: ClaimSuppressionRuleAction,
 ) -> tuple[ClaimCurationState, float | None]:
-    if action == ClaimSuppressionRuleAction.disable:
-        return ClaimCurationState.rejected, claim.confidence
-    # Existing rows use the same conservative suppression semantics as
-    # write-time demotion: mark rejected and cap confidence.
-    if claim.confidence is None:
-        return ClaimCurationState.rejected, None
-    return ClaimCurationState.rejected, min(claim.confidence, 0.2)
+    # Every action rejects the claim; the rejection is the decision and the figure is kept.
+    return ClaimCurationState.rejected, claim.confidence
 
 
 @register_tool(
@@ -423,14 +418,10 @@ async def merge_dedup_only(
                     }
                     reason = "claim-suppression rule would demote this claim"
             if proposal is None and is_trivial_claim(claim):
-                next_confidence = None if claim.confidence is None else min(claim.confidence, 0.2)
-                if (
-                    claim.curation_state != ClaimCurationState.rejected
-                    or claim.confidence != next_confidence
-                ):
+                if claim.curation_state != ClaimCurationState.rejected:
                     proposal = {
                         "curation_state": ClaimCurationState.rejected.value,
-                        "confidence": next_confidence,
+                        "confidence": claim.confidence,
                     }
                     reason = "trivial-claim pruner would reject this claim"
 
@@ -480,13 +471,8 @@ async def merge_dedup_only(
                 summary["claims_suppressed"] += 1
 
         if is_trivial_claim(claim):
-            next_confidence = None if claim.confidence is None else min(claim.confidence, 0.2)
-            if (
-                claim.curation_state != ClaimCurationState.rejected
-                or claim.confidence != next_confidence
-            ):
+            if claim.curation_state != ClaimCurationState.rejected:
                 claim.curation_state = ClaimCurationState.rejected
-                claim.confidence = next_confidence
                 claim.updated_at = utc_now()
                 stamp(claim, source=CurationSource.tool, basis="merge_dedup_only")
                 db.save(claim)
