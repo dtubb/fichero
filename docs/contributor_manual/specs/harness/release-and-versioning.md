@@ -319,6 +319,7 @@ evidence backs.
   `[PARTIAL]` rather than `[OK]`: `create-github-release.sh` itself is never run in CI (per that
   test file's own header), so this is proven at the pure-function level, not end-to-end against
   the real script.
+- `release.update.installs-from-applications-not-translocated` — **[GAP]** (#4901) Sparkle can
   download and cryptographically verify an update and still fail to install it if the running app
   is translocated (Gatekeeper's randomized, read-only path for an app launched without first
   being moved to `/Applications`) or otherwise sitting on a read-only volume. Verified: no
