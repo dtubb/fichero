@@ -108,6 +108,7 @@ build_ios = ["xcodebuild", "-project", "fichero/fichero.xcodeproj", "-scheme", "
              "-destination", "generic/platform=iOS", "-derivedDataPath", "/Users/Shared/fichero-worker/derived-ios", "-jobs", "8",
              "-skipPackagePluginValidation", "-disableAutomaticPackageResolution", "CODE_SIGNING_ALLOWED=NO", "build"]
 build_timeout_s = 3600
+parallel_builds = true  # manager 2026-12-03: the Mac and iOS builds run at once on the runner (iMac: 10 cores, 24 GB, load 2-3 in a train); false on a smaller Mac
 # The Swift unit tests (the merge train runs them once per train, never per step): `builder` appends build-for-testing, then
 # test-without-building, and runs both on [check].build_remote in the runner's one kept derived data. The UI test target stays out.
 swift_tests = ["xcodebuild", "-project", "fichero/fichero.xcodeproj", "-scheme", "Fichero (Dev Local)", "-destination", "platform=macOS",

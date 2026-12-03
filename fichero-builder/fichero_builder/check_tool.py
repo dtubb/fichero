@@ -102,6 +102,8 @@ class Config:
     slots_per_runner: int = 1           # the slots one [check].remote entry gives while it is fit
     runner_max_load: float = 1.0        # 1-minute load per core above this: the runner gives no slot
     runner_min_free_ram_gb: float = 4   # less free memory than this: the runner gives no slot
+    parallel_builds: bool = False       # local.speed.mac-and-ios-builds-side-by-side: the Mac build and `build_ios` run at once on the build runner, each under its own locks; off = one after the other
+    parallel_swap_gb: float = 2.0       # the runner reports more swap in use than this: the two builds run in order
     perf: dict = field(default_factory=dict)      # [check.perf] (#6600): the engine perf rung: enforce, tests, timeout_s, dirs, declared
     security: dict = field(default_factory=dict)  # [check.security] (#6600): the security rung: enforce, where, pins, timeout_s, dirs
     always_tests: tuple = ()            # test files the unit rung always runs (contract tests, smoke set); () = no unit rung (speed-tests-1)
@@ -178,7 +180,8 @@ def load(root) -> Config:
         rungs=tuple(c.get("rungs", d.rungs)), rung=tuple(dict(x) for x in c.get("rung", d.rung)),
         parallel=max(1, int(c.get("parallel", d.parallel))), auto=_auto_rules(c.get("auto", ())),
         reuse_fix_verdicts=bool(c.get("reuse_fix_verdicts", d.reuse_fix_verdicts)), slots_from_runners=bool(c.get("slots_from_runners", d.slots_from_runners)), slots_per_runner=int(c.get("slots_per_runner", d.slots_per_runner)),
-        runner_max_load=float(c.get("runner_max_load", d.runner_max_load)), runner_min_free_ram_gb=float(c.get("runner_min_free_ram_gb", d.runner_min_free_ram_gb)))
+        runner_max_load=float(c.get("runner_max_load", d.runner_max_load)), runner_min_free_ram_gb=float(c.get("runner_min_free_ram_gb", d.runner_min_free_ram_gb)),
+        parallel_builds=bool(c.get("parallel_builds", d.parallel_builds)), parallel_swap_gb=float(c.get("parallel_swap_gb", d.parallel_swap_gb)))
 
 
 # speed batch 1 (manager 2026-11-03): narrow rule classes the ladder resolves without a person, each opted in by name in
@@ -1545,11 +1548,51 @@ def build(root, changed: list[str], cfg: Config) -> dict:
     BEFORE the heavy lock (2026-11-06: a docs-only or harness batch waited hours on the owner's Xcode hold just to learn it builds nothing)."""
     if not cfg.build or not any(f.startswith(cfg.build_paths) for f in changed):
         return {"ok": True, "skipped": True, "results": []}
+    if cfg.build_ios and _side_by_side(cfg):
+        return _build_both(root, changed, cfg)
+    cfg = replace(cfg, parallel_builds=False)  # in order: both builds under the one lock pair
     mac = _build_one(root, changed, cfg, tuple(cfg.build), "build")
     if not mac["ok"] or not cfg.build_ios:
         return mac
     ios = _build_one(root, changed, cfg, tuple(cfg.build_ios), "build-ios")  # #7183: an iOS-only error is caught at the train, not at the release
     return {**ios, "results": [*mac["results"], *ios["results"]]}
+
+
+def _side_by_side(cfg: Config) -> bool:
+    """local.speed.mac-and-ios-builds-side-by-side: `[check].parallel_builds` is on, the first build runner is a remote Mac, and it
+    reports no more swap in use than `parallel_swap_gb`; otherwise the builds run in order (a `check` row says which, when the swap decided)."""
+    hosts = _build_hosts(cfg)
+    if not cfg.parallel_builds or not hosts or hosts[0] == "local":
+        return False
+    swap = probe_runner(hosts[0]).get("swap_used_gb")
+    if swap is None or swap > cfg.parallel_swap_gb:
+        journal.append("check", state="build-in-order", rung="build", runner=hosts[0], detail=f"swap in use {swap} GiB (limit {cfg.parallel_swap_gb:g}): the Mac and iOS builds run in order")
+        return False
+    return True
+
+
+def _build_both(root, changed: list[str], cfg: Config) -> dict:
+    """The Mac build and `build_ios` at once. `[check].build_lock` is held across both, so no other ladder rewrites a tree meanwhile;
+    each build has its own tree (the iOS one beside the Mac one, `<build_tree>-ios`, here and on the runner as `build-tree-ios`), made
+    before the two split, and the iOS compile has its own remote lock file. Both results come back, the iOS one even when the Mac build is red."""
+    key, slot = _KEY[0], SLOT[0]
+    unlocked = replace(cfg, build_lock="")
+    ios_cfg = replace(unlocked, build_tree=cfg.build_tree + "-ios" if cfg.build_tree else "")
+
+    def ios():
+        _KEY[0], SLOT[0] = key, slot  # per-thread state of the ladder this thread works for
+        return _build_one(root, changed, ios_cfg, tuple(cfg.build_ios), "build-ios")
+
+    with build_lock(cfg):
+        if cfg.build_tree:  # one at a time: a second `worktree add` beside a checkout is not safe
+            _stable_build_tree(root, cfg)
+            _stable_build_tree(root, ios_cfg)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(ios)
+            mac = _build_one(root, changed, unlocked, tuple(cfg.build), "build")
+            other = pending.result()
+    first = mac if not mac["ok"] else other
+    return {**first, "ok": mac["ok"] and other["ok"], "results": [*mac["results"], *other["results"]]}
 
 
 def _build_one(root, changed: list[str], cfg: Config, cmd: tuple, name: str) -> dict:
@@ -1643,7 +1686,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         journal.append("check", state="build-reused", rung=name, detail=f"green at {hit.get('head', '?')[:9]} {hit.get('ts', '')}: {key[:12]}")
         return {"ok": True, "skipped": False, "results": [{"name": "build", "ok": True, "exit_code": 0, "timed_out": False, "seconds": 0,
                                                            "stdout_tail": f"reused: the same build key built green at {hit.get('head', '?')[:9]}", "stderr_tail": "", "reused": key}]}
-    tree, derived = f"{rbase}/{'security-tree' if keep_git else 'build-tree'}", f"{rbase}/derived" + ("" if name in SHARED_DERIVED else f"-{name}")  # a daily build: its own derived data
+    tree, derived = f"{rbase}/{'security-tree' if keep_git else 'build-tree-ios' if name == 'build-ios' and cfg.parallel_builds else 'build-tree'}", f"{rbase}/derived" + ("" if name in SHARED_DERIVED else f"-{name}")  # a daily build: its own derived data
     if keep_git:
         # the exact commit, never the shared `scan` ref: another ladder's push may have moved it since this run's push
         head = (_lines(root, "rev-parse", "HEAD") or [""])[0]
@@ -1663,7 +1706,8 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     bundle = f"{rbase}/results/{name}.xcresult"  # a build only: Xcode refuses a bundle path that exists, so it is removed first
     b = with_result_bundle(b, bundle)
     pre = f"rm -rf {shlex.quote(bundle)} && mkdir -p {shlex.quote(rbase + '/results')} && " if "-resultBundlePath" in b else ""
-    script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/heavy.lock", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}")
+    lock = "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock"  # side by side: the iOS compile has its own lock file
+    script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}")
     log = journal.STATE / "build-logs" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{host}.log"
     r = run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], src, timeout_s or cfg.build_timeout_s, None,
                     as_jail=False, log=log)
