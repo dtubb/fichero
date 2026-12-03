@@ -79,6 +79,84 @@ remote host can't redirect a hermetic test).
 - `transport.listen-port-is-chosen-in-dev-and-test-only` — **[PARTIAL]** (#5895, 2026-10-20; rule inverted to fail closed, item 237) the engine's TCP listener, its start-up check that the port is free, its log lines, the Bonjour advert, the Tailscale forward and the remote-backend status all take ONE port from `security/bind_host.listen_port()`: 8765, the shipped port, unless `FICHERO_TCP_PORT` names another AND the environment says dev or test explicitly (`FICHERO_ENV` is `development` or `test`). A Release app, which sets nothing, keeps 8765 whatever else is in its environment: the rule fails closed, and no Swift change is owed. A value that is not a port number refuses to start, in words. So a second engine for the pairs check can run beside the owner's app. The app still pins 8765 for its own engine: a dev engine on another port is dialled by the CLI and a second Mac, not by Dev Local. *Test:* `fichero-server/tests/unit/transport/test_listen_port_5895.py`. Owed: a real run of two engines side by side (M4).
 - `transport.lan-listener-only-when-checked` — **[GAP]** (→ #5736) the app dials its own engine over the Unix socket always. A network listener exists only while Sharing is on AND "This network" is checked: bound to the host's `.local` address, never `0.0.0.0`, TLS and a pairing token required. A `.ts.net` host is dialled over HTTPS with the system certificate (Tailscale terminates TLS); a `.local` host keeps its SPKI pin. Detail in `source/sharing-two-macs.md` §12 (`sharing.share-on-choice`, `sharing.tailscale-serve`). Test: (not yet written: test_share_on_listeners_to_spec.py).
 
+### Acceptance (end to end)
+
+Audit 2026-12-03: this section and the Build order below put the behaviours above into the builder's format; no
+behaviour's text changed.
+
+1. The gated round-trip suite passes over UDS, HTTPS and the in-process app, and a `claim.updated` event reaches the
+   Swift client over each transport the build includes.
+2. Two engines run side by side on one Mac in a dev build, each on its own port, and the CLI dials each with its own
+   key on the first request.
+3. A paired remote host's KG pane shows its graph with no remote URL loaded into WebKit.
+4. An iPhone captures offline, is killed, relaunches, and the capture reaches the host once.
+
+## Build order
+
+### Stage 1 — The Mac's transports agree
+
+#### Step 1.1 — the in-process transport is in the equivalence sweep, or retired with the compile flag (#4790)
+- Behaviours: `transport.same-result`, `transport.inmemory-contract`
+- Tests: fichero-server/tests/integration/test_transport_round_trips.py
+- Size: S
+
+#### Step 1.2 — a change-stream event reaches the Swift client over each transport
+- Behaviours: `transport.event-delivery`
+- Tests: fichero/Tests/Unit/general/Transport/EngineTransportModeTests.swift
+- Size: M
+
+#### Step 1.3 — two engines run side by side on their own ports (#5895)
+- Behaviours: `transport.listen-port-is-chosen-in-dev-and-test-only`
+- Tests: fichero-server/tests/unit/transport/test_listen_port_5895.py
+- Size: S
+
+#### Step 1.4 — the CLI picks the dialled engine's key before the first request (#5419)
+- Behaviours: `transport.cli-key-file-belongs-to-the-engine-it-dials`
+- Tests: fichero-cli/tests/test_cli_key_follows_engine_5419.py
+- Size: S
+
+#### Step 1.5 — the orphan sweep reports a sandbox denial as a denial (#4570)
+- Behaviours: `transport.port-sweep-reports-denial`
+- Tests: fichero/Tests/Unit/general/Services/EngineSocketConflictTests.swift
+- Size: S
+
+#### Step 1.6 — a network listener only while Sharing is on (#5736)
+- Behaviours: `transport.lan-listener-only-when-checked`
+- Tests: to write: test_share_on_listeners_to_spec.py (see For the owner: the line may be retired for `sharing.listener`)
+- Size: S
+
+### Stage 2 — A remote host's panes
+
+#### Step 2.1 — a remote KG pane is fetched through the pinned app transport (#2383)
+- Behaviours: `transport.remote-kg-pane-through-pinned-transport`
+- Tests: to write: the pane's loader uses the pinned client and never a remote URL
+- Size: M
+
+### Stage 3 — iPhone and iPad (tier 7 work in this milestone)
+
+#### Step 3.1 — iPhone and iPad are thin remote clients (#3278)
+- Behaviours: `transport.ios-is-a-thin-remote-client`
+- Tests: fichero/Tests/Unit/general/Transport/EngineTransportModeTests.swift
+- Size: M
+
+#### Step 3.2 — one capability probe answers what a platform cannot do (#3279)
+- Behaviours: `transport.platform-capability-probe`
+- Tests: to write: an authenticated capabilities route and a typed refusal
+- Depends on: 3.1
+- Size: M
+
+#### Step 3.3 — the iOS capture outbox never drops a capture (#3281)
+- Behaviours: `transport.ios-outbox-never-drops`
+- Tests: to write: a capture survives termination and is deduplicated by content hash
+- Depends on: 3.1
+- Size: M
+
+#### Step 3.4 — iOS import copies, never links (#3282)
+- Behaviours: `transport.ios-import-is-copy-only`
+- Tests: to write: LINK of a path not on the engine's filesystem is refused, typed
+- Depends on: 3.2
+- Size: S
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
@@ -136,3 +214,9 @@ Hard-gate: `transport.same-result` (the cross-transport invariant) + `transport.
 - #4790: a real PythonKit contract test needs the in-memory transport built, and #5271 turned it off. Options: (a) close #4790 as superseded by the compile flag; (b) run the Swift test only in a build with `FICHERO_INMEMORY`. Pick (a) unless the owner wants the transport back.
 - #3281: iOS outbox hardening and the read-cache design are one issue with several behaviours. Options: split the cache design into its own issue, or keep it whole. Pick split.
 - #4789: the 2026-09-09 paragraph of `transport.same-result` ("in-memory is NOT in the sweep", "a THIRD gap") is out of date since the sweep gained the in-process ASGI app, and the acceptance check refuses its removal without a ruling. Options: (a) rule the replacement, so a commit with a `Spec-change:` trailer swaps it for the 2026-12-01 wording; (b) keep it under the `Was:` note. Pick (a).
+- `transport.lan-listener-only-when-checked` (2026-12-03 audit): its issue #5736 is closed, and the owner's ruling of
+  2026-10-20 in `source/sharing-two-macs.md` removed the "This network" check (`sharing.share-on-choice`, superseded
+  by `sharing.listener`). Options: (a) rule the line retired, with a `Spec-change:` trailer, and point at
+  `sharing.listener`; (b) keep it and reword it to Sharing on alone. Pick (a): `sharing.listener` owns the listener.
+- `transport.event-delivery` (2026-12-03 audit): it cited #4511, which closed on 2026-11-29 for the test host, not for
+  this test; a new issue is filed for Step 1.2.
