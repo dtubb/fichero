@@ -117,3 +117,15 @@ struct ChatModelPicker: View, Equatable {
         .frame(minWidth: 230)
     }
 }
+
+#Preview {
+    ChatModelPicker(
+        providers: [
+            LLMProvider(id: "anthropic", name: "Anthropic", models: ["claude-sonnet-5-5", "claude-haiku-5-5"],
+                        available: true, supportsVision: true)
+        ],
+        selectedProvider: .constant("anthropic"),
+        selectedModel: .constant("claude-sonnet-5-5")
+    )
+    .padding()
+}
