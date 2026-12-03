@@ -8,7 +8,7 @@ struct ResearchOldSurfacesGoneTests {
 
     private static let deletedIdentifiers = [
         "ResearchWorkspaceView", "ResearchChatPane", "ResearchProjectListView",
-        "ChatViewToolbar", "ChatConversationMenu",
+        "ChatViewToolbar", "ChatConversationMenu"
     ]
 
     @Test("no app source names a deleted Research surface")
