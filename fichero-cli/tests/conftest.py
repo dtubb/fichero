@@ -99,5 +99,10 @@ def isolated_cli_env(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(
         client_module, "_CLI_SESSION_PATH", token_path.with_name("cli-session.json")
     )
+    # The sandboxed app's container is the other place a key is read from: a Mac with the app installed has a
+    # real, newer key there, which the CLI then prefers (nightly 2026-12-02 went red on that Mac only).
+    container = token_path.parent / "container"
+    monkeypatch.setattr(client_module, "_CONTAINER_SUPPORT", container)
+    monkeypatch.setattr(client_module, "_CONTAINER_TOKEN_PATH", container / ".api-key")
     assert not os.environ.get("FICHERO_API_URL")
     return token_path
