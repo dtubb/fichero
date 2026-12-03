@@ -2695,6 +2695,18 @@ The design look is section 7 of `agent-work/status/briefs/segment-editor-review-
 - Depends on: 5.8
 - Size: M
 
+#### Step 5.10 — Cut into Words or Characters and Rename in place, compiled and run in the app (#7111)
+- Behaviours: `source.editor.cut-into-words-or-characters`, `source.editor.rename-in-place`
+- Tests: fichero-server/tests/unit/api/test_segment_cut_into.py, fichero-server/tests/unit/api/test_segment_rename.py, fichero/Tests/Unit/general/Views/Segments/SegmentCutterTests.swift, fichero/Tests/Unit/general/Models/OrderRenameTests.swift
+- Depends on: 5.4
+- Size: M
+
+#### Step 5.11 — Duplicate, Copy, Cut and Paste segments from every focus and the context menu (#7111)
+- Behaviours: `source.editor.duplicate`, `source.editor.copy-cut-paste-segments`
+- Tests: fichero-server/tests/unit/api/test_segment_copy.py, fichero/Tests/Unit/general/Views/Segments/SegmentClipboardTests.swift
+- Depends on: 5.4
+- Size: M
+
 ### Stage 6 — Shapes and attributes (slice 13b)
 
 #### Step 6.1 — Box, polygon, point, line and baseline are drawn; points dragged, added and removed; several selected boxes move together
@@ -2875,6 +2887,12 @@ Owner 2026-11-09, in order, each its own commit and test: (a) Return renames, do
 - Behaviours: `source.editor.order-list-context-menu-and-menu-commands`, `source.editor.order-list-drags-out-and-into-a-workflow`
 - Tests: fichero/Tests/Unit/general/Models/OrderListMenuTests.swift, fichero/Tests/Unit/general/Views/Shell/MenuShortcutUniquenessTests.swift, fichero/Tests/Unit/general/Models/SegmentDragRowTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: OrderListDragTests)
 - Depends on: 8.5
+- Size: M
+
+#### Step 8.8 — The outline reorders the Mac way: an insertion line, a lit region row, one `reading_order.move` (#7111)
+- Behaviours: `source.editor.outline-reorders-the-mac-way`
+- Tests: fichero/Tests/Unit/general/Models/OrderListReparentDropTests.swift (extended)
+- Depends on: 8.6
 - Size: M
 
 #### Step 8.9 — Manage a page's orders and flows in one sheet (#7109)
