@@ -334,7 +334,7 @@ Readings
   under the old kind) and `tests/unit/workflows/test_text_outputs_are_readings.py::test_clean_text_writes_a_correction_of_the_transcription_as_written`,
   `::test_a_historical_preset_saves_a_reading_of_its_kind`,
   `::test_a_saved_analyze_step_that_still_names_normalized_text_writes_a_transcription_at_a_level`.
-- `source.reading.abbreviation-markup-parsed` — **[PARTIAL]** (#5651; pinned by `tests/unit/api/test_names_read_expanded_text.py::test_no_markup_reaches_spacy`) a corpus's abbreviation markup in a
+- `source.reading.abbreviation-markup-parsed` — **[OK]** (#5651; pinned by `tests/unit/api/test_names_read_expanded_text.py::test_no_markup_reaches_spacy`) a corpus's abbreviation markup in a
   line's text (`dha$.dicha`, `Parq.$^l$.Parroquial`, `$ant:Miguel`, `le:$-`; PAGE `custom` `abbrev
   {offset; length; expansion}`) is read into the line as written (markup gone, abbreviation kept:
   `dha`) and expanded (`dicha`) by `formats/abbreviation_markup.py`. Names and statements (the NLP draft
