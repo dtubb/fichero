@@ -173,3 +173,18 @@ def test_setup_commands_are_text_for_the_owner_and_run_nothing():
     cmds = remote_lane.setup_commands(CFG, "imac")
     text = "\n".join(cmds)
     assert "sysadminctl -addUser wk" in text and "claude" in text and "/g/repo" in text and "ssh-copy-id" in text
+
+
+def test_a_lane_with_a_host_reads_its_windows_and_liveness_over_ssh(monkeypatch):
+    from fichero_builder import check_tool, queue
+
+    ssh = Fake(**{"list-windows": (0, "@1\tL1\tclaude\n@2\tL1\tzsh\n@3\tother\tclaude\n", "")})
+    monkeypatch.setattr(check_tool, "_ssh", ssh)
+    monkeypatch.setattr(remote_lane, "CFG", CFG)
+    lane = {"id": "L1", "host": "imac"}
+    assert queue.live_windows(None, lane) == ["@1"]
+    assert queue.session_live(None, lane) is True
+    assert ssh.calls and all(h == "wk@imac" for h, _, _ in ssh.calls)
+    monkeypatch.setattr(check_tool, "_ssh", Fake(**{"list-windows": (255, "", "refused")}))
+    assert queue.live_windows(None, lane) == []
+    assert queue.session_live(None, lane) is None
