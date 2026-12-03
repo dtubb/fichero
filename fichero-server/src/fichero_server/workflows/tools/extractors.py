@@ -2783,7 +2783,8 @@ def _write_kg_rows(
         except Exception:
             detected_language = None
 
-    source_is_english = (detected_language or "").lower() in {"", "en"}
+    # A page the detector cannot name is not taken for English: only an English verdict writes English verbs.
+    source_is_english = (detected_language or "").lower() == "en"
 
     # Provider/model attribution (#1113): combine the LLM provider/model
     # with the static "+heuristic-svo" suffix when our local SVO synthesis

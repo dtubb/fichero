@@ -11,6 +11,7 @@ write path. Without this, paragraph composition with citation arrows
 
 from __future__ import annotations
 
+import pytest
 
 from fichero_server.workflows.tools.extractors import _synthesize_svo_fallback
 
@@ -104,3 +105,36 @@ class TestSvoSynthesis:
 class TestNoEnglishVerbOnAnotherLanguage:
     def test_a_non_english_page_gets_no_synthesised_is(self):
         assert _synthesize_svo_fallback("Lucas Pardo", "", "", "Lucas Pardo: el albacea", copula="") == ("", "el albacea")
+
+
+@pytest.fixture
+def named_page(db):
+    from fichero_server.models import DocType, Document
+
+    doc = Document(name="Folio", doc_type=DocType.file)
+    db.save(doc)
+    return doc
+
+
+def _name_statements(db, doc, excerpt):
+    from fichero_server.models.knowledge import KnowledgeClaim
+    from fichero_server.workflows.tools.extractors import _SECTIONS, _write_kg_rows
+
+    section = next(s for s in _SECTIONS if s["name"] == "people_extract")
+    _write_kg_rows(db, section, [{"name": "Lucas Pardo"}], doc.id, source_excerpt=excerpt, grounding_text=excerpt)
+    return db.query(KnowledgeClaim, source_document_id=doc.id)
+
+
+@pytest.mark.usefixtures("hashed_text_embedder")
+class TestNoEnglishFillerOnAnUndeterminedPage:
+    """kg.statements.no-invented-english (#6771): a name with no statement gets "is a person" only on a page the
+    detector names English; a page it cannot name is never taken for English."""
+
+    def test_an_undetermined_page_gets_no_is_a_person(self, db, named_page):
+        claims = _name_statements(db, named_page, "Lucas Pardo")
+        assert [c.text for c in claims if "is a person" in c.text] == []
+
+    def test_an_english_page_still_gets_it(self, db, named_page):
+        english = "The mayor and the judge of the town signed the act in the presence of Lucas Pardo and of the clerk."
+        claims = _name_statements(db, named_page, english)
+        assert [c.text for c in claims if "is a person" in c.text] == ["Lucas Pardo is a person."]
