@@ -31,6 +31,7 @@ struct PreviewFolderViewMenuSection: View {
                 }
             }
             .disabled(!selectionIsFolder)
+            .help(ToolbarFollowsContent.showFolderAsReason(selectionIsFolder: selectionIsFolder) ?? "")
             .accessibilityIdentifier("previewHeadFolderView")
         }
     }

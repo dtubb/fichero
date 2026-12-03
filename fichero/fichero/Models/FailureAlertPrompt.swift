@@ -31,4 +31,14 @@ struct FailureAlertPrompt: Identifiable {
     static func message(why: String, fix: String?) -> String {
         [why, fix ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
+
+    /// An action a person started that failed: the title says what could not be done, the message names the object and the
+    /// engine's reason (`affordances.failure.alert-names-what-and-why`).
+    static func failed(_ title: String, object: String, error: Error) -> FailureAlertPrompt {
+        failed(title, object: object, reason: error.localizedDescription)
+    }
+
+    static func failed(_ title: String, object: String, reason: String) -> FailureAlertPrompt {
+        FailureAlertPrompt(title: title, message: message(why: "\(object): \(reason)", fix: nil), dismissLabel: "OK")
+    }
 }

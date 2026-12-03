@@ -77,8 +77,10 @@ extension LibraryView {
                 // Menu label carries into a menu as a submenu with no name
                 // at all. A menu row has room for a word and needs one.
                 // The Show kinds are in the Filter field's menu now (`panes.chrome.one-filter-pattern`).
-                if Self.barShowsSort(displayMode) { librarySortMenu(iconOnly: false) }
-                LibraryRowAttributesMenu(raw: $rowAttributesRaw, contentLines: $rowContentLinesRaw)
+                if ToolbarFollowsContent.itemsOverflowShowsDocumentControls(contentKind: effectiveContentKind) {
+                    if Self.barShowsSort(displayMode) { librarySortMenu(iconOnly: false) }
+                    LibraryRowAttributesMenu(raw: $rowAttributesRaw, contentLines: $rowContentLinesRaw)
+                }
                 // Mode clusters reachable at narrow widths too (the gap
                 // the consolidation design named): dataset facets and the
                 // canvas channels as titled submenus.
@@ -202,7 +204,8 @@ extension LibraryView {
         .paneBarButtonStyle()
         .frame(minWidth: bottomBarTouchTarget, minHeight: bottomBarTouchTarget)
         .contentShape(Rectangle())
-        .help("Move the selection to the Trash")
+        .help(ToolbarFollowsContent.trashReason(selectionCount: selection.count, showingEntities: isShowingEntitiesCollection)
+              ?? "Move the selection to the Trash")
         .disabled(isShowingEntitiesCollection || selection.isEmpty)
 
         Spacer()

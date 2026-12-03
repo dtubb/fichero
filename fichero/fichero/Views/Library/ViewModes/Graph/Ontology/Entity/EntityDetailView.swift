@@ -136,6 +136,7 @@ struct EntityDetailView: View {
     @State var selectedClaimIds: Set<String> = []
     @State var claimsToDelete: [Components.Schemas.KnowledgeClaim] = []
     @State var showingDeleteClaimsConfirmation: Bool = false
+    @State var claimDeleteFailure: FailureAlertPrompt?
 
     /// In-place rename of the entity from the header. Optimistic local
     /// override while the PATCH is in flight; reverts on failure. (#1865)

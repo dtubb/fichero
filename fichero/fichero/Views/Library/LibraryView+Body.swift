@@ -253,6 +253,7 @@ extension LibraryView {
             // worked. Extracted as a modifier rather than an inline `.alert`
             // because this body is already near the type-checker's limit.
             .modifier(LibraryDropAlertModifier(windowState: windowState))
+            .modifier(OutlineFailureAlert(model: outlineModel))
             // Only the PRIMARY library pane publishes this SCENE-scoped key: two library panes in
             // one window (Compare) both publishing it is the "FocusedValue update multiple times per
             // frame" fault (spec panes.instance-safe) — the same class the libraryImportAction churn

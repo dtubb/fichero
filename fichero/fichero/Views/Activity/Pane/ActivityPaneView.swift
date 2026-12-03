@@ -206,7 +206,8 @@ struct ActivityPaneView: View {
             } else {
                 tableCentre(shown)
             }
-            if !graphsOnly { bottomBar }  // the graphs pane has no rows to filter
+            // The graphs pane has no rows to filter. Graph, Visual and the full-size graphs keep the bar (its notice) and lose the filter.
+            if !graphsOnly { bottomBar }
         }
         .accessibilityIdentifier("activity.pane")
         .onChange(of: selection) { _, _ in onSelect(selectedPick) }

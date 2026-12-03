@@ -12,6 +12,21 @@ private let barLogger = Logger(
 // type-checker's budget — see ContentView+RootLayout.
 extension ContentView {
 
+    /// Whether Source shows a page (one document that is not a folder): the only content the Markup tools act on
+    /// (`affordances.toolbar.markup-only-on-a-page`). Resolves the shown document (the one the Preview head names) with
+    /// two linear scans, so `detailColumn` reads it once per pass and hands the value to the inset and, through
+    /// `markupPageShown`, to the toolbar.
+    var sourceShowsPage: Bool {
+        let shown = CanvasDocumentPolicy.documentForCanvas(
+            selectedDocumentIds: browserSelection,
+            documents: selectedDocuments,
+            detailDocument: detailDocument,
+            inspectorDocument: inspectorDocument
+        ) ?? detailDocument
+        return ToolbarFollowsContent.sourceShowsPage(
+            selectionCount: browserSelection.count, shownIsFolder: shown.map { $0.docType == .folder })
+    }
+
     /// The bar, or nothing when it is switched off. Attached as a top safe-area
     /// inset on the detail column so it spans the content and NOT the sidebar
     /// or inspector: it acts on the content selection, and a window-wide row
@@ -19,8 +34,8 @@ extension ContentView {
     /// The window-level annotation bar (Daniel, 2026-08-30): same detail-
     /// column scope as the workflow bar, directly under the toolbar.
     @ViewBuilder
-    var annotationBarInset: some View {
-        if showAnnotationBar {
+    func annotationBarInset(sourceShowsPage: Bool) -> some View {
+        if ToolbarFollowsContent.markupBarShown(chosen: showAnnotationBar, sourceShowsPage: sourceShowsPage) {
             AnnotationBar(
                 showsLabels: showWorkflowBarLabels,
                 onSetLabels: { showWorkflowBarLabels = $0 },

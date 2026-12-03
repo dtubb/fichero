@@ -24,7 +24,7 @@ struct ToolbarTextModeSyncMountGuardTests {
         ).count - 1
         #expect(mounts == 2, "one bar lost the toolbar sync (\(mounts) mounts)")
         // Both insets are the mount points; neither may quietly drop it.
-        #expect(source.contains("var annotationBarInset: some View"))
+        #expect(source.contains("func annotationBarInset(sourceShowsPage: Bool) -> some View"))
         #expect(source.contains("AnnotationBar("))
         #expect(source.contains("showsLabels: showWorkflowBarLabels"))
     }

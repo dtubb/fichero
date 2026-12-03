@@ -30,6 +30,8 @@ final class LibraryOutlineModel {
     /// In-flight / failed ids so we never double-fetch or hammer a
     /// 404'd document on every disclosure toggle.
     private var requested: Set<String> = []
+    /// The alert for a failed read, shown by `OutlineFailureAlert` (`affordances.failure.no-silent-catch`).
+    var failure: FailureAlertPrompt?
 
     /// Page documents grouped by their parent document id.
     /// Populated by LibraryView from documentStore.currentDocuments
@@ -61,9 +63,9 @@ final class LibraryOutlineModel {
         do {
             rollups[documentId] = try await service.documentRollup(documentId: documentId)
         } catch {
-            // A missing/failed rollup must not break the table — the row
-            // simply shows no disclosed children. `requested` keeps the
-            // failure sticky so we don't retry on every toggle.
+            // A failed rollup must not break the table: the row shows no disclosed children, `requested` keeps the failure
+            // sticky so it is not retried on every toggle, and the alert says why.
+            failure = .failed("The contents of the document could not be read", object: documentId, error: error)
         }
     }
 

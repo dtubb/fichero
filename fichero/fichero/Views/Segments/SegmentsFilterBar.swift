@@ -62,6 +62,7 @@ struct SegmentsFilterBar: View {
         Divider()
         Button("Clear Filter") { filter = SegmentsFilter() }
             .disabled(!filter.isActive)
+            .help(ToolbarFollowsContent.clearFilterReason(isActive: filter.isActive) ?? "Show every segment again")
     }
 
     @ViewBuilder
