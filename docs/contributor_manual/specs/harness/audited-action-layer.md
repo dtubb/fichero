@@ -388,13 +388,14 @@ parallel pattern to keep.
 
 - `audit.write-policy-durable` — **[OK]** (#4161) the agent-write policy engine
   (`llm/orchestration_policy.py::PolicyEngine`) must persist its rules and its audit trail
-  durably, not reset to factory defaults on every engine restart. Was (until 2026-12-02):
+  durably, not reset to factory defaults on every engine restart. Verified at HEAD:
   `PolicyEngine.__init__` still initializes `self._records: dict[str, AgentWriteRecord] = {}` —
   a plain in-process dict, exactly as filed. `/api/agents/write*` and
   `/api/policies/orchestration*` remain unusable as a real policy/audit surface across a
   restart. Not built. The maintainer's own call on this issue (2026-07-27): fix the 7 in-memory
   endpoints properly (DB-backed rules + durable audit) rather than delete them — the evaluation
-  logic itself is fine and stays. Built: the app database holds `orchestration_rules` and
+  logic itself is fine and stays. Was: the finding above (an in-process dict, not built) held
+  until 2026-12-02. Built: the app database holds `orchestration_rules` and
   `agent_write_audit`; the process-wide engine reads both when it is built and writes each rule
   change, submitted write and decision through; the factory rules are stored once. Pinned:
   `fichero-server/tests/unit/api/test_agent_write_policy_is_durable.py` (through the real routes,
