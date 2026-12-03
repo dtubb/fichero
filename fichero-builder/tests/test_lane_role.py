@@ -222,3 +222,20 @@ def test_a_conflict_at_the_start_goes_to_the_new_session_as_a_fix_round_and_othe
     assert [e["state"] for e in journal.read() if e["event"] == "queue"][-1] == "conflict-told"
     with pytest.raises(RuntimeError, match="could not finish"):
         _start_with_rebase(state, monkeypatch, "rebase onto origin/integration could not finish (conflict left to a person)")
+
+
+def test_a_start_on_a_brief_that_already_carries_the_rebase_round_does_not_append_a_second(state, monkeypatch):
+    """The loop's own conflict round (a resume brief) meets the same conflict again at the start's rebase."""
+    why = "rebase onto origin/integration stopped on a conflict in a.py" + queue.work.REBASE_CONFLICT + "Conflicting files: a.py"
+    (state / "brief").write_text("the brief" + "\n\n" + queue.fix_text("1.1", "rebase", "Conflicting files: a.py"))
+    monkeypatch.setattr(queue.work, "as_worker", lambda a, s: type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})())
+    monkeypatch.setattr(queue.subprocess, "Popen", lambda argv, **k: object())
+    monkeypatch.setattr(queue, "tmux_as_worker", lambda j, *a: "")
+    monkeypatch.setattr(queue.work, "ensure_pinned", lambda root, brief, base: str(state))
+    monkeypatch.setattr(queue.land_tool, "resolve_branch", lambda repo, branch: "d" * 40)
+    monkeypatch.setattr(queue.work, "ensure_worktree", lambda a, name: "")
+    monkeypatch.setattr(queue.work, "do_rebase", lambda a, branch: why)
+    lane = {"id": "rb", "worktree": str(state / "wr" / "wt-rb"), "seq": 0}
+    queue.real_procs(state).start(lane, {"step": "1.1", "brief": str(state / "brief"), "issues": [], "resume_brief": str(state / "brief")})
+    assert (Path(lane["feed"]) / "brief.txt").read_text().count("did not pass") == 1
+    assert not [e for e in journal.read() if e.get("state") == "conflict-told"]

@@ -4293,19 +4293,20 @@ def real_procs(root) -> Procs:
             a.base_bundle = str(bundle)
         if why := work.ensure_worktree(a, f"lane-{lane['id']}"):
             raise RuntimeError(why)
-        conflict = ""
+        text_of_brief, conflict = Path(a.brief).read_text(), ""
         if not step.get("stacked_on") and (why := work.do_rebase(a, branch)):  # every start: 2026-12-02 idle lanes got steps 1160 commits behind origin's tip
             if work.REBASE_CONFLICT not in why:
                 raise RuntimeError(why)
             head_line, text = why.split(work.REBASE_CONFLICT, 1)  # run.rebase-conflict-fix-round: the new session gets the brief plus the round
-            conflict = "\n\n" + fix_text(step["step"], "rebase", text)
-            journal.append("queue", lane=lane["id"], step=step["step"], state="conflict-told", detail=head_line[:300])
+            if f"Step {step['step']}: the rebase did not pass." not in text_of_brief:  # the loop's own conflict round (resume_brief) already holds it
+                conflict = "\n\n" + fix_text(step["step"], "rebase", text)
+                journal.append("queue", lane=lane["id"], step=step["step"], state="conflict-told", detail=head_line[:300])
         # the owner's folder: a worker cannot write its own next brief. The workroot is world-writable, so the name is one no worker can
         # plant a link at: made exclusively, then opened to reading (the sticky bit keeps a worker from replacing it)
         feed = Path(tempfile.mkdtemp(prefix=f"inbox-{lane['id']}-{lane['seq']}-", dir=j.workroot))
         feed.chmod(0o755)
         lane["feed"] = str(feed)
-        (feed / "brief.txt").write_text(Path(a.brief).read_text().rstrip("\n") + conflict if conflict else Path(a.brief).read_text())  # #6466: the brief lives under the owner's state dir, which the worker cannot read
+        (feed / "brief.txt").write_text(text_of_brief.rstrip("\n") + conflict if conflict else text_of_brief)  # #6466: the brief lives under the owner's state dir, which the worker cannot read
         (feed / "brief.txt").chmod(0o644)
         a.brief = str(feed / "brief.txt")
         publish_rules(root, feed)  # #6851: the run's caps, from the live rules, re-read by it every tick
