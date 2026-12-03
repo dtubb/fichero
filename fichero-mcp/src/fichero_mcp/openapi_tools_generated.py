@@ -51,6 +51,12 @@ def fichero_actions_undo_set(
     return _rt.call("POST", "/api/actions/audit/undo", json=_rt.body({"audit_ids": audit_ids}))
 
 
+def fichero_actions_verify_audit_chains(
+) -> Any:
+    "Verify Audit Chains\n\nWalk the project's audit chain and the app's account-audit chain and report each.\n\nRoute: GET /api/actions/audit/verify (toolset `actions`; reads)."
+    return _rt.call("GET", "/api/actions/audit/verify")
+
+
 def fichero_actions_undo(
     *,
     audit_id: Annotated[str, Field(description='Audit Id')],
@@ -9863,6 +9869,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_actions_create", "actions", "POST", "/api/actions", fichero_actions_create),
     GeneratedTool("fichero_actions_list_audit_log", "actions", "GET", "/api/actions/audit", fichero_actions_list_audit_log),
     GeneratedTool("fichero_actions_undo_set", "actions", "POST", "/api/actions/audit/undo", fichero_actions_undo_set),
+    GeneratedTool("fichero_actions_verify_audit_chains", "actions", "GET", "/api/actions/audit/verify", fichero_actions_verify_audit_chains),
     GeneratedTool("fichero_actions_undo", "actions", "POST", "/api/actions/audit/{audit_id}/undo", fichero_actions_undo),
     GeneratedTool("fichero_actions_list_builtin", "actions", "GET", "/api/actions/builtin", fichero_actions_list_builtin),
     GeneratedTool("fichero_actions_list_categories", "actions", "GET", "/api/actions/categories", fichero_actions_list_categories),

@@ -2393,7 +2393,7 @@ class AppDatabase:
         Same chain rules as the library's ``save_chained_audit``; the head is read and the row written
         under one lock so two changes cannot take the same sequence number.
         """
-        from fichero_server.actions.audit_chain import compute_action_audit_hash
+        from fichero_server.actions.audit_chain import compute_action_audit_hash, store_app_chain_anchor
 
         with self._lock:
             head = fetch_one(self.conn.execute(
@@ -2404,7 +2404,10 @@ class AppDatabase:
             audit.chain_seq = (head[0] + 1) if head else 1
             audit.prev_hash = (head[1] or None) if head else None
             audit.row_hash = compute_action_audit_hash(audit, v2=True)
-            return self.save_action_audit(audit)
+            saved = self.save_action_audit(audit)
+            count = fetch_one(self.conn.execute("SELECT COUNT(*) FROM actionaudits WHERE chain_seq IS NOT NULL"))[0]
+            store_app_chain_anchor(self, chain_count=count, head_row_hash=audit.row_hash)
+            return saved
 
     def list_action_audits(self) -> list[ActionAudit]:
         """Return app-scoped ActionAudit rows in created order."""

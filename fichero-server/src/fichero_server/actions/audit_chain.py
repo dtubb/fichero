@@ -307,111 +307,109 @@ def save_chained_audit(db, audit: ActionAudit) -> None:
 def verify_audit_chain(db) -> AuditChainVerificationResult:
     """Walk ActionAudit rows and return the first broken chain link, if any."""
     with db._lock:
-        rows = _audit_rows_in_chain_order(db)
-        secret = _audit_chain_key(create=False)
-        anchor = _load_chain_anchor(db)
-        expected_prev: str | None = None
-        legacy_rows = 0
-        hmac_rows = 0
-        seen_hmac = False
-        for index, audit in enumerate(rows):
-            if audit.prev_hash != expected_prev:
-                return AuditChainVerificationResult(
-                    ok=False,
-                    checked=index,
-                    status="tampered",
-                    broken_audit_id=audit.id,
-                    reason="prev_hash mismatch",
-                    expected=expected_prev,
-                    actual=audit.prev_hash,
-                    legacy_rows=legacy_rows,
-                    hmac_rows=hmac_rows,
-                    anchored=anchor is not None,
-                )
-            expected_hmac = (
-                compute_action_audit_hash(audit, key=secret, v2=(audit.row_hash or "").startswith(V2_PREFIX))
-                if secret is not None
-                else None
-            )
-            expected_legacy = _compute_legacy_action_audit_hash(audit)
-            if expected_hmac is not None and audit.row_hash == expected_hmac:
-                hmac_rows += 1
-                seen_hmac = True
-            elif audit.row_hash == expected_legacy:
-                if seen_hmac:
-                    return AuditChainVerificationResult(
-                        ok=False,
-                        checked=index,
-                        status="tampered",
-                        broken_audit_id=audit.id,
-                        reason="legacy row_hash after HMAC cutover",
-                        expected="HMAC row_hash",
-                        actual="legacy SHA-256 row_hash",
-                        legacy_rows=legacy_rows,
-                        hmac_rows=hmac_rows,
-                        anchored=anchor is not None,
-                    )
-                legacy_rows += 1
-            else:
-                reason = (
-                    "audit-chain secret unavailable for keyed rows"
-                    if secret is None
-                    else "row_hash mismatch"
-                )
-                return AuditChainVerificationResult(
-                    ok=False,
-                    checked=index,
-                    status="tampered",
-                    broken_audit_id=audit.id,
-                    reason=reason,
-                    expected=expected_hmac or expected_legacy,
-                    actual=audit.row_hash,
-                    legacy_rows=legacy_rows,
-                    hmac_rows=hmac_rows,
-                    anchored=anchor is not None,
-                )
-            expected_prev = audit.row_hash
+        return _verify_chain_rows(_audit_rows_in_chain_order(db), _load_chain_anchor(db))
 
-        actual_head = rows[-1].row_hash if rows else None
-        if anchor is None:
-            if hmac_rows > 0:
-                return AuditChainVerificationResult(
-                    ok=False,
-                    checked=len(rows),
-                    status="anchor_missing",
-                    reason="missing external anchor for keyed audit chain",
-                    expected="external head/count anchor",
-                    actual="no anchor",
-                    legacy_rows=legacy_rows,
-                    hmac_rows=hmac_rows,
-                )
+
+_APP_ANCHOR_SETTING = "app_audit_chain_anchor"
+
+
+def store_app_chain_anchor(app_db, *, chain_count: int, head_row_hash: str | None) -> None:
+    """Record the head and length of the app audit chain, so a deleted newest row is noticed (#5792)."""
+    app_db.set_setting(_APP_ANCHOR_SETTING, json.dumps(
+        {"chain_count": chain_count, "head_row_hash": head_row_hash, "hash_mode": _AUDIT_CHAIN_HASH_MODE}, sort_keys=True))
+
+
+def verify_app_audit_chain(app_db) -> AuditChainVerificationResult:
+    """The same walk over the app database's chained rows (account, invite and session audits, #5792).
+
+    Rows an older build wrote without a chain position are not part of the chain and are skipped.
+    """
+    with app_db._lock:
+        rows = sorted((a for a in app_db.list_action_audits() if a.chain_seq is not None), key=lambda a: (a.chain_seq, a.id))
+        raw = app_db.get_setting(_APP_ANCHOR_SETTING)
+    anchor = json.loads(raw) if raw else None
+    # A chain written before the anchor existed has none to compare: it is walked, and reported unanchored.
+    return _verify_chain_rows(rows, anchor, anchor_required=False)
+
+
+def _verify_chain_rows(
+    rows: list[ActionAudit], anchor: dict[str, Any] | None, *, anchor_required: bool = True
+) -> AuditChainVerificationResult:
+    secret = _audit_chain_key(create=False)
+    expected_prev: str | None = None
+    legacy_rows = 0
+    hmac_rows = 0
+    seen_hmac = False
+    for index, audit in enumerate(rows):
+        if audit.prev_hash != expected_prev:
             return AuditChainVerificationResult(
-                ok=True,
-                checked=len(rows),
-                status="ok_legacy" if legacy_rows else "ok",
+                ok=False,
+                checked=index,
+                status="tampered",
+                broken_audit_id=audit.id,
+                reason="prev_hash mismatch",
+                expected=expected_prev,
+                actual=audit.prev_hash,
                 legacy_rows=legacy_rows,
                 hmac_rows=hmac_rows,
-                anchored=False,
+                anchored=anchor is not None,
             )
+        expected_hmac = (
+            compute_action_audit_hash(audit, key=secret, v2=(audit.row_hash or "").startswith(V2_PREFIX))
+            if secret is not None
+            else None
+        )
+        expected_legacy = _compute_legacy_action_audit_hash(audit)
+        if expected_hmac is not None and audit.row_hash == expected_hmac:
+            hmac_rows += 1
+            seen_hmac = True
+        elif audit.row_hash == expected_legacy:
+            if seen_hmac:
+                return AuditChainVerificationResult(
+                    ok=False,
+                    checked=index,
+                    status="tampered",
+                    broken_audit_id=audit.id,
+                    reason="legacy row_hash after HMAC cutover",
+                    expected="HMAC row_hash",
+                    actual="legacy SHA-256 row_hash",
+                    legacy_rows=legacy_rows,
+                    hmac_rows=hmac_rows,
+                    anchored=anchor is not None,
+                )
+            legacy_rows += 1
+        else:
+            reason = (
+                "audit-chain secret unavailable for keyed rows"
+                if secret is None
+                else "row_hash mismatch"
+            )
+            return AuditChainVerificationResult(
+                ok=False,
+                checked=index,
+                status="tampered",
+                broken_audit_id=audit.id,
+                reason=reason,
+                expected=expected_hmac or expected_legacy,
+                actual=audit.row_hash,
+                legacy_rows=legacy_rows,
+                hmac_rows=hmac_rows,
+                anchored=anchor is not None,
+            )
+        expected_prev = audit.row_hash
 
-        expected_count = int(anchor.get("chain_count", 0))
-        expected_head = anchor.get("head_row_hash")
-        actual_count = len(rows)
-        if expected_count != actual_count or expected_head != actual_head:
+    actual_head = rows[-1].row_hash if rows else None
+    if anchor is None:
+        if hmac_rows > 0 and anchor_required:
             return AuditChainVerificationResult(
                 ok=False,
                 checked=len(rows),
-                status="truncated",
-                reason=(
-                    "chain truncated: expected "
-                    f"{expected_count} rows / head {expected_head}, "
-                    f"found {actual_count} rows / head {actual_head}"
-                ),
-                expected=f"rows={expected_count}, head={expected_head}",
-                actual=f"rows={actual_count}, head={actual_head}",
+                status="anchor_missing",
+                reason="missing external anchor for keyed audit chain",
+                expected="external head/count anchor",
+                actual="no anchor",
                 legacy_rows=legacy_rows,
                 hmac_rows=hmac_rows,
-                anchored=True,
             )
         return AuditChainVerificationResult(
             ok=True,
@@ -419,5 +417,33 @@ def verify_audit_chain(db) -> AuditChainVerificationResult:
             status="ok_legacy" if legacy_rows else "ok",
             legacy_rows=legacy_rows,
             hmac_rows=hmac_rows,
+            anchored=False,
+        )
+
+    expected_count = int(anchor.get("chain_count", 0))
+    expected_head = anchor.get("head_row_hash")
+    actual_count = len(rows)
+    if expected_count != actual_count or expected_head != actual_head:
+        return AuditChainVerificationResult(
+            ok=False,
+            checked=len(rows),
+            status="truncated",
+            reason=(
+                "chain truncated: expected "
+                f"{expected_count} rows / head {expected_head}, "
+                f"found {actual_count} rows / head {actual_head}"
+            ),
+            expected=f"rows={expected_count}, head={expected_head}",
+            actual=f"rows={actual_count}, head={actual_head}",
+            legacy_rows=legacy_rows,
+            hmac_rows=hmac_rows,
             anchored=True,
         )
+    return AuditChainVerificationResult(
+        ok=True,
+        checked=len(rows),
+        status="ok_legacy" if legacy_rows else "ok",
+        legacy_rows=legacy_rows,
+        hmac_rows=hmac_rows,
+        anchored=True,
+    )

@@ -226,6 +226,17 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("verify-audit-chains")
+    def actions_verify_audit_chains_get(
+        ctx: typer.Context,
+    ) -> None:
+        """Verify Audit Chains (GET /api/actions/audit/verify)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/actions/audit/verify"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("undo")
     def actions_undo_post(
         ctx: typer.Context,

@@ -97,3 +97,60 @@ def test_a_failed_audit_write_stops_the_change(app_db, monkeypatch):
             client.post("/api/users", headers=_bearer(initialize_token()),
                         json={"username": "dee", "display_name": "Dee", "password": "password-1"})
     assert app_db.get_user_by_username("dee") is None
+
+
+def _three_account_changes(app_db):
+    from fichero_server.models import ActionAudit
+
+    for n in range(3):
+        app_db.save_chained_account_audit(ActionAudit(
+            action_name="user.update", actor="bootstrap", target_ids=[f"u{n}"], params={"n": n},
+        ))
+
+
+def test_the_app_audit_chain_verifies_when_untouched(app_db):
+    from fichero_server.actions.audit_chain import verify_app_audit_chain
+
+    _three_account_changes(app_db)
+    result = verify_app_audit_chain(app_db)
+    assert (result.ok, result.checked, result.anchored) == (True, 3, True)
+
+
+def test_a_rewritten_account_audit_row_is_noticed(app_db):
+    from fichero_server.actions.audit_chain import verify_app_audit_chain
+
+    _three_account_changes(app_db)
+    victim = app_db.list_action_audits()[1]
+    app_db.conn.execute("UPDATE actionaudits SET actor = ? WHERE id = ?", ["user:someone-else", victim.id])
+    app_db.conn.commit()
+    result = verify_app_audit_chain(app_db)
+    assert (result.ok, result.status, result.broken_audit_id) == (False, "tampered", victim.id)
+
+
+def test_a_deleted_newest_account_audit_row_is_noticed(app_db):
+    from fichero_server.actions.audit_chain import verify_app_audit_chain
+
+    _three_account_changes(app_db)
+    app_db.conn.execute("DELETE FROM actionaudits WHERE id = ?", [app_db.list_action_audits()[-1].id])
+    app_db.conn.commit()
+    assert verify_app_audit_chain(app_db).status == "truncated"
+
+
+def test_a_deleted_middle_account_audit_row_is_noticed(app_db):
+    from fichero_server.actions.audit_chain import verify_app_audit_chain
+
+    _three_account_changes(app_db)
+    app_db.conn.execute("DELETE FROM actionaudits WHERE id = ?", [app_db.list_action_audits()[1].id])
+    app_db.conn.commit()
+    assert verify_app_audit_chain(app_db).status == "tampered"
+
+
+def test_engine_start_logs_a_broken_app_chain(app_db, caplog):
+    from fichero_server.api import main as api_main
+
+    _three_account_changes(app_db)
+    app_db.conn.execute("UPDATE actionaudits SET actor = 'x' WHERE id = ?", [app_db.list_action_audits()[0].id])
+    app_db.conn.commit()
+    with caplog.at_level("ERROR"):
+        api_main._verify_app_audit_chain_at_start()
+    assert "app audit chain does not verify: tampered" in caplog.text
