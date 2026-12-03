@@ -13,12 +13,12 @@ from __future__ import annotations
 import shlex
 import subprocess
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from fichero_builder import journal, runner_prep, session
+from fichero_builder import check_tool, journal, runner_prep, session
 
-SHELLS = ("sh", "bash", "zsh", "fish", "login")
+SHELLS = {"zsh", "bash", "sh", "fish", "login"}  # the one list: queue.SHELLS is this
 LIST_WINDOWS = "tmux list-windows -a -F '#{window_id}\t#{window_name}\t#{pane_current_command}'"
 
 
@@ -29,12 +29,18 @@ class Cfg:
     gate: str = "~/fichero-gate"   # the runner's gate dir (its clone is <gate>/repo, as runner_prep makes trees)
     user: str = ""                 # the worker account on the runner: the ssh target is user@host
     python: str = "python3"        # the runner's interpreter for harness_start.py
+    check: check_tool.Config = field(default_factory=check_tool.Config)  # [check]: the fitness limits a runner must meet (runner_max_load, memory, disk, swap)
 
 
-def load(rules: dict) -> Cfg:
+def load(rules: dict, check: check_tool.Config | None = None) -> Cfg:
     t = rules.get("loop", {})
     return Cfg(host=t.get("host", ""), remote_lanes=int(t.get("remote_lanes", 4)), gate=t.get("remote_gate", "~/fichero-gate"),
-               user=t.get("remote_user", ""), python=t.get("remote_python", "python3"))
+               user=t.get("remote_user", ""), python=t.get("remote_python", "python3"), check=check or check_tool.Config())
+
+
+def lane_cfg(lane: dict) -> Cfg:
+    """The ssh account of a lane that runs on a host, from the lane itself (`remote_user`, set when it started), so a reader needs no loop global."""
+    return Cfg(host=lane["host"], user=lane.get("remote_user", ""))
 
 
 CFG = Cfg()  # the running loop's: queue.real_procs sets it, session_live/stop of a host lane read it
@@ -67,19 +73,16 @@ _LOCK = ("import fcntl,sys\nf=open(sys.argv[1],'a')\ntry:\n fcntl.flock(f,fcntl.
 
 
 def unfit(ssh, cfg: Cfg, host: str) -> str:
-    """'' when a session may start on `host`, else why not: one ssh reads its cores, its 1-minute load and whether its heavy lock is held."""
+    """'' when a session may start on `host`, else why not: the check path's own runner rules (check_tool.probe_runner + runner_unfit: load per
+    core against [check].runner_max_load, free memory, disk, /tmp, swap) and, one ssh more, whether the runner's heavy lock is held."""
+    row = check_tool.probe_runner(f"{target(cfg, host)}:{cfg.gate}")
+    if why := check_tool.runner_unfit(row, cfg.check):
+        return why
     gate = cfg.gate if cfg.gate.startswith("/") else '"$HOME"' + cfg.gate[1:]
-    r = _sh(ssh, cfg, host, f"sysctl -n hw.ncpu; sysctl -n vm.loadavg | tr -d '{{}}' | awk '{{print $1}}'; python3 -c {shlex.quote(_LOCK)} {gate}/heavy.lock", 30)
+    r = _sh(ssh, cfg, host, f"python3 -c {shlex.quote(_LOCK)} {gate}/heavy.lock", 30)
     if r.returncode:
         return f"unreachable: {(r.stderr.decode(errors='replace').strip() or 'no answer')[-200:]}"
-    try:
-        cores, load, lock = r.stdout.decode().split()[:3]
-        cores, load = int(cores), float(load)
-    except ValueError:
-        return f"unreadable probe: {r.stdout.decode(errors='replace')[:100]!r}"
-    if load > cores:
-        return f"load {load:g} on {cores} cores"
-    return "runs a heavy rung (its lock is held)" if lock != "free" else ""
+    return "" if r.stdout.decode().strip() == "free" else "runs a heavy rung (its lock is held)"
 
 
 def pick(ssh, cfg: Cfg, lane: dict, lanes: list, step: str = "") -> str:
@@ -135,7 +138,8 @@ def alive(ssh, cfg: Cfg, host: str, pane: str) -> bool:
 
 
 def stop(ssh, cfg: Cfg, host: str, pane: str) -> None:
-    _sh(ssh, cfg, host, f"tmux kill-pane -t {shlex.quote(pane)}", 30)
+    """Close the whole window of `pane` (a window id or a pane id), as the local stop does."""
+    _sh(ssh, cfg, host, f"tmux kill-window -t {shlex.quote(pane)}", 30)
 
 
 def tell(ssh, cfg: Cfg, host: str, pane: str, words: str) -> None:
@@ -151,24 +155,41 @@ def windows(ssh, cfg: Cfg, host: str, name: str) -> list:
     return [(x[0], x[2]) for x in rows if len(x) > 2 and x[1] == name]
 
 
+def running(listing: str, name: str) -> bool:
+    """Does a `LIST_WINDOWS` listing hold a window named `name` that runs more than a shell?"""
+    rows = [ln.split("\t") for ln in listing.splitlines()]
+    return any(len(x) > 2 and x[1] == name and x[2] and x[2].lstrip("-") not in SHELLS for x in rows)
+
+
 def session_live(ssh, cfg: Cfg, host: str, name: str):
     """True: a window named for the lane runs more than a shell; False: none does; None: the runner could not be read."""
     r = _sh(ssh, cfg, host, LIST_WINDOWS, 30)
     if r.returncode or not r.stdout.strip():
         return None
-    rows = [ln.split("\t") for ln in r.stdout.decode().splitlines()]
-    return any(len(x) > 2 and x[1] == name and x[2] and x[2].lstrip("-") not in SHELLS for x in rows)
+    return running(r.stdout.decode(), name)
 
 
-def read(ssh, cfg: Cfg, host: str, rdir: str) -> dict | None:
-    """The newest session file of the runner tree, parsed as run.real_procs's read does; None before the first turn or when unreadable."""
+def read(ssh, cfg: Cfg, host: str, rdir: str, seen: dict | None = None) -> dict | None:
+    """The newest session file of the runner tree, parsed as run.real_procs's read does; None before the first turn or when unreadable.
+    `seen` (the caller's dict) remembers the file's path, size and mtime with its parse: a file that did not change is not copied again."""
     slug = str(rdir).replace("/", "-")
-    r = _sh(ssh, cfg, host, f'f=$(ls -t "$HOME"/.claude/projects/{shlex.quote(slug)}/*.jsonl 2>/dev/null | head -1); [ -n "$f" ] && cat "$f"', 60)
+    pick = f'f=$(ls -t "$HOME"/.claude/projects/{shlex.quote(slug)}/*.jsonl 2>/dev/null | head -1); [ -n "$f" ]'
+    if seen is not None:
+        r = _sh(ssh, cfg, host, f"{pick} && stat -f '%N %z %m' \"$f\"", 30)
+        key = r.stdout.decode().strip()
+        if r.returncode or not key:
+            return None
+        if seen.get("key") == key:
+            return seen["parsed"]
+    r = _sh(ssh, cfg, host, f'{pick} && cat "$f"', 60)
     if r.returncode or not r.stdout.strip():
         return None
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / "s.jsonl").write_bytes(r.stdout)
-        return session.parse_session(Path(d) / "s.jsonl")
+        parsed = session.parse_session(Path(d) / "s.jsonl")
+    if seen is not None:
+        seen.update(key=key, parsed=parsed)
+    return parsed
 
 
 def fetch_back(worktree: str, url: str) -> str:

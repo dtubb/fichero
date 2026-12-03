@@ -829,7 +829,7 @@ def main(argv=None) -> int:
         if a.host:
             from fichero_builder import check_tool as ct, remote_lane
             import tomllib
-            procs = run_mod.remote_procs(ct._ssh, remote_lane.load(tomllib.loads((Path(a.root) / "harness.toml").read_text())), a.host, a.worktree, a.name)
+            procs = run_mod.remote_procs(ct._ssh, remote_lane.load(tomllib.loads((Path(a.root) / "harness.toml").read_text())), a.host, a.worktree, a.name, a.pinned)
             procs.predict = lambda head: ""
     end = run_mod.run(a.root, a.worktree, a.brief, name=a.name, model=a.model, kind=a.kind, tmux_session=a.session,
                       tick_s=a.tick, procs=procs, handoff=a.handoff, feed=a.feed, seq=a.seq, role=a.role, rules=a.rules,

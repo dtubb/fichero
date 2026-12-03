@@ -161,18 +161,22 @@ def real_procs(home, worktree, root=None, pinned=None) -> Procs:
                  **({"predict": lambda head: predict_red(root, worktree, head, pinned)} if root and pinned else {}))
 
 
-def remote_procs(ssh, cfg, host: str, worktree, name: str) -> Procs:
+def remote_procs(ssh, cfg, host: str, worktree, name: str, pinned=None) -> Procs:
     """local.run.workers-on-a-runner (#7196): the same Procs over ssh for a lane whose session runs on `host`; the head is fetched back
     into the lane's tree on the Pro so the check, review and train paths see the worker's commits."""
     from fichero_builder import remote_lane as rl
 
+    seen, gate = {}, []  # the session file's last parse, and the runner's gate dir (asked once)
+
     def start(root, wt, brief, nm, model, tmux_session, effort=None) -> str:
         git = lambda *a: subprocess.run(["git", "-C", str(wt), *a], capture_output=True, text=True).stdout.strip()  # noqa: E731
-        return rl.start(ssh, cfg, host, wt, root, Path(brief).read_text(), nm, model, tmux_session,
+        return rl.start(ssh, cfg, host, wt, pinned or root, Path(brief).read_text(), nm, model, tmux_session,
                         git("rev-parse", "--abbrev-ref", "HEAD"), git("remote", "get-url", "origin"))
 
     def rdir() -> str:
-        return rl.runner_tree(name, rl._gate(ssh, cfg, host))
+        if not gate:
+            gate.append(rl._gate(ssh, cfg, host))
+        return rl.runner_tree(name, gate[0])
 
     def head() -> str:
         rl.fetch_back(str(worktree), f"{rl.target(cfg, host)}:{rdir()}")
@@ -182,7 +186,7 @@ def remote_procs(ssh, cfg, host: str, worktree, name: str) -> Procs:
         rl.tell(ssh, cfg, host, pane, words)
 
     return Procs(start=start, alive=lambda pane: rl.alive(ssh, cfg, host, pane), stop=lambda pane: rl.stop(ssh, cfg, host, pane),
-                 read=lambda: rl.read(ssh, cfg, host, rdir()), head=head, tell=tell, redeliver=tell)
+                 read=lambda: rl.read(ssh, cfg, host, rdir(), seen), head=head, tell=tell, redeliver=tell)
 
 
 WAITING = re.compile(r"^WAITING:[ \t]*(\S.*)$", re.M)  # #6855: a worker's end line when it needs an answer, not more work
