@@ -114,7 +114,7 @@ Audited so far: observable-data-layer and transport-http-uds (verdicts file 1), 
 | Hygiene & Structure - Engine and Python | parked | - | no spec | - | - | 1 | - | no | no | no lane |
 | iiif | MISSING | source/iiif.md | yes | 28 | 4 | 18 | - | no | no | lane-iiif |
 | image-enhancement | in order 11 | source/image-enhancement.md | yes | 4 | 0 | 8 | - | no | no | no lane |
-| importer | in order 5 | importer/importer.md | yes | 21 | 1 | 30 | - | no | no | lane-burn-importer |
+| importer | in order 5 | importer/importer.md | converted | 21 | 1 | 30 | 0 (1 reopened) | no | no | lane-burn-importer |
 | Inspector View | parked | - | no spec | - | - | 1 | - | no | no | no lane |
 | iPhone | parked | - | no spec | - | - | 9 | - | no | no | no lane |
 | Keyboard Navigation | parked | - | no spec | - | - | 1 | - | no | no | no lane |
