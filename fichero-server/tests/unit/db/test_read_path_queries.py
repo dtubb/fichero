@@ -152,13 +152,6 @@ def test_entities_list_query_count_does_not_scale_with_row_count(client, db, mon
 def test_claims_list_query_count_does_not_scale_with_row_count(client, db, monkeypatch):
     _seed_claims(db, 0, SMALL_N)
     counts = _install_query_counter(monkeypatch)
-    original_page = Database.query_page
-
-    def counting_page(self, *args, **kwargs):
-        counts["query_page"] += 1
-        return original_page(self, *args, **kwargs)
-
-    monkeypatch.setattr(Database, "query_page", counting_page)
 
     small_response, small_delta = _counts_for_request(
         counts, lambda: client.get("/api/claims")
