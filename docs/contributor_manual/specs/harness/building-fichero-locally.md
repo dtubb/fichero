@@ -5289,6 +5289,14 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   after; in place (light, none fits, or the runner is down) a heavy command holds this machine's heavy lock. One `ran` row
   (where, exit code); the command's exit code is the CLI's. ponytail: GitHub Actions as a place to run, once
   ci-actions-2 is in. Tests: `fichero-builder/tests/test_route.py`.
+- `local.flow.swift-tests-need-an-unlocked-gui` [OK] (#6589; built 2026-12-02; the manager 2026-12-01 13:05: train-20261201-121144 retried
+  NOT RUN on the M4 Air for 50 min, its console another user's locked session) — the runner probe reads the console user
+  (`stat -f %Su /dev/console`), the ssh user and the screen lock (`CGSSessionScreenIsLocked` in `ioreg -n Root -d1`); a
+  runner row's `gui` is true only when the ssh user owns the console and no screen is locked. The train's Swift tests ask the
+  router with `gui`: only a runner whose row says true fits (no reading does not fit), the pick leads the failover list, a
+  runner whose row says false is dropped from it, and the one retry after a NOT RUN goes to the next runner in the list
+  that is not the one it ran on. The `route` row names `gui`. Test:
+  `fichero-builder/tests/test_route.py::test_a_swift_test_run_goes_only_to_a_runner_whose_own_user_has_an_unlocked_gui_session`.
 - `local.train.due-follows-the-green-share` [OK] (#6589; built 2026-12-01; speed idea 12) — a train's `min_steps` and
   `max_wait_min` are each scaled by 2**(1 - 2g), g the green share of the last five trains: all green halves them, half
   green keeps them, all red doubles them; `min_steps` stays within [1, max_steps]. Test:
@@ -5810,8 +5818,8 @@ The steps of "Speed and cost", the yardstick first, then the cheapest. 12.6 and 
 - Size: S
 
 #### Step 12.12 — the builder adjusts and recovers by rule (#6589)
-- Behaviours: `local.flow.writers-follow-the-checks`, `local.train.due-follows-the-green-share`, `local.check.red-on-base-swift-tests-to-train`, `local.speed.waiting-rules-are-journalled`, `local.run.failed-start-backs-off`, `local.run.start-error-class-is-one-alert`, `local.check.tree-not-a-repo-is-rebuilt`, `local.check.runner-trouble-reruns-elsewhere`
-- Tests: fichero-builder/tests/test_loop_lane_set.py, fichero-builder/tests/test_train.py, fichero-builder/tests/test_ladder_all_reds.py, fichero-builder/tests/test_loop.py, fichero-builder/tests/test_queue_verb.py, fichero-builder/tests/test_remote_list.py
+- Behaviours: `local.flow.writers-follow-the-checks`, `local.train.due-follows-the-green-share`, `local.check.red-on-base-swift-tests-to-train`, `local.speed.waiting-rules-are-journalled`, `local.run.failed-start-backs-off`, `local.run.start-error-class-is-one-alert`, `local.check.tree-not-a-repo-is-rebuilt`, `local.check.runner-trouble-reruns-elsewhere`, `local.flow.swift-tests-need-an-unlocked-gui`
+- Tests: fichero-builder/tests/test_loop_lane_set.py, fichero-builder/tests/test_train.py, fichero-builder/tests/test_ladder_all_reds.py, fichero-builder/tests/test_loop.py, fichero-builder/tests/test_queue_verb.py, fichero-builder/tests/test_remote_list.py, fichero-builder/tests/test_route.py
 - Depends on: 12.3
 - Size: M
 
