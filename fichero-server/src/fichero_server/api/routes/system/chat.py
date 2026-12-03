@@ -948,9 +948,7 @@ async def _chat(request: ChatRequest, db: Database, ctx: ActionContext, may_read
     llm = _get_langchain_llm(db, provider=request.provider, model=request.model)
     # The same choice, for the call's lane slot and its cost.
     config = _chat_config(db, provider=request.provider, model=request.model)
-    provider = request.provider or "auto"
-    model = request.model or "auto"
-    model_used = f"{provider}/{model}"
+    model_used = f"{config.provider}/{config.model}"
 
     if context_docs:
         user_prompt = _build_rag_user_prompt(request.message, context_docs)
