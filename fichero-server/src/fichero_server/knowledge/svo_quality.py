@@ -125,6 +125,13 @@ _UNITS = frozenset(
     "uno una un dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince diecis"
     "eis diecisiete dieciocho diecinueve veinte treinta y primero primer mil novecientos".split()
 )
+_WEEKDAYS = frozenset(
+    "lunes martes miercoles jueves viernes sabado domingo monday tuesday wednesday thursday friday saturday "
+    "sunday".split()
+)
+_RELATIVE_DAYS = frozenset("hoy ayer anteayer antier anoche today yesterday tomorrow tonight".split())
+_ROMAN = re.compile(r"^[ivxlc]+$")
+_CENTURY_WORDS = frozenset("siglo siglos s century".split())
 _DATE_FILLER = frozenset("de del el la los dia dias ano anos a".split())
 #: Titles of people: alone they name nobody.
 _ROLE_WORDS = frozenset(
@@ -141,18 +148,37 @@ def _is_number(word: str) -> bool:
     return bool(_ISO_DATE.match(word)) or word in _UNITS or word.startswith("veinti") or word[:1].isdigit()
 
 
+def _is_century(words: list[str]) -> bool:
+    """"siglo XVII", "s. XVIII", "XVII century", "siglo diecisiete": a century word beside a roman or number word."""
+    words = [w.rstrip(".") for w in words]
+    if not any(w in _CENTURY_WORDS for w in words):
+        return False
+    rest = [w.strip(".") for w in words if w not in _CENTURY_WORDS and w not in _DATE_FILLER]
+    return bool(rest) and all(bool(_ROMAN.match(w)) or _is_number(w) for w in rest)
+
+
 def is_date_only(text: str | None) -> bool:
     """Whether ``text`` is only a date: months, numbers, number words and "de" ("De Diciembre", "1918-06-06").
 
     A lone month ("Mayo", "Abril") or a lone number word ("Cinco") is a name as often as a date, so it counts
     only next to a digit ("7 de agosto", "1918") or as a "de <month>" fragment. "Primero de Mayo" stays a name."""
     words = fold(text or "").replace(".º", "").replace("º", "").split()
+    if words and _is_century(words):
+        return True
+    if words and all(w in _RELATIVE_DAYS or w in _WEEKDAYS or w in _DATE_FILLER for w in words):
+        # "ayer", "el martes": a date; a lone weekday is a name as often as a lone month, so it is not.
+        if any(w in _RELATIVE_DAYS for w in words) or (len(words) > 1 and any(w in _WEEKDAYS for w in words)):
+            return True
     if not words or not any(w in _MONTHS or _is_number(w) for w in words):
         return False
     if not all(w in _MONTHS or w in _DATE_FILLER or _is_number(w) for w in words):
         return False
     if any(w[:1].isdigit() for w in words):
         return True
+    if "de" in words and any(w in _MONTHS for w in words) and any(
+        _is_number(w) and w not in ("primero", "primer", "y") for w in words
+    ):
+        return True  # "veinticinco de julio", "cinco de mayo"; "Primero de Mayo" stays a name
     return len(words) > 1 and words[0] in ("de", "del") and any(w in _MONTHS for w in words)
 
 
@@ -169,7 +195,7 @@ def usable_entity_name(name: str, entity_type: Any) -> str | None:
     folded = fold(text).split()
     if not folded or is_date_only(text):
         return None
-    if kind != "person" and len(folded) == 1 and folded[0] in _MONTHS:
+    if kind != "person" and len(folded) == 1 and (folded[0] in _MONTHS or folded[0] in _WEEKDAYS):
         return None
     if all(w in _ROLE_WORDS or w in _GENERIC_BODY_WORDS or w in _DATE_FILLER or w in ("y", "e") for w in folded):
         return None

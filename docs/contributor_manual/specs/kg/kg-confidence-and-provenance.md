@@ -429,6 +429,14 @@ paid model was used).
      dates where people should be.
   Existing rows are found by a scan-first, audited repair (names that parse as dates; statements
   whose subject is a date), listed for the person, never rewritten in a batch.
+  Built: for way 1, an object for which `svo_quality.is_date_only` holds draws no edge and no node
+     (`test_graph_draws_no_date_as_a_node.py`); other literals stay leaves, told apart by
+     `target_is_entity: false`. Not built: the date returned as the edge's qualifier (the claim
+     already carries `time_start`), a one-switch hide for the other leaves.
+  For way 2: `is_date_only` also holds for a century ("siglo XVII"), a relative day ("ayer"),
+  a weekday beside another word ("el martes") and a number word before "de <month>" ("tres de
+  mayo"); a lone weekday is refused as a name for a non-person, like a lone month
+  (`test_name_quality.py`). The gate does not call `date_extract.py`. Not built: way 3 and the repair.
 - `kg.graph.timeline-is-where-dates-live` — **[PARTIAL]** (#5037) the timeline lays statements
   on their date values, exact ones solid, bounded and inferred ones dashed with their basis, and
   page dates with no actor as a row of their own; the graph's "as of" control filters edges by

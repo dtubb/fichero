@@ -453,6 +453,7 @@ def neighborhood_impl(
     ``entity.neighborhood`` action the chat agent calls run the SAME bounded BFS,
     ranking, and truncation. Raises ``HTTPException(404)`` on an unknown entity.
     """
+    from fichero_server.knowledge.svo_quality import is_date_only
     from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
 
     focus = db.get(KnowledgeEntity, entity_id)
@@ -540,7 +541,8 @@ def neighborhood_impl(
                     # If the claim had ONLY this entity and a literal
                     # object, emit an edge to the literal so the viz
                     # can still show "X — verb — <object phrase>".
-                    if obj_text and not any(
+                    # An object that is only a date is the statement's own date, never a node.
+                    if obj_text and not is_date_only(obj_text) and not any(
                         o for o in cl_entities if o != source_id and o in by_id
                     ):
                         candidate_edges.append(_make_edge(
