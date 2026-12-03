@@ -372,7 +372,9 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `fichero-server/tests/unit/jobs/test_a_waiting_run_says_what_it_waits_for_5818.py`); a copy intake whose copy
   fails and a leave-in-place intake of a file that is not there record no page, and a copied page resumed after a
   restart has its thumbnail made from the copy in the project (the three tests at the end of
-  `test_missing_original_fails_in_words_5818.py`). *Not built:* a page whose original is reached only through a
+  `test_missing_original_fails_in_words_5818.py`); a page resumed at open whose original is gone ends its
+  thumbnail job `failed` naming the file and is not queued again at the next open (#5408;
+  `fichero-server/tests/unit/importers/test_resumed_page_without_its_original_says_why_5408.py`). *Not built:* a page whose original is reached only through a
   sandbox bookmark has no test showing it resolves after a restart.
 
 ### Corpora
