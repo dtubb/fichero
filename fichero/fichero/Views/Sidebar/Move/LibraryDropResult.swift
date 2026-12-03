@@ -55,7 +55,7 @@ func applyLibraryDrop(
 ) async -> LibraryDropResult {
     var result = LibraryDropResult()
     if operation == .move {
-        let plan = libraryMovePlan(
+        let plan: LibraryMovePlan = libraryMovePlan(
             draggedIds: draggedIds, intoFolderId: intoFolderId,
             documents: sidebarAllCachedDocuments(in: library.documentStore)
         )

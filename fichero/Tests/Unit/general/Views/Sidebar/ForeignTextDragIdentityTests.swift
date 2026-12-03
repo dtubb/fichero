@@ -1,4 +1,4 @@
-@testable import fichero
+@testable import Fichero
 import UniformTypeIdentifiers
 import XCTest
 

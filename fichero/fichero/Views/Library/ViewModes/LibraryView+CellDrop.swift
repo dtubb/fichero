@@ -299,7 +299,7 @@ extension LibraryView {
         }
         let bareIds = prefixedIDs.map { extractActualId(from: $0) }.filter { !$0.isEmpty }
         windowState.dropErrorMessage = nil
-        let result = await applyLibraryDrop(
+        let result: LibraryDropResult = await applyLibraryDrop(
             operation, draggedIds: bareIds, intoFolderId: folder.id, library: library, steps: windowState.steps
         )
         for failure in result.failures {
