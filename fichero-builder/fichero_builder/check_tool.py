@@ -627,7 +627,8 @@ vm_stat | awk '/page size/ {ps=$8} /Pages (free|inactive|speculative)/ {sub(/\./
 df -g BASE | awk 'NR>1 {print $4}'
 df -g /tmp | awk 'NR>1 {print $4}'
 sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'
-echo "$(stat -f %Su /dev/console) $(id -un) $(ioreg -n Root -d1 | grep -c '"CGSSessionScreenIsLocked"=Yes')"""
+echo $(stat -f %Su /dev/console) $(id -un) $(ioreg -n Root -d1 | grep -c 'CGSSessionScreenIsLocked.=Yes')
+"""  # ponytail: no `"` before the closing triple quote: Python would take it as the string's end (2026-12-03 every runner unreachable)
 TMP_MIN_FREE_GB = 1.0  # the runner's own /tmp (pytest writes there); the gate dir's floor is [check].remote_min_free_gb
 
 
