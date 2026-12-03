@@ -13239,6 +13239,16 @@
             "type": "string"
           },
           {
+            "name": "limit",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "type": "integer"
+          },
+          {
             "name": "sort",
             "required": false,
             "type": "string"

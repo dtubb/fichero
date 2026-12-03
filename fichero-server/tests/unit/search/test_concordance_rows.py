@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from fichero_server import terms
-from tests.unit.terms.planted import plant
+from fichero_server.search import terms
+from tests.unit.search.conftest import plant
 
 pytestmark = pytest.mark.source_model
 
@@ -73,3 +73,10 @@ def test_left_sort_is_by_the_nearest_word_first():
     lines = [terms.Line("a", "d", None, "zeta alfa X", None, 0), terms.Line("b", "d", None, "alfa beta X", None, 1)]
     rows = terms.concordance(lines, "x", sort="left")["rows"]
     assert [r["segment_id"] for r in rows] == ["a", "b"], "`alfa` (a) is nearer the term than `beta` (b)"
+
+
+def test_limit_and_offset_page_the_rows_and_count_stays_the_total(db, client, tmp_path):
+    folder_id, _ids = plant(db, tmp_path)
+    everything = _rows(client, folder_id)["rows"]
+    page = _rows(client, folder_id, limit=2, offset=1)
+    assert page["count"] == 6 and page["rows"] == everything[1:3]

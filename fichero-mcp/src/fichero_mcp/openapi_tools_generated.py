@@ -9183,12 +9183,14 @@ def fichero_terms_concordance(
     folder_id: Annotated[Optional[str], Field(description='Folder Id')] = None,
     kind: Annotated[Optional[str], Field(description='Kind')] = None,
     level: Annotated[Optional[str], Field(description='Level')] = None,
+    limit: Annotated[Optional[int], Field(description='rows returned; `count` stays the total')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
     sort: Annotated[Optional[str], Field(description='left, right, date or order')] = None,
     term: Annotated[str, Field(description='Term')],
     window: Annotated[Optional[int], Field(description='words kept each side of the term')] = None,
 ) -> Any:
     'Concordance\n\nEvery occurrence of a term in its line, the term centred; each row names its line and page.\n\nRoute: GET /api/terms/concordance (toolset `terms`; reads).'
-    return _rt.call("GET", "/api/terms/concordance", params={"descending": descending, "folder_id": folder_id, "kind": kind, "level": level, "sort": sort, "term": term, "window": window})
+    return _rt.call("GET", "/api/terms/concordance", params={"descending": descending, "folder_id": folder_id, "kind": kind, "level": level, "limit": limit, "offset": offset, "sort": sort, "term": term, "window": window})
 
 
 def fichero_terms_vocabulary(
