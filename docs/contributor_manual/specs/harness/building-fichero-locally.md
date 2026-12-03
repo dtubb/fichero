@@ -5746,6 +5746,14 @@ there are. Session hosts come last because nothing before them needs more than e
   seed or a failed bundle fetch is an OSError that carries the last 300 characters of the real stderr, not the command.
   Test: fichero-builder/tests/test_runner_prep.py (an empty clone is seeded and then gets a bundle smaller than the full
   history; a failed seed names the remote's error).
+- `local.speed.mac-and-ios-builds-side-by-side` [GAP] — with `[check].parallel_builds = true` (default false) the build rung runs
+  the Mac build and `[check].build_ios` at the same time on the build runner, each in its own derived data, the iOS one under
+  its own build lock (`<build_lock>.ios`) and its own remote lock file (`heavy-ios.lock`). Both results come back: a red Mac
+  build does not hide the iOS result. The Swift tests still start only after the rung ends. When the runner reports more swap
+  in use than `[check].parallel_swap_gb` (default 2), or its swap cannot be read, or the first runner is this Mac, the two run
+  in order under the one lock pair, as before, with a `check` row `build-in-order` naming the swap. Tests:
+  `fichero-builder/tests/test_remote_build_path.py::test_the_mac_and_ios_builds_run_side_by_side_and_a_red_mac_still_returns_the_ios_result`,
+  `fichero-builder/tests/test_remote_build_path.py::test_swap_over_the_limit_or_the_knob_off_runs_the_builds_in_order`. Serves: fast.
 
 ### Stage 12 — speed and cost (review of 2026-11-30)
 
