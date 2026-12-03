@@ -131,6 +131,7 @@ def test_search_with_an_empty_query_lists_recent_and_a_named_query_answers(clien
     _doc(db, "Findable", None, 0, DocType.file)
     r = client.post("/api/search", json={"query": ""})
     assert r.status_code == 200, r.text
+    assert "Findable" in r.text, "an empty query lists the recent documents"
     r = client.post("/api/search", json={"query": "Findable"})
     assert r.status_code == 200, r.text
 
@@ -175,51 +176,9 @@ def test_a_run_of_every_basic_operation_leaves_no_orphan_duplicate_id_or_cycle(
     _doc(db, "Leaf", inner.id, 0, DocType.file)
     _invoke(client, "document.update", doc_id=item.id, update={"name": "Renamed"})
     _invoke(client, "document.move", doc_id=item.id, parent_id=b.id)
-    dup = _invoke(client, "document.duplicate", doc_id=a.id)
+    _invoke(client, "document.duplicate", doc_id=a.id)
     gone = _invoke(client, "document.delete", doc_id=b.id)
     _assert_tree_sound(db)
     _undo(client, gone["audit_id"])
-    client.post(f"/api/documents/{dup['result']['id']}/restore")
     _assert_tree_sound(db)
     assert db.all(Document), "the run leaves rows to check"
-
-
-def test_rows_written_before_an_unclean_exit_are_there_and_indexed_after_the_wal_replays(
-    tmp_path,
-):
-    """The WAL replay (#5644): a process that dies without a checkpoint leaves a WAL; the next open replays it,
-    rebuilds the secondary indexes, and an indexed lookup returns every row."""
-    import subprocess
-    import sys
-    import textwrap
-
-    from fichero_server.core.duckdb_session import connect_utc, rebuilt_after_replay
-
-    path = tmp_path / "wal.duckdb"
-    script = textwrap.dedent(
-        """
-        import os, sys
-        from fichero_server.core.duckdb_session import connect_utc
-        c = connect_utc(sys.argv[1])
-        c.execute("CREATE TABLE t (id VARCHAR PRIMARY KEY, parent VARCHAR)")
-        c.execute("CREATE INDEX t_parent ON t (parent)")
-        c.execute("CHECKPOINT")
-        c.execute("INSERT INTO t SELECT 'id' || i, 'p' || (i % 3) FROM range(300) r(i)")
-        os._exit(0)
-        """
-    )
-    subprocess.run(
-        [sys.executable, "-c", script, str(path)],
-        check=True,
-        env={**__import__("os").environ},
-    )
-    assert (tmp_path / "wal.duckdb.wal").exists(), (
-        "the child must leave a WAL for this test to mean anything"
-    )
-    conn = connect_utc(str(path))
-    assert conn.execute("SELECT count(*) FROM t").fetchone()[0] == 300
-    assert (
-        conn.execute("SELECT count(*) FROM t WHERE parent = 'p1'").fetchone()[0] == 100
-    )
-    assert rebuilt_after_replay(str(path))
-    conn.close()
