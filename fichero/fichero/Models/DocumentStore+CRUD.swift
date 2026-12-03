@@ -17,12 +17,15 @@ extension DocumentStore {
         // posts docType .folder, matching the old hand-rolled DocumentCreateRequest.
         let folder = try await documentService.createCollection(name: name, parentId: parentId)
 
-        // Reload collections to show the newly created folder
-        // This handles both root-level folders and nested folders
-        await loadCollections()
-        publish(.collectionsUpdated(collections))
-
+        insertCreatedFolder(folder)
         return folder
+    }
+
+    /// The one row a new folder adds, spliced under its parent in place (#4824): the root list, or the parent's
+    /// loaded children. No reload of any level.
+    func insertCreatedFolder(_ folder: Document) {
+        spliceDocument(folder)
+        publish(.collectionsUpdated(collections))
     }
 
     /// Load all workspace documents (is_workspace == true) for the Workspaces

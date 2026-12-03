@@ -72,6 +72,10 @@ final class DocumentStore {
     @ObservationIgnored var rowActivityBoxes: [String: RowActivityBox.Weak] = [:]
     @ObservationIgnored var rowActivityRefreshScheduled = false
 
+    /// How many wholesale root reloads (`loadCollections`) this store has run; tests count it to prove a change
+    /// went in place (#4824).
+    @ObservationIgnored private(set) var fullReloadCount = 0
+
     /// Document ids touched by the most recent in-place splice / removal,
     /// paired with `revision`. Views that care about ONE document (the
     /// inspector's page-content panel) read this inside their
@@ -400,6 +404,7 @@ final class DocumentStore {
 
     /// Load root documents only; descendants are loaded lazily into `childrenCache`.
     func loadCollections() async {
+        fullReloadCount += 1
         isLoading = true
         error = nil
 

@@ -46,8 +46,10 @@ Both issues are already on this milestone (#291); no new issues were needed.
   (`SidebarCreationHandlers.swift`'s `handleCreateNewFolder` sets `newFolderParentId` from
   the selection, `createFolder` honors it — an earlier fix landed for "previously existed but
   was never read"), and the new folder IS selected (`selectedItemId = "doc:\(newFolder.id)"`). But it
-  does NOT enter rename mode — it shows a name-entry DIALOG (`showingNewFolderDialog`)
-  before creation, and `createFolder` never expands the new parent afterward, so the
+  shows a name-entry DIALOG (`showingNewFolderDialog`) before creation; once created, the one
+  new row is inserted in place under its parent (no reload of the tree, #4824), selected, and
+  opened in rename (`renameState.startRename`, built, not yet seen in the app; not covered by a test).
+  Still open: `createFolder` `createFolder` never expands the new parent afterward, so the
   freshly-selected row can be invisible (unexpanded) — the "phantom selection" #4697
   describes. No test covers any of this (#4697: zero sidebar UI tests exist).
 
