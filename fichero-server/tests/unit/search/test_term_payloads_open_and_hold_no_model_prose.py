@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from fichero_server import terms
-from tests.unit.terms.planted import PAGES, plant
+from fichero_server.search import terms
+from tests.unit.search.conftest import PAGES, plant
 
 pytestmark = pytest.mark.source_model
 

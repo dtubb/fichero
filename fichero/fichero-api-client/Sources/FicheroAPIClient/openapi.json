@@ -14472,6 +14472,31 @@
               "default": false,
               "title": "Descending"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 1,
+              "nullable": true,
+              "description": "rows returned; `count` stays the total",
+              "title": "Limit"
+            },
+            "description": "rows returned; `count` stays the total"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
           }
         ],
         "responses": {

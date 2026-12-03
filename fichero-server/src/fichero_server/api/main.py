@@ -2725,7 +2725,7 @@ from fichero_server.api.routes import workers as workers_routes  # noqa: E402
 from fichero_server.api.routes import find_documents as find_documents_routes  # noqa: E402
 from fichero_server.api.routes import evaluation as evaluation_routes  # noqa: E402
 from fichero_server.api.routes import reading_at_scale as reading_at_scale_routes  # noqa: E402
-from fichero_server.api.routes import terms as terms_routes  # noqa: E402
+from fichero_server.api.routes.search import terms as terms_routes  # noqa: E402
 from fichero_server.api.routes import sync_folders as sync_folder_routes  # noqa: E402
 from fichero_server.api.routes import (  # noqa: E402
     ingest,
