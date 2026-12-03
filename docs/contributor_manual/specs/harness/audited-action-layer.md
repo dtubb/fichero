@@ -395,11 +395,11 @@ parallel pattern to keep.
   restart. Not built. The maintainer's own call on this issue (2026-07-27): fix the 7 in-memory
   endpoints properly (DB-backed rules + durable audit) rather than delete them — the evaluation
   logic itself is fine and stays. Was: the finding above (an in-process dict, not built) held
-  until 2026-12-02. Built: the app database holds `orchestration_rules` and
+  until 2026-12-02. Built: the engine's `AppDatabase` holds `orchestration_rules` and
   `agent_write_audit`; the process-wide engine reads both when it is built and writes each rule
   change, submitted write and decision through; the factory rules are stored once. Pinned:
   `fichero-server/tests/unit/api/test_agent_write_policy_is_durable.py` (through the real routes,
-  with the app database closed and reopened).
+  with the `AppDatabase` closed and reopened).
 - `audit.write-path-is-thread-safe` — **[PARTIAL]** (#2508) every write should serialize
   through one locked connection, not race across a mixed direct/DBWriter model. Verified at
   HEAD, from the issue's own most recent finding (2026-07-30): Phases 0–4 of the fix are
