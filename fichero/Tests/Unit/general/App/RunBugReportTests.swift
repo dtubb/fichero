@@ -35,7 +35,7 @@ struct RunBugReportTests {
         list.standardOutput = pipe
         try list.run()
         list.waitUntilExit()
-        let out = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let out = String(bytes: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
         #expect(list.terminationStatus == 0)
         for name in ["report.txt", "run.json", "log.txt"] { #expect(out.contains("testing: \(name)")) }
         #expect(try archive().parts.map(\.name) == ["report.txt", "run.json", "log.txt"])

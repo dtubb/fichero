@@ -13,9 +13,10 @@ struct RunFailureLedgerTests {
         return RunFailureLedger(defaults: UserDefaults(suiteName: name)!)
     }
 
-    private func failed(_ id: String, kind: String = "no-credit", provider: String? = "OpenRouter", at seconds: TimeInterval = 0,
-                        failedAtOffset: TimeInterval = -10) -> ActivityJob {
-        var job = ActivityJob(id: id, taskType: "workflow", name: "Read \(id)", state: .failed, failedAt: now.addingTimeInterval(failedAtOffset + seconds))
+    private func failed(_ id: String, kind: String = "no-credit", provider: String? = "OpenRouter",
+                        at seconds: TimeInterval = 0, failedAtOffset: TimeInterval = -10) -> ActivityJob {
+        var job = ActivityJob(id: id, taskType: "workflow", name: "Read \(id)", state: .failed,
+                          failedAt: now.addingTimeInterval(failedAtOffset + seconds))
         job.failure = ActivityJob.Failure(kind: kind, words: "\(provider ?? "It") has no credit left.", fix: "Add credit.",
                                           actions: ["retry"], provider: provider)
         return job
