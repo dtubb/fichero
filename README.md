@@ -27,7 +27,7 @@ Fichero is in a Public Alpha. This means its really early days, so keep original
 you import. Treat the app as an experiment: useful to be sure, but also unfinished, and full of bugs. If something doesn't work. Explain why on the project discussion board.
 
 **Download** the latest release for macOS from the
-   [releases page](https://github.com/dtubb/fichero/releases/latest).
+   [releases page](https://github.com/dtubb/fichero/releases).
    
    or
    
