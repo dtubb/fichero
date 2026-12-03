@@ -1151,6 +1151,10 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             if bad := brief_preflight(fixed, lane["id"], procs.jail_gh):  # #6495: before a session is spent
                 return block(s, "the brief asks for what a managed worker cannot do; " + " / ".join(bad), actions=("retry", "park"))
             if h is None:
+                # 2026-12-02: idle lanes got a step 1160 commits behind origin/integration; the rebase (a reset when the lane has no
+                # commits of its own) runs before a fresh session too, and a conflict holds the step with the files named
+                if not s.get("stacked_on") and (why := procs.rebase(lane)):
+                    return block(s, why.split(work.REBASE_CONFLICT)[0])
                 lane["seq"] += 1
                 handles[lane["id"]] = procs.start(lane, s)
                 lane["session_pid"] = getattr(handles[lane["id"]], "pid", 0)  # #6589: a restarted loop adopts a session whose window was renamed by this pid

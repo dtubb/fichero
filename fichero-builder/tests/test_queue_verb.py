@@ -208,7 +208,9 @@ def test_the_open_check_reads_each_issue_from_gh_and_says_when_it_cannot(tmp_pat
 
 def test_a_rebase_conflict_before_the_next_step_blocks_that_step(state):
     lane(state)
-    assert run(Fake(rebase="rebase could not finish")) == 0
+    fake = Fake(rebase="rebase could not finish")
+    fake.procs.rebase = lambda lane: fake.rebase_why if fake.landed_calls else ""  # the first step starts on a clean base
+    assert run(fake) == 0
     assert steps()["1.1"]["state"] == "landed" and steps()["1.2"]["state"] == "blocked" and "could not finish" in steps()["1.2"]["why"]
 
 
@@ -854,3 +856,20 @@ def test_workers_zero_starts_nothing_while_other_counts_keep_one_per_lane(tmp_pa
     for n, lanes, want in ((0, 3, 0), (1, 3, 3), (4, 2, 4)):
         (tmp_path / "harness.toml").write_text(f"[queue]\nworkers = {n}\n")
         assert queue.worker_slots(tmp_path, lanes) == want
+
+
+def test_a_fresh_start_rebases_the_worktree_first_and_a_conflict_holds_the_step_with_the_files(state):
+    """2026-12-02: idle lanes got a step 1160 commits behind origin/integration: the rebase ran only before a send into a live session."""
+    lane(state)
+    ok = Fake()
+    calls = []
+    ok.procs.rebase = lambda lane: calls.append(("rebase", len(ok.starts))) or ""
+    queue.tick(ok.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    assert calls == [("rebase", 0)] and len(ok.starts) == 1, "rebased before the session started"
+
+
+def test_a_conflict_before_a_fresh_start_holds_the_step_and_names_the_files(state):
+    lane(state)
+    bad = Fake(rebase="rebase onto origin/integration stopped on a conflict in a.py, b.py" + queue.work.REBASE_CONFLICT + "fix it")
+    queue.tick(bad.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    assert bad.starts == [] and steps()["1.1"]["state"] == "blocked" and "a.py, b.py" in steps()["1.1"]["why"]
