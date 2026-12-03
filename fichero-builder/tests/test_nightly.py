@@ -464,6 +464,7 @@ def test_a_head_already_green_by_day_is_not_checked_again_in_a_later_slot(state)
     for h in (8, 12, 16):
         nightly.day_when_due(CFG, n.runners, datetime(2026, 11, 30, h, 5), n.alerts.append, None, [])
     assert [c[0] for c in n.calls] == ["daycheck"], "slots 12 and 16 saw the same green head and ran nothing"
+    assert not nightly.day_check_open(journal.read(), datetime(2026, 11, 30, 16, 6)), "no daytime check is left open by the skipped slots"
 
 
 def test_the_daytime_check_has_its_own_clone_never_the_nights(monkeypatch, tmp_path):

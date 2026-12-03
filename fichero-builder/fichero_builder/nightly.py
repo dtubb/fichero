@@ -312,10 +312,8 @@ def day_slot(now: datetime, rows: list[dict]) -> str:
 
 def run_day_check(r: Runners, sha: str, slot: str, alert: Callable[[str], None]) -> bool:
     """One daytime `verify-all --full` of the integration head (#7180), in its own tree. Green: a `daycheck-green` row the night may reuse at the
-    same head. Red: ONE alert with the failing line and the commits since the last green. A head already green is not run again."""
+    same head. Red: ONE alert with the failing line and the commits since the last green."""
     rows = [x for x in journal.read() if x.get("event") == "nightly"]
-    if any(x.get("state") == "daycheck-green" and x.get("sha") == sha for x in rows):
-        return True
     day = slot[:10]
     rc, out, log = _run_logged(r.day_check, sha, day, f"daycheck-{slot[11:]}")
     journal.append("nightly", state="daycheck-red" if rc else "daycheck-green", night=day, slot=slot, sha=sha, detail=red_detail(out) if rc else out[-300:], log=log)
@@ -336,6 +334,8 @@ def day_when_due(cfg: Cfg | None, r: Runners | None, now: datetime, alert: Calla
     if not (slot := day_slot(now, rows)) or running(journal.STATE) or night_open(rows, now) or day_check_open(rows, now):
         return
     sha = r.head()
+    if any(x.get("event") == "nightly" and x.get("state") == "daycheck-green" and x.get("sha") == sha for x in rows):
+        return  # a head already green is not run again, and no start row is left open for it
     journal.append("nightly", state="daycheck-start", night=slot[:10], slot=slot, sha=sha, detail="the integration head")
     if chains is None:
         run_day_check(r, sha, slot, alert)
