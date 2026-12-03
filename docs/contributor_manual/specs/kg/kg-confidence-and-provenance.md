@@ -140,8 +140,8 @@ click on a statement), the claims table's confidence column, the statement card,
   `confidence_source` (`measured`, `rule` or `prior`); the card names that source in words.
 - **No figure (null)** shows nothing: no band, no percentage, never 0 and never a default such as 0.5. The
   detail line carries the statement's state alone ("unreviewed · anchored here"). The engine sends the
-  absent figure today; the Inspector's detail line still reads the figure as a required number and is
-  not yet built to omit it (the app step of #6761).
+  absent figure and the Inspector's detail line omits it (*Test:* `InspectorStatementsTests.swift`
+  `absentConfidenceNamesNone`).
 - **Empty:** a statement list with no statements shows the existing empty state; a statement with no
   confidence is still listed.
 - **Loading:** a statement whose row has not arrived draws no band until it does; a band is never drawn
@@ -149,8 +149,8 @@ click on a statement), the claims table's confidence column, the statement card,
 - **Error:** a statement whose confidence cannot be read (an unknown source) reads as unmeasured and shows no
   figure; an engine error on the claim route shows the route's error message, not a figure.
 - **Acceptance:** a statement saved with no confidence shows no figure anywhere in the app, and the same
-  statement with a measured figure shows its band and the word "Measured". Built on the engine side; the
-  app side is not built yet.
+  statement with a measured figure shows its band and the word "Measured". Built on the engine side; in the
+  app only the Inspector's detail line is built (no percentage for none); the band and the word "Measured" are not.
 
 ## Behaviors
 
@@ -208,8 +208,9 @@ click on a statement), the claims table's confidence column, the statement card,
   An unmeasured row has NO confidence and shows no band (the app's `ConfidenceBand.recorded`
   already draws nothing for none). Stored rows are not rewritten: a row whose source is not one
   of the closed vocabulary reads as unmeasured. *Test:*
-  `fichero-server/tests/unit/kg/test_confidence_source_is_true.py`. The app half (the Inspector and
-  the claims table reading an absent figure as absent) is not built in this step. What is left is a measured
+  `fichero-server/tests/unit/kg/test_confidence_source_is_true.py`. The Inspector's detail line omits an
+  absent figure (`InspectorStatementsTests.swift` `absentConfidenceNamesNone`); the claims table reading an absent figure
+  as absent is not built in this step. What is left is a measured
   figure for these values (`kg.confidence.date-and-place`).
 - `kg.confidence.name-and-mention` — **[GAP]** (→ #6762, #6385) a name's mention carries the
   tagger's or model's score and the confidence fitted from it; the name carries none of its own
