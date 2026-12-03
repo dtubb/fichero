@@ -11,7 +11,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from fichero_server.recipes.assemble import Card
+from fichero_server.recipes.assemble import Card, Measurement
 
 SEED = Path(__file__).parent / "seed" / "cards.yaml"
 CARD_ID = re.compile(r"^[a-z]+:[^@\s]+@[^@\s]+$")
@@ -114,6 +114,8 @@ def all_seed_cards() -> tuple[Card, ...]:
             memory_gb=float(row.get("memory_gb") or 0),
             trainable=bool(row.get("trainable")),
             cer_published=row.get("cer_published"),
+            measured=tuple(Measurement(m["script"], m.get("material"), float(m["cer"]), str(m["date"]), int(m["pages"]))
+                           for m in row.get("measured") or ()),
             licence=str(row.get("licence") or ""),
             note=str(row.get("note") or ""),
             short_name=str(row.get("short_name") or ""),

@@ -103,6 +103,12 @@ cards:
     memory_gb: 1.0
     trainable: true
     cer_published: 0.0391    # aggregate over 44 languages, per its card
+    measured:                # 10 scripts x 3 ground-truth pages (readers review)
+      - {script: Latf, material: print, cer: 0.016, date: "2026-11-19", pages: 3}
+      - {script: Aran, material: print, cer: 0.063, date: "2026-11-19", pages: 3}
+      - {script: Aran, material: handwriting, cer: 0.18, date: "2026-11-19", pages: 3}
+      - {script: Armn, cer: 0.82, date: "2026-11-19", pages: 3}
+      - {script: Grek, material: handwriting, cer: 0.57, date: "2026-11-19", pages: 3}
     note: PP-OCRv6 (medium), multilingual handwritten and printed recognition.
     runs_on: this-mac
     cost: Free, on this Mac
