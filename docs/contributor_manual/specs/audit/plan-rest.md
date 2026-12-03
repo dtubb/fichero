@@ -17,7 +17,7 @@ Counts are the `[GAP]` and `[BROKEN]` bullets of the named files on 2026-12-03 (
 - `xcode-build-configs` — tier 7 · GAP 6 · BROKEN 0 · Spec: testing/xcode-build-configs.md — build, test and run config invariants (to convert: no Build order)
 - `ui-testing-strategy` — tier 7 · GAP 9 · BROKEN 0 · Spec: testing/ui-testing-strategy.md — (existing line 46 gains its Spec; to convert)
 - `ui-test-harness` — tier 7 · GAP 8 · BROKEN 1 · Spec: testing/ui-test-harness.md — (existing line 47 gains its Spec; product, not harness; to convert)
-- `release-and-versioning` — tier 7 · GAP 15 · BROKEN 0 · Spec: harness/release-and-versioning.md — (existing line 48 gains its Spec; to convert)
+- `release-and-versioning` — tier 7 · GAP 16 · BROKEN 0 · Spec: harness/release-and-versioning.md · Also: release/platform-floor-and-ci.md — (existing line 48 gains its Spec and its Also; converted, 14 steps)
 - `release-channels` — tier 7 · GAP 3 · BROKEN 0 · Spec: harness/release-channels-and-feature-tiers.md — one app, channels and feature tiers (27 [MISSING] to retag; to convert)
 - `docs-citations-bibliography` — tier 7 · GAP 1 · BROKEN 0 · Spec: docs/docs-citations-bibliography.md — one bibliography crediting what Fichero builds on (8 [MISSING] to retag; to convert)
 - `ai-settings` — tier 7 · GAP 59 · BROKEN 13 · Spec: ai/ai-settings.md · Also: ai/local-runtimes.md, ai/where-models-run.md — (existing line 42 gains its specs; ai-settings.md and where-models-run.md to convert)
@@ -33,7 +33,7 @@ Counts are the `[GAP]` and `[BROKEN]` bullets of the named files on 2026-12-03 (
 | test-environment-contract | 27/11 | standing, line 49 | testing/test-environment-contract.md (no Build order) | builder-speed track | convert |
 | code-organization | 2/4 | not in it | harness/code-organization.md (builder format) | no lane known | place: track builder-speed |
 | version-and-contract-integrity | 3/6 | not in it | harness/version-and-contract-integrity.md (converted this landing) | no lane known | place: tier 7 |
-| release-and-versioning | 12/2 | in order, line 48, no Spec | harness/release-and-versioning.md (no Build order) | no lane known | add Spec, convert |
+| release-and-versioning | 12/2 | in order, line 48, no Spec | harness/release-and-versioning.md (converted this landing; platform-floor-and-ci folded in) | no lane known | add Spec |
 | release-channels | 6/0 | not in it | harness/release-channels-and-feature-tiers.md (no Build order) | no lane known | place: tier 7, convert |
 | xcode-build-configs | 4/0 | not in it | testing/xcode-build-configs.md (no Build order) | no lane known | place: tier 7, convert |
 | ui-testing-strategy | 22/0 | in order, line 46, no Spec | testing/ui-testing-strategy.md (no Build order) | no lane known | add Spec, convert |
