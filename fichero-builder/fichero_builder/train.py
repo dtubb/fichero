@@ -218,6 +218,7 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
     the rest runs again; a rest that is still red is searched again (at most MAX_SEARCHES). Nothing lands while any chain's red stands:
     a flaky Swift red clears only itself."""
     remaining, pending, searches = list(keep), list(reds), 0
+    cur = [res.candidate, len(keep)]  # the candidate being judged and how many steps it holds: a rest merge replaces it
     rest_names = names[min(names.index(r[0]) for r in reds if r[0] in names):] if any(r[0] in names for r in reds) else list(names)
 
     def bisect(name, tail):
@@ -263,14 +264,20 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             if not ok:
                 culprit = s
                 break
-        if culprit is None and name == "swift-tests" and new and res.candidate:
+        if culprit is None and name == "swift-tests" and new and cur[0]:
             # local.train.flaky-cases: every step alone is green on the new cases (train-20261127-082731: 25 minutes, nothing landed, the
             # same flake next train). Once more on the full candidate: green there means they are flaky
             _stop(res, t_start, deadline, clock)
+            if cur[1] != len(remaining):  # a step went back without a re-run (security): the candidate still holds it
+                cur[0], bad = merge([s["head"] for s in remaining])
+                cur[1] = len(remaining)
+                if bad:
+                    res.bisect.append("rest: does not merge without the culprit; stopped")
+                    return "none", {}, None, True
             res.extra_runs += 1
             t0 = clock()
-            ok, out = rung(name, res.candidate, only=sorted(new))
-            res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), "flaky", res.candidate))
+            ok, out = rung(name, cur[0], only=sorted(new))
+            res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), "flaky", cur[0]))
             if ok is None:
                 raise OutOfTime(res, t_start, out)
             res.bisect.append(f"the {len(new)} new case(s) again on the full candidate: {'green: flaky' if ok else 'red'}")
@@ -330,6 +337,7 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             res.bisect.append("rest: does not merge without the culprit; stopped")
             res.again, res.result = [s["key"] for s in remaining], "unresolved"
             return res
+        cur[0], cur[1] = c, len(remaining)
         res.extra_runs += 1
         pending = reds_of(rest_names, c, "bisect")
         res.bisect.append(f"rest without {', '.join(backs)}: {'red on ' + ', '.join(r[0] for r in pending) if pending else 'green'}")

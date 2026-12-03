@@ -107,6 +107,25 @@ def test_a_guards_red_standing_blocks_a_flaky_swift_clearing_when_no_step_is_fou
     assert r.landed == [] and r.result == "unresolved", "a flaky swift red clears only itself; the guards red stands"
 
 
+def test_the_flaky_recheck_runs_on_the_rest_merge_not_on_the_original_candidate(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    flaked = []
+    monkeypatch.setattr(train, "flaky_add", lambda cases, tid: flaked.append(cases))
+
+    def rung(name, cand, only=()):
+        if name == "guards":
+            bad = "b" in cand.split("+")
+            return (not bad), ("failing: check_pair\n" if bad else "ok")
+        if name == "swift-tests":  # red only on the rest a+c; green on a+b+c and on any step alone
+            return (cand != "a+c"), ("failing: NavTests.testBack()\n" if cand == "a+c" else "ok")
+        return True, "ok"
+    r = train.run_train([{"key": f"l/{h}", "head": h} for h in "abc"], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                        rungs_for=lambda hs: ["build", "guards", "swift-tests"], tid="t", touches_swift=lambda h: h == "c",
+                        touches=lambda name, h, names: h == "b")
+    assert set(r.back) == {"l/b"} and r.landed == [] and r.result == "unresolved" and not flaked, r.bisect
+
+
 def test_a_row_that_did_not_run_during_the_search_blames_nobody():
     def rung(name, cand, only=()):
         if only:
