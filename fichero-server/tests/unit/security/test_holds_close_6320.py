@@ -119,7 +119,7 @@ def test_h2_the_retriever_leaves_out_a_denied_page_found_by_search_scope_or_a_ho
     claim = KnowledgeClaim(text="SECRET claim", source_document_id=project.ids["b1"], subject_canonical="Ann", predicate_verb="owned", object_phrase="x",
                            source_excerpt="SECRET claim")
     db.save(claim)
-    hits = [SimpleNamespace(document_id=project.ids["b1"], score=0.9), SimpleNamespace(document_id=project.ids["a1"], score=0.8)]
+    hits = [SimpleNamespace(document_id=project.ids["b1"], score=0.9, transcript_excerpts=[]), SimpleNamespace(document_id=project.ids["a1"], score=0.8, transcript_excerpts=[])]
     db.search = lambda **kw: (hits, len(hits), None)
     allowed = {project.ids["a1"]}
     payload = GraphAwareRetriever(db).retrieve(query="q", max_sources=5, may_read=lambda d: d in allowed)

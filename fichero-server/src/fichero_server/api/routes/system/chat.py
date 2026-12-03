@@ -134,6 +134,11 @@ class DocumentSource(BaseModel):
     document_name: str
     excerpt: str
     relevance_score: float
+    label: Optional[int] = None  # the "Document N" number the model was given for this source
+    kind: str = "page"  # "page" or "statement"
+    char_start: Optional[int] = None  # the passage a page is opened at
+    char_end: Optional[int] = None
+    claim_id: Optional[str] = None  # the statement a "statement" source is
 
 
 class ChatRequest(BaseModel):
@@ -470,7 +475,7 @@ def _build_rag_user_prompt(query: str, context_docs: list[dict]) -> str:
     context_parts = []
     for i, doc in enumerate(context_docs, 1):
         name = doc.get("name", "Unknown")
-        content = doc.get("content", "")[:1000]  # Limit content length
+        content = doc.get("content", "")
         context_parts.append(f"[Document {i}: {name}]\n{content}")
 
     context = "\n\n".join(context_parts)

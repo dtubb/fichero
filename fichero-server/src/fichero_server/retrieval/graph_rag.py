@@ -7,6 +7,15 @@ from fichero_server.models.knowledge import KnowledgeEntity
 from fichero_server.models import Document
 
 
+# What a chat prompt holds of one page: the passages that matched with a little either side (#6789).
+_PASSAGE_BEFORE = 200
+_PASSAGE_AFTER = 400
+_PASSAGES_PER_PAGE = 3
+_EXCERPT_LEAD = 40  # a source's excerpt starts this far before the first match
+_PAGE_PASSAGE_CHARS = 1500
+_PAGE_HEAD_CHARS = 1000  # a page named by scope, or a hit with no anchor, has no matched passage: its head
+
+
 @dataclass
 class RetrievalPayload:
     context_docs: list[dict[str, Any]] = field(default_factory=list)
@@ -52,26 +61,9 @@ class GraphAwareRetriever:
                 content = self._read_content(doc)
                 if not content:
                     continue
+                self._add_page(payload, doc, content, 1.0, [(0, min(len(content), _PAGE_HEAD_CHARS))], include_sources)
                 seed_doc_ids.append(doc.id)
                 content_by_doc_id[doc.id] = content
-                payload.context_docs.append(
-                    {
-                        "id": doc.id,
-                        "name": doc.name,
-                        "content": content,
-                        "kind": "document",
-                        "search_score": 1.0,
-                    }
-                )
-                if include_sources:
-                    payload.sources.append(
-                        {
-                            "document_id": doc.id,
-                            "document_name": doc.name,
-                            "excerpt": self._excerpt(content),
-                            "relevance_score": 1.0,
-                        }
-                    )
         else:
             search_results, _, _ = self.db.search(
                 query=query,
@@ -87,26 +79,12 @@ class GraphAwareRetriever:
                 content = self._read_content(doc)
                 if not content:
                     continue
+                self._add_page(
+                    payload, doc, content, result.score, self._matched_windows(content, result), include_sources,
+                    anchor=self._first_match(content, result),
+                )
                 seed_doc_ids.append(doc.id)
                 content_by_doc_id[doc.id] = content
-                payload.context_docs.append(
-                    {
-                        "id": doc.id,
-                        "name": doc.name,
-                        "content": content,
-                        "kind": "document",
-                        "search_score": result.score,
-                    }
-                )
-                if include_sources:
-                    payload.sources.append(
-                        {
-                            "document_id": doc.id,
-                            "document_name": doc.name,
-                            "excerpt": self._excerpt(content),
-                            "relevance_score": result.score,
-                        }
-                    )
 
         if not seed_doc_ids:
             return payload
@@ -118,8 +96,73 @@ class GraphAwareRetriever:
             content_by_doc_id=content_by_doc_id,
             graph_hops=graph_hops,
             max_kg_claims=max_kg_claims,
+            include_sources=include_sources,
         )
         return payload
+
+    def _add_page(
+        self,
+        payload: RetrievalPayload,
+        doc: Document,
+        content: str,
+        score: float,
+        windows: list[tuple[int, int]],
+        include_sources: bool,
+        anchor: int | None = None,
+    ) -> None:
+        """One page into the prompt as its passages, and into the sources under the number the prompt gives it."""
+        passage = " … ".join(content[start:end] for start, end in windows)
+        payload.context_docs.append(
+            {"id": doc.id, "name": doc.name, "content": passage, "kind": "document", "search_score": score}
+        )
+        if include_sources:
+            start, end = windows[0]
+            if anchor is not None:
+                start = max(start, anchor - _EXCERPT_LEAD)
+            payload.sources.append(
+                {
+                    "document_id": doc.id,
+                    "document_name": doc.name,
+                    "excerpt": self._excerpt(content[start:end]),
+                    "relevance_score": score,
+                    "label": len(payload.context_docs),
+                    "kind": "page",
+                    "char_start": start,
+                    "char_end": end,
+                }
+            )
+
+    @staticmethod
+    def _first_match(content: str, result: Any) -> int | None:
+        starts = [ex.char_start for ex in (result.transcript_excerpts or []) if ex.char_start < len(content)]
+        return min(starts) if starts else None
+
+    @staticmethod
+    def _matched_windows(content: str, result: Any) -> list[tuple[int, int]]:
+        """The passages that matched, each with a little either side, merged, as (start, end) in the page's text.
+        A hit that carries no anchor gets the page head."""
+        spans = sorted(
+            (max(0, ex.char_start - _PASSAGE_BEFORE), min(len(content), ex.char_end + _PASSAGE_AFTER))
+            for ex in (result.transcript_excerpts or [])[:_PASSAGES_PER_PAGE]
+            if ex.char_start < len(content)
+        )
+        merged: list[tuple[int, int]] = []
+        for start, end in spans:
+            if merged and start <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+            else:
+                merged.append((start, end))
+        if not merged:
+            return [(0, min(len(content), _PAGE_HEAD_CHARS))]
+        kept: list[tuple[int, int]] = []
+        room = _PAGE_PASSAGE_CHARS
+        for start, end in merged:
+            if room <= 0:
+                break
+            end = min(end, start + room)
+            kept.append((start, end))
+            room -= end - start
+        return kept
 
     def _augment_with_kg(
         self,
@@ -130,6 +173,7 @@ class GraphAwareRetriever:
         content_by_doc_id: dict[str, str],
         graph_hops: int,
         max_kg_claims: int,
+        include_sources: bool = False,
     ) -> None:
         # --- Bounded KG augmentation (#3241) ---
         # Instead of loading the ENTIRE knowledge graph, we:
@@ -253,6 +297,19 @@ class GraphAwareRetriever:
                     "kind": "kg_claim",
                 }
             )
+            if include_sources:
+                source_doc = self.db.get(Document, claim.source_document_id) if claim.source_document_id else None
+                payload.sources.append(
+                    {
+                        "document_id": claim.source_document_id or "",
+                        "document_name": source_doc.name if source_doc else "",
+                        "excerpt": self._excerpt(claim.text),
+                        "relevance_score": 0.0,
+                        "label": len(payload.context_docs),
+                        "kind": "statement",
+                        "claim_id": claim.id,
+                    }
+                )
 
         payload.kg_claims_used = len(ordered_claims)
         payload.kg_entities_used = len(seen_entities)
