@@ -14,7 +14,6 @@
   "Chat/ChatInputView.swift": "declares a View, no #Preview",
   "Chat/ChatMessagesList.swift": "declares a View, no #Preview",
   "Chat/ChatStatusViews.swift": "declares a View, no #Preview",
-  "Chat/ChatModelPicker.swift": "declares a View, no #Preview",
   "Chat/Inspector/ChatInspector+ScopedDocuments.swift": "declares a View, no #Preview",
   "Chat/MessageCard.swift": "declares a View, no #Preview",
   "Chat/ModelComparison/ComparisonDetailView+Sections.swift": "declares a View, no #Preview",
