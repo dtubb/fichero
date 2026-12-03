@@ -49,6 +49,7 @@ def _make_claim(
         epistemic_status=EpistemicStatus.tentative,
         curation_state=curation_state,
         confidence=confidence,
+        confidence_source="measured" if confidence is not None else None,
         entity_ids=entity_ids or [],
         subject_canonical=subject_canonical,
         predicate_verb=predicate_verb,

@@ -164,7 +164,10 @@ class NetworkXReasoner:
             # Entity-claim connections
             for entity_id in claim.entity_ids:
                 if G.has_node(entity_id):
-                    G.add_edge(entity_id, claim.id, relation="mentions")
+                    # One constant for every mentions edge: a claim's confidence may be
+                    # absent (#6761), and networkx reads a missing weight as 1.0, which
+                    # would rank an unmeasured claim above a measured one.
+                    G.add_edge(entity_id, claim.id, relation="mentions", weight=1.0)
 
         # Claim-claim connections via links
         for link in links:

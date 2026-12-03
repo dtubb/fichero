@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import (
     ClaimCurationState,
+    ConfidenceSource,
     ClaimType,
     EpistemicStatus,
     GeoPoint,
@@ -20,6 +21,13 @@ from fichero_server.models.knowledge import (
     SourceType,
 )
 from fichero_server.models.statement_translation import StatementTranslations
+
+
+def _figure_and_source_together(confidence: float | None, source: ConfidenceSource | None) -> None:
+    if confidence is not None and source is None:
+        raise ValueError("confidence needs a confidence_source (measured, rule or prior)")
+    if confidence is None and source is not None:
+        raise ValueError("a confidence_source without a confidence is refused")
 
 
 class ClaimCreateRequest(BaseModel):
@@ -77,7 +85,7 @@ class ClaimCreateRequest(BaseModel):
     source_genre: SourceGenre | None = None
     claim_recorded_at: str | None = None
     claim_geo: GeoPoint | None = None
-    confidence_source: str | None = None
+    confidence_source: ConfidenceSource | None = None
     provenance_kind: ProvenanceKind | None = Field(
         default=None,
         description=(
@@ -88,6 +96,13 @@ class ClaimCreateRequest(BaseModel):
             "value themselves before this model is used."
         ),
     )
+
+    @model_validator(mode="after")
+    def _a_figure_names_its_source(self):
+        """A figure and its source are set together, on create and on patch (#6761)."""
+        _figure_and_source_together(self.confidence, self.confidence_source)
+        return self
+
 
 
 class ClaimPatchRequest(BaseModel):
@@ -148,4 +163,10 @@ class ClaimPatchRequest(BaseModel):
     source_genre: SourceGenre | None = None
     claim_recorded_at: str | None = None
     claim_geo: GeoPoint | None = None
-    confidence_source: str | None = None
+    confidence_source: ConfidenceSource | None = None
+
+    @model_validator(mode="after")
+    def _a_figure_names_its_source(self):
+        """A figure and its source are set together, on create and on patch (#6761)."""
+        _figure_and_source_together(self.confidence, self.confidence_source)
+        return self
