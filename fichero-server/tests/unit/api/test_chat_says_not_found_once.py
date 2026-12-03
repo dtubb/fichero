@@ -1,6 +1,6 @@
 """research.chat.says-not-found-once: nothing above the floor means no sources and a prompt that asks for one sentence."""
 
-from test_chat_context_is_the_matched_passage import _FakeLLM
+from tests.unit.api.test_chat_context_is_the_matched_passage import _FakeLLM
 
 
 def test_chat_says_not_found_once(client, db, monkeypatch):

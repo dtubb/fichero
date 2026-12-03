@@ -5,7 +5,7 @@ import re
 from fichero_server.models import Document
 from fichero_server.models.knowledge import KnowledgeClaim
 
-from test_chat_context_is_the_matched_passage import _FakeLLM, _hit
+from tests.unit.api.test_chat_context_is_the_matched_passage import _FakeLLM, _hit
 
 
 def test_chat_citations_map_to_sources(client, db, monkeypatch):

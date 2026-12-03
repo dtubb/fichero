@@ -3,7 +3,7 @@
 from fichero_server.api.routes.system import chat as chat_module
 from fichero_server.llm import LLMConfig
 
-from test_chat_context_is_the_matched_passage import _FakeLLM
+from tests.unit.api.test_chat_context_is_the_matched_passage import _FakeLLM
 
 
 def test_chat_names_the_model_that_answered(client, monkeypatch):
