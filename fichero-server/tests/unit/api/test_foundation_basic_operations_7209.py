@@ -155,6 +155,7 @@ def test_a_run_of_every_basic_operation_leaves_no_orphan_duplicate_id_or_cycle(c
     _undo(client, gone["audit_id"])
     client.post(f"/api/documents/{dup['result']['id']}/restore")
     _assert_tree_sound(db)
+    assert db.all(Document), "the run leaves rows to check"
 
 
 def test_rows_written_before_an_unclean_exit_are_there_and_indexed_after_the_wal_replays(tmp_path):
