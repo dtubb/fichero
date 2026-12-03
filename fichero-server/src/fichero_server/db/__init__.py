@@ -2527,6 +2527,10 @@ class Database(DatabaseEmbeddingMixin):
             self._save_milestone_document(obj)
         if type(obj).__name__ == "Workflow":
             self._save_workflow_document(obj)
+        if type(obj).__name__ == "ImageEditChain":
+            from fichero_server.db.storage import edited_picture_replaced
+
+            edited_picture_replaced(self, obj.document_id)
         if type(obj).__name__ == "KnowledgeEntity":
             self.schedule_entity_embedding(obj)
         if type(obj).__name__ == "KnowledgeClaim":
@@ -4839,6 +4843,10 @@ class Database(DatabaseEmbeddingMixin):
             self._delete_milestone_document(obj.id)
         if type(obj).__name__ == "Workflow":
             self._delete_workflow_document(obj.id)
+        if type(obj).__name__ == "ImageEditChain":
+            from fichero_server.db.storage import drop_edited_pictures
+
+            drop_edited_pictures(self.path.parent, obj.document_id)
 
     def _save_saved_search_document(self, saved: BaseModel) -> None:
         """Mirror a SavedSearch row into the document tree as a smart folder."""
