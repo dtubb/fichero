@@ -165,39 +165,44 @@ struct StatusIslandMessageBudgetTests {
         )
     }
 
-    @Test("shortening prefers a word boundary so the line reads as a phrase")
-    func shorteningPrefersAWordBoundary() {
+    /// Every island line is cut in the middle, so its end still shows.
+    @Test("a long non-item line is cut mid-string and keeps its last characters")
+    func aLongLineKeepsItsEnd() {
         let shortened = StatusIslandMessage.shortForm(
             "Transcribing page 4 of the Marshall diaries volume seventeen"
         )
         #expect(shortened.count <= StatusIslandMessage.budget)
-        #expect(shortened.hasSuffix("…"))
-        // Cut between words, not mid-word.
-        #expect(!shortened.dropLast().hasSuffix(" "))
-        #expect(shortened.hasPrefix("Transcribing page 4 of the"))
+        #expect(shortened.hasPrefix("Transcribing"))
+        #expect(shortened.hasSuffix("volume seventeen"))
+        #expect(shortened.contains("…"))
+        #expect(!shortened.hasSuffix("…"))
+        let progress = resolve(
+            isImporting: true, importProgress: String(repeating: "a", count: 100) + "_END"
+        )
+        #expect(progress.text.hasSuffix("_END"))
     }
 
-    /// A single very long word has no usable boundary; it still has to fit, and
-    /// it must not collapse to a bare ellipsis.
+    /// A single very long word still fits and keeps both ends.
     @Test("a single unbroken word still fits and still says something")
     func anUnbrokenWordStillFits() {
         let shortened = StatusIslandMessage.shortForm(String(repeating: "x", count: 200))
         #expect(shortened.count <= StatusIslandMessage.budget)
         #expect(shortened.count > 1)
-        #expect(shortened.hasSuffix("…"))
+        #expect(shortened.contains("…"))
+        #expect(!shortened.hasSuffix("…"))
     }
 
     /// #6743: an item's name is cut in the middle so the page number at its end still shows.
     @Test("a long item name is cut mid-string and keeps its last characters")
     func aLongItemNameKeepsItsEnd() {
         let name = "1947 Víctor M Hurtado contra la Compañía del Ferrocarril de Antioquia_001"
-        let shortened = StatusIslandMessage.itemName(name)
+        let shortened = StatusIslandMessage.shortForm(name)
         #expect(shortened.count <= StatusIslandMessage.budget)
         #expect(shortened.hasPrefix("1947 Víctor"))
         #expect(shortened.hasSuffix("Antioquia_001"))
         #expect(shortened.contains("…"))
         #expect(!shortened.hasSuffix("…"))
-        #expect(StatusIslandMessage.itemName("Short name_001") == "Short name_001")
+        #expect(StatusIslandMessage.shortForm("Short name_001") == "Short name_001")
     }
 
     @Test("shortening is idempotent")
