@@ -161,6 +161,30 @@ def real_procs(home, worktree, root=None, pinned=None) -> Procs:
                  **({"predict": lambda head: predict_red(root, worktree, head, pinned)} if root and pinned else {}))
 
 
+def remote_procs(ssh, cfg, host: str, worktree, name: str) -> Procs:
+    """local.run.workers-on-a-runner (#7196): the same Procs over ssh for a lane whose session runs on `host`; the head is fetched back
+    into the lane's tree on the Pro so the check, review and train paths see the worker's commits."""
+    from fichero_builder import remote_lane as rl
+
+    def start(root, wt, brief, nm, model, tmux_session, effort=None) -> str:
+        git = lambda *a: subprocess.run(["git", "-C", str(wt), *a], capture_output=True, text=True).stdout.strip()  # noqa: E731
+        return rl.start(ssh, cfg, host, wt, root, Path(brief).read_text(), nm, model, tmux_session,
+                        git("rev-parse", "--abbrev-ref", "HEAD"), git("remote", "get-url", "origin"))
+
+    def rdir() -> str:
+        return rl.runner_tree(name, rl._gate(ssh, cfg, host))
+
+    def head() -> str:
+        rl.fetch_back(str(worktree), f"{rl.target(cfg, host)}:{rdir()}")
+        return _head(worktree)
+
+    def tell(pane, words):
+        rl.tell(ssh, cfg, host, pane, words)
+
+    return Procs(start=start, alive=lambda pane: rl.alive(ssh, cfg, host, pane), stop=lambda pane: rl.stop(ssh, cfg, host, pane),
+                 read=lambda: rl.read(ssh, cfg, host, rdir()), head=head, tell=tell, redeliver=tell)
+
+
 WAITING = re.compile(r"^WAITING:[ \t]*(\S.*)$", re.M)  # #6855: a worker's end line when it needs an answer, not more work
 RUNNING = re.compile(r"\bstill (?:running|executing)\b|\bin the background\b", re.I)  # local.speed.waiting-on-a-running-command-is-nudged: a turn's last text saying a command has not finished
 RUNNING_NUDGE = "Your turn ended while a command was still running: run it in the foreground, wait for it, then end your turn with the exact line DONE {sha}"
