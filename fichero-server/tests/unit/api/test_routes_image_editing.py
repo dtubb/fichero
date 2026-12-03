@@ -705,3 +705,11 @@ class TestFourRotationsReturnTheOriginal:
             shown = Image.open(io.BytesIO(client.get(f"/api/images/{doc.id}/preview").content)).convert("RGB")
             assert shown.size == (original.size if turn % 2 == 0 else original.size[::-1]), turn
         assert sum(ImageStat.Stat(ImageChops.difference(shown, original)).mean) < 3  # the preview is a JPEG
+
+    def test_the_preview_is_never_cached(self, client, db, tmp_path):
+        # The same URL answers a different picture after every edit, so no client may reuse an earlier body (#7210).
+        doc = _make_image_doc(db, tmp_path, name="preview-nocache.png", size=(80, 50))
+        for apply_edits in ("true", "false"):
+            response = client.get(f"/api/images/{doc.id}/preview?apply_edits={apply_edits}")
+            assert response.status_code == 200
+            assert response.headers["cache-control"] == "no-store"
