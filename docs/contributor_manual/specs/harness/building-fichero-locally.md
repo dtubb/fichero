@@ -5306,11 +5306,12 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   green keeps them, all red doubles them; `min_steps` stays within [1, max_steps]. Test:
   `fichero-builder/tests/test_train.py::test_when_a_train_is_due_follows_the_green_share_of_the_recent_trains`.
 - `local.check.red-on-base-swift-tests-to-train` [OK] (#6589, #6893; built 2026-12-01) — with
-  `red-on-base-swift-tests-to-train` in `[check].auto`, a batch whose every added test file is a Swift file under
+  `red-on-base-swift-tests-to-train` in `[check].auto`, a batch whose every added or changed test file is a Swift file under
   `[check].swift_test_dir` does not raise "no test file changed": one `auto` row names the rule and the files, and the
   train's Swift tests judge. A changed or new Python test still owes its red: one passing on base is NOT RED ON BASE, since
-  the train never runs it. Test:
-  `fichero-builder/tests/test_ladder_all_reds.py::test_a_step_whose_new_tests_are_swift_only_defers_its_red_on_base_to_the_train`.
+  the train never runs it. (2026-12-01, designer-ready-7186: a step that only changed Swift tests was asked for approval.) Test:
+  `fichero-builder/tests/test_ladder_all_reds.py::test_a_step_whose_new_tests_are_swift_only_defers_its_red_on_base_to_the_train`,
+  `::test_a_step_that_changes_only_swift_tests_defers_its_red_on_base_to_the_train`.
 - `local.speed.waiting-rules-are-journalled` [OK] (#6589, #6893; built 2026-12-01) — a repeat WAITING that is parked writes
   one `auto` row with rule `waiting-repeat-parks`, and a "still running" turn that is nudged one with rule
   `waiting-still-running-nudged`, so the manager can audit each rule-answered WAITING. Tests:
