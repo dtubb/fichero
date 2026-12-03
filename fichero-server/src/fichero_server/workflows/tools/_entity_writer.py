@@ -1659,13 +1659,6 @@ def _merge_corroborating_claim(
         canonical.attribution_chain,
         incoming.attribution_chain,
     )
-    bonus = min(0.2, 0.05 * max(0, canonical.corroboration_count - 1))
-    figures = [v for v in (canonical.confidence, incoming.confidence) if v is not None]
-    if figures:
-        canonical.confidence = min(1.0, max(figures) + bonus)
-        canonical.confidence_source = "corroboration"
-        canonical.evidential_confidence = canonical.confidence
-        canonical.evidential_confidence_source = "corroboration"
     db.save(canonical)
 
     link_id = f"corroborates:{canonical.id}:{incoming.source_document_id}"
