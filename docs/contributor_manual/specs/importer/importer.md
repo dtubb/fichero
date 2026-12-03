@@ -255,8 +255,13 @@ segmentation side, not the import-trigger path. It now lives at
   `::test_purge_clears_nlp_processed_at_so_a_rerun_is_possible`,
   `::test_idempotent_second_purge_finds_nothing`, `::test_library_scoped_purge_spans_every_document`,
   `test_nlp_draft_purge_action.py::TestF2IndependentTouchProtection::test_dry_run_reports_protected_breakdown`.
-- `importer.pdf-import-from-link-and-drop` — **[GAP]** (#2386) PDF import via a link and via
-  drag/drop must both work. Reported broken; not independently re-verified in code this pass.
+- `importer.pdf-import-from-link-and-drop` — **[PARTIAL]** (#2386) PDF import via a link and via
+  drag/drop must both work. *Built:* a dropped PDF is a `pdf` document holding the text of every page, as a copy
+  (the upload, `POST /api/documents/import`) and as a link (the path, `POST /api/ingest/file`):
+  `fichero-server/tests/unit/importers/test_a_dropped_pdf_imports.py`. *Not built:* import from a web address;
+  the engine has no route that takes one (`importer.url-and-share-in-entry-point`, #2106). *Not tested:* the drop
+  in the running app. A file named `.pdf` that is not a PDF is saved as a document whose text extraction and
+  thumbnail fail (`importer.derivative-generation-visible-failure`), not refused.
 - `importer.format-coverage-gaps` — **[GAP]** (#4206) audio/video files extract no text, ~110
   sidecar files are silently missed, and five formats are unverified. Reported, not
   independently re-traced in code this pass — cited at face value from the issue's own
