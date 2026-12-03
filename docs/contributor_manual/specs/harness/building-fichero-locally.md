@@ -929,10 +929,13 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   commit it stopped applying, every commit on origin since the branch's base that touched those files (sha and subject), and
   the instruction to rebase itself keeping both sides, then end on the DONE line. A live session gets it as its next message; a
   lane with none starts a session on the step's brief plus the round. A conflict found before a step is sent into a kept session
-  goes with that step's brief (`conflict-told` row). Only when the worker's round also ends in a conflict is it an alert; a
+  goes with that step's brief (`conflict-told` row). Every session start rebases the tree onto origin's land branch right after
+  the tree exists (2026-12-02: two idle lanes got steps 1160 and 1285 commits behind), and a conflict there goes into the new
+  session's brief the same way; any other failure of that rebase refuses the start. Only when the worker's round also ends in a conflict is it an alert; a
   rebase that goes through resets the count, so a later conflict has its own round. On 2026-11-25 four steps blocked on
   "conflict left to a person" (seg-tools hands-5161, seg-finish seg-4, builder-batch ci-actions-1 twice). Tests:
   `fichero-builder/tests/test_work_verb.py::test_a_rebase_conflict_names_the_files_and_the_commits_that_touched_them_for_the_worker`,
+  `fichero-builder/tests/test_lane_role.py::test_every_start_rebases_the_tree_after_it_exists`, `::test_a_conflict_at_the_start_goes_to_the_new_session_as_a_fix_round_and_other_failures_refuse_the_start`,
   `fichero-builder/tests/test_loop.py::test_a_rebase_conflict_is_one_fix_round_for_the_lanes_worker_then_an_alert`,
   `::test_a_conflict_with_no_live_session_starts_one_for_the_round`,
   `::test_a_conflict_the_round_resolved_resets_so_a_later_one_gets_its_own_round`,
@@ -5760,7 +5763,7 @@ there are. Session hosts come last because nothing before them needs more than e
   (the bundle holds only missing commits; a wrong sha or a dirty tree stops before the pinned files are laid; a
   pinned copy that differs from its commit is refused; a dirty unregistered checkout is refused as an OSError so the rung
   runs here; the bundle's private ref is unique per call; the runner deletes its fetched refs after making the tree).
-- `local.speed.hosts-by-load` [OK] (#7193) — the build hosts (`build_remotes`, `night_build_remotes`) and the fallback runners a ladder tries after its own are ordered by load per core from each runner's latest `runner` row (under 10 minutes old), the idlest first; a runner that is unreachable or under `runner_min_free_ram_gb` free memory goes after the usable ones, "local" and an entry with no fresh row keep their places, and with no rows the configured order stands. The per-host heavy lock still serialises the jobs on one host. Not built: running the step-search probes in parallel. Tests: `fichero-builder/tests/test_heavy_lock.py::test_build_hosts_and_fallback_runners_go_idlest_first_and_a_down_or_short_of_memory_one_goes_last`, `fichero-builder/tests/test_heavy_lock.py::test_a_ladder_keeps_its_own_runner_first_and_tries_the_idlest_next`. Serves: fast.
+- `local.speed.hosts-by-load` [OK] (#7196) — the build hosts (`build_remotes`, `night_build_remotes`) and the fallback runners a ladder tries after its own are ordered by load per core from each runner's latest `runner` row (under 10 minutes old), the idlest first; a runner that is unreachable or under `runner_min_free_ram_gb` free memory goes after the usable ones, "local" and an entry with no fresh row keep their places, and with no rows the configured order stands. The per-host heavy lock still serialises the jobs on one host. Not built: running the step-search probes in parallel. Tests: `fichero-builder/tests/test_heavy_lock.py::test_build_hosts_and_fallback_runners_go_idlest_first_and_a_down_or_short_of_memory_one_goes_last`, `fichero-builder/tests/test_heavy_lock.py::test_a_ladder_keeps_its_own_runner_first_and_tries_the_idlest_next`. Serves: fast.
 - `local.speed.runner-seeds-an-empty-clone` [OK] (#7193) — a runner whose clone has no commits, or lacks the `since` commit,
   is first seeded with a plain `git fetch` of the land branch from the engine repo's `origin` URL (into
   `refs/builder/seed`); only then is a bundle of what is still missing sent, with `since` set. A repo with no `origin`, a failed
