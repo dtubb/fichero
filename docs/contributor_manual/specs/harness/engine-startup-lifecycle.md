@@ -489,6 +489,21 @@ The owner's timing log (Xcode, Dev build, load about 10; re-measured on a releas
 - `engine.launch.app-budgets-from-launch-profile` — **[PARTIAL]** (#7105; a first slice of `engine.launch.budgets-per-step`) app. Built: `perf_log_readers.launch_budgets` reads one launch's `LaunchProfile` lines and holds `LibraryWindow first onAppear` to 3,000 ms from process start and `connect() entry` to 1,000 ms after `applicationWillFinishLaunching`; a log missing a milestone is a red that names it; `scripts/perf_launch_check.py LOG` exits 1 unless both hold and prints the figures as a last `LAUNCH-RESULT` line (`fichero-builder/tests/test_launch_budgets.py`, which also holds the milestone names to the strings the app logs). Not built: the nightly step that launches a Dev Local build on the check runner with a scratch saved-libraries list and hands its log to the script, and the recorded baseline; both need a build and a GUI session on the runner.
 - `engine.dev-local-starts-its-engine` — **[PARTIAL]** (#7104) app and script. Running the `Fichero (Dev Local)` scheme (Debug, `.debugExternal`) starts its own engine: when nothing answers on the socket within about 1 s, the app runs `scripts/start_dev_local_engine.sh` from the checkout it was built from (`Configs/DevLocal.xcconfig` sets `FICHERO_DEV_CHECKOUT` for Debug only; Info.plist `FicheroDevCheckout` carries it, empty in every other configuration), with `FICHERO_PARENT_PID` set to its own pid so the engine exits with the app, then waits up to 90 s for the authenticated readiness probe, saying "Starting the dev engine from <checkout>…" in the connection view; if it never answers, the failure names the log `~/code/fichero-worktrees/.devlogs/dev_engine.log`. A socket that answers starts nothing; one that cannot be probed (`unusable`) starts nothing. The script takes the first Python that runs: `FICHERO_PYTHON_BIN`, the python of the engine venv inside the checkout's `fichero-server` folder, then `../fichero-gate/venv/bin/python` beside the checkout or beside the main checkout a worktree belongs to; with none, it says to set `FICHERO_PYTHON_BIN`, on stderr and in the log. Release and Dev Embedded are unchanged (never `.debugExternal`). **The socket** (2026-11-28): the app dials the container `tmp/fichero.sock` the script binds (`EngineConfig.udsSocketPath(sandboxed:…)`); unsandboxed, `NSTemporaryDirectory()` is the user's `/var/folders/…/T/`, which the app had dialled and reached only through a hand-made symlink. Sandboxed builds dial the sandbox's `tmp`, the same place; the script makes that folder when no sandboxed build has run yet (test `EngineTransportModeTests.socketPathFollowsTheSandbox`). **Library roots** (owner's ruling, 2026-11-27): Dev Local opens the owner's real libraries, so the script's roots are `~/Fichero Dev Test`, `~/Fichero Test Corpus`, `~/Fichero Projects` and `~/Fichero`, plus any `FICHERO_LIBRARY_ALLOWED_ROOTS` the caller has (added, never replacing: the owner's `~/.zshenv` exports it as `$TMPDIR` in every zsh; a scheme or xcconfig value reaches the script because `FICHERO_LIBRARY_ALLOWED_ROOTS` is on the allowlist the app passes: only `PATH`, `HOME`, `TMPDIR`, `USER`, `FICHERO_PYTHON_BIN`, `FICHERO_LIBRARY_ALLOWED_ROOTS` and `FICHERO_PARENT_PID` reach the script, never Xcode's `DYLD_*`; test `DevLocalEngineLauncherTests.dyldIsNotForwarded`), plus each line of `~/Fichero Dev Test/allowed_library_roots`; the engine's own state stays the scratch `~/Fichero Dev Test/state` behind `real_data_guard`. The app, `dev_engine.sh` and a hand start all run this script, so all serve the same roots. A project the dev engine still refuses for its folder (`library_refusal`) answers 403 with the guard's own words and code `library_outside_dev_roots` (never the generic `library_outside_allowed_locations`, whose Grant Access… cannot lift it), and the No Access view shows those words with Allow “<folder>”, which adds the project's folder to that file, restarts the dev engine and loads again; outside a Dev Local build it offers Try Again. Built, unrun in the app until the owner's next ⌘R. Tests: `fichero/Tests/Unit/general/Services/DevLocalEngineLauncherTests.swift`, `fichero/Tests/Unit/general/Views/Components/LibraryAccessDeniedViewTests.swift` (`devRootsRefusalOffersAllowFolder`), `fichero-server/tests/unit/scripts/test_start_dev_local_engine.py`, `fichero-server/tests/unit/api/test_rejected_library_path_names_no_library_5965.py`.
 
+### Acceptance (end to end, a release build on a warm disk with three saved libraries)
+
+Audit 2026-12-03: this section and the Build order below put the behaviours above into the builder's format; no
+behaviour's text changed.
+
+1. A cold launch writes one launch summary line naming every interval with its ms and its budget, and reaches "all
+   libraries ready" within the budgets of `engine.launch.budgets-per-step`; the console holds no `Connection refused`
+   from any caller but the readiness probe.
+2. Quitting the app ends the engine it spawned; the next launch finds no leftover `Fichero Server`, and one left by a
+   killed earlier run is ended before the spawn and named once in the connection status.
+3. With another Fichero engine answering on the socket, the window offers the choice and waits for it; the app never
+   spawns a second engine over it and never adopts one whose contract is not its own.
+4. Opening a second window starts no reconnect and changes no token; a library removed for any reason stops its
+   security scope first.
+
 ## Fold record for the 13 issues (Pass 2 — executed 2026-09-19)
 
 All by NUMBER. All 13 moved onto #318 (`gh api -X PATCH .../milestone=318`) — every issue on
@@ -542,6 +557,8 @@ filed during Pass 1) — none closed, none recommended for closure by this pass.
 
 ## Build order
 
+### Stage 1 — Launch in seconds, measured by a check
+
 #### Step 1.1 — launch: one readiness gate, health before the rest, budgets per step, lazy lists, no churn (#6371, #6375, #6370)
 - Behaviours: `engine.launch.no-engine-call-before-ready`, `engine.launch.health-answers-before-the-rest`, `engine.launch.budgets-per-step`, `engine.launch.library-lists-load-on-demand`, `engine.launch.sidebar-built-once-and-no-focus-churn`
 - Tests: fichero-server/tests/perf/test_engine_cold_start_perf.py, fichero/Tests/UI/general/Launch/LaunchPerformanceUITests.swift, LaunchCallersWaitForReadyTests.swift (not yet written), SidebarBuildsOncePerChangeTests.swift (not yet written), test_engine_health_answers_before_the_rest.py (not yet written)
@@ -564,6 +581,88 @@ Order: the reproducing test for the stale connection first (red), then the one r
 - test (to write): `HeartbeatRetriesClosedConnectionTests.swift` in fichero/Tests/Unit/general/App/ (beside `HeartbeatLowersAlarmTests.swift`: a stub that closes idle connections; zero `notResponding` with the retry)
 - test (to write): `test_engine_keep_alive_outlasts_the_probe.py` in fichero-server/tests/unit/ (both uvicorn configs carry `timeout_keep_alive=20`)
 - test (to write): `test_health_never_touches_the_database.py` in fichero-server/tests/perf/ (200 probes under load: p99 ≤ 50 ms, 0 thread-pool health calls)
+
+#### Step 1.3 — launch figures a check reads: the engine's first health, the app's milestones, the main-thread hangs (#7105, #3979, #3980)
+- Behaviours: `engine.launch.engine-health-budget`, `engine.launch.app-budgets-from-launch-profile`, `engine.launch-profiler-hangs`
+- Tests: fichero-server/tests/perf/test_engine_launch_budget_perf.py, fichero-builder/tests/test_launch_budgets.py, to write: the nightly step that launches a Dev Local build on the check runner and hands its log to scripts/perf_launch_check.py
+- Depends on: 1.1
+- Size: M
+
+Order: a green wall figure for the engine's first health on a quiet runner first; then the nightly app launch and its
+recorded baseline; then a fresh Time Profiler trace that says whether the two hangs and the atfork cost still fire.
+
+#### Step 1.4 — the launch fixes written unbuilt are compiled and run (#7078, #7105, #3928, #3968)
+- Behaviours: `engine.launch.window-asks-again-when-engine-ready`, `engine.launch.saved-libraries-probed-off-main`, `engine.launch-path-never-blocks-main`, `engine.embedded-uitest-carve-out-unified`
+- Tests: fichero/Tests/Unit/general/Models/LaunchWindowLoadTests.swift, fichero/Tests/Unit/general/Models/SavedLibraryProbeTests.swift, fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift, to write: a unit test of suppressesBootSideEffectsForUITesting
+- Size: S
+
+#### Step 1.5 — the older launch issues: profiled to ready, asking only for the first window, adopting at once, a layout that settles (#4538, #5228, #5257, #4690, #5628)
+- Behaviours: `engine.launch-to-authenticated-ready-profiled`, `engine.launch-asks-only-for-what-the-window-shows`, `engine.adopting-a-live-engine-is-instant`, `engine.cold-start-defers-eager-imports`, `engine.launch-layout-settles`
+- Tests: fichero-server/tests/unit/api/test_health_while_a_library_opens_5257.py, fichero-server/tests/unit/api/test_lazy_engine_imports.py, fichero/Tests/UI/general/Launch/LaunchPerformanceUITests.swift
+- Depends on: 1.3
+- Size: M
+
+These five are triaged backlog lines, not lines of the Behaviors section; they are placed here so each has a step.
+`engine.launch-layout-settles` waits on the owner's repro (For the owner).
+
+### Stage 2 — One engine, owned by the app; the old ones ended
+
+#### Step 2.1 — ownership and the conflict choice, compiled and run (#3947, #4896, #5512)
+- Behaviours: `engine.ownership-is-a-pure-function`, `engine.dead-reuse-guard-not-removed`, `engine.conflict-waits-for-the-choice`, `engine.orphan-sweep-precedes-spawn-decision`, `engine.mcp-never-spawns-a-second-engine`
+- Tests: fichero/Tests/Unit/general/Services/PortConflictDecisionTests.swift, fichero/Tests/Unit/general/Services/EngineSocketConflictTests.swift, fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift, fichero-server/tests/unit/seams/test_mcp_never_spawns_an_engine_5512.py
+- Size: S
+
+#### Step 2.2 — logs bounded and stale engines ended, with the app's half built (#3947)
+- Behaviours: `engine.log-rotates-by-size`, `engine.logs-pruned-at-launch`, `engine.stale-engines-ended-at-launch`
+- Tests: fichero-server/tests/unit/core/test_engine_log.py, fichero/Tests/Unit/general/Services/StaleEngineSweepTests.swift, fichero-server/tests/unit/api/test_one_engine_per_socket.py
+- Size: S
+
+#### Step 2.3 — the dev builds: Dev Local starts its engine, no sandboxed dev build of the App Store app (#7104, #3993)
+- Behaviours: `engine.dev-local-starts-its-engine`, `engine.sandboxed-dev-embedded-footgun`
+- Tests: fichero/Tests/Unit/general/Services/DevLocalEngineLauncherTests.swift, fichero-server/tests/unit/scripts/test_start_dev_local_engine.py, fichero-server/tests/unit/scripts/test_check_mac_app_store_target.py
+- Size: S
+
+#### Step 2.4 — a foreign engine: Use it checks the contract on the port too, respawn stops, no outage before the first connect (#6262, #4561, #4560)
+- Behaviours: `engine.port-8765-use-it-checks-the-contract`, `engine.foreign-engine-stops-respawn`, `engine.startup-never-shows-outage-before-first-connect`
+- Tests: fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift, fichero/Tests/UI/general/Library/LibraryLoadingIsNotAnOutageUITests.swift, to write: resolvePortConflict with a stub holder whose health contract differs and one whose health cannot be read
+- Depends on: 2.1
+- Size: S
+
+The second and third lines are triaged backlog lines that `transport/transport-http-uds.md` already holds as
+`transport.foreign-engine-stops-respawn` and `transport.starting-is-not-unreachable`, both [OK] with the tests named
+above; this step's work for them is retagging these copies, not new code.
+
+### Stage 3 — A session and a library each keep one state
+
+#### Step 3.1 — a new window keeps its session; live updates resume (#3362, #3403)
+- Behaviours: `engine.new-window-does-not-reauthenticate`, `engine.live-updates-pause-ux`, `engine.provider-keys-pushed-every-connect`
+- Tests: fichero/Tests/Unit/general/App/HeartbeatLowersAlarmTests.swift, to write: a second window opens with no reconnect and no token change
+- Size: S
+
+`engine.provider-keys-pushed-every-connect` is held by `ai/ai-settings.md` section K, which pins it; this step only
+links it. The live-updates banner is `harness/observable-data-layer.md`'s.
+
+#### Step 3.2 — one load state per library, and every removal stops its security scope (#3989, #4218)
+- Behaviours: `engine.library-load-not-transactional`, `engine.library-scope-stopped-on-every-removal`
+- Tests: to write: a library walks unopened, granting, loading, loaded or failed, closing, closed; to write: the paired-remote drop stops the dropped library's security scope
+- Size: M
+
+#### Step 3.3 — the engine's error detail reaches the caller; health says which routes are missing (#3931, #5094)
+- Behaviours: `engine.error-detail-reaches-the-caller`, `engine.health-green-does-not-mean-every-route-works`
+- Tests: fichero-server/tests/unit/api/test_every_operation_declares_its_refusals_5094.py, fichero-server/tests/unit/api/test_health_proves_routes_4874.py
+- Size: M
+
+### Stage 4 — A smaller engine at rest
+
+#### Step 4.1 — the bundle trimmed, a socket at rest, a small idle footprint (#3929, #4037, #4999)
+- Behaviours: `engine.bundle-trim-litellm`, `engine.uds-default-at-rest`, `engine.idle-footprint-ceiling`
+- Tests: to write: no shipped path imports litellm for an LLM call; to write: an idle engine holds none of torch, spaCy or onnxruntime
+- Size: M
+
+#### Step 4.2 — start-up hygiene left over: the app database made once, the inference cycle (#6006, #4080)
+- Behaviours: `engine.app-database-made-once-at-start`, `engine.llm-no-local-inference-mlx-cycle`
+- Tests: fichero-server/tests/unit/db/test_get_app_db_once_across_threads.py, fichero-server/tests/unit/seams/test_llm_local_inference_no_mlx_cycle_to_spec.py
+- Size: S
 
 ## Triaged from the backlog (2026-10-04)
 - `engine.llm-no-local-inference-mlx-cycle` — **[PARTIAL]** (#4080) `llm/mlx_model_store.py` never imports `llm/local_inference.py` (which uses the store, one way), so the two are no longer a cycle. Still open: `local_inference.py` reaches the store through lazy in-function imports (one way); a constructor-injected store would remove them. The hardware gate (`check_local_model_hardware`, `get_local_inference_capabilities`, `LocalModelHardwareError`) and the catalog row shape (`LocalModelCatalogEntry`, `LocalModelSource`) are owned by the local-models side, a leaf module `llm/local_model_facts.py`; `llm/` asks it, never the reverse. Pinned: `fichero-server/tests/unit/seams/test_llm_local_inference_no_mlx_cycle_to_spec.py`.
