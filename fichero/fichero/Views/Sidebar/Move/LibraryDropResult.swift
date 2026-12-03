@@ -36,6 +36,34 @@ func moveLibraryItemsIntoFolder(
     return .applied
 }
 
+/// Copy every id into one folder through the audited `document.duplicate`, as ONE undo step ("Copy 2 Items"). The
+/// engine enforces the cycle and lock rules; a failure stops the batch and the copies already made stay one step.
+@MainActor
+func copyLibraryItemsIntoFolder(
+    _ ids: [String],
+    folderId: String,
+    library: LibraryManager.LibraryReference,
+    steps: WindowSteps?
+) async -> LibraryItemDropOutcome {
+    guard !ids.isEmpty else { return .applied }
+    do {
+        try await UndoableChange.batch(
+            ids,
+            named: { UndoableChange.named("Copy", count: $0, one: "Item", many: "Items") },
+            service: library.actionsService, steps: steps,
+            change: { id in
+                let auditId = try await library.actionsService.invokeAction(
+                    name: "document.duplicate", params: DocumentDuplicateActionParams(docId: id, parentId: folderId)
+                ).auditId
+                return [auditId]
+            }
+        )
+    } catch {
+        return .failed(error.localizedDescription)
+    }
+    return .applied
+}
+
 /// What `applyLibraryDrop` did: the ids it attempted, the refusals it counted, the failure reasons.
 struct LibraryDropResult {
     var ids: [String] = []
@@ -44,7 +72,7 @@ struct LibraryDropResult {
 }
 
 /// Apply one resolved operation to every dragged id for a Library folder drop. A move is ONE batch
-/// (`libraryMovePlan`, `moveLibraryItemsIntoFolder`); a copy or alias runs per id and skips a drop onto itself.
+/// (`libraryMovePlan`, `moveLibraryItemsIntoFolder`); a copy is one batch too (`copyLibraryItemsIntoFolder`), an alias runs per id; both skip a drop onto itself.
 @MainActor
 func applyLibraryDrop(
     _ operation: SidebarDropOperation,
@@ -70,6 +98,14 @@ func applyLibraryDrop(
     }
     result.ids = draggedIds.filter { !sidebarDropIsSelfTarget(draggedId: $0, targetId: intoFolderId) }
     result.skips.selfDrop = draggedIds.count - result.ids.count
+    if operation == .copy {
+        if case .failed(let reason) = await copyLibraryItemsIntoFolder(
+            result.ids, folderId: intoFolderId, library: library, steps: steps
+        ) {
+            result.failures = [reason]
+        }
+        return result
+    }
     for id in result.ids {
         if case .failed(let reason) = await applyLibraryItemDropOperation(
             operation, documentId: id, intoFolderId: intoFolderId, library: library, steps: steps

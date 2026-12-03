@@ -249,15 +249,7 @@ func applyLibraryItemDropOperation(
         // invokeAction path document.delete uses). The engine enforces
         // cycle/lock rules and keeps the name for cross-folder copies (Finder
         // suffixes only same-folder copies).
-        do {
-            try await UndoableChange.invoke(
-                "document.duplicate", params: DocumentDuplicateActionParams(docId: documentId, parentId: intoFolderId),
-                named: "Copy", service: library.actionsService, steps: steps
-            )
-            return .applied
-        } catch {
-            return .failed(error.localizedDescription)
-        }
+        return await copyLibraryItemsIntoFolder([documentId], folderId: intoFolderId, library: library, steps: steps)
 
     case .alias:
         // A real engine alias node (bookmarks surface, #2591) inside the target.

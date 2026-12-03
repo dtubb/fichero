@@ -87,6 +87,7 @@ extension SidebarItemRow {
                 // and workspace membership, presented from this row.
                 BookmarkItemMenuItem(target: verbs)
                 AddToWorkspaceMenuItem(target: verbs)
+                MoveCopyToMenuItems(target: verbs)
                 if processDoc.docType == .folder {
                     // Find the Documents (#5550): the Project menu's own item, as the library grid offers it.
                     FindDocumentsMenuItem(scopeIds: [processDoc.id], library: library)
@@ -238,6 +239,7 @@ extension SidebarItemRow {
         }
         target.bookmark = { bookmarkPickerDocument = doc }
         target.addToWorkspace = { workspacePickerDocument = doc }
+        target.moveCopy = rowMoveCopyVerbs(doc)
         #if os(macOS)
         if doc.docType != .folder {
             let dragID = SidebarDragID(item: item)
@@ -249,6 +251,21 @@ extension SidebarItemRow {
         }
         #endif
         return target
+    }
+
+    /// Move To ▸ and Copy To ▸ on this row, or on every selected document when the click is inside the selection.
+    private func rowMoveCopyVerbs(_ doc: Document) -> MoveCopyVerbs? {
+        guard let library else { return nil }
+        let selected = sidebarContextTargetIds(clicked: item.id, selection: resolvedSelectionItems.map(\.id))
+        let ids: [String] = selected.count > 1
+            ? resolvedSelectionItems.filter { selected.contains($0.id) }.compactMap {
+                if case .document(let selectedDoc) = $0.itemType { return selectedDoc.id }
+                return nil
+            }
+            : [doc.id]
+        return MoveCopyVerbs.make(
+            ids: ids, libraryId: item.libraryId ?? windowState.libraryId, library: library, steps: windowState.steps
+        ) { sidebarState.dropErrorMessage = $0 }
     }
 
     private var makeAliasAction: (() -> Void)? {
