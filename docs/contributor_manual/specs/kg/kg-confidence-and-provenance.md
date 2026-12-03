@@ -139,7 +139,9 @@ click on a statement), the claims table's confidence column, the statement card,
 - **A figure** shows as a band (`ConfidenceBand`) only when the statement has a `confidence` with a true
   `confidence_source` (`measured`, `rule` or `prior`); the card names that source in words.
 - **No figure (null)** shows nothing: no band, no percentage, never 0 and never a default such as 0.5. The
-  detail line carries the statement's state alone ("unreviewed · anchored here").
+  detail line carries the statement's state alone ("unreviewed · anchored here"). The engine sends the
+  absent figure today; the Inspector's detail line still reads the figure as a required number and is
+  not yet built to omit it (the app step of #6761).
 - **Empty:** a statement list with no statements shows the existing empty state; a statement with no
   confidence is still listed.
 - **Loading:** a statement whose row has not arrived draws no band until it does; a band is never drawn
@@ -147,7 +149,8 @@ click on a statement), the claims table's confidence column, the statement card,
 - **Error:** a statement whose confidence cannot be read (an unknown source) reads as unmeasured and shows no
   figure; an engine error on the claim route shows the route's error message, not a figure.
 - **Acceptance:** a statement saved with no confidence shows no figure anywhere in the app, and the same
-  statement with a measured figure shows its band and the word "Measured".
+  statement with a measured figure shows its band and the word "Measured". Built on the engine side; the
+  app side is not built yet.
 
 ## Behaviors
 
@@ -196,7 +199,7 @@ click on a statement), the claims table's confidence column, the statement card,
   `KnowledgeClaim` reads any other value as unmeasured, and `_write_kg_rows` no longer stamps `llm`
   on a row no language model made. A person's decision is a state, not a source. *Test:*
   `fichero-server/tests/unit/kg/test_confidence_source_is_true.py`.
-- `kg.confidence.no-made-up-figure` — **[OK]** (#4751, #6761) nothing is stored as a
+- `kg.confidence.no-made-up-figure` — **[PARTIAL]** (#4751, #6761) nothing is stored as a
   confidence that nobody measured. `KnowledgeClaim.confidence`, `EvidentialDateRange.confidence`,
   `EvidentialPlace.confidence`, `AttributionStep.confidence` and `SourceSupport.support_confidence`
   default to none; `derive_evidential_dimensions`, `_build_attribution_chain` and
@@ -205,9 +208,8 @@ click on a statement), the claims table's confidence column, the statement card,
   An unmeasured row has NO confidence and shows no band (the app's `ConfidenceBand.recorded`
   already draws nothing for none). Stored rows are not rewritten: a row whose source is not one
   of the closed vocabulary reads as unmeasured. *Test:*
-  `fichero-server/tests/unit/kg/test_confidence_source_is_true.py`; app: a statement with no
-  confidence shows no figure, `fichero/Tests/Unit/general/Models/InspectorStatementsTests.swift`
-  (`unmeasuredClaimSaysNoFigure`). What is left is a measured
+  `fichero-server/tests/unit/kg/test_confidence_source_is_true.py`. The app half (the Inspector and
+  the claims table reading an absent figure as absent) is not built in this step. What is left is a measured
   figure for these values (`kg.confidence.date-and-place`).
 - `kg.confidence.name-and-mention` — **[GAP]** (→ #6762, #6385) a name's mention carries the
   tagger's or model's score and the confidence fitted from it; the name carries none of its own
@@ -262,7 +264,7 @@ click on a statement), the claims table's confidence column, the statement card,
   with its expected calibration error and a ten-bin reliability table. A row's confidence is the
   fit's value for its score, else the prior, else absent. The table is kept with the run and
   shown on the step card and in Settings; it is refitted when the labelled set grows by a tenth.
-- `kg.confidence.model-says-so-is-not-a-figure` — **[OK]** (#6386, → #6761) a language model's own stated
+- `kg.confidence.model-says-so-is-not-a-figure` — **[OK]** (#6386, #6761) a language model's own stated
   certainty is never stored as a confidence: the prompts ask for none and the writer takes none
   from a model (`_write_kg_rows` reads `epistemic_status`, which is about the SOURCE's stance,
   and no confidence field). Built; pinned by
