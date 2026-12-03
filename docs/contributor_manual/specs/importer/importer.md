@@ -363,7 +363,8 @@ the other deleted; Stage 1 does that before anything else is built on the import
 - `importer.originals.missing-check-is-bounded` — **[OK]** (#6828) asking which originals are missing costs
   one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it. *Built:* the engine's half
   (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`); the app asks once per open of the
-  project and again only after a relink, and looks each page up in a set
+  project and again only after a relink, and looks each page up in a set of the project's answer, which a
+  folder's answer in Locate Originals does not replace
   (`fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`).
 - `importer.missing-original-fails-in-words` — **[PARTIAL]** (#5818) a step that needs an original that is not
   there stops with a sentence that names the file and where it was last, and is never a blank page or a silent
