@@ -95,7 +95,7 @@ cards:
   - id: kraken:zenodo/10.5281/zenodo.21788410@unpinned
     pin: {zenodo: 10.5281/zenodo.21788410}
     jobs: [read-a-line, tie-text-to-lines]
-    scripts: [Latn, Arab, Armn, Cyrl, Ethi, Geor, Grek, Hebr, Mlym, Syrc]
+    scripts: [Latn, Latf, Arab, Aran, Armn, Cyrl, Ethi, Geor, Grek, Hebr, Mlym, Syrc]
     languages: any
     material: [handwriting, print]
     licence: Apache-2.0
