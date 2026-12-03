@@ -357,7 +357,8 @@ def test_pause_pauses_only_lanes_with_open_work_and_restore_resumes_exactly_thos
 def test_the_nightly_also_uploads_the_mac_build_to_testflight_after_notarize():
     chain = next(c for g in rr.PLAN for c in g if "notarize" in c)
     assert chain.index("mac-testflight") == chain.index("notarize") + 1
-    import tempfile, pathlib
+    import pathlib
+    import tempfile
     root = pathlib.Path(tempfile.mkdtemp())
     seen = []
     orig = rr._sh
