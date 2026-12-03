@@ -47,6 +47,13 @@ extension ContentView {
         )
     }
 
+    /// The folder a workflow-bar run is about: id, name and the child ids loaded so far.
+    struct WorkflowBarFolderSubject {
+        let id: String
+        let name: String?
+        let childIds: [String]
+    }
+
     /// The lone FOLDER the run would otherwise treat as a single document
     /// (Daniel, 2026-09-06) — one selected folder, or the previewed document
     /// when it is a folder and nothing is selected. Present, the subject menu
@@ -56,7 +63,7 @@ extension ContentView {
     /// Child ids come from `childrenCache` — whatever the store has loaded. A
     /// `.task` on the bar warms it (`documentStore.children(of:)`), and because
     /// the cache is observed, the count fills into the menu when it lands.
-    var workflowBarFolderSubject: (id: String, name: String?, childIds: [String])? {
+    var workflowBarFolderSubject: WorkflowBarFolderSubject? {
         let selection = effectiveWorkflowRunSelection
         let candidateId: String?
         if selection.count == 1 {
@@ -70,7 +77,7 @@ extension ContentView {
             return nil
         }
         let childIds = (documentStore.childrenCache[candidateId] ?? []).map(\.id)
-        return (candidateId, DocumentTitle.displayName(for: folder), childIds)
+        return WorkflowBarFolderSubject(id: candidateId, name: DocumentTitle.displayName(for: folder), childIds: childIds)
     }
 
     /// The document for `id` when it is a folder, found wherever the store

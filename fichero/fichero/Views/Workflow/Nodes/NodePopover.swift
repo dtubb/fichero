@@ -326,7 +326,9 @@ struct NodePopover: View {
             }
         }
     }
+}
 
+extension NodePopover {
     // MARK: - Helpers
 
     private var toolUsesLLM: Bool {
@@ -367,7 +369,6 @@ struct NodePopover: View {
         // For non-vision tools, show if tool uses LLM
         return toolUsesLLM
     }
-
 }
 
 // MARK: - Preview

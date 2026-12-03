@@ -18,7 +18,6 @@ enum AccountsPaneModel {
     }
 
     struct Row: Identifiable, Equatable {
-        enum Kind: Equatable { case person, invited }
         let id: String
         let kind: Kind
         /// The name, or the username when there is no name.
@@ -57,6 +56,10 @@ enum AccountsPaneModel {
         }
         return persons + invited
     }
+}
+
+extension AccountsPaneModel.Row {
+    enum Kind: Equatable { case person, invited }
 }
 
 /// The rule for a password a person chooses for an account, the engine's own (create, redeem, change; the owner's chosen

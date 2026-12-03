@@ -74,7 +74,9 @@ struct LaunchPathNoModalTests {
     /// loopback bootstrap, always the owner, never sees sign-in, #3941).
     @Test("auth presents as chrome, gated on a resolved session phase")
     func authGateWaitsForBackend() throws {
+        // The sheet's binding lives in the Layout extension, split out of ContentView's body to hold the type-body limit.
         let source = try Self.appSource("Views/Shell/ContentView/ContentView.swift")
+            + Self.appSource("Views/Shell/ContentView/Layout/ContentView+WorkflowDecisions.swift")
         #expect(source.contains("appState.isBackendRunning"))
         #expect(source.contains("requiresAuthUI"))
         #expect(
