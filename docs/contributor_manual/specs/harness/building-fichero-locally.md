@@ -1561,9 +1561,17 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   read-only checkout made `sync_openapi_schema.sh` fail on `tests/contracts/openapi.json`, and the row said only "did not run"); a
   failed re-bake's row names the command that failed and its output. Test:
   `fichero-builder/tests/test_train.py::test_the_rebake_tree_is_writable_by_the_generators_and_a_failed_rebake_row_names_its_command`.
-  At the loop's start a step still holding a train_id waits again (its wait kept), with one `train-lost` row per train; a lane
-  missing its `paused` key reads as not paused. Test:
+  A train writes `run-<tid>.json` (its steps and heads, its candidate, the train-phase rungs that passed). At the loop's start a
+  step still holding a train_id keeps it when that record still matches the steps, and `train_when_due` runs the train again on
+  the same candidate, skipping the rungs that passed. A train with no matching record (or a second train, with a base) frees its
+  steps to wait again (their wait kept), with one `train-lost` row per train; a lane missing its `paused` key reads as not
+  paused. Tests:
+  `fichero-builder/tests/test_train.py::test_a_train_killed_mid_rungs_resumes_on_its_candidate_and_runs_only_the_rungs_not_passed`,
+  `fichero-builder/tests/test_train_queue.py::test_a_train_cut_off_by_a_restart_resumes_on_its_candidate_with_the_rungs_that_passed`,
   `fichero-builder/tests/test_train_queue.py::test_a_restart_mid_train_frees_its_steps_with_one_row_and_a_lane_with_no_paused_key_never_crashes_a_tick`.
+  `builder queue hold-trains` leaves a `hold-trains` file in the state dir: no new train starts and the running one finishes;
+  `release-trains` removes it, so a hand landing or a restart need not cut a batch. Test:
+  `fichero-builder/tests/test_train_queue.py::test_hold_trains_lets_the_running_train_finish_and_starts_no_new_one`.
   The scratch sweep also runs at the loop's start and then daily whether a lane is busy or not, over the scratch dirs a day old
   that no running process names (`when_idle` never ran on a loop that is never idle). A lane whose new tree meets "a branch named
   'lane-<id>' already exists" deletes that branch as the worker when origin's land branch holds it in full, with one

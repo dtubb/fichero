@@ -2,6 +2,9 @@
 sends the culprit or the conflicting step back. Processes are fakes."""
 from __future__ import annotations
 
+import json
+import types
+
 import pytest
 
 from fichero_builder import journal, queue, train
@@ -608,3 +611,81 @@ def test_a_rules_error_the_followed_code_clears_raises_no_alert(world, monkeypat
     for t in list(queue.BUILDS):
         t.join(5)
     assert len(starts) == 2 and not [r for r in journal.read() if r["event"] == "alert"]
+
+
+def _cut_off_train(t, tid, candidate="cand1", passed=("build",)):
+    """Two steps holding `tid` as a restart leaves them, with the record the train kept."""
+    hs: dict = {}
+    for _ in range(3):
+        queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    lanes = queue.load()
+    for i, x in enumerate(lanes):
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_id=tid, train_pos=i)
+    queue.save(lanes)
+    spec = [{"key": f"{x['id']}/{x['steps'][0]['step']}", "head": x["steps"][0]["head"]} for x in lanes]
+    queue.train_record(tid).write_text(json.dumps({"steps": spec, "candidate": candidate, "passed": {n: {"name": n, "ok": True, **({"dirs": ["pkg/tests"]} if n == "whole-tests" else {})} for n in passed}}))
+    return spec
+
+
+def test_a_train_cut_off_by_a_restart_resumes_on_its_candidate_with_the_rungs_that_passed(world):
+    """2026-12-01/02: nine batches lost to restarts. The record names the candidate and the rungs green on it; the restart starts the
+    same train id again, from that candidate, instead of requeueing its steps."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=9))
+    spec = _cut_off_train(t, "train-20261201-230000")
+    asked = []
+
+    def run_train(spec_, tid, **kw):
+        asked.append((tid, kw))
+        keys = [x["key"] for x in spec_]
+        return train.Result(id=tid, candidate="cand1", steps=keys, landed=keys, result="green")
+    t.fake.procs.train_run = run_train
+    assert queue.requeue_lost_trains() == []
+    assert all(x["steps"][0]["train_id"] == "train-20261201-230000" for x in queue.load())
+    queue.train_when_due(t.fake.procs, None)
+    assert asked == [("train-20261201-230000", {"resume": {"steps": spec, "candidate": "cand1", "passed": {"build": {"name": "build", "ok": True}}}})]
+    assert [r for r in journal.read() if r.get("state") == "train-resuming"]
+    assert all(x["steps"][0]["state"] == "done" for x in queue.load()), "the resumed train's verdict is applied"
+
+
+def test_a_record_that_no_longer_matches_its_steps_is_a_lost_train(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=9))
+    _cut_off_train(t, "train-20261201-230000")
+    lanes = queue.load()
+    lanes[0]["steps"][0]["head"] = "moved"
+    queue.save(lanes)
+    assert queue.requeue_lost_trains() == ["train-20261201-230000"]
+    assert all("train_id" not in x["steps"][0] for x in queue.load())
+    assert not queue.train_record("train-20261201-230000").exists()
+
+
+def test_hold_trains_lets_the_running_train_finish_and_starts_no_new_one(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=1))
+    ran = []
+    t.fake.procs.train_run = lambda spec, tid, **k: (ran.append(tid), train.Result(id=tid, steps=[x["key"] for x in spec], again=[x["key"] for x in spec], result="unresolved"))[1]
+    assert queue.main(types.SimpleNamespace(action="hold-trains")) == 0 and queue.train_hold().exists()
+    hs: dict = {}
+    for _ in range(4):
+        queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    assert ran == [], "steps wait in `train` while the hold stands"
+    assert queue.main(types.SimpleNamespace(action="release-trains")) == 0 and not queue.train_hold().exists()
+    queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    assert len(ran) == 1
+
+
+def test_a_resumed_train_counts_the_whole_tests_dirs_that_ran_before_the_restart(world):
+    """#7196: the row of a rung skipped on resume is the saved one, with its `dirs`: a step that owes them is cleared, not held as not run."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=9))
+    _cut_off_train(t, "train-20261201-230000", passed=("build", "whole-tests"))
+    lanes = queue.load()
+    lanes[0]["steps"][0]["owed"] = ["pkg/tests"]
+    queue.save(lanes)
+
+    def run_train(spec_, tid, resume=None, **kw):
+        keys = [x["key"] for x in spec_]
+        rungs = [{**resume["passed"][n], "resumed": True} for n in ("build", "whole-tests")]
+        return train.Result(id=tid, candidate="cand1", steps=keys, landed=keys, result="green", rungs=rungs)
+    t.fake.procs.train_run = run_train
+    assert queue.requeue_lost_trains() == []
+    queue.train_when_due(t.fake.procs, None)
+    assert all(x["steps"][0]["state"] == "done" for x in queue.load())
+    assert not [r for r in journal.read() if r.get("state") == "owed-not-run"]

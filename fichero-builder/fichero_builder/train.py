@@ -106,16 +106,19 @@ def _stop(res, t_start, deadline, clock) -> None:
 def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: Callable, tid: str, clock: Callable = time.time,
               deadline: float | None = None, touches_swift: Callable[[str], bool] | None = None,
               on_candidate: Callable[[str], None] | None = None, touches: Callable[[str, str, frozenset], bool] | None = None,
-              side_by_side: bool = False) -> Result:
+              side_by_side: bool = False, resume: dict | None = None, on_progress: Callable[[str, str], None] | None = None) -> Result:
     """`steps`: [{key, head}] in queue order. `merge(heads) -> (candidate sha, {head: conflict text})`; `rung(name, candidate) ->
     (ok, output)`, ok None = held: no runner (`rung(name, candidate, only=cases)` for a targeted Swift run); `rungs_for(heads) -> [rung names]`, in RUNG_ORDER.
     `deadline` (a clock value): no run starts past it, and the train ends `timeout` with every step waiting again. `touches_swift(head)`:
     a swift-tests red that names new cases looks for its step among the Swift steps only, newest first, never by prefixes.
     `on_candidate(sha)` hears the candidate before any rung runs (local.ci.train-candidate-on-a-branch pushes it). `touches(rung, head,
-    names)`: a whole-tests or guards red naming cases or guards is searched among the steps whose diff touches them (red-goes-to-its-step)."""
+    names)`: a whole-tests or guards red naming cases or guards is searched among the steps whose diff touches them (red-goes-to-its-step).
+    `on_progress("candidate", sha)` / `("passed", row)` (the rung's own row, with its facts such as whole-tests `dirs`) hear the train phase as it goes; a restart hands the same candidate back as
+    `resume={"candidate", "passed": {rung: row}, "conflicts"}`: no merge, and a rung that passed on it is not run again; its saved row is
+    reported again with `resumed`, so the step's owed whole-tests dirs still count."""
     t0 = time.time()
     try:
-        res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side)
+        res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side, resume, on_progress)
         if any(r.get("name") == "swift-tests" and r.get("phase") == "train" for r in res.rungs):
             flaky_passed(t0)
         return res
@@ -132,10 +135,11 @@ def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
     return res
 
 
-def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate=None, touches=None, side_by_side=False) -> Result:
+def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate=None, touches=None, side_by_side=False,
+               resume=None, on_progress=None) -> Result:
     t_start = clock()
     res = Result(id=tid, steps=[s["key"] for s in steps])
-    cand, conflicts = merge([s["head"] for s in steps])
+    cand, conflicts = (resume["candidate"], dict(resume.get("conflicts", {}))) if resume else merge([s["head"] for s in steps])
     for s in steps:
         if s["head"] in conflicts:
             res.back[s["key"]] = {"kind": "conflict", "why": f"the step does not merge with the other steps of train {tid}", "findings": conflicts[s["head"]]}
@@ -144,20 +148,31 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
         res.result = "conflict"
         return res
     res.candidate = cand
+    if on_progress is not None and not resume:
+        if conflicts:  # a resumed train keeps them: a step the candidate never held is not landed by it
+            on_progress("conflicts", conflicts)
+        on_progress("candidate", cand)
     if on_candidate is not None:
         on_candidate(cand)
+    passed = dict(resume["passed"]) if resume else {}
 
     def run(names: list[str], on: str, phase: str) -> tuple[str, str] | None:
         """The first red (name, output) of `names` on `on`, else None; one row each."""
         for name in names:
             _stop(res, t_start, deadline, clock)
+            if phase == "train" and on == cand and name in passed:  # green on this candidate before the restart
+                res.rungs.append({**passed[name], "resumed": True})
+                continue
             t0 = clock()
             ok, out = rung(name, on)
-            res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), phase, on))
+            row = _row(rung, name, ok, out, round(clock() - t0, 1), phase, on)
+            res.rungs.append(row)
             if ok is None:  # held: every build runner is down; the signal is the rung's own result, never the shared `rung.last`
                 raise OutOfTime(res, t_start, out)
             if not ok:
                 return name, out
+            if phase == "train" and on == cand and on_progress is not None:
+                on_progress("passed", row)
         return None
 
     def side(names: list[str], on: str, phase: str) -> tuple[str, str] | None:

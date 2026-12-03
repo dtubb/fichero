@@ -199,21 +199,59 @@ def load() -> list[dict]:
     return lanes
 
 
+RESUME: dict = {}  # tid -> the record of a train a restart cut off, to run again from its candidate (`train_when_due`)
+
+
+def train_record(tid: str) -> Path:
+    return journal.STATE / f"run-{tid}.json"
+
+
+def train_hold() -> Path:
+    """The file `queue hold-trains` leaves: while it stands no new train starts; the one running finishes."""
+    return journal.STATE / "hold-trains"
+
+
+def _resumable(tid: str, members: list) -> dict | None:
+    """The record of train `tid` (its steps, the candidate and the rungs that passed on it) when it still describes exactly the steps
+    that hold the id: same keys, same heads, a candidate made. Anything else (a step re-sent, no candidate yet) is a lost train."""
+    try:
+        rec = json.loads(train_record(tid).read_text())
+    except (OSError, ValueError):
+        return None
+    want = {f"{x['id']}/{st['step']}": st.get("head") for x, st in members}
+    got = {s["key"]: s["head"] for s in rec.get("steps", [])}
+    return rec if rec.get("candidate") and got == want else None
+
+
 def requeue_lost_trains() -> list[str]:
-    """At the loop's start no train runs in this process: a step still holding a train_id (a restart mid-train, 2026-11-27 10:58,
-    train-20261127-104519) waits again, its train_since kept; one `train-lost` row per train."""
+    """At the loop's start no train runs in this process. A train whose record names a candidate and the same steps and heads is
+    resumed from that candidate by `train_when_due` (its rungs that passed are not run again); a step still holding any other train_id
+    (a restart mid-train, 2026-11-27 10:58, train-20261127-104519) waits again, its train_since kept; one `train-lost` row per train."""
     lost: dict = {}
+    RESUME.clear()
     with journal.Lock("queue"):
         lanes = load()
+        groups: dict = {}
         for x in lanes:
             for st in x["steps"]:
-                if st["state"] == "train" and "train_back" not in st and (tid := st.pop("train_id", None)):
-                    st.pop("train_pos", None)
-                    lost.setdefault(tid, []).append(f"{x['id']}/{st['step']}")
+                if st["state"] == "train" and "train_back" not in st and (tid := st.get("train_id")):
+                    groups.setdefault(tid, []).append((x, st))
+        for tid, members in groups.items():
+            if (rec := _resumable(tid, members)) is not None:
+                RESUME[tid] = rec
+                continue
+            train_record(tid).unlink(missing_ok=True)  # its steps are freed: a record left behind would read as a running train
+            for x, st in members:
+                st.pop("train_id", None)
+                st.pop("train_pos", None)
+                lost.setdefault(tid, []).append(f"{x['id']}/{st['step']}")
         if lost:
             save(lanes)
     for tid, keys in lost.items():
         journal.append("train", state="train-lost", id=tid, steps=keys, detail=f"train {tid} lost to a restart: {', '.join(keys)} wait for the next one")
+    for tid, rec in RESUME.items():
+        journal.append("train", state="train-resuming", id=tid, steps=[s["key"] for s in rec["steps"]], passed=list(rec.get("passed", {})),
+                       detail=f"train {tid} cut off by a restart: it resumes on its candidate {rec['candidate'][:9]}; passed: {', '.join(rec.get('passed', [])) or 'none'}")
     return sorted(lost)
 
 
@@ -3067,34 +3105,14 @@ def _follow_now(root) -> str:
     return got
 
 
-def train_when_due(procs: Procs, chains: dict | None) -> None:
-    """local.train.start: when `[train].min_steps` steps wait, or the oldest has waited `[train].max_wait_min`, one train runs over them
-    (a thread; inline when `chains` is None). One at a time; a step's cheap rungs never wait for it."""
-    if not train_on(procs):
-        return
-    _train_memory()
-    first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive()
-    base_tid = ""
-    if first:  # local.train.second-train-on-the-first: one more, on the running train's candidate, only when the trains are mostly green
-        if (TRAIN[0].overlap < 2 or (SECOND.get("thread") and SECOND["thread"].is_alive()) or not (cand := train.CAND.get(FIRST_TID[0]))
-                or sum(1 for r in RECENT[-5:] if r in ("green", "conflict")) < 4 or not procs.build_free()):
-            return
-        base_tid = FIRST_TID[0]
-    with journal.Lock("queue"):
-        lanes, requeued = load(), False
-        for x in lanes:  # a train a restart cut short: its steps wait again
-            for st in x["steps"]:
-                if not first and st["state"] == "train" and "train_back" not in st and st.pop("train_id", None):
-                    requeued = True
-                    journal.append("queue", lane=x["id"], step=st["step"], state="train-requeued", detail="the train that held it did not finish: it waits for the next one")
-        if requeued:
-            save(lanes)
+def _pick_train(base_tid: str) -> tuple | None:
+    """The steps the next train takes, with their `train_id` set: (tid, spec, size, left); None when none is due."""
     waiting = _under_first([(x, s) for x, s in _waiting_for_train() if not s.get("train_id") and not s.get("train_wait_land")])  # a step another train holds is not taken twice; a held one is rebased first
     keys = {f"{x['id']}/{s['step']}" for x, s in waiting}
     waiting = _under_first([(x, s) for x, s in waiting if not set(_after_no_cycle(waiting).get(f"{x['id']}/{s['step']}", ())) & keys])  # it merges after the step it conflicts with
     if not (any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], RECENT[-5:])) \
             or (base_tid and len(waiting) < TRAIN[0].min_steps):
-        return
+        return None
     size = min(TRAIN_SIZE[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
     # 2026-11-27 07:05-10:15: trains of 1-2 (the size halves after each non-green) took the same front steps in queue order every time
     # (bug-7077, nav-3, unresolved again and again) while training 1b, seg-select-1, 0.3, seg-batch-6 and 3.1 waited 3-5 h. The fewest
@@ -3115,12 +3133,49 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             else:
                 st.pop("train_base", None)
         save(lanes)
+    return tid, spec, size, left
+
+
+def train_when_due(procs: Procs, chains: dict | None) -> None:
+    """local.train.start: when `[train].min_steps` steps wait, or the oldest has waited `[train].max_wait_min`, one train runs over them
+    (a thread; inline when `chains` is None). One at a time; a step's cheap rungs never wait for it."""
+    if not train_on(procs) or train_hold().exists():  # `queue hold-trains`: the running train finishes, none starts
+        return
+    _train_memory()
+    first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive()
+    base_tid = ""
+    if first:  # local.train.second-train-on-the-first: one more, on the running train's candidate, only when the trains are mostly green
+        if (TRAIN[0].overlap < 2 or (SECOND.get("thread") and SECOND["thread"].is_alive()) or not (cand := train.CAND.get(FIRST_TID[0]))
+                or sum(1 for r in RECENT[-5:] if r in ("green", "conflict")) < 4 or not procs.build_free()):
+            return
+        base_tid = FIRST_TID[0]
+    with journal.Lock("queue"):
+        lanes, requeued = load(), False
+        for x in lanes:  # a train a restart cut short: its steps wait again
+            for st in x["steps"]:
+                if not first and st["state"] == "train" and "train_back" not in st and st.get("train_id") not in RESUME and (old := st.pop("train_id", None)):
+                    train_record(old).unlink(missing_ok=True)
+                    requeued = True
+                    journal.append("queue", lane=x["id"], step=st["step"], state="train-requeued", detail="the train that held it did not finish: it waits for the next one")
+        if requeued:
+            save(lanes)
+    resume = None
+    if not first and RESUME:  # a train a restart cut off goes on from its candidate before any new one starts
+        tid, resume = next(iter(RESUME.items()))
+        RESUME.pop(tid)
+        spec, size, left = resume["steps"], len(resume["steps"]), 0
+        journal.append("train", state="train-resumed", id=tid, steps=[x["key"] for x in spec], detail=f"{tid} starts again on its candidate")
+    elif (pick := _pick_train(base_tid)) is None:
+        return
+    else:
+        tid, spec, size, left = pick
+    kw = {**({"base": cand} if base_tid else {}), **({"resume": resume} if resume else {})}
 
     def run_it():
         t0 = _now()
         try:
             try:
-                res = procs.train_run(spec, tid, **({"base": cand} if base_tid else {}))
+                res = procs.train_run(spec, tid, **kw)
             except ValueError as e:
                 if not (RULES_NEWER.search(str(e)) or str(e).startswith("harness.toml")):  # check_tool.load's refusals all name the file
                     raise
@@ -3128,7 +3183,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 # is followed now, whatever [loop].follow_min_s says, and the train starts once more; a second failure is the one alert below
                 followed = _follow_now(getattr(procs, "root", "") or "")
                 journal.append("train", id=tid, steps=[x["key"] for x in spec], result="rules-error", detail=str(e)[:300], followed=followed)
-                res = procs.train_run(spec, tid, **({"base": cand} if base_tid else {}))
+                res = procs.train_run(spec, tid, **kw)
         except Exception as e:  # noqa: BLE001 - a train that cannot run is a row and an alert; its steps wait again
             # 2026-11-28: "PermissionError: [Errno 1] Operation not permitted" said neither where nor what: the row has both now
             journal.append("train", id=tid, steps=[x["key"] for x in spec], result="error", detail=f"{type(e).__name__}: {e}"[:500],
@@ -4523,7 +4578,7 @@ def real_procs(root) -> Procs:
                 out.append((f"{x['id']}/{st['step']}", r.stdout.split()[1:]))
         return out
 
-    def train_run(spec, tid, base=""):
+    def train_run(spec, tid, base="", resume=None):
         pinned = work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch))
         deadline = time.time() + TRAIN[0].max_run_min * 60
         merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=TRAIN[0].security_perf)
@@ -4531,17 +4586,36 @@ def real_procs(root) -> Procs:
         hosted = ci.Hosted(cicfg, str(repo)) if cicfg.train != "off" else None
         base_sha = base or land_tool.resolve_branch(repo, branch)
         tell = lambda m: alert("-", "train", m, str(journal.path()), [])  # noqa: E731
+        if resume and train._git(repo, "cat-file", "-e", f"{resume['candidate']}^{{commit}}").returncode:  # the ref that pinned it is gone: a fresh merge
+            journal.append("train", state="train-resume-gone", id=tid, detail=f"candidate {resume['candidate'][:9]} is not in the repo: the train merges again")
+            resume = None
+        rec, rec_lock = {"steps": spec, "candidate": "", "passed": {}}, threading.Lock()
+        if resume:
+            rec.update(candidate=resume["candidate"], passed=dict(resume.get("passed", {})), conflicts=resume.get("conflicts", {}))
+
+        def progress(kind, value):  # the train's record: what a restart resumes from (a second train, with a base, is never resumed)
+            if base:
+                return
+            with rec_lock:
+                if kind == "passed":
+                    rec["passed"][value["name"]] = value
+                else:
+                    rec[kind] = value
+                tmp = train_record(tid).with_suffix(".tmp")
+                tmp.write_text(json.dumps(rec))
+                tmp.replace(train_record(tid))
         try:  # the checks are read while the train branch still exists (a re-run needs it); it goes however the train ends
             res = ci.with_train(cicfg, hosted, tid, lambda on_candidate: ci.land_on_checks(train.run_train(
                 spec, merge=merge, rung=rung, rungs_for=lambda heads: ci.local_rungs(cicfg, rungs_for(heads)), tid=tid, deadline=deadline,
                 touches_swift=getattr(rung, "touches_swift", None), touches=getattr(rung, "touches", None), on_candidate=on_candidate,
-                side_by_side=TRAIN[0].side_by_side), cicfg, hosted, base_sha, tell,
+                side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress), cicfg, hosted, base_sha, tell,
                 run_local=lambda c: rung("unit", c), search=lambda r, cases: train.search(r, spec, cases, merge, rung, rung.touches)))
             if hosted is not None:
                 ci.daily(cicfg, tell)
             return res
         finally:  # the candidate refs are only kept while the train runs: a ref pins its commits against gc
             train.drop_refs(repo, tid)
+            train_record(tid).unlink(missing_ok=True)
 
     return Procs(start=start, alive=lambda h: h.poll() is None, send=send, model_of=model_of, builder_moved=builder_moved,
                  park_cleared=park_cleared, watched=lambda lane: run_alive(jail.load(root), lane.get("feed", "")), thin=thin_snapshots, autofix=lambda lane, step, findings, skip: work.autofix(ns(lane), step["step"], findings, Path(step["brief"]).read_text(), skip), free_gb=lambda: shutil.disk_usage(rules.get("jail", {}).get("workroot") or str(root)).free / 1e9,
@@ -4856,6 +4930,17 @@ def main(a) -> int:
                     fh.write(f"\n\nTold to the running session ({p.name}):\n{text.rstrip(chr(10))}\n")
             save(lanes)
         journal.append("queue", lane=a.lane, step="-", state="told", detail=text[:300])
+        return 0
+    if a.action in ("hold-trains", "release-trains"):  # a hand landing or a restart without cutting a train: the running one finishes, none starts
+        journal.STATE.mkdir(parents=True, exist_ok=True)
+        if a.action == "hold-trains":
+            train_hold().touch()
+        else:
+            train_hold().unlink(missing_ok=True)
+        running = sorted(p.stem.removeprefix("run-") for p in journal.STATE.glob("run-train-*.json"))
+        journal.append("queue", lane="-", step="-", state=a.action, detail="")
+        print(f"{a.action}: " + ("no new train starts" if a.action == "hold-trains" else "trains start again")
+              + (f"; running now (a record stands): {', '.join(running)}" if running else ""))
         return 0
     if a.action == "said-done":  # local.run.sessions-survive-watchers: a managed lane's missed DONE, recorded by hand
         if why := said_done(a.lane or "", a.step or "", getattr(a, "sha", "") or "",
