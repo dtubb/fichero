@@ -117,3 +117,52 @@ def test_plain_find_lines_orders_an_rtl_page_right_to_left(monkeypatch):
     ltr = kraken_runtime.segment_to_geometry("page.png")
     assert [round(b.bbox[0], 2) for b in rtl.boxes] == [0.6, 0.05]
     assert [round(b.bbox[0], 2) for b in ltr.boxes] == [0.05, 0.6]
+
+
+# The three layouts measured on two-column corpus pages (#6823, #6080), as boxes on a 1000 x 1000 page.
+def _lines_in_two_columns(gutter: float, *, gap_at: float | None = None) -> list[tuple[float, float, float, float]]:
+    """Lines of two columns side by side, each line level with its neighbour across the gutter; `gap_at` puts a
+    paragraph break at that height in both columns at once."""
+    left, right, boxes = (50, 500 - gutter / 2), (500 + gutter / 2, 950), []
+    y = 50.0
+    while y < 950:
+        boxes += [(left[0], y, left[1], y + 30), (right[0], y, right[1], y + 30)]
+        y += 40 + (80 if gap_at is not None and abs(y - gap_at) < 20 else 0)
+    return boxes
+
+
+def test_lines_level_across_the_gutter_are_read_one_column_then_the_other():
+    """Layout 1: the page read line by line across both columns, because a paragraph break level in both columns is
+    wider than the gutter."""
+    boxes = _lines_in_two_columns(20, gap_at=500)
+    got = reading_order(boxes)
+    left = [i for i in got if boxes[i][0] < 500]
+    assert got == left + [i for i in got if boxes[i][0] > 500], "every left-column line before any right-column line"
+    assert [boxes[i][1] for i in left] == sorted(boxes[i][1] for i in left)
+
+
+def test_blocks_broken_at_the_same_height_are_read_a_whole_column_at_a_time():
+    """Layout 2: half a column at a time, because both columns break at mid-page and the break is wider than the gutter."""
+    boxes = [(50, 50, 470, 450), (50, 550, 470, 950), (530, 50, 950, 450), (530, 550, 950, 950)]
+    assert reading_order(boxes) == [0, 1, 2, 3]
+
+
+def test_right_to_left_columns_broken_at_the_same_height_take_the_right_column_whole_first():
+    """Layout 3: right-to-left columns, the right column to its foot before the left."""
+    boxes = [(50, 50, 470, 450), (50, 550, 470, 950), (530, 50, 950, 450), (530, 550, 950, 950)]
+    assert reading_order(boxes, direction="rtl") == [2, 3, 0, 1]
+
+
+def test_a_payload_of_lines_in_no_region_comes_out_column_by_column():
+    """Through `order_payload`, as Kraken's lines with no region come: the transcript's lines, not only the boxes."""
+    boxes = _lines_in_two_columns(20, gap_at=500)
+    payload = {"width": 1000, "height": 1000, "regions": [], "lines": [
+        {"region": None, "polygon": [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], "baseline": []} for x0, y0, x1, y1 in boxes]}
+    xs = [line["polygon"][0][0] for line in order_payload(payload)["lines"]]
+    assert xs == sorted(xs), "the left column's lines, then the right column's"
+
+
+def test_a_short_line_beside_a_column_does_not_make_the_page_two_columns():
+    """A page number off to the side of one column is not a column: it comes where it sits, at the foot."""
+    boxes = [(50, y, 700, y + 30) for y in range(50, 900, 40)] + [(850, 950, 900, 980)]
+    assert reading_order(boxes) == list(range(len(boxes)))
