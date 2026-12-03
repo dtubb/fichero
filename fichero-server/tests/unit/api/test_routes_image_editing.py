@@ -694,3 +694,14 @@ class TestFourRotationsReturnTheOriginal:
         shown = Image.open(resolve_edited_source(doc, db)).convert("RGB")
         assert shown.size == upright.size
         assert ImageChops.difference(shown, upright).getbbox() is None
+
+    def test_the_preview_follows_each_of_four_turns(self, client, db, tmp_path):
+        from PIL import ImageChops, ImageStat
+
+        doc = _make_image_doc(db, tmp_path, name="preview-turns.png", size=(80, 50))
+        original = Image.open(doc.path).convert("RGB")
+        for turn in range(1, 5):
+            assert client.post(f"/api/images/{doc.id}/operations/rotate", json={"angle": -90}).status_code == 200
+            shown = Image.open(io.BytesIO(client.get(f"/api/images/{doc.id}/preview").content)).convert("RGB")
+            assert shown.size == (original.size if turn % 2 == 0 else original.size[::-1]), turn
+        assert sum(ImageStat.Stat(ImageChops.difference(shown, original)).mean) < 3  # the preview is a JPEG
