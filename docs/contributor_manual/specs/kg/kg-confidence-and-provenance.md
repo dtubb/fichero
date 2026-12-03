@@ -131,6 +131,24 @@ paid model was used).
   same as"), with who and when. It outranks every confidence.
 - **Qualifier**: a statement's date or place: a value ON the statement, never a node or an edge.
 
+## What the person sees
+
+Where a statement's confidence shows: the Inspector's statement block (opened from the sidebar or a
+click on a statement), the claims table's confidence column, the statement card, and the citations list.
+
+- **A figure** shows as a band (`ConfidenceBand`) only when the statement has a `confidence` with a true
+  `confidence_source` (`measured`, `rule` or `prior`); the card names that source in words.
+- **No figure (null)** shows nothing: no band, no percentage, never 0 and never a default such as 0.5. The
+  detail line carries the statement's state alone ("unreviewed · anchored here").
+- **Empty:** a statement list with no statements shows the existing empty state; a statement with no
+  confidence is still listed.
+- **Loading:** a statement whose row has not arrived draws no band until it does; a band is never drawn
+  from a placeholder figure.
+- **Error:** a statement whose confidence cannot be read (an unknown source) reads as unmeasured and shows no
+  figure; an engine error on the claim route shows the route's error message, not a figure.
+- **Acceptance:** a statement saved with no confidence shows no figure anywhere in the app, and the same
+  statement with a measured figure shows its band and the word "Measured".
+
 ## Behaviors
 
 ### A. Everything says who made it, from where
@@ -171,32 +189,27 @@ paid model was used).
 
 - `kg.confidence.statement` — **[PARTIAL]** (#4751) a statement carries a confidence for
   question 1 and its source. Built: `KnowledgeClaim.confidence` and `confidence_source`. Not
-  built: a figure that was measured. The extractors (`extractors._write_kg_rows`, the citation
-  usage and book index writers) store no figure and no source; a row has a confidence only when
-  a caller passes one.
-- `kg.confidence.source-is-true` — **[OK]** (#4869, → #6761) `confidence_source` says what
-  actually produced the figure. Today the writer stamps `llm` on rows no language model made:
-  `_write_kg_rows` passes `confidence_origin="heuristic" if svo_synthesised else "llm"` whatever
-  the provider, so 123 of the tagger's 133 measured rows read as a language model's. The closed
-  vocabulary is `measured`, `rule`, `prior` and absent; a person's decision is a state, not a
-  source.
-  Built: the extractor writers pass no `confidence_origin`, so they stamp no `llm` on rows no language model made
-  (`fichero-server/tests/unit/kg/test_confidence_source_is_true.py`).
-- `kg.confidence.no-made-up-figure` — **[PARTIAL]** (#4751, → #6761) nothing is stored as a confidence
-  that nobody measured. Today 0.5 is the default on `KnowledgeClaim.confidence`,
-  `EvidentialDateRange.confidence`, `EvidentialPlace.confidence`,
-  `AttributionStep.confidence` and `SourceSupport.support_confidence`, and 0.55 and 0.5 are
-  written for a date or place bounded from the document's description
-  (`derive_evidential_dimensions`); a reader cannot tell "half sure" from "never measured". An
-  unmeasured row has NO confidence and shows no band (the app's `ConfidenceBand.recorded`
+  built: a figure that was measured: no extractor sets a confidence today, so a statement from
+  extraction carries none.
+- `kg.confidence.source-is-true` — **[OK]** (#4869, #6761) `confidence_source` says what
+  actually produced the figure. The closed vocabulary is `measured`, `rule`, `prior` and absent;
+  `KnowledgeClaim` reads any other value as unmeasured, and `_write_kg_rows` no longer stamps `llm`
+  on a row no language model made. A person's decision is a state, not a source. *Test:*
+  `fichero-server/tests/unit/kg/test_confidence_source_is_true.py`.
+- `kg.confidence.no-made-up-figure` — **[OK]** (#4751, #6761) nothing is stored as a
+  confidence that nobody measured. `KnowledgeClaim.confidence`, `EvidentialDateRange.confidence`,
+  `EvidentialPlace.confidence`, `AttributionStep.confidence` and `SourceSupport.support_confidence`
+  default to none; `derive_evidential_dimensions`, `_build_attribution_chain` and
+  `attach_geocoded_places` write no figure for a date, place or step bounded from the document's
+  description; the claim routes answer 422 for a `confidence` sent without a `confidence_source`.
+  An unmeasured row has NO confidence and shows no band (the app's `ConfidenceBand.recorded`
   already draws nothing for none). Stored rows are not rewritten: a row whose source is not one
-  of the closed vocabulary reads as unmeasured.
-  Built: `KnowledgeClaim.confidence`, `EvidentialDateRange.confidence`, `EvidentialPlace.confidence`,
-  `AttributionStep.confidence` and `SourceSupport.support_confidence` default to absent, `derive_evidential_dimensions` writes
-  none of its own, and `knowledge._common.stated_confidence` reads a stored figure only when its source is `measured`,
-  `rule` or `prior` (`fichero-server/tests/unit/kg/test_confidence_source_is_true.py`). Not built: a Swift test that the
-  band draws nothing for an absent figure.
-- `kg.confidence.name-and-mention` — **[PARTIAL]** (→ #6762, #6385) a name's mention carries the
+  of the closed vocabulary reads as unmeasured. *Test:*
+  `fichero-server/tests/unit/kg/test_confidence_source_is_true.py`; app: a statement with no
+  confidence shows no figure, `fichero/Tests/Unit/general/Models/InspectorStatementsTests.swift`
+  (`unmeasuredClaimSaysNoFigure`). What is left is a measured
+  figure for these values (`kg.confidence.date-and-place`).
+- `kg.confidence.name-and-mention` — **[GAP]** (→ #6762, #6385) a name's mention carries the
   tagger's or model's score and the confidence fitted from it; the name carries none of its own
   (a name is as sure as its best mention and its decision). Today `KnowledgeEntity` has no
   confidence field, `upsert_entity` takes none, and the score the taggers return
@@ -252,8 +265,8 @@ paid model was used).
 - `kg.confidence.model-says-so-is-not-a-figure` — **[OK]** (#6386, → #6761) a language model's own stated
   certainty is never stored as a confidence: the prompts ask for none and the writer takes none
   from a model (`_write_kg_rows` reads `epistemic_status`, which is about the SOURCE's stance,
-  and no confidence field). Built; not pinned by a test (Step 1.1 writes it).
-  Built: pinned by `fichero-server/tests/unit/kg/test_no_model_stated_confidence.py`.
+  and no confidence field). Built; pinned by
+  `fichero-server/tests/unit/kg/test_no_model_stated_confidence.py`.
 - `kg.confidence.token-probabilities` — **[GAP]** (#6386) where a local model exposes token
   log-probabilities, the mean over a statement's or name's tokens is a score like any other and
   goes through the fit; it is never used raw.
@@ -495,7 +508,7 @@ paid model was used).
   `provenance_kind=external_import` and no page. Not built: coordinates into the place name's
   `place_values` (basis `inferred`, source the record); other names into `names` (each with
   its source, so search finds them, `kg.search.one-field`); dates into `date_values`; the
-  imported claim is given the default 0.5 as if measured (`kg.confidence.no-made-up-figure`).
+  imported claim carries no confidence, as nothing measured one (`kg.confidence.no-made-up-figure`).
 
 ### J. Searching the graph
 
@@ -698,7 +711,7 @@ the behaviour's words before the change.
 
 #### Step 1.1 — The source of a figure is true; unmeasured is absent (#6761)
 - Behaviours: `kg.confidence.source-is-true`, `kg.confidence.no-made-up-figure`, `kg.confidence.model-says-so-is-not-a-figure`
-- Tests: fichero-server/tests/unit/kg/test_confidence_source_is_true.py, fichero-server/tests/unit/kg/test_no_model_stated_confidence.py
+- Tests: written: `test_confidence_source_is_true.py`, `test_confidence_route_and_model.py`, `test_no_model_stated_confidence.py`, `test_save_claim_takes_no_stated_figure.py` and `test_graph_mentions_weight_is_constant.py`, all in fichero-server/tests/unit/kg/
 - Size: M
 
 #### Step 1.2 — Three questions, three fields: corroboration never raises extraction confidence; a decision is not a number (#6764, #6765)
