@@ -1900,7 +1900,7 @@ def fichero_claims_create(
     claim_geo: Annotated[Optional[dict[str, Any]], Field(description="Lat/lon for the spatial scope a claim refers to. Distinct from entity locations (a claim about Pedro travelling from Popayán to Quito has a different geo scope than Pedro's birthplace). Optional precision_m lets the renderer draw a confidence radius instead of a point pin when locations are imprecise.")] = None,
     claim_recorded_at: Annotated[Optional[str], Field(description='Claim Recorded At.')] = None,
     claim_type: Annotated[Optional[str], Field(description='ClaimType. One of: fact, analysis, interpretation, argument, historiography, theory.')] = None,
-    confidence: Annotated[Optional[float], Field(description='Confidence. Default: 0.5.')] = None,
+    confidence: Annotated[Optional[float], Field(description='Confidence.')] = None,
     confidence_source: Annotated[Optional[str], Field(description='Confidence Source.')] = None,
     created_by: Annotated[Optional[str], Field(description='Created By. Default: "human".')] = None,
     curation_state: Annotated[Optional[str], Field(description='ClaimCurationState. One of: unreviewed, shortlisted, curated, rejected.')] = None,

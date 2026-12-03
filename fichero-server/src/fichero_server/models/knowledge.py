@@ -549,7 +549,7 @@ class EvidentialDateRange(BaseModel):
     #: The years are kept as the source wrote them; only comparison converts (`knowledge.places`).
     numbering: Literal["historical", "astronomical"] | None = None
     basis: EvidenceBasis
-    confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     source_document_id: str | None = None
     source_page_label: str | None = None
     source_field: str | None = None
@@ -616,7 +616,7 @@ class EvidentialPlace(BaseModel):
     #: through the world-point path, which records the CRS it arrived in (`models.geo`).
     crs: Literal["EPSG:4326"] = "EPSG:4326"
     basis: EvidenceBasis
-    confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     source_document_id: str | None = None
     source_page_label: str | None = None
     source_field: str | None = None
@@ -658,7 +658,7 @@ class AttributionStep(BaseModel):
     document_id: str | None = None
     label: str | None = None
     basis: EvidenceBasis = EvidenceBasis.asserted
-    confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     source_excerpt: str | None = None
     source_field: str | None = None
     order: int = 0
@@ -681,7 +681,7 @@ class SourceSupport(BaseModel):
     #: folding them into the anchor is the next retirement, not this one.
     source_anchor: SourceAnchor | None = None
     support_basis: EvidenceBasis = EvidenceBasis.asserted
-    support_confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+    support_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     date_values: list[EvidentialDateRange] = Field(default_factory=list)
     place_values: list[EvidentialPlace] = Field(default_factory=list)
     attribution_chain: list[AttributionStep] = Field(default_factory=list)
@@ -1979,7 +1979,7 @@ class KnowledgeClaim(BaseModel):
             "set on absorbed duplicates so provenance survives unmerge."
         ),
     )
-    confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     # --- prediction (PyKEEN) ---
     predicted_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     predicted_by: list[str] = Field(default_factory=list)
@@ -2180,10 +2180,10 @@ class KnowledgeClaim(BaseModel):
     confidence_source: str | None = Field(
         default=None,
         description=(
-            "Where the `confidence` value came from: 'llm_logprob' / "
-            "'heuristic' / 'human_review' / 'corroboration' / 'default'. "
-            "Lets the inspector explain why a claim is rated 0.7 "
-            "instead of treating the number as load-bearing."
+            "What produced the `confidence` value: 'measured', 'rule' or 'prior' "
+            "(`knowledge._common.CONFIDENCE_SOURCES`), absent when nothing "
+            "measured it. A stored row whose source is not one of those reads "
+            "as unmeasured (`knowledge._common.stated_confidence`)."
         ),
     )
     attribution_chain: list[AttributionStep] = Field(

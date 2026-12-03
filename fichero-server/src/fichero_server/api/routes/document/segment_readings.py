@@ -41,6 +41,7 @@ from typing import Any, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from fichero_server.knowledge._common import stated_confidence
 from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.api.auth import action_context
 from fichero_server.api.main import get_library_database, get_library_database_for_write
@@ -2249,7 +2250,7 @@ class ClaimOnSegment(BaseModel):
     claim_id: str
     text: str
     curation_state: str
-    confidence: float
+    confidence: float | None
     #: "anchor" when the claim's own anchor names the segment; "support" when one of its supporting
     #: sources does.
     via: str
@@ -2313,7 +2314,7 @@ def segment_statements(
         if via:
             claims.append(ClaimOnSegment(
                 claim_id=claim.id, text=claim.text, curation_state=claim.curation_state.value,
-                confidence=claim.confidence, via=via, excerpt=excerpt,
+                confidence=stated_confidence(claim.confidence, claim.confidence_source), via=via, excerpt=excerpt,
                 char_start=anchor.char_start, char_end=anchor.char_end,
             ))
 

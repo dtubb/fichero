@@ -379,8 +379,7 @@ _SECTIONS: list[dict[str, Any]] = [
             '{"marker": "...", "cited_work": "...", '
             '"stance": "cites|supports|extends_reading|contests_reading|'
             'critiques|defends", "claim_text": "...", '
-            '"excerpt": "...", "char_start": 0, "char_end": 12, '
-            '"confidence": 0.8}'
+            '"excerpt": "...", "char_start": 0, "char_end": 12}'
         ),
         "instruction": (
             "Detect every in-text citation marker in the document body "
@@ -2006,7 +2005,6 @@ def _write_citation_usage_rows(
             source_char_start=char_start,
             source_char_end=char_end,
             claim_type=ClaimType.interpretation,
-            confidence=confidence,
             metadata={
                 "citation_id": citation.id,
                 "reference_id": reference_id,
@@ -2026,7 +2024,6 @@ def _write_citation_usage_rows(
             provider=provider,
             model=model,
             speaker_name=speaker_name,
-            confidence_origin="llm",
             claim_recorded_at=(source_doc.metadata or {}).get("date") if source_doc else None,
         )
         if claim_id is not None:
@@ -3158,15 +3155,8 @@ def _write_kg_rows(
         epistemic = _coerce_enum(item.get("epistemic_status"), EpistemicStatus)
         ctype = _coerce_enum(item.get("claim_type"), ClaimType)
 
-        # Per-claim confidence (#1113): explicit LLM-extracted SVO is
-        # more reliable than synthesised; rejected claims get a floor
-        # so they sort low without disappearing.
-        if epistemic and getattr(epistemic, "value", "") == "rejected":
-            claim_confidence = 0.3
-        elif raw_verb_present and raw_obj_present:
-            claim_confidence = 0.7
-        else:
-            claim_confidence = 0.5
+        # No confidence and no confidence source are written here: nobody measured the claim
+        # (`kg.confidence.no-made-up-figure`), and a model's own stated certainty is not read.
 
         # Temporal scope (#904) — empty strings become None so the
         # KnowledgeClaim field stays NULL when the LLM doesn't date it.
@@ -3249,7 +3239,6 @@ def _write_kg_rows(
                 provider=base_provider_label,
                 model=claim_model_label,
                 language=detected_language,
-                confidence=claim_confidence,
                 # #1123 Phase D — separate per-claim source_language
                 # from the doc-level `language` arg (both point at
                 # detected_language today; the distinction matters
@@ -3257,9 +3246,6 @@ def _write_kg_rows(
                 # pass overrides per-claim) and record whether the
                 # SVO came from the LLM or our heuristic fallback.
                 source_language=detected_language,
-                confidence_origin=(
-                    "heuristic" if svo_synthesised else "llm"
-                ),
                 claim_recorded_at=doc_date,
             )
             continue
@@ -3320,9 +3306,7 @@ def _write_kg_rows(
                     provider=base_provider_label,
                     model=claim_model_label,
                     language=detected_language,
-                    confidence=claim_confidence,
                     source_language=detected_language,
-                    confidence_origin=("heuristic" if svo_synthesised else "llm"),
                     claim_recorded_at=doc_date,
                     **quote_kw,
                 )
@@ -3471,13 +3455,9 @@ def _write_kg_rows(
             provider=base_provider_label,
             model=claim_model_label,
             language=detected_language,
-            confidence=claim_confidence,
             # #1123 Phase D — see the parallel date-style block above
-            # for rationale on source_language + confidence_origin.
+            # for rationale on source_language.
             source_language=detected_language,
-            confidence_origin=(
-                "heuristic" if svo_synthesised else "llm"
-            ),
             claim_recorded_at=doc_date,
             **quote_kw,
         )

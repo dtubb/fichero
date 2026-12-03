@@ -117,7 +117,7 @@ def test_iter_export_records_page_granularity_carries_document_provenance(db):
             "provider": None,
             "model": None,
             "made_by": None,
-            "confidence": 0.5,
+            "confidence": None,
             "curation_state": "unreviewed",
         }
     ]
@@ -736,3 +736,12 @@ def test_a_photo_named_with_its_extension_is_copied_once_not_as_jpg_jpg(db, tmp_
 
     copied = [p.name for p in (tmp_path / "site").rglob("assets/*")]
     assert copied and all(not n.endswith(".jpg.jpg") for n in copied), copied
+
+
+def test_claim_export_reads_an_old_llm_figure_as_unmeasured_and_keeps_a_measured_one(db):
+    from fichero_server.export_service import claim_record_columns
+
+    old = KnowledgeClaim(text="a", confidence=0.7, confidence_source="llm")
+    measured = KnowledgeClaim(text="b", confidence=0.7, confidence_source="measured")
+    assert claim_record_columns(old)["confidence"] is None
+    assert claim_record_columns(measured)["confidence"] == 0.7
