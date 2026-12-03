@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import os
 from typing import Any
+from urllib.parse import urlparse
 
 from fichero_server.workflows.types import State, PortDef, DataType
 from fichero_server.workflows.registry import register_tool
@@ -340,6 +341,22 @@ def _resolve_selection_pairs(
                 _add(_abs(child) if child.path else _abs(page), child, origin)
                 _expand_split_pages(child, origin)
 
+    remote_unfetched: list[Document] = []
+    remote_total = 0
+
+    def _add_remote_page(child: Document, origin: str) -> None:
+        """A page imported by reference has no file: fetch its image once, at the size a step reads it (cached, #5671),
+        and count it when the source does not give it, so the run says how many (#7040)."""
+        nonlocal remote_total
+        if child.id in seen_ids or getattr(child, "exclude_from_processing", False):
+            return
+        remote_total += 1
+        fetched = _abs(child)
+        if fetched:
+            _add(fetched, child, origin)
+        else:
+            remote_unfetched.append(child)
+
     def _expand_folder(folder: Document, origin: str) -> None:
         """Recursively collect every page document under a folder (#5518).
 
@@ -354,6 +371,8 @@ def _resolve_selection_pairs(
         for child in children:
             if child.doc_type in (DocType.folder, DocType.group):
                 _expand_folder(child, origin)
+            elif not child.path and (child.metadata or {}).get("iiif_service"):
+                _add_remote_page(child, origin)
             elif child.path and not _expand_to_pages(child, origin):
                 _add(_abs(child), child, origin)
                 _expand_split_pages(child, origin)
@@ -406,6 +425,14 @@ def _resolve_selection_pairs(
             "work unit)",
             source_label,
             excluded_skipped,
+        )
+
+    if remote_unfetched:
+        # Held, not run on the rest: a run that read part of a manuscript would pass for the whole of it.
+        host = urlparse(str((remote_unfetched[0].metadata or {})["iiif_service"])).netloc or "its source"
+        raise ValueError(
+            f"{source_label}: {len(remote_unfetched)} of {remote_total} pages of this IIIF folder could not be "
+            f"fetched from {host}. The run is held; run it again when the source answers."
         )
 
     if not pairs:

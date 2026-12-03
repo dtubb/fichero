@@ -725,6 +725,56 @@ def _json_type(obj: dict[str, Any]) -> str | None:
     return str(value).rsplit("/", 1)[-1].rsplit(":", 1)[-1]
 
 
+#: Query parameters a viewer page or a content-state link carries its manifest in (Mirador and Theseus `manifest`,
+#: IIIF Content State `iiif-content`, Universal Viewer `iiifManifestId`).
+_MANIFEST_PARAMS = ("manifest", "iiif-content", "iiifManifestId")
+
+
+def unwrap_iiif_url(url: str) -> str:
+    """The manifest or collection address inside a pasted link: a viewer page's `?manifest=` (or the same after a
+    `#`), an `iiif-content=` link (an address, or a Content State annotation as JSON or base64url JSON); any other
+    address comes back unchanged."""
+    import base64
+    import binascii
+
+    parts = urllib.parse.urlsplit(url.strip())
+    for query in (parts.query, parts.fragment.partition("?")[2] or parts.fragment):
+        found = urllib.parse.parse_qs(query)
+        for key in _MANIFEST_PARAMS:
+            value = (found.get(key) or [""])[0].strip()
+            if not value:
+                continue
+            if value.lower().startswith(("https://", "http://")):
+                return unwrap_iiif_url(value)
+            try:
+                state = json.loads(value if value.startswith(("{", "[")) else
+                                   base64.urlsafe_b64decode(value + "=" * (-len(value) % 4)).decode("utf-8"))
+            except (ValueError, binascii.Error):
+                continue
+            for node in state if isinstance(state, list) else [state]:
+                target = node.get("target") if isinstance(node, dict) else None
+                for candidate in (target, node):
+                    if isinstance(candidate, list):
+                        candidate = candidate[0] if candidate else None
+                    if not isinstance(candidate, dict):
+                        continue
+                    source = candidate.get("source") or candidate.get("partOf") or candidate
+                    if isinstance(source, list):
+                        source = source[0] if source else None
+                    found_id = source if isinstance(source, str) else _json_id(source)
+                    if found_id and found_id.lower().startswith("http"):
+                        return found_id
+    return url.strip()
+
+
+def _provider(obj: dict[str, Any]) -> str | None:
+    """Who the source says provides it: Presentation 3 `provider`, else a 2 `attribution`."""
+    for entry in obj.get("provider") or []:
+        if isinstance(entry, dict) and (name := _label_text(entry)):
+            return name
+    return _label_text({"label": obj.get("attribution")}) if obj.get("attribution") else None
+
+
 def _json_id(obj: dict[str, Any] | None) -> str | None:
     if not isinstance(obj, dict):
         return None
@@ -1051,6 +1101,8 @@ def parse_iiif_url(url: str, *, fetcher: Any | None = None, max_manifests: int |
         node["parent_external_id"] = parent
         node["metadata"].update({"source_assets": ref_id, "iiif_rights": _rights(doc), "by_reference": True,
                                  "iiif_type": "Manifest" if manifest else "Collection"})
+        if provider := _provider(doc):
+            node["metadata"]["iiif_provider"] = provider
         if manifest:
             node["metadata"]["iiif_manifest_metadata"] = _metadata_dict(doc)
         nodes.append(node)

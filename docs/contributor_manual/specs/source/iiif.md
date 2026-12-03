@@ -500,8 +500,32 @@ In, by reference:
   (`importers/iiif_source.py::import_source`, `importers/iiif_import.py::parse_iiif_url`); File ›
   Import from IIIF… pastes a link (`Views/Library/IIIFImport.swift`); pinned by
   `fichero-server/tests/unit/importers/test_iiif_by_reference.py` and
-  `fichero/Tests/Unit/general/Models/IIIFImportStoreTests.swift`. Not built: reachable outside a
+  `fichero/Tests/Unit/general/Models/IIIFImportStoreTests.swift`. A link to a viewer page is
+  accepted as well (`iiif.import.paste-url-unwraps`). Not built: reachable outside a
   dev build (the `/api/iiif` prefix is `dev` tier, `iiif.serve.release-tier`).*
+- `iiif.import.paste-url-unwraps` — **[OK]** (#7040) the link a person pastes may be a viewer page, not the manifest:
+  `?manifest=`, the same after a `#`, `iiifManifestId=`, and `iiif-content=` as an address, as Content State JSON or as
+  base64url JSON all give the manifest or collection address inside; any other address is used as it is. Pinned by
+  `fichero-server/tests/unit/importers/test_iiif_paste_7040.py::test_a_viewer_link_unwraps_to_the_manifest_address`
+  (`importers/iiif_import.py::unwrap_iiif_url`).
+- `iiif.import.failure-is-an-alert` — **[PARTIAL]** (#7040) an address that cannot be read (the server did not answer,
+  the body is not JSON, it is not a manifest or collection, a manifest with no canvases) is refused before any job with
+  one sentence naming the address and the reason, and a job that fails or is stopped says the same; the app shows
+  either as an alert. *Built and pinned: the 422 by
+  `fichero-server/tests/unit/importers/test_iiif_paste_7040.py::test_an_unreadable_source_is_refused_naming_the_url_and_the_reason`
+  (`importers/iiif_source.py::prepare_folder`). Written, not yet compiled or run: the alert
+  (`Models/IIIFImportStore.swift::IIIFImportFailure`, `Views/Library/IIIFImport.swift`), pinned by
+  `fichero/Tests/Unit/general/Models/IIIFImportStoreTests.swift`.*
+- `iiif.import.folder-appears-with-progress` — **[PARTIAL]** (#7040) the folder, named from the source's label, exists
+  before the job runs and says "Importing N of M pages" until the job ends, fails or is stopped, when the counts go.
+  *Built and pinned by
+  `fichero-server/tests/unit/importers/test_iiif_paste_7040.py::test_a_wrapped_link_makes_the_folder_at_once_with_progress_and_clears_it_after`
+  and `::test_a_failed_job_clears_the_progress`. Written, not yet compiled or run: the library reloads when the job
+  starts and ends, and the sidebar row shows the sentence (`Views/Sidebar/ItemRow/SidebarRowLabelCore.swift`).*
+- `iiif.import.folder-shows-as-iiif` — **[PARTIAL]** (#7040) a folder from a IIIF source (bound, or a collection's child)
+  has its own icon, and its tooltip names the provider the source gives, else the source's host. *Written, not yet
+  compiled or run: `Document.isIIIFFolder`, `displaySymbol`, `IIIFFolderSource.providerOrHost`; pinned by
+  `fichero/Tests/Unit/general/Models/IIIFImportStoreTests.swift`.*
 - `iiif.import.as-a-job` — **[OK]** the import is one job in Activity (`import-iiif`, the network lane) that says how far
   it is and what it did; pinned by
   `fichero-server/tests/unit/importers/test_iiif_source_5671.py::test_the_import_is_a_job_and_a_bound_folder_refreshes`.
@@ -642,8 +666,12 @@ Steps on a remote page:
   reads, at the size it reads them, never the whole source in advance. *Built: the page is
   fetched through the Image API at 2,400 px on its longer side, once, into the bounded cache
   (`iiif_source.py::step_image`, from `workflows/tools/sources.py::_resolve_abs_path`); pinned
-  by `fichero-server/tests/unit/importers/test_iiif_source_5671.py`. Not built: a step asking a
-  size of its own; a failed fetch saying why (the reason is dropped, the step gets an empty path).*
+  by `fichero-server/tests/unit/importers/test_iiif_source_5671.py`. A run on a IIIF folder, #7040, the Files
+  source expands the folder to its pages and fetches each one this way, once (`workflows/tools/sources.py::
+  _resolve_selection_pairs`'s `_add_remote_page`); when the source does not give some, the run is held with "N of M pages of this
+  IIIF folder could not be fetched from <host>"; pinned by
+  `fichero-server/tests/unit/workflows/test_files_source_on_a_iiif_folder_7040.py`. Not built: a step asking a
+  size of its own; the reason a page failed (only the count and the host are said).*
 - `iiif.run.assembles-when-capped` — **[GAP]** (#5324 → #6928) when a service returns less than a step asked for and
   the image has more, the page is fetched as the fewest regions that reach the asked size
   (2 × 2 at a 1,200 px cap for a 2,400 px read) and joined; the join is what the step reads and
