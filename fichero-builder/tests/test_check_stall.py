@@ -87,3 +87,23 @@ def test_ladder_slot_says_its_wait_is_a_clash_while_a_slot_is_free(tmp_path, mon
         assert seen[0]["busy"] is False, "ladder-2 is free: b waits on its clash with a, not for a slot"
     t.join(5)
     assert work.SLOT_WAITING == {}
+
+
+def test_a_runner_the_probe_finds_reachable_ends_its_outage_and_its_dead_mark(tmp_path, monkeypatch):
+    """runners-down.json held 8 of 11 runners down while every Mac answered ssh: only a ladder's own run ended an outage."""
+    import json
+
+    from fichero_builder import check_tool, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    for k, v in (("RUNNERS", {}), ("PROBING", [None]), ("PROBED_AT", [0.0])):
+        monkeypatch.setattr(queue, k, v)
+    monkeypatch.setattr(work, "SLOTS", [0])
+    monkeypatch.setattr(check_tool, "_DEAD", {"air:~/g": 1.0, "m4:~/g": 1.0})
+    (tmp_path / "harness.toml").write_text('[check]\nparallel = 4\nremote = ["air:~/g", "m4:~/g"]\n')
+    aid = queue.alert("check", "remote", "the check runner air:~/g is unreachable", "air:~/g", [])
+    (tmp_path / "s" / "runners-down.json").write_text(json.dumps({"air:~/g": {"since": "x", "alert": aid}, "m4:~/g": {"since": "x", "alert": ""}}))
+    probe = lambda n: {"runner": n, "reachable": False, "detail": "no route"} if n.startswith("m4") else {  # noqa: E731
+        "runner": n, "reachable": True, "cores": 8, "load": 1.0, "free_ram_gb": 8.0, "free_gb": 50.0}
+    queue.count_slots(tmp_path, probe=probe, now=1000.0)
+    assert set(json.loads((tmp_path / "s" / "runners-down.json").read_text())) == {"m4:~/g"}, "air answered: its outage ends"
+    assert set(check_tool._DEAD) == {"m4:~/g"}, "air is tried again at once; m4 stays marked"

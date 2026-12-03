@@ -3410,6 +3410,9 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
             for name in names:  # 2026-11-27: one row per listed gate dir, so a dir that runs nothing (m4 all day) is seen
                 journal.append("runner", **{**row, "runner": name, "host": name.partition(":")[0]})
                 RUNNERS[name] = {**row, "runner": name, "at": time.time()}
+                if row.get("reachable"):  # 2026-12-03: 8 of 11 stayed `down` while every Mac answered; only a ladder's run ended it
+                    check_tool._DEAD.pop(name, None)
+                    check_tool._remote_back(name)
     if not cfg.slots_from_runners:  # the count stays [check].parallel; the rows still come, every RUNNER_ROW_S
         work.SLOTS[0] = 0
         if t_now - PROBED_AT[0] >= RUNNER_ROW_S and (PROBING[0] is None or not PROBING[0].is_alive()):
