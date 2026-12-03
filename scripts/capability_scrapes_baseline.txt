@@ -361,3 +361,5 @@ fichero/Tests/Unit/general/Views/SidebarChatNeedsBackendShapeTests.swift
 fichero/Tests/Unit/general/Models/ActivityOpenedRunTests.swift
 # #5960 (debt, ported from m-bugs-window-c16): reads view source (the grid is mounted with its stage chooser and Open actions); its behaviour test needs a builder or the XCUITest of #5763
 fichero/Tests/Unit/general/Models/ActivityPageGridTests.swift
+# #6952: scans app source for the deleted Research type names (a forbidden-identifier absence check)
+fichero/Tests/Unit/general/Views/Chat/ResearchOldSurfacesGoneTests.swift
