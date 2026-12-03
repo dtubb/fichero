@@ -2130,11 +2130,12 @@ def _in_thread(shipped: set, key: str, fn, *a, slot: int = 0):
 
 
 def swift_only_new_tests(root, since: str, head: str, cfg: Config) -> list[str]:
-    """red-on-base-swift-tests-to-train: the test files the diff adds when every one is a Swift file under [check].swift_test_dir; else []."""
+    """red-on-base-swift-tests-to-train: the test files the diff adds or changes when every one is a Swift file under [check].swift_test_dir;
+    else []. Changed counts too (2026-12-01, designer-ready-7186: a step that only edited Swift tests was asked as needing approval)."""
     if not cfg.swift_test_dir:
         return []
     under = cfg.swift_test_dir.rstrip("/") + "/"
-    added = [n for n in _lines(root, "diff", "--name-only", "--diff-filter=A", f"{since}...{head}") or []
+    added = [n for n in _lines(root, "diff", "--name-only", "--diff-filter=AM", f"{since}...{head}") or []
              if n.startswith(under) or any(fnmatch.fnmatch(Path(n).name, g) for g in cfg.test_globs)]
     return added if added and all(n.startswith(under) and n.endswith(".swift") for n in added) else []
 

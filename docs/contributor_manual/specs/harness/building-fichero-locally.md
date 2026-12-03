@@ -5153,9 +5153,13 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
 - `local.speed.history-shows-phases-and-runners` [OK] — the history views (`/api/history`, the console's History page)
   carry, for the range asked: each phase of a landed step (queued, writing, said-done, checking, fixing, train, landing)
   with its median and 90th percentile; each check runner with its rung count and rung seconds; and the count of `landed`
-  rows whose sha has no `check` row. Today the views have rungs with no runner and no phase, and the review of
+  rows whose sha has no `check` row. Their headline is landed steps and landed code commits per bucket: `builder landed`
+  writes `code_commits` on its done row (the range's commits that change a file outside `docs/`; a docs or spec commit and
+  a merge are not code), and a landing whose row has no count is counted apart, never as zero. Today the views have rungs with no runner and no phase, and the review of
   2026-11-30 could measure none of the three. Test: fichero-builder/tests/test_status_page.py (a
-  fixture journal with two steps and two runners gives the three tables). (#6589)
+  fixture journal with two steps and two runners gives the three tables;
+  `::test_the_history_headline_is_landed_steps_and_landed_code_commits_a_day`),
+  `fichero-builder/tests/test_landed_verb.py::test_the_done_row_counts_the_code_commits_it_landed_and_not_a_docs_only_one`. (#6589, #7167)
 - `local.speed.rounds-are-capped-per-step` [OK] — a step's fix rounds are counted on the step across sessions, retries
   and send-backs; when the count passes `[loop].max_rounds` (default 3) the step is not sent again: it is parked with
   one alert that carries every finding of its rounds. A manager's answer to that alert is the only thing that sends it
@@ -5310,11 +5314,12 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   green keeps them, all red doubles them; `min_steps` stays within [1, max_steps]. Test:
   `fichero-builder/tests/test_train.py::test_when_a_train_is_due_follows_the_green_share_of_the_recent_trains`.
 - `local.check.red-on-base-swift-tests-to-train` [OK] (#6589, #6893; built 2026-12-01) — with
-  `red-on-base-swift-tests-to-train` in `[check].auto`, a batch whose every added test file is a Swift file under
+  `red-on-base-swift-tests-to-train` in `[check].auto`, a batch whose every added or changed test file is a Swift file under
   `[check].swift_test_dir` does not raise "no test file changed": one `auto` row names the rule and the files, and the
   train's Swift tests judge. A changed or new Python test still owes its red: one passing on base is NOT RED ON BASE, since
-  the train never runs it. Test:
-  `fichero-builder/tests/test_ladder_all_reds.py::test_a_step_whose_new_tests_are_swift_only_defers_its_red_on_base_to_the_train`.
+  the train never runs it. (2026-12-01, designer-ready-7186: a step that only changed Swift tests was asked for approval.) Test:
+  `fichero-builder/tests/test_ladder_all_reds.py::test_a_step_whose_new_tests_are_swift_only_defers_its_red_on_base_to_the_train`,
+  `::test_a_step_that_changes_only_swift_tests_defers_its_red_on_base_to_the_train`.
 - `local.speed.waiting-rules-are-journalled` [OK] (#6589, #6893; built 2026-12-01) — a repeat WAITING that is parked writes
   one `auto` row with rule `waiting-repeat-parks`, and a "still running" turn that is nudged one with rule
   `waiting-still-running-nudged`, so the manager can audit each rule-answered WAITING. Tests:

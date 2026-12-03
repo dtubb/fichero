@@ -131,7 +131,7 @@ def views(rng: str = "30", today: str = "") -> dict:
     first = query(f"SELECT {b} b FROM rows WHERE {w} AND ts IS NOT NULL ORDER BY ts LIMIT 1")
     last = query(f"SELECT {b} b FROM rows WHERE {w} AND ts IS NOT NULL ORDER BY ts DESC LIMIT 1")
     if not first:
-        return {"range": rng, "unit": unit, "buckets": [], "landings": [], "cost": {}, "checks": {}, "alerts": {}, "rungs": [], "lanes": [], "phases": [], "runners": [], "hand_landings": 0,
+        return {"range": rng, "unit": unit, "buckets": [], "landings": [], "cost": {}, "checks": {}, "alerts": {}, "rungs": [], "lanes": [], "phases": [], "runners": [], "hand_landings": 0, "code_commits": [], "commits_uncounted": 0,
                 "ci_swift": {"agreed": 0, "disagreed": 0, "not_compared": 0}}
     buckets = [r["b"] for r in query(f"SELECT strftime(g, '%Y-%m-%d') b FROM generate_series(date_trunc('{unit}', TIMESTAMP '{first[0]['b']}'), "
                                      f"TIMESTAMP '{last[0]['b']}', INTERVAL 1 {unit}) t(g)")]
@@ -161,6 +161,9 @@ def views(rng: str = "30", today: str = "") -> dict:
     return {
         "range": rng, "unit": unit, "buckets": buckets,
         "landings": series(f"SELECT {b} b, count(*) v FROM landed WHERE {w} AND step = 'done' GROUP BY b"),
+        # the headline beside the steps: the code commits they carried (`builder landed` counts them on its done row since 2026-12-03)
+        "code_commits": series(f"SELECT {b} b, sum(TRY_CAST(json_extract(raw, '$.code_commits') AS BIGINT)) v FROM landed WHERE {w} AND step = 'done' GROUP BY b"),
+        "commits_uncounted": query(f"SELECT count(*) n FROM landed WHERE {w} AND step = 'done' AND json_extract(raw, '$.code_commits') IS NULL")[0]["n"],
         "cost": series(f"SELECT {b} b, model, sum(usd) v FROM costs WHERE {w} GROUP BY b, model", "model"),
         "checks": series(f"SELECT {b} b, CASE WHEN ok THEN 'green' ELSE 'red' END r, count(*) v FROM checks WHERE {w} AND ok IS NOT NULL GROUP BY b, r", "r"),
         "alerts": {k: v for k, v in series(f"SELECT {b} b, {kind} k, count(*) v FROM alerts WHERE {w} GROUP BY b, k", "k").items() if k in top_kinds},

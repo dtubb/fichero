@@ -670,3 +670,20 @@ def test_cleared_steps_land_the_trains_own_merges_so_a_re_baked_identity_conflic
         rc = cli.main(["landed", h, "--root", str(world.tmp), "--gh", "true", "--state", str(world.tmp / "s"), "--push", "--train", "train-9", "--train-step", f"l/{n}"])
         assert rc == 0, capsys.readouterr().err
     assert _g(world.origin, "rev-parse", "integration") == cand and _g(world.origin, "show", "integration:f") == "12"
+
+
+def test_the_done_row_counts_the_code_commits_it_landed_and_not_a_docs_only_one(world):
+    """local.speed.history-shows-phases-and-runners: the landed row's `code_commits` counts the commits of its range that change a
+    file outside docs/; a docs- or spec-only commit and a merge are not code."""
+    (world.seed / "docs").mkdir()
+    (world.seed / "docs" / "spec.md").write_text("- `x` [OK]\n")
+    _g(world.seed, "add", "docs"), _g(world.seed, "commit", "-qm", "docs(spec): x is built")
+    (world.seed / "h").write_text("2")
+    _g(world.seed, "add", "h"), _g(world.seed, "commit", "-qm", "feat: h")
+    head = _g(world.seed, "rev-parse", "HEAD")
+    _g(world.engine, "fetch", "-q", str(world.seed), "+refs/heads/lane:refs/heads/work-n1")
+    land_tool.write_verdict(world.store, world.engine, "integration", head)
+    journal.append("check", head=head, since=_g(world.engine, "rev-parse", "integration"), ok=True)
+    assert cli.main(["landed", head, "--root", str(world.tmp), "--verdicts", str(world.store), "--gh", str(world.tmp / "gh"),
+                     "--state", str(world.tmp / "s"), "--push"]) == 0
+    assert rows()[-1]["code_commits"] == 2, "g and h are code; the docs/spec commit is not"

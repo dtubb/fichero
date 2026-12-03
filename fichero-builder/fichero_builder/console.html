@@ -580,9 +580,14 @@ function History() {
   if (d.error) return html`<h2>History ${pick}</h2><p class="muted">${d.error}</p>`;
   const many = obj => Object.entries(obj).map(([name, values], i) => ({ name, values, color: name === "green" ? "var(--green)" : name === "red" ? "var(--red)" : COLORS[i % COLORS.length] }));
   const per = d.unit === "week" ? "per week" : "per day";
+  const sum = a => a.reduce((x, y) => x + y, 0);
+  const each = n => d.buckets.length ? (n / d.buckets.length).toFixed(1) : "0";
+  // local.speed.history-shows-phases-and-runners: the headline is landed steps and the code commits they carried (not docs or spec)
   return html`<h2>History ${pick} <span class="muted" style="font-weight:400">${d.buckets.length} ${d.unit}s</span></h2>
+    <p><b>${each(sum(d.landings))}</b> landed steps and <b>${each(sum(d.code_commits))}</b> landed code commits ${per}
+      <span class="muted">(${sum(d.landings)} and ${sum(d.code_commits)} in all${d.commits_uncounted ? `; ${d.commits_uncounted} landings from before commits were counted` : ""})</span></p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:10px">
-      <${Chart} title=${`Landings ${per}`} labels=${d.buckets} kind="bar" series=${[{ name: "landings", values: d.landings, color: "var(--green)" }]} />
+      <${Chart} title=${`Landings ${per}`} labels=${d.buckets} kind="bar" series=${[{ name: "steps", values: d.landings, color: "var(--green)" }, { name: "code commits", values: d.code_commits, color: "var(--accent)" }]} />
       <${Chart} title=${`Cost ${per}, USD, by model`} labels=${d.buckets} kind="bar" series=${many(d.cost)} />
       <${Chart} title=${`Checks ${per}`} labels=${d.buckets} kind="bar" series=${many(d.checks)} />
       <${Chart} title=${`Alerts ${per}, by kind`} note="the six most frequent kinds" labels=${d.buckets} kind="bar" series=${many(d.alerts)} />
