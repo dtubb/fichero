@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// `run.fail.one-alert-per-attempt`, `run.fail.alerts-coalesce-by-cause`, `run.fail.alert-reaches-a-background-app` (pure content)
+/// `run.fail.one-alert-per-attempt`, `run.fail.alerts-coalesce-by-cause`
 /// and `run.fail.activity-says-the-kind` (#6354).
 @Suite("Run failure ledger")
 struct RunFailureLedgerTests {
@@ -73,17 +73,6 @@ struct RunFailureLedgerTests {
         #expect(RunFailureLedger.groups([failed("a"), failed("b", provider: "Anthropic")]).count == 2)
         #expect(RunFailureLedger.groups([failed("a"), failed("b", at: 61)]).count == 2)
         #expect(RunFailureLedger.groups([failed("a", kind: "unexpected"), failed("b", kind: "unexpected")]).count == 2)
-    }
-
-    @Test("the notification says the alert's words, once per attempt")
-    func notification() {
-        let group = RunFailureLedger.groups([failed("a"), failed("b", at: 5)])[0]
-        let note = RunFailureNotification(group)
-        #expect(note.title == "Fichero stopped 2 runs")
-        #expect(note.body == "2 runs stopped: OpenRouter has no credit left.\n\nAdd credit.")
-        let single = RunFailureNotification(RunFailureLedger.groups([failed("a")])[0])
-        #expect(single.title == "Read a stopped")
-        #expect(single.identifier == RunFailureLedger.key(failed("a")))
     }
 
     @Test("a failed row says the failure's words then its fix, else the reason, else nothing")

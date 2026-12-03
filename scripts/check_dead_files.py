@@ -57,8 +57,6 @@ PROTOCOL_REQUIREMENTS = frozenset({
 
 # Current candidate-dead backlog. Drop entries as files are removed or wired.
 KNOWN_VIOLATIONS: dict[str, str] = {
-    "Models/Activity/RunFailureNotification.swift": "#6354 — the UNUserNotificationCenter post (run.fail.alert-reaches-a-background-app) is the caller and is not built yet; drop this entry with it",
-    "Models/Activity/RunBugReportArchive.swift": "#6354 — the Save Bug Report… sheet (run.fail.report-shows-then-sends) is the caller and is not built yet; drop this entry with it",
     "Views/Workflow/Library/WorkflowChainListView.swift": "2026-08-10 — candidate dead file: orphaned when the legacy WorkflowLibraryView list was removed (workflow clicks route straight to the node editor). Daniel is leaning 'chains fold into workflows'; delete this (and its Parts/) or rewire once he rules. Do not let this entry outlive the decision.",
     "Views/Preview/ImageViewer/ScrollWheelZoom.swift": "#1945 — candidate dead file: scroll-wheel zoom bridge types",
     "Views/Workflow/Editor/SimpleWorkflowView.swift": "#1945 — candidate dead file: SimpleWorkflowView, SimpleWorkflow",
