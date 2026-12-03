@@ -354,27 +354,16 @@ def test_pause_pauses_only_lanes_with_open_work_and_restore_resumes_exactly_thos
     assert st["restore"]() == (0, "resumed") and "resume" in run[1] and run[1][run[1].index("--lane") + 1] == "a"
 
 
-def test_the_nightly_also_uploads_the_mac_build_to_testflight_after_notarize():
+def test_the_nightly_also_uploads_the_mac_build_to_testflight_after_notarize(tmp_path, monkeypatch):
     chain = next(c for g in rr.PLAN for c in g if "notarize" in c)
     assert chain.index("mac-testflight") == chain.index("notarize") + 1
-    import pathlib
-    import tempfile
-    root = pathlib.Path(tempfile.mkdtemp())
     seen = []
-    orig = rr._sh
-    rr._sh = lambda cmd, machine, timeout=0: seen.append(cmd) or (0, "")
-    try:
-        st = rr.real_stages(root, root / "st", "rx", branch="b", mac="local", ios="local", check_runner="local", floor_gb=1, text=print)
-        journal.append("release", run="rx", stage="sweep", state="green", detail='{"mac": "local", "ios": "local", "check": "local"}')
-        journal.append("release", run="rx", stage="freeze", state="green", detail="abc123")
-        journal.append("release", run="rx", stage="guard", state="green", detail="1.2.3")
-        try:
-            st["mac-testflight"]()
-        except Exception:
-            pass
-    finally:
-        rr._sh = orig
-    assert "mac-testflight" in st
+    monkeypatch.setattr(rr, "_sh", lambda cmd, machine, timeout=0: seen.append(cmd) or (0, ""))
+    st = rr.real_stages(tmp_path, tmp_path / "st", "rx", branch="b", mac="local", ios="local", check_runner="local", floor_gb=1, text=print)
+    journal.append("release", run="rx", stage="sweep", state="green", detail='{"mac": "local", "ios": "local", "check": "local"}')
+    journal.append("release", run="rx", stage="freeze", state="green", detail="abc123")
+    journal.append("release", run="rx", stage="guard", state="green", detail="1.2.3")
+    st["mac-testflight"]()
     assert any("--dev --mac-only --skip-dmg" in c and "--skip-testflight" not in c for c in seen)
 
 
@@ -384,3 +373,14 @@ def test_a_red_mac_testflight_is_its_own_red_row_and_publish_still_runs():
     rows9 = [(r["stage"], r["state"]) for r in rr.rows("r9")]
     assert ("mac-testflight", "red") in rows9 and "publish" in calls and "text" in calls
     assert len(alerts) == 1 and "mac-testflight" in alerts[0]
+
+
+def test_the_final_text_of_a_run_with_a_red_mac_testflight_does_not_say_green(tmp_path):
+    texts = []
+    st = rr.real_stages(tmp_path, tmp_path / "st", "r10", branch="b", mac="local", ios="local", check_runner="local", floor_gb=1, text=texts.append)
+    rr._stage_row("r10", "mac-testflight", "red", "upload failed")
+    assert st["text"]() == (0, "texted")
+    assert "green" not in texts[-1] and "mac-testflight" in texts[-1]
+    rr._stage_row("r10", "mac-testflight", "green", "")
+    st["text"]()
+    assert "green on every stage" in texts[-1]

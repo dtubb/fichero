@@ -381,7 +381,8 @@ def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, ch
         return (1, why) if why else (0, version)
 
     def text_stage():
-        text(f"Fichero release {run_id} is green on every stage.")
+        red = sorted(SOFT - green(run_id))
+        text(f"Fichero release {run_id} is published; red: {', '.join(red)}." if red else f"Fichero release {run_id} is green on every stage.")
         return 0, "texted"
     out = {
         "pause": pause, "sweep": do_sweep, "freeze": freeze, "guard": guard, "restore": restore,
