@@ -178,6 +178,8 @@ often the wrong subject; not multilingual.
   (`fichero/Tests/Unit/general/Views/Inspector/KnowledgeGraphInspectorSectionTests.swift`, a
   source-text check that the row opens `InlineClaimEditor`); `ClaimStoreTests`
   (`fichero/Tests/Unit/general/Models/ClaimStoreTests.swift`).
+  Was: each sentence in the digest AND the biography carried an "[Edit]" run; the biography run
+  is removed (the biography is one summary line plus "Open in Reader").
 - `kg.read.editor-saves-through-the-audited-action` — **[PARTIAL]** (#4833; stays open until the
   maintainer has used it) `InlineClaimEditor` saves through `ClaimStore.patch`, the same audited
   `claim.patch` action (`harness/audited-action-layer.md`), and `onSave` receives the claim the
@@ -185,6 +187,8 @@ often the wrong subject; not multilingual.
   in place; there is no biography splice any more. Pinned by the `ClaimPatchFieldsTests` and
   `ClaimStoreTests` named under `kg.read.edit-unit-is-the-claim`; no test asserts that `onSave`
   splices the returned claim.
+  Was: the digest, the biography and the row editor each spliced the returned claim; the
+  biography splice is removed with its "[Edit]" run.
 - `kg.read.edit-affordance-is-legible` — **[GAP, DESIGN]** (#4833) seen live 2026-09-19:
   "[Edit]" as a text run after every sentence is wrong, and the whole paragraph underlined is
   hard to read. Expected, stated as intent not a decided mechanism: an ICON, not a text word,
