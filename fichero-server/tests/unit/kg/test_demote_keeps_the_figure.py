@@ -54,3 +54,26 @@ def test_a_demoted_claim_with_no_figure_stays_without_one(db):
     loaded = db.get(KnowledgeClaim, _save(db, None, None))
     assert loaded.curation_state == ClaimCurationState.rejected
     assert loaded.confidence is None
+
+
+def test_a_rerun_of_the_extraction_leaves_the_demoted_claim_rejected_and_single(db):
+    _rule(db)
+    first = _save(db, 0.8, "measured")
+    again = _save(db, 0.8, "measured")
+    assert again == first
+    rows = db.query(KnowledgeClaim, subject_canonical="Andagoya")
+    assert [r.id for r in rows] == [first]
+    assert rows[0].curation_state == ClaimCurationState.rejected
+
+
+def test_a_rerun_after_the_rule_fires_does_not_bring_back_a_live_claim(db):
+    first = _save(db, 0.8, "measured")
+    assert db.get(KnowledgeClaim, first).curation_state != ClaimCurationState.rejected
+    _rule(db)
+    claim = db.get(KnowledgeClaim, first)
+    claim.curation_state = ClaimCurationState.rejected
+    db.save(claim)
+    again = _save(db, 0.8, "measured")
+    rows = db.query(KnowledgeClaim, subject_canonical="Andagoya")
+    assert again == first and len(rows) == 1
+    assert rows[0].curation_state == ClaimCurationState.rejected

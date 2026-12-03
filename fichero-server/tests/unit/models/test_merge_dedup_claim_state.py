@@ -26,13 +26,27 @@ def test_disable_rejects_but_preserves_confidence() -> None:
     assert confidence == 0.9
 
 
-def test_demote_and_prune_reject_and_keep_the_figure() -> None:
-    for action in (ClaimSuppressionRuleAction.demote, ClaimSuppressionRuleAction.prune):
-        for figure in (0.95, 0.1, None):
-            claim = KnowledgeClaim(text="subject relates object", confidence=figure)
-            state, confidence = _claim_target_state(claim, action)
-            assert state == ClaimCurationState.rejected
-            assert confidence == figure
+def test_demote_rejects_and_keeps_the_figure() -> None:
+    state, confidence = _claim_target_state(_claim(0.9), ClaimSuppressionRuleAction.demote)
+    assert state == ClaimCurationState.rejected
+    assert confidence == 0.9
+
+
+def test_demote_leaves_already_low_confidence_unchanged() -> None:
+    _, confidence = _claim_target_state(_claim(0.1), ClaimSuppressionRuleAction.demote)
+    assert confidence == 0.1
+
+
+def test_prune_rejects_and_keeps_the_figure() -> None:
+    state, confidence = _claim_target_state(_claim(0.95), ClaimSuppressionRuleAction.prune)
+    assert state == ClaimCurationState.rejected
+    assert confidence == 0.95
+
+
+def test_a_claim_with_no_figure_stays_without_one() -> None:
+    claim = KnowledgeClaim(text="subject relates object", confidence=None)
+    for action in ClaimSuppressionRuleAction:
+        assert _claim_target_state(claim, action) == (ClaimCurationState.rejected, None)
 
 
 def test_empty_summary_is_all_zero_with_expected_keys() -> None:
