@@ -18,6 +18,11 @@
 > sidebar's verbs; `undo-everywhere.md` of undo. Ids here are `affordances.*`; the lines this step adds
 > to the Reader and the segment editor are `reader.density.*` and `segment-editor.outline.*` /
 > `segment-editor.density.*` in their own files.
+> Extended 2026-12-01 (owner: "for source and editors we want affordances"): the Source view, the
+> segment editor, the Reader and its line editor, the Segments pane, the Inspector's actions and the
+> pane head are read control by control ("Source and the editors, control by control"), with their
+> behaviours under J, their questions under "For the owner: Source and the editors", Stage 7 of the
+> build order and a test per line.
 > Tags: [OK] built · [PARTIAL] exists in part / not wired · [GAP] not built · [BROKEN] seen fail.
 > A [GAP] here cites the nearest tracked issue; "file: A<n>" names the issue the manager still has to
 > file (the list is "Issues to file", near the end).
@@ -157,6 +162,97 @@ until ruled.
 Inspector's Making section) run the same deletion. *Recommendation:* "Delete This Order…" in both, and
 the Making section says which pass the order came from in its confirmation.
 
+### For the owner: Source and the editors (2026-12-01)
+
+Look-and-feel choices raised by the reading of the Source view, the segment editor, the Reader and
+its line editor, the Segments pane, the Inspector and the pane head (the tables are under "Source and
+the editors, control by control"). Each has its options and a pick; the behaviours under J hold the
+pick until it is answered.
+
+**Q14. What does a button look like in these panes?** Options: (a) the accessory-bar look the pane head
+already has (`.paneBarButtonStyle()`): no shape at rest, a bezel on hover; (b) a raised button always;
+(c) a faint shape behind the glyph at rest, stronger on hover. *Pick:* (a) in the bars (head, tool row,
+bottom bar, find bar), because they are rows of controls and read as such; (c) for controls that float
+over the image (the zoom pill, the magnifier strip, a drawn box's badge), where a hover-only bezel cannot
+be seen against a photograph; and (c) for the Inspector's text actions ("Make This Count", "Withdraw",
+"Restore"), which today are borderless text beside inert text.
+
+```
+bars (a):      [↖ Select] [▭ Region] [⬠ Polygon] [╱ Baseline] [✂︎ Split]      bezel on hover, label always
+over image (c): ( − ) 70% ( + ) ( ⤢ ) ( 1 )  │  ( ◎ Loupe ) ( ▬ Magnifier )   a faint capsule at rest
+Inspector (c):  Reading by Kraken · step Read            ( Make This Count ) ( Correct This Line… )
+```
+
+**Q15. How does an armed tool or an on toggle show?** Options: (a) tint only (today); (b) a selected
+bezel, a filled glyph, and the cursor on the page; (c) (b) plus the tool's name in a status line under
+the row. *Pick:* (b). A second click or Esc puts the tool down and returns to Select; there is never
+"no tool".
+
+**Q16. When are a box's handles drawn?** Options: (a) only in Segments mode with one box selected
+(today); (b) whenever a press on an edge would resize, for one box or the frame of several; (c) on hover
+only. *Pick:* (b), with a move cursor over the box and a resize cursor over an edge, so the page says
+what a press will do before it is pressed.
+
+**Q17. An Inspector action that cannot apply: dimmed or absent?** Q5 answers it for menus. For the
+Inspector's buttons, options: (a) the actions for a selection keep their places and a dead one is dimmed
+with its reason; (b) a button is absent when it cannot act (today). *Pick:* (a). A section still comes
+and goes with its content (no Hands section on a page with no hands), a single button does not.
+
+**Q18. Where does text get edited, if never in the Inspector?** The Inspector today has "Edit…" (an
+inline editor on the reading that counts), "Type a Reading…" (an alert with a field), and an Order tab
+whose rows rename in place. Options: (a) each becomes an ACTION that opens the one correction sheet
+(Correct This Line…), and the Order tab selects and reorders only; (b) the action moves the focus to the
+line in the Reader; (c) keep the inline editors. *Pick:* (a): one place to correct a line, reached from
+the Reader, the outline, the menu bar and the Inspector alike. This changes two older lines, which are
+the owner's to rule: `source.editor.double-click-a-line-edits-it-in-the-inspector` (work order of
+2026-11-11) and `source.editor.inspector-form-edits-the-selection-at-once`. *Pick for the form:* setting
+an attribute (kind, direction, language, a hand) is an action on the selection and stays; its free-text
+row shows the value with "Change…" instead of an empty field.
+
+**Q19. How does typing in the Reader show that it is not yet saved?** Options: (a) a Save / Revert pair
+on the line while it differs (the Lines lens has it, shown only after typing); (b) autosave as today in
+the Page lens, with a mark on the line ("Edited", "Saving…", "Saved") and Revert beside it; (c) nothing
+(today's Page lens). *Pick:* (b) in both lenses: it changes no saving rule of `reader-view.md`, and the
+line itself says where it stands. Return (split the line) and ⌫ at the start (join) say what they did,
+with Undo.
+
+**Q20. Counters: a visible label, or a tooltip?** "3/12", "1/3", "120px", "3 of 12", "42%". Options:
+(a) visible words ("Page 3 of 12", "Rendition: Original", "3 of 12 segments", "42% sure"); (b) a short
+visible prefix ("p. 3/12") with the full words in the tooltip; (c) tooltip only. *Pick:* (a) where the
+bar has room and (b) in the narrow head; never (c): the density rule of this spec says a label is not
+clutter.
+
+**Q21. One menu for a right-click on the page, or one per mode?** Options: (a) one page menu in groups
+(the segment verbs when a segment is under the pointer or selected, then Zoom, Loupe and Magnifier,
+Rendition ▸, Pass Shown ▸, Previous / Next Page, Reload, Full Screen); (b) the segment menu in Segments
+mode and a page menu in the other two; (c) today: segment verbs only. *Pick:* (a), with Q5's rule for
+what a context menu lists.
+
+**Q22. Which glyphs change?** Each pair below is one glyph on two verbs today. *Pick:* the head's "show
+the zoom controls" takes a controls glyph (`slider.horizontal.3`) and Zoom In keeps the plus magnifier;
+Zoom to Fit takes a fit glyph and Full Screen keeps the outward arrows; the magnifier strip's position
+menu takes a move glyph and its toggle keeps the half-filled rectangle; Clean Up the Folder takes a
+sparkles glyph and the pass keeps the stack; the Split tool takes a knife-like glyph and is named Split,
+so scissors means Cut only; Select Brush takes a selection glyph; the baseline tool is named Baseline;
+the Inspector's corrections menu is a titled pop-up; the tools toggle takes a tools glyph and "…" means
+overflow only. The alternative is to keep the glyphs and add a text label to each control.
+
+**Q23. What does Esc do in the segment editor?** Today it abandons a drawing, puts a tool down, ends add
+mode or clears the selection, and leaving Order by Esc COMMITS the order. Options: (a) Esc always cancels
+the innermost thing in progress and never commits; Return commits; (b) today. *Pick:* (a), with the hint
+by the pointer saying what Esc will do ("Esc: discard this order").
+
+**Q24. How does a pinned pane show, and does Follow Focus stay?** Options for the pin: (a) a pin mark
+beside the pane's name in the head, with "Unpin Pane" in the menu; (b) the path appearing (today).
+*Pick:* (a); Q11 separately asks whether the path shows unpinned. Follow Focus is always dimmed today
+(`linkingIsBuilt` is false) and explains itself inside a submenu that cannot open. *Pick:* remove the
+entry until `panes.link.from-the-pane-menu` is built.
+
+**Q25. Where do the pane menu's verbs sit in the menu bar?** Options: (a) one View › Pane ▸ submenu for
+the focused pane (Kind ▸, View As ▸, Pin, Full Screen, Show Tools Row, Close); (b) each where its nearest
+neighbour is (Close under File, Full Screen under View, Pin under Window). *Pick:* (a); the placement is
+`menus-and-commands.md`'s to record once ruled.
+
 ## Intent
 
 Fichero is a complex tool for people who use it all day. It favours DENSITY with visible affordances
@@ -274,6 +370,20 @@ each is a question above or a note on the new line:
    refused action shows an alert. Read together: a drop the app does not OFFER (no highlight, the
    system's "no" cursor) is not an action and stays silent; a drop that was offered (highlighted) and
    then fails or is refused is an alert (`affordances.failure.offered-drop-that-fails-alerts`).
+
+Three more, from the reading of 2026-12-03 ("Source and the editors, control by control"); none is
+reworded here:
+
+4. The owner's rule of 2026-12-01 (the Inspector offers actions and never edits shapes or text) against
+   `source.editor.double-click-a-line-edits-it-in-the-inspector` (2026-11-11) and
+   `source.editor.inspector-form-edits-the-selection-at-once` (Q18).
+5. "Dimmed with a reason" against a context menu that lists only what applies (Q5,
+   `source.editor.segment-verbs-are-the-same-everywhere`): a verb absent from a context menu is not
+   counted as a failure in the tables; the same verb dimmed with no reason in the menu bar or a bar is.
+6. The comment at `Views/Shell/PaneHead/PreviewMarkupToolsRow.swift:226` says ⌘J was ruled for Join on
+   2026-09-28; the menu binds ⌥⌘J (`App/Menus/FocusedCommands/SegmentMenuCommands.swift:126`), which is
+   what `source.editor.segments-submenu-in-edit` records. The tooltip is wrong either way; which chord is
+   `menus-and-commands.md`'s to say.
 
 ## Audit (read on disk 2026-11-28, at `176e8c0d40`)
 
@@ -929,6 +1039,429 @@ for the Items menus), `MenuVerbsOneCodePathGuardTests`, `ItemVerbsMenuTests`,
 `MenuShortcutUniquenessTests`, `scripts/check_tooltips.py`, `scripts/check_accessibility.py`. None
 asks that every command is in the menu bar, and none knows the object types of the matrix above.
 
+### Source and the editors, control by control (owner 2026-12-01)
+
+Read on disk 2026-12-03, at `4019bf8a2b`; nothing here was seen in the running app. The owner's
+direction of 2026-12-01 is "for source and editors we want affordances". Six surfaces were read file by
+file: the Source view, the segment editor, the Reader with its line editor, the Segments pane with its
+bar, the Inspector's actions, and the pane head with its title menu. About 410 controls, gestures and
+keys were listed (Source 72, segment editor 93, Reader 104, Segments 67, Inspector 53, pane head 22;
+the Source's bottom bar is counted on the Source and again, in part, on the Reader). Each was held
+against six rules, R1 to R6, which are the Intent's rules 1 to 3 cut finer:
+
+- **R1 shape.** What acts on a click is drawn as a control (a bezel, a hover bezel, a recessed well, a
+  faint shape behind text, a handle and a cursor on the image); what is inert is not.
+- **R2 dimmed, with a reason.** A control that cannot act now stays where it is, dimmed, and says why
+  and what would enable it. This is not the same as never-clickable, which is not drawn as a control.
+- **R3 an entry point.** Every action has a menu-bar item and a context-menu item, and a chord when it is
+  frequent; no gesture, modifier or bare key is the only way.
+- **R4 a label.** Values that can be confused carry a label: two counts, a count with no noun, which
+  rendition, which pass, which reading.
+- **R5 states.** A toggle or a tool shows its state by glyph or text, not by tint alone, and a control
+  that steps through states returns to its start.
+- **R6 predictable.** One glyph means one verb; one control, key or gesture does one thing; what a thing
+  will do can be read before it is pressed.
+
+Three limits of this reading:
+
+1. A verb that is ABSENT from a context menu because it cannot apply is not counted against R2: Q5's
+   recommendation and `source.editor.segment-verbs-are-the-same-everywhere` both say a context menu
+   lists what applies. R2 is counted in bars, pane heads, the Inspector and the menu bar.
+2. 24 text buttons in the Segments pane and the Inspector use `.buttonStyle(.borderless)` (for example
+   `ITS:79`, `ITS:88`, `SGL:42`). Whether macOS draws them with any shape was not seen, so they are not
+   counted against R1; Q14 covers them.
+3. A control another section of this audit already lists is listed here again when it is on one of the
+   six surfaces, so each table is the whole list for its surface. Line numbers are today's.
+
+Rows by rule (a row is one cause and may cite several lines):
+
+| Surface | Read | R1 | R2 | R3 | R4 | R5 | R6 | Rows |
+|---|---|---|---|---|---|---|---|---|
+| Source view | 72 | 9 | 10 | 16 | 6 | 3 | 13 | 57 |
+| Segment editor | 93 | 7 | 4 | 12 | 7 | 4 | 12 | 46 |
+| Reader and line editor | 104 | 6 | 6 | 12 | 5 | 1 | 6 | 36 |
+| Segments pane and bar | 67 | 3 | 4 | 13 | 2 | 1 | 6 | 29 |
+| Inspector's actions | 53 | 5 | 6 | 9 | 3 | 0 | 6 | 29 |
+| Pane head and title menu | 22 | 2 | 4 | 9 | 1 | 5 | 6 | 27 |
+| All | 411 | 32 | 34 | 71 | 24 | 14 | 49 | 224 |
+
+File abbreviations for the tables below (`ROL`, `ROM`, `ROP`, `SMC`, `LV`, `SVM`, `SAM`, `ZR`, `TBS`,
+`IMS` and `PH` are as defined above):
+
+`ALC` = `Views/Reader/Page/Lenses/ReaderArtifactLensContent.swift` ·
+`AMR` = `Views/Preview/ImageViewer/AnnotationMarkRendering.swift` ·
+`CTL` = `Views/Segments/CorrectThisLine.swift` ·
+`DCV` = `Views/Preview/DocumentCanvas.swift` ·
+`DOV` = `Views/Preview/ImageViewer/Regions/DocumentOverlayView.swift` ·
+`DWC` = `App/Menus/FocusedCommands/DoubtfulWordCommands.swift` ·
+`ESP` = `Views/Preview/EntrySourcePreview.swift` ·
+`EDV` = `Views/Preview/EditorView.swift` ·
+`FLM` = `Views/Segments/FlaggedLineMark.swift` ·
+`IBS` = `Views/Inspector/Source/Bulk/InspectorBulkSection.swift` ·
+`IDV` = `Views/Inspector/Source/InspectorDrawVerbsView.swift` ·
+`IES` = `Views/Inspector/Source/Sections/InspectorEditorialSection.swift` ·
+`IFV` = `Views/Inspector/Source/InspectorFormView.swift` ·
+`IHS` = `Views/Inspector/Source/Sections/InspectorHandsSection.swift` ·
+`ILS` = `Views/Inspector/Source/Sections/InspectorLinksSection.swift` ·
+`INR` = `Views/Inspector/Source/Sections/InspectorNoReadingSection.swift` ·
+`IPM` = `App/Menus/ImagePreviewMenuCommands.swift` ·
+`IRE` = `Views/Inspector/Source/InspectorReadingEditor.swift` ·
+`IRS` = `Views/Inspector/Source/Sections/InspectorRightsSection.swift` ·
+`ISE` = `Views/Inspector/Source/InspectorStatementEditors.swift` ·
+`ISG` = `Views/Inspector/Source/Sections/InspectorSignsSection.swift` ·
+`ISM` = `Views/Inspector/Source/Sections/InspectorSegmentMakingSection.swift` ·
+`ISS` = `Views/Inspector/Source/Sections/InspectorStatementsSection.swift` ·
+`ITS` = `Views/Inspector/Source/Sections/InspectorTextSection.swift` ·
+`MGP` = `Views/Preview/ImageViewer/MagnifierPanel.swift` ·
+`MTR` = `Views/Shell/PaneHead/PreviewMarkupToolsRow.swift` ·
+`NMM` = `Views/Preview/ImageViewer/NavigatorMiniMap.swift` ·
+`ORN` = `Views/Components/ReadingOrder/OrderRowNameLabel.swift` ·
+`PCM` = `Views/Shell/PaneHead/PaneChromeMenu.swift` ·
+`PCP` = `Views/Reader/Page/PageContentPane.swift` ·
+`PDS` = `Views/Preview/PDFViewer/PDFPageView+SegmentPopover.swift` ·
+`PDT` = `Views/Preview/PDFViewer/PDFPageWithToolbar.swift` ·
+`PDV` = `Views/Preview/PDFViewer/PDFPageView.swift` ·
+`PFB` = `Views/Shell/PaneHead/PaneFocusButton.swift` ·
+`PFF` = `Views/Components/PaneFilterField.swift` ·
+`PHC` = `Views/Shell/PaneHead/PreviewHeadControls.swift` ·
+`PKM` = `Views/Components/Menus/PassPickerMenu.swift` ·
+`PKS` = `Views/Shell/PaneHead/PaneKindSelector.swift` ·
+`PPC` = `Views/Shell/PaneHead/PreviewPaneChrome.swift` ·
+`RAB` = `Views/Reader/Page/ReviewAcceptAllButton.swift` ·
+`RCM` = `Views/Preview/ImageViewer/Regions/RegionInteractionLayer+CutMarks.swift` ·
+`RDS` = `Views/Preview/ImageViewer/Regions/RegionInteractionLayer+DrawShape.swift` ·
+`RDV` = `Views/Reader/Disagreement/ReaderDisagreementView.swift` ·
+`RFB` = `Views/Reader/Page/ReaderFindBar.swift` ·
+`RIL` = `Views/Preview/ImageViewer/Regions/RegionInteractionLayer.swift` ·
+`RIR` = `Views/Preview/ImageViewer/Regions/RegionInteractionLayer+Reshape.swift` ·
+`RLA` = `Views/Preview/ImageViewer/Regions/RegionInteractionLayer+Lasso.swift` ·
+`RLS` = `App/Menus/ReaderLensSection.swift` ·
+`RLV` = `Views/Reader/Page/Lines/ReaderLinesView.swift` ·
+`RMN` = `Views/Components/ReadingOrder/ReadingOrderMenu.swift` ·
+`RPR` = `Views/Preview/ImageViewer/Regions/Zoomable/ZoomableImagePreview+RegionPromotion.swift` ·
+`RPV` = `Views/Reader/Page/ReadingPaneView.swift` ·
+`RTB` = `Views/Reader/ReaderToolbar.swift` ·
+`RTC` = `Views/Reader/ReaderToolbar+Controls.swift` ·
+`RTE` = `Views/Reader/Knowledge/ReaderTextEdit.swift` ·
+`RTK` = `Views/Reader/ReaderToolbarCluster.swift` ·
+`RTO` = `Views/Reader/ReaderToolbar+Overflow.swift` ·
+`RVS` = `Views/Reader/Page/Lines/ReaderLineVersions.swift` ·
+`SDR` = `Views/Preview/ImageViewer/Regions/ShapeDrawing.swift` ·
+`SFB` = `Views/Segments/SegmentsFilterBar.swift` ·
+`SGL` = `Views/Segments/SegmentsGatheredList.swift` ·
+`SIC` = `Views/Preview/SourcePaneImageControls.swift` ·
+`SIV` = `Views/Inspector/Source/SegmentInspectorView.swift` ·
+`SOR` = `Views/Components/ReadingOrder/SegmentOutlineRow.swift` ·
+`SOV` = `Views/Inspector/Source/SourceOutlineView.swift` ·
+`SPG` = `Views/Segments/SegmentsPictureGrid.swift` ·
+`SPR` = `Views/Segments/SegmentsPageRow.swift` ·
+`SPV` = `Views/Segments/SegmentsPaneView.swift` ·
+`SRF` = `Views/Segments/SegmentRowFactsView.swift` ·
+`SSE` = `Views/Preview/ImageViewer/Regions/Zoomable/ZoomableImagePreviewMac+SegmentSelectionEdits.swift` ·
+`SSV` = `Views/Inspector/Source/SourceSectionView.swift` ·
+`TFM` = `Views/Reader/TranscriptionFontMenu.swift` ·
+`TIV` = `Views/Preview/ImageViewer/TrackingImageView.swift` ·
+`TLB` = `Views/Reader/Page/Tries/TryLabelButton.swift` ·
+`VMP` = `App/Menus/ViewMenuPaneSections.swift` ·
+`WPC` = `Views/Reader/Knowledge/DocumentKGWebPaneCoordinatorMacOS.swift` ·
+`ZIO` = `Views/Preview/ImageViewer/ZoomableImagePreviewMac+Overlays.swift` ·
+`ZIP` = `Views/Preview/ImageViewer/ZoomableImagePreviewMac.swift` ·
+`ZMC` = `Views/Preview/ImageViewer/PreviewZoomMapCluster.swift` ·
+`ZNS` = `Views/Preview/ImageViewer/Regions/Zoomable/ZoomableImagePreview+NewSegment.swift` ·
+`ZSE` = `Views/Preview/ImageViewer/Regions/Zoomable/ZoomableImagePreviewMac+SegmentEdits.swift`.
+
+#### The Source view
+
+The page image and the PDF page, the head's paging and lens controls, the zoom pill and its map, the
+loupe, the magnifier strip, and the bottom bar (`ReaderToolbar`, mounted at `ZIO:160` and `PDT:582`).
+The page has one context menu (`ZR:202`) and it holds segment verbs only.
+
+| Where | Rule | What fails | Fix |
+|---|---|---|---|
+| `EDV:98`, `EDV:107`, `EDV:116` | R1 | Reveal in Finder, Open and Download a Copy are bare glyphs with a tooltip | the bar-button look |
+| `ZMC:112` | R1 | the zoom pill's four buttons (out, in, fit, actual size) are plain grey glyphs over the image | a faint shape at rest (Q14) |
+| `ZMC:127` | R1 | the pill's loupe and magnifier toggles are plain glyphs | the same, with an on look (Q15) |
+| `MGP:171`, `MGP:203`, `MGP:222` | R1 | the magnifier strip's lock, minus and plus are plain glyphs | a faint shape at rest |
+| `MGP:113` | R1 | Strip Position is an icon whose menu indicator is hidden (`MGP:114`) | show the pop-up chevron |
+| `RTC:26`, `RTC:60`, `RTC:79`, `RTC:108`, `RTC:144`, `RTC:161`, `RTC:175`, `RTC:189`, `RTC:198`, `RTC:216`, `RTC:239`, `RTC:252`, `RTC:286`, `RTC:318`, `RTC:338`, `RTO:64`, `RTK:55` | R1 | seventeen bottom-bar buttons are `.buttonStyle(.plain)`; `.readerIconTarget()` sets a hit area and draws nothing | `.paneBarButtonStyle()` |
+| `TIV:183` | R1 | the loupe's rim resizes it on a drag; it is drawn as a plain ring | a handle on the rim and a resize cursor |
+| `NMM:84` | R1 | the navigator map pans on a click or a drag; unzoomed it is a plain thumbnail | always draw the view rectangle; a hand cursor |
+| `AMR:254` | R1 | a margin note's text opens its editor on a tap and is drawn as caption text | a button with a hover shape |
+| `EDV:91` | R2 | Reveal and Open are removed on a remote engine | keep, dimmed: "The original is not on this Mac" |
+| `EDV:319` | R2 | with no file path the two buttons stay enabled and do nothing | dim with the reason |
+| `PHC:27`, `PHC:119` | R2 | Up to Parent and Full Screen are removed when they cannot act, so the arrows shift | keep in place, dimmed, with the reason |
+| `PHC:63`, `PHC:83` | R2 | Previous and Next dim with their enabled tooltip; with no page list (`?? false`) they stay enabled | "First page" / "Last page"; dim when there is nothing to step to |
+| `PHC:108` | R2 | the zoom-controls toggle is enabled on a folder or a text preview that mounts no zoom pill | removed with the page's tools (`affordances.toolbar.shown-only-with-its-content`) |
+| `ZMC:53`, `ZMC:59` | R2 | Zoom Out and Zoom In never dim at the limit; the menu items do (`IPM:83`, `IPM:89`) | pass the two limits; dim with "Already at the smallest size" |
+| `ZMC:80` | R2 | the magnifier toggle is removed on a PDF page | keep, dimmed: "Not on PDF pages" |
+| `MGP:206`, `MGP:225` | R2 | the strip's minus and plus dim with a tooltip that still says to click | "Already at the minimum" / "maximum" |
+| `RTC:61`, `RTC:80`, `RTC:102`, `RTC:138`, `RTB:258` | R2 | the bar's page arrows dim with a fixed tooltip, its rendition arrows are removed, its find field dims with a fixed tooltip | a reason per state; keep the arrows in place |
+| `DCV:201` | R2 | the stand-in bar shown while the page loads is dimmed with no reason | "Loading…" as the reason (the spec's Loading state) |
+| `ZR:202` | R3 | the page's context menu has no Zoom, Loupe, Magnifier, Rendition, Pass, Previous / Next Page, Enhance, Reload or Full Screen | one page menu in groups (Q21) |
+| `PHC:57`, `PHC:77`, `ZIP:556` | R3 | Previous / Next Page is the head's arrows and ← → only; no menu-bar item (`git grep -nE '"(Next\|Previous) (Page\|Item)' -- fichero/fichero/App` finds none) | Go › Previous Page, Next Page |
+| `PHC:174`, `ZIP:581`, `ZIP:501` | R3 | a rendition is chosen from the head's menu, by ↑ ↓ or by a swipe; `git grep -ni rendition -- fichero/fichero/App/Menus` finds nothing | View › Rendition ▸ with Next and Previous |
+| `PHC:111` | R3 | which pass is shown is chosen in the head only | Page › Pass Shown ▸ |
+| `PHC:160`, `ZMC:95` | R3 | ⌥⌘E (show the zoom controls) lives on the button only; the navigator map's show / hide has no command | View › Zoom ▸ items carrying the chord |
+| `SIC:31`, `SIC:36` | R3 | Enhance and Clean Up the Folder exist only as buttons over the image | Page menu items and the page menu |
+| `DCV:239`, `DCV:257` | R3 | Retry (reload the page image) has no command | View › Reload Page |
+| `EDV:108`, `EDV:117` | R3 | Open with Default App and Download a Copy: no menu-bar item found (`git grep -niE 'default app\|"Download' -- fichero/fichero/App/Menus` finds none) | File menu items |
+| `TIV:171`, `TIV:184`, `TIV:191` | R3 | the loupe is parked by ⌥-click, resized by its rim and moved by a drag; no command for any | "Move Loupe Here" in the page menu; Loupe Larger / Smaller |
+| `MGP:103`, `MGP:279` | R3 | the strip's position is in the strip's own menu only; its thickness changes by a drag only | View › Zoom ▸ Magnifier Position; Taller / Shorter |
+| `AMR:254`, `AMR:261` | R3 | a note is opened for editing by a tap only | Edit Note in the mark's menu and the menu bar |
+| `RTO:16`, `RTB:245` | R3 | the PDF page layout and the what-to-show switches are in the bar's menus only | View items and the page menu |
+| `RTB:254` | R3 | no command or chord puts the cursor in the Source's find field (Find in Page, `VMP:304`, drives a text view's find panel) | ⌘F focuses the focused pane's field |
+| `ESP:80` | R3 | an entry's region → page → spread ladder is a vertical swipe or ↑ ↓ only | a head control and Go menu items |
+| `PDV:27` | R3 | a PDF page zooms by a pinch; the menu bar's Zoom items read `imageZoomActions`, which only the image page publishes (`ZIP:322`) | the PDF page publishes its zoom actions |
+| `PDS:63` | R3 | a PDF segment's popover opens by a double-click only | Edit Line… in the menus |
+| `PHC:69`, `RTC:66` | R4 | "3/12" has no label, tooltip or accessibility label; it is pages on a PDF and siblings in a folder, and sits by the rendition's "1/3" (`RTC:130`) | "Page 3 of 12" / "Item 3 of 12" |
+| `PHC:184` | R4 | the rendition's name ("Original") stands bare beside the pass's title | "Rendition: Original" |
+| `MGP:187` | R4 | "120px" is the strip's height, or its width when the strip is at the side | name the axis |
+| `NMM:54`, `AMR:263` | R4 | the map has no tooltip and no accessibility label; a note mark has no accessibility label and an empty tooltip when the note is empty | add both |
+| `ESP:25` | R4 | which rung is shown (region, page, spread) is never said | name the rung in the head |
+| `RTC:264` | R4 | the loupe's slider has no label | "Loupe magnification" |
+| `PHC:156` | R5 | the zoom-controls toggle shows its state by tint; its tooltip is "Show or Hide" | a filled glyph when on; a tooltip per state |
+| `ZMC:75`, `ZMC:84` | R5 | the loupe's tooltip names neither state; the magnifier's glyph is the same on and off | a glyph and a tooltip per state |
+| `RTC:217`, `RTC:242`, `RTO:65`, `RTK:49` | R5 | the bar's magnifier and text-boxes toggles are tint only, the loupe says "Toggle loupe", a cluster's open and closed glyph is one | the same |
+| `PHC:153`, `ZMC:59` | R6 | `plus.magnifyingglass` is "show the zoom controls" in the head and Zoom In in the pill | a controls glyph in the head |
+| `ZMC:62` | R6 | the Zoom to Fit glyph is the pane menu's Full Screen glyph (`PCM:258`) | a fit glyph |
+| `ZMC:83`, `MGP:110` | R6 | one glyph is the magnifier's on / off toggle and the strip's position menu | two glyphs |
+| `SIC:36`, `PKM:40` | R6 | `square.stack.3d.up` is Clean Up the Folder and the pass menu, in one pane | keep it for the pass |
+| `RTB:303`, `RTB:315` | R6 | a magnifying glass opens the zoom group (it means search elsewhere); `ellipsis.circle` opens a group here and the overflow menu at `RTO:109` | labelled chevrons |
+| `ZIP:555`, `ZIP:580` | R6 | an arrow key pans, steps the page, flips the rendition, nudges a point or steps the selection, by state nothing shows | page and rendition steps get their own chords (the R3 rows) |
+| `ZIO:261` | R6 | a double-click zooms, or places a point when a shape tool is armed | the armed tool shows (Q15) |
+| `TIV:117` | R6 | the crosshair on the loupe's rim means resize; on the page it means draw | a resize cursor |
+| `TIV:252` | R6 | with a loupe parked, a right-click removes the loupe and opens no menu | a right-click always opens the page menu; Remove Loupe is in it |
+| `ZMC:76` | R6 | the loupe's tooltip says "⌥ summons it"; the code says a bare modifier never turns a tool on (`ZIP:172`) | a tooltip that matches |
+| `MGP:84` | R6 | the strip's plus reaches 32×; the menu's Magnifier Zoom In stops at the limit in `IPM:9` | one limit |
+| `DCV:377` | R6 | Retry opens a folder-access panel when access is what is missing | "Grant Access…" in that case |
+| `PDT:73` | R6 | a PDF page has its own pin in the bar (`RTC:333`) beside the pane menu's Pin Pane (`PCM:265`), with another effect | one pin |
+
+#### The segment editor
+
+The tool row in the pane head (`MTR`, `TBS`), Edit › Segments ▸ (`SMC`), the page's context menu
+(`ZR`) and the gestures and keys on the image (`RIL` and its extensions, `ZIP:525-581`).
+
+| Where | Rule | What fails | Fix |
+|---|---|---|---|
+| `MTR:354`, `TBS:38`, `TBS:73`, `TBS:91`, `TBS:109`, `TBS:127`, `TBS:144`, `TBS:168`, `TBS:187` | R1 | every tool is a borderless grey glyph; `.paneBarButtonStyle()` is used in neither file | the bar-button look, with a text label (`source.editor.labelled-shape-tools`) |
+| `DOV:359` | R1 | handles are drawn only in edit with ONE box selected; the edges of several are grabbable too (`RIR:89`), and no file under `Regions/` sets a cursor | handles whenever a press would resize; move and resize cursors (Q16) |
+| `RCM:88` | R1 | a cut mark is a 12-point tick with no handle, hover or cursor; it drags (`RCM:62`) and takes a click (`RCM:65`) | a grab handle with a hover look |
+| `RIL:296` | R1 | a drawn box's pencil badge is a plain button | a hover shape |
+| `RDS:84`, `RDS:67` | R1 | an inert capsule says "Click here…" away from the point to click; a baseline being drawn gets no hint at all | "Click the first point, double-click or Return to finish, Esc to cancel" for both |
+| `RLA:14`, `RLA:37` | R1 | the lasso is ⌃-drag and "a new segment" is ⌥-drag on empty page: no tool, no cursor, no tooltip | a Lasso tool; the ⌥-drag named in the Region tool |
+| `ZIO:387` | R1 | Knife, Marker, Order and the two brushes leave the arrow cursor, so the page does not show a tool is armed | a cursor per tool |
+| `MTR:217`, `MTR:233` | R2 | Delete and Join dim with the tooltip they have when enabled | "Select a segment to delete it"; "Select two or more to join" |
+| `TBS:186` | R2 | Simplify is never dimmed; with nothing selected its slider moves and does nothing | dim: "Select segments to simplify" |
+| `SMC:103`, `SMC:117`, `SMC:124`, `SMC:127`, `SMC:139`, `SMC:147`, `SMC:152`, `SMC:159`, `SMC:165`, `SMC:168`, `SMC:173`, `SMC:176` | R2 | twelve Edit › Segments items dim with no reason, where Redraw Outline has one (`SMC:132`) | a reason line under each |
+| `SMC:161` | R2 | Ungroup Region is enabled for any selection, with or without a region in it | dim unless a region is selected |
+| `MTR:357`, `TBS:12`, `TBS:14` | R3 | the tools' chords live on the toolbar buttons; no tool (Select, Region, Polygon, Line, New Line, Knife, Marker, Order, the brushes, Makes) is in the menu bar or a context menu, and Polygon and Line have no chord | Edit › Segments ▸ Tool ▸, mirrored in the page menu |
+| `ZIP:543` | R3 | bare K, M, B, O, P and the brackets are key handlers only | the Tool ▸ items show them |
+| `RIR:54`, `SDR:68`, `ZIP:554` | R3 | a point is removed by ⌥-click, added by pressing a side's midpoint, nudged by arrows; none is a command | Add Point Here, Remove Point, Nudge ▸ |
+| `ZIP:550` | R3 | ⌥-arrow grows an edge and ⌃⌥-arrow shrinks it; in no menu and no tooltip | Grow Edge ▸, Shrink Edge ▸ |
+| `RIL:420`, `RIL:633` | R3 | a segment moves by a drag only; lines dropped on another region are reassigned, and the page menu has no Move Into ▸ (`SVM:28` is the outline's) | Move ▸ and Move Into ▸ in both menus |
+| `RCM:62`, `RCM:65` | R3 | moving and removing a cut have no command | Remove Cut in both menus |
+| `RIL:507`, `RIL:402` | R3 | a double-click on a box opens its text popover, or a child, or zooms; on a drawn box it opens the naming popover | Edit Text…, Open, Zoom to Segment as items |
+| `ZIP:579` | R3 | ↑ and ↓ step the selection through the order with no item | Select Next / Previous Segment |
+| `ZIP:539`, `ZIP:540` | R3 | Esc abandons and Return finishes a drawing, with no visible button or item | Finish and Cancel in the on-image hint and the menu |
+| `ZR:222`, `ZR:234`, `ZR:240`, `ZR:254` | R3 | Add Region…, New Region from Selection…, Clear Selections and New Region from Words are in the context menu only | Edit › Segments ▸ |
+| `SMC:102`, `SMC:104`, `SMC:108`, `SMC:115`, `SMC:119`, `SMC:137`, `SMC:141`, `SMC:162`, `SMC:164`, `SMC:166`, `SMC:169`, `SMC:175`, `SMC:177` | R3 | Select All, Select Same Kind, Next Doubtful Line, Duplicate, Copy / Cut / Paste, Split Line at Point, Simplify, Rotate 90°, Add Baseline, Cut Words, Cut Characters, Join Broken Words and Hand ▸ are in the menu bar and not in the page's context menu | one menu body for both |
+| `SMC:96` | R3 | Edit Shape has no chord and no context item | a chord; the page menu |
+| `MTR:209`, `MTR:224` | R4 | with nothing selected the buttons read "Delete 0" and "Join 0" | a count only from two up |
+| `MTR:227` | R4 | Join's tooltip says ⌘J; the binding is ⌥⌘J (`SMC:126`) | the tooltip shows the menu's chord |
+| `SMC:96` | R4 | the menu says "Edit Shape" for the mode the head calls Segments | one name |
+| `ZR:291`, `ZR:248` | R4 | the same things are "Regions" in the page menu, "Segments" in the menu bar and uncounted in the outline's "Join" (`SVM:41`) | the menu bar's titles everywhere |
+| `ZR:240` | R4 | "Clear Selections" clears drawn boxes, not the selection | "Discard Drawn Boxes" |
+| `ZIP:88` | R4 | a brush's size changes by the brackets with no readout | the size beside the armed brush; the brush circle under the pointer |
+| `TBS:56` | R4 | the Makes pop-up shows a bare "Line" beside tools named Line and New Line | "Makes: Line" |
+| `MTR:355`, `TBS:39`, `TBS:74`, `TBS:92`, `TBS:110`, `TBS:128`, `TBS:145`, `TBS:169` | R5 | the armed tool is shown by tint alone; no tooltip says it is armed or how to put it down | a selected look and the words (Q15) |
+| `MTR:346`, `TBS:33`, `TBS:158` | R5 | putting Select or a shape tool down leaves NO tool, where Knife and the rest return to Select | every tool returns to Select |
+| `RPR:299` | R5 | Esc with a shape tool armed and no point placed ends drawing and leaves the button lit | Esc returns to Select |
+| `ZR:222` | R5 | Add Region… turns drawing on without the tool row or the cursor showing it | it arms the Region tool |
+| `RPR:301`, `ZR:208` | R6 | Esc abandons a drawing, puts a tool down, ends add mode or clears the selection; leaving Order by Esc COMMITS the order, where Esc in a polygon abandons | Esc never commits (Q23) |
+| `RPR:151` | R6 | ⌫ removes a drawn box, a cut, a point or the selection, by an order nothing shows | Edit › Delete's title names its target |
+| `TBS:30` | R6 | New Line is lit whenever any shape tool is armed and Makes is Line, with Region, Polygon or Line lit too | one tool lit |
+| `TBS:14` | R6 | "Line" draws a baseline, beside "New Line" which draws a line's outline; its glyph is the Read mode's Line annotation (`PPC:129`) | "Baseline", its own glyph |
+| `TBS:10`, `MTR:103` | R6 | "Region" makes a line or a word when Makes says so; "Shape" makes a segment in one mode and a throw-away box in another | the button says what it will make |
+| `TBS:71`, `TBS:125` | R6 | scissors is the Knife beside Cut Segments, Cut Words and Cut Characters; the two brushes (`TBS:142`) are near-alike glyphs for selecting and for making | a knife glyph named Split; a selection glyph |
+| `ZSE:212`, `ZNS:9` | R6 | a closed Marker stroke and an ⌥-drag make "the kind drawn last", shown nowhere | the Makes level |
+| `SSE:211` | R6 | Split Line at Point cuts where the pointer last was; nothing marks the place | the right-click point, or a marker on the line |
+| `SMC:153`, `SMC:148` | R6 | Convert to Line / Region, Change Kind ▸ and Kind ▸ (`SAM:37`) are three names for changing a segment's kind | one Change Kind ▸ |
+| `ZR:287`, `ZR:248` | R6 | the page menu holds Join twice, under two names | one Join |
+| `SMC:128` | R6 | Join Lines in the Same Row acts on the selection, or on the whole page when nothing is selected | the title names the scope |
+| `RIL:431`, `RLA:75`, `RLA:62` | R6 | ⌘ switches a band from lines to regions; ⇧ on the first Order click changes where the run goes; a text popover opens by itself after a box and not after a polygon | a visible Lines / Regions switch; the popover for every drawn shape or none |
+
+#### The Reader and the line editor
+
+The Reader's head, its find bar, the Lines lens (a line's words edited in place), the Page lens (typing
+in the transcript), the Content pane, the Disagreement lens and Correct This Line…. The web transcript
+has no context menu: `git grep -niE 'contextmenu|willOpenMenu|rightMouse' -- 'fichero/fichero/Views/Reader/Knowledge/DocumentKGWebPane*'`
+finds nothing.
+
+| Where | Rule | What fails | Fix |
+|---|---|---|---|
+| `RLV:262` | R1 | a line's picture reveals the line on a click; it is a plain image with a tooltip | a hover outline and a pointing cursor |
+| `RLV:334` | R1 | a line's editable words are a plain text field: static text until clicked | a field outline on hover and focus |
+| `RFB:28`, `RFB:38` | R1 | the find bar's previous and next are bare glyphs | `.paneBarButtonStyle()` |
+| `RFB:44` | R1 | the Metadata button is drawn live; its menu holds only "Nothing to choose yet" | removed until it has a choice (`affordances.toolbar.no-empty-menu`) |
+| `RDV:182`, `RDV:230`, `RDV:272` | R1 | a doubtful word and its box on the image open the variants on a tap, with no hover or cursor; the info button is a bare glyph with no tooltip | buttons with a hover look; a tooltip |
+| `ALC:28`, `CTL:164` | R1 | the table's CSV chip is a bare glyph; Correct This Line's two zoom buttons are borderless with no tooltip | the bar-button look; tooltips |
+| `RFB:29`, `RFB:39` | R2 | previous and next dim with their enabled tooltip | "No matches" |
+| `CTL:172` | R2 | Save stays enabled when the words are empty or unchanged, and then records nothing (`CTL:77`) | dim: "Change the words to save" |
+| `RLV:288` | R2 | Revert and Save appear only after typing, so nothing shows the line can be saved | in place, dimmed, from the start |
+| `RLV:265` | R2 | in the popover the picture button is dimmed with an empty tooltip | a plain image there |
+| `PCP:164` | R2 | Edit / Done dims while saving with no tooltip | "Saving…" |
+| `RLS:30`, `DWC:22`, `DWC:25`, `IPM:83` | R2 | Reader Lens, Next / Previous Doubtful Word and the Reader's zoom items dim with no reason line | a reason line, as the line verbs have (`LV:149`) |
+| `RLV:291`, `RLV:292` | R3 | Save and Revert of a line have no menu item and no chord; Return saves only a horizontal line (`RLV:336`), and nothing cancels by Esc | Save Reading ⌘S and Revert in Edit › Segments ▸; Esc reverts |
+| `RTE:8` | R3 | typing in the Page lens commits on a pause, a blur or ⌘S; no menu item says so and the transcript has no context menu | the same Save Reading item; a transcript menu |
+| `RTE:18`, `RTE:22` | R3 | Return inside a line splits it and Backspace at its start joins it to the line before: keys only | Split Line at Caret, Join with Previous Line |
+| `WPC:445`, `LV:117` | R3 | ⌥⌘ arrows move the caret's line; Move ▸ shows no chord and is disabled for the Reader | the Reader publishes its move; the items show the chords |
+| `RLV:245`, `RLV:200` | R3 | revealing a line in Source is a click on its picture; the Reader's target sets no reveal, so Show in Preview (`LV:106`) is disabled there and the row's menu has no such item | the Reader publishes reveal |
+| `RVS:80` | R3 | ⌥-click on one line's triangle opens every line's versions | View › Show All Line Versions |
+| `RFB:23`, `RFB:33`, `RFB:45` | R3 | no Find, Find Next or Find Previous item reaches the Reader's field (⌥⌘F, `VMP:306`, drives a text view's find panel) | Edit › Find ▸ routed to the focused pane |
+| `PKM:25`, `RAB:20`, `TLB:20`, `ALC:21`, `ALC:163` | R3 | the pass shown, Accept All, Tries, Save as CSV and Compare With are in the head only | Page menu items |
+| `PCP:159`, `PCP:116` | R3 | the Content pane's Edit / Done, and Highlight, Note, Star and Bookmark, have no menu-bar or context item | an Annotate group; a text menu |
+| `RDV:184` | R3 | a word's variants open by a click only; ⌃⌘G selects the word and opens nothing | Show Variants, and Space on the selected word |
+| `LV:77`, `LV:96` | R3 | Correct This Line… and Delete Lines have no chord | a chord each (`affordances.commands.frequent-has-a-chord`) |
+| `TFM:13` | R3 | Font, Other Readings and the two text readouts are in pane menus only; Show Word Confidence and Show Withdrawn Readings (`VMP:181`) in the menu bar only | each in both |
+| `PCP:147` | R4 | the caption "Content" does not say which reading or pass the text is, or that it was edited by hand | name the source |
+| `CTL:165` | R4 | the sheet's prefilled words carry no label of whose reading they are | the reading's label above the field |
+| `RVS:88` | R4 | a line's version count is in the tooltip only | the number beside the triangle |
+| `RDV:175` | R4 | a word's agreement is tint alone; the percentage is in the accessibility label only | a tooltip and a legend |
+| `RPV:554` | R4 | the Reader's zoom level is shown nowhere | the percentage in the bar |
+| `TFM:14` | R5 | "Automatic" has no check mark when it is the font in use, so the menu names no state | check it |
+| `RLV:102` | R6 | a click on a line's picture reveals, toggles or extends, by a modifier nothing shows | the tooltip says so; menu twins |
+| `PFF:15` | R6 | the Reader's Find field wears the filter glyph and a "Clear filter" tooltip; it finds and does not filter | a magnifying glass; "Clear find" |
+| `PCP:88` | R6 | the Content pane's edit saves on blur and has Done and no Cancel | Cancel beside Done |
+| `RTE:8`, `RTE:18` | R6 | typing in the Page lens is an edit with no visible commit or cancel, and Return splits the line and its box | a state mark on the edited line (Q19); the split is said, with Undo |
+| `RPV:558` | R6 | in the Reader, Zoom to Fit and Actual Size do the same thing | Zoom to Fit dimmed there, with its reason |
+| `CTL:77` | R6 | Save closes the sheet and records nothing when the words are unchanged | the R2 row above |
+
+#### The Segments pane and its bar
+
+The head (`SPV`), the order picker (`ROP`, `RMN`), the outline (`ROL`, `ROM`), the Strip and Grid
+lenses (`SPG`), the gathered lists (`SGL`) and the filter bar (`SFB`, `PFF`).
+
+| Where | Rule | What fails | Fix |
+|---|---|---|---|
+| `SPR:32` | R1 | the page row selects the page (clears the selection) and reads as a static header | a first row of the list, or a hover shape |
+| `SGL:37` | R1 | a gathered row opens its page on a click; a plain button with a tooltip | the row-that-opens look (a trailing chevron) |
+| `ORN:33` | R1 | a second, slow click on a row's name begins a rename; plain text, and its tooltip is empty for a read row (`ROM:154`) | Rename in the row's menu; a tooltip on every row |
+| `ROP:42`, `ROP:45` | R2 | Previous and Next in Order are never dimmed with nothing selected; the reason comes only after a dead click (`ROP:131`) | dim: "Select a segment first" (or removed, Q10) |
+| `ROM:32` | R2 | with a filter on, Tab stops moving a row into the one above and moves the focus, with no word | say it in the refusal |
+| `SOR:48` | R2 | while a filter is on a row's disclosure triangle cannot close and looks live | dim it: "Open while a filter is on" |
+| `ROL:220` | R2 | the row menu's Delete dims with no reason | the reason line `LV:155` has |
+| `ROP:38`, `RMN:30`, `RMN:31`, `RMN:33`, `RMN:46` | R3 | choosing an order, New Order…, New Flow…, Continue a Flow Here and Delete This Order… are in the picker (and the pane menu) only | Edit › Segments ▸ Order ▸ |
+| `ROP:42`, `ROP:45` | R3 | Previous / Next in Order have no menu item and no chord | with the fix of Q10 |
+| `ROL:114`, `ROL:118`, `LV:117` | R3 | the move keys work; Move ▸ shows no chord and the row's menu has no Move ▸ | chords on the items; Move ▸ in the row's menu |
+| `ROL:122`, `SVM:28`, `SVM:38` | R3 | Tab and ⇧Tab move a row in and out of a region; Move Into ▸ and Lift Out are in the row's menu and not in the menu bar | Edit › Segments ▸ |
+| `SVM:59` | R3 | Convert to Word is in the row's menu; the menu bar's Change Kind ▸ has Region and Line (`SMC:148`) | add Word |
+| `ROL:120` | R3 | a region is renamed by Return or the slow click only; the only Rename items in the menu bar are for items and projects | Rename Segment |
+| `SGL:30`, `SGL:42`, `SGL:43` | R3 | opening a gathered row, Accept and Reject of a proposed match have no item and no key | a row menu; Edit › Segments ▸ |
+| `SPV:307` | R3 | "N Proposed Matches" is a head button only | Edit › Segments ▸ Review Proposed Matches |
+| `SPV:232`, `SPV:293` | R3 | leaving a gathered set and going up a level are the head's ↑ only | Go › Enclosing Segment; the pane menu |
+| `SPV:261`, `SFB:26` | R3 | Show in Rows ▸ and Other Readings ▸ are in the Metadata button only | View items; the head's menu |
+| `SFB:30`, `SFB:63` | R3 | no command or chord reaches the filter field; Clear Filter is in the field's menu only | ⌘F to the focused pane's field; View › Clear Filter |
+| `SPG:87`, `SPG:89` | R3 | in Strip and Grid a picture is selected by the mouse only, and its menu lacks Show in Preview, Correct This Line… and Delete, which the list's has (`ROL:215`) | arrow keys; the same menu |
+| `SPR:12` | R3 | selecting the page has no command | Edit › Segments ▸ Select Page |
+| `SFB:20` | R4 | "3 of 12" has no noun | "3 of 12 segments" |
+| `SRF:62` | R4 | a bare "42%" beside a warning triangle; "confident" is in the tooltip only | "42% sure", or an accessibility label |
+| `PFF:44` | R5 | the filter glyph is the same with facets on and off | the filled glyph while any facet is on |
+| `ROL:258` | R6 | ⌥, ⌘ and ⌥⌘ with an arrow all move a row; ⌘↑ reads as "to the top" elsewhere | one set (Q3) |
+| `ROL:301` | R6 | the list's primary action renames (from the keyboard) or reveals (from a double-click), by the kind of event | Return renames; a double-click reveals |
+| `SPG:86`, `ROL:303` | R6 | a double-click opens a segment's children in Strip and Grid and shows it in Preview in the list | one meaning in the pane |
+| `SFB:33`, `PFF:63` | R6 | Esc clears the words and the facets; the field's ✕ clears the words only | both clear the same |
+| `ROP:43`, `ROP:46` | R6 | Previous / Next in Order are bare chevrons beside the rows' disclosure chevrons, with no tooltip; Next can open another page (`ROP:146`) | Q10 |
+| `PFF:102` | R6 | the Metadata button is `switch.2` with its menu indicator hidden (`PFF:106`); it does not read as "what rows show" or as a menu | a pop-up chevron, as the filter glyph has (`PFF:45`) |
+
+#### The Inspector's actions
+
+The owner, 2026-12-01: the Inspector may offer ACTIONS on the selection; it never edits shapes or text
+directly. Read against that first, then against R1 to R6. Under `Views/Inspector/Source/` one view has a
+context menu, the bibliography row (`git grep -n contextMenu -- fichero/fichero/Views/Inspector/Source`
+finds `Info/DocumentInspectorInfoTab+BibliographyRow.swift:26` and nothing else); no segment, reading,
+statement or pass row has one.
+
+Text edited in the Inspector today:
+
+- `IRE:98` (a text editor on a reading's words; `IRE:85` for vertical scripts), mounted at `SIV:338`
+  and opened by "Edit…" (`ITS:94`).
+- `INR:31`: the words of a new reading, typed in an alert opened by "Type a Reading…" (`INR:22`).
+- `SIV:181` and `SSV:107` mount the Order list, whose rows edit a line's words or a segment's name in
+  place (`ROM:142`), begun by Return (`ROL:120`) or a slow click (`ORN:33`).
+- `ISE:72`: a text editor holding the line's words to select a span in; typing is reverted (`ISE:76`).
+
+Shapes: no stepper, slider or coordinate field exists there (`git grep -nE 'Stepper\(|Slider\(' -- fichero/fichero/Views/Inspector/Source`
+finds nothing). A shape changes only through a verb: Restore (`ISM:58`), Add Line / Add Word
+(`IDV:19`, which arms the draw tool on the page) and Change Kind (`IDV:25`). The attribute form
+(`IFV:39`, `IFV:44`, `IFV:52`) sets attributes, not shape or text.
+
+| Where | Rule | What fails | Fix |
+|---|---|---|---|
+| `ITS:68` | R1 | an inert circle / check mark, accent-tinted, is drawn like a radio button beside the real Make This Count | make the circle the control, or a text badge "Counts" |
+| `ISS:120` | R1 | a statement row opens the claim or the entity on a click; a plain button | the row-that-opens look |
+| `ISS:149` | R1 | the corrections menu is a borderless icon with its indicator hidden | a titled "Correct ▾" pop-up |
+| `ISE:72` | R1 | a text editor that reverts every keystroke looks editable | selectable, non-editable text |
+| `SSV:47` | R1 | the Metadata button is drawn live; its menu holds only "Nothing to choose yet" | removed until it has a choice |
+| `SIV:393`, `IDV:18`, `IDV:24`, `ITS:93`, `ISM:57`, `IMS:50`, `IMS:57`, `IMS:94` | R2 | Add, Add Line / Add Word, Change Kind, Edit…, Restore, Show Original, Delete Pass and Export come and go with what is selected, so the pane's layout shifts and nothing says why one is missing | in place, dimmed, with the reason (Q17) |
+| `SIV:376` | R2 | the trash's tooltip is fixed while it can be dimmed (`SIV:375`), and says "lines" for any kind | a reason per state; the right noun |
+| `ISE:17`, `ISE:81` | R2 | the two Save buttons dim with no reason | "Type a date as 1650 or 1650-03"; "Select the words first" |
+| `ISS:152` | R2 | the corrections menu shows one tooltip enabled and dimmed (`ISS:151`) | the reason when dimmed |
+| `ILS:78` | R2 | when Link is dimmed for want of link types the tooltip still explains how to link | a reason for that case |
+| `SSV:53` | R2 | the filter dims with no tooltip; its reason is inside the dimmed menu | the reason on the field |
+| `ITS:79`, `ITS:88` | R3 | View Run and Make This Count are Inspector buttons only | a reading's menu; Edit › Segments ▸ Reading ▸ |
+| `IBS:35`, `IHS:71`, `IHS:41`, `IHS:47` | R3 | the list of hands, Everything in This Hand and Withdraw; the menu bar has Attribute to Last Hand and Remove Hand only (`SMC:178`) | Edit › Segments ▸ Hand ▸ lists the hands |
+| `IBS:50`, `IES:60`, `IES:42` | R3 | Certainty, Mark and its Withdraw have no menu item | Edit › Segments ▸ Mark ▸ |
+| `IBS:62`, `IRS:73`, `IRS:43` | R3 | Rights (Set, Withdraw) has no menu item | Edit › Segments ▸ Rights ▸ |
+| `ILS:64`, `ILS:32`, `ILS:46` | R3 | Link, Copy Reference and a link's Withdraw have no menu item | Edit › Segments ▸ Link ▸; Edit › Copy Reference |
+| `ISS:132` | R3 | a statement's corrections (Change Date…, Not True, Not This Person…, Fix the Words…) are in the icon's menu only | the row's context menu and the menu bar |
+| `IMS:45`, `IMS:51`, `IMS:58`, `ISM:58`, `ISG:39`, `FLM:41` | R3 | Make Working, Show Original, Delete Pass, Restore, Every Instance and Confirm Reading are Inspector buttons only | the order's and the row's menus; Edit › Segments ▸ |
+| `SIV:201`, `SIV:384`, `SIV:394` | R3 | ↑ and ↓ step the page's selection with the Inspector focused; the path's levels and Add have no command | Select Next / Previous Segment; Inspect Enclosing Segment |
+| `SSV:80`, `SOV:142` | R3 | the Inspector's four views and "go to this outline row" have no menu item | View › Inspector ▸; Show in Reader |
+| `ITS:77` | R4 | a reading's caption joins reader, step, author and date with dots and no labels, so which is the model and which the person is a guess | "read by …", "step …", "by …" |
+| `IBS:18` | R4 | "N lines, at once" counts every selected segment as a line | the counts by kind (`SIV:415`) |
+| `SOV:178` | R4 | a bare number ends an outline row | its noun |
+| `IFV:44` | R6 | a text attribute's current value is drawn as a grey placeholder in an empty field, so it reads as no value; it commits on Return and the field clears | the value as text, with Change… |
+| `SIV:396` | R6 | Add's items end in "…" and only reveal an empty section | "Show Hands", "Show Certainty" |
+| `ILS:64` | R6 | Link needs two segments selected; its section is drawn only when one is (`SIV:134`) | Link in the many-selected block |
+| `ISS:146` | R6 | `ellipsis.circle` is the corrections menu here and the pane head's overflow (`PH:534`) | a pencil, or the titled pop-up |
+| `SOV:157` | R6 | selecting an outline row moves the Reader for some rows and does nothing for others that look the same | mark the rows that go somewhere |
+| `SIV:202` | R6 | arrow keys in a scrolling Inspector change the page's selection, and stop while a reading is edited (`SIV:87`) | through the named menu items |
+
+#### The pane head and its title menu
+
+The pane menu button (`PCM:77`: icon, name, its own chevron, `.paneBarMenuStyle()` at `PCM:92`; the
+same list on a right-click of the head, `PH:144`) is drawn as the rules ask. What follows is the rest.
+
+| Where | Rule | What fails | Fix |
+|---|---|---|---|
+| `PH:464` | R1 | a path component with children is a plain menu with its indicator hidden (`PH:465`) | a chevron on components that have children |
+| `PH:536` | R1 | the narrow head's overflow is a plain icon with its indicator hidden (`PH:537`) | `.paneBarMenuStyle()` |
+| `PCM:190` | R2 | an entry a pane lacks (Pin Pane on Segments, Close Pane on the only pane, Split on a workflow) dims with no reason | a reason line per entry |
+| `PCM:226` | R2 | Follow Focus is always dimmed (`PCM:166`); its explanation is inside the submenu that cannot open | removed until built |
+| `PH:298`, `PH:308` | R2 | two path-menu entries dim with no reason | "This is the selection, not a place to open" |
+| `PH:233` | R2 | ↑ is removed when there is nowhere to go up to | in place, dimmed: "Already at the top" |
+| `PCM:204` | R3 | Pane ▸ (change this pane's kind) has no menu-bar item; View's pane items (`VMP:41`) show and hide panes, another verb | View › Pane ▸ for the focused pane (Q25) |
+| `PKS:126` | R3 | View As ▸ for the Segments views (List, Strip, Grid) has no menu-bar item | View › as List / Strip / Grid |
+| `PCM:362` | R3 | Pane Options ▸ Font has no menu-bar item | View › Transcription Font ▸ |
+| `PCM:265` | R3 | Pin Pane has no menu-bar item and no chord | View › Pane ▸ Pin |
+| `PCM:270` | R3 | Close Pane has no menu-bar item and no chord, and the head draws no ✕ | View › Pane ▸ Close, with a chord |
+| `PCM:254` | R3 | the pane's Full Screen has no item under `App/Menus` | View › Pane ▸ Full Screen |
+| `PH:518` | R3 | showing and hiding the tools row has no menu item | View › Show Tools Row; a pane-menu entry |
+| `PH:467` | R3 | a component's children are a press-and-hold only | Go To ▸ in its menu (`affordances.path.hold-menu-has-a-twin`) |
+| `PH:407`, `PH:410` | R3 | dragging the leaf's icon or a component is a gesture with no twin | Copy Item / Copy as Markdown in the path's menu |
+| `PH:521` | R4 | inside the overflow menu the tools toggle is an icon with no title | a titled item |
+| `PCM:265` | R5 | pinned shows as `pin` against `pin.fill` inside a closed menu, with no tooltip | "Pin Pane" / "Unpin Pane" |
+| `PH:127` | R5 | on the head, pinned shows only as the path appearing | a pin mark beside the pane's name (Q24) |
+| `PFB:21` | R5 | Focus on Pane wears one glyph and colour in and out of Focus | a second glyph in Focus |
+| `PH:526` | R5 | the tools toggle shows open by tint alone | a filled glyph when open |
+| `PCM:258` | R5 | Full Screen's title and glyph stay the same once full screen is on | "Exit Full Screen" |
+| `PCM:244` | R6 | Focus is `rectangle.inset.filled` in the pane menu and `viewfinder` on the head's button and in the menu bar (`VMP:76`) | `viewfinder` |
+| `PCM:249` | R6 | one Full Screen entry opens the page reader on a Source page and makes the window full screen elsewhere | titled by what it will do |
+| `PH:242` | R6 | Up is `arrow.turn.left.up` here and another glyph on Go Up (`VMP:204`) | one glyph |
+| `PH:72`, `PH:534` | R6 | "…" toggles the tools row; `ellipsis.circle` opens the overflow | a tools glyph in every pane |
+| `PCM:327` | R6 | the current kind's row trades its icon for a check mark; the view rows keep icon and tick | keep the icon |
+| `PH:436` | R6 | components with and without children look the same and behave differently | the R1 row above |
+
 ## What the person sees
 
 - **Where it opens.** Nothing here is a new window or pane. The rules show in every pane head, bottom
@@ -955,6 +1488,16 @@ asks that every command is in the menu bar, and none knows the object types of t
   shows an alert that names the order and the reason; (6) a folder opened on the canvas shows its
   cards; (7) every toggle in the Reader's, the outline's and the canvas's bar names its state in its
   tooltip.
+- **Acceptance, Source and the editors (owner 2026-12-01).** In the test project, on the Mac, with a
+  page open in Source: (1) every button of the head, the tool row, the zoom pill and the bottom bar has a
+  visible shape at rest or on hover, and none is plain text or a bare glyph; (2) a right-click on the page
+  opens one menu with Zoom, Rendition ▸, Pass Shown ▸ and Previous / Next Page, and each is found by
+  Help › Search; (3) with the Region tool armed its button is drawn selected, the cursor is a crosshair,
+  and Esc returns to Select; (4) Edit › Segments ▸ Tool ▸ lists every tool of the row with its key;
+  (5) a line edited in the Reader shows "Edited" with Revert, and Save Reading is in Edit › Segments ▸;
+  (6) the Inspector shows no text editor for a line: "Correct This Line…" opens the sheet; (7) a pinned
+  pane shows a pin beside its name and View › Pane ▸ holds Pin, Close and Full Screen; (8) no control in
+  these panes is dimmed without a tooltip that says why.
 
 ## Behaviors
 
@@ -1028,6 +1571,66 @@ line whose design is a question above holds that question's recommendation.
 - `affordances.drag.table-row-is-the-target` — **[GAP]** (#7111; owner 2026-11-28) app. In the Items Table a folder's whole ROW takes a drop, as its row does in List; today only its Name cell does (`Views/Library/ViewModes/Table/LibraryView+TableColumns.swift:229`). *Tests:* `LibraryDropTargetTests` (to write: the drop frame per view mode).
 - `affordances.drag.every-drag-has-a-command` — **[GAP]** (#7111; owner 2026-11-28) app. Nothing can be done only by dragging: Move To… (items, folders, pages), Move Into ▸ and Lift Out (segments, already in the row's menu) and Link To… (canvas cards) are commands with the same effect as the drag, in the menu bar and the context menu. *Not built:* Move To… and a page's reorder (the matrix's move and reorder rows). *Tests:* `CommandMatrixTests` (to write: a verb whose DD cell is filled has a filled MB cell).
 
+### J. Source and the editors (owner 2026-12-01)
+
+One line per surface and rule, from the tables under "Source and the editors, control by control";
+R1 to R6 are defined there. A rule with no failing control on a surface has no line. A line whose look
+is a question under "For the owner: Source and the editors" holds that question's pick. "file: A<n>"
+is the issue still to file.
+
+**The Source view**
+
+- `affordances.source.controls-are-drawn-as-controls` — **[GAP]** (#5435, #7111; owner 2026-12-01; file: A42; Q14) app. Every button of the Source view is drawn as a control: the head's and the bottom bar's buttons wear the bar-button look (`panes.chrome.bar-buttons-hover-bezel`), and the controls that float over the image (the zoom pill, the magnifier strip's lock, minus and plus) show a faint shape at rest, since a hover-only bezel over a photograph cannot be seen until the pointer is on it. A pop-up shows its chevron. What is dragged shows a handle and a cursor: the loupe's rim, the navigator map's view rectangle. A margin note that opens its editor is a button. *Not built:* the nine R1 rows of the Source table. *Tests:* `SourceControlShapeUITests` (to write: each listed control is a button or a pop-up element with a frame of at least 24 points; the loupe rim and the map set a cursor), `AffordanceStyleTests` (to write).
+- `affordances.source.unavailable-stays-dimmed-with-a-reason` — **[PARTIAL]** (#4856, #7111; owner 2026-12-01; file: A43) app. A Source control that cannot act now stays in its place, dimmed, and its tooltip says why and what would enable it: Previous Page on the first page ("First page"), Zoom Out at the smallest size, Up to Parent with no parent, Reveal in Finder with the original on another machine, the magnifier on a PDF page. None is removed so that its neighbours shift, and none stays enabled to do nothing. While the page loads, the bar's controls are in place and say "Loading…". The exception stays `affordances.toolbar.shown-only-with-its-content`: a page's tools are removed when the pane shows a folder. *Built:* the bottom bar's Magnifier, Loupe, Edit and Annotate give a reason. *Not built:* the ten R2 rows of the Source table. *Tests:* `SourceDisabledReasonTests` (to write: for each listed control, its reason as a pure function of the page's state, never empty while it is dimmed; the head's controls keep their order whatever is available).
+- `affordances.source.page-menu-and-commands` — **[PARTIAL]** (#6435, #7111; owner 2026-12-01; file: A44; Q21) app. A right-click on the page always opens ONE page menu, in groups: the segment verbs when a segment is under the pointer or selected, then Zoom (In, Out, to Fit, Actual Size), Loupe and Magnifier with Move Loupe Here and Remove Loupe, Rendition ▸, Pass Shown ▸, Previous Page and Next Page, Reload Page, Full Screen. A parked loupe never takes the right-click. Each of these is also a menu-bar item where `menus-and-commands.md` files it, with a chord when it is frequent: Previous / Next Page, Rendition ▸ with Next and Previous, Pass Shown ▸, Show Zoom Controls (⌥⌘E), Show Navigator Map, Magnifier Position ▸, Reload Page, Enhance, Clean Up the Folder, Edit Note, Open with Default App, Download a Copy. ⌘F puts the cursor in the focused pane's find field. A PDF page publishes its zoom actions, so the menu's Zoom items work on it. *Built:* Zoom, Loupe, Magnifier and Focus items in the menu bar (`App/Menus/ImagePreviewMenuCommands.swift`); the head's rendition and pass menus. *Not built:* the sixteen R3 rows of the Source table. *Tests:* `SourcePageMenuTests` (to write: the page menu's titles in order, for a click on a segment and on bare page, with and without a parked loupe), `SourceEntryPointsUITests` (to write: each command is found by Help › Search and in the page's right-click menu).
+- `affordances.source.values-carry-labels` — **[PARTIAL]** (#7111; owner 2026-12-01; file: A45; Q20) app. A number or a name in the Source's chrome says what it counts: "Page 3 of 12" on a PDF and "Item 3 of 12" among siblings, never a bare "3/12"; "Rendition: Original" beside the pass's title; the magnifier strip's size names its axis; the loupe's slider, the navigator map and a note mark have a tooltip and an accessibility label; an entry's view names its rung (region, page, spread). *Built:* the zoom percentage and the strip's magnification read as values. *Not built:* the six R4 rows of the Source table. *Tests:* `SourceLabelsTests` (to write: each label as a pure function of the page list, the rendition list and the strip's axis), `SourceEntryPointsUITests` (to write: the labels are on screen).
+- `affordances.source.toggles-name-their-state` — **[PARTIAL]** (#7111; owner 2026-12-01; file: A45; Q15) app. Each Source toggle (the zoom controls, the loupe, the magnifier, text boxes, a bar group's open and closed) shows its state by its glyph, filled when on, never by tint alone, and its tooltip names the state and what a click does ("The loupe is on. Click to hide it"). This is `affordances.states.every-state-is-labelled` on this surface. *Built:* the loupe's lock, Edit and Pin name their state. *Not built:* the three R5 rows of the Source table. *Tests:* `SourceToggleStateTests` (to write: for each toggle a distinct glyph and a distinct tooltip per state).
+- `affordances.source.one-glyph-one-key-one-job` — **[GAP]** (#7111; owner 2026-12-01; file: A46; Q22) app. On the Source view one glyph names one verb (Zoom In is not also "show the zoom controls"; Zoom to Fit is not the Full Screen glyph; the magnifier's toggle is not its position menu; the pass's glyph is not Clean Up the Folder), and one key or gesture does one thing: ← and → pan a zoomed page and do nothing else, page and rendition steps have their own chords; a right-click opens the page menu whatever the loupe is doing; Retry is titled Grant Access… when access is what is missing; a pane has one pin; the strip's plus and the menu's Magnifier Zoom In stop at the same limit; a tooltip never names a key the code does not take. *Not built:* the thirteen R6 rows of the Source table. *Tests:* `SourceGlyphTableTests` (to write: a table of glyph to verb for the pane; each glyph appears for one verb), `SourceKeyRoutingTests` (to write: what an arrow key and a right-click do, as a pure function of zoom, tool and loupe).
+
+**The segment editor**
+
+- `affordances.editor.tools-and-handles-are-drawn` — **[GAP]** (#5435, #6413, #7111; owner 2026-12-01; file: A47; Q14, Q16) app. Every tool of the segment row is a bar button with its label (`source.editor.labelled-shape-tools`). On the image, whatever a press would move or resize shows it before the press: handles on the selection's frame whenever an edge can be grabbed, for one box or several; a move cursor over a selected box, a resize cursor over an edge, a cursor of its own for each armed tool (Knife, Marker, Order, the brushes); a grab handle on a cut mark; a hover look on a drawn box's badge. While a shape is being drawn, a hint by the first point says how to finish and how to cancel, for a baseline as for a polygon. *Not built:* the seven R1 rows of the editor table. *Tests:* `SegmentToolRowUITests` (to write: each tool is a button with a label and a frame), `SegmentHandleCursorTests` (to write: the handles drawn and the cursor chosen as a pure function of the mode, the selection and the armed tool).
+- `affordances.editor.unavailable-verb-says-why` — **[PARTIAL]** (#4856, #6413, #7111; owner 2026-12-01; file: A49) app. A segment verb that cannot act is dimmed with its reason, in the tool row and in Edit › Segments ▸: Delete ("Select a segment to delete it"), Join ("Select two or more segments"), Simplify, Paste, Split Line at Point, Add Line, Change Kind, Make Region from Lines, Add Baseline, Cut Words, the cut levels, Join Broken Words, Select All and Duplicate each say what they need. Ungroup Region is dimmed unless a region is selected. *Built:* Redraw Outline from Baseline and the line verbs give a reason line. *Not built:* the four R2 rows of the editor table. *Tests:* `SegmentMenuReasonTests` (to write: each item's reason as a pure function of the selection; never empty while the item is dimmed).
+- `affordances.editor.every-tool-and-gesture-is-a-command` — **[PARTIAL]** (#6413, #6435, #7111; owner 2026-12-01; file: A48) app. Nothing in the segment editor is reached only by a tool button, a modifier or a bare key. Edit › Segments ▸ Tool ▸ lists every tool with its chord and its bare key (Select, Region, Polygon, Baseline, New Line, Split, Marker, Order, Select Brush, Line Brush, Lasso), and the page menu holds the same list. A point has Add Point Here, Remove Point and Nudge ▸; an edge has Grow Edge ▸ and Shrink Edge ▸; a segment has Move ▸ and Move Into ▸; a cut has Remove Cut; a box has Edit Text…, Open and Zoom to Segment; the selection has Select Next and Previous Segment; a drawing has Finish and Cancel. The page menu and Edit › Segments ▸ render ONE menu body, so neither has a verb the other lacks (`source.editor.segment-verbs-are-the-same-everywhere`). *Built:* thirty verbs in Edit › Segments ▸ (`App/Menus/FocusedCommands/SegmentMenuCommands.swift`). *Not built:* the twelve R3 rows of the editor table. *Tests:* `SegmentToolCommandsTests` (to write: every tool and every listed gesture maps to a mounted menu title; the page menu's titles equal the submenu's for the same selection), `SegmentEditorEntryPointsUITests` (to write: each is found by Help › Search and in the page's right-click menu).
+- `affordances.editor.labels-match` — **[PARTIAL]** (#6413, #7111; owner 2026-12-01; file: A49) app. A count is shown only when it says something ("Delete", "Delete 3", never "Delete 0"); a tooltip shows the chord the menu binds (Join is ⌥⌘J); one thing has one name in the tool row, the menu bar and the page menu (segments are not "regions" in one and "segments" in another; the mode is not "Edit Shape" in the menu and Segments in the head; drawn boxes are not "selections"); the Makes pop-up reads "Makes: Line"; an armed brush shows its size. *Built:* Join and Delete are titled by what is selected in the menu bar and the outline. *Not built:* the seven R4 rows of the editor table. *Tests:* `SegmentVerbTitlesTests` (to write: a table of verb to title per surface, equal across surfaces; a tooltip's chord equals the menu item's).
+- `affordances.editor.armed-tool-shows-and-returns-to-select` — **[GAP]** (#6413, #7111; owner 2026-12-01; file: A47; Q15) app. The armed tool is shown by a selected look on its button and by the cursor on the page, not by tint alone, and its tooltip says it is armed and that a second click or Esc puts it down. Putting any tool down returns to Select: there is never "no tool". A context-menu item that starts drawing arms the Region tool, so the row shows it. This is `segment-editor.one-active-tool` made visible. *Not built:* the four R5 rows of the editor table. *Tests:* `SegmentToolCycleTests` (to write: from every tool, a second click and Esc both give Select; exactly one tool is lit for every state).
+- `affordances.editor.one-key-one-outcome` — **[GAP]** (#6413, #7111; owner 2026-12-01; file: A50; Q22, Q23) app. In the segment editor Esc cancels what is in progress and never commits: it abandons a drawing, discards an unfinished Order run, or puts the tool down, in that order, and the hint by the pointer says which. Edit › Delete's title names what ⌫ will remove (Remove Point, Remove Cut, Delete 3 Segments). A button makes what its label says: Region makes a region, Baseline a baseline, and what a Marker stroke or an ⌥-drag makes is the Makes level, shown on the row. Split Line at Point cuts at a marked point. One verb has one item: one Change Kind ▸, one Join. A glyph names one verb (the Split tool is not scissors beside three Cut items). *Not built:* the twelve R6 rows of the editor table. *Tests:* `SegmentEscapeAndDeleteTests` (to write: what Esc and ⌫ do as a pure function of the editor's state; Esc never calls the order's commit), `SegmentVerbTitlesTests` (to write: no title appears twice in one menu).
+
+**The Reader and the line editor**
+
+- `affordances.reader.controls-are-drawn-as-controls` — **[GAP]** (#5435, #7111; owner 2026-12-01; file: A52; Q14) app. In the Reader a line's picture that reveals the line has a hover outline and a pointing cursor; a line's editable words show a field's outline on hover and on focus; the find bar's arrows and the table's save chip are bar buttons; a doubtful word and its box on the image are buttons with a hover look; Correct This Line's zoom buttons have a shape and a tooltip. A button whose menu has nothing to choose is not drawn (`affordances.toolbar.no-empty-menu`). *Not built:* the six R1 rows of the Reader table. *Tests:* `ReaderControlShapeUITests` (to write: each listed control is a button or a text field element with a frame; hovering a line's words shows the outline).
+- `affordances.reader.unavailable-stays-dimmed-with-a-reason` — **[PARTIAL]** (#4856, #7111; owner 2026-12-01; file: A52) app. A Reader control that cannot act says why: the find arrows with no match ("No matches"), Save with unchanged words ("Change the words to save"), Edit / Done while saving, and in the menu bar Reader Lens ▸, Next and Previous Doubtful Word and Zoom each carry a reason line. A line's Save and Revert are in place from the start, dimmed until the words change. Save never closes a sheet having recorded nothing. *Built:* the line verbs and Highlight give a reason. *Not built:* the six R2 rows of the Reader table. *Tests:* `ReaderDisabledReasonTests` (to write: each listed control's reason as a pure function of the find state, the edit state and the lens).
+- `affordances.reader.line-edit-is-commands` — **[PARTIAL]** (#6435, #6476, #7111; owner 2026-12-01; file: A51) app. Everything the line editor does by a key is also an item of Edit › Segments ▸ and of the line's context menu, in the Lines lens and in the Page lens: Save Reading (⌘S), Revert (Esc), Split Line at Caret (Return), Join with Previous Line (⌫ at the start), Move ▸ with its chords, Show in Preview, Correct This Line… and Delete Lines with a chord each. The transcript of the Page lens has a context menu with these. Find, Find Next and Find Previous reach the focused pane's field. Pass Shown ▸, Accept All Readings, Show Tries, Save Table as CSV, Compare With ▸, Show Variants, Show All Line Versions, the Annotate verbs, Transcription Font ▸, Other Readings ▸ and the text readouts are in the menu bar and in the pane's menu both. *Built:* Correct This Line…, Delete Lines, Move ▸, Show in Preview, Open and Create Named Order in Edit › Segments ▸; Reader Lens ▸ and the doubtful-word steps in Page. *Not built:* the twelve R3 rows of the Reader table. *Tests:* `ReaderLineEditCommandsTests` (to write: the Reader publishes save, revert, split, join, move and reveal in its line-verbs target; each key maps to a mounted title), `ReaderEntryPointsUITests` (to write: each is found by Help › Search and in a line's right-click menu, in both lenses).
+- `affordances.reader.says-which-reading` — **[PARTIAL]** (#7111; owner 2026-12-01; file: A53; Q20) app. Text the Reader shows or offers for editing says whose it is: the Content pane's caption and Correct This Line's field name the reading (the reader, the pass, "edited by hand"); a line with several versions shows their count beside its triangle; a doubtful word's agreement is in its tooltip and a legend, not in its tint alone; the Reader's zoom percentage is in its bar. *Built:* a line's caption in the Lines lens (who and at what level) and the pass's title in the head. *Not built:* the five R4 rows of the Reader table. *Tests:* `ReaderLabelsTests` (to write: each label as a pure function of the reading shown).
+- `affordances.reader.menus-check-the-state-in-use` — **[GAP]** (#7111; owner 2026-12-01; file: A53) app. A Reader menu that sets a state marks the state in use, the default included: Font ▸ checks "Automatic" when no family is chosen. *Not built:* the one R5 row of the Reader table. *Tests:* `ReaderMenuStateTests` (to write: exactly one item of the menu is checked for every state of the store).
+- `affordances.reader.edit-shows-commit-and-cancel` — **[GAP]** (#6476, #7111; owner 2026-12-01; file: A53; Q19) app. While a line's words differ from what is saved, the line shows it: a mark on the line ("Edited", then "Saving…", then "Saved") with Revert beside it, in the Page lens as in the Lines lens. The Content pane's edit has Cancel beside Done. A Return that splits a line, and a ⌫ that joins two, say so in the same place, with Undo. A click on a line's picture does one thing, and what a modifier adds is in its tooltip and in the menu. The find field wears a magnifying glass, not the filter's glyph. Zoom to Fit is dimmed where it would do what Actual Size does. *Not built:* the six R6 rows of the Reader table. *Tests:* `ReaderEditStateTests` (to write: the mark as a pure function of the editor's state; Cancel restores the text; a split and a join each post the notice).
+
+**The Segments pane and its bar**
+
+- `affordances.segments.rows-are-drawn-as-controls` — **[GAP]** (#5435, #7111; owner 2026-12-01; file: A55; Q14) app. In the Segments pane a row that opens something on a click is drawn as the row that opens (a trailing chevron, a hover background): a gathered row, the page row. A row's name is renamed from its menu and by Return; the slow second click stays as the fast path and every row's tooltip says so. *Not built:* the three R1 rows of the Segments table. *Tests:* `SegmentsControlShapeUITests` (to write: a gathered row and the page row are buttons with a chevron; Rename is in a row's menu).
+- `affordances.segments.unavailable-stays-dimmed-with-a-reason` — **[PARTIAL]** (#4856, #7111; owner 2026-12-01; file: A55) app. In the Segments pane nothing answers a press with silence: a control that needs a selection is dimmed until there is one and says so; a row's Delete says why it is dimmed; while a filter is on, the disclosure triangles are dimmed ("Open while a filter is on") and a refused Tab says "Clear the filter to move rows". *Built:* Clear Filter gives a reason. *Not built:* the four R2 rows of the Segments table. *Tests:* `SegmentsDisabledReasonTests` (to write: each reason as a pure function of the selection and the filter).
+- `affordances.segments.keys-and-drags-are-commands` — **[PARTIAL]** (#6435, #6476, #7111; owner 2026-12-01; file: A54) app. Every key and drag of the Segments pane has an item in Edit › Segments ▸ and in the row's menu: Order ▸ (the orders, New Order…, New Flow…, Continue a Flow Here ▸, Delete This Order…), Move ▸ showing its chords, Move Into ▸ and Lift Out (Tab and ⇧Tab), Rename Segment (Return), Change Kind ▸ with Word, Select Page, Enclosing Segment, Review Proposed Matches, Accept Match and Reject Match. Show in Rows ▸, Other Readings ▸ and Clear Filter are in View; ⌘F reaches the pane's filter. The Strip and Grid lenses take the arrow keys and show the list's menu, Show in Preview, Correct This Line… and Delete included. This is `source.editor.order-list-context-menu-and-menu-commands` extended to the whole pane. *Built:* the row's menu and Edit › Segments ▸ share the line verbs and the segment verbs. *Not built:* the thirteen R3 rows of the Segments table. *Tests:* `SegmentsCommandsTests` (to write: each key handler of the outline maps to a mounted title that shows the key; the picture's menu equals the row's), `SegmentsEntryPointsUITests` (to write).
+- `affordances.segments.counts-carry-a-noun` — **[GAP]** (#7111; owner 2026-12-01; file: A55; Q20) app. A count in the Segments pane names what it counts: "3 of 12 segments" in the filter bar; a row's confidence reads "42% sure", in text or in its accessibility label. *Not built:* the two R4 rows of the Segments table. *Tests:* `SegmentsLabelsTests` (to write: the count line and the confidence label as pure functions).
+- `affordances.segments.filter-shows-when-it-is-on` — **[GAP]** (#7111; owner 2026-12-01; file: A55) app. The filter's glyph is filled while any facet is on and its tooltip names the facets in effect, so a filtered list is never mistaken for the whole page. *Not built:* the one R5 row of the Segments table. *Tests:* `SegmentsFilterStateTests` (to write: the glyph and the tooltip as a pure function of the filter).
+- `affordances.segments.one-gesture-one-meaning` — **[GAP]** (#6476, #7111; owner 2026-12-01; file: A55; Q3, Q10) app. In the Segments pane a gesture means one thing in every lens: Return renames and a double-click shows in Preview, in the list, the Strip and the Grid; Esc and the field's ✕ clear the same thing; one modifier set moves a row (Q3); a chevron in the pane is a disclosure and nothing else (Q10); a button that opens a menu shows a pop-up chevron. *Not built:* the six R6 rows of the Segments table. *Tests:* `SegmentsGestureMeaningTests` (to write: the action of Return, of a double-click and of Esc as a pure function of the lens, equal across lenses).
+
+**The Inspector's actions**
+
+- `affordances.inspector.offers-actions-never-edits` — **[GAP]** (#6476, #7111; owner 2026-12-01: the Inspector may offer actions on the selection, never edits shapes or text directly; file: A56; Q18) app. The Inspector holds no editor for a segment's shape or for a line's or a reading's words. Where it edits text today it offers the action instead: "Correct This Line…" opens the one correction sheet for a reading and for a line with no reading; its Order tab selects and reorders rows and does not rename in place (Return and the row's menu run the action). It holds no coordinate field, stepper or slider for a shape, which is so today. Setting an attribute from the form (kind, direction, language, a hand, a mark) is an action on the selection and stays. *Not built:* the four text editors listed under "The Inspector's actions". *Tests:* `InspectorHoldsNoEditorTests` (to write: no view under the Inspector's Source folder mounts a text editor bound to a reading's or a segment's words, a source guard; "Correct This Line…" from the Inspector opens the sheet).
+- `affordances.inspector.actions-are-drawn-as-controls` — **[GAP]** (#5435, #7111; owner 2026-12-01; file: A58; Q14) app. An Inspector action is a button with a shape, and what is inert there is not drawn as one: the mark beside the reading that counts is a text badge or is itself the control; a statement row that opens is the row that opens; the corrections menu is a titled pop-up; text shown only to be selected is not an editable field; a button with nothing to choose is not drawn. *Not built:* the five R1 rows of the Inspector table, and the look of its text buttons (Q14). *Tests:* `InspectorControlShapeUITests` (to write: each action is a button or pop-up element with a frame; the counting mark is not a button unless it acts).
+- `affordances.inspector.actions-stay-dimmed-with-a-reason` — **[PARTIAL]** (#4856, #7111; owner 2026-12-01; file: A58; Q17) app. The actions the Inspector offers for a selection keep their places: one that cannot act for this selection is dimmed and says why ("Only the reading that counts can be corrected", "The original file is not kept for this pass", "Select the words first"), and a section appears and disappears only with its content, never a single button. *Built:* Mark is dimmed with its reason. *Not built:* the six R2 rows of the Inspector table. *Tests:* `InspectorActionReasonTests` (to write: the actions offered for a selection are the same list whatever can act; each dimmed one has a reason).
+- `affordances.inspector.actions-are-commands` — **[GAP]** (#6435, #7111; owner 2026-12-01; file: A57) app. Every action the Inspector offers is also an item of the menu bar and of the context menu of the thing it acts on, so the Inspector is never the only door: Hand ▸ (the hands, Everything in This Hand, Withdraw), Mark ▸, Rights ▸, Link ▸ and Copy Reference under Edit › Segments ▸; View Run, Make This Count and Confirm Reading on a reading; Make Working, Show Original and Delete This Order… on an order; Restore on a version; a statement's corrections on its row. Each Inspector row answers a right-click with its own actions. The Inspector's views are in View › Inspector ▸. *Not built:* the nine R3 rows of the Inspector table. *Tests:* `InspectorActionsAreCommandsTests` (to write: a table of Inspector action to menu title; each title is mounted in a menu-bar body and in a context menu).
+- `affordances.inspector.values-carry-labels` — **[GAP]** (#7111; owner 2026-12-01; file: A58; Q20) app. A reading's caption labels its parts ("read by", "step", "by", the date), so a model is not mistaken for a person; "at once" counts the selection by kind; a number at the end of an outline row has its noun. *Not built:* the three R4 rows of the Inspector table. *Tests:* `InspectorLabelsTests` (to write: the caption and the counts as pure functions).
+- `affordances.inspector.one-control-one-outcome` — **[GAP]** (#7111; owner 2026-12-01; file: A58) app. In the Inspector a value is shown as text with Change… beside it, never as a placeholder in an empty field; an item that ends in "…" opens something to answer; Link is offered where two segments are selected; the corrections menu does not wear the pane head's overflow glyph; an outline row that goes somewhere is marked; the arrow keys change the page's selection only through the named menu items. *Not built:* the six R6 rows of the Inspector table. *Tests:* `InspectorOutcomeTests` (to write: the form row's shown value; Link's section as a function of the selection count).
+
+**The pane head and its title menu**
+
+- `affordances.pane-menu.head-controls-are-drawn` — **[PARTIAL]** (#5435, #5633, #7111; owner 2026-12-01; file: A60) app. Every control of a pane head is drawn as one: a path component that has children shows a chevron, the narrow head's overflow is a bar pop-up, and inside that overflow every item has a title. *Built:* the pane menu button (icon, name, chevron, the bar's style) and the same list on a right-click of the head. *Not built:* the two R1 rows and the R4 row of the pane-head table. *Tests:* `PaneHeadShapeUITests` (to write: the pane menu, a component with children and the overflow are pop-up elements; no overflow item has an empty title).
+- `affordances.pane-menu.dimmed-entry-says-why` — **[GAP]** (#4856, #7111; owner 2026-12-01; file: A60; Q24) app. A pane-menu entry the pane cannot take is dimmed with a reason line under it ("This is the only pane", "A workflow does not split"). An entry that is never enabled in any pane is not in the menu: Follow Focus goes until it is built. The head's ↑ stays in place, dimmed at the top. *Not built:* the four R2 rows of the pane-head table. *Tests:* `PaneMenuReasonTests` (to write: for each pane kind, every dimmed entry has a reason; no entry is dimmed for all kinds).
+- `affordances.pane-menu.entries-are-in-the-menu-bar` — **[PARTIAL]** (#6435, #7111; owner 2026-12-01; file: A59; Q25) app. Every entry of the pane menu is also a menu-bar item that acts on the focused pane: Pane ▸ (its kind), View As ▸ for every pane that has views, Pin Pane, Close Pane with a chord, Full Screen, Show Tools Row, Transcription Font ▸. A path component's children and its drag have menu twins (`affordances.path.hold-menu-has-a-twin`). *Built:* Split Right ▸, Split Below ▸ and Focus on Pane (⌃⌘R) are in the menu bar. *Not built:* the nine R3 rows of the pane-head table. *Tests:* `PaneMenuCommandsTests` (to write: every pane-menu entry's title is mounted in a menu-bar body), `PaneEntryPointsUITests` (to write).
+- `affordances.pane-menu.modes-show-their-state` — **[PARTIAL]** (#7111; owner 2026-12-01; file: A60; Q24) app. A mode of a pane shows on the closed head: a pinned pane wears a pin mark beside its name, a pane in Focus a second glyph on the Focus button, an open tools row a filled toggle; and the entry that leaves the mode is titled for leaving ("Unpin Pane", "Exit Full Screen"). *Built:* Focus on Pane / Leave Focus flips its title. *Not built:* the five R5 rows of the pane-head table. *Tests:* `PaneModeStateTests` (to write: the head's marks and the entries' titles as a pure function of pinned, focused, tools open and full screen).
+- `affordances.pane-menu.one-glyph-per-verb` — **[GAP]** (#7111; owner 2026-12-01; file: A60; Q22) app. In the pane head and its menu a verb wears one glyph wherever it is shown (Focus, Up), an entry does one thing or is titled by which thing it will do (Full Screen), "…" is not both the tools toggle and the overflow, and the current kind keeps its icon beside its tick. *Not built:* the six R6 rows of the pane-head table. *Tests:* `PaneGlyphTableTests` (to write: a table of verb to glyph over the head, the pane menu and the menu bar; each verb has one).
+
 ## Guards (what a script or a test can enforce)
 
 Each is a ratchet in the repo's idiom: it passes today against a recorded baseline that only shrinks,
@@ -1087,6 +1690,26 @@ The manager files these; each cites its spec line. file:line is under `fichero/f
 | A39 | The Items Table takes a drop on a folder's whole row; drop targets light for what they take | `Views/Library/ViewModes/Table/LibraryView+TableColumns.swift:229`, `Views/Workflow/Canvas/WorkflowCanvasView.swift:177` | `affordances.drag.table-row-is-the-target`, `affordances.drag.offered-drop-lights-and-delivers` |
 | A40 | The command matrix as a data file, and its guard | this spec's matrix | `affordances.commands.matrix-is-kept`, `affordances.guard.matrix-does-not-regress` |
 | A41 | Guards: plain buttons, state labels, action failures, verb tables mounted, empty-space menus | `scripts/` | `affordances.guard.*` |
+| A42 | Source: the bars' buttons, the zoom pill, the magnifier strip, the loupe's rim and the navigator map are drawn as controls | the R1 rows of "The Source view" | `affordances.source.controls-are-drawn-as-controls` |
+| A43 | Source: a head, pill or bar control that cannot act stays in place, dimmed, with its reason | the R2 rows of "The Source view" | `affordances.source.unavailable-stays-dimmed-with-a-reason` |
+| A44 | Source: one page context menu; Previous / Next Page, Rendition, Pass Shown, Reload, Enhance and the zoom controls as menu-bar commands; a PDF page publishes zoom | the R3 rows of "The Source view" | `affordances.source.page-menu-and-commands` |
+| A45 | Source: counters and values carry labels ("Page 3 of 12", "Rendition:"); toggles name their state | the R4 and R5 rows of "The Source view" | `affordances.source.values-carry-labels`, `affordances.source.toggles-name-their-state` |
+| A46 | Source: one glyph per verb, one job per key; a right-click always opens the page menu; one pin | the R6 rows of "The Source view" | `affordances.source.one-glyph-one-key-one-job` |
+| A47 | Segment editor: the tool row's look, the armed tool's look and cursor, handles on what can be resized, a handle on a cut mark; every tool returns to Select | the R1 and R5 rows of "The segment editor" | `affordances.editor.tools-and-handles-are-drawn`, `affordances.editor.armed-tool-shows-and-returns-to-select` |
+| A48 | Segment editor: every tool, point verb, edge verb and move is a command (Edit › Segments ▸ Tool ▸); one menu body for the menu bar and the page menu | the R3 rows of "The segment editor" | `affordances.editor.every-tool-and-gesture-is-a-command` |
+| A49 | Segment editor: dimmed items say why; counts, chords in tooltips and names agree across the row, the menu bar and the page menu | the R2 and R4 rows of "The segment editor" | `affordances.editor.unavailable-verb-says-why`, `affordances.editor.labels-match` |
+| A50 | Segment editor: Esc never commits; Delete names its target; a button makes what its label says; one Change Kind, one Join (after Q23) | the R6 rows of "The segment editor" | `affordances.editor.one-key-one-outcome` |
+| A51 | Reader: the line editor's keys are commands (Save Reading, Revert, Split Line at Caret, Join with Previous Line, Move with chords, Show in Preview); the transcript has a context menu; Find reaches the pane | the R3 rows of "The Reader and the line editor" | `affordances.reader.line-edit-is-commands` |
+| A52 | Reader: the line picture, the editable words, the find arrows and a doubtful word are drawn as controls; dimmed ones say why | the R1 and R2 rows of "The Reader and the line editor" | `affordances.reader.controls-are-drawn-as-controls`, `affordances.reader.unavailable-stays-dimmed-with-a-reason` |
+| A53 | Reader: text says whose reading it is; an edit shows its state with Revert; menus check the state in use (after Q19) | the R4, R5 and R6 rows of "The Reader and the line editor" | `affordances.reader.says-which-reading`, `affordances.reader.menus-check-the-state-in-use`, `affordances.reader.edit-shows-commit-and-cancel` |
+| A54 | Segments: Order ▸, Move Into, Lift Out, Rename Segment, the match verbs and the filter as commands; Strip and Grid take the keyboard and the list's menu | the R3 rows of "The Segments pane and its bar" | `affordances.segments.keys-and-drags-are-commands` |
+| A55 | Segments: rows that open look it, refusals say why, counts carry a noun, the filter shows when on, one meaning per gesture | the R1, R2, R4, R5 and R6 rows of "The Segments pane and its bar" | `affordances.segments.rows-are-drawn-as-controls`, `affordances.segments.unavailable-stays-dimmed-with-a-reason`, `affordances.segments.counts-carry-a-noun`, `affordances.segments.filter-shows-when-it-is-on`, `affordances.segments.one-gesture-one-meaning` |
+| A56 | Inspector: no text is edited in the Inspector; Edit…, Type a Reading… and the Order tab's rename become the Correct This Line… action (after Q18) | the list under "The Inspector's actions" | `affordances.inspector.offers-actions-never-edits` |
+| A57 | Inspector: every action is also a menu-bar item and a context-menu item (hands, marks, rights, links, a reading's and an order's verbs, a statement's corrections) | the R3 rows of "The Inspector's actions" | `affordances.inspector.actions-are-commands` |
+| A58 | Inspector: actions have a shape, keep their places dimmed with a reason, label a reading's caption and counts, and do one thing | the R1, R2, R4 and R6 rows of "The Inspector's actions" | `affordances.inspector.actions-are-drawn-as-controls`, `affordances.inspector.actions-stay-dimmed-with-a-reason`, `affordances.inspector.values-carry-labels`, `affordances.inspector.one-control-one-outcome` |
+| A59 | Pane menu: Pane ▸, View As ▸, Pin, Close, Full Screen and Show Tools Row are menu-bar items for the focused pane (after Q25) | the R3 rows of "The pane head and its title menu" | `affordances.pane-menu.entries-are-in-the-menu-bar` |
+| A60 | Pane head: modes show on the closed head (pin, Focus, tools, full screen); one glyph per verb; chevrons on path components with children; dimmed entries say why; Follow Focus goes until built | the R1, R2, R4, R5 and R6 rows of "The pane head and its title menu" | `affordances.pane-menu.head-controls-are-drawn`, `affordances.pane-menu.dimmed-entry-says-why`, `affordances.pane-menu.modes-show-their-state`, `affordances.pane-menu.one-glyph-per-verb` |
+| A61 | Click-around tests for Source and the editors: one XCUITest file per surface (shape, menu item, context-menu item, label); the Mac UI folder holds two files today | `fichero/Tests/UI/mac/` | the Test matrix's "Source and the editors, a test per line" |
 
 ## Build order
 
@@ -1205,6 +1828,77 @@ Smallest first; each step is three to five related lines, one reviewable commit 
 Step 6.3 is Size L on purpose: it is fourteen object types and is cut into one step per type (issues
 A32 to A38) when the matrix file exists and the owner has ordered the types.
 
+### Stage 7 — Source and the editors (owner 2026-12-01)
+
+The stage number is not its rank: the owner asked for these surfaces on 2026-12-01, and the steps
+run the most-used first (the Source view, then the segment editor, the Reader, the Segments pane, the
+Inspector, the pane head). Steps 7.1 to 7.8 need no answer beyond the picks under "For the owner:
+Source and the editors"; a step marked "after Q<n>" changes an older line's acceptance and waits.
+
+#### Step 7.1 — Source: shapes, reasons, states
+- Behaviours: `affordances.source.controls-are-drawn-as-controls`, `affordances.source.unavailable-stays-dimmed-with-a-reason`, `affordances.source.toggles-name-their-state`
+- Tests: SourceControlShapeUITests, SourceDisabledReasonTests, SourceToggleStateTests
+- Size: M
+
+#### Step 7.2 — Source: the page menu, commands, labels
+- Behaviours: `affordances.source.page-menu-and-commands`, `affordances.source.values-carry-labels`, `affordances.source.one-glyph-one-key-one-job`
+- Tests: SourcePageMenuTests, SourceEntryPointsUITests, SourceLabelsTests, SourceGlyphTableTests, SourceKeyRoutingTests
+- Depends on: 7.1
+- Size: M
+
+#### Step 7.3 — Segment editor: the tool row and the page show what is armed
+- Behaviours: `affordances.editor.tools-and-handles-are-drawn`, `affordances.editor.armed-tool-shows-and-returns-to-select`, `affordances.editor.labels-match`
+- Tests: SegmentToolRowUITests, SegmentHandleCursorTests, SegmentToolCycleTests, SegmentVerbTitlesTests
+- Size: M
+
+#### Step 7.4 — Segment editor: every tool and gesture is a command (after Q23)
+- Behaviours: `affordances.editor.every-tool-and-gesture-is-a-command`, `affordances.editor.unavailable-verb-says-why`, `affordances.editor.one-key-one-outcome`
+- Tests: SegmentToolCommandsTests, SegmentEditorEntryPointsUITests, SegmentMenuReasonTests, SegmentEscapeAndDeleteTests
+- Depends on: 7.3
+- Size: M
+
+#### Step 7.5 — Reader: shapes, reasons, checked menus
+- Behaviours: `affordances.reader.controls-are-drawn-as-controls`, `affordances.reader.unavailable-stays-dimmed-with-a-reason`, `affordances.reader.menus-check-the-state-in-use`
+- Tests: ReaderControlShapeUITests, ReaderDisabledReasonTests, ReaderMenuStateTests
+- Size: M
+
+#### Step 7.6 — Reader: the line editor's commands and its state (after Q19)
+- Behaviours: `affordances.reader.line-edit-is-commands`, `affordances.reader.says-which-reading`, `affordances.reader.edit-shows-commit-and-cancel`
+- Tests: ReaderLineEditCommandsTests, ReaderEntryPointsUITests, ReaderLabelsTests, ReaderEditStateTests
+- Depends on: 7.5
+- Size: M
+
+#### Step 7.7 — Segments: shapes, reasons, labels
+- Behaviours: `affordances.segments.rows-are-drawn-as-controls`, `affordances.segments.unavailable-stays-dimmed-with-a-reason`, `affordances.segments.counts-carry-a-noun`, `affordances.segments.filter-shows-when-it-is-on`
+- Tests: SegmentsControlShapeUITests, SegmentsDisabledReasonTests, SegmentsLabelsTests, SegmentsFilterStateTests
+- Size: M
+
+#### Step 7.8 — Segments: keys and drags are commands (after Q3, Q10)
+- Behaviours: `affordances.segments.keys-and-drags-are-commands`, `affordances.segments.one-gesture-one-meaning`
+- Tests: SegmentsCommandsTests, SegmentsEntryPointsUITests, SegmentsGestureMeaningTests
+- Depends on: 7.7
+- Size: M
+
+#### Step 7.9 — Inspector: actions, not editors (after Q18)
+- Behaviours: `affordances.inspector.offers-actions-never-edits`, `affordances.inspector.actions-are-commands`, `affordances.inspector.one-control-one-outcome`
+- Tests: InspectorHoldsNoEditorTests, InspectorActionsAreCommandsTests, InspectorOutcomeTests
+- Depends on: 7.6
+- Size: M
+
+#### Step 7.10 — Inspector: shapes, reasons, labels (after Q17)
+- Behaviours: `affordances.inspector.actions-are-drawn-as-controls`, `affordances.inspector.actions-stay-dimmed-with-a-reason`, `affordances.inspector.values-carry-labels`
+- Tests: InspectorControlShapeUITests, InspectorActionReasonTests, InspectorLabelsTests
+- Depends on: 7.9
+- Size: M
+
+#### Step 7.11 — The pane head and its menu (after Q24, Q25)
+- Behaviours: `affordances.pane-menu.head-controls-are-drawn`, `affordances.pane-menu.dimmed-entry-says-why`, `affordances.pane-menu.entries-are-in-the-menu-bar`, `affordances.pane-menu.modes-show-their-state`, `affordances.pane-menu.one-glyph-per-verb`
+- Tests: PaneHeadShapeUITests, PaneMenuReasonTests, PaneMenuCommandsTests, PaneEntryPointsUITests, PaneModeStateTests, PaneGlyphTableTests
+- Size: M
+
+Step 7.8 holds two lines, not three: the Segments pane's other four are one look-and-label pass
+(7.7), and its commands wait on Q3 and Q10 while those do not.
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
@@ -1218,3 +1912,57 @@ A32 to A38) when the matrix file exists and the owner has ordered the types.
 | Click-around (XCUITest, Mac) | y | right-click on empty space and on a path component; a failed delete shows an alert | `fichero/Tests/UI/…` (to write) |
 | iPhone, iPad | n | Mac first; long-press on empty space is a later slice | — |
 | Load | n | — | — |
+
+### Source and the editors, a test per line
+
+Every line under J has a pure Swift test of its rule and, where the rule is something a person sees, a
+click-around (XCUITest) that looks for it: the control is an element of the right type with a frame (a
+visible shape), its command is found in the menu bar and in the right-click menu, its label is on
+screen. No snapshot test exists under `fichero/Tests` today, and the Mac UI folder holds two files
+(`MacUITargetCanaryTests.swift`, `SharingPaneUITests.swift`), so the click-around files below are new
+(issue A61); a snapshot leg is not asked for until the repo has a harness for one. All are to write.
+
+| Line | Pure Swift | Click-around (XCUITest, Mac) | What it pins |
+|---|---|---|---|
+| `affordances.source.controls-are-drawn-as-controls` | `AffordanceStyleTests` | `SourceControlShapeUITests` | shape |
+| `affordances.source.unavailable-stays-dimmed-with-a-reason` | `SourceDisabledReasonTests` | `SourceEntryPointsUITests` | the dimmed control's reason |
+| `affordances.source.page-menu-and-commands` | `SourcePageMenuTests` | `SourceEntryPointsUITests` | menu item, context-menu item |
+| `affordances.source.values-carry-labels` | `SourceLabelsTests` | `SourceEntryPointsUITests` | label |
+| `affordances.source.toggles-name-their-state` | `SourceToggleStateTests` | `SourceEntryPointsUITests` | state by glyph and tooltip |
+| `affordances.source.one-glyph-one-key-one-job` | `SourceGlyphTableTests`, `SourceKeyRoutingTests` | `SourceEntryPointsUITests` | one glyph, one outcome |
+| `affordances.editor.tools-and-handles-are-drawn` | `SegmentHandleCursorTests` | `SegmentToolRowUITests` | shape |
+| `affordances.editor.unavailable-verb-says-why` | `SegmentMenuReasonTests` | `SegmentToolRowUITests` | the dimmed control's reason |
+| `affordances.editor.every-tool-and-gesture-is-a-command` | `SegmentToolCommandsTests` | `SegmentEditorEntryPointsUITests` | menu item, context-menu item |
+| `affordances.editor.labels-match` | `SegmentVerbTitlesTests` | `SegmentToolRowUITests` | label |
+| `affordances.editor.armed-tool-shows-and-returns-to-select` | `SegmentToolCycleTests` | `SegmentToolRowUITests` | state by glyph and cursor |
+| `affordances.editor.one-key-one-outcome` | `SegmentEscapeAndDeleteTests`, `SegmentVerbTitlesTests` | `SegmentToolRowUITests` | one glyph, one outcome |
+| `affordances.reader.controls-are-drawn-as-controls` | — | `ReaderControlShapeUITests` | shape |
+| `affordances.reader.unavailable-stays-dimmed-with-a-reason` | `ReaderDisabledReasonTests` | `ReaderEntryPointsUITests` | the dimmed control's reason |
+| `affordances.reader.line-edit-is-commands` | `ReaderLineEditCommandsTests` | `ReaderEntryPointsUITests` | menu item, context-menu item |
+| `affordances.reader.says-which-reading` | `ReaderLabelsTests` | `ReaderEntryPointsUITests` | label |
+| `affordances.reader.menus-check-the-state-in-use` | `ReaderMenuStateTests` | `ReaderEntryPointsUITests` | state by glyph and tooltip |
+| `affordances.reader.edit-shows-commit-and-cancel` | `ReaderEditStateTests` | `ReaderEntryPointsUITests` | commit and cancel are visible |
+| `affordances.segments.rows-are-drawn-as-controls` | — | `SegmentsControlShapeUITests` | shape |
+| `affordances.segments.unavailable-stays-dimmed-with-a-reason` | `SegmentsDisabledReasonTests` | `SegmentsEntryPointsUITests` | the dimmed control's reason |
+| `affordances.segments.keys-and-drags-are-commands` | `SegmentsCommandsTests` | `SegmentsEntryPointsUITests` | menu item, context-menu item |
+| `affordances.segments.counts-carry-a-noun` | `SegmentsLabelsTests` | `SegmentsEntryPointsUITests` | label |
+| `affordances.segments.filter-shows-when-it-is-on` | `SegmentsFilterStateTests` | `SegmentsEntryPointsUITests` | state by glyph and tooltip |
+| `affordances.segments.one-gesture-one-meaning` | `SegmentsGestureMeaningTests` | `SegmentsEntryPointsUITests` | one glyph, one outcome |
+| `affordances.inspector.offers-actions-never-edits` | `InspectorHoldsNoEditorTests` | `InspectorControlShapeUITests` | no editor; the action opens the sheet |
+| `affordances.inspector.actions-are-drawn-as-controls` | — | `InspectorControlShapeUITests` | shape |
+| `affordances.inspector.actions-stay-dimmed-with-a-reason` | `InspectorActionReasonTests` | `InspectorControlShapeUITests` | the dimmed control's reason |
+| `affordances.inspector.actions-are-commands` | `InspectorActionsAreCommandsTests` | `InspectorControlShapeUITests` | menu item, context-menu item |
+| `affordances.inspector.values-carry-labels` | `InspectorLabelsTests` | `InspectorControlShapeUITests` | label |
+| `affordances.inspector.one-control-one-outcome` | `InspectorOutcomeTests` | `InspectorControlShapeUITests` | one glyph, one outcome |
+| `affordances.pane-menu.head-controls-are-drawn` | — | `PaneHeadShapeUITests` | shape |
+| `affordances.pane-menu.dimmed-entry-says-why` | `PaneMenuReasonTests` | `PaneHeadShapeUITests` | the dimmed control's reason |
+| `affordances.pane-menu.entries-are-in-the-menu-bar` | `PaneMenuCommandsTests` | `PaneEntryPointsUITests` | menu item |
+| `affordances.pane-menu.modes-show-their-state` | `PaneModeStateTests` | `PaneHeadShapeUITests` | state by glyph and tooltip |
+| `affordances.pane-menu.one-glyph-per-verb` | `PaneGlyphTableTests` | `PaneHeadShapeUITests` | one glyph, one outcome |
+
+The click-around files, under `fichero/Tests/UI/mac/`: `SourceControlShapeUITests` and
+`SourceEntryPointsUITests` (the Source view), `SegmentToolRowUITests` and `SegmentEditorEntryPointsUITests`
+(the segment editor), `ReaderControlShapeUITests` and `ReaderEntryPointsUITests` (the Reader),
+`SegmentsControlShapeUITests` and `SegmentsEntryPointsUITests` (the Segments pane),
+`InspectorControlShapeUITests` (the Inspector), `PaneHeadShapeUITests` and `PaneEntryPointsUITests` (the
+pane head). Where a line has no file of its own, its case is in the surface's file named in its row.
