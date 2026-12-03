@@ -21,6 +21,10 @@ from fichero_server.models import Artifact, Document, DocType
 from fichero_server.llm import LLMConfig
 
 
+# The detector names this English; a page it cannot name is not taken for English (#6771).
+ENGLISH_PAGE = "The region of the river and the town is described in the book and the map of the coast."
+
+
 @pytest.fixture
 def llm_config():
     return LLMConfig(provider="openai", model="gpt-4o-mini")
@@ -490,7 +494,7 @@ class TestClaimAttribution1113:
         _write_kg_rows(
             db, places_section, legacy_items, container_doc.id,
             page_label="Page 1",
-            source_excerpt="some page text",
+            source_excerpt=ENGLISH_PAGE,
             provider="openai",
             model="gpt-4o-mini",
         )
@@ -525,7 +529,7 @@ class TestClaimAttribution1113:
         _write_kg_rows(
             db, places_section, items, container_doc.id,
             page_label="Page 1",
-            source_excerpt="some page text",
+            source_excerpt=ENGLISH_PAGE,
             provider="openai",
             model="gpt-4o-mini",
         )

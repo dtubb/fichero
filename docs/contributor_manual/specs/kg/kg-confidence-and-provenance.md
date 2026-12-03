@@ -157,8 +157,11 @@ paid model was used).
   is not English (`source.extract.no-english-verb-on-another-language`). Built: for a page whose
   language the detector names. Not built: `_write_kg_rows` decides English from a detector run
   on the first 2,000 characters of the excerpt it is handed (500 characters from the import
-  draft) and counts "could not tell" as English, without asking the document's recorded
-  language or the project's; on ten Spanish pages 10 of 123 names got "is a person", "is a
+  draft), without asking the document's recorded
+  language or the project's. Built since: a page the detector cannot name is not English, so no
+  English "is" and no English rendering are written for it
+  (`TestNoEnglishFillerOnAnUndeterminedPage`). Not built: the recorded or project language
+  deciding in the detector's place. Measured before that change: on ten Spanish pages 10 of 123 names got "is a person", "is a
   location" or "is a organization" (measured 2026-11-20). The page's resolved language
   (`llm.language_policy.resolve_language`, which the draft already computes) decides, and
   undetermined is never English. *Test:*
