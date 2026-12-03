@@ -580,18 +580,32 @@ pages got "no mention" five times over, with five sources listed (6.0 s).
   long page is never seen; the source's excerpt is likewise the page's first 200 characters. Should: the
   matched passages, with a little either side. Test to write: test_chat_context_is_the_matched_passage.py
   in `fichero-server/tests/unit/api/`.
+  Built: a page found by search goes into the prompt as its matched passages (up to three, 200 characters
+  before and 400 after each, 1,500 in all) and the source's excerpt starts at the first match; a page named
+  by scope, or a hit with no anchor, still gives its first 1,000 characters. Pinned:
+  `fichero-server/tests/unit/api/test_chat_context_is_the_matched_passage.py`.
 - `research.chat.a-citation-opens-its-passage` — **[BROKEN]** (#4723, → #6789) the model is told to
   cite "Document 1, Document 2 …" by the order of what it was given, pages and statements in one
   numbering; the reply's sources list holds pages only, so "Document 5" in an answer was a statement and
   matched nothing in the list. A source carries the page's id, name, excerpt and score, and no passage
   offsets, segment or statement id. Should: each cited thing in an answer is a link to the page at the
   passage, or to the statement, and the reply carries what the link needs.
+  Built: a source carries `label` (the "Document N" number in the prompt), `kind` (`page` or `statement`),
+  `char_start` and `char_end` of the passage, and `claim_id` for a statement; every page and statement in
+  the prompt has one. Pinned: `fichero-server/tests/unit/api/test_chat_citations_map_to_sources.py`. Not
+  built: the app does not yet open a page at `char_start`.
 - `research.chat.says-not-found-once` — **[BROKEN]** (#1828, → #6789) when nothing in the project
   answers, the reply repeats "no mention" for each page it was handed and lists those pages as sources.
   Should: one sentence, and no sources, when no page stands above the project's floor
   (`search.hybrid.floor-is-the-projects-own`).
+  Built: a chat turn searches with the search route's default `min_score` (0.55) instead of 0, so the
+  hybrid search's own floor applies; with no page left the reply lists no sources and the system prompt
+  asks for one sentence. The model is still called, so the sentence is the model's. Pinned:
+  `fichero-server/tests/unit/api/test_chat_says_not_found_once.py`.
 - `research.chat.names-the-model-that-answered` — **[BROKEN]** (#5368, → #6789) the reply says the
   model was "auto/auto" when none was named in the request. Should: the provider and model that ran.
+  Built: `model_used` is the resolved chat config's provider and model. Pinned:
+  `fichero-server/tests/unit/api/test_chat_names_the_model_that_answered.py`.
 - `research.chat.answers-the-question` — **[GAP]** (#1828, → #6789) an answer is a few sentences in
   the question's language that answer each part asked, or say which part the pages do not answer; it is
   not the page copied out. Held by a small set of questions with known answers over the test pages, run
