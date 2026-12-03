@@ -325,6 +325,14 @@ def _build_restore_version(db, doc_id):
     return "POST", f"/api/segments/{seg.id}/restore-version", {"version": 1, "expected_version": 2}
 
 
+def _build_region_ground_truth(db, doc_id):
+    pass_row = _make_pass(db, doc_id)
+    seg = _make_segment(db, document_id=doc_id, pass_id=pass_row.id, rect=[0.1, 0.1, 0.1, 0.1])
+    seg.kind, seg.doc_kind = "region", f"{doc_id}:region"
+    db.save(seg)
+    return "POST", "/api/segments/ground-truth", {"segment_ids": [seg.id], "ground_truth": True}
+
+
 #: (method, router path) -> builder. The KEY is what the router actually
 #: declares, so `test_every_write_route_is_covered` can prove this table
 #: is exhaustive; the builder does whatever setup that route needs.
@@ -346,6 +354,7 @@ _WRITE_ROUTE_CHECKS: dict[tuple[str, str], object] = {
     ("POST", "/segments/carry"): _build_carry,
     ("PUT", "/segments/{segment_id}"): _build_update,
     ("PATCH", "/segments"): _build_update_many,
+    ("POST", "/segments/ground-truth"): _build_region_ground_truth,
     ("POST", "/segments/delete"): _build_delete,
     ("POST", "/segments/undelete"): _build_undelete,
     ("POST", "/segments/{segment_id}/restore-version"): _build_restore_version,

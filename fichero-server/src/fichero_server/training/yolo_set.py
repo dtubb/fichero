@@ -34,11 +34,13 @@ class RegionSet:
 
 
 def persons_regions(db: Any, document_id: str) -> list[Any]:
-    """The live region segments on a page that a person made or corrected, in reading order."""
+    """The live region segments on a page that a person made, corrected or marked ground truth
+    (`segment.ground_truth`, #4947), in reading order."""
     from fichero_server.models.segments import ProvenanceKind, Segment
 
     found = [s for s in db.query(Segment, document_id=document_id)
-             if s.kind in REGION_KINDS and s.deleted_at is None and s.provenance_kind == ProvenanceKind.human]
+             if s.kind in REGION_KINDS and s.deleted_at is None
+             and (s.provenance_kind == ProvenanceKind.human or s.ground_truth_at is not None)]
     return sorted(found, key=lambda s: (s.bbox_y, s.bbox_x))  # top to bottom, then left to right: a stable set
 
 

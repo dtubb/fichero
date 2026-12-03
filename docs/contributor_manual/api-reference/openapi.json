@@ -7187,6 +7187,60 @@
         }
       }
     },
+    "/api/segments/ground-truth": {
+      "post": {
+        "tags": [
+          "segments"
+        ],
+        "summary": "Set Segments Ground Truth",
+        "description": "`POST /api/segments/ground-truth` -- mark region or table segments as ground truth, or unmark them (#4947,\n`truth.mark.on-a-region`). Only a person may (403). Audited and undoable as one action; answers the audit id.",
+        "operationId": "set_segments_ground_truth_api_segments_ground_truth_post",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SegmentGroundTruthParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentGroundTruthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/segments/delete": {
       "post": {
         "tags": [
@@ -7602,6 +7656,88 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Choose Segment Reading Api Segments  Segment Id  Readings Choice Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/segments/{segment_id}/readings/{reading_id}/ground-truth": {
+      "put": {
+        "tags": [
+          "segments"
+        ],
+        "summary": "Set Reading Ground Truth",
+        "description": "`PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth` \u2014 mark a reading as the segment's ground\ntruth for its kind and level, or unmark it (#4947). Only a person may (`ChoiceNeedsAPerson`, 403). Audited and\nundoable; answers the segment and the reading ids marked after the call.",
+        "operationId": "set_reading_ground_truth_api_segments__segment_id__readings__reading_id__ground_truth_put",
+        "parameters": [
+          {
+            "name": "segment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Segment Id"
+            }
+          },
+          {
+            "name": "reading_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reading Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingGroundTruthBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingGroundTruthResponse"
                 }
               }
             }
@@ -66293,6 +66429,17 @@
             "format": "date-time",
             "nullable": true,
             "title": "Retracted At"
+          },
+          "ground_truth_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Ground Truth By"
+          },
+          "ground_truth_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "title": "Ground Truth At"
           }
         },
         "type": "object",
@@ -93185,6 +93332,47 @@
         ],
         "title": "ReadingChoiceBody"
       },
+      "ReadingGroundTruthBody": {
+        "properties": {
+          "ground_truth": {
+            "type": "boolean",
+            "title": "Ground Truth",
+            "description": "True marks the reading ground truth; false unmarks it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ground_truth"
+        ],
+        "title": "ReadingGroundTruthBody"
+      },
+      "ReadingGroundTruthResponse": {
+        "properties": {
+          "segment_id": {
+            "type": "string",
+            "title": "Segment Id"
+          },
+          "reading_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reading Ids"
+          },
+          "audit_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Audit Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "segment_id",
+          "reading_ids"
+        ],
+        "title": "ReadingGroundTruthResponse"
+      },
       "ReadingJobStatus": {
         "properties": {
           "job_id": {
@@ -101399,6 +101587,57 @@
         ],
         "title": "SegmentForwarding",
         "description": "Append-only forwarding note left by a merge, split, delete or\nrestore (`source.segment.forwarding-notes`). No action ever updates or\ndeletes a row here; undoing a merge writes a NEW `restored` row beside\nthe original."
+      },
+      "SegmentGroundTruthParams": {
+        "properties": {
+          "segment_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Segment Ids"
+          },
+          "ground_truth": {
+            "type": "boolean",
+            "title": "Ground Truth"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "segment_ids",
+          "ground_truth"
+        ],
+        "title": "SegmentGroundTruthParams",
+        "description": "`segment.ground_truth` \u2014 \"these regions are right\" (`truth.mark.on-a-region`, #4947)."
+      },
+      "SegmentGroundTruthResponse": {
+        "properties": {
+          "segment_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Segment Ids"
+          },
+          "ground_truth": {
+            "type": "boolean",
+            "title": "Ground Truth"
+          },
+          "audit_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Audit Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "segment_ids",
+          "ground_truth"
+        ],
+        "title": "SegmentGroundTruthResponse"
       },
       "SegmentInspectRead": {
         "properties": {

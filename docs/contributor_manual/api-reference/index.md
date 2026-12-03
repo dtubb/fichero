@@ -1496,6 +1496,16 @@ unknown page, or a stage with no Try, is 404. Read-only.
   naming it and its text; `404` for no such segment; `422` for a provisional id
   or empty text. Returns the new reading.
 
+`PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth`
+
+- Marks a reading as the segment's ground truth for its kind and level, or unmarks it (#4947). **Only a person may**
+  (`403`). Audited and undoable; answers the segment and the reading ids marked after the call and the `audit_id`.
+
+`POST /api/segments/ground-truth`
+
+- Marks region or table segments as ground truth, or unmarks them (#4947). **Only a person may** (`403`). One audited,
+  undoable action for the whole selection; answers the `audit_id`.
+
 ### A page's derived text
 
 `GET /api/segments/document/{document_id}/text`

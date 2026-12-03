@@ -181,7 +181,7 @@ def line_makers(db: Any, pass_row: Any) -> dict[str, str | None]:
     for the whole pass, not a query per line."""
     from fichero_server.api.routes.document.segment_readings import counting_readings
     from fichero_server.formats.harness import xml_id
-    from fichero_server.models import Segment
+    from fichero_server.models import ContentRepresentation, Segment
     from fichero_server.models.readings import ReadingChoice
     from fichero_server.models.segments import made_by_a_person
 
@@ -191,6 +191,9 @@ def line_makers(db: Any, pass_row: Any) -> dict[str, str | None]:
     counted = counting_readings(db, lines)
     chosen = {c.representation_id for c in db.query_in(ReadingChoice, "segment_id", [line.id for line in lines])
               if c.superseded_at is None} if lines else set()
+    machine = [r.id for r in counted.values() if r.provenance_kind.value != "human"]
+    marked = {r.id for r in db.query_in(ContentRepresentation, "id", machine)
+              if r.ground_truth_at is not None} if machine else set()
     makers: dict[str, str | None] = {}
     for line in lines:
         reading = counted.get(line.id)
@@ -198,6 +201,9 @@ def line_makers(db: Any, pass_row: Any) -> dict[str, str | None]:
             makers[xml_id(line.id)] = None
         elif reading.provenance_kind.value == "human":
             makers[xml_id(line.id)] = "typed"
+        elif reading.id in marked:
+            # A person marked the counting reading ground truth (`reading.ground_truth`, #4947).
+            makers[xml_id(line.id)] = "marked"
         else:
             makers[xml_id(line.id)] = "chosen" if reading.id in chosen else None
     return makers

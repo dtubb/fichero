@@ -1389,6 +1389,79 @@ def _action_pass_ground_truth(db: Database, params: SegmentPassGroundTruthParams
     )
 
 
+class SegmentGroundTruthParams(BaseModel):
+    """`segment.ground_truth` — "these regions are right" (`truth.mark.on-a-region`, #4947)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: One region, a page's regions or a selection; one undo for all of them.
+    segment_ids: list[str] = Field(min_length=1, max_length=1000)
+    #: True marks them ground truth; False unmarks them.
+    ground_truth: bool
+
+
+def _invert_segment_ground_truth(before, after, ctx: ActionContext):
+    """Undo of a mark unmarks the segments this call marked; undo of an unmark marks again the ones it unmarked."""
+    if after["ground_truth"]:
+        newly = [i for i in before["segment_ids"] if i not in set(before["marked"])]
+        return ("segment.ground_truth", {"segment_ids": newly, "ground_truth": False}) if newly else None
+    if before["marked"]:
+        return ("segment.ground_truth", {"segment_ids": before["marked"], "ground_truth": True})
+    return None
+
+
+@action(
+    "segment.ground_truth",
+    SegmentGroundTruthParams,
+    domains=["segment"],
+    undoable=True,
+    invert=_invert_segment_ground_truth,
+)
+def _action_segment_ground_truth(db: Database, params: SegmentGroundTruthParams, ctx: ActionContext):
+    """Mark region or table segments as ground truth, or unmark them. Only a person may (`ChoiceNeedsAPerson`).
+
+    A segment already marked keeps who marked it and when. A line is refused: its mark is on a reading (`reading.ground_truth`). Who made the shape is not rewritten; the
+    mark records who and when, and the YOLO set reads it (`training/yolo_set.py` `persons_regions`).
+    """
+    from fichero_server.models.readings import ChoiceNeedsAPerson
+    from fichero_server.training.yolo_set import REGION_KINDS
+
+    kind = provenance_kind_from_ctx(ctx)
+    if kind is not ProvenanceKind.human:
+        raise ChoiceNeedsAPerson("ground truth", kind.value)
+    rows = []
+    for segment_id in params.segment_ids:
+        _assert_not_provisional_http(segment_id, what="segment_id")
+    found = {r.id: r for r in db.query_in(Segment, "id", params.segment_ids)}
+    for segment_id in params.segment_ids:
+        row = found.get(segment_id)
+        if row is None or row.deleted_at is not None:
+            raise HTTPException(status_code=404, detail=f"Segment not found: {segment_id}")
+        if row.kind not in REGION_KINDS:
+            raise HTTPException(status_code=422, detail=(
+                f"segment {segment_id} is a {row.kind}; only a region or table is marked here "
+                "(a line's mark is on its reading: PUT /api/segments/{id}/readings/{reading_id}/ground-truth)"))
+        rows.append(row)
+    marked_before = [row.id for row in rows if row.ground_truth_at is not None]
+    now = utc_now()
+    for row in rows:
+        if params.ground_truth and row.ground_truth_at is None:
+            db.save(row.model_copy(update={"ground_truth_by": ctx.actor, "ground_truth_at": now}))
+        elif not params.ground_truth and row.ground_truth_at is not None:
+            db.save(row.model_copy(update={"ground_truth_by": None, "ground_truth_at": None}))
+    before = {"segment_ids": [row.id for row in rows], "marked": marked_before}
+    after = {"segment_ids": [row.id for row in rows], "ground_truth": params.ground_truth}
+    return after, ChangeSpec(
+        domains=["segment"],
+        target_ids=[row.id for row in rows],
+        before=before,
+        after=after,
+        emit_type="segment.ground_truth_changed",
+        document_ids=sorted({row.document_id for row in rows}),
+        segment_ids=[row.id for row in rows],
+    )
+
+
 def _validate_segment_placement(
     db: Database, *, document_id: str, pass_id: str, parent_segment_id: str | None,
     anchor: SourceAnchor,
@@ -6962,6 +7035,35 @@ async def update_segment(
     )
     registry.invoke(db, "segment.update", params.model_dump(mode="json"), ctx)
     return segment_read_from_row(db.get(Segment, segment_id))
+
+
+class SegmentGroundTruthResponse(BaseModel):
+    segment_ids: list[str]
+    ground_truth: bool
+    audit_id: str | None = None
+
+
+@router.post("/ground-truth", response_model=SegmentGroundTruthResponse)
+async def set_segments_ground_truth(
+    params: SegmentGroundTruthParams,
+    db: Database = Depends(get_library_database_for_write),
+    x_fichero_library_path: str | None = Depends(optional_library_path),
+    x_fichero_origin_window: str | None = Header(default=None, alias="X-Fichero-Origin-Window"),
+    actor: str = Depends(request_actor),
+) -> SegmentGroundTruthResponse:
+    """`POST /api/segments/ground-truth` -- mark region or table segments as ground truth, or unmark them (#4947,
+    `truth.mark.on-a-region`). Only a person may (403). Audited and undoable as one action; answers the audit id."""
+    from fichero_server.models.readings import ChoiceNeedsAPerson
+
+    ctx = _resolve_action_ctx(
+        actor=actor, library_path=x_fichero_library_path,
+        origin_window=x_fichero_origin_window, db=db,
+    )
+    try:
+        result = registry.invoke(db, "segment.ground_truth", params.model_dump(mode="json"), ctx)
+    except ChoiceNeedsAPerson as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    return SegmentGroundTruthResponse(**result.result, audit_id=result.audit_id)
 
 
 @router.post("/delete")

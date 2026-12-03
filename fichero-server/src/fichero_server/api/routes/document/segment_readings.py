@@ -1118,6 +1118,39 @@ async def choose_segment_reading(
     return result.result
 
 
+class ReadingGroundTruthBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ground_truth: bool = Field(description="True marks the reading ground truth; false unmarks it.")
+
+
+class ReadingGroundTruthResponse(BaseModel):
+    segment_id: str
+    reading_ids: list[str]
+    audit_id: str | None = None
+
+
+@router.put("/{segment_id}/readings/{reading_id}/ground-truth", response_model=ReadingGroundTruthResponse)
+async def set_reading_ground_truth(
+    segment_id: str,
+    reading_id: str,
+    payload: ReadingGroundTruthBody,
+    db: Database = Depends(get_library_database_for_write),
+    ctx: ActionContext = Depends(action_context),
+) -> ReadingGroundTruthResponse:
+    """`PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth` — mark a reading as the segment's ground
+    truth for its kind and level, or unmark it (#4947). Only a person may (`ChoiceNeedsAPerson`, 403). Audited and
+    undoable; answers the segment and the reading ids marked after the call."""
+    try:
+        result = registry.invoke(
+            db, "reading.ground_truth",
+            {"segment_id": segment_id, "reading_id": reading_id, "ground_truth": payload.ground_truth}, ctx,
+        )
+    except Exception as exc:
+        raise _as_http_error(exc) from exc
+    return ReadingGroundTruthResponse(**result.result, audit_id=result.audit_id)
+
+
 class LineCorrectionBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

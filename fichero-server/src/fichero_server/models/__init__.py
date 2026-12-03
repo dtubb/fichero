@@ -1037,6 +1037,11 @@ class ContentRepresentation(BaseModel):
     #: Set by ``representation.retract``, the inverse of a create. The ROW
     #: STAYS: something that was said and withdrawn is part of the record.
     retracted_at: datetime | None = None
+    #: Ground truth on the reading (`source.reading.ground-truth-is-a-reading`, #4947): the person who marked it and
+    #: when, set only by `reading.ground_truth`. Marked iff ``ground_truth_at`` is set; at most one reading per
+    #: segment, kind and level carries it.
+    ground_truth_by: str | None = None
+    ground_truth_at: datetime | None = None
 
     @model_validator(mode="before")
     @classmethod
