@@ -584,6 +584,19 @@ network volume, 5,000 pages in one run (the 5,000 figures are the 2,000 figures 
 - **Error.** If the count cannot be read, no alert is shown and the sheet still opens from the menu, where its error names what failed.
 - **Acceptance.** Open a project with a missing original: the alert shows once with Locate… and Not Now; Not Now leaves the window clear and the alert does not return until the next open. Test: `fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift` (`offersOncePerOpen`, `locateFromTheAlert`).
 
+### Acceptance (end to end, on a scratch library)
+
+Audit 2026-12-03: this section and Stages 2 to 4 of the Build order put the behaviours above into the builder's
+format; no behaviour's text changed.
+
+1. A folder of 5,000 pages (PDF, JPEG and TIFF, some with an ALTO beside them) dropped on the content pane, the Dock
+   icon or Data ▸ Import… shows its folder in the sidebar at once and fills it in; every page lands once, with its
+   thumbnail and, where it has text, its embedding, within the budget of `importer.scale.five-thousand-pages-budget`.
+2. A quit in the middle of that import offers it again at the next launch, and Continue finishes it with no page twice.
+3. A linked original moved to another folder is found again by its bookmark, or by Locate Originals once for the whole
+   folder; a page whose original is gone says so in words and is never shown blank.
+4. No PDF is read through PyMuPDF.
+
 ## Build order
 
 From the review of 2026-11-20 ("Import and derivatives at scale" above), its ranked fixes in rank order, one step each.
@@ -669,6 +682,70 @@ second; the list answers one item.
 
 A script like `scripts/soak_run.py` for import only: 500 pages, a kill mid-import and one mid-thumbnails, checked
 against the budget in `importer.scale.five-thousand-pages-budget`. Its nightly run on the M4 is the manager's.
+
+### Stage 2 — Every way in works
+
+#### Step 2.1 — PDFs read without PyMuPDF; Kreuzberg uses its own pdfium (#4609, #5650)
+- Behaviours: `importer.no-agpl-pdf-dependency`, `importer.kreuzberg-pdf-uses-bundled-pdfium`
+- Tests: to write: no module under fichero-server/src imports fitz or pymupdf; to write: Kreuzberg's PDF work in the sandboxed app loads the bundled pdfium
+- Size: M
+
+The owner ruled on 2026-12-01 (`roadmap/questions.yaml`, question 33): PyMuPDF is replaced by pypdfium2 and pypdf now,
+as an early importer step.
+
+#### Step 2.2 — drops: a PDF by link or drop, a folder on the Dock icon, the content pane only, the folder at once (#2386, #4182, #4458, #1328, #7066)
+- Behaviours: `importer.pdf-import-from-link-and-drop`, `import.dock-drop-folder-reliable`, `import.content-pane-drop-scoped`, `importer.drag-in-is-smooth-at-scale`, `import.folder-shows-at-once`
+- Tests: fichero/Tests/Unit/general/Views/Shell/ContentPaneDropTargetTests.swift, fichero-server/tests/unit/importers/test_folder_shows_at_once.py, fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift, to write: a PDF by link and by drop each import
+- Depends on: 2.1
+- Size: M
+
+#### Step 2.3 — other ways in: a URL and share-in, spreadsheets from the app, a remote folder, copy only on iOS (#2106, #4210, #4579, #3282)
+- Behaviours: `importer.url-and-share-in-entry-point`, `importer.spreadsheet-import-reachable-from-app`, `importer.remote-folder-upload`, `importer.ios-import-is-copy-only`
+- Tests: fichero-server/tests/unit/scripts/test_ios_never_links_ingest_3282.py, to write: a folder upload from a remote client imports every file; to write: a spreadsheet import started from the app
+- Size: M
+
+#### Step 2.4 — formats: the coverage gaps, images to 200 MP, timecoded transcripts, ALTO paired whatever its case (#4206, #5183, #975, #5220)
+- Behaviours: `importer.format-coverage-gaps`, `importer.image-ingest-limit-200-megapixels`, `importer.timecoded-transcript-ingest`, `importer.copy-mode-drop-pairs-layout-with-image`
+- Tests: fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py, fichero-server/tests/unit/loaders/test_transcript_loader.py, to write: an ALTO naming page.jpg pairs with page.JPG in a copy-mode drop
+- Size: M
+
+#### Step 2.5 — one IngestMode, the dead import surface removed (#3288)
+- Behaviours: `importer.dead-fe-surface-cleanup`
+- Tests: to write: a guard that finds one IngestMode type in fichero/fichero
+- Size: S
+
+### Stage 3 — What runs after a page lands
+
+#### Step 3.1 — segmentation and the NLP draft run at import, visible in Activity; language said as not reliable (#4822, #4830, #3308, #5572)
+- Behaviours: `importer.segmentation-automatic-no-toggle`, `importer.nlp-auto-at-import`, `importer.bulk-import-activity-visible`, `importer.language-detection-says-not-reliable`
+- Tests: fichero-server/tests/unit/api/test_nlp_draft_import.py, fichero-server/tests/unit/api/test_post_ingest_derivatives.py, fichero-server/tests/unit/llm/test_language_detection_not_reliable_5572.py, to write: an eligible page gets a Kraken segmentation job at import with no setting
+- Size: M
+
+#### Step 3.2 — a repair re-drop does not re-embed; a resumed document's source is found; no bilingual twin rows (#4617, #5408, #1798)
+- Behaviours: `importer.repair-redrop-no-reembed`, `importer.derivative-source-found-for-resumed-documents`, `importer.bilingual-content-does-not-duplicate-kg-rows`
+- Tests: fichero-server/tests/unit/db/test_embed_skips_unchanged_4617.py, to write: a document resumed after a restart finds its source in the derivative stage
+- Depends on: 1.3
+- Size: M
+
+`importer.bilingual-content-does-not-duplicate-kg-rows` waits on a library that shows the duplication (checked
+2026-10-17: none in the one corpus it was reported against).
+
+### Stage 4 — Originals, corpora and archives
+
+#### Step 4.1 — originals: the bookmark followed, a folder relinked at once, retry relinks, one is-it-there test, missing said in words (#6733, #5818)
+- Behaviours: `importer.originals.bookmark-followed`, `importer.originals.locate-folder-relinks-all`, `importer.originals.retry-finds-and-relinks`, `importer.originals.one-is-it-there-test`, `importer.missing-original-fails-in-words`
+- Tests: fichero-server/tests/unit/importers/test_original_is_there_6733.py, to write: a renamed original is found by its bookmark; to write: Locate Originals on one file relinks its folder's other pages
+- Depends on: 1.2
+- Size: M
+
+#### Step 4.2 — corpora and archives: a JSONL manifest, a merged library, archive scale and remote storage (#1632, #1651, #1646, #5544)
+- Behaviours: `importer.folder-jsonl-corpus-manifest`, `importer.merge-portable-library-output`, `importer.archive-scale-and-remote-storage`
+- Tests: to write: a folder with a fichero.jsonl manifest imports its records; to write: a cluster's output merges into a library
+- Depends on: 1.9
+- Size: M
+
+For the owner item 5 decides whether #1632, #1651 and #1646 stay three ways in or become one; #1646 (IIIF and W3C
+annotations) has no line of its own and is placed here with them.
 
 ## Out of scope (pointed at with arrows)
 
