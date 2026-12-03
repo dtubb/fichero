@@ -1588,8 +1588,10 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   naming them, never NOT RUN. (2026-11-26 12:06-13:20, train-20261126-120639: the land branch's own reds made every prefix red, the
   first step was sent back for them under "NOT RUN", and nothing landed from 05:41.) Tests:
   `fichero-builder/tests/test_train.py::test_the_trains_swift_tests_are_red_only_for_cases_that_pass_on_the_base_which_runs_once_per_sha`,
+  `::test_a_second_batch_on_the_same_base_with_another_selection_does_no_base_run_and_a_new_red_is_still_caught`,
   `::test_when_the_rest_is_red_on_the_same_cases_as_the_prefix_no_step_is_sent_back`,
   `fichero-builder/tests/test_speed_tests.py::test_test_execute_failed_with_failing_cases_is_a_test_failure_naming_them_never_not_run`.
+  Built 2026-12-02 (#7196): each kept base run records the suites it ran (`swift-base-<sha>-<selection>.json`); a later batch on the same base whose suites those runs cover reads their failing cases and runs no base.
   A whole-plan run is judged the same way (train-20261126-192626: xcodebuild's `Failing tests:` list says `Suite.case()`, no suite
   was read, and the base never ran); with no suite read the base is never run and the red says `no case names, see tail`; the
   lines that name the new cases are never cut from the rung's output. Tests:

@@ -701,3 +701,22 @@ def test_a_rungs_facts_are_its_own_thread_s_so_the_swift_selection_never_replace
     [t.join() for t in ts]
     assert rows["whole-tests"]["dirs"] == ["fichero-builder/tests"] and "selection" not in rows["whole-tests"]
     assert rows["swift-tests"]["selection"] == "whole: more than 150 suites" and "dirs" not in rows["swift-tests"]
+
+
+def test_a_second_batch_on_the_same_base_with_another_selection_does_no_base_run_and_a_new_red_is_still_caught(tmp_path, monkeypatch):
+    """The base's judged suites are kept per base sha: a batch whose suites an earlier base run covered reads them, never reruns."""
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    runs = []
+
+    def base_run():
+        runs.append(1)
+        return {"ok": False, "failing": ["NavTests.a()", "PaneTests.b()"]}
+    ok, _ = train.against_base(["NavTests.a()"], "RED", "b" * 40, base_run, ["FicheroTests/NavTests", "FicheroTests/PaneTests"])
+    assert ok and runs == [1]
+    ok, out = train.against_base(["PaneTests.b()"], "RED", "b" * 40, base_run, ["FicheroTests/PaneTests"])
+    assert ok and runs == [1], "a base-red case never blames a step, and no second base run"
+    ok, out = train.against_base(["PaneTests.b()", "PaneTests.c()"], "RED", "b" * 40, base_run, ["FicheroTests/PaneTests"])
+    assert not ok and "failing: PaneTests.c()" in out and runs == [1], "a new red in the same suite is still caught"
+    train.against_base(["ZTests.z()"], "RED", "b" * 40, base_run, ["FicheroTests/ZTests"])
+    assert runs == [1, 1], "a suite no base run covered is run"
