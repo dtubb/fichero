@@ -423,6 +423,112 @@ parallel pattern to keep.
   spy connection that records any statement or fetch made while the calling thread does not hold `Database._lock`, which is
   what a fetch after the lock is released looks like).
 
+### Acceptance (end to end, on a scratch library)
+
+Audit 2026-12-03: this section and the Build order below put the behaviours above into the builder's format; no
+behaviour's text changed.
+
+1. One entity merge made from the app, one from the CLI and one from an MCP tool each write one `ActionAudit` row that
+   names the signed-in person and the client, and each is undone by `POST /api/actions/audit/{audit_id}/undo`.
+2. `POST /api/actions/invoke` with no authenticated user is refused; an action a scheduled job runs records `"system"`.
+3. `scripts/check_routes_use_action_layer.py` and `scripts/check_undo_coverage.py` report no entry without a recorded
+   reason, and the agent-write policy's rules and records are the same after an engine restart.
+
+## Build order
+
+### Stage 1 — Every write goes through the registry, as the person who made it
+
+#### Step 1.1 — a request-bound action with no user is refused; "system" is for jobs only (#3129)
+- Behaviours: `audit.request-without-user-is-refused`
+- Tests: to write: test_request_without_user_is_refused, and the bootstrap contract tests of #2980
+- Size: S
+
+#### Step 1.2 — the mutating kg and entity routes call registry.invoke; the long ones become job actions (#4831)
+- Behaviours: `audit.every-mutating-route-uses-the-registry`
+- Tests: fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py
+- Size: M
+
+#### Step 1.3 — a generated list of every handler that mutates outside a registered action (#4084)
+- Behaviours: `actions.no-residual-direct-mutations`
+- Tests: to write: a guard that lists each handler writing outside a registered action, with its inverse or its reason
+- Depends on: 1.2
+- Size: M
+
+#### Step 1.4 — every undo-coverage gap records a decided reason, not "no undo registration"
+- Behaviours: `audit.every-mutating-op-has-an-undo-surface-or-says-why-not`
+- Tests: fichero-server/tests/unit/scripts/test_check_undo_coverage.py
+- Size: S
+
+#### Step 1.5 — research source create and browser save are audited actions with an inverse (#4435)
+- Behaviours: `audit.research-source-actions`
+- Tests: to write: a research source create and a browser save each undone through their inverse
+- Size: M
+
+#### Step 1.6 — a drop resolves to a typed, audited, undoable action (#3707)
+- Behaviours: `actions.drop-resolves-to-typed-action`
+- Tests: to write: an artifact, an annotation and a page each moved by a drop and undone
+- Size: M
+
+### Stage 2 — The write path holds across threads and restarts
+
+#### Step 2.1 — the per-operation connections go through the one locked Database (#2508)
+- Behaviours: `audit.write-path-is-thread-safe`
+- Tests: fichero-server/tests/unit/scripts/test_single_connection_guardrail.py
+- Size: M
+
+#### Step 2.2 — the agent-write policy keeps its rules and records in the database (#4161)
+- Behaviours: `audit.write-policy-durable`
+- Tests: fichero-server/tests/unit/llm/test_orchestration_policy.py
+- Size: M
+
+### Stage 3 — Every surface is a door onto the one registry
+
+#### Step 3.1 — the CLI's corpus importers and writes run over HTTP through the registry (#2888)
+- Behaviours: `audit.cli-writes-go-over-http`
+- Tests: fichero-cli/tests/test_cli_reaches_capabilities_only_over_http.py
+- Depends on: 1.2
+- Size: M
+
+#### Step 3.2 — a guard diffs the CLI's and MCP's capabilities against the registry (#4847)
+- Behaviours: `audit.only-the-action-surface-reaches-capabilities`
+- Tests: fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py, fichero-cli/tests/test_cli_reaches_capabilities_only_over_http.py
+- Depends on: 3.1
+- Size: M
+
+#### Step 3.3 — chat may call a mutating action after a confirm in the transcript (#1847)
+- Behaviours: `audit.chat-tools-share-the-registry`
+- Tests: fichero-server/tests/unit/actions/test_chat_tools_loop.py, fichero-server/tests/unit/api/test_action_chat_tools.py
+- Size: M
+
+#### Step 3.4 — App Intents take typed entities, never raw ids (#3304)
+- Behaviours: `audit.app-intents-use-typed-entities-not-raw-ids`
+- Tests: to write: each FicheroActionIntents parameter is an AppEntity with a query
+- Size: S
+
+#### Step 3.5 — AppleScript engine verbs come from the registry and run through /api/actions/invoke (#5262)
+- Behaviours: `audit.applescript-is-a-door-onto-the-action-layer`
+- Tests: to write: an AppleScript engine verb writes one audit row through the invoke route
+- Size: M
+
+#### Step 3.6 — CLI, AppleScript, MCP, Shortcuts, Spotlight and Siri are thin adapters over the one registry (#4166)
+- Behaviours: `audit.one-action-layer-all-surfaces`, `audit.one-action-layer`
+- Tests: fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py, fichero-cli/tests/test_cli_reaches_capabilities_only_over_http.py
+- Depends on: 3.2, 3.3, 3.4, 3.5
+- Size: M
+
+### Stage 4 — Seeing and reversing what was done
+
+#### Step 4.1 — undo a whole agent or workflow run by its run_id (#2074)
+- Behaviours: `audit.run-scoped-undo`
+- Tests: to write: a run of three actions undone newest first by one call
+- Size: M
+
+#### Step 4.2 — a who-changed-what view over ActionAudit, wired to undo (#1691)
+- Behaviours: `audit.blame-and-rollback-view`
+- Tests: to write: the view lists a merge with its actor and time, and its undo restores the entities
+- Depends on: 1.2
+- Size: M
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
