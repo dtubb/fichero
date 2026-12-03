@@ -204,8 +204,8 @@ final class LibraryDropPairingTests: XCTestCase {
             "resolves ⌥/⌘⌥ through the shared grammar"
         )
         XCTAssertTrue(
-            cell.contains("applyLibraryItemDropOperation"),
-            "applies through the shared executor, not a private move"
+            cell.contains("applyLibraryDrop("),
+            "applies through the shared batch executor, not a private move"
         )
     }
 
