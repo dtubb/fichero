@@ -555,7 +555,7 @@ already owns):
 - `panes.kg.clickable-lists-and-sidebar` — **[GAP, post-F7]** (#4742) richer click-through
   interactions in the claims/entities lists AND the sidebar (click things to act/navigate).
   Deferred by the CD until F7 lands.
-- `panes.content-column-under-sidebar` — **[BROKEN, F7]** (#4743, re-diagnosed 2026-09-18: CANNOT
+- `panes.content-column-under-sidebar` — **[BROKEN, F7]** (#4743) (re-diagnosed 2026-09-18: CANNOT
   CONFIRM from source, not retagged) (screenshots confirm as of 2026-09-14) the content
   column starts at the window's LEFT EDGE (x=0) and runs UNDER the sidebar: with the sidebar
   shown, the leftmost columns are covered; hide the sidebar and the full content appears. CD
@@ -570,7 +570,7 @@ already owns):
   Library/Claims/Entities/workflow item with the sidebar visible, and look at whether the
   content area's left edge sits flush against the sidebar's trailing edge or extends under
   it.**
-- `panes.vertical-no-breadcrumb` — **[BROKEN, F7]** (#4744, re-diagnosed 2026-09-18: looks
+- `panes.vertical-no-breadcrumb` — **[BROKEN, F7]** (#4744) (re-diagnosed 2026-09-18: looks
   FIXED, by a different mechanism than the issue assumed — not retagged pending verify-close)
   the vertical split/pane has no breadcrumb bar (the horizontal one does). Re-checked: the
   per-pane clickable breadcrumb strip this issue describes was RETIRED entirely, not extended
@@ -579,7 +579,7 @@ already owns):
   the location breadcrumb now lives ONLY in the window toolbar's principal lozenge, which does
   not depend on split orientation at all. There is no longer a per-pane copy that could be
   present on one orientation and missing on another. Recommend verify-close.
-- `panes.kg.filter-targets-active-view` — **[GAP]** (#4745, re-diagnosed a SECOND time
+- `panes.kg.filter-targets-active-view` — **[GAP]** (#4745) (re-diagnosed a SECOND time
   2026-09-18: the mechanism named above was wrong; corrected below, awaiting a product
   decision, not a mechanical fix) TEXT search is NOT the divergence — traced symbol by
   symbol: the ONE per-window search request (`activeSearchQuery`) is passed to BOTH tables
@@ -874,7 +874,7 @@ the browse→read flow down the centre.
   exclusively from `ResizableDivider`'s own drag handler. Pinned:
   `WorkspaceSplitStackSeedingTests` (an unseeded fraction re-resolves proportionally across two
   different totals; a real stored override still wins regardless of total).
-- `panes.split.peers-open-even` — **[BROKEN]** (retagged 2026-09-19 from the maintainer's own
+- `panes.split.peers-open-even` — **[BROKEN]** (#4849) (retagged 2026-09-19 from the maintainer's own
   test session — was **[PARTIAL]**; #4849) confirmed live, not merely unconfirmed: in
   Transcribe the three columns above the film strip are NOT balanced — the first preview's
   image overflows into the second column. **The lesson, stated plainly**: the pinning tests
@@ -905,7 +905,7 @@ the browse→read flow down the centre.
   `.pinnedSplitKeepsItsPointsAndItsOnePeerFlexesExactly`,
   `.pinnedSplitWithMultiplePeersIsAKnownLimitation`, `.storedDragWinsOverPeerDefault`,
   `.noPeersKeepsEveryExplicitPreference` (same file/suite as above).
-- `panes.strip.fixed-extent-is-content-not-whole-pane` — **[BROKEN]** (retagged 2026-09-19 from
+- `panes.strip.fixed-extent-is-content-not-whole-pane` — **[BROKEN]** (#4848) (retagged 2026-09-19 from
   the maintainer's own test session — was **[PARTIAL]**; #4848) confirmed live, not merely
   unconfirmed: the Transcribe film strip is still too short — no drag bar exists between it and
   the panes above either (a related, separate finding, C1). **The lesson, stated plainly**: the

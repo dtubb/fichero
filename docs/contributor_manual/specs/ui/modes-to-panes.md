@@ -405,7 +405,7 @@ fourth type.
 
 ### Legacy milestone fold — node reversibility across Library view modes
 
-- `m2p.grouped-nodes-drill-consistently-across-view-modes` — **[GAP]** (#3699, redirected
+- `m2p.grouped-nodes-drill-consistently-across-view-modes` — **[GAP]** (#3699) (redirected
   from the legacy "Library View - Column Browser & Columns" milestone while folding
   `library-view-modes.md`'s pass 2) a GROUP/STACK node (an already-closed earlier feature)
   should show as one item that expands/drills into its members, and a SPLIT child (also an
