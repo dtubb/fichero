@@ -770,7 +770,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 facts.last = {"selection": f"{len(sel)} suite(s)" if sel else f"whole: {check_tool.swift_whole_why(files, cfg, types is not None) or f'more than {check_tool.SWIFT_SELECT_MAX} suites'}"}
             if sel == []:
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
-            scfg = check_tool.routed(cfg, cfg.swift_tests, name) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7)
+            scfg = check_tool.routed(cfg, cfg.swift_tests, name, gui=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7)
             r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
                  else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.unit(tree, files, cfg, everything=True))
             if name == "swift-tests" and r.get("not_run") and "could not run the tests" in (r.get("stdout_tail") or ""):

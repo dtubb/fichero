@@ -573,13 +573,16 @@ PROBE = r"""sysctl -n hw.ncpu; sysctl -n vm.loadavg | tr -d '{}' | awk '{print $
 vm_stat | awk '/page size/ {ps=$8} /Pages (free|inactive|speculative)/ {sub(/\./, "", $NF); n+=$NF} END {printf "%.1f\n", n*ps/1073741824}'
 df -g BASE | awk 'NR>1 {print $4}'
 df -g /tmp | awk 'NR>1 {print $4}'
-sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'"""
+sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'
+echo "$(stat -f %Su /dev/console) $(id -un) $(ioreg -n Root -d1 | grep -c '"CGSSessionScreenIsLocked"=Yes')"""
 TMP_MIN_FREE_GB = 1.0  # the runner's own /tmp (pytest writes there); the gate dir's floor is [check].remote_min_free_gb
 
 
 def probe_runner(remote: str) -> dict:
     """One `runner` row's facts for a [check].remote entry: reachable, cores, 1-minute load, free memory, free disk of the gate dir
-    and of /tmp (GiB), swap in use (GiB, and in MB for the router; None when unread), one ssh."""
+    and of /tmp (GiB), swap in use (GiB, and in MB for the router; None when unread), one ssh. `gui`: the ssh user owns the console
+    and no screen is locked (a Swift test run needs it, manager 2026-12-01 13:05); None when unread. ponytail: a locked session of
+    another fast-switched user also counts as locked; per-session ioreg parsing when that costs a runner."""
     host, _, base = remote.partition(":")
     r = _ssh(host, PROBE.replace("BASE", base or "."), 30, probe=True)
     vals = r.stdout.decode(errors="replace").split()
@@ -588,8 +591,14 @@ def probe_runner(remote: str) -> dict:
     except (IndexError, ValueError):
         return {"runner": remote, "reachable": False, "detail": (r.stderr.decode(errors="replace").strip() or "no answer")[-200:]}
     swap = float(vals[5]) if len(vals) > 5 and vals[5].replace(".", "", 1).isdigit() else None  # swap used, GiB
+    gui, gui_why = None, "no GUI reading"
+    if len(vals) > 8 and vals[8].isdigit():
+        console, user, locked = vals[6], vals[7], int(vals[8])
+        gui = console == user and not locked
+        gui_why = (f"console user {console}, ssh user {user}" if console != user else "the screen is locked" if locked
+                   else "the ssh user's console is unlocked")
     return {"runner": remote, "reachable": True, "cores": cores, "load": load, "free_ram_gb": ram, "free_gb": disk, "free_tmp_gb": tmp,
-            "swap_used_gb": swap, "swap_mb": None if swap is None else swap * 1024}
+            "swap_used_gb": swap, "swap_mb": None if swap is None else swap * 1024, "gui": gui, "gui_why": gui_why}
 
 
 def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[int, dict]:
@@ -658,11 +667,12 @@ def heavy(argv) -> bool:
     return len(targets) != 1 or not targets[0].split("::")[0].endswith(".py")
 
 
-def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | None = None) -> tuple[str, str]:
+def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | None = None, gui: bool = False) -> tuple[str, str]:
     """local.flow.one-router: (runner, why) for a command; runner "" when it runs in place (or, for a rung, in its slot's order).
     Light runs in place; heavy goes to the runner whose row (under ROUTE_ROW_S old, not marked down) fits (runner_unfit) with the
     lowest load per core, a `busy` one only when no other fits. Every [check].remote runner is a Mac with Xcode (manager msg-7),
-    so Swift fits any of them. ponytail: when none fits it runs in place; GitHub Actions takes it once ci-actions-2 is in."""
+    so Swift fits any of them. `gui` (a Swift test run): only a runner whose row says its ssh user has the console unlocked fits.
+    ponytail: when none fits it runs in place; GitHub Actions takes it once ci-actions-2 is in."""
     if not (heavy(argv) if heavy_ is None else heavy_):
         return "", "light: runs in place"
     fit, why = [], {}
@@ -674,6 +684,8 @@ def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | Non
             why[name] = "marked down"
         elif w := runner_unfit(r, cfg):
             why[name] = w
+        elif gui and r.get("gui") is not True:
+            why[name] = f"no unlocked GUI session of its ssh user: {r.get('gui_why') or 'no GUI reading'}"
         else:
             fit.append((name in busy, r["load"] / max(1, r["cores"]), name))
     if not fit:
@@ -691,24 +703,31 @@ def runner_rows() -> dict:
     return out
 
 
-def route(argv, cfg: Config, kind: str, busy=(), heavy_: bool | None = None, otherwise: str = "here") -> str:
-    """where() over the latest runner rows, with one `route` row: the command, heavy or not, where (`otherwise` when no runner), why."""
+def route(argv, cfg: Config, kind: str, busy=(), heavy_: bool | None = None, otherwise: str = "here", gui: bool = False) -> str:
+    """where() over the latest runner rows, with one `route` row: the command, heavy or not, needs a GUI session or not, where
+    (`otherwise` when no runner), why."""
     is_heavy = heavy(argv) if heavy_ is None else heavy_
-    place, why = where(argv, cfg, runner_rows(), time.time(), busy, is_heavy)
-    journal.append("route", kind=kind, cmd=shlex.join(map(str, argv))[:300], heavy=is_heavy, where=place or otherwise, why=why[:300])
+    place, why = where(argv, cfg, runner_rows(), time.time(), busy, is_heavy, gui)
+    journal.append("route", kind=kind, cmd=shlex.join(map(str, argv))[:300], heavy=is_heavy, gui=gui, where=place or otherwise, why=why[:300])
     return place
 
 
 
 
-def routed(cfg: Config, argv, kind: str) -> Config:
+def routed(cfg: Config, argv, kind: str, gui: bool = False) -> Config:
     """local.flow.one-router for a rung on `[check].build_remote` (manager msg-7: every Mac runner has Xcode): the router's pick
     (heavy, the other held slots' runners last) as build_remote; build_remote itself when none fits; unchanged without one.
-    ponytail: a routed runner builds in its own derived data under its gate dir, cold on its first build there."""
+    ponytail: a routed runner builds in its own derived data under its gate dir, cold on its first build there.
+    `gui` (the train's Swift tests, manager 2026-12-01 13:05): the pick needs its ssh user's console unlocked, and leads the failover
+    list, from which a runner whose latest row says its GUI session is not usable is dropped."""
     if not cfg.build_remote:
         return cfg
-    pick = route(argv, cfg, kind, busy=_owned(cfg), heavy_=True, otherwise=cfg.build_remote)
-    return replace(cfg, build_remote=pick) if pick else cfg
+    pick = route(argv, cfg, kind, busy=_owned(cfg), heavy_=True, otherwise=cfg.build_remote, gui=gui)
+    if not gui:
+        return replace(cfg, build_remote=pick) if pick else cfg
+    rows = runner_rows()
+    hosts = tuple(h for h in ((pick,) if pick else ()) + _build_hosts(cfg) if h != pick and rows.get(h, {}).get("gui") is not False)
+    return replace(cfg, build_remote=pick or cfg.build_remote, build_remotes=((pick,) if pick else ()) + hosts, night_build_remotes=())
 
 def run_routed(argv, root, cfg: Config) -> int:
     """`builder run -- <cmd>` (local.flow.one-router, manager msg-6): route() decides where; on a runner the tree is shipped, a
@@ -2522,8 +2541,8 @@ def contract_types(repo, base: str, head: str, changed: list[str]) -> set | None
 def other_runner(cfg: Config) -> str:
     """Another build runner than [check].build_remote, for one retry (a `[check].remote` entry); the same one when there is no other."""
     hosts = _build_hosts(cfg)
-    if len(hosts) > 1:  # [check].build_remotes: the second runner of the list
-        return hosts[1]
+    if len(hosts) > 1:  # [check].build_remotes: the first runner of the list that is not build_remote (a routed one may be second)
+        return next(h for h in hosts if h != cfg.build_remote)
     return next((r for r in _runners(cfg) if r != cfg.build_remote), cfg.build_remote)
 
 

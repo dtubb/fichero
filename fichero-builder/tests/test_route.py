@@ -151,3 +151,40 @@ def test_the_build_rung_and_the_trains_swift_tests_go_where_the_router_picks(tmp
     assert [r for r in journal.read() if r["event"] == "route"][-1]["where"] == "air:~/g"
     assert check_tool.routed(replace(cfg, build_remote=""), cfg.swift_tests, "swift-tests").build_remote == "", "no build_remote: never routed"
     assert len([r for r in journal.read() if r["event"] == "route"]) == 3
+
+
+def test_a_swift_test_run_goes_only_to_a_runner_whose_own_user_has_an_unlocked_gui_session(tmp_path, monkeypatch):
+    """Manager 2026-12-01 13:05 (train-20261201-121144: 50 min of NOT RUN on the M4 Air, its console another user's locked session):
+    the probe reads the console user, the ssh user and the screen lock; a Swift test run routes only to a runner whose own user has
+    the console unlocked, its failover list drops a runner whose row says otherwise, and the one retry after a NOT RUN is another Mac."""
+    import time
+    from dataclasses import replace
+    out = {"text": b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1\n"}
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
+    row = check_tool.probe_runner("m4:~/g")
+    assert row["reachable"] and row["gui"] is False and "console user other" in row["gui_why"]
+    out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nowner owner 1\n"
+    assert check_tool.probe_runner("m4:~/g")["gui"] is False, "the console is the ssh user's, but its screen is locked"
+    out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nowner owner 0\n"
+    assert check_tool.probe_runner("m4:~/g")["gui"] is True
+    out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\n"
+    assert check_tool.probe_runner("m4:~/g")["gui"] is None, "no reading"
+
+    rows = {"air:~/g": _row("air:~/g", load=6.0, gui=True), "imac:~/g": _row("imac:~/g", load=5.0, gui=True),
+            "m4:~/g": _row("m4:~/g", load=0.5, gui=False, gui_why="console user other, ssh user owner")}
+    assert check_tool.where(["xcode" + "build", "test"], THREE, rows, 1010.0)[0] == "m4:~/g", "a build needs no GUI session"
+    place, why = check_tool.where(["xcode" + "build", "test"], THREE, rows, 1010.0, gui=True)
+    assert place == "imac:~/g", "the least loaded runner whose own user has the console unlocked"
+    rows["imac:~/g"] = _row("imac:~/g", load=5.0)
+    assert check_tool.where(["xcode" + "build", "test"], THREE, rows, 1010.0, gui=True)[0] == "air:~/g", "no GUI reading: does not fit"
+
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    for n, load, gui in (("air:~/g", 6.0, None), ("imac:~/g", 5.0, True), ("m4:~/g", 0.5, False)):
+        journal.append("runner", **_row(n, load=load, gui=gui, at=time.time()))
+    cfg = replace(THREE, build_remote="m4:~/g", build_remotes=("m4:~/g", "air:~/g", "imac:~/g", "local"), swift_tests=("xcode" + "build",))
+    routed = check_tool.routed(cfg, cfg.swift_tests, "swift-tests", gui=True)
+    assert routed.build_remote == "imac:~/g"
+    assert check_tool._build_hosts(routed) == ("imac:~/g", "air:~/g", "local"), "the pick first; a runner whose row says locked is dropped"
+    assert check_tool.other_runner(routed) == "air:~/g", "the retry after one NOT RUN is the next Mac, never the same one"
+    assert check_tool.other_runner(replace(cfg, build_remote="air:~/g")) == "m4:~/g", "the next one in the list that is not build_remote"
+    assert [r for r in journal.read() if r["event"] == "route"][-1]["gui"] is True
