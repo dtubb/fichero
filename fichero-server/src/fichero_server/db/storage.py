@@ -704,6 +704,9 @@ def resolve_edited_source(
         image = apply_operation(image, op)
     cache.parent.mkdir(parents=True, exist_ok=True)
     save_image_atomically(image, cache, "PNG")
+    for older in cache.parent.glob(f"{doc.id}__p{page}__*.png"):  # one file per page: the earlier edits' copies go (#6834)
+        if older != cache:
+            older.unlink(missing_ok=True)
     return cache
 
 

@@ -447,12 +447,14 @@ network volume, 5,000 pages in one run (the 5,000 figures are the 2,000 figures 
   *Built:* for a page with no text, its thumbnail stage ticks the count, so the count moves as those thumbnails land
   (`_thumbnail_stage`). *Not built:* a page with text still counts when its embed job ends. Test:
   `fichero-server/tests/unit/api/test_post_ingest_derivatives.py`.
-- `importer.scale.edited-image-cache-is-bounded` — **[GAP]** (→ #6834; nearest #1590) an edited page's picture is
+- `importer.scale.edited-image-cache-is-bounded` — **[PARTIAL]** (→ #6834; nearest #1590) an edited page's picture is
   made once per saved edit, off the request, and the copy of an earlier edit is removed when a later one is saved.
   Today `resolve_edited_source` (`db/storage.py`) writes a full-size PNG of the edited page into the project, inside
   the thumbnail or display request that first asks for it, one file per version of the edit chain, and nothing
   removes an older version. Read in the code; the size was measured outside the engine: an 18-megapixel photograph
-  of 4.3 MB becomes a 24.6 MB PNG in 0.83 s, so one crop over 5,000 such pages is about 120 GB.
+  of 4.3 MB becomes a 24.6 MB PNG in 0.83 s, so one crop over 5,000 such pages is about 120 GB. *Built:* saving a later edit's picture removes the earlier versions' files
+  (`resolve_edited_source`; `fichero-server/tests/unit/api/test_edited_image_cache_is_bounded.py`). *Not built:* the
+  picture is still made inside the first request that asks, not off it.
 - `importer.scale.thumbnail-alias-costs-no-space` — **[OK]** each page's thumbnail is one file with two names (a hard
   link), not two copies: 1,000 files for 500 pages, every one with a link count of 2, 92 MB in all
   (`_sync_alias_to_cache`, `db/storage.py`;
@@ -565,8 +567,9 @@ network volume, 5,000 pages in one run (the 5,000 figures are the 2,000 figures 
   an array for each cell (`OriginalsStore.isMissing`). Test to add: 500 linked pages in 5 folders are checked with
   at most one filesystem call a page and one listing a folder, counted; a volume that is not there is one call.
   *Built:* `missing_originals` reads id and path only, lists each folder once and confines it once
-  (`path_security.prepare_roots`), and a volume under /Volumes that is not mounted is one `stat`. *Not built:* the
-  10-second give-up on a volume that does not answer, the app's one ask per open and after a relink, and
+  (`path_security.prepare_roots`), and a volume under /Volumes that is not mounted is one `stat`. *Built:* a listing that does not answer within 10 seconds (`relink.LISTING_DEADLINE_SECONDS`) makes its
+  volume's pages missing and the sentence names the volume
+  (`test_a_volume_that_does_not_answer_is_given_up_on_and_named`). *Not built:* the app's one ask per open and after a relink, and
   `OriginalsStore.isMissing`'s array search; a page the listing does not show still costs the full
   `original_is_there`. Test: `fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`.
 
@@ -780,14 +783,11 @@ from this pass shipped and closed at 177fc6cd3). Everything else stays on #188.
 - `importer.timecoded-transcript-ingest` — **[PARTIAL]** (#975) .srt/.vtt/.sbv ingest as timecoded segments { start_ms, end_ms, speaker?, text } in an artifact of type transcript on the document, with clean dialog (no timestamps, cue numbers or markup) as page_content; whisper/pyannote-style segment JSON parses by the same parse_transcript; plain .txt transcripts stay flat text; pinned by fichero-server/tests/unit/loaders/test_transcript_loader.py. Still owed: routing of .json files to it, the Inspector timecoded panel with click-to-seek, and attaching to a same-basename audio/video parent.
 - `importer.folder-jsonl-corpus-manifest` — **[GAP]** (#1632) a folder holding one `fichero.jsonl` (one line per image/doc with transcript, entities, claims, metadata, images referenced not copied) imports idempotently and resumably through the same importer as the v1 manifest (manifest_import.py handles the JSON manifest only).
 - `importer.merge-portable-library-output` — **[GAP]** (#1651) the output of a portable workflow run elsewhere (a library.duckdb or an IIIF+W3C directory) merges into a target library idempotently through the engine's save paths, upserting by canonical ids (no DuckDB merge path found in the code).
-- `importer.capture-queue-camera-intake` — **[GAP]** (#2353) iPhone/iPad capture queues photos locally to a cached library/folder destination, survives relaunch, and uploads when the paired Mac is reachable and signed in, with no per-photo cataloguing UI.
-- `importer.capture-batches-are-normal-evidence` — **[GAP]** (#2357) a capture batch flows through catalogue, entity, claim and citation generation with provenance back to the original image, enhanced derivative and workflow run, as normal Fichero evidence, not a capture-only record type.
-- `importer.clip-intake` — **[GAP]** (#2364) a URL, web page, document, PDF or page selection can be clipped into a library with source URL, accessed_at and citation metadata, keeping the original snapshot and the clean markdown as separate artifacts (no clip code exists).
-- `importer.clip-is-first-class-material` — **[GAP]** (#2367) a clip is searchable, workflow-processable, citeable and provenance-preserving like any imported document, pinned by a clip-to-workflow integration test.
-- `importer.capture-rules-by-person` — **[GAP]** (#2380) the Mac Settings Capture tab maps each person to a library and a workflow; the device never chooses destination or workflow, the signed-in user determines the rule.
+- Capture and clip behaviours (#2353, #2357, #2364, #2367, #2380, #3280) moved to `importer/capture-and-clip.md` (2026-12-01): the importer spec passed 800 lines, and capture is an entry point with its own settings, queue and contract.
 - `importer.ios-import-is-copy-only` — **[PARTIAL]** (#3282) *Built:* nothing iOS-only names an ingest mode or calls an ingest route; the phone adds through the capture queue's upload, never LINK, which is a macOS bookmark on the engine's filesystem (`fichero-server/tests/unit/scripts/test_ios_never_links_ingest_3282.py`). *Not built:* the engine refusing a LINK from a client-picked path with a typed error (`X-Fichero-Client` is attribution only, never authz, #4469, so it needs a capability answer, not a header check), and the audit that every iOS visual comes from storage endpoints.
-- `importer.capture-upload-is-idempotent` — **[GAP]** (#3280) a mobile capture upload is one idempotent request keyed by a client-generated id, so a retry after a half-finished upload or a post-upload edit never creates a duplicate document (MobileCaptureQueue.swift:197 still does import then update).
 - `import.folder-shows-at-once` — **[PARTIAL]** (#7066; 2026-11-23) app + engine, macOS and iOS. The moment an import (a dropped folder or files, Data ▸ Import…) or a IIIF add is accepted, its folder is in the sidebar, revealed, with a spinner on its row; items fill in as they arrive; the spinner goes when the import finishes; a failed import leaves the row with an error mark and its reason (Inspector, Activity), never a vanished row. The engine creates the destination folder and answers its id before any item is copied or fetched; the app inserts that one row in place (no sidebar reload, #4522). Related: #7040, #4235. *Built:* the folder route makes the destination folder and announces it before answering, and answers `folder_id`; the IIIF add answers `folder_id` with the job id, the folder named for the URL host until the manifest label replaces it; the app marks the row importing (`FolderImportTracker`), opens its ancestors, clears it on the status or job finish, and keeps it marked with the reason on a failure. Not run here: the Swift tests (no build in the worker); the sidebar drawing (spinner, error mark, reveal) is untested beyond the tracker; a corpus or 1.0 archive answers no folder id. *Tests:* `fichero-server/tests/unit/importers/test_folder_shows_at_once.py`; `fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift`.
+- `importer.archive-scale-and-remote-storage` — **[GAP]** (#5544; needs the owner) an import of 80,000 to 400,000 images streams, keeps memory bounded, resumes, and shows progress per folder; originals on another drive, a NAS or S3-compatible storage are referenced, not copied, and reconnect after a move. Test to add: a counted-memory import of a generated 100,000-file tree, and a storage-backend contract test.
+- `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650; needs the owner, marked needs-spec) in the sandboxed app Kreuzberg extracts PDFs through the app's own signed pdfium (symlinked where Kreuzberg looks), so table extraction works with no "libpdfium.dylib Not Opened" dialog. Test to add: the sandboxed-path extraction of a PDF with a table returns the table.
 - `import.dock-drop-folder-reliable` — **[GAP]** (#4182) dropping a folder on the Dock icon imports it cleanly and the sidebar updates live.
 - `import.content-pane-drop-scoped` — **[GAP]** (#4458) the external-file drop target attaches to the content column only, not the whole NavigationSplitView including the sidebar.
 - `importer.alto-multi-page-reads-every-page` — **[OK]** (#5310) a multi-page ALTO file imported on its own brings in every `<Page>` through an `alto.read_pages` used by import_file_as_pages, each page's lines under its own page, as TEI already does; pinned by fichero-server/tests/unit/importers/test_alto_multi_page_reads_every_page.py.
@@ -830,3 +830,16 @@ from this pass shipped and closed at 177fc6cd3). Everything else stays on #188.
 - (#2209) Archivos Nuestros corpus import + library QA is corpus-specific Source Archives work, not a pipeline behaviour.
 - (#4183) Browser extensions (Safari, Chrome, Firefox) and a system share-sheet target to add content to Fichero.
 - (#4184) Full review of drag-in ingestion asymmetries (folders, Finder promises, link/copy/move, progress and errors); likely folds into import specs once reviewed.
+
+## For the owner
+
+Audit of 2026-12-01 over the 36 open issues on the milestone: every one has a behaviour line (here, in `capture-and-clip.md` or in `source/iiif.md`). These need a choice, one line each.
+
+1. **#5544 home.** The issue homes archive scale in `source/iiif.md` and a storage-backend section in `source/synced-folder.md`; its line is here (`importer.archive-scale-and-remote-storage`). Options: keep it here, or split (streaming and memory here, S3/NAS storage in synced-folder). Pick: split.
+2. **#5408 and #5818 look like one defect** ("source not found" in the derivative stage, one on a notebook corpus, one after an intake that copied nothing); each has its own line. Options: close #5408 as a duplicate of #5818, or keep both until that library is re-run. Pick: re-run once, then close #5408 if the cause matches.
+3. **#1798 bilingual transcription.** The fix asked for strips the Spanish half from stored text, which destroys data in a real corpus. Options: strip at import, or keep both halves tagged by language and let extraction read English only. Pick: keep both, tagged.
+4. **#4830 default ON.** The NLP draft layer ships OFF; the ratified default is ON, gated on a Settings row, a purge command in the UI and your look at real output. Options: flip after you review about 20 real pages, or keep OFF until the purge UI ships. Pick: the second (the purge is the way back).
+5. **#1632, #1651, #1646 overlap.** A `fichero.jsonl` corpus manifest, a DuckDB merge and a IIIF+W3C reader are three ways to bring in the same structured output. Options: keep all three, or make IIIF+W3C the one interchange and keep the other two only if a corpus needs them. Pick: IIIF+W3C first (`iiif.import.annotations-become-boxes-and-entities`), the other two wait.
+6. **#3308 and #3280 are labelled blocked** and the issue text does not name the blocker. Options: say what blocks them, or unblock (#3308's behaviour is `importer.bulk-import-activity-visible`, already PARTIAL). Pick: unblock #3308; #3280 waits for the capture milestone.
+7. **#4609 PyMuPDF.** Marked not urgent. Options: schedule before any closed build, or now. Pick: before the first closed build; no step is scheduled in this spec's order.
+8. **Milestone `capture`** (see `capture-and-clip.md`): the new spec declares a milestone that does not exist. Options: create it, or keep these under `importer`. Pick: create it.

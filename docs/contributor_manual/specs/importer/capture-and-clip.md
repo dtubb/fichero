@@ -22,8 +22,8 @@
 > `importer.capture-queue-camera-intake`, `importer.capture-batches-are-normal-evidence`, `importer.clip-intake`,
 > `importer.clip-is-first-class-material`, `importer.capture-rules-by-person`,
 > `importer.capture-upload-is-idempotent` and `importer.url-and-share-in-entry-point`. This spec restates each as
-> `capture.*` with its acceptance. The importer's lines are not edited in this batch (another lane holds that
-> file); they become pointers to this spec when the two are reconciled.
+> `capture.*` with its acceptance. In `importer/importer.md` the first six are now one pointer line to this spec
+> (2026-12-01: that spec passed 800 lines); `importer.url-and-share-in-entry-point` (#2106) is still listed there.
 
 ## Intent (the design)
 
@@ -503,3 +503,6 @@ the lines named.
    otherwise the address, the citation and the clean text it was allowed to read; (c) never a snapshot, only
    the citation. **Pick: (b)** for an agent and (a) for a person (`capture.by-address.engine-fetches-safely`;
    the source rules are `ui/research-agent.md`'s).
+8. **The `capture` milestone does not exist on GitHub.**
+   (a) create it and move #2353, #2357, #2364, #2367, #2380 and #3280 to it from `importer`; (b) keep the six
+   under `importer` and change this spec's milestone line. **Pick: (a)**.
