@@ -44,3 +44,24 @@ def test_the_gate_venv_is_the_last_resort(tmp_path):
 def test_no_python_fails_loudly(tmp_path):
     run, _ = _python(tmp_path)
     assert run.returncode == 1 and "no working python" in run.stderr.lower()
+
+
+def _parent(tmp_path, pid=None):
+    root = tmp_path / "checkout"
+    (root / "scripts").mkdir(parents=True)
+    shutil.copy(SCRIPT, root / "scripts" / SCRIPT.name)
+    py = tmp_path / "py"
+    py.write_text("#!/bin/sh\n")
+    py.chmod(0o755)
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "FICHERO_PYTHON_BIN": str(py)}
+    if pid:
+        env["FICHERO_PARENT_PID"] = pid
+    return subprocess.run(["/bin/zsh", str(root / "scripts" / SCRIPT.name), "--print-parent"], capture_output=True, text=True, env=env)
+
+
+def test_a_passed_parent_pid_reaches_the_engine(tmp_path):
+    assert _parent(tmp_path, "4242").stdout.strip() == "FICHERO_PARENT_PID=4242"
+
+
+def test_no_parent_pid_passes_nothing(tmp_path):
+    assert _parent(tmp_path).stdout.strip() == ""
