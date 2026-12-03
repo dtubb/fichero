@@ -325,7 +325,7 @@ extension LibraryView {
         ExcludeItemsMenuItem(target: target, exclusion: .processing)
         ExcludeItemsMenuItem(target: target, exclusion: .search)
         ExcludeItemsMenuItem(target: target, exclusion: .everywhere)
-        MoveCopyToMenuItems(target: target)
+        MoveCopyToMenu(target: target)
     }
 
     // Run Workflow submenu — workflows grouped by `folderPath` so

@@ -1,0 +1,67 @@
+import Foundation
+import SwiftUI
+
+/// What the menus act on: the selection's ids, the folders to offer, and the one function that does it.
+struct MoveCopyVerbs: Equatable {
+    var ids: [String]
+    var folders: MoveCopyFolders
+    var run: @MainActor (MoveCopyOperation, MoveCopyDestination) -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.ids == rhs.ids && lhs.folders == rhs.folders }
+
+    /// The verbs for `ids` in `library`; `report` receives the words of a refusal or failure.
+    @MainActor
+    static func make(
+        ids: [String], libraryId: String, library: LibraryManager.LibraryReference, steps: WindowSteps?,
+        report: @escaping @MainActor (String) -> Void
+    ) -> MoveCopyVerbs {
+        let documents = sidebarAllCachedDocuments(in: library.documentStore)
+        let folders = MoveCopyFolders.make(
+            documents: documents, recentIds: RecentMoveFolders.ids(libraryId: libraryId)
+        )
+        return MoveCopyVerbs(ids: ids, folders: folders) { operation, destination in
+            Task { @MainActor in
+                let folderId: String
+                switch destination {
+                case .folder(let id):
+                    folderId = id
+                case .newFolder:
+                    do {
+                        folderId = try await library.documentStore.createFolder(name: "New Folder", parentId: nil).id
+                    } catch {
+                        report(error.localizedDescription)
+                        return
+                    }
+                }
+                if let message = await moveCopyItems(
+                    operation, ids: ids, intoFolderId: folderId, library: library, steps: steps
+                ) {
+                    report(message)
+                }
+                RecentMoveFolders.record(folderId, libraryId: libraryId)
+            }
+        }
+    }
+}
+
+/// The words for what `applyLibraryDrop` did in a menu: nil when every item went, else what was refused or failed.
+func moveCopyOutcomeMessage(_ operation: MoveCopyOperation, result: LibraryDropResult) -> String? {
+    let failed = operation == .move && !result.failures.isEmpty ? result.ids.count : result.failures.count
+    guard let summary = sidebarDropOutcomeMessage(
+        applied: result.ids.count - failed, failed: failed, skips: result.skips, verb: operation.pastTense
+    ) else { return nil }
+    return [summary, result.failures.first].compactMap { $0 }.joined(separator: " ")
+}
+
+/// Move or copy `ids` into one folder as ONE undo step; the store is read again after, as a drop does.
+@MainActor
+func moveCopyItems(
+    _ operation: MoveCopyOperation, ids: [String], intoFolderId: String,
+    library: LibraryManager.LibraryReference, steps: WindowSteps?
+) async -> String? {
+    let result = await applyLibraryDrop(
+        operation.dropOperation, draggedIds: ids, intoFolderId: intoFolderId, library: library, steps: steps
+    )
+    await library.documentStore.refresh()
+    return moveCopyOutcomeMessage(operation, result: result)
+}
