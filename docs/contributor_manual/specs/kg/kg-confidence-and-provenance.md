@@ -193,12 +193,20 @@ paid model was used).
   none of its own, and `knowledge._common.stated_confidence` reads a stored figure only when its source is `measured`,
   `rule` or `prior` (`fichero-server/tests/unit/kg/test_confidence_source_is_true.py`). Not built: a Swift test that the
   band draws nothing for an absent figure.
-- `kg.confidence.name-and-mention` — **[GAP]** (→ #6762, #6385) a name's mention carries the
+- `kg.confidence.name-and-mention` — **[PARTIAL]** (→ #6762, #6385) a name's mention carries the
   tagger's or model's score and the confidence fitted from it; the name carries none of its own
   (a name is as sure as its best mention and its decision). Today `KnowledgeEntity` has no
   confidence field, `upsert_entity` takes none, and the score the taggers return
   (`workflows/ner/providers.py`: a constant 0.99 for spaCy, the model's score for a
   token-classification model) is dropped at the door.
+  Built: `write_mentions(score=)` keeps the
+  tagger's own score as `mention_score` on each mention it writes, `extract_entities_only` passes the span's
+  score for a local tagger's names, and the mention record carries it as `score`
+  (`tests/unit/workflows/test_names_as_mentions.py::test_a_taggers_score_is_kept_on_each_of_the_names_mentions`).
+  Not built: the score is the tagger's constant 0.99 for spaCy
+  (`workflows/ner/providers.py`) and the model's own for a token-classification model, not a fitted
+  confidence; a language model's name carries no score; `KnowledgeEntity` has no confidence of its own and
+  `upsert_entity` takes none.
 - `kg.confidence.merge-proposal` — **[PARTIAL]** (#1675, #6280) a proposed merge carries its
   method, its evidence in words, its score, and the confidence that the two are one. Built:
   `EntityMatchCandidate.method`, `reason`, `score`. Not built: one meaning for `score` (it holds

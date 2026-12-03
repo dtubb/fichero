@@ -349,3 +349,26 @@ def test_a_statement_after_the_first_500_characters_is_found_on_the_page(db):
     (claim,) = [db.get(KnowledgeClaim, cid) for cid in claim_ids]
     assert text.index(late) > 500
     assert text[claim.source_char_start:claim.source_char_end] == late
+
+
+@pytest.mark.usefixtures("reader")
+@pytest.mark.asyncio
+async def test_a_taggers_score_is_kept_on_each_of_the_names_mentions(client, db, test_package, page, monkeypatch):
+    """kg.confidence.name-and-mention (#6762): the score the tagger returned for a name is on every mention
+    written for it (`mention_score` on the entity's supporting source, `score` in the mention record), and
+    a model's name, which carries no score, has none."""
+    from fichero_server.export_service import record_mentions
+
+    _run(client, db, page)
+    monkeypatch.setattr(spacy_ner, "_load_pipeline", lambda lang: _Ents([("Juan de Mena", "PER")]))
+    await _entities(test_package, page, LLMConfig(provider="spacy", model=""))
+    (support,) = _entity(client, db, "Juan de Mena")["source_supports"]
+    assert support["mention_score"] == 0.99
+    (record,) = [m for m in record_mentions(db, [page["doc"].id]) if m["canonical_name"] == "Juan de Mena"]
+    assert record["score"] == 0.99
+
+    await _entities(test_package, page, LLMConfig(provider="openai", model="gpt-4o-mini"), _EntitiesOnly(
+        people=[_EntityOnly(name="Pedro Ruiz", aliases=[])]))
+    for support in _entity(client, db, "Pedro Ruiz")["source_supports"]:
+        assert "mention_score" not in support
+    assert all(m["score"] is None for m in record_mentions(db, [page["doc"].id]) if m["canonical_name"] == "Pedro Ruiz")

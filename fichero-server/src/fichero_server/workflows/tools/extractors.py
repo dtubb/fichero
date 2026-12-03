@@ -2439,9 +2439,11 @@ def write_mentions(
     *,
     name: str,
     page_label: str | None = None,
+    score: float | None = None,
 ) -> int:
     """Write the entity's mentions on this page: one supporting source per span of `text`, on its line when
-    `lines` has one. A span already recorded is rewritten (a page tied since names its line now). No spans:
+    `lines` has one. `score` is the tagger's own score for the name, kept as `mention_score` on each mention
+    written (none when the maker returned none). A span already recorded is rewritten (a page tied since names its line now). No spans:
     the name is kept unanchored with `mention_unanchored_reason`, unless the entity already has a mention on
     this page. Returns the number of mentions on a line."""
     from fichero_server.models.knowledge import KnowledgeEntity, SourceSupport
@@ -2464,7 +2466,8 @@ def write_mentions(
             on_lines += anchor is not None
             new.append(SourceSupport(source_document_id=document_id, source_page_label=page_label,
                                      source_excerpt=text[start:end], source_char_start=start,
-                                     source_char_end=end, source_anchor=anchor))
+                                     source_char_end=end, source_anchor=anchor,
+                                     **({} if score is None else {"mention_score": score})))
         keys = {(start, end) for start, end in spans}
         kept = [s for s in supports if s.source_document_id != document_id or (
             (s.source_char_start, s.source_char_end) not in keys

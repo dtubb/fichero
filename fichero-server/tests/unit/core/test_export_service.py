@@ -745,3 +745,34 @@ def test_claim_export_reads_an_old_llm_figure_as_unmeasured_and_keeps_a_measured
     measured = KnowledgeClaim(text="b", confidence=0.7, confidence_source="measured")
     assert claim_record_columns(old)["confidence"] is None
     assert claim_record_columns(measured)["confidence"] == 0.7
+
+
+def test_export_parquet_mentions_have_the_same_columns_empty_and_with_rows(db, tmp_path):
+    """kg.confidence.name-and-mention (#6762): the mention's `score` is a column of the mentions file
+    whether or not the export holds any mention."""
+    import duckdb
+
+    from fichero_server.workflows.tools.extractors import write_mentions
+
+    empty_root = Document(id="no-mentions", name="Empty", doc_type=DocType.folder)
+    db.save(empty_root)
+    export_parquet(db, tmp_path / "empty", target_id=empty_root.id)
+
+    page = Document(id="mention-page", name="Folio 1", doc_type=DocType.file, file_type=FileType.text)
+    db.save(page)
+    entity = KnowledgeEntity(canonical_name="Pedro Ruiz", entity_type=EntityType.person)
+    db.save(entity)
+    write_mentions(db, entity.id, page.id, "Pedro Ruiz", [(0, 10)], [], name="Pedro Ruiz", score=0.99)
+    export_parquet(db, tmp_path / "populated", target_id=page.id)
+
+    with duckdb.connect() as connection:
+        def columns(output_dir):
+            return {row[0] for row in connection.execute(
+                "DESCRIBE SELECT * FROM read_parquet(?)", [str(output_dir / "mentions.parquet")]).fetchall()}
+
+        empty_columns, populated_columns = columns(tmp_path / "empty"), columns(tmp_path / "populated")
+        (score,) = connection.execute(
+            "SELECT score FROM read_parquet(?)", [str(tmp_path / "populated" / "mentions.parquet")]).fetchone()
+
+    assert score == 0.99
+    assert empty_columns == populated_columns

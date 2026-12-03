@@ -201,6 +201,7 @@ def record_mentions(db: Database, document_ids: Iterable[str]) -> list[dict[str,
                 "support_basis": getattr(support.support_basis, "value", support.support_basis),
                 "made_by": made_by,
                 "confidence": support.support_confidence,
+                "score": extra.get("mention_score"),
                 "curation_state": curation_state,
             })
     out.sort(key=lambda m: (m["document_id"], m["char_start"] is None, m["char_start"] or 0, m["entity_id"]))
@@ -1889,6 +1890,7 @@ def _write_parquet_records(
             "support_basis": None,
             "made_by": None,
             "confidence": None,
+            "score": None,
             "curation_state": None,
         },
     }
