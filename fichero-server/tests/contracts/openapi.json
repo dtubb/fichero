@@ -95065,6 +95065,12 @@
             "type": "array",
             "title": "Reasons"
           },
+          "train_first": {
+            "type": "string",
+            "nullable": true,
+            "title": "Train First",
+            "description": "set where the chosen reader's measured error on the project's script is over 30%: the sentence offering to correct pages and train first"
+          },
           "gap": {
             "type": "string",
             "nullable": true,
