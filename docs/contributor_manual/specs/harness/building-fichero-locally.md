@@ -5287,7 +5287,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   after; in place (light, none fits, or the runner is down) a heavy command holds this machine's heavy lock. One `ran` row
   (where, exit code); the command's exit code is the CLI's. ponytail: GitHub Actions as a place to run, once
   ci-actions-2 is in. Tests: `fichero-builder/tests/test_route.py`.
-- `local.flow.swift-tests-need-an-unlocked-gui` [GAP] (#6589; the manager 2026-12-01 13:05: train-20261201-121144 retried
+- `local.flow.swift-tests-need-an-unlocked-gui` [OK] (#6589; built 2026-12-02; the manager 2026-12-01 13:05: train-20261201-121144 retried
   NOT RUN on the M4 Air for 50 min, its console another user's locked session) — the runner probe reads the console user
   (`stat -f %Su /dev/console`), the ssh user and the screen lock (`CGSSessionScreenIsLocked` in `ioreg -n Root -d1`); a
   runner row's `gui` is true only when the ssh user owns the console and no screen is locked. The train's Swift tests ask the
