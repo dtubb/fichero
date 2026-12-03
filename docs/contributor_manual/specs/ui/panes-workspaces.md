@@ -323,7 +323,7 @@ starting a new one.
   at HEAD: `StatusIslandMessage.budget`/`.declaredMaxWidth`, `.authoredMessages` (the
   app-authored strings held to budget by test), and `.shortForm(_:)` (a named, tested seam
   that cuts every island line in the middle, never a silent SwiftUI clip) all
-  exist (`StatusIslandToolbarItem.swift:156-222`). Pinned:
+  exist (`StatusIslandToolbarItem.swift:159-219`). Pinned:
   `StatusIslandMessageBudgetTests`, the middle cut by
   `StatusIslandMessageBudgetTests::aLongItemNameKeepsItsEnd`.
 - `panes.status-island.errors-are-short-and-typed` — **[PARTIAL]** (#4269) the content area
