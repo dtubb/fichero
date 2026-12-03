@@ -34,5 +34,5 @@ def test_three_edits_leave_one_cached_file(db):
         made = resolve_edited_source(doc, db)
         assert Image.open(made).size == (width, 10)
 
-    cached = list((db.path.parent / "storage" / "edited").rglob(f"{doc.id}__p1__*.png"))
+    cached = list((db.path.parent / "storage" / "edited" / doc.id[:2]).glob(f"{doc.id}__p1__*.png"))
     assert cached == [made]
