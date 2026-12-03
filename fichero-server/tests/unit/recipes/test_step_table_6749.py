@@ -81,7 +81,7 @@ def test_a_step_with_no_scorer_is_refused_naming_the_steps_that_have_one(db, tmp
         bakeoff.step_table(db, tmp_path, "find-names-tag-words")
 
 
-def test_a_model_evaluated_only_on_uncorrected_pages_is_not_a_row(db, tmp_path, pages, folder):
+def test_a_model_evaluated_only_on_uncorrected_pages_is_not_a_row(db, tmp_path, pages, folder):  # noqa: F811
     plain = [_made_page(db, tmp_path, f"u{i}", folder) for i in range(2)]
     _keep(PPOCR, pages, 2, 10)
     _keep(MEDIEVAL, plain, 1, 10)
