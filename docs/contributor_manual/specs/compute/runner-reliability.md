@@ -502,7 +502,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   against the real log fixtures in `tests/fixtures/engine_logs/`. Tests:
   `fichero-server/tests/unit/api/test_bug_report_is_redacted_6354.py` (a traceback with a home path, an API key in a
   URL, a bearer header and a page's text in an exception message: none of them in the report; the fixtures' lines).
-- `run.fail.bug-report-destination` [GAP] (#6354; question 2 RULED by the owner 2026-11-08) — the report is SAVED on this Mac and the owner sends it: Save Bug Report… writes the `.zip` of the three parts through the Save panel (default name `fichero-bug-<date>-<kind>.zip`, in the folder the person chooses), and the alert then offers Reveal in Finder and the maintainer's address to attach it to; nothing leaves the Mac automatically, no upload, no mail composed without the person, no telemetry; the engine route stays the one source of the report. Tests: `RunBugReportTests` (the zip is written where chosen and nothing is sent; the reveal shows the file; a run with no network behaves the same).
+- `run.fail.bug-report-destination` [PARTIAL] (#6354; built: `RunBugReportArchive.zip`/`save`, `RunBugReportTests`; not built: the Save panel and Reveal in Finder;; question 2 RULED by the owner 2026-11-08) — the report is SAVED on this Mac and the owner sends it: Save Bug Report… writes the `.zip` of the three parts through the Save panel (default name `fichero-bug-<date>-<kind>.zip`, in the folder the person chooses), and the alert then offers Reveal in Finder and the maintainer's address to attach it to; nothing leaves the Mac automatically, no upload, no mail composed without the person, no telemetry; the engine route stays the one source of the report. Tests: `RunBugReportTests` (the zip is written where chosen and nothing is sent; the reveal shows the file; a run with no network behaves the same).
 
 ### H. The app: an alert that says what happened and what to do (carried from the former failure-alerts spec, 2026-11-18)
 
@@ -516,16 +516,16 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `fichero/Tests/Unit/general/Views/RunFailureAlertTests.swift` (buttons from each served kind in the engine's order;
   a cap kind builds a `CloudRefusalPrompt` whose resend resumes the run; an `unexpected` failure offers the report first;
   no kind ever shows the raw `detail` in the message).
-- `run.fail.one-alert-per-attempt` [GAP] (#6354) — the app alerts once per `id@failed_at` (`ActivityErrorWindow.seenKey`),
+- `run.fail.one-alert-per-attempt` [PARTIAL] (#6354; built: `RunFailureLedger` (fresh, markSeen, seen set kept in UserDefaults), `RunFailureLedgerTests`; not built: `ContentView` raising the alert from it) — the app alerts once per `id@failed_at` (`ActivityErrorWindow.seenKey`),
   records the key as seen when the alert is dismissed or acted on, keeps the seen set across launches with the ledger's,
   and never alerts for a failure older than an hour at launch or already seen; a retry that fails again alerts again.
   Tests: `fichero/Tests/Unit/general/Models/RunFailureLedgerTests` (the same failure listed by two polls alerts
   once; a relaunch with the key seen alerts nothing; a new `failed_at` alerts).
-- `run.fail.alerts-coalesce-by-cause` [GAP] (#6354) — several runs failing within a minute for one cause and provider
+- `run.fail.alerts-coalesce-by-cause` [PARTIAL] (#6354; built: `RunFailureLedger.groups`, tested; not built: the alert acting on all ids) — several runs failing within a minute for one cause and provider
   (`no-credit`, `key-refused`, `rate-limited`, `network`) raise one alert naming them ("3 runs stopped: <Provider> has no
   credit left…") with the same buttons; `retry` retries them all. Tests:
   `fichero/Tests/Unit/general/Models/RunFailureLedgerTests` (three `no-credit` failures, one alert, three ids).
-- `run.fail.alert-reaches-a-background-app` [GAP] (#6354; question 3) — when the app is not active the same words go
+- `run.fail.alert-reaches-a-background-app` [PARTIAL] (#6354; built: `RunFailureNotification` content, tested; not built: `UNUserNotificationCenter` and the press handler;; question 3) — when the app is not active the same words go
   out as a user notification (`UNUserNotificationCenter`, asked for once, the first time a run fails); pressing it
   opens the Activity window on the run and raises the alert. With permission refused, the alert waits for the app to
   come to the front. Tests: `fichero/Tests/Unit/general/Models/RunFailureNotificationTests` (the notification's
@@ -536,14 +536,14 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   choice (Set Up's step for a recipe run, the workflow's model for a hand run), `reconnect` runs
   `engine.silent.originals-one-press-reconnect`'s picker, `report-bug` the flow in D. Tests:
   `fichero/Tests/Unit/general/Views/RunFailureAlertTests.swift` (each action calls its one route on a stub client).
-- `run.fail.activity-says-the-kind` [GAP] (#6354) — a failed row in Activity (DONE TODAY's line, the popover's error
+- `run.fail.activity-says-the-kind` [PARTIAL] (#6354; built: `ActivityJob.failureLine`, tested; not built: the three Activity surfaces reading it) — a failed row in Activity (DONE TODAY's line, the popover's error
   line, the opened run's heading) says the failure's `words` first and its `fix` under them, from `failure`, falling back
   to `reason` for a row with none (an engine from before this); the opened run has the same action buttons as the
   alert. Tests: `fichero/Tests/Unit/general/Models/ActivityRowFailureWordsTests`.
 
 ### I. Sending the bug report (carried from the former failure-alerts spec, 2026-11-18)
 
-- `run.fail.report-shows-then-sends` [GAP] (#6354) — "Send a Bug Report…" asks the engine for the report, shows its
+- `run.fail.report-shows-then-sends` [PARTIAL] (#6354; built: `RunBugReportArchive.preview`, tested; not built: the sheet and the call to the route) — "Send a Bug Report…" asks the engine for the report, shows its
   title, body and the names of its attachments, says in one line what is left out (paths, keys, your pages' text), and
   only then saves it (owner 2026-11-08: Save Bug Report…, a `.zip` of the three parts, through the Save panel; the
   owner sends it, nothing leaves the Mac by itself). Tests: `fichero/Tests/Unit/general/App/RunBugReportTests` (the preview text is the engine's;
