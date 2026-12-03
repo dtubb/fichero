@@ -258,6 +258,10 @@ paid model was used).
   source; evidential weight is `corroboration_count`, `weighted_corroboration_count` and the
   triangulation band (`knowledge/triangulation.py`: two sources corroborated, three
   triangulated), shown as "three sources agree, one differs" (`kg.read.confidence-visible`).
+  Built: `_merge_corroborating_claim` folds the supports and counts and leaves `confidence`,
+  `confidence_source` and the evidential figure as the first source left them (pinned by
+  `fichero-server/tests/unit/kg/test_corroboration_is_not_extraction_confidence.py`). Not built:
+  the "three sources agree, one differs" display.
 - `kg.confidence.makers-agree` — **[GAP]** (#6386, → #6764) when two INDEPENDENT makers (the tagger
   and a model; two different models) produce the same mention (same stretch, same type) or the
   same statement (same subject, verb, object and line), the row keeps one attribution step per
@@ -284,9 +288,10 @@ paid model was used).
   rejected, merged, linked and "not the same as" are states with who and when; the card shows
   "confirmed by a person" or "rejected", never 100% or 0%; a decided row is exempt from every
   threshold (a confirmed row is always shown, a rejected one never drawn). Built: the states,
-  the audited routes, rules that survive re-import (`kg.resolve.decision-remembered`). Broken
-  today: demoting a statement rewrites its number (`min(confidence, 0.2)` in
-  `claim/curation.py` and `save_claim`), so a decision is stored as a fake measurement; and
+  the audited routes, rules that survive re-import (`kg.resolve.decision-remembered`). Built: a
+  demote rule (`save_claim`, `merge_dedup_only`) and the trivial-claim pruner (`claim/curation.py`,
+  `merge_dedup_only`) set the rejected state and keep the stored figure (pinned by
+  `fichero-server/tests/unit/kg/test_demote_keeps_the_figure.py`). Broken today:
   `claim.transition` accepts a machine actor (#5416).
 - `kg.confidence.corrections-override` — **[OK]** a person's correction of a statement's
   subject, verb, object, date or place replaces the machine's value, is audited, and a later run
