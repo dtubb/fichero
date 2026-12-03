@@ -167,8 +167,11 @@ the other deleted; Stage 1 does that before anything else is built on the import
   the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a
   missing library is a PDF with no text and no reason.
 - `importer.pdf-import-from-link-and-drop` — **[PARTIAL]** (#2386) a PDF imports by link and by drop, each page a
-  page. *Built:* PDFs import through the same file and folder paths as every other file. *Not built:* no test
-  pins a PDF by link and a PDF by drop, and the path on iPad is unchecked.
+  page. *Built:* PDFs import through the same file and folder paths as every other file; a dropped PDF is a `pdf`
+  document holding the text of every page, as a copy and as a link
+  (`fichero-server/tests/unit/importers/test_a_dropped_pdf_imports.py`). *Not built:* import from a web address
+  (`importer.url-and-share-in-entry-point`, #2106); the drop in the running app is untested, and the path on iPad
+  is unchecked.
 
 ### Dropping onto the app
 
