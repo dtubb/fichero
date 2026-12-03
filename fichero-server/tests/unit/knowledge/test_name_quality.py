@@ -145,3 +145,26 @@ def test_the_joined_text_maps_every_line_back_to_the_page_text():
     # The dropped hyphen is not in the first line's stretch; double spaces and tabs are kept as written.
     assert moved == ["hubiera muerto el 1.º de Ene", "ro de   1910\ty", "su esposa"]
     assert joined.original == page
+
+
+@pytest.mark.parametrize("name", [
+    "siglo XVII", "Siglo XVIII", "s. XIX", "ayer", "Hoy", "el martes", "tres de mayo", "veinticinco de julio",
+    "Cinco de Mayo",
+])
+@pytest.mark.parametrize("kind", ["person", "location", "organization", "event"])
+def test_a_century_a_relative_day_a_weekday_and_a_date_in_words_are_not_names(name, kind):
+    assert usable_entity_name(name, kind) is None
+
+
+@pytest.mark.parametrize("name", ["Martes", "Domingo"])
+def test_a_lone_weekday_is_refused_for_a_place_and_kept_for_a_person(name):
+    assert usable_entity_name(name, "location") is None
+    assert usable_entity_name(name, "person") == name
+
+
+@pytest.mark.parametrize("name,kind", [
+    ("Calle Cinco de Mayo", "location"), ("Primero de Mayo", "location"), ("Batalla del Siglo", "event"),
+    ("Hoyos", "person"), ("Colegio Siglo XXI", "organization"),
+])
+def test_names_that_hold_a_date_word_are_kept(name, kind):
+    assert usable_entity_name(name, kind) == name
