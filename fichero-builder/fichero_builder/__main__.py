@@ -60,7 +60,7 @@ def tomllib_land_branch(pinned) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="builder")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    r = sub.add_parser("run", help="start a worker through the start path and watch its session file")
+    r = sub.add_parser("run", help="start a worker through the start path and watch its session file; `builder run -- <cmd>` runs a command where the router picks (local.flow.one-router)")
     r.add_argument("--worktree", required=True)
     r.add_argument("--brief", required=True, help="file holding the brief text")
     r.add_argument("--root", default=str(Path.cwd()))
@@ -307,7 +307,13 @@ def main(argv=None) -> int:
     sp.add_argument("--issue", type=int, required=True), sp.add_argument("--out", required=True), sp.add_argument("--gh", default="gh")
     sp.add_argument("--root", default=str(Path.cwd()), help="the checkout holding harness.toml and the spec template")
     sp.add_argument("--state", help="where the journal lives (default: the owner's journal dir)")
-    a = ap.parse_args(argv)
+    args = sys.argv[1:] if argv is None else list(argv)
+    if args[:2] == ["run", "--"]:  # local.flow.one-router (manager msg-6): the builder decides where the command runs
+        if not args[2:]:
+            print("REFUSED: builder run -- <command>")
+            return 2
+        return check_tool.run_routed(args[2:], Path.cwd(), check_tool.load(check_tool.pinned_root(Path.cwd())))
+    a = ap.parse_args(args)
     if a.cmd == "milestone":
         import tomllib
 

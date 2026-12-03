@@ -37,7 +37,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, train, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, train, watcher, work, worker_cli
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -145,6 +145,7 @@ def moved_on(lane: dict, left: str) -> None:
 
 
 RETRY_NOTE = "Retried by the manager:"
+QUOTED_ALERT = (RETRY_NOTE, "Sent back by the manager:", "QUESTION")  # lines that quote an alert's text, never the brief's ask
 
 
 def brief_of(s: dict) -> str:
@@ -1044,8 +1045,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             if s["state"] == "sent":
                 s["restarts"] += 1
                 if s["restarts"] > RESTARTS:
-                    return block(s, f"the worker ended {end!r} {s['restarts']} times on this step")
-                move(s, "queued", f"the worker ended {end!r}: a new session next tick")
+                    return start_error_block(block, lane, s, f"the worker ended {end!r} {s['restarts']} times on this step", procs.last_output(lane))
+                start_backoff(lane, s, f"the worker ended {end!r}")
+                move(s, "queued", f"the worker ended {end!r}: a new session after {s['start_after'] - _now():.0f} s")
                 return True
     if h is None and (s["state"] == "sent" or (s["state"] == "queued" and lane["feed"])):  # no handle: this loop restarted; the old session may be up
         mismatch = "" if s["state"] != "sent" else (f"the session was sent step {lane.get('session_step') or '-'}, the queue is at {s['step']}" if lane.get("session_step") != s["step"]
@@ -1108,6 +1110,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         s["trees"], s["trees_at"] = procs.trees(_others(lane, handles, procs)), time.strftime("%Y-%m-%dT%H:%M:%S")  # before the worker can move anything
         try:
             if h is None:
+                if _now() < s.get("start_after", 0):  # #6589: a failed start waits out its backoff
+                    return True
                 if _working(handles) >= workers_n or _in_flight_full(lane, s, workers_n):
                     return True
                 if procs.free_gb is not None and DISK_FLOOR_GB[0] and (free := procs.free_gb()) < DISK_FLOOR_GB[0] and procs.thin is not None \
@@ -1208,8 +1212,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                     return _refused_block(block, s, refused, tail)
                 s["restarts"] += 1
                 if s["restarts"] > RESTARTS:
-                    return block(s, f"the step lost its session {s['restarts']} times", evidence=tail)
-                move(s, "queued", "no session was at work on it: a new session next tick")
+                    return start_error_block(block, lane, s, f"the step lost its session {s['restarts']} times", tail, evidence=tail)
+                start_backoff(lane, s, "no session was at work on it")
+                move(s, "queued", f"no session was at work on it: a new session after {s['start_after'] - _now():.0f} s")
                 return True
             if live is True and lane.get("sent_misses"):
                 lane["sent_misses"] = 0
@@ -1225,6 +1230,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             with q.open("a") as f:
                 f.write(f"REPEAT: {row['waiting']}\n")
             _park(lane, s, f"asked again with no answer: {row['waiting'][:200]}")
+            journal.append("auto", rule="waiting-repeat-parks", lane=lane["id"], step=s["step"], detail=f"the same blocker asked again: parked, no new alert: {row['waiting'][:200]}")
             store(lane)
             return True
         if row.get("waiting"):  # #6855: the worker ended its turn with `WAITING: <question>`: one ask alert, and the step waits for an answer
@@ -1680,7 +1686,11 @@ def intake_sha(lane: dict, branch: str, commits: int, hours: float, now: float |
 
 def brief_preflight(text: str, lane_id: str, gh_ok: bool = False) -> list[str]:
     """#6495 (run.loop-brief-preflight): what a managed worker, the jail user, cannot do that this brief asks for, each with what
-    to put in the brief instead (short: an alert's text is one line). ponytail: three regexes; a fourth kind when one turns up."""
+    to put in the brief instead (short: an alert's text is one line). ponytail: three regexes; a fourth kind when one turns up.
+    A line that quotes an alert (the retry note, a send-back, a QUESTION) is not scanned: gains-auto item 15, masterplan-1 alerts
+    2878/2879, the retry note quoted `gh (gh issue list)` and every retry was refused on its own quote. The owner's brief and the
+    manager's new text (`Note:`, `Answer:`) still are."""
+    text = "\n".join(ln for ln in text.splitlines() if not ln.startswith(QUOTED_ALERT))
     out = []
     if m := OWNER_PATH.findall(text):
         out.append(f"owner paths ({', '.join(dict.fromkeys(x.rstrip('.') for x in m))}): paste their text in")
@@ -2484,6 +2494,41 @@ WORKER_CLI_S = 3600
 WORKER_CLI_HELD_S = 300
 START_SLOW_S = 2700  # a start whose own process still lives (the index build before `builder run`) has this long to open its window
 START_GRACE_S = 300  # a sent step's session this young may have no window, process id or watcher yet: a restarted loop waits for it
+START_BACKOFF_S = 60  # #6589 gains-auto: the first restart of a failed start waits this long, each further one twice the last
+
+
+def start_backoff(lane: dict, s: dict, why: str) -> None:
+    """#6589 gains-auto: a worker start that failed (its session gone, no session in its window) is started again after
+    START_BACKOFF_S * 2**(restarts - 1), not at the next tick; one `recover` row (rule start-backoff)."""
+    wait = START_BACKOFF_S * 2 ** (s["restarts"] - 1)
+    s["start_after"] = _now() + wait
+    journal.append("recover", rule="start-backoff", lane=lane["id"], step=s["step"], wait_s=wait, restarts=s["restarts"], detail=f"{why}: started again after {wait} s")
+
+
+START_ERRORS = (("tmux", re.compile(r"\btmux\b|no server running|can't find (?:pane|window|session)", re.I)),
+                ("sign-in", re.compile(r"/login|sign.?in|log.?in|oauth|unauthori[sz]ed|\b401\b|credential", re.I)),
+                ("session-gone", re.compile(r"\bsession\b.{0,20}\b(?:gone|ended|not found|died)\b|\bno session\b", re.I)))
+
+
+def start_error_class(tail: str) -> str:
+    """#6589 gains-auto: the class of a failed start's last output: tmux, sign-in, session-gone, or other."""
+    return next((name for name, rx in START_ERRORS if rx.search(tail or "")), "other")
+
+
+def start_error_block(block, lane: dict, s: dict, why: str, tail: str, evidence: str = "") -> bool:
+    """#6589 gains-auto: a step past RESTARTS blocks naming its start error class; while an alert of that class is open, the block
+    is quiet and one `recover` row (rule start-error-one-alert) names that alert, so N lanes dying on one cause are one alert."""
+    cls = start_error_class(tail)
+    why, mark = f"{why} (start error class: {cls})", f"(start error class: {cls})"
+    rows = journal.read()
+    answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
+    if same := next((r["id"] for r in rows if r.get("event") == "alert" and r["id"] not in answered and mark in r.get("what", "")), None):
+        journal.append("recover", rule="start-error-one-alert", lane=lane["id"], step=s["step"], error_class=cls, alert=same,
+                       detail=f"{why}: alert {same} is open for this class")
+        return block(s, why, evidence=evidence, quiet=True)
+    return block(s, why, evidence=evidence)
+
+
 QUICK_GONE_S = 60  # a session that ends 'gone' this soon is probed for a revoked sign-in at the next tick
 WORKER_CLI_AT = [0.0]  # in memory: so the first tick after a start checks
 
@@ -3047,7 +3092,8 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     waiting = _under_first([(x, s) for x, s in _waiting_for_train() if not s.get("train_id") and not s.get("train_wait_land")])  # a step another train holds is not taken twice; a held one is rebased first
     keys = {f"{x['id']}/{s['step']}" for x, s in waiting}
     waiting = _under_first([(x, s) for x, s in waiting if not set(_after_no_cycle(waiting).get(f"{x['id']}/{s['step']}", ())) & keys])  # it merges after the step it conflicts with
-    if not train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0]) or (base_tid and len(waiting) < TRAIN[0].min_steps):
+    if not (any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], RECENT[-5:])) \
+            or (base_tid and len(waiting) < TRAIN[0].min_steps):
         return
     size = min(TRAIN_SIZE[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
     # 2026-11-27 07:05-10:15: trains of 1-2 (the size halves after each non-green) took the same front steps in queue order every time
@@ -3063,6 +3109,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             st = next(y for z in lanes if z["id"] == x["id"] for y in z["steps"] if y["step"] == s["step"])
             st["train_id"], st["train_pos"] = tid, i
             st["train_rides"] = st.get("train_rides", 0) + 1
+            st.pop("train_due", None)
             if base_tid:
                 st["train_base"] = base_tid  # it lands only after every step of that train
             else:
@@ -3105,10 +3152,11 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 res = train.Result(id=tid, steps=res.steps, again=list(res.steps), result="cancelled")
         TRAIN_DONE[tid] = res
         train.CANCEL.pop(tid, None)
-        RECENT.append(res.result)
-        del RECENT[:-5]
-        TRAIN_SIZE[0] = train.next_size(size, res.result, TRAIN[0])
-        _train_memory(save_it=True)
+        if res.result != "cancelled":  # local.train.speculative-cancel-is-no-result: its base's own result is already counted
+            RECENT.append(res.result)
+            del RECENT[:-5]
+            TRAIN_SIZE[0] = train.next_size(size, res.result, TRAIN[0])
+            _train_memory(save_it=True)
         apply_train(res, spec)
     if base_tid:
         def base_failed(b=base_tid) -> str:  # it stops at its next run once the first train has a result that is not all landed
@@ -3160,6 +3208,8 @@ def apply_train(res: train.Result, spec: list) -> None:
                     st["train_back"] = {"ok": False, **res.back[key]}
                 else:
                     st.pop("train_id", None)
+                    if res.result == "cancelled":  # its base did not land: it boards the next train at once (speed idea 4)
+                        st["train_due"] = res.id
                     continue
                 journal.append("queue", lane=lane["id"], step=st["step"], state="train-cleared" if key in res.landed else "train-sent-back",
                                detail=f"{res.id}: " + ("green; lands in train order" if key in res.landed else res.back[key]["why"][:200]))
@@ -3167,6 +3217,7 @@ def apply_train(res: train.Result, spec: list) -> None:
 
 
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
+    workers_n = WRITERS[0] or workers_n  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick
     workers_n = min(workers_n, LANES_CAP[0]) if LANES_CAP[0] else workers_n  # local.loop.from-roadmap: the phase's lane count
     busy = False
     DISK_HELD.clear()
@@ -3223,7 +3274,7 @@ WAIT_TOLD: set = set()  # (lane, head) whose `waiting-for-worker` row this proce
 BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for them
 
 
-PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
+PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "lanes_max", "lanes_min")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
 
 
 def code_mark(root="") -> tuple:
@@ -3296,6 +3347,59 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
     work.SLOTS[0] = n
     return n
 
+
+LANES_MAX: list = [0]  # [loop].lanes_max: the owner's ceiling on writers that follow the checks; 0 = off, workers_n as started
+WRITERS: list = [0]  # local.flow.writers-follow-the-checks: this tick's writer count; 0 = workers_n as started
+LANES_MIN: list = [1]  # [loop].lanes_min: the floor the writers never go under
+SWAP_UNREAD: list = [False]  # the swap could not be read last tick (one row a spell)
+CHECK_WAITING = ("done", "said-done", "checking")  # a step waiting for (or in) its check
+LOAD_PER_CORE_MAX = 1.5
+
+
+def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None = None, spent: float | None = None,
+                    swap_mb: float | None = None) -> int:
+    """local.flow.writers-follow-the-checks (#6589): with `[loop].lanes_max`, the writers go up one while the steps waiting for a check
+    are fewer than the ladder slots (`slots`, or `[check].parallel`), the load per core is under LOAD_PER_CORE_MAX, the swap in use is
+    under half SWAP_MB_MAX and today's spend is under `[spend].day_usd`; down one when the waiting steps reach twice the slots, the
+    load per core reaches twice LOAD_PER_CORE_MAX or the swap is over SWAP_MB_MAX; within [`[loop].lanes_min`, lanes_max]. Only the
+    start gate in tick_lane reads the count, so a lower one never stops a running writer. One `capacity` row per change, with its reason."""
+    if not LANES_MAX[0]:
+        WRITERS[0] = 0
+        return 0
+    floor = min(max(1, LANES_MIN[0]), LANES_MAX[0])
+    cur = min(max(WRITERS[0] or workers_n, floor), LANES_MAX[0])
+    if not slots:
+        try:
+            slots = check_tool.load(check_tool.pinned_root(root)).parallel
+        except (OSError, ValueError, TypeError, tomllib.TOMLDecodeError):  # count_slots wrote its own row: the writers hold
+            return WRITERS[0]
+    waiting = sum(1 for x in load() for s in x["steps"] if s["state"] in CHECK_WAITING)
+    per_core = os.getloadavg()[0] / (os.cpu_count() or 1) if per_core is None else per_core
+    spent = watcher.spent_today(journal.read_cached(), time.strftime("%Y-%m-%d")) if spent is None else spent
+    if swap_mb is None:
+        swap_mb = budget.swap_mb()
+        if swap_mb is None and not SWAP_UNREAD[0]:  # one row a spell; the writers never go up while it lasts
+            journal.append("capacity", state="swap-unread", detail="`sysctl -n vm.swapusage` gave no `used`: the writers do not go up")
+        SWAP_UNREAD[0] = swap_mb is None
+    cap = float(watcher.table(root).get("day_usd", 0) or 0)
+    new, reason = cur, ""
+    if waiting >= 2 * slots:
+        new, reason = cur - 1, f"checks behind: {waiting} step(s) wait for {slots} check slot(s)"
+    elif per_core >= 2 * LOAD_PER_CORE_MAX:
+        new, reason = cur - 1, f"load: {per_core:.2f} per core"
+    elif swap_mb is not None and swap_mb > budget.SWAP_MB_MAX:
+        new, reason = cur - 1, f"swap: {swap_mb:.0f} MB in use"
+    elif (waiting < slots and per_core < LOAD_PER_CORE_MAX and swap_mb is not None and swap_mb < budget.SWAP_MB_MAX / 2
+          and (not cap or spent < cap)):
+        new, reason = cur + 1, f"room: {waiting} step(s) wait for {slots} check slot(s)"
+    new = min(max(new, floor), LANES_MAX[0])
+    if new != (WRITERS[0] or workers_n):
+        reason = reason or f"bounds: [{floor}, {LANES_MAX[0]}]"
+        journal.append("capacity", writers=new, was=WRITERS[0] or workers_n, reason=reason.split(":")[0], waiting=waiting, slots=slots,
+                       per_core=round(per_core, 2), swap_mb=None if swap_mb is None else round(swap_mb), spent=round(spent, 2), cap=cap,
+                       detail=f"writers {WRITERS[0] or workers_n} -> {new}: {reason}")
+    WRITERS[0] = new
+    return new
 
 SPEC_LANES = 1  # owner 2026-11-28: 6 writing lanes and 1 spec lane; a phase's `lanes` counts the writing ones
 ROADMAP_S = 1800  # the current phase is worked out from GitHub's open counts at most this often
@@ -3439,6 +3543,8 @@ def apply_loop_cfg(cfg: dict) -> None:
     APPROVED_PINNED[0] = {str(k): str(v) for k, v in dict(cfg.get("approved_pinned", {})).items()}
     MAX_IN_FLIGHT[0] = int(cfg.get("max_in_flight", 0))
     DONE_STALE_H[0] = float(cfg.get("done_stale_hours", 6))
+    LANES_MAX[0] = int(cfg.get("lanes_max", 0))
+    LANES_MIN[0] = int(cfg.get("lanes_min", 1))
     STACK_DEPTH[0] = min(1, int(cfg.get("stack_depth", 0)))  # one step stacks on one
 
 
@@ -3508,7 +3614,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
     while True:
         if root:
             reload_rules(root)  # #6589
-            count_slots(root)
+            follow_capacity(root, workers_n, count_slots(root))
             publish_all(root, out)  # #6851
         if heartbeat:  # after a reboot the lanes' sessions come back in new panes (run.loop-launchd)
             for m in repane():

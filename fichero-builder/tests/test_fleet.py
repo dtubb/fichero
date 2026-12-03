@@ -19,7 +19,7 @@ def _cfg(**kw):
 
 def _row(t, runner, **kw):
     base = {"event": "runner", "ts": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t)), "runner": runner, "host": runner.partition(":")[0]}
-    return {**base, "reachable": True, "cores": 8, "load": 2.0, "free_ram_gb": 6.0, "free_gb": 40.0, "swap_used_gb": 0.5, **kw}
+    return {**base, "reachable": True, "cores": 8, "load": 2.0, "free_ram_gb": 6.0, "free_gb": 40.0, "swap_used_gb": 0.5, "swap_mb": 512.0, **kw}
 
 
 def test_machines_shows_each_host_up_or_down_since_when_with_its_numbers_and_why_a_slot_is_withheld():

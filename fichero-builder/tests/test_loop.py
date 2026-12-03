@@ -1572,6 +1572,25 @@ def test_a_retry_keeps_the_steps_head_and_reruns_the_check_from_the_failed_rung_
     assert next(x for x in queue.load() if x["id"] == "m2")["steps"][0]["state"] == "queued", "no check behind it: re-queued as before"
 
 
+def test_a_retry_note_quoting_the_preflight_refusal_is_not_refused_again_but_the_managers_new_text_is_scanned(state):
+    """gains-auto item 15 (masterplan-1, alerts 2878/2879, a loop): the retry note quotes the refusal `gh (gh issue list) ...` and
+    the preflight refused the retry on that quote. It scans the owner's brief and the manager's `Note:`, never the quoted lines."""
+    (state / "b").write_text("Run gh issue list for the milestone.\n")
+    queue.add("m1", "/w/m1", "1.1", str(state / "b"), [7])
+    fake = Fake()
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    a = [r for r in journal.read() if r["event"] == "alert"]
+    assert fake.starts == [] and len(a) == 1 and "gh issue list" in a[0]["what"]
+    (state / "b").write_text("The milestone's issues: #7 the import, #8 the export.\n")  # the owner pasted the issue text in
+    assert queue.answer(a[0]["id"], "retry", text="the issue text is pasted in")[0] == 0
+    assert "gh issue list" in Path(steps()["1.1"]["resume_brief"]).read_text(), "the note quotes the refusal"
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    assert len(fake.starts) == 1, "the quoted refusal is not refused again"
+    t = f"brief\n\n{queue.RETRY_NOTE} the brief asks for what a managed worker cannot do; gh (gh issue list): paste\nNote: run gh pr list\n"
+    assert any("gh pr list" in x for x in queue.brief_preflight(t, "m1")), "the manager's new text is scanned"
+    assert not any("gh issue list" in x for x in queue.brief_preflight(t, "m1"))
+
+
 def test_a_brief_written_before_dispatch_is_made_worker_safe_before_the_preflight_so_an_owner_file_no_longer_blocks(state, tmp_path):
     """Alert 544: lane-ie's brief was written for the owner's session before the lane was dispatched. Before the preflight the brief is
     rewritten in place for the worker (the owner file inlined, the lane's done line cut): one `brief-inlined` row, the session starts."""
@@ -2653,6 +2672,29 @@ def test_a_session_parked_at_a_day_cap_that_no_longer_holds_never_blocks_its_ste
     assert not [r for r in _alerts() if r["step"] == "cap-park"]
 
 
+def test_a_session_that_ends_gone_starts_again_after_a_backoff_that_doubles_with_each_restart(state, monkeypatch):
+    """#6589 gains-auto: a worker start that fails (tmux, session gone) is retried with backoff, 60 s then 120 s, one `recover` row
+    (rule start-backoff) each; past RESTARTS the step blocks as before."""
+    lane(state)
+    clock = [1_000_000.0]
+    monkeypatch.setattr(queue, "_now", lambda: clock[0])
+    fake = Fake()
+    queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    for wait in (60, 120):
+        starts = len(fake.starts)
+        fake.alive_now = False
+        queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
+        assert steps()["1.1"]["state"] == "queued"
+        clock[0] += wait - 1
+        queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+        assert len(fake.starts) == starts, f"no start before {wait} s"
+        clock[0] += 1
+        queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+        assert len(fake.starts) == starts + 1, f"started again at {wait} s"
+    rows = [r for r in journal.read() if r.get("event") == "recover" and r.get("rule") == "start-backoff"]
+    assert [r["wait_s"] for r in rows] == [60, 120]
+
+
 def test_a_retry_with_text_puts_the_text_in_the_next_brief_and_a_retry_without_text_leaves_the_brief_alone(state):
     """2026-11-27 23:03: `builder alert <id> retry --text "..."` dropped the text; activity's next message repeated its brief unchanged."""
     _waiting(state)
@@ -2753,6 +2795,7 @@ def test_a_repeat_waiting_naming_the_same_blocker_is_parked_with_the_first_alert
     assert steps()["1.1"]["state"] == "parked" and len(_alerts()) == 1, "parked, and no second alert"
     assert "still not on origin" in open(a["evidence"]).read() and "is not landed" in open(a["evidence"]).read(), "the repeat's text is added to the first alert's file"
     assert len(fake.starts) == starts + 1, "the one retry session is all there is"
+    assert [r["step"] for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "waiting-repeat-parks"] == ["1.1"], "#6589: one auto row names the rule"
     clock[0] += 9 * 3600
     queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
     assert len(fake.starts) == starts + 1 and len(_alerts()) == 1, "a parked step is not retried"
@@ -2786,6 +2829,7 @@ def test_a_turn_that_ends_on_a_command_still_running_is_nudged_once_with_no_aler
     told, steps_, watch = _ended_run(dry_root, [HEALTHY, wait, wait, wait, wait, wait])
     assert told == [run.RUNNING_NUDGE.format(sha="aaaa111")] and "foreground" in told[0]
     assert steps_ == [] and watch == [], "no alert and no turn-ended row for the first one"
+    assert [r["rule"] for r in journal.read() if r.get("event") == "auto"] == ["waiting-still-running-nudged"], "#6589: one auto row names the rule"
 
 
 def test_a_second_turn_that_ends_on_a_command_still_running_is_the_alert_of_today(dry_root):

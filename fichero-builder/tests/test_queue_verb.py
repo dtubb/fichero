@@ -212,7 +212,8 @@ def test_a_rebase_conflict_before_the_next_step_blocks_that_step(state):
     assert steps()["1.1"]["state"] == "landed" and steps()["1.2"]["state"] == "blocked" and "could not finish" in steps()["1.2"]["why"]
 
 
-def test_a_gone_worker_gets_a_new_session_on_the_same_step_and_a_parked_one_blocks(state):
+def test_a_gone_worker_gets_a_new_session_on_the_same_step_and_a_parked_one_blocks(state, monkeypatch):
+    monkeypatch.setattr(queue, "START_BACKOFF_S", 0)  # the backoff's own test: test_loop.py, start-backoff
     lane(state)
     fake = Fake()
     handles = {}
@@ -225,6 +226,29 @@ def test_a_gone_worker_gets_a_new_session_on_the_same_step_and_a_parked_one_bloc
     fake.alive_now, fake.end = False, "parked"
     queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
     assert steps()["1.1"]["state"] == "blocked" and "parked" in steps()["1.1"]["why"]
+
+
+def test_starts_that_die_on_the_same_error_class_are_one_alert_naming_it_and_a_row_for_each_other(state, monkeypatch):
+    """#6589 gains-auto: a step whose session dies past RESTARTS blocks with the start error's class (tmux, session-gone, sign-in,
+    other) in its alert; while that class's alert is open, another step dying on it blocks with a `recover` row
+    (rule start-error-one-alert) naming that alert, not a second alert."""
+    monkeypatch.setattr(queue, "START_BACKOFF_S", 0)
+    queue.add("m1", "/w/m1", "1.1", str(state / "b1.1"), [7])
+    queue.add("m2", "/w/m2", "2.1", str(state / "b1.2"), [8])
+    fake = Fake()
+    fake.procs.last_output = lambda ln: "error connecting to /private/tmp/tmux-503/default (No such file or directory)"
+    handles = {}
+    for _ in range(4):
+        queue.tick(fake.procs, handles, workers_n=2, push=False, out=lambda s: None)
+        fake.alive_now, fake.seqs = False, set()
+        queue.tick(fake.procs, handles, workers_n=2, push=False, out=lambda s: None)
+    assert [x["steps"][0]["state"] for x in queue.load()] == ["blocked", "blocked"]
+    (a,) = [r for r in journal.read() if r["event"] == "alert"]
+    assert "start error class: tmux" in a["what"]
+    (row,) = [r for r in journal.read() if r.get("event") == "recover" and r.get("rule") == "start-error-one-alert"]
+    assert row["alert"] == a["id"] and row["lane"] != a["lane"] and row["error_class"] == "tmux"
+    assert queue.start_error_class("Please run /login: OAuth token revoked") == "sign-in"
+    assert queue.start_error_class("the session is gone") == "session-gone" and queue.start_error_class("Killed: 9") == "other"
 
 
 def test_an_owner_restart_stops_the_old_session_before_starting_a_new_one(state, monkeypatch):

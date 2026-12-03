@@ -63,9 +63,15 @@ def next_size(size: int, result: str, cfg: Cfg) -> int:
     return min(cfg.max_steps, size * 2) if result in ("green", "conflict") else max(1, size // 2)
 
 
-def due(since: list[float], now: float, cfg: Cfg) -> bool:
-    """`since`: when each waiting step began to wait. A train starts at min_steps, or when the oldest has waited max_wait_min."""
-    return bool(since) and (len(since) >= cfg.min_steps or now - min(since) >= cfg.max_wait_min * 60)
+def due(since: list[float], now: float, cfg: Cfg, recent=()) -> bool:
+    """`since`: when each waiting step began to wait. A train starts at min_steps, or when the oldest has waited max_wait_min.
+    Speed idea 12 (#6589): with `recent` (the last train results), both scale by 2**(1 - 2g), g their green share: all green halves
+    them, half green keeps them, all red doubles them; min_steps stays within [1, max_steps]."""
+    steps, wait = cfg.min_steps, cfg.max_wait_min
+    if recent:
+        f = 2 ** (1 - 2 * sum(1 for r in recent if r in ("green", "conflict")) / len(recent))
+        steps, wait = min(cfg.max_steps, max(1, round(cfg.min_steps * f))), cfg.max_wait_min * f
+    return bool(since) and (len(since) >= steps or now - min(since) >= wait * 60)
 
 
 @dataclass
@@ -764,10 +770,11 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 facts.last = {"selection": f"{len(sel)} suite(s)" if sel else f"whole: {check_tool.swift_whole_why(files, cfg, types is not None) or f'more than {check_tool.SWIFT_SELECT_MAX} suites'}"}
             if sel == []:
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
-            r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, cfg, sel or (), left()) if name == "swift-tests"
+            scfg = check_tool.routed(cfg, cfg.swift_tests, name) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7)
+            r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
                  else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.unit(tree, files, cfg, everything=True))
             if name == "swift-tests" and r.get("not_run") and "could not run the tests" in (r.get("stdout_tail") or ""):
-                other = check_tool.other_runner(cfg)  # train-20261126-192626: one NOT RUN in the search ended the train; once more elsewhere
+                other = check_tool.other_runner(scfg)  # train-20261126-192626: one NOT RUN in the search ended the train; once more elsewhere
                 journal.append("train", id=tid, state="swift-not-run-retry", runner=other, detail=(r.get("stdout_tail") or "")[:200])
                 r = check_tool.swift_tests(tree, replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=()), sel or (), left())
         finally:

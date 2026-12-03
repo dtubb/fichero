@@ -165,7 +165,7 @@ def test_a_manual_hold_is_a_live_builder_heavy_holder_and_a_dead_one_is_none(tmp
 
 
 def _fit(name, **kw):
-    return {"runner": name, "reachable": True, "cores": 8, "load": 2.0, "free_ram_gb": 10.0, "free_gb": 50.0, "at": 1000.0, **kw}
+    return {"runner": name, "reachable": True, "cores": 8, "load": 2.0, "free_ram_gb": 10.0, "free_gb": 50.0, "swap_mb": 0.0, "at": 1000.0, **kw}
 
 
 def test_ladder_slots_are_the_sum_of_runners_under_the_load_and_memory_limits_and_parallel_is_a_ceiling():
@@ -203,6 +203,22 @@ def test_a_runner_over_its_load_or_with_a_stale_row_gives_no_slot_and_one_slots_
     assert n == 1 and "no row in three ticks" in [r for r in journal.read() if r["event"] == "slots"][-1]["runners"]["imac:~/g"]
     (tmp_path / "harness.toml").write_text('[check]\nparallel = 4\n')
     assert queue.count_slots(tmp_path) == 0 and work.SLOTS[0] == 0, "off: [check].parallel, as before"
+
+
+def test_a_runner_over_the_swap_bound_gives_no_slot_and_the_slots_row_says_swap(tmp_path, monkeypatch):
+    from fichero_builder import budget, queue, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(queue, "RUNNERS", {})
+    monkeypatch.setattr(queue, "PROBING", [None])
+    monkeypatch.setattr(queue, "SLOT_WHY", [None])
+    monkeypatch.setattr(work, "SLOTS", [0])
+    (tmp_path / "harness.toml").write_text('[check]\nslots_from_runners = true\nparallel = 4\nremote = ["air:~/g", "imac:~/g"]\n')
+    probe = {"air:~/g": dict(_fit("air:~/g"), swap_mb=budget.SWAP_MB_MAX + 1), "imac:~/g": _fit("imac:~/g")}
+    for name in probe:
+        probe[name].pop("at")
+    assert queue.count_slots(tmp_path, probe=lambda n: dict(probe[n])) == 1 and work.SLOTS[0] == 1
+    row = [r for r in journal.read() if r["event"] == "slots"][-1]
+    assert "swap in use" in row["runners"]["air:~/g"] and row["runners"]["imac:~/g"] == "counts 1"
 
 
 def test_a_train_waiting_for_the_build_lock_builds_before_a_lane_that_waited_longer(state, monkeypatch, tmp_path):
