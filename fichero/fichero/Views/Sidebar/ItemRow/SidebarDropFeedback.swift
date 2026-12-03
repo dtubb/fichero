@@ -30,7 +30,7 @@ struct SidebarDropSkipSummary: Equatable {
 /// message names in words (`selfDrop`, `circular`): a drop that moves nothing
 /// and says nothing looks like a broken drag (#6543).
 func sidebarDropOutcomeMessage(
-    applied: Int, failed: Int, skips: SidebarDropSkipSummary
+    applied: Int, failed: Int, skips: SidebarDropSkipSummary, verb: String = "dropped"
 ) -> String? {
     let reportableSkips = skips.total
     guard failed > 0 || reportableSkips > 0 else { return nil }
@@ -51,7 +51,7 @@ func sidebarDropOutcomeMessage(
     let total = applied + failed + reportableSkips
     if applied == 0 {
         let noun = total == 1 ? "item" : "items"
-        return "Nothing was dropped (\(total) \(noun): \(detail))."
+        return "Nothing was \(verb) (\(total) \(noun): \(detail))."
     }
-    return "Dropped \(applied) of \(total) items (\(detail))."
+    return "\(verb.prefix(1).uppercased() + verb.dropFirst()) \(applied) of \(total) items (\(detail))."
 }

@@ -325,6 +325,7 @@ extension LibraryView {
         ExcludeItemsMenuItem(target: target, exclusion: .processing)
         ExcludeItemsMenuItem(target: target, exclusion: .search)
         ExcludeItemsMenuItem(target: target, exclusion: .everywhere)
+        MoveCopyToMenuItems(target: target)
     }
 
     // Run Workflow submenu — workflows grouped by `folderPath` so
@@ -511,6 +512,11 @@ extension LibraryView {
             if !one.isFolderLike { target.quickLook = { quickLook(one) } }
         }
         target.newFolder = newFolderAction(in: folderId)
+        if !targets.isEmpty, let library = activeLibraryReference {
+            target.moveCopy = MoveCopyVerbs.make(
+                ids: targets.map(\.id), libraryId: windowState.libraryId, library: library, steps: windowState.steps
+            ) { windowState.dropErrorMessage = $0 }
+        }
         return target
     }
 
