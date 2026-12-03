@@ -92,14 +92,16 @@ class ImportService {
         // #5220: loose files dropped TOGETHER go to the engine as ONE set, so a layout file (ALTO, PAGE,
         // hOCR, TEI, .box, a .txt beside its image) pairs with its image and becomes its pass -- one at a
         // time the engine never saw them together and every .xml landed as a document beside its image.
-        // Link/move only: a copy drop still uploads per file (the batch upload route is not wired yet).
+        // Link and move hand the engine the paths; a copy drop uploads the set in one request (`uploadFilesTogether`).
         var perItem = urls
-        let looseFiles = mode == .copy ? [] : urls.filter { !Self.isDirectory($0) }
+        let looseFiles = urls.filter { !Self.isDirectory($0) }
         if looseFiles.count >= 2 {
             do {
-                let batch = try await ingestFilesTogether(
-                    looseFiles, mode: mode, parentId: parentId, extractText: extractText, autoEmbed: autoEmbed
-                )
+                let batch = mode == .copy
+                    ? try await uploadFilesTogether(looseFiles, parentId: parentId)
+                    : try await ingestFilesTogether(
+                        looseFiles, mode: mode, parentId: parentId, extractText: extractText, autoEmbed: autoEmbed
+                    )
                 imported += batch.documents
                 errors += batch.failures
                 perItem = urls.filter { Self.isDirectory($0) }

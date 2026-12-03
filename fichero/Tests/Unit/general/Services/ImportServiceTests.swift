@@ -38,6 +38,29 @@ struct ImportServiceTests {
         #expect(collected == data)
     }
 
+    @Test("a copy drop of several files is one request, a part per file under its own name (#5220)")
+    func batchInputCarriesEveryFileUnderItsName() async throws {
+        let input = ImportService.makeImportBatchInput(
+            files: [(Data("image".utf8), "page_001r.jpg"), (Data("<alto/>".utf8), "page_001r.xml")],
+            parentId: "folder-1"
+        )
+
+        #expect(input.query.parentId == "folder-1")
+        guard case .multipartForm(let multipartBody) = input.body else {
+            Issue.record("expected multipart form body")
+            return
+        }
+        var sent: [String: Data] = [:]
+        for try await part in multipartBody {
+            guard case .files(let filePart) = part else {
+                Issue.record("expected a files part")
+                return
+            }
+            sent[filePart.filename ?? ""] = try await Data(collecting: filePart.payload.body, upTo: .max)
+        }
+        #expect(sent == ["page_001r.jpg": Data("image".utf8), "page_001r.xml": Data("<alto/>".utf8)])
+    }
+
     @Test("link-mode ingest still uses the path-based JSON route")
     func linkModeUsesPathBasedJSONRoute() async throws {
         // Build the same JSON body the service uses for non-copy modes.
