@@ -298,40 +298,59 @@ extension LibraryView {
             return
         }
         let bareIds = prefixedIDs.map { extractActualId(from: $0) }.filter { !$0.isEmpty }
-        // #4980: same self-check the sidebar row uses (SidebarDropFeedback) —
-        // refused before any move is attempted, no alert, just a trace.
-        let ids = bareIds.filter { !sidebarDropIsSelfTarget(draggedId: $0, targetId: folder.id) }
-        guard !ids.isEmpty else {
-            if bareIds.count > ids.count {
-                DragDropLog.refused(
-                    "library-cell(\(folder.id))",
-                    reason: "\(bareIds.count) item(s) dropped onto themselves — ignored, no alert"
-                )
-            }
-            return
-        }
-
         windowState.dropErrorMessage = nil
         var failures: [String] = []
-        for id in ids {
-            switch await applyLibraryItemDropOperation(
-                operation, documentId: id, intoFolderId: folder.id, library: library, steps: windowState.steps
-            ) {
-            case .applied:
-                break
-            case .failed(let reason):
-                failures.append(reason)
-                let verb = String(describing: operation)
+        var ids = bareIds
+        var refusals = SidebarDropSkipSummary()
+        if operation == .move {
+            // The whole selection (folders and documents together) is ONE audited move batch, one undo
+            // step; a drop into itself or its own child is refused in words (#6543).
+            let plan = libraryMovePlan(
+                draggedIds: bareIds, intoFolderId: folder.id, documents: sidebarAllCachedDocuments(in: documentStore)
+            )
+            ids = plan.ids
+            refusals = plan.skips
+            if !ids.isEmpty,
+               case .failed(let reason) = await moveLibraryItemsIntoFolder(
+                ids, folderId: folder.id, library: library, steps: windowState.steps
+               ) {
+                failures = [reason]
                 cellDropLogger.error(
-                    """
-                    \(verb, privacy: .public) of \(id, privacy: .public) \
-                    into \(folder.id, privacy: .public) failed: \(reason, privacy: .public)
-                    """
+                    "move into \(folder.id, privacy: .public) failed: \(reason, privacy: .public)"
                 )
+            }
+        } else {
+            // #4980: refused before any copy or alias is attempted.
+            ids = bareIds.filter { !sidebarDropIsSelfTarget(draggedId: $0, targetId: folder.id) }
+            refusals.selfDrop = bareIds.count - ids.count
+            for id in ids {
+                switch await applyLibraryItemDropOperation(
+                    operation, documentId: id, intoFolderId: folder.id, library: library, steps: windowState.steps
+                ) {
+                case .applied:
+                    break
+                case .failed(let reason):
+                    failures.append(reason)
+                    let verb = String(describing: operation)
+                    cellDropLogger.error(
+                        """
+                        \(verb, privacy: .public) of \(id, privacy: .public) \
+                        into \(folder.id, privacy: .public) failed: \(reason, privacy: .public)
+                        """
+                    )
+                }
             }
         }
         await documentStore.refresh()
 
+        if refusals.total > 0 {
+            let failed = operation == .move && !failures.isEmpty ? ids.count : failures.count
+            windowState.dropErrorMessage = [
+                sidebarDropOutcomeMessage(applied: ids.count - failed, failed: failed, skips: refusals),
+                failures.first
+            ].compactMap { $0 }.joined(separator: " ")
+            return
+        }
         if let message = libraryCellDropOutcomeMessage(
             attempted: ids.count, failures: failures
         ) {

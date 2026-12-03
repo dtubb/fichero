@@ -337,13 +337,12 @@ extension SidebarItemRow {
     /// menu use, so document moves have exactly one executor. Ids are raw
     /// (already un-prefixed).
     func moveDocumentToFolder(documentId: String, folderId: String) async {
-        guard let documentStore else { return }
-        do {
-            _ = try await documentStore.moveDocument(documentId, toParent: folderId)
-            sidebarRowLogger.debug(" Move successful — UI updates via @Published")
-        } catch {
-            sidebarRowLogger.error("Move failed: \(error.localizedDescription)")
-            sidebarState.dropErrorMessage = error.localizedDescription
+        guard let library else { return }
+        if case .failed(let reason) = await moveLibraryItemsIntoFolder(
+            [documentId], folderId: folderId, library: library, steps: windowState.steps
+        ) {
+            sidebarRowLogger.error("Move failed: \(reason)")
+            sidebarState.dropErrorMessage = reason
         }
     }
 }

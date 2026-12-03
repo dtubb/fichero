@@ -107,6 +107,18 @@ extension DocumentStore {
         return updated
     }
 
+    /// Show a move the engine already made (the audited `document.move` action) without a reload:
+    /// the cached row takes its new parent in every cache. False = the row is in no cache, so the
+    /// caller refreshes once.
+    @discardableResult
+    func applyMoveLocally(_ documentId: String, toParent parentId: String?) -> Bool {
+        guard var moved = resolveDocument(documentId) else { return false }
+        moved.parentId = parentId
+        updateLocal(moved)
+        publish(.documentsUpdated(collections))
+        return true
+    }
+
     /// Persist a new sort order for a set of sibling documents.
     ///
     /// The backend's `POST /documents/reorder` route accepts an ordered
