@@ -21,8 +21,9 @@ class LibraryManager {
 
     /// The currently active library (used for new tabs/windows)
     var currentLibraryId: UUID?
-    /// Why a paired guest has no library to address on its host (the host serves none for it), said in words (#5965).
-    var guestLibraryProblem: String?
+    /// Why a paired guest has no library to address on its host, said in words with the buttons that fix it (#5965,
+    /// `ios.project.problem-is-shown`). The iOS window draws it as `GuestLibraryProblemBar`; a loaded one clears it.
+    var guestLibraryProblem: GuestLibraryProblem?
 
     /// Cross-window "Open in New Tab / New Window" intent (#1685). Set just
     /// before `openWindow(id: "main")`; the destination LibraryView consumes
@@ -154,9 +155,19 @@ class LibraryManager {
         // global.fichero. Outside UI tests this is the standard location.
         let appSupport = uiTestSupportDirectory()
             ?? hostAccessibleApplicationSupportDirectory()
-        let globalURL = appSupport
+        let ownURL = appSupport
             .appendingPathComponent("Fichero")
             .appendingPathComponent("global.fichero")
+        // A device whose engine is another Mac builds the slot from the paired project, before any view mounts; with
+        // none paired there is no reference until the Mac names one (`ios.project.never-its-own-path`, #6754).
+        guard let globalURL = AlwaysThereProject.launchURL(
+            ownURL: ownURL,
+            requiresExternalEngine: EngineConfig.requiresExternalBackendConnection,
+            pairedLibraryPath: RemoteAccessConfig.pairedLibraryPath
+        ) else {
+            libraryManagerLogger.info("Paired with no project: no project reference until the Mac names one")
+            return
+        }
 
         // Check if Global library already exists
         if openLibraries.contains(where: { $0.id == Self.globalLibraryId }) {
@@ -177,10 +188,12 @@ class LibraryManager {
         let library = LibraryReference(
             url: globalURL,
             document: document,
-            // No name in the UI (ruled 2026-10-10, `sidebar.top-section-is-the-always-there-project`).
-            displayName: "",
+            // No name in the UI for this device's own package (ruled 2026-10-10,
+            // `sidebar.top-section-is-the-always-there-project`); a paired Mac's project keeps its name.
+            displayName: AlwaysThereProject.displayName(
+                forPath: globalURL.path, given: globalURL.deletingPathExtension().lastPathComponent),
             id: Self.globalLibraryId,
-            startAccessing: false  // No security-scoped access needed for app support folder
+            startAccessing: false  // No security-scoped access: the app support folder, or a path on the paired Mac
         )
 
         // Always insert Global at the beginning

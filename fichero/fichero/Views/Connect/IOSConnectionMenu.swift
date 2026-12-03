@@ -48,12 +48,7 @@ struct IOSConnectionMenu: View {
         }
         .confirmationDialog("Forget this Mac?", isPresented: $confirmingForget, titleVisibility: .visible) {
             Button("Forget This Mac", role: .destructive) {
-                Task {
-                    // The Mac is told first, with this device's own token; unreachable, the device still forgets it.
-                    _ = await RemoteClientPairing.revokeOwnPairing()
-                    RemoteClientPairing.forgetPairing()
-                    appState.engine.markSetupNeeded()
-                }
+                Task { await RemoteClientPairing.revokeAndForget(engine: appState.engine) }
             }
         } message: {
             Text("This device signs out and returns to Connect, and asks the Mac to remove it from its list of paired "

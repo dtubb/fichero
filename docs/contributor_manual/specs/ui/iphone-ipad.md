@@ -64,31 +64,37 @@ paged container with a small indicator, where a zoomed picture keeps its own pan
 
 ### The project the phone asks the Mac for
 
-- `ios.project.never-its-own-path` — **[BROKEN]** (#6754; the same fault as #5965 and #6555, which fixed the load and the
+- `ios.project.never-its-own-path` — **[PARTIAL]** (#6754; the same fault as #5965 and #6555, which fixed the load and the
   two pollers but not the window) from its first frame, a paired iPhone or iPad addresses only a project of the Mac it is
   paired with. A path inside the device's own container is never sent to a Mac as the project, by any view, at launch,
-  after the app was put away and reopened, or after the Mac restarted. Today `LibraryManager.loadGlobalLibrary`
-  (`Models/LibraryManager.swift`) always builds the always-there slot from the device's own Application Support path, and
-  the Mac's project replaces it only on the connected edge (`refreshAfterBackendBecameReady`, reached from the
-  `isBackendRunning` change in `FicheroApp_iOS.swift`). Until then the window is mounted on the device's own reference
-  (the gate draws the workspace while connecting), and `LibraryWorkspaceRoot`'s task, keyed on the same
-  `isBackendRunning` flip, starts the change stream, the Activity poll and the font loads in the same turn the replacement
-  is queued in, so which runs first is not decided by the code. Every call that goes out with the device's path is a 403
-  (`library_outside_allowed_locations`; measured below). iOS ends a put-away app freely, so "after a relaunch" is the
-  common case, not a rare one. Rule: on a device with no engine, when a project is paired the always-there slot is BUILT
-  from the paired path, before any view mounts; when none is paired there is no project reference at all and the window
-  shows `ios.project.problem-is-shown`. The replacement by a same-id reference (and the "re-watch the replaced stores"
-  repairs that followed it) is then not needed on the device. Test (not yet written):
-  `PairedLaunchLibraryTests.swift` (a paired device's first always-there reference has
-  the paired path; an unpaired one has none; no request built from the first reference carries a container path).
-- `ios.project.problem-is-shown` — **[BROKEN]** (#6754) when the Mac refuses the project the phone asked for, serves none
+  after the app was put away and reopened, or after the Mac restarted. iOS ends a put-away app freely, so "after a
+  relaunch" is the common case, not a rare one. Rule: on a device with no engine, when a project is paired the
+  always-there slot is BUILT from the paired path, before any view mounts; when none is paired there is no project
+  reference at all and the window shows `ios.project.problem-is-shown`. The replacement by a same-id reference (and the
+  "re-watch the replaced stores" repairs that followed it) is then not needed on the device. **Built:**
+  `LibraryManager.loadGlobalLibrary` (`Models/LibraryManager.swift`) builds the slot from
+  `AlwaysThereProject.launchURL` (`Models/AlwaysThereProject.swift`): a device whose engine is another Mac
+  (`EngineConfig.requiresExternalBackendConnection`) gets `RemoteAccessConfig.pairedLibraryPath`, or no reference when
+  none is paired; a device with its own engine keeps its own package. Before this the slot was always the device's own
+  Application Support package until the connected edge replaced it, and every call that went out with it was a 403
+  (`library_outside_allowed_locations`, made before authentication, so the stored credential was not the cause). Not
+  run on a device; the window's mount order after the change is not tested. Test:
+  `fichero/Tests/Unit/general/Sharing/PairedLaunchLibraryTests.swift` (a paired device's first always-there reference
+  has the paired path and the device token is read back for the host; an unpaired one has none; only a device with its
+  own engine addresses its own package).
+- `ios.project.problem-is-shown` — **[PARTIAL]** (#6754) when the Mac refuses the project the phone asked for, serves none
   to this device, or cannot be asked, the phone says which in one sentence where the items would be, with the buttons that
   fix it: **Choose Project…** (the Mac's list for this device), **Reconnect**, and **Pair Again…** when the Mac no longer
-  knows the device. Today the sentences exist and are set in four places (`LibraryManager.guestLibraryProblem`, from
-  `GuestLibraryChoice.noneServedWords`, `problemWords(for:)` and `refusedWords`) and **no view reads the property**: the
-  load stops, nothing is retried, and the person sees an empty project. Test (not yet written):
-  `GuestLibraryProblemBannerTests.swift` (each of the three causes yields its
-  sentence and its buttons; a source check that a view reads `guestLibraryProblem`).
+  knows the device. **Built:** `LibraryManager.guestLibraryProblem` is a `GuestLibraryProblem`
+  (`Services/Connectivity/GuestLibraryProblem.swift`), the sentence and its buttons, set from `GuestLibraryChoice.noneServedWords`,
+  `problemWords(for:)` and `refusedWords`. Pair Again… is offered after a 401 or 403 and for a refused project, whose
+  sentence says to pair again. `GuestLibraryProblemBar` (`Views/Connect/GuestLibraryProblemBar.swift`) draws it at the top
+  of whichever column is showing, in `FicheroApp_iOS.swift`, when the connection works. Choose Project… opens the
+  shared-project chooser, Reconnect calls the one connect entry point, and Pair Again… asks the Mac to revoke this device, forgets the pairing and returns to
+  Connect (`RemoteClientPairing.revokeAndForget`, as Forget This Mac does). A library that loads clears it. Not run on a device; the clearing and the bar have no test. Test:
+  `fichero/Tests/Unit/general/Sharing/GuestLibraryProblemBannerTests.swift` (each of the three causes yields its sentence
+  and its buttons). That the iOS window draws the bar is not tested. Owed: the bar sits at the top of whichever column is showing, not
+  where the items would be.
 - `ios.project.survives-the-macs-restart` — **[GAP]** (#6754) a project the Mac listed to this device is still served to
   it after the Mac's app or engine restarts, with nothing done on the phone: the phone's heartbeat sees the Mac again
   (within 5 s of it answering), the connected edge runs once, the change stream and Activity start again, and the lists
@@ -123,8 +129,8 @@ paged container with a small indicator, where a zoomed picture keeps its own pan
 - `ios.connect.never-a-silent-failure` — **[PARTIAL]** (#5999, #6124; the rule of `m2p.ios.connect-failure-offers-recovery`)
   in every state where the Mac cannot be used the phone shows one sentence and Reconnect / Change Server above whatever
   screen is showing (`IOSConnectionRecoveryPolicy.offersRecovery`: port conflict, access refused, unreachable, failed;
-  pinned by `fichero/Tests/Unit/general/Views/Connect/IOSConnectionRecoveryPolicyTests.swift`). Owed: a refused project is
-  not one of those states, so it shows nothing (`ios.project.problem-is-shown`); not seen on a device.
+  pinned by `fichero/Tests/Unit/general/Views/Connect/IOSConnectionRecoveryPolicyTests.swift`). A refused project is not one of those
+  states; it has its own bar (`ios.project.problem-is-shown`). Not seen on a device.
 - `ios.connect.says-still-connecting-after-3s` — **[PARTIAL]** (#5999) a launch that has had no answer after 3 s says it is still
   connecting to the named Mac and keeps trying every 5 s in the background, never holding the screen for the transport's
   60 s (`LaunchProbePolicy.firstProbeGrace`, `fichero/Tests/Unit/general/Services/LaunchProbePolicyTests.swift`). Not
@@ -154,8 +160,8 @@ paged container with a small indicator, where a zoomed picture keeps its own pan
   siblings). It promises nothing else offline: no project of its own, no reading, no search. Owed: the same capture can
   be imported twice (#5884); capture is not offered before the first pairing.
 - `ios.offline.says-what-it-is` — **[GAP]** (#6754; its own issue → #6868) a phone opened with no connection says "Not connected to <Mac>" and
-  that captures will wait, in place of an empty project. Today the workspace is drawn over the device's own empty
-  reference with the recovery bar above it. Test (not yet written): with `ios.project.never-its-own-path`.
+  that captures will wait, in place of an empty project. A paired device has no reference of its own
+  (`ios.project.never-its-own-path`), so the workspace is drawn over none, with the recovery bar above it. Test (not yet written): with `ios.project.never-its-own-path`.
 - `ios.offline.last-seen-pages` — **[GAP]** (#3278) pages and lists already seen are kept for reading with no connection.
   Not built: nothing is stored on the device on purpose. An owner decision (see Open questions), not a step.
 
