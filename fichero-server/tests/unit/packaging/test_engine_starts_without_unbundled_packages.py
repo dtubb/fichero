@@ -248,6 +248,9 @@ print("ENGINE IMPORT OK")
     )
 
 
+@pytest.mark.macos_only(
+    reason="the bundle's PyObjC requires (Quartz, Vision, Cocoa) install only on darwin, so off macOS their imports map to no bundled distribution"
+)
 def test_every_unguarded_third_party_import_is_bundled() -> None:
     """Start-up is not the only way to crash: a LAZY import inside a function that
     is not wrapped in try/except fails the first time that feature runs. Every
