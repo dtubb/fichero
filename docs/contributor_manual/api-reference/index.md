@@ -1606,6 +1606,72 @@ unknown page, or a stage with no Try, is 404. Read-only.
 - `422` when no order is named, because there is no default order to fall back
   to.
 
+### Organize: sets, item orders, the filed order
+
+`GET /api/organize/folders/{folder_id}/relations`
+
+- Every link, set and item order whose ends are in a folder's scope (the folder and everything filed under
+  it), in one paged call (`limit` up to 1000, `offset`). A link whose end is a segment is reported against
+  that segment's page, with `count` and `rolled_up`. `limit` and `offset` page links, sets and orders alike;
+  `total`, `sets_total` and `orders_total` count each. A set carries `member_count` and its first 20
+  `member_ids`. `404` for no such folder.
+- A link with an end on a page the caller may not read, a set or order filed on such a page, and a member
+  id on one are left out of the page and counted in `withheld` (#5135/#5180). That filter runs after
+  paging, so a page can come back short of `limit`; `total`, `sets_total`, `orders_total`, a set's
+  `member_count`, an order's `entry_count` and a rolled-up `count` are taken before it and still count what
+  is left out. A note end is withheld when its page or folder is denied, and a claim or entity end when it
+  rests only on denied pages (#6320).
+
+`GET /api/organize/folders/{folder_id}/filed-order`
+
+- As Filed: the ids filed directly in the folder, in the library's own order. Read, never stored. Paged
+  (`limit` up to 1000, `offset`): `{folder_id, ids, total, withheld}`. An item the caller may not read is
+  left out before paging and counted in `withheld`; `total` counts the readable items only.
+
+`POST /api/organize/sets`
+
+- Makes a set on a folder's board: a canvas item of kind `set` with a label and a set kind. Members are
+  `member_of` typed links; no document moves. `422` for an empty label or set kind, `404` for no such folder. The generic `/api/canvas/folders/{id}/canvas-items` routes refuse a set (`422`) to
+  make, re-kind or delete one; a set is made and deleted here.
+
+`PATCH /api/organize/sets/{set_id}`
+
+- Renames a set; the body is `{"label": ...}`, at most 200 characters.
+  `PATCH /api/canvas/folders/{id}/canvas-items/{item_id}` answers `422` for a set's text, payload or ends; rename it here.
+
+`DELETE /api/organize/sets/{set_id}`
+
+- Deletes a set and withdraws its `member_of` links. The members are untouched.
+
+`POST /api/organize/orders`
+
+- Makes a named order over pages and documents, owned by a set, group or folder. `422` for the name
+  "As Filed", which is the library's own order. A name is at most 200 characters, a kind 64, and a
+  certainty is between 0 and 1.
+  `422` for the kind `flow`: a flow orders lines of text, not items.
+
+`GET /api/organize/orders/{order_id}/entries`
+
+- An item order's entries (`id`, `item_id`, `position`, `version`) in its own order, paged (`limit` up to
+  1000, `offset`), with `total` and `withheld`. An entry whose item the caller may not read is left out before
+  paging and counted in `withheld`; `total` counts the readable entries only.
+  `GET /api/reading-orders/{order_id}/entries` answers `422` for an item order.
+  The segment and line actions on `/api/reading-orders` (place, remove, renumber excepted, sequence, move, neighbours,
+  text) answer `422` for an item order, and `reading_order.restore_place` answers `422` for an entry whose kind does not match its order.
+
+`POST /api/organize/orders/{order_id}/place`
+
+- Puts one item in the order, writing one row. The body is `{"item_id", "after_entry_id", "at_end"}`. `404` for an
+  unknown item, `422` for an item that is not a page, file or group.
+
+`DELETE /api/organize/orders/entries/{entry_id}`
+
+- Takes one item out of an order. The item is untouched.
+
+`DELETE /api/organize/orders/{order_id}`
+
+- Soft-deletes an item order; its entries stay.
+
 ### Typed links
 
 `GET /api/links/types`

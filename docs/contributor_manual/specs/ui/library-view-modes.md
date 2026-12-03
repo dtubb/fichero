@@ -611,6 +611,12 @@ homeless until a map-view UI spec exists (#5128).
   drags it or (twice) zooms it; a press on the empty board draws a rubber band; pressing one card of a
   multiple selection moves the whole selection. Built 572719bca from the canvas's own hit test (the
   entity-targeted gestures stopped reaching the cards); the resize handles are not on it yet.
+- `library.canvas.click-selects-like-a-list-click` — **[PARTIAL]** (#7114) a click on a canvas card
+  does what a click in List or Icons does: it sets the shared selection, claims focus for the Items
+  pane (the Inspector follows the focused pane), and roots the Reader on the clicked item. A click
+  on empty canvas clears the item selection and still claims focus, so the Inspector shows the
+  folder. A multi-select sets the whole selection and roots no single document. *Test:*
+  `CanvasClickOutcomeTests`. PARTIAL until seen in the app.
 - `library.canvas.rubber-band-selects-what-it-touches` — **[PARTIAL]** (#4601) a rubber band on the
   board selects every card whose drawn rectangle it touches, however little of the card it covers,
   measured by the same card rectangle a click hits; a card the band does not touch stays out. Until

@@ -8978,6 +8978,157 @@
         "response_model": null
       }
     ],
+    "organize": [
+      {
+        "method": "GET",
+        "path": "/organize/folders/{folder_id}/filed-order",
+        "operation_id": "folder_filed_order_api_organize_folders__folder_id__filed_order_get",
+        "summary": "Folder Filed Order",
+        "path_params": [
+          "folder_id"
+        ],
+        "query_params": [
+          {
+            "name": "limit",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "type": "integer"
+          }
+        ],
+        "request_model": null,
+        "response_model": "FiledOrderResponse"
+      },
+      {
+        "method": "GET",
+        "path": "/organize/folders/{folder_id}/relations",
+        "operation_id": "folder_relations_api_organize_folders__folder_id__relations_get",
+        "summary": "Folder Relations",
+        "path_params": [
+          "folder_id"
+        ],
+        "query_params": [
+          {
+            "name": "limit",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "type": "integer"
+          }
+        ],
+        "request_model": null,
+        "response_model": "ScopeRelationsResponse"
+      },
+      {
+        "method": "POST",
+        "path": "/organize/orders",
+        "operation_id": "create_item_order_api_organize_orders_post",
+        "summary": "Create Item Order",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "ItemOrderCreateParams",
+        "response_model": "OrderCreated"
+      },
+      {
+        "method": "DELETE",
+        "path": "/organize/orders/entries/{entry_id}",
+        "operation_id": "remove_from_item_order_api_organize_orders_entries__entry_id__delete",
+        "summary": "Remove From Item Order",
+        "path_params": [
+          "entry_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "EntryRemoved"
+      },
+      {
+        "method": "DELETE",
+        "path": "/organize/orders/{order_id}",
+        "operation_id": "delete_item_order_api_organize_orders__order_id__delete",
+        "summary": "Delete Item Order",
+        "path_params": [
+          "order_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "OrderDeleted"
+      },
+      {
+        "method": "GET",
+        "path": "/organize/orders/{order_id}/entries",
+        "operation_id": "item_order_entries_api_organize_orders__order_id__entries_get",
+        "summary": "Item Order Entries",
+        "path_params": [
+          "order_id"
+        ],
+        "query_params": [
+          {
+            "name": "limit",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "type": "integer"
+          }
+        ],
+        "request_model": null,
+        "response_model": "ItemEntryListResponse"
+      },
+      {
+        "method": "POST",
+        "path": "/organize/orders/{order_id}/place",
+        "operation_id": "place_in_item_order_api_organize_orders__order_id__place_post",
+        "summary": "Place In Item Order",
+        "path_params": [
+          "order_id"
+        ],
+        "query_params": [],
+        "request_model": "ItemOrderPlaceBody",
+        "response_model": "EntryPlaced"
+      },
+      {
+        "method": "POST",
+        "path": "/organize/sets",
+        "operation_id": "create_set_api_organize_sets_post",
+        "summary": "Create Set",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "SetCreateParams",
+        "response_model": "SetCreated"
+      },
+      {
+        "method": "DELETE",
+        "path": "/organize/sets/{set_id}",
+        "operation_id": "delete_set_api_organize_sets__set_id__delete",
+        "summary": "Delete Set",
+        "path_params": [
+          "set_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "SetDeleted"
+      },
+      {
+        "method": "PATCH",
+        "path": "/organize/sets/{set_id}",
+        "operation_id": "rename_set_api_organize_sets__set_id__patch",
+        "summary": "Rename Set",
+        "path_params": [
+          "set_id"
+        ],
+        "query_params": [],
+        "request_model": "SetRenameBody",
+        "response_model": "SetRenamed"
+      }
+    ],
     "pages": [
       {
         "method": "GET",

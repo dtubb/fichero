@@ -63,8 +63,15 @@ class ReadingOrder(BaseModel):
     #: An order belongs to ONE pass: a pass is a reading of the page, and an
     #: order over segments of two passes would be an order over two different
     #: accounts of the same paper. A `flow` is the one exception and crosses
-    #: PAGES, not passes (see `document_id` below).
-    pass_id: str
+    #: PAGES, not passes (see `document_id` below). `None` for an ITEM order
+    #: (`owner_kind` set), which is over documents, not over a pass's segments.
+    pass_id: str | None = None
+    #: `set`, `group` or `folder`: what an ITEM order (`canvas-organize.order.items`, #5548) belongs to;
+    #: `None` for an order over segments. `document_id` then names the owning document node (the
+    #: group or folder, or the folder a set sits on), so access follows the owner.
+    owner_kind: str | None = None
+    #: The owning set's canvas-item id, or the group's or folder's document id.
+    owner_id: str | None = None
     #: `as-written` for the machine's order; anything for a person's.
     name: str = AS_WRITTEN
     #: One of `BUILTIN_ORDER_KINDS` or a project's own term.
@@ -87,7 +94,10 @@ class ReadingOrderEntry(BaseModel):
 
     id: str = Field(default_factory=_new_id)
     order_id: str
-    segment_id: str
+    #: The segment placed; `None` for an entry of an item order, which names `item_id`.
+    segment_id: str | None = None
+    #: The page or document placed, in an item order (`canvas-organize.order.items`).
+    item_id: str | None = None
     #: A FRACTION, so putting an entry between two others writes ONE row (the
     #: midpoint) instead of renumbering everything after it. See
     #: :func:`midpoint`.

@@ -545,9 +545,17 @@ class CanvasItemUpdateRequest(BaseModel):
     payload: dict | None = None
 
 
+def _refuse_a_set(what: str) -> None:
+    """A set is made, renamed and deleted by `set.create`, `set.rename` and `set.delete` (`/api/organize/sets`), which check
+    its label and kind and withdraw its `member_of` links; the generic canvas actions leave it alone."""
+    raise HTTPException(status_code=422, detail=f"{what} a set through /api/organize/sets, not the canvas items")
+
+
 def create_canvas_item_impl(
     db: Database, folder_id: str, req: CanvasItemCreateRequest
 ) -> CanvasItem:
+    if req.kind == CanvasItemKind.set:
+        _refuse_a_set("make")
     now = utc_now()
     item = CanvasItem(
         folder_id=folder_id,
@@ -569,8 +577,13 @@ def update_canvas_item_impl(
     item = db.get(CanvasItem, item_id)
     if item is None or item.folder_id != folder_id:
         raise KeyError(item_id)
+    if req.kind not in (None, item.kind) and CanvasItemKind.set in (item.kind, req.kind):
+        _refuse_a_set("re-kind")
+    changes = req.model_dump(exclude_unset=True)
+    if item.kind == CanvasItemKind.set and changes.keys() - {"kind"}:
+        _refuse_a_set("change the label or payload of")
     before = item.model_dump(mode="json")
-    for name, value in req.model_dump(exclude_unset=True).items():
+    for name, value in changes.items():
         setattr(item, name, value)
     item.updated_at = utc_now()
     db.save(item)
@@ -581,6 +594,8 @@ def delete_canvas_item_impl(db: Database, folder_id: str, item_id: str) -> Canva
     item = db.get(CanvasItem, item_id)
     if item is None or item.folder_id != folder_id:
         raise KeyError(item_id)
+    if item.kind == CanvasItemKind.set:
+        _refuse_a_set("delete")
     db.delete(item)
     return item
 

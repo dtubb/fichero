@@ -69,6 +69,8 @@ def _installed(monkeypatch: pytest.MonkeyPatch):
     """Most tests here exercise the geometry/dispatch shape, not the honest-
     absence path (that gets its own tests below) — default to "installed"."""
     monkeypatch.setattr(kraken_runtime, "is_installed", lambda: True)
+    # The cross shim imports kraken, which a test machine need not have; the seam tests are about threads and locks.
+    monkeypatch.setattr(kraken_runtime, "_shim_cross_for_2d", lambda: None)
 
 
 # --- the shape itself: no venv, no pip, no subprocess, no fork -------------

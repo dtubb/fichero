@@ -201,6 +201,18 @@ def _vector_compaction_interval() -> int:
         return 200
 
 
+def _subtree_cte(name: str, param: str, docs: str = "documents") -> str:
+    """``WITH RECURSIVE <name>(id)``: the document bound at ``param`` and every document filed under it.
+
+    ``UNION`` (not ``UNION ALL``) drops rows already seen, so a ``parent_id`` loop still ends. ``name``,
+    ``param`` and ``docs`` are constants or a table name from ``Database._sql_table_name``, never caller values.
+    """
+    return (
+        f"WITH RECURSIVE {name}(id) AS (SELECT id FROM {docs} WHERE id = {param} "
+        f"UNION SELECT d.id FROM {docs} d JOIN {name} s ON d.parent_id = s.id)"
+    )
+
+
 def _collect_folder_descendants_helper(conn: duckdb.DuckDBPyConnection, folder_id: str) -> set[str]:
     """BFS over parent_id to gather every doc under the given folder.
 
@@ -2005,20 +2017,12 @@ class Database(DatabaseEmbeddingMixin):
         """Execute + ``fetchone`` atomically under the lock (#2508); ``committed`` as `execute_fetchall`."""
         return self._execute(sql, params, fetch="one", committed=committed)
 
-    # Restricts a dedup query to the destination subtree (2026-08-11): the
+    # Restricts a dedup query to the destination subtree (``_subtree_cte``, 2026-08-11): the
     # skip-set used to be library-GLOBAL, so importing a folder that already
     # existed elsewhere — or re-importing after an interrupted import — skipped
     # every file that existed ANYWHERE, leaving the new tree Swiss-cheese.
     # Scoped to the import root, a same-destination re-import stays idempotent
     # (and REPAIRS a partial import), while a new destination gets a full copy.
-    _SUBTREE_CTE = """
-        WITH RECURSIVE subtree(id) AS (
-            SELECT id FROM documents WHERE id = ?
-            UNION ALL
-            SELECT d.id FROM documents d JOIN subtree s ON d.parent_id = s.id
-        )
-    """
-
     def ingest_dedup_source_sizes(self, root_id: str | None = None) -> dict[str, int]:
         """source_path → stored file_size for every non-failed document.
 
@@ -2042,7 +2046,7 @@ class Database(DatabaseEmbeddingMixin):
             rows = self.execute_fetchall(body)
         else:
             rows = self.execute_fetchall(
-                self._SUBTREE_CTE + body + " AND id IN (SELECT id FROM subtree)",
+                _subtree_cte("subtree", "?") + body + " AND id IN (SELECT id FROM subtree)",
                 [root_id],
             )
         return {row[0]: int(row[1]) for row in rows if row[0] and row[1] is not None}
@@ -2065,7 +2069,7 @@ class Database(DatabaseEmbeddingMixin):
             rows = self.execute_fetchall(body)
         else:
             rows = self.execute_fetchall(
-                self._SUBTREE_CTE + body + " AND id IN (SELECT id FROM subtree)",
+                _subtree_cte("subtree", "?") + body + " AND id IN (SELECT id FROM subtree)",
                 [root_id],
             )
         return {(row[0], int(row[1]), row[2]) for row in rows if row[0] and row[1] is not None and row[2]}
@@ -2094,7 +2098,7 @@ class Database(DatabaseEmbeddingMixin):
             rows = self.execute_fetchall(body)
         else:
             rows = self.execute_fetchall(
-                self._SUBTREE_CTE + body + " AND id IN (SELECT id FROM subtree)",
+                _subtree_cte("subtree", "?") + body + " AND id IN (SELECT id FROM subtree)",
                 [root_id],
             )
         return {
@@ -4041,6 +4045,130 @@ class Database(DatabaseEmbeddingMixin):
             for row in rows
             if (hydrated := self._hydrate_row(model, columns, row)) is not None
         ]
+
+    def scope_link_rows(self, folder_id: str, *, limit: int, offset: int, ids_cap: int) -> tuple[list[tuple], int]:
+        """A folder scope's links rolled up and paged in ONE statement: ``(rows, total)``.
+
+        The scope is the folder and everything filed under it; a link counts when either end is a scope
+        document, a canvas item filed in the scope, or a live segment of a scope page. A segment end is
+        reported against its page. A row is ``(from_kind, from_id, to_kind, to_id, link_type, count,
+        rolled_up, link_ids)``, ``link_ids`` the first ``ids_cap`` by id. Only the page of rows is read.
+        """
+        from fichero_server.models import Document, Segment
+        from fichero_server.models.canvas import CanvasItem
+        from fichero_server.models.typed_links import TypedLink
+
+        docs, segs, items, links = (
+            self._sql_table_name(m) for m in (Document, Segment, CanvasItem, TypedLink))
+        for model in (Document, Segment, CanvasItem, TypedLink):
+            self._ensure_table(model)
+
+        def end(side: str) -> str:
+            return (
+                f"CASE WHEN l.{side}_kind = 'segment' AND {side[0]}s.document_id IS NOT NULL THEN 'document' "
+                f"ELSE l.{side}_kind END AS {side[0]}k, "
+                f"CASE WHEN l.{side}_kind = 'segment' AND {side[0]}s.document_id IS NOT NULL "
+                f"THEN {side[0]}s.document_id ELSE l.{side}_id END AS {side[0]}id, "
+                f"(l.{side}_kind = 'segment' AND {side[0]}s.document_id IS NOT NULL) AS {side[0]}r"
+            )
+
+        sql = f"""
+        {_subtree_cte("scope", "$folder", docs)},
+        ends(id) AS (
+            SELECT id FROM scope
+            UNION SELECT id FROM {items} WHERE folder_id IN (SELECT id FROM scope)
+            UNION SELECT id FROM {segs} WHERE document_id IN (SELECT id FROM scope) AND deleted_at IS NULL
+        ),
+        rl AS (
+            SELECT l.id, l.link_type, {end("from")}, {end("to")}
+            FROM {links} l
+            LEFT JOIN {segs} fs ON l.from_kind = 'segment' AND fs.id = l.from_id
+            LEFT JOIN {segs} ts ON l.to_kind = 'segment' AND ts.id = l.to_id
+            WHERE l.deleted_at IS NULL
+              AND (l.from_id IN (SELECT id FROM ends) OR l.to_id IN (SELECT id FROM ends))
+        ),
+        g AS (
+            SELECT fk, fid, tk, tid, link_type, count(*) AS n, bool_or(fr OR tr) AS rolled,
+                   list(id ORDER BY id)[1:$cap] AS ids
+            FROM rl GROUP BY fk, fid, tk, tid, link_type
+        )
+        SELECT t.total, p.* FROM (SELECT count(*) AS total FROM g) t
+        LEFT JOIN (SELECT * FROM g ORDER BY link_type, fid, tid, fk, tk LIMIT $limit OFFSET $offset) p ON TRUE
+        ORDER BY p.link_type, p.fid, p.tid, p.fk, p.tk
+        """
+        got = self.execute_fetchall(
+            sql, {"folder": folder_id, "cap": ids_cap, "limit": limit, "offset": offset})
+        total = got[0][0]
+        return [
+            (fk, fid, tk, tid, link_type, n, rolled, list(ids))
+            for _, fk, fid, tk, tid, link_type, n, rolled, ids in got if fk is not None
+        ], total
+
+    def scope_set_rows(
+        self, folder_id: str, *, limit: int, offset: int, ids_cap: int,
+    ) -> tuple[list[tuple[SimpleNamespace, int, list[str]]], int]:
+        """A folder scope's sets, paged by id in ONE statement: ``(rows, total)``.
+
+        A row is ``(item, member_count, member_ids)``: ``item`` has ``id``, ``text``, ``payload`` and
+        ``folder_id``; ``member_ids`` is the first ``ids_cap`` live ``member_of`` sources by id.
+        """
+        from fichero_server.models import Document
+        from fichero_server.models.canvas import CanvasItem, CanvasItemKind
+        from fichero_server.models.typed_links import TypedLink
+
+        docs, items, links = (self._sql_table_name(m) for m in (Document, CanvasItem, TypedLink))
+        for model in (Document, CanvasItem, TypedLink):
+            self._ensure_table(model)
+        sql = f"""
+        {_subtree_cte("scope", "$folder", docs)},
+        s AS (SELECT id, text, payload, folder_id FROM {items}
+              WHERE kind = $kind AND folder_id IN (SELECT id FROM scope)),
+        m AS (SELECT to_id, count(*) AS n, list(from_id ORDER BY from_id)[1:$cap] AS ids FROM {links}
+              WHERE link_type = 'member_of' AND deleted_at IS NULL AND to_id IN (SELECT id FROM s)
+              GROUP BY to_id)
+        SELECT t.total, p.id, p.text, p.payload, p.folder_id, coalesce(m.n, 0) AS n, m.ids
+        FROM (SELECT count(*) AS total FROM s) t
+        LEFT JOIN (SELECT * FROM s ORDER BY id LIMIT $limit OFFSET $offset) p ON TRUE
+        LEFT JOIN m ON m.to_id = p.id
+        ORDER BY p.id
+        """
+        got = self.execute_fetchall(sql, {
+            "folder": folder_id, "kind": CanvasItemKind.set.value, "cap": ids_cap,
+            "limit": limit, "offset": offset})
+        fields = ("id", "text", "payload", "folder_id")
+        rows = []
+        for row in got:
+            if row[1] is None:
+                continue  # the total's row when the page is empty
+            (item,) = self._field_records(CanvasItem, fields, [row[1:5]], fields)
+            rows.append((item, row[5], list(row[6] or [])))
+        return rows, got[0][0]
+
+    def scope_order_rows(self, folder_id: str, *, limit: int, offset: int) -> tuple[list[tuple], int]:
+        """A folder scope's live item orders, paged by id in ONE statement: ``(rows, total)``.
+
+        A row is ``(id, name, kind, owner_kind, owner_id, entry_count)``.
+        """
+        from fichero_server.models import Document
+        from fichero_server.models.reading_orders import ReadingOrder, ReadingOrderEntry
+
+        docs, orders, entries = (
+            self._sql_table_name(m) for m in (Document, ReadingOrder, ReadingOrderEntry))
+        for model in (Document, ReadingOrder, ReadingOrderEntry):
+            self._ensure_table(model)
+        sql = f"""
+        {_subtree_cte("scope", "$folder", docs)},
+        o AS (SELECT id, name, kind, owner_kind, owner_id FROM {orders}
+              WHERE owner_kind IS NOT NULL AND deleted_at IS NULL AND document_id IN (SELECT id FROM scope)),
+        c AS (SELECT order_id, count(*) AS n FROM {entries} WHERE order_id IN (SELECT id FROM o) GROUP BY order_id)
+        SELECT t.total, p.id, p.name, p.kind, p.owner_kind, p.owner_id, coalesce(c.n, 0)
+        FROM (SELECT count(*) AS total FROM o) t
+        LEFT JOIN (SELECT * FROM o ORDER BY id LIMIT $limit OFFSET $offset) p ON TRUE
+        LEFT JOIN c ON c.order_id = p.id
+        ORDER BY p.id
+        """
+        got = self.execute_fetchall(sql, {"folder": folder_id, "limit": limit, "offset": offset})
+        return [tuple(row[1:]) for row in got if row[1] is not None], got[0][0]
 
     def query_in(self, model: Type[T], column: str, values) -> list[T]:
         """Query rows where `column` matches any of `values` (SQL ``IN``).

@@ -330,6 +330,7 @@ final class CanvasScene3DRenderer: CanvasSceneRenderer {
         case .workNote: .systemBlue
         case .text: .systemGray
         case .link: .systemGray
+        case .set: .systemTeal
         }
     }
 

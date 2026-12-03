@@ -3004,3 +3004,23 @@ class TestIngestDedupKeys:
         assert ("/pkg/fallback.jpg", "ccc") in keys
         assert all(checksum != "bbb" for _source, checksum in keys)
         assert len(keys) == 2
+
+    def test_a_parent_id_loop_under_the_root_still_ends(self, temp_db):
+        """The subtree walk is the one shared helper, whose ``UNION`` stops on a ``parent_id`` cycle."""
+        import threading
+
+        one = Document(name="one", path="/pkg/one", metadata={"source_path": "/src/one", "checksum": "a1"})
+        two = Document(name="two", path="/pkg/two", metadata={"source_path": "/src/two", "checksum": "b2"})
+        one.parent_id, two.parent_id = two.id, one.id
+        temp_db.save(one)
+        temp_db.save(two)
+
+        found: list = []
+        walk = threading.Thread(target=lambda: found.append(temp_db.ingest_dedup_keys(root_id=one.id)))
+        walk.start()
+        walk.join(10)
+        if walk.is_alive():
+            temp_db.conn.interrupt()
+            walk.join(10)
+            raise AssertionError("the subtree walk did not end on a parent_id loop")
+        assert found == [{("/src/one", "a1"), ("/src/two", "b2")}]

@@ -1,5 +1,6 @@
 @testable import Fichero
 import Foundation
+import SwiftUI
 import Testing
 
 /// #4192 — the Canvas (2D) and Spatial (3D) library view modes must behave like
@@ -174,4 +175,54 @@ struct CanvasSelectionBridgeTests {
         )
     }
 
+}
+
+/// #7114: a click on the Canvas must do what a click in List or Icons does — set the shared
+/// selection, root the Reader/Inspector/Source on the item, and claim pane focus (the Inspector
+/// follows the focused pane; without the claim it kept showing the folder's selection).
+@Suite("A canvas click selects like a list click (#7114)")
+@MainActor
+struct CanvasClickOutcomeTests {
+    private struct ClickResult {
+        let selection: Set<String>
+        let focusClaims: Int
+        let previews: [String]
+    }
+
+    private func click(_ nodeIds: Set<String>) -> ClickResult {
+        var selection: Set<String> = ["old"]
+        var focusClaims = 0
+        var previews: [String] = []
+        LibraryView.applyCanvasClick(
+            nodeIds,
+            selection: Binding(get: { selection }, set: { selection = $0 }),
+            claimPaneFocus: { focusClaims += 1 },
+            preview: { previews.append($0) }
+        )
+        return ClickResult(selection: selection, focusClaims: focusClaims, previews: previews)
+    }
+
+    @Test("one clicked item: the selection and the Reader's document are that item, and the pane is focused")
+    func singleClick() {
+        let result = click(["doc:doc-1"])
+        #expect(result.selection == ["doc-1"])
+        #expect(result.previews == ["doc-1"])
+        #expect(result.focusClaims == 1)
+    }
+
+    @Test("a multi-select sets the whole selection, roots no single document, and claims focus")
+    func multiSelect() {
+        let result = click(["doc:a", "doc:b"])
+        #expect(result.selection == ["a", "b"])
+        #expect(result.previews.isEmpty)
+        #expect(result.focusClaims == 1)
+    }
+
+    @Test("a click on empty canvas clears the item selection and still claims focus")
+    func emptyClick() {
+        let result = click([])
+        #expect(result.selection.isEmpty)
+        #expect(result.previews.isEmpty)
+        #expect(result.focusClaims == 1)
+    }
 }

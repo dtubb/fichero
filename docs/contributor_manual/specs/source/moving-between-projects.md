@@ -108,7 +108,8 @@ All paths below are under `fichero-server/src/fichero_server/`.
   `readings.py`, `anchors.py`, `reading_orders.py`, `knowledge.py`, `checking.py`, `hermeneutics.py`,
   `research.py`, `campaigns.py`, `conversion.py`; `TypedLink` (`models/typed_links.py:169`, from/to
   kind and id, soft-deletable) relates segments, notes, documents, claims, canvas items, entities and
-  outside URIs.
+  outside URIs. A link's evidence rows carry segment ids inside the link's own record; a transfer keeps
+  them as written and does not re-point them.
 - **Knowledge graph.** `KnowledgeEntity` (`models/knowledge.py:849`: `canonical_name`, `entity_type`,
   `names`, `curation_state` (unreviewed / verified / rejected / merged), `merged_into_id`,
   `source_document_ids`, `attribution_chain`). An entity's **authority id** is a `same_as` `TypedLink`

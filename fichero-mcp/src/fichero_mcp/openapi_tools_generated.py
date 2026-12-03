@@ -1397,7 +1397,7 @@ def fichero_canvas_list_folder_items(
 def fichero_canvas_create_folder_item(
     *,
     folder_id: Annotated[str, Field(description='Folder Id')],
-    kind: Annotated[Optional[str], Field(description='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text.')] = None,
+    kind: Annotated[Optional[str], Field(description='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text, set.')] = None,
     payload: Annotated[Optional[dict[str, Any]], Field(description='Payload.')] = None,
     source_item_id: Annotated[Optional[str], Field(description='Source Item Id.')] = None,
     target_item_id: Annotated[Optional[str], Field(description='Target Item Id.')] = None,
@@ -1420,7 +1420,7 @@ def fichero_canvas_update_folder_item(
     *,
     folder_id: Annotated[str, Field(description='Folder Id')],
     item_id: Annotated[str, Field(description='Item Id')],
-    kind: Annotated[Optional[str], Field(description='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text.')] = None,
+    kind: Annotated[Optional[str], Field(description='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text, set.')] = None,
     payload: Annotated[Optional[dict[str, Any]], Field(description='Payload.')] = None,
     source_item_id: Annotated[Optional[str], Field(description='Source Item Id.')] = None,
     target_item_id: Annotated[Optional[str], Field(description='Target Item Id.')] = None,
@@ -5436,6 +5436,7 @@ def fichero_library_sync_get_object(
 def fichero_links_create(
     *,
     certainty: Annotated[Optional[float], Field(description='Certainty.')] = None,
+    evidence: Annotated[Optional[list[Any]], Field(description='Evidence.')] = None,
     from_id: Annotated[str, Field(description='From Id.')],
     from_kind: Annotated[Optional[str], Field(description='From Kind. Default: "segment".')] = None,
     link_type: Annotated[str, Field(description='Link Type.')],
@@ -5444,7 +5445,7 @@ def fichero_links_create(
     to_kind: Annotated[Optional[str], Field(description='To Kind. Default: "segment".')] = None,
 ) -> Any:
     'Create Link\n\nRoute: POST /api/links (toolset `links`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/links", json=_rt.body({"certainty": certainty, "from_id": from_id, "from_kind": from_kind, "link_type": link_type, "note": note, "to_id": to_id, "to_kind": to_kind}))
+    return _rt.call("POST", "/api/links", json=_rt.body({"certainty": certainty, "evidence": evidence, "from_id": from_id, "from_kind": from_kind, "link_type": link_type, "note": note, "to_id": to_id, "to_kind": to_kind}))
 
 
 def fichero_links_segments_naming_place(
@@ -6156,6 +6157,103 @@ def fichero_notes_delete_link(
 ) -> Any:
     'Delete Note Link\n\nRoute: DELETE /api/notes/{note_id}/links/{link_id} (toolset `notes`; changes data, as the agent account when one exists).'
     return _rt.call("DELETE", f"/api/notes/{note_id}/links/{link_id}")
+
+
+def fichero_organize_folder_filed_order(
+    *,
+    folder_id: Annotated[str, Field(description='Folder Id')],
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
+) -> Any:
+    "Folder Filed Order\n\n`GET /api/organize/folders/{id}/filed-order` — As Filed: the library's own order, never stored, paged; an\nitem the caller may not read is left out and counted in `withheld`.\n\nRoute: GET /api/organize/folders/{folder_id}/filed-order (toolset `organize`; reads)."
+    return _rt.call("GET", f"/api/organize/folders/{folder_id}/filed-order", params={"limit": limit, "offset": offset})
+
+
+def fichero_organize_folder_relations(
+    *,
+    folder_id: Annotated[str, Field(description='Folder Id')],
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
+) -> Any:
+    "Folder Relations\n\n`GET /api/organize/folders/{id}/relations` — every link, set and order in a folder's scope, paged; what sits\non a page the caller may not read is left out and counted in `withheld`.\n\nRoute: GET /api/organize/folders/{folder_id}/relations (toolset `organize`; reads)."
+    return _rt.call("GET", f"/api/organize/folders/{folder_id}/relations", params={"limit": limit, "offset": offset})
+
+
+def fichero_organize_create_item_order(
+    *,
+    certainty: Annotated[Optional[float], Field(description='Certainty.')] = None,
+    kind: Annotated[Optional[str], Field(description='Kind. Default: "as-read".')] = None,
+    name: Annotated[str, Field(description='Name.')],
+    owner_id: Annotated[str, Field(description='Owner Id.')],
+    owner_kind: Annotated[str, Field(description='Owner Kind. One of: set, group, folder.')],
+) -> Any:
+    'Create Item Order\n\nRoute: POST /api/organize/orders (toolset `organize`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/organize/orders", json=_rt.body({"certainty": certainty, "kind": kind, "name": name, "owner_id": owner_id, "owner_kind": owner_kind}))
+
+
+def fichero_organize_remove_from_item_order(
+    *,
+    entry_id: Annotated[str, Field(description='Entry Id')],
+) -> Any:
+    'Remove From Item Order\n\nRoute: DELETE /api/organize/orders/entries/{entry_id} (toolset `organize`; changes data, as the agent account when one exists).'
+    return _rt.call("DELETE", f"/api/organize/orders/entries/{entry_id}")
+
+
+def fichero_organize_delete_item_order(
+    *,
+    order_id: Annotated[str, Field(description='Order Id')],
+) -> Any:
+    'Delete Item Order\n\nRoute: DELETE /api/organize/orders/{order_id} (toolset `organize`; changes data, as the agent account when one exists).'
+    return _rt.call("DELETE", f"/api/organize/orders/{order_id}")
+
+
+def fichero_organize_item_order_entries(
+    *,
+    order_id: Annotated[str, Field(description='Order Id')],
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
+) -> Any:
+    "Item Order Entries\n\n`GET /api/organize/orders/{id}/entries` — an item order's entries in its own order, paged; an entry whose\nitem the caller may not read is left out and counted in `withheld`.\n\nRoute: GET /api/organize/orders/{order_id}/entries (toolset `organize`; reads)."
+    return _rt.call("GET", f"/api/organize/orders/{order_id}/entries", params={"limit": limit, "offset": offset})
+
+
+def fichero_organize_place_in_item_order(
+    *,
+    order_id: Annotated[str, Field(description='Order Id')],
+    after_entry_id: Annotated[Optional[str], Field(description='After Entry Id.')] = None,
+    at_end: Annotated[Optional[bool], Field(description='At End. Default: false.')] = None,
+    item_id: Annotated[str, Field(description='Item Id.')],
+) -> Any:
+    'Place In Item Order\n\nRoute: POST /api/organize/orders/{order_id}/place (toolset `organize`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", f"/api/organize/orders/{order_id}/place", json=_rt.body({"after_entry_id": after_entry_id, "at_end": at_end, "item_id": item_id}))
+
+
+def fichero_organize_create_set(
+    *,
+    color: Annotated[Optional[str], Field(description='Color.')] = None,
+    folder_id: Annotated[str, Field(description='Folder Id.')],
+    label: Annotated[str, Field(description='Label.')],
+    set_kind: Annotated[str, Field(description='Set Kind.')],
+) -> Any:
+    'Create Set\n\nRoute: POST /api/organize/sets (toolset `organize`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/organize/sets", json=_rt.body({"color": color, "folder_id": folder_id, "label": label, "set_kind": set_kind}))
+
+
+def fichero_organize_delete_set(
+    *,
+    set_id: Annotated[str, Field(description='Set Id')],
+) -> Any:
+    'Delete Set\n\nRoute: DELETE /api/organize/sets/{set_id} (toolset `organize`; changes data, as the agent account when one exists).'
+    return _rt.call("DELETE", f"/api/organize/sets/{set_id}")
+
+
+def fichero_organize_rename_set(
+    *,
+    set_id: Annotated[str, Field(description='Set Id')],
+    label: Annotated[str, Field(description='Label.')],
+) -> Any:
+    'Rename Set\n\nRoute: PATCH /api/organize/sets/{set_id} (toolset `organize`; changes data, as the agent account when one exists).'
+    return _rt.call("PATCH", f"/api/organize/sets/{set_id}", json=_rt.body({"label": label}))
 
 
 def fichero_renditions_get_image_chain(
@@ -10498,6 +10596,16 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_notes_forward_links", "notes", "GET", "/api/notes/{note_id}/forward-links", fichero_notes_forward_links),
     GeneratedTool("fichero_notes_create_link", "notes", "POST", "/api/notes/{note_id}/links", fichero_notes_create_link),
     GeneratedTool("fichero_notes_delete_link", "notes", "DELETE", "/api/notes/{note_id}/links/{link_id}", fichero_notes_delete_link),
+    GeneratedTool("fichero_organize_folder_filed_order", "organize", "GET", "/api/organize/folders/{folder_id}/filed-order", fichero_organize_folder_filed_order),
+    GeneratedTool("fichero_organize_folder_relations", "organize", "GET", "/api/organize/folders/{folder_id}/relations", fichero_organize_folder_relations),
+    GeneratedTool("fichero_organize_create_item_order", "organize", "POST", "/api/organize/orders", fichero_organize_create_item_order),
+    GeneratedTool("fichero_organize_remove_from_item_order", "organize", "DELETE", "/api/organize/orders/entries/{entry_id}", fichero_organize_remove_from_item_order),
+    GeneratedTool("fichero_organize_delete_item_order", "organize", "DELETE", "/api/organize/orders/{order_id}", fichero_organize_delete_item_order),
+    GeneratedTool("fichero_organize_item_order_entries", "organize", "GET", "/api/organize/orders/{order_id}/entries", fichero_organize_item_order_entries),
+    GeneratedTool("fichero_organize_place_in_item_order", "organize", "POST", "/api/organize/orders/{order_id}/place", fichero_organize_place_in_item_order),
+    GeneratedTool("fichero_organize_create_set", "organize", "POST", "/api/organize/sets", fichero_organize_create_set),
+    GeneratedTool("fichero_organize_delete_set", "organize", "DELETE", "/api/organize/sets/{set_id}", fichero_organize_delete_set),
+    GeneratedTool("fichero_organize_rename_set", "organize", "PATCH", "/api/organize/sets/{set_id}", fichero_organize_rename_set),
     GeneratedTool("fichero_renditions_get_image_chain", "renditions", "GET", "/api/pages/{page_id}/image-chain", fichero_renditions_get_image_chain),
     GeneratedTool("fichero_pairing_pair_device", "pairing", "POST", "/api/pair", fichero_pairing_pair_device),
     GeneratedTool("fichero_pairing_pair_addresses", "pairing", "GET", "/api/pair/addresses", fichero_pairing_pair_addresses),
@@ -10882,4 +10990,4 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_views_document", "views", "GET", "/view/document/{doc_id}", fichero_views_document),
     GeneratedTool("fichero_views_global_kg", "views", "GET", "/view/kg/global", fichero_views_global_kg),
 )
-TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)
+TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "organize", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)
