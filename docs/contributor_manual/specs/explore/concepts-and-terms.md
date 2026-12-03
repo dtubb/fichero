@@ -245,22 +245,16 @@ that rests on a model's readings says so in the footnote itself and cannot be ex
 ### A. The sources' own terms
 
 - `terms.vocabulary.table-of-any-set` — **[PARTIAL]** (#5032 → #7017) for any set, a Library view mode lists its terms
-  as a table: count, rate per thousand words read, number of documents and of writers and record types that use it,
-  first and last attestation, and how unevenly it falls in time. Rows sort and filter on those columns only; no
-  column and no title ranks a term as important. A row opens the term's sheet. Counts say which reading was counted
+  as a table: count, rate per thousand words read, number of writers and of record types that use it, first and
+  last attestation, and how unevenly it falls in time. Rows sort and filter on those columns only; no column and no
+  title ranks a term as important. A row opens the term's sheet. Counts say which reading was counted
   (`explore.corpus.which-reading`). Built: the engine route `GET /api/terms/vocabulary` (set = a folder, `kind` and
-  `level` of the reading counted, sort, `min_count`, `limit`), whose rows carry count, rate, documents, first and last
-  attestation (document date), unevenness (Gini over the dated documents) and the query of the term's lines. Not
-  built: the writer and record-type columns (they wait for the writer field, `kg/people-and-lives.md` Step 4.2; the
-  payload names them in `waits_for`), the Library view mode and the opening of a row to a sheet (Step 1.3). *Test:*
-  `search/test_vocabulary_table.py` (counts equal a hand count of planted pages through the route; no field of free
-  prose).
-
-  *What the person sees (app, not built):* the Library's view modes gain "Words"; it opens on the open folder, shows
-  the table with its columns and the reading counted at its head, an empty state "No lines are read in this folder
-  yet" when the set has no read line, a progress state while the route answers, and the engine's error text when it
-  refuses. Acceptance: opening Words on a folder of read pages lists its terms; a row's count equals the number of
-  lines its concordance shows.
+  `level` of the reading counted, sort, `min_count`, `limit`), whose rows carry count, rate, number of documents,
+  first and last attestation (document date), unevenness (Gini over the dated documents) and the query of the
+  term's lines. Not built: the writer and record-type columns (they wait for the writer field,
+  `kg/people-and-lives.md` Step 4.2; the payload names them in `waits_for`), the Library view mode and the opening
+  of a row to a sheet (Step 1.3). *Test:* `search/test_vocabulary_table.py` (counts equal a hand count of planted
+  pages through the route; no field of free prose).
 - `terms.concordance.every-occurrence-in-its-line` — **[PARTIAL]** (#5032 → #7017) every occurrence of a term or a name
   is listed in its line with the term centred, sortable by left context, right context, date and writer; each row
   shows the crop of the written line on demand and opens the page with the stretch lit. Builds
@@ -275,6 +269,15 @@ that rests on a model's readings says so in the footnote itself and cannot be ex
   this step: a vocabulary row's `lines` is the concordance query that returns its count, and the guard walks both
   payloads. The other views of this spec join the guard as they are built. *Test:*
   `search/test_term_payloads_open_and_hold_no_model_prose.py`.
+
+#### What the person sees (the Words view, app not built)
+
+The Library's view modes gain "Words". It opens on the open folder and shows the table with its columns and the
+reading counted at its head. The empty state reads "No lines are read in this folder yet" when the set has no read
+line; a loading state shows while the route answers; an error shows the engine's text when it refuses. Acceptance:
+opening Words on a folder of read pages lists its terms, and a row's count equals the number of lines its
+concordance shows.
+
 - `terms.forms.variants-are-proposals` — **[GAP]** (#5032 → #7018) spellings, abbreviations and translations of a
   term are grouped by a labelled method into proposals; a group becomes one term only when a person accepts it, and
   an accepted grouping can be cut, which separates its counts. The Forms part shows each form as a crop of the
