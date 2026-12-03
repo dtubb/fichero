@@ -516,12 +516,12 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `fichero/Tests/Unit/general/Views/RunFailureAlertTests.swift` (buttons from each served kind in the engine's order;
   a cap kind builds a `CloudRefusalPrompt` whose resend resumes the run; an `unexpected` failure offers the report first;
   no kind ever shows the raw `detail` in the message).
-- `run.fail.one-alert-per-attempt` [PARTIAL] (#6354; built: `RunFailureLedger` (fresh, markSeen, seen set kept in UserDefaults), `RunFailureLedgerTests`; not built: `ContentView` raising the alert from it) — the app alerts once per `id@failed_at` (`ActivityErrorWindow.seenKey`),
+- `run.fail.one-alert-per-attempt` [GAP] (#6354) — the app alerts once per `id@failed_at` (`ActivityErrorWindow.seenKey`),
   records the key as seen when the alert is dismissed or acted on, keeps the seen set across launches with the ledger's,
   and never alerts for a failure older than an hour at launch or already seen; a retry that fails again alerts again.
   Tests: `fichero/Tests/Unit/general/Models/RunFailureLedgerTests` (the same failure listed by two polls alerts
   once; a relaunch with the key seen alerts nothing; a new `failed_at` alerts).
-- `run.fail.alerts-coalesce-by-cause` [PARTIAL] (#6354; built: `RunFailureLedger.groups`, tested; not built: the alert acting on all ids) — several runs failing within a minute for one cause and provider
+- `run.fail.alerts-coalesce-by-cause` [GAP] (#6354) — several runs failing within a minute for one cause and provider
   (`no-credit`, `key-refused`, `rate-limited`, `network`) raise one alert naming them ("3 runs stopped: <Provider> has no
   credit left…") with the same buttons; `retry` retries them all. Tests:
   `fichero/Tests/Unit/general/Models/RunFailureLedgerTests` (three `no-credit` failures, one alert, three ids).
@@ -536,7 +536,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   choice (Set Up's step for a recipe run, the workflow's model for a hand run), `reconnect` runs
   `engine.silent.originals-one-press-reconnect`'s picker, `report-bug` the flow in D. Tests:
   `fichero/Tests/Unit/general/Views/RunFailureAlertTests.swift` (each action calls its one route on a stub client).
-- `run.fail.activity-says-the-kind` [PARTIAL] (#6354; built: `ActivityJob.failureLine`, tested; not built: the three Activity surfaces reading it) — a failed row in Activity (DONE TODAY's line, the popover's error
+- `run.fail.activity-says-the-kind` [PARTIAL] (#6354; built: `ActivityJob.failureLine` in the popover's error line and tooltip, `ActivityRowFailureWordsTests`; not built: the DONE TODAY line, the opened run's heading and its action buttons) — a failed row in Activity (DONE TODAY's line, the popover's error
   line, the opened run's heading) says the failure's `words` first and its `fix` under them, from `failure`, falling back
   to `reason` for a row with none (an engine from before this); the opened run has the same action buttons as the
   alert. Tests: `fichero/Tests/Unit/general/Models/ActivityRowFailureWordsTests`.
