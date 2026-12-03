@@ -1553,19 +1553,25 @@ def _side_by_side(cfg: Config) -> bool:
 
 
 def _build_both(root, changed: list[str], cfg: Config) -> dict:
-    """The Mac build and `build_ios` at once, the iOS one on its own build lock and its own remote heavy lock; both results come back,
-    the iOS one even when the Mac build is red."""
+    """The Mac build and `build_ios` at once. `[check].build_lock` is held across both, so no other ladder rewrites a tree meanwhile;
+    each build has its own tree (the iOS one beside the Mac one, `<build_tree>-ios`, here and on the runner as `build-tree-ios`), made
+    before the two split, and the iOS compile has its own remote lock file. Both results come back, the iOS one even when the Mac build is red."""
     key, slot = _KEY[0], SLOT[0]
-    ios_cfg = replace(cfg, build_lock=cfg.build_lock + ".ios" if cfg.build_lock else "")
+    unlocked = replace(cfg, build_lock="")
+    ios_cfg = replace(unlocked, build_tree=cfg.build_tree + "-ios" if cfg.build_tree else "")
 
     def ios():
         _KEY[0], SLOT[0] = key, slot  # per-thread state of the ladder this thread works for
         return _build_one(root, changed, ios_cfg, tuple(cfg.build_ios), "build-ios")
 
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        pending = pool.submit(ios)
-        mac = _build_one(root, changed, cfg, tuple(cfg.build), "build")
-        other = pending.result()
+    with build_lock(cfg):
+        if cfg.build_tree:  # one at a time: a second `worktree add` beside a checkout is not safe
+            _stable_build_tree(root, cfg)
+            _stable_build_tree(root, ios_cfg)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(ios)
+            mac = _build_one(root, changed, unlocked, tuple(cfg.build), "build")
+            other = pending.result()
     first = mac if not mac["ok"] else other
     return {**first, "ok": mac["ok"] and other["ok"], "results": [*mac["results"], *other["results"]]}
 
@@ -1661,7 +1667,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         journal.append("check", state="build-reused", rung=name, detail=f"green at {hit.get('head', '?')[:9]} {hit.get('ts', '')}: {key[:12]}")
         return {"ok": True, "skipped": False, "results": [{"name": "build", "ok": True, "exit_code": 0, "timed_out": False, "seconds": 0,
                                                            "stdout_tail": f"reused: the same build key built green at {hit.get('head', '?')[:9]}", "stderr_tail": "", "reused": key}]}
-    tree, derived = f"{rbase}/{'security-tree' if keep_git else 'build-tree'}", f"{rbase}/derived" + ("" if name in SHARED_DERIVED else f"-{name}")  # a daily build: its own derived data
+    tree, derived = f"{rbase}/{'security-tree' if keep_git else 'build-tree-ios' if name == 'build-ios' and cfg.parallel_builds else 'build-tree'}", f"{rbase}/derived" + ("" if name in SHARED_DERIVED else f"-{name}")  # a daily build: its own derived data
     if keep_git:
         # the exact commit, never the shared `scan` ref: another ladder's push may have moved it since this run's push
         head = (_lines(root, "rev-parse", "HEAD") or [""])[0]

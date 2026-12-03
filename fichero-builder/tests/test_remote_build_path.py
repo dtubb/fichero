@@ -1,5 +1,6 @@
 """The build rung's remote path (#6589): the runner's real directory (`pwd -P`), every use of it quoted for the remote shell, the
 rsync told to protect its arguments, and one alert when the remote build env-reds three times in a row."""
+import fcntl
 import shlex
 import threading
 
@@ -66,7 +67,34 @@ def test_the_build_rung_compiles_ios_after_the_mac_and_not_after_a_red_mac(tmp_p
 
 def _par_cfg(**kw):
     ios = ("xcodebuild", "-scheme", "I", "-derivedDataPath", "y", "build")
-    return check_tool.Config(build=BUILD, build_ios=ios, build_paths=("fichero/",), build_remote=f"imac:{LOGICAL}", build_lock="", **{"parallel_builds": True, **kw})
+    return check_tool.Config(build=BUILD, build_ios=ios, build_paths=("fichero/",), build_remote=f"imac:{LOGICAL}", **{"build_lock": "", "parallel_builds": True, **kw})
+
+
+def test_side_by_side_builds_hold_the_build_lock_across_both_and_each_has_its_own_tree(tmp_path, monkeypatch):
+    """Review of #7196: no other ladder may rewrite a tree while either build runs, and the two builds never share one."""
+    fake = Fake(monkeypatch, tmp_path)
+    monkeypatch.setattr(check_tool, "probe_runner", lambda remote: {"reachable": True, "swap_used_gb": 0.0})
+    prepared, held = [], []
+    monkeypatch.setattr(check_tool, "_stable_build_tree", lambda root, cfg: prepared.append(cfg.build_tree) or str(root))
+    lock = tmp_path / "build.lock"
+    inner = fake.run
+
+    def run(name, argv, *a, **k):
+        if name in ("build", "build-ios"):
+            with open(lock, "a") as f:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    held.append(False)
+                except OSError:
+                    held.append(True)
+        return inner(name, argv, *a, **k)
+
+    monkeypatch.setattr(check_tool, "run_command", run)
+    assert check_tool.build(tmp_path, ["fichero/a.swift"], _par_cfg(build_lock=str(lock), build_tree=str(tmp_path / "bt")))["ok"]
+    assert held == [True, True]  # the one lock is held while each compile runs
+    assert sorted(prepared[:2]) == [str(tmp_path / "bt"), str(tmp_path / "bt") + "-ios"]  # both trees made before the builds split
+    syncs = sorted(a[-1] for n, a in fake.argvs if n == "build-sync")
+    assert syncs == [f"imac:{shlex.quote(REAL + '/build-tree')}/", f"imac:{shlex.quote(REAL + '/build-tree-ios')}/"]
 
 
 def test_the_mac_and_ios_builds_run_side_by_side_and_a_red_mac_still_returns_the_ios_result(tmp_path, monkeypatch):
