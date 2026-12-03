@@ -1890,6 +1890,7 @@ def _write_parquet_records(
             "support_basis": None,
             "made_by": None,
             "confidence": None,
+            "score": None,
             "curation_state": None,
         },
     }
