@@ -39,3 +39,10 @@ def test_a_paused_lanes_done_step_that_no_train_cleared_still_waits(st):
     queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
     assert not fake.landed_calls and queue.load()[0]["steps"][0]["state"] == "done"
 
+
+def test_the_alerts_resume_action_unpauses_the_lane(st):
+    _set(True, state="done", head="h1")
+    aid = queue.alert("m1", "1", "m1 is paused with a DONE head h1", "queue.json", ["resume", "park"])
+    rc, out = queue.answer(aid, "resume")
+    assert rc == 0, out
+    assert queue.load()[0]["paused"] is False

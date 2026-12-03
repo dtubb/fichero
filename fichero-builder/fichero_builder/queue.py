@@ -2092,6 +2092,9 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
         if action == "dispatch":  # #6500: the loop runs this lane from now on, as [loop].dispatch would
             lane["dispatch"] = True
             save(lanes)
+        if action == "resume":  # the paused-DONE alert's answer: the lane goes on (2026-12-03: it answered ok and left builder-fixes paused)
+            lane["paused"] = False
+            save(lanes)
         if action in ("retry", "approve", "send-back"):
             # an external lane has no worker to send a step to: retry and approve re-take its snapshot; send-back waits for its done
             head_ = s.get("head") or s.get("checked_head", "")  # a worker lane's step records a head only when green: the checked one counts (2026-11-11)
