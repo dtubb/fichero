@@ -73826,6 +73826,11 @@
           },
           "confidence_source": {
             "type": "string",
+            "enum": [
+              "measured",
+              "rule",
+              "prior"
+            ],
             "nullable": true,
             "title": "Confidence Source"
           },
@@ -74465,6 +74470,11 @@
           },
           "confidence_source": {
             "type": "string",
+            "enum": [
+              "measured",
+              "rule",
+              "prior"
+            ],
             "nullable": true,
             "title": "Confidence Source"
           }
@@ -92197,6 +92207,11 @@
           },
           "confidence_source": {
             "type": "string",
+            "enum": [
+              "measured",
+              "rule",
+              "prior"
+            ],
             "nullable": true,
             "title": "Confidence Source",
             "description": "What produced the `confidence` value: 'measured', 'rule' or 'prior' (`knowledge._common.CONFIDENCE_SOURCES`), absent when nothing measured it. A stored row whose source is not one of those reads as unmeasured (`knowledge._common.stated_confidence`)."
@@ -111968,6 +111983,11 @@
           },
           "confidence_source": {
             "type": "string",
+            "enum": [
+              "measured",
+              "rule",
+              "prior"
+            ],
             "nullable": true,
             "title": "Confidence Source",
             "description": "What produced the `confidence` value: 'measured', 'rule' or 'prior' (`knowledge._common.CONFIDENCE_SOURCES`), absent when nothing measured it. A stored row whose source is not one of those reads as unmeasured (`knowledge._common.stated_confidence`)."
