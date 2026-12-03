@@ -135,6 +135,24 @@ paid model was used).
   same as"), with who and when. It outranks every confidence.
 - **Qualifier**: a statement's date or place: a value ON the statement, never a node or an edge.
 
+## What the person sees
+
+Where a statement's confidence shows: the Inspector's statement block (opened from the sidebar or a
+click on a statement), the claims table's confidence column, the statement card, and the citations list.
+
+- **A figure** shows as a band (`ConfidenceBand`) only when the statement has a `confidence` with a true
+  `confidence_source` (`measured`, `rule` or `prior`); the card names that source in words.
+- **No figure (null)** shows nothing: no band, no percentage, never 0 and never a default such as 0.5. The
+  detail line carries the statement's state alone ("unreviewed · anchored here").
+- **Empty:** a statement list with no statements shows the existing empty state; a statement with no
+  confidence is still listed.
+- **Loading:** a statement whose row has not arrived draws no band until it does; a band is never drawn
+  from a placeholder figure.
+- **Error:** a statement whose confidence cannot be read (an unknown source) reads as unmeasured and shows no
+  figure; an engine error on the claim route shows the route's error message, not a figure.
+- **Acceptance:** a statement saved with no confidence shows no figure anywhere in the app, and the same
+  statement with a measured figure shows its band and the word "Measured".
+
 ## Behaviors
 
 ### A. Everything says who made it, from where
@@ -574,7 +592,7 @@ paid model was used).
   `provenance_kind=external_import` and no page. Not built: coordinates into the place name's
   `place_values` (basis `inferred`, source the record); other names into `names` (each with
   its source, so search finds them, `kg.search.one-field`); dates into `date_values`; the
-  imported claim is given the default 0.5 as if measured (`kg.confidence.no-made-up-figure`).
+  imported claim carries no confidence, as nothing measured one (`kg.confidence.no-made-up-figure`).
 
 ### J. Searching the graph
 
@@ -861,7 +879,7 @@ the behaviour's words before the change.
 
 #### Step 1.1 — The source of a figure is true; unmeasured is absent (#6761)
 - Behaviours: `kg.confidence.source-is-true`, `kg.confidence.no-made-up-figure`, `kg.confidence.model-says-so-is-not-a-figure`
-- Tests: fichero-server/tests/unit/knowledge/test_confidence_source_is_true.py, fichero-server/tests/unit/knowledge/test_no_model_stated_confidence.py
+- Tests: fichero-server/tests/unit/knowledge/test_confidence_source_is_true.py, fichero-server/tests/unit/knowledge/test_no_model_stated_confidence.py, fichero-server/tests/unit/kg/test_confidence_route_and_model.py, fichero-server/tests/unit/kg/test_save_claim_takes_no_stated_figure.py, fichero-server/tests/unit/kg/test_graph_mentions_weight_is_constant.py
 - Size: M
 
 #### Step 1.2 — Three questions, three fields: corroboration never raises extraction confidence; a decision is not a number (#6764, #6765)
