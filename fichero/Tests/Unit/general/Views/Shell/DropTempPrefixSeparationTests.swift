@@ -101,7 +101,10 @@ final class DropTempPrefixSeparationTests: XCTestCase {
     /// prefixes. If both answered true for the same URL, an export would be
     /// simultaneously refused for import and deleted as scratch.
     func testTheInternalExportPredicateMatchesExportsAndNotStaging() {
-        XCTAssertTrue(isFicheroInternalDragExport(url("/tmp/fichero-drag-XYZ/doc.pdf")))
+        XCTAssertTrue(isFicheroInternalDragExport(
+            FileManager.default.temporaryDirectory
+                .appendingPathComponent("fichero-drag-\(UUID().uuidString)/doc.pdf")
+        ))
         XCTAssertFalse(
             isFicheroInternalDragExport(url("/tmp/fichero-drop-ABC/doc.pdf")),
             "an inbound staged file is a genuine import, not one of our own exports"

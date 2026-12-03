@@ -49,14 +49,16 @@ final class LibraryGridDropTests: XCTestCase {
         XCTAssertTrue(source.contains("of: SidebarItemRow.dropTypes"))
         // Moves route through the ONE shared executor, and failures are now
         // REPORTED, not merely logged.
-        XCTAssertTrue(source.contains("applyLibraryItemDropOperation("))
+        XCTAssertTrue(source.contains("applyLibraryDrop("))
         XCTAssertTrue(source.contains("windowState.dropErrorMessage ="))
     }
 
     func testSelfDropsAndNonFolderTargetsAreRejected() throws {
         let source = try Self.appSource("Views/Library/ViewModes/LibraryView+CellDrop.swift")
-        // The inline `$0 != folder.id` became the shared self-target predicate (SidebarDropFeedback.swift).
-        XCTAssertTrue(source.contains("!sidebarDropIsSelfTarget(draggedId: $0, targetId: folder.id)"))
+        // The inline `$0 != folder.id` became the shared self-target predicate (SidebarDropFeedback.swift),
+        // applied by the shared batch executor (Move/LibraryDropResult.swift) that the cell calls.
+        let batch = try Self.appSource("Views/Sidebar/Move/LibraryDropResult.swift")
+        XCTAssertTrue(batch.contains("!sidebarDropIsSelfTarget(draggedId: $0, targetId: intoFolderId)"))
         let feedback = try Self.appSource("Views/Sidebar/ItemRow/SidebarDropFeedback.swift")
         XCTAssertTrue(feedback.contains("func sidebarDropIsSelfTarget(draggedId: String, targetId: String) -> Bool {\n    draggedId == targetId\n}"))
         // #4514 (9dce01288): the bare docType check became the ONE shared

@@ -26,20 +26,20 @@ struct SidebarDropSkipSummary: Equatable {
 /// when everything applied cleanly — clean drops stay silent. Wording is
 /// operation-neutral ("dropped") because a drop can mix move/copy/alias.
 ///
-/// `selfDrop` skips are deliberately EXCLUDED from what makes this non-nil
-/// (#4980): dropping an item onto itself (alone, or as one of several
-/// dragged items) is a drag that slipped, not a failed request — Finder
-/// stays silent about it, and so must this alert. A folder dropped into its
-/// own descendant is different: it IS a real, meaningful refusal, so it
-/// still counts (`circular`), same as a cross-section drop.
+/// A folder dropped onto itself or into its own descendant is a refusal the
+/// message names in words (`selfDrop`, `circular`): a drop that moves nothing
+/// and says nothing looks like a broken drag (#6543).
 func sidebarDropOutcomeMessage(
     applied: Int, failed: Int, skips: SidebarDropSkipSummary
 ) -> String? {
-    let reportableSkips = skips.crossSection + skips.circular
+    let reportableSkips = skips.total
     guard failed > 0 || reportableSkips > 0 else { return nil }
     var reasons: [String] = []
     if skips.crossSection > 0 {
         reasons.append("\(skips.crossSection) in a different section")
+    }
+    if skips.selfDrop > 0 {
+        reasons.append("\(skips.selfDrop) can’t be moved into itself")
     }
     if skips.circular > 0 {
         reasons.append("\(skips.circular) would nest a folder inside itself")
@@ -48,9 +48,7 @@ func sidebarDropOutcomeMessage(
         reasons.append("\(failed) failed")
     }
     let detail = reasons.joined(separator: ", ")
-    // Self-drops are counted in `applied`'s denominator so a mixed drag still
-    // reports its true item count, but never appear in `detail` above.
-    let total = applied + failed + reportableSkips + skips.selfDrop
+    let total = applied + failed + reportableSkips
     if applied == 0 {
         let noun = total == 1 ? "item" : "items"
         return "Nothing was dropped (\(total) \(noun): \(detail))."

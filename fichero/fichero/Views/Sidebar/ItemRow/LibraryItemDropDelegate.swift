@@ -23,9 +23,9 @@ import UniformTypeIdentifiers
 
 /// Does this drag look like it started inside Fichero?
 ///
-/// The same heuristic `sidebarDropMightCarryInternalID` already routes on: an
-/// in-app drag always vends its id as a string, and a Finder file drag puts
-/// `public.file-url` on the pasteboard rather than the file's text content.
+/// The same test `SidebarDropProviderCapabilities.registersInternalFlavor`
+/// makes: an in-app drag always vends `ficheroDragItem`; a Finder file drag or
+/// a foreign text selection never does.
 ///
 /// `DropInfo` is synchronous and cannot read a provider's contents, so this
 /// cannot be the positive id check `readSidebarDropPayload` performs — and it
@@ -34,7 +34,8 @@ import UniformTypeIdentifiers
 /// read, which is the #4401 ordering rule.
 @MainActor
 func dropInfoLooksLikeInAppDrag(_ info: DropInfo) -> Bool {
-    info.hasItemsConforming(to: [.utf8PlainText])
+    // Our named flavor, not plain text (#4530): a text selection dragged from another app is plain text too.
+    info.hasItemsConforming(to: [.ficheroDragItem])
 }
 
 /// The badge for a drag hovering a library-item drop target.
