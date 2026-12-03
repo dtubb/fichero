@@ -135,7 +135,8 @@ def test_no_check_for_half_an_hour_with_a_step_done_and_runners_answering_is_one
     aid = queue.check_stall(now=1000.0 + queue.CHECK_STALL_S + 1)
     assert aid and [r["id"] for r in journal.read() if r["event"] == "alert"] == [aid]
     assert work.SLOT_WAITING["seg-x"].get("stale") is True, "the busy waiter no longer holds the other chains"
-    assert check_tool._DEAD == {} and json.loads((journal.STATE / "runners-down.json").read_text()) == {}, "the answering runner is back"
+    assert check_tool._DEAD == {"air:~/g": 1.0} and json.loads((journal.STATE / "runners-down.json").read_text()) != {}, \
+        "the runners are the probe's (count_slots): the self-heal leaves their marks alone"
     assert [r for r in journal.read() if r["event"] == "loop" and r.get("state") == "check-stall-healed"]
     assert queue.check_stall(now=1000.0 + 2 * queue.CHECK_STALL_S) is None, "one alert per silence"
 
@@ -150,3 +151,12 @@ def test_a_check_that_starts_ends_the_silence_and_answers_its_alert(stalled):
 def test_no_answering_runner_is_no_check_stall(stalled, monkeypatch):
     monkeypatch.setattr(queue, "RUNNERS", {"m4:~/g": {"runner": "m4:~/g", "reachable": False}})
     assert queue.check_stall(now=1000.0 + queue.CHECK_STALL_S + 1) is None, "every runner down is the runner-down alert's, not this one"
+
+
+def test_with_no_checking_row_at_all_a_quiet_tick_answers_no_stall_alert(stalled):
+    """No `checking` row in the journal: an open stall alert stays open while no check has started."""
+    aid = queue.check_stall(now=1000.0 + queue.CHECK_STALL_S + 1)
+    _set(False, state="landed")
+    journal.append("alert-answer", id="other-1", action="dismiss", ok=True, detail="")  # any later row: the alert is not the last one
+    assert queue.check_stall(now=1000.0 + 2 * queue.CHECK_STALL_S) is None
+    assert not any(r["event"] == "alert-answer" and r["id"] == aid for r in journal.read()), "no check started: nothing to answer"
