@@ -1367,7 +1367,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                  and not x["steps"][x["cursor"]].get("retry_of")]  # #6506 still: an alert's retry never goes before a fresh done
         # owner 2026-11-27 (lanes stay 9): a chain takes a worker only when no other chain already waits for a ladder slot; ready checks
         # wait here, in waiting_since order, instead of pinning workers in the slot wait (9 workers on 4 slots: up to 5 pinned)
-        slot_wait = [x for x in work.SLOT_WAITING if x != lane["id"]]
+        slot_wait = [x for x, w in dict(work.SLOT_WAITING).items() if x != lane["id"] and w["busy"]]  # a file clash with a free slot holds only its own chain
         if free <= 0 or len(older) >= free or slot_wait:  # #6506: held HERE (one row per head), never queued FIFO in the pool
             if (told := (str(journal.STATE), lane["id"], s.get("head", ""))) not in WAIT_TOLD:  # one row per head and process: a restarted loop says it again
                 WAIT_TOLD.add(told)

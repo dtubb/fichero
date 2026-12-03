@@ -2621,7 +2621,7 @@ def test_a_ready_chain_takes_no_worker_while_another_chain_waits_for_a_ladder_sl
     fake.procs.chain = lambda lane_, step, stage: {"ok": True, "head": step["head"], "why": "", "findings": ""}
     pool = queue.ThreadPoolExecutor(max_workers=9)
     chains = {"pool": pool}
-    monkeypatch.setattr(work, "SLOT_WAITING", ["seg-tools"])
+    monkeypatch.setattr(work, "SLOT_WAITING", {"seg-tools": {"since": 0.0, "busy": True}})
     try:
         queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None, chains=chains)
         assert "ext" not in chains, "eight workers free, but a chain already waits for a slot: held"
@@ -2641,10 +2641,10 @@ def test_ladder_slot_lists_a_chain_while_it_waits_and_drops_it_once_it_holds_a_s
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     (tmp_path / "s").mkdir()
     monkeypatch.setattr(work, "SLOTS", [0])
-    monkeypatch.setattr(work, "SLOT_WAITING", [])
+    monkeypatch.setattr(work, "SLOT_WAITING", {})
     seen = []
     with work.ladder_slot("a", ["x.py"], 1, by_file=False):
-        assert work.SLOT_WAITING == [], "holding a slot is not waiting"
+        assert work.SLOT_WAITING == {}, "holding a slot is not waiting"
 
         def second():
             with work.ladder_slot("b", ["y.py"], 1, sleep=lambda s: seen.append(list(work.SLOT_WAITING)) or __import__("time").sleep(0.05), by_file=False):
@@ -2655,7 +2655,7 @@ def test_ladder_slot_lists_a_chain_while_it_waits_and_drops_it_once_it_holds_a_s
             __import__("time").sleep(0.01)
         assert seen[0] == ["b"], "b waits for the one slot: listed"
     t.join(5)
-    assert work.SLOT_WAITING == []
+    assert work.SLOT_WAITING == {}
 
 
 def test_a_session_parked_at_a_day_cap_that_no_longer_holds_never_blocks_its_step(state):

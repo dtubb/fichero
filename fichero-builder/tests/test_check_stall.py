@@ -46,3 +46,44 @@ def test_the_alerts_resume_action_unpauses_the_lane(st):
     rc, out = queue.answer(aid, "resume")
     assert rc == 0, out
     assert queue.load()[0]["paused"] is False
+
+
+def test_a_chain_held_by_a_file_clash_with_a_slot_free_holds_no_other_chain(st, monkeypatch):
+    """The stall: seg-x waited for a ladder slot because its batch shared a file with a running ladder, a slot free; every other ready
+    chain waited behind it (`... already waits for a ladder slot`), and no check started for two hours."""
+    from fichero_builder import __main__ as cli
+    from fichero_builder import work
+    queue.add("ext", "/w/ext", "1.1", str(st / "b1"), [7], kind="external")
+    assert cli.main(["done", "ext", "a" * 40, "--state", str(journal.STATE)]) == 0
+    fake = Fake()
+    fake.procs.chain = lambda lane_, step, stage: {"ok": True, "head": step["head"], "why": "", "findings": ""}
+    chains = {"pool": queue.ThreadPoolExecutor(max_workers=9)}
+    monkeypatch.setattr(work, "SLOT_WAITING", {"seg-x": {"since": 0.0, "busy": False}})
+    try:
+        queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None, chains=chains)
+        assert "ext" in chains, "a wait on a file clash is seg-x's own: ext takes the free slot's worker"
+    finally:
+        chains["pool"].shutdown(wait=True, cancel_futures=True)
+
+
+def test_ladder_slot_says_its_wait_is_a_clash_while_a_slot_is_free(tmp_path, monkeypatch):
+    import threading
+    import time
+
+    from fichero_builder import work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    monkeypatch.setattr(work, "SLOTS", [0])
+    monkeypatch.setattr(work, "SLOT_WAITING", {})
+    seen: list = []
+    with work.ladder_slot("a", ["x.py"], 2):
+        def second():
+            with work.ladder_slot("b", ["x.py"], 2, sleep=lambda s: seen.append(dict(work.SLOT_WAITING["b"])) or time.sleep(0.05)):
+                pass
+        t = threading.Thread(target=second)
+        t.start()
+        while not seen:
+            time.sleep(0.01)
+        assert seen[0]["busy"] is False, "ladder-2 is free: b waits on its clash with a, not for a slot"
+    t.join(5)
+    assert work.SLOT_WAITING == {}
