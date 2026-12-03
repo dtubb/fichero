@@ -1,6 +1,7 @@
 """The build rung's remote path (#6589): the runner's real directory (`pwd -P`), every use of it quoted for the remote shell, the
 rsync told to protect its arguments, and one alert when the remote build env-reds three times in a row."""
 import shlex
+import threading
 
 from fichero_builder import check_tool, journal
 
@@ -61,6 +62,52 @@ def test_the_build_rung_compiles_ios_after_the_mac_and_not_after_a_red_mac(tmp_p
     red = Fake(monkeypatch, tmp_path, red="error: x.swift:1:1: boom")
     check_tool.build(tmp_path, ["fichero/a.swift"], cfg)
     assert not [n for n, _ in red.argvs if n == "build-ios"]
+
+
+def _par_cfg(**kw):
+    ios = ("xcodebuild", "-scheme", "I", "-derivedDataPath", "y", "build")
+    return check_tool.Config(build=BUILD, build_ios=ios, build_paths=("fichero/",), build_remote=f"imac:{LOGICAL}", build_lock="", **{"parallel_builds": True, **kw})
+
+
+def test_the_mac_and_ios_builds_run_side_by_side_and_a_red_mac_still_returns_the_ios_result(tmp_path, monkeypatch):
+    """local.speed.mac-and-ios-builds-side-by-side: the Mac build only finishes once the iOS build has started (serial would time out)."""
+    fake = Fake(monkeypatch, tmp_path)
+    ios_started, overlap = threading.Event(), []
+    inner = fake.run
+
+    def run(name, argv, *a, **k):
+        if name == "build-ios":
+            ios_started.set()
+        if name == "build":
+            overlap.append(ios_started.wait(5))
+            return {**inner(name, argv, *a, **k), "ok": False, "exit_code": 1, "stderr_tail": "error: x.swift:1:1: boom", "errors": "x.swift:1:1: error: boom"}
+        return inner(name, argv, *a, **k)
+
+    monkeypatch.setattr(check_tool, "run_command", run)
+    monkeypatch.setattr(check_tool, "probe_runner", lambda remote: {"reachable": True, "swap_used_gb": 0.0})
+    out = check_tool.build(tmp_path, ["fichero/a.swift"], _par_cfg())
+    assert overlap == [True]  # the iOS build was running while the Mac build ran
+    assert not out["ok"] and len(out["results"]) == 2  # both results, the red Mac one first
+    assert out["results"][0]["ok"] is False and out["results"][1]["ok"] is True
+    locks = {n: shlex.split(a[-1])[3] for n, a in fake.argvs if n in ("build", "build-ios")}
+    assert locks == {"build": f"{REAL}/heavy.lock", "build-ios": f"{REAL}/heavy-ios.lock"}
+
+
+def test_swap_over_the_limit_or_the_knob_off_runs_the_builds_in_order(tmp_path, monkeypatch):
+    fake = Fake(monkeypatch, tmp_path)
+    monkeypatch.setattr(check_tool, "probe_runner", lambda remote: {"reachable": True, "swap_used_gb": 5.0})
+    assert check_tool.build(tmp_path, ["fichero/a.swift"], _par_cfg())["ok"]
+    assert [n for n, _ in fake.argvs if n.startswith("build")] == ["build-sync", "build", "build-sync", "build-ios"]  # in order
+    assert {shlex.split(a[-1])[3] for n, a in fake.argvs if n in ("build", "build-ios")} == {f"{REAL}/heavy.lock"}  # one lock file
+    assert any(r.get("state") == "build-in-order" for r in journal.read())
+    fake.argvs.clear()
+
+    def no_probe(remote):
+        raise AssertionError("no probe with the knob off")
+
+    monkeypatch.setattr(check_tool, "probe_runner", no_probe)
+    assert check_tool.build(tmp_path, ["fichero/a.swift"], _par_cfg(parallel_builds=False))["ok"]
+    assert [n for n, _ in fake.argvs if n.startswith("build")] == ["build-sync", "build", "build-sync", "build-ios"]
 
 
 def test_the_probe_quotes_the_configured_base_with_a_space(tmp_path, monkeypatch):
