@@ -205,13 +205,14 @@ def cited_issues(repo, base: str, sha: str) -> list[dict]:
     return out
 
 
-def _gh(gh: str, *args) -> None:
+def _gh(gh: str, *args) -> str:
     try:
         r = subprocess.run([gh, *args], capture_output=True, text=True, timeout=120)
     except subprocess.TimeoutExpired:
         raise Red(f"gh {' '.join(args[:2])} timed out") from None
     if r.returncode:
         raise Red(f"gh {' '.join(args[:2])}: {r.stderr.strip()[-300:]}")
+    return r.stdout
 
 
 def _what(c: dict) -> str:
@@ -221,13 +222,18 @@ def _what(c: dict) -> str:
 def update_issues(gh: str, cited: list[dict], branch: str, sha: str) -> list[str]:
     """One comment per cited issue per landing (sha, what landed, its tests; every citing commit in it): `Fixes`/`Closes`
     close with it (the land branch is not the default branch, so GitHub does not), `Part of` comments, `Already built`
-    comments the proving test and labels the issue needs-your-test."""
+    comments the proving test and labels the issue needs-your-test. A commit whose short sha an earlier comment on the issue already
+    names is not cited again (#7186: a landing's range once re-included old commits); an issue with nothing new is left alone."""
     done = []
     note = f"landed on {branch} at {sha[:7]}"
     by_issue: dict[int, list[dict]] = {}
     for c in cited:
         by_issue.setdefault(c["number"], []).append(c)
     for n, cs in by_issue.items():
+        said = _gh(gh, "issue", "view", str(n), "--json", "comments", "--jq", ".comments[].body")
+        if not (cs := [c for c in cs if c["commit"]["sha"][:7] not in said]):
+            done.append(f"#{n} already names these commits: not commented again")
+            continue
         kinds = {c["kind"] for c in cs}
         body = f"{note}: " + "; ".join(_what(c["commit"]) for c in cs)
         if kinds & {"fixes", "closes"}:
@@ -474,7 +480,9 @@ def main(a) -> int:
     earlier = [r for r in journal.read() if r.get("event") == "landed" and r.get("sha") == sha]
     resume = None if any(r.get("step") == "done" for r in earlier) else next((r for r in earlier if r.get("step") == "refresh" and r.get("ok") and r.get("base")), None)
     pushed = any(r.get("step") == "push" and r.get("ok") and str(r.get("detail")).startswith("pushed") for r in earlier) if resume else False
-    base = resume["base"] if resume else _git(repo, "merge-base", f"refs/heads/{branch}", sha).stdout.strip()  # the range: over the local branch BEFORE it is refreshed
+    # the range: over origin's branch as fetched above, BEFORE the local one is refreshed; the local branch lags origin (trains and hand
+    # pushes move origin), and its older merge-base re-cited commits that landed long ago (#7186)
+    base = resume["base"] if resume else _git(repo, "merge-base", f"refs/remotes/origin/{branch}", sha).stdout.strip()
     steps = [("verdict", verdict), ("check-row", check_row), ("fast-forward", fast_forward), ("boundary", boundary), ("spec-clean", spec_clean), ("push", push), ("on-origin", on_origin),
              # the push is the landing: its issues close at once, so a refresh that fails never loses them (manager 2026-11-02)
              ("issues", issues), ("refresh", refresh), ("pinned", pinned), ("jail-root", jail_root), ("scratch", scratch), ("specs", specs)]

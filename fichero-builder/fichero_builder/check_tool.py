@@ -1855,6 +1855,11 @@ ROUTE_KEY = re.compile(r"^(GET|POST|PUT|PATCH|DELETE) (/\S*)$")
 REASON_REF = re.compile(r"#\d+|\b[Ss]tep \d")
 
 
+def _route_keys(api) -> set:
+    """{"GET /path"} of an OpenAPI document's paths; empty when it is not a JSON object."""
+    return {f"{m.upper()} {p}" for p, ops in (api.get("paths") or {}).items() for m in (ops or {})} if isinstance(api, dict) else set()
+
+
 def known_gaps_added_only(repo, since: str, head: str, f: str, cfg: Config) -> str:
     """`guard-data-added-routes`: '' when `f` (a *_known_gaps.json of route keys) only gains entries whose key is a route in
     `[check].routes_file` at head and whose reason names an issue or a step; otherwise why not (the stop stays the manager's)."""
@@ -1866,16 +1871,15 @@ def known_gaps_added_only(repo, since: str, head: str, f: str, cfg: Config) -> s
         api = json.loads("\n".join(_lines(repo, "show", f"{head}:{cfg.routes_file}") or ["x"]))
     except ValueError:
         return "a file did not read as JSON at one of the heads"
-    if not (isinstance(old, dict) and isinstance(new, dict)) or any(not ROUTE_KEY.match(k) for k in old):
+    if not (isinstance(old, dict) and isinstance(new, dict) and isinstance(api, dict)) or any(not ROUTE_KEY.match(k) for k in old):
         return "not a dict keyed by routes"
     if removed := [k for k in old if k not in new]:
         return f"removes {removed[:3]}"
     if edited := [k for k in old if new[k] != old[k]]:
         return f"changes the text of {edited[:3]}"
-    routes = {(m.upper(), p) for p, ops in (api.get("paths") or {}).items() for m in (ops or {})}
+    routes = _route_keys(api)
     for k in [k for k in new if k not in old]:
-        m = ROUTE_KEY.match(k)
-        if not m or (m.group(1), m.group(2)) not in routes:
+        if not ROUTE_KEY.match(k) or k not in routes:
             return f"{k!r} is not a route of the engine at head"
         if not isinstance(new[k], str) or not REASON_REF.search(new[k]):
             return f"{k!r} gives no issue (#N) or step in its reason"
@@ -3275,6 +3279,23 @@ def stricter_files(root, since: str, head: str, cfg: Config, pinned, rows: bool 
                 if rows:
                     journal.append("auto", rule="allowlist-entries-only-removed", head=head, file=f, detail="the pinned copy with only allowlist entries removed: the guard is stricter; head's copy judges")
                 out.append(f)
+    return tuple(out)
+
+
+def new_route_gap_files(root, since: str, head: str, cfg: Config, pinned) -> tuple:
+    """`train-keeps-new-known-gap-rows` (#7196): the `*_known_gaps.json` check files the diff changes that only ADD rows
+    (`known_gaps_added_only`: routes at head, a reason naming an issue or step) and whose every added row names a route absent from
+    `[check].routes_file` at `since`: a step's own new endpoints, never a new gap on an old one. The train lays head's copy of these
+    over the pinned ones, as it does for `stricter_files`."""
+    out, have = [], None
+    for _s, _m, f in _changes(root, since, head, "--diff-filter=M"):
+        if not (f.startswith(cfg.check_paths) and (Path(pinned) / f).is_file() and known_gaps_added_only(root, since, head, f, cfg) == ""):
+            continue
+        old, new = (json.loads("\n".join(_lines(root, "show", f"{rev}:{f}"))) for rev in (since, head))
+        if have is None:
+            have = _route_keys(json.loads("\n".join(_lines(root, "show", f"{since}:{cfg.routes_file}") or ["{}"])))
+        if all(k not in have for k in new if k not in old):
+            out.append(f)
     return tuple(out)
 
 

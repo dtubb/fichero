@@ -1338,6 +1338,9 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
 - `local.train.guards-on-candidate` [OK] (#6589; built 2026-11-26) — a train runs, once on its candidate, the guards its combined diff
   touches (the `local.check.guards-by-diff` rule over base...candidate); a guard red on the candidate and green on the
   base makes the train red at `guards`. Tests: `fichero-builder/tests/test_train.py::test_two_steps_each_green_alone_that_break_a_guard_together_make_the_train_red_at_guards`. Serves: reliable.
+- `local.train.keeps-new-known-gap-rows` [OK] (#7196) — the train's guards rung lays the pinned copy of the check files over the candidate, but keeps the
+  candidate's copy of a `*_known_gaps.json` of route keys that only gains rows (the `guard-data-added-routes` conditions: routes at the candidate, a reason naming an issue or step) when every added row names a route absent from `[check].routes_file` on the
+  base (a step's own new endpoint). A row for an endpoint the base already has, an edited row or a row without an issue or step stays dropped and red; `approve_pinned_new` changes nothing here. Tests: `fichero-builder/tests/test_train.py::test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_endpoint_and_drops_a_row_for_an_old_one`, `fichero-builder/tests/test_autofix.py::test_a_known_gap_row_for_a_new_endpoint_is_kept`, `::test_a_known_gap_row_for_an_endpoint_base_already_has_is_not_kept_in_the_train`. Serves: reliable.
 - `local.train.security-and-perf-once` [OK] (#6589; built 2026-11-26; on with [train].security_perf (default false) beside the train; a finding is matched to a step by the text of the line it names) — with the train on, a step's security rung runs only the
   added-line lints, and its perf rung is skipped with the row `owed to the train`; the train runs the security scanners
   and perf once over base...candidate. A scanner finding goes back to the step whose diff added the line it names, and
@@ -3630,6 +3633,7 @@ on the measuring side. Machine: **M4** for everything in this section unless a r
   Built 2026-11-02: the owner's reorder from the console is `builder order` (tests `fichero-builder/tests/test_order_verb.py::test_rewrite_renumbers_parks_and_unparks_keeping_each_lines_text`, `::test_save_commits_on_the_build_order_branch_queues_a_tiny_batch_and_refuses_while_one_is_saving`).
 - `issues.pick-order-step-bug-priority` [GAP] — within a milestone: steps in build order, then bugs, then priority. Test: an owed test in `test_milestone_verb.py` (in the `tests` tests; the file exists, the test does not) → #6116
 - `issues.harness-closes-after-integration` [OK] (#6337) — an issue closes only by `builder landed` once its commit is on origin/integration. Test: fichero-builder/tests/test_landed_verb.py → #6116
+  The landing's range is merge-base(origin/<branch> as fetched, sha), never the local branch (which lags origin), and an issue whose comments already name a commit's short sha is not commented again. Tests: `fichero-builder/tests/test_landed_verb.py::test_a_local_branch_behind_origin_does_not_recite_a_commit_that_landed_long_ago`, `::test_an_issue_whose_comments_already_name_the_commit_is_not_commented_again`.
 - `issues.spec-less-milestone-gets-a-spec-issue` [PARTIAL] (#6336) — Test: an owed test `test_triage_tool.py` (for the `workflows` tests) → #6116
 
 

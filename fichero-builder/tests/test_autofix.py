@@ -458,3 +458,30 @@ def test_a_dependency_bump_with_an_approved_pyproject_change_passes_the_requirem
     assert "pyproject.toml" not in approved and "scripts/check_pins.py" in approved, "approved: head's pyproject, the guard script stays pinned"
     r = check_tool.run_ladder(lane, since, head, pinned, [], jail_required=False, maintainer=True)
     assert r["ok"] and [x["name"] for x in r["rungs"]][-1] == "guards", r
+
+# #7196: a train must keep the known-gap rows a step adds for the endpoints that same step adds
+def _gap_step(world, routes, rows):
+    lane, pinned, f = world / "lane", world / "pinned", "scripts/check_x_known_gaps.json"
+    tomls = [world / "pinned" / "harness.toml", lane / "harness.toml"]
+    for t in tomls:
+        if "routes_file" not in t.read_text():
+            t.write_text(t.read_text().replace("[check]\n", '[check]\nroutes_file = "api.json"\n', 1))
+    for d in (lane, pinned):
+        (d / f).write_text(json.dumps({"GET /old": "#1 old"}))
+        (d / "api.json").write_text(json.dumps({"paths": {"/old": {"get": {}}, "/x": {"get": {}}}}))
+        _g(d, "add", "."), _g(d, "commit", "-qm", "base")
+    since = _g(lane, "rev-parse", "HEAD").strip()
+    (lane / f).write_text(json.dumps({"GET /old": "#1 old", **rows}))
+    (lane / "api.json").write_text(json.dumps({"paths": {**{"/old": {"get": {}}, "/x": {"get": {}}}, **routes}}))
+    _g(lane, "commit", "-qam", "the step")
+    return lane, since, _g(lane, "rev-parse", "HEAD").strip(), check_tool.load(pinned), pinned, f
+
+
+def test_a_known_gap_row_for_an_endpoint_base_already_has_is_not_kept_in_the_train(world):
+    lane, since, head, cfg, pinned, f = _gap_step(world, {}, {"GET /x": "#2 an endpoint base already has"})
+    assert check_tool.new_route_gap_files(lane, since, head, cfg, pinned) == ()
+
+
+def test_a_known_gap_row_for_a_new_endpoint_is_kept(world):
+    lane, since, head, cfg, pinned, f = _gap_step(world, {"/new": {"post": {}}}, {"POST /new": "#2 new"})
+    assert check_tool.new_route_gap_files(lane, since, head, cfg, pinned) == (f,)
