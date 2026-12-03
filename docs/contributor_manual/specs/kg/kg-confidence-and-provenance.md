@@ -416,6 +416,10 @@ paid model was used).
      with the dates parser; a date literal is returned as the edge's `date` qualifier and no
      node; other literals stay leaves but are returned as `kind: literal` so the view can hide
      them with one switch.
+     Built: an object for which `svo_quality.is_date_only` holds draws no edge and no node
+     (`test_graph_draws_no_date_as_a_node.py`); other literals stay leaves, told apart by
+     `target_is_entity: false`. Not built: the date returned as the edge's qualifier (the claim
+     already carries `time_start`), a one-switch hide for the other leaves.
   2. **The name gate.** `svo_quality.usable_entity_name` refuses a numeric date but lets
      through a bare month name, a weekday, a century, a relative day and a date written out in
      words (probed 2026-11-20; two month names were stored as a person and an organisation in
@@ -427,6 +431,10 @@ paid model was used).
      holds the date (`_write_kg_rows`, the `entity_type is None` branch;
      `kg.statements.dates-are-values`), so claims lists and any view grouping by subject show
      dates where people should be.
+  Built for way 2: `is_date_only` also holds for a century ("siglo XVII"), a relative day ("ayer"),
+  a weekday beside another word ("el martes") and a number word before "de <month>" ("tres de
+  mayo"); a lone weekday is refused as a name for a non-person, like a lone month
+  (`test_name_quality.py`). The gate does not call `date_extract.py`. Not built: way 3 and the repair.
   Existing rows are found by a scan-first, audited repair (names that parse as dates; statements
   whose subject is a date), listed for the person, never rewritten in a batch.
 - `kg.graph.timeline-is-where-dates-live` — **[PARTIAL]** (#5037) the timeline lays statements
