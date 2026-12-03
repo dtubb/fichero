@@ -180,10 +180,10 @@ The 2026.11.22 nightly took about four hours of manager hand work; a manual fix 
 `integration`; the rules are stages in `fichero-builder/fichero_builder/release_run.py` and are tested in
 `fichero-builder/tests/test_release_run.py`.
 
-- `release.nightly.one-command` — **[PARTIAL]** (#6665) stages in order: pause, sweep, freeze, guard, verify, build (the Mac DMG, notarize, and
+- `release.nightly.one-command` — **[PARTIAL]** (#6665) stages in order: pause, sweep, freeze, guard, verify, build (the Mac DMG, notarize, the Mac TestFlight upload, and
   the iOS build), publish, merge, restore, text. The candidate is the `origin/integration` head, journalled by the `freeze` stage. A failed
   stage stops the run, and the next run resumes at that stage, not at the top; a build that failed on disk frees from the
-  list and goes on with `release-all.sh --skip-app-build` once the app is staged. The owner is texted when a stage is red or the run ends. Not yet run end to end on the Pro. *Test:* `fichero-builder/tests/test_release_run.py` (stage order, resume, build
+  list and goes on with `release-all.sh --skip-app-build` once the app is staged. The owner is texted when a stage is red or the run ends. The `mac-testflight` stage (`release-all.sh --dev --mac-only --skip-dmg`, after `notarize`, from the frozen sha) uploads the same build to Mac TestFlight; when it is red it is its own red row and a text, and publish still runs. Not yet run end to end on the Pro. *Test:* `fichero-builder/tests/test_release_run.py` (stage order, resume, build
   arguments); `fichero-server/tests/unit/scripts/test_release_scripts.py` (the script is one `builder release` call, no push of main).
 - `release.nightly.lanes-paused` — **[OK]** every lane with unfinished work is paused with `builder queue pause`
   (a lane already paused stays paused when the run ends); the run resumes only the lanes it paused, in `restore` after `merge`: a run that stays red leaves its lanes paused until someone resumes them. `[queue].workers = 0`
