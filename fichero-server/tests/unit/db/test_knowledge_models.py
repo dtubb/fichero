@@ -417,7 +417,7 @@ class TestAttributionDefaults:
             source_genre=SourceGenre.testimony,
             claim_recorded_at="1820-03-15",
             claim_geo=GeoPoint(lat=2.4448, lon=-76.6147),
-            confidence_source="llm_logprob",
+            confidence_source="measured",
             predicate_canonical="testified_about",
         )
         assert c.speaker_name == "the witness Pedro"
@@ -461,7 +461,7 @@ class TestAttributionDuckDBRoundTrip:
                 source_genre=SourceGenre.testimony,
                 claim_recorded_at="1820-03-15",
                 claim_geo=geo,
-                confidence_source="llm_logprob",
+                confidence_source="measured",
                 predicate_canonical="testified_about",
             )
             db.save(c)
@@ -482,7 +482,7 @@ class TestAttributionDuckDBRoundTrip:
             assert loaded.audience == "the Cabildo"
             assert loaded.source_genre == SourceGenre.testimony
             assert loaded.claim_recorded_at == "1820-03-15"
-            assert loaded.confidence_source == "llm_logprob"
+            assert loaded.confidence_source == "measured"
             assert loaded.predicate_canonical == "testified_about"
             # Nested Pydantic — exercises the new BaseModel deserializer
             # branch in `Database._parse_json_fields`.

@@ -3239,7 +3239,7 @@ def _write_kg_rows(
                 svo_subject=stem,
                 svo_verb=slug_verb(verb) if verb else None,
                 svo_object=obj or None,
-                # Provider attribution + confidence + language (#1113).
+                # Provider attribution + language (#1113).
                 provider=base_provider_label,
                 model=claim_model_label,
                 language=detected_language,
@@ -3247,8 +3247,7 @@ def _write_kg_rows(
                 # from the doc-level `language` arg (both point at
                 # detected_language today; the distinction matters
                 # when a doc has multilingual passages and a later
-                # pass overrides per-claim) and record whether the
-                # SVO came from the LLM or our heuristic fallback.
+                # pass overrides per-claim).
                 source_language=detected_language,
                 claim_recorded_at=doc_date,
             )
@@ -3455,7 +3454,7 @@ def _write_kg_rows(
             predicate_verb_en=predicate_verb_en,
             object_phrase_en=object_phrase_en,
             claim_text_en=claim_text_en,
-            # Provider attribution + confidence + language (#1113).
+            # Provider attribution + language (#1113).
             provider=base_provider_label,
             model=claim_model_label,
             language=detected_language,

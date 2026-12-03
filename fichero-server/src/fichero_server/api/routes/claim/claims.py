@@ -12,7 +12,7 @@ import re
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from fichero_server.api.library_header import require_library_path
 from fichero_server.api.auth import action_context, request_actor
@@ -26,6 +26,7 @@ from fichero_server.models.knowledge import (
     ClaimSuppressionRule,
     ClaimSuppressionRuleAction,
     ClaimType,
+    ConfidenceSource,
     EpistemicStatus,
     GeoPoint,
     KnowledgeClaim,
@@ -149,6 +150,13 @@ def _emit_claim_change_spec(ctx: "ActionContext", spec: "ChangeSpec") -> None:
 # =============================================================================
 
 
+def _figure_and_source_together(confidence: float | None, source: ConfidenceSource | None) -> None:
+    if confidence is not None and source is None:
+        raise ValueError("confidence needs a confidence_source (measured, rule or prior)")
+    if confidence is None and source is not None:
+        raise ValueError("a confidence_source without a confidence is refused")
+
+
 class ClaimCreateRequest(BaseModel):
     """Request to create a knowledge claim."""
 
@@ -203,7 +211,13 @@ class ClaimCreateRequest(BaseModel):
     source_genre: SourceGenre | None = None
     claim_recorded_at: str | None = None
     claim_geo: GeoPoint | None = None
-    confidence_source: str | None = None
+    confidence_source: ConfidenceSource | None = None
+
+    @model_validator(mode="after")
+    def _a_figure_names_its_source(self):
+        """A figure and its source are set together, on create and on patch (#6761)."""
+        _figure_and_source_together(self.confidence, self.confidence_source)
+        return self
     provenance_kind: ProvenanceKind | None = Field(
         default=None,
         description=(
@@ -272,7 +286,13 @@ class ClaimPatchRequest(BaseModel):
     source_genre: SourceGenre | None = None
     claim_recorded_at: str | None = None
     claim_geo: GeoPoint | None = None
-    confidence_source: str | None = None
+    confidence_source: ConfidenceSource | None = None
+
+    @model_validator(mode="after")
+    def _a_figure_names_its_source(self):
+        """A figure and its source are set together, on create and on patch (#6761)."""
+        _figure_and_source_together(self.confidence, self.confidence_source)
+        return self
 
 
 class ClaimSourceResolveRequest(BaseModel):
@@ -475,6 +495,13 @@ def _apply_claim_patch(
     # request's validated attributes; keys DERIVED above (svo_verb,
     # predicate_canonical, and this method's own entity_ids/text when it
     # computed them) are not on the request and fall back to `data`.
+    if "confidence" in data or "confidence_source" in data:
+        figure = data.get("confidence", claim.confidence)
+        source = data.get("confidence_source", claim.confidence_source)
+        if figure is None and source is not None and "confidence_source" not in data:
+            data["confidence_source"] = None  # clearing the figure clears its source
+        elif (figure is None) != (source is None):
+            raise HTTPException(status_code=422, detail="confidence and confidence_source are set or cleared together")
     for key, value in data.items():
         if typed is not None and key in typed:
             value = typed[key]

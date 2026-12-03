@@ -216,6 +216,16 @@ class TestEntitiesRoutes:
 class TestClaimsRoutes:
     """Test claim canonical API routes."""
 
+    def test_a_confidence_without_a_source_is_refused(self):
+        """422, not a figure dropped on create or kept inconsistently on patch (#6761)."""
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError):
+            ClaimCreateRequest(text="x", source_document_id="d", confidence=0.9)
+        with pytest.raises(ValidationError):
+            ClaimPatchRequest(confidence=0.9)
+        assert ClaimPatchRequest(confidence=0.9, confidence_source="measured").confidence == 0.9
+
     @pytest.mark.asyncio
     async def test_create_claim_success(self, tmp_path):
         """POST /claims creates claim with valid data."""
@@ -247,6 +257,7 @@ class TestClaimsRoutes:
             entity_ids=[entity.id],
             claim_type=ClaimType.fact,
             confidence=0.95,
+            confidence_source="measured",
         )
 
         claim = await create_claim(request, db)
@@ -320,6 +331,7 @@ class TestClaimsRoutes:
             text="Original text",
             source_document_id=doc.id,
             confidence=0.5,
+            confidence_source="measured",
         )
         claim = await create_claim(request, db)
 
@@ -327,6 +339,7 @@ class TestClaimsRoutes:
         patch_request = ClaimPatchRequest(
             text="Updated text",
             confidence=0.9,
+            confidence_source="measured",
             curation_state=ClaimCurationState.curated,
         )
         updated = await patch_claim(claim.id, patch_request, db)
@@ -707,6 +720,7 @@ class TestCanonicalAPIContract:
             source_document_id=doc.id,
             source_type=SourceType.document,
             confidence=0.75,
+            confidence_source="measured",
             claim_type=ClaimType.fact,
             curation_state=ClaimCurationState.unreviewed,
             metadata={"source": "test"},

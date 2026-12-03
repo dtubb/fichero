@@ -184,6 +184,7 @@ class QueueClaimItem(BaseModel):
     curation_state: str
     claim_type: str | None
     epistemic_status: str | None
+    #: None: nobody measured it (#6761).
     confidence: float | None
     source_document_id: str | None
     entity_ids: list[str]
@@ -428,12 +429,12 @@ def _merge_claim_provenance(
         survivor.attribution_chain,
         [value for claim in absorbed_claims for value in claim.attribution_chain],
     )
-    confidence_values = [
-        value
-        for value in [survivor.confidence, *(claim.confidence for claim in absorbed_claims)]
-        if value is not None
-    ]
-    survivor.confidence = max(confidence_values) if confidence_values else None
+    # The highest measured figure, with the source that produced it; with none measured the survivor
+    # keeps none (#6761, `kg.confidence.source-is-true`).
+    measured = [claim for claim in [survivor, *absorbed_claims] if claim.confidence is not None]
+    if measured:
+        best = max(measured, key=lambda claim: claim.confidence)
+        survivor.confidence, survivor.confidence_source = best.confidence, best.confidence_source
     evidential_values = [
         value
         for value in [

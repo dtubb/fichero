@@ -24,6 +24,7 @@ from fichero_server.knowledge._common import is_bare_is_a_copula
 from fichero_server.knowledge.svo_quality import is_pronoun_subject
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import (
+    CONFIDENCE_SOURCES,
     AttributionRole,
     AttributionStep,
     ClaimCurationState,
@@ -31,6 +32,7 @@ from fichero_server.models.knowledge import (
     ClaimSuppressionRuleAction,
     ClaimType,
     ClaimRelationType,
+    ConfidenceSource,
     EntityCurationState,
     EntityResolutionRule,
     EntityResolutionRuleType,
@@ -2267,6 +2269,7 @@ def save_claim(
     source_excerpt: Optional[str] = None,
     source_page_label: Optional[str] = None,
     claim_type: ClaimType = ClaimType.fact,
+    # #6761: None unless something measured it, and then with its `confidence_origin`.
     confidence: Optional[float] = None,
     metadata: Optional[dict] = None,
     epistemic_status: Optional[EpistemicStatus] = None,
@@ -2310,7 +2313,7 @@ def save_claim(
     # "X said" heuristic below must not name one from the excerpt.
     detect_speaker: bool = True,
     audience: Optional[str] = None,
-    confidence_origin: Optional[str] = None,
+    confidence_origin: Optional[ConfidenceSource] = None,
     claim_location: Optional[str] = None,
     claim_geo: Optional[GeoPoint] = None,
     # A geocoded point is INFERRED and names its geocoder (#4668); the default
@@ -2500,6 +2503,8 @@ def save_claim(
         )
         return None
 
+    if confidence_origin not in CONFIDENCE_SOURCES:
+        confidence = None  # a figure with no true source is nobody's measurement
     claim_confidence = confidence
     claim_curation_state = ClaimCurationState.unreviewed
     if suppression_action == ClaimSuppressionRuleAction.disable:

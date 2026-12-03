@@ -439,7 +439,6 @@ async def extract_citations_for_document(
             source_char_start=inline.char_start,
             source_char_end=inline.char_end,
             claim_type=ClaimType.fact,
-            confidence=0.8,
             metadata={
                 "citation_entry": entry.as_metadata(),
                 "inline_citation": {

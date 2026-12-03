@@ -579,6 +579,7 @@ class TestSaveClaim:
             predicate_verb="said",
             object_phrase="the deed was false",
             confidence=0.7,
+            confidence_origin="measured",
         )
 
         loaded = db.get(KnowledgeClaim, claim_id)
@@ -607,6 +608,7 @@ class TestSaveClaim:
             predicate_verb="is",
             object_phrase="a place",
             confidence=0.8,
+            confidence_origin="measured",
         )
 
         loaded = db.get(KnowledgeClaim, claim_id)
@@ -634,6 +636,7 @@ class TestSaveClaim:
             predicate_verb="is",
             object_phrase="a place",
             confidence=0.6,
+            confidence_origin="measured",
         )
 
         loaded = db.get(KnowledgeClaim, claim_id)
@@ -714,6 +717,7 @@ class TestSaveClaim:
             source_page_label="1",
             source_excerpt="Pedro filed the petition.",
             confidence=0.6,
+            confidence_origin="measured",
         )
         second = save_claim(
             db,
@@ -723,6 +727,7 @@ class TestSaveClaim:
             source_page_label="7",
             source_excerpt="Pedro filed the petition.",
             confidence=0.7,
+            confidence_origin="measured",
         )
 
         assert second != first

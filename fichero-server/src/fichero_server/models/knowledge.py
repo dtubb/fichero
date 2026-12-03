@@ -531,6 +531,13 @@ class AttributionRole(str, Enum):
     source_document = "source_document"
 
 
+#: What produced a confidence (#6761, `kg.confidence.source-is-true`): fitted on the check set, a rule whose precision
+#: was measured, or the maker's measured precision. Absent (None) means nobody measured it. A person's decision is a
+#: state (`curation_state`), never a source.
+ConfidenceSource = Literal["measured", "rule", "prior"]
+CONFIDENCE_SOURCES: frozenset[str] = frozenset(ConfidenceSource.__args__)
+
+
 class EvidentialDateRange(BaseModel):
     """Temporal evidence for a claim/entity, including basis and confidence."""
 
@@ -549,6 +556,7 @@ class EvidentialDateRange(BaseModel):
     #: The years are kept as the source wrote them; only comparison converts (`knowledge.places`).
     numbering: Literal["historical", "astronomical"] | None = None
     basis: EvidenceBasis
+    #: None: nobody measured it (#6761, `kg.confidence.no-made-up-figure`).
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     source_document_id: str | None = None
     source_page_label: str | None = None
@@ -616,6 +624,7 @@ class EvidentialPlace(BaseModel):
     #: through the world-point path, which records the CRS it arrived in (`models.geo`).
     crs: Literal["EPSG:4326"] = "EPSG:4326"
     basis: EvidenceBasis
+    #: None: nobody measured it (#6761, `kg.confidence.no-made-up-figure`).
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     source_document_id: str | None = None
     source_page_label: str | None = None
@@ -658,6 +667,7 @@ class AttributionStep(BaseModel):
     document_id: str | None = None
     label: str | None = None
     basis: EvidenceBasis = EvidenceBasis.asserted
+    #: None: nobody measured it (#6761, `kg.confidence.no-made-up-figure`).
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     source_excerpt: str | None = None
     source_field: str | None = None
@@ -681,6 +691,7 @@ class SourceSupport(BaseModel):
     #: folding them into the anchor is the next retirement, not this one.
     source_anchor: SourceAnchor | None = None
     support_basis: EvidenceBasis = EvidenceBasis.asserted
+    #: None: nobody measured it (#6761, `kg.confidence.no-made-up-figure`).
     support_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     date_values: list[EvidentialDateRange] = Field(default_factory=list)
     place_values: list[EvidentialPlace] = Field(default_factory=list)
@@ -1758,6 +1769,16 @@ class MutationLog(BaseModel):
 class KnowledgeClaim(BaseModel):
     model_config = ConfigDict(from_attributes=True, extra="allow")
 
+    @model_validator(mode="before")
+    @classmethod
+    def _unmeasured_without_a_true_source(cls, data):
+        """A figure is kept only with a source from `CONFIDENCE_SOURCES` (#6761,
+        `kg.confidence.source-is-true`). A row an older build wrote ('llm', 'heuristic', 'corroboration',
+        none at all, beside a 0.5 chosen in code) reads as unmeasured; the stored row is not rewritten."""
+        if isinstance(data, dict) and data.get("confidence_source") not in CONFIDENCE_SOURCES:
+            data = {**data, "confidence": None, "confidence_source": None}
+        return data
+
     id: str = Field(default_factory=_new_id)
     text: str
     # --- single-source (backwards-compatible) ---
@@ -2177,7 +2198,7 @@ class KnowledgeClaim(BaseModel):
     )
 
     # --- quality / confidence layer ---
-    confidence_source: str | None = Field(
+    confidence_source: ConfidenceSource | None = Field(
         default=None,
         description=(
             "What produced the `confidence` value: 'measured', 'rule' or 'prior' "
