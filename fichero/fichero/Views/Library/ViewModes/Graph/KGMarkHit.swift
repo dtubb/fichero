@@ -7,8 +7,8 @@ enum KGMarkHit {
     /// `tolerance` points. Ties go to the earlier index.
     static func nearestIndex(tapX: CGFloat, markXs: [CGFloat], tolerance: CGFloat) -> Int? {
         var best: (index: Int, distance: CGFloat)?
-        for (index, x) in markXs.enumerated() {
-            let distance = abs(x - tapX)
+        for (index, markX) in markXs.enumerated() {
+            let distance = abs(markX - tapX)
             guard distance <= tolerance else { continue }
             if best == nil || distance < best!.distance { best = (index, distance) }
         }
