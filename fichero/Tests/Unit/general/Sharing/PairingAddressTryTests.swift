@@ -9,12 +9,14 @@ struct PairingAddressTryTests {
     private let tail = "https://m.tail1234.ts.net:8765"
     private let lan = "https://192.0.2.10:8765"
 
-    /// One closure argument, so the attempt can trail; the clock is real (5 s) unless a test asks for an instant one.
+    /// One closure argument, so the attempt can trail; the clock is real (5 s) unless a test asks for a short one (50 ms): short next
+    /// to a hung attempt, yet never a tie with an address that answers at once (a clock that returned at once raced that answer and,
+    /// under Xcode 27.2, won every time).
     private func tryAddresses(_ addresses: [String], instantClock: Bool = false,
                               _ attempt: @escaping @Sendable (String) async -> PairingFailure?) async -> PairingAddressTry.Outcome {
         await PairingAddressTry.run(
             addresses: addresses,
-            sleep: instantClock ? { _ in } : { _ in try? await Task.sleep(nanoseconds: 5_000_000_000) },
+            sleep: { _ in try? await Task.sleep(nanoseconds: instantClock ? 50_000_000 : 5_000_000_000) },
             attempt: attempt)
     }
 
@@ -31,7 +33,7 @@ struct PairingAddressTryTests {
     }
 
     @Test func aHangingAddressIsCutAtTheBudgetNotWaitedOn() async {
-        // The injected clock returns at once, so the hung attempt loses the race immediately: nothing waits 5 seconds.
+        // The injected clock runs out after 50 ms, so the hung attempt loses the race at once: nothing waits 5 seconds.
         let outcome = await tryAddresses([local, lan], instantClock: true) { url in
             if url == local { try? await Task.sleep(nanoseconds: 60_000_000_000) }
             return nil
