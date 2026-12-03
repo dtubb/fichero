@@ -143,7 +143,9 @@ click on a statement), the claims table's confidence column, the statement card,
 - **A figure** shows as a band (`ConfidenceBand`) only when the statement has a `confidence` with a true
   `confidence_source` (`measured`, `rule` or `prior`); the card names that source in words.
 - **No figure (null)** shows nothing: no band, no percentage, never 0 and never a default such as 0.5. The
-  detail line carries the statement's state alone ("unreviewed · anchored here").
+  detail line carries the statement's state alone ("unreviewed · anchored here"). The engine sends the
+  absent figure today; the Inspector's detail line still reads the figure as a required number and is
+  not yet built to omit it (the app step of #6761).
 - **Empty:** a statement list with no statements shows the existing empty state; a statement with no
   confidence is still listed.
 - **Loading:** a statement whose row has not arrived draws no band until it does; a band is never drawn
@@ -151,7 +153,8 @@ click on a statement), the claims table's confidence column, the statement card,
 - **Error:** a statement whose confidence cannot be read (an unknown source) reads as unmeasured and shows no
   figure; an engine error on the claim route shows the route's error message, not a figure.
 - **Acceptance:** a statement saved with no confidence shows no figure anywhere in the app, and the same
-  statement with a measured figure shows its band and the word "Measured".
+  statement with a measured figure shows its band and the word "Measured". Built on the engine side; the
+  app side is not built yet.
 
 ## Behaviors
 
@@ -193,32 +196,26 @@ click on a statement), the claims table's confidence column, the statement card,
 
 - `kg.confidence.statement` — **[PARTIAL]** (#4751) a statement carries a confidence for
   question 1 and its source. Built: `KnowledgeClaim.confidence` and `confidence_source`. Not
-  built: a figure that was measured. The extractors (`extractors._write_kg_rows`, the citation
-  usage and book index writers) store no figure and no source; a row has a confidence only when
-  a caller passes one.
-- `kg.confidence.source-is-true` — **[OK]** (#4869, → #6761) `confidence_source` says what
-  actually produced the figure. Today the writer stamps `llm` on rows no language model made:
-  `_write_kg_rows` passes `confidence_origin="heuristic" if svo_synthesised else "llm"` whatever
-  the provider, so 123 of the tagger's 133 measured rows read as a language model's. The closed
-  vocabulary is `measured`, `rule`, `prior` and absent; a person's decision is a state, not a
-  source.
-  Built: the extractor writers pass no `confidence_origin`, so they stamp no `llm` on rows no language model made
-  (`fichero-server/tests/unit/knowledge/test_confidence_source_is_true.py`).
-- `kg.confidence.no-made-up-figure` — **[PARTIAL]** (#4751, → #6761) nothing is stored as a confidence
-  that nobody measured. Today 0.5 is the default on `KnowledgeClaim.confidence`,
-  `EvidentialDateRange.confidence`, `EvidentialPlace.confidence`,
-  `AttributionStep.confidence` and `SourceSupport.support_confidence`, and 0.55 and 0.5 are
-  written for a date or place bounded from the document's description
-  (`derive_evidential_dimensions`); a reader cannot tell "half sure" from "never measured". An
-  unmeasured row has NO confidence and shows no band (the app's `ConfidenceBand.recorded`
+  built: a figure that was measured: no extractor sets a confidence today, so a statement from
+  extraction carries none.
+- `kg.confidence.source-is-true` — **[OK]** (#4869, #6761) `confidence_source` says what
+  actually produced the figure. The closed vocabulary is `measured`, `rule`, `prior` and absent;
+  `KnowledgeClaim` reads any other value as unmeasured, and `_write_kg_rows` no longer stamps `llm`
+  on a row no language model made. A person's decision is a state, not a source. *Test:*
+  `fichero-server/tests/unit/knowledge/test_confidence_source_is_true.py`.
+- `kg.confidence.no-made-up-figure` — **[PARTIAL]** (#4751, #6761) nothing is stored as a
+  confidence that nobody measured. `KnowledgeClaim.confidence`, `EvidentialDateRange.confidence`,
+  `EvidentialPlace.confidence`, `AttributionStep.confidence` and `SourceSupport.support_confidence`
+  default to none; `derive_evidential_dimensions`, `_build_attribution_chain` and
+  `attach_geocoded_places` write no figure for a date, place or step bounded from the document's
+  description; the claim routes answer 422 for a `confidence` sent without a `confidence_source`.
+  An unmeasured row has NO confidence and shows no band (the app's `ConfidenceBand.recorded`
   already draws nothing for none). Stored rows are not rewritten: a row whose source is not one
-  of the closed vocabulary reads as unmeasured.
-  Built: `KnowledgeClaim.confidence`, `EvidentialDateRange.confidence`, `EvidentialPlace.confidence`,
-  `AttributionStep.confidence` and `SourceSupport.support_confidence` default to absent, `derive_evidential_dimensions` writes
-  none of its own, and `knowledge._common.stated_confidence` reads a stored figure only when its source is `measured`,
-  `rule` or `prior` (`fichero-server/tests/unit/knowledge/test_confidence_source_is_true.py`). Not built: a Swift test that the
-  band draws nothing for an absent figure.
-- `kg.confidence.name-and-mention` — **[PARTIAL]** (→ #6762, #6385) a name's mention carries the
+  of the closed vocabulary reads as unmeasured. *Test:*
+  `fichero-server/tests/unit/knowledge/test_confidence_source_is_true.py`. The app half (the Inspector and
+  the claims table reading an absent figure as absent) is not built in this step. What is left is a measured
+  figure for these values (`kg.confidence.date-and-place`).
+- `kg.confidence.name-and-mention` — **[GAP]** (→ #6762, #6385) a name's mention carries the
   tagger's or model's score and the confidence fitted from it; the name carries none of its own
   (a name is as sure as its best mention and its decision). Today `KnowledgeEntity` has no
   confidence field, `upsert_entity` takes none, and the score the taggers return
@@ -274,7 +271,7 @@ click on a statement), the claims table's confidence column, the statement card,
   score to probability at 50 labelled rows or more, expected calibration error, ten-bin
   reliability table) and `calibrated`. Not built: Platt, a row's confidence taking the fit's
   value, the table on the step card and in Settings, a refit when the set grows by a tenth.
-- `kg.confidence.model-says-so-is-not-a-figure` — **[OK]** (#6386, → #6761) a language model's own stated
+- `kg.confidence.model-says-so-is-not-a-figure` — **[OK]** (#6386, #6761) a language model's own stated
   certainty is never stored as a confidence: the prompts ask for none and the writer takes none
   from a model (`_write_kg_rows` reads `epistemic_status`, which is about the SOURCE's stance,
   and no confidence field). Built; not pinned by a test (Step 1.1 writes it).
