@@ -185,6 +185,7 @@ The 2026.11.22 nightly took about four hours of manager hand work; a manual fix 
   stage stops the run, and the next run resumes at that stage, not at the top; a build that failed on disk frees from the
   list and goes on with `release-all.sh --skip-app-build` once the app is staged. The owner is texted when a stage is red or the run ends. Not yet run end to end on the Pro. *Test:* `fichero-builder/tests/test_release_run.py` (stage order, resume, build
   arguments); `fichero-server/tests/unit/scripts/test_release_scripts.py` (the script is one `builder release` call, no push of main).
+  Built: the `mac-testflight` stage (`release-all.sh --dev --mac-only --skip-dmg`, after `notarize`, from the frozen sha) uploads the same build to Mac TestFlight; when it is red it is its own red row and a text, and publish still runs.
 - `release.nightly.lanes-paused` — **[OK]** every lane with unfinished work is paused with `builder queue pause`
   (a lane already paused stays paused when the run ends); the run resumes only the lanes it paused, in `restore` after `merge`: a run that stays red leaves its lanes paused until someone resumes them. `[queue].workers = 0`
   starts no session (it was `max(workers, lanes)`, so it did not). *Test:* `fichero-builder/tests/test_release_run.py`
