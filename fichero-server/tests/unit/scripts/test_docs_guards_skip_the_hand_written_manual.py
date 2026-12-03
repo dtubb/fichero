@@ -114,6 +114,22 @@ class TestTheContributorManualIsNotPublished:
         assert docs_publication.is_internal("contributors.md")
 
 
+class TestSpecFiguresAreNotPublished:
+    """Website review 2026-12-01, finding 15: `docs/assets/<surface>/` holds a spec's figures, and
+    mkdocs copies every file under `docs/` that `exclude_docs` does not name. The site's own
+    pictures live in `assets/screens/` and `assets/users/`."""
+
+    def test_no_spec_figure_folder_is_built_now(self):
+        assert docs_publication.published_figure_folders((ROOT / "mkdocs.yml").read_text()) == []
+
+    def test_an_asset_folder_the_config_does_not_exclude_is_reported(self, tmp_path, monkeypatch):
+        for name in ("screens", "users", "activity-pane", "about"):
+            (tmp_path / "docs" / "assets" / name).mkdir(parents=True)
+        monkeypatch.setattr(docs_publication, "ROOT", tmp_path)
+        text = "docs_dir: docs\nexclude_docs: |\n  /assets/about/\n\nnav:\n  - Home: index.md\n"
+        assert docs_publication.published_figure_folders(text) == ["assets/activity-pane"]
+
+
 class TestBothGuardsPassNow:
     def test_docs_paths_exits_zero(self):
         import subprocess
