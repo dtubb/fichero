@@ -1,6 +1,6 @@
 """A segment's transcriptions, each with its own language, script and level (#4764).
 
-Spec: `docs/contributor_manual/specs/source/segment-representations.md`. Behaviours
+Spec: `docs/contributor_manual/specs/source/segments-and-geometry.md`. Behaviours
 `segment.read.transcriptions` and `segment.test.transcription-language`.
 
 WHY: a gloss in a second language is a second transcription of the same line. If the list gave each

@@ -1,6 +1,6 @@
 """A segment read with the representations the caller names (#4762, #4763, #4766, #4767).
 
-Spec: `docs/contributor_manual/specs/source/segment-representations.md`, sections A, C and D.
+Spec: `docs/contributor_manual/specs/source/segments-and-geometry.md`, sections A, C and D.
 Behaviours `segment.read.list`, `segment.read.representations`, `segment.rep.honest-absence`,
 `segment.access.consumer-chooses`, `segment.mcp.get`, `segment.cli.get`, `segment.test.cross-surface`.
 
