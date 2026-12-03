@@ -461,7 +461,7 @@ def run(db: Any, subject: str, *, target: Any | None = None, sleep: Callable[[fl
                 _land_done_shard(db, job_id, detail, target, key, work, land, pass_name, started_by)
             else:
                 failure = _far_failure(far, key, total)
-                shard.update(state="failed", why=f"{site}: {failure['words']}", failure=failure,
+                shard.update(state="failed", why=f"{site}: {failure['words']}" if hasattr(target, "cluster") else failure["words"], failure=failure,
                              last_lines=target.last_lines(shard["far_id"])[-5:])
         counts = _counts(shards)
         _save(db, job_id, detail, reason=_words(counts, total, site))
