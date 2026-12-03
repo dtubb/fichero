@@ -183,12 +183,12 @@ SPECS = Path("docs/contributor_manual/specs")
 
 
 def commits_of(repo, base: str, sha: str) -> list[dict]:
-    """[{sha, subject, message, tests}] of base..sha, oldest first; tests = the test files the commit touches."""
+    """[{sha, subject, message, tests, files}] of base..sha, oldest first; tests = the test files the commit touches (none for a merge)."""
     out = []
     for c in _git(repo, "rev-list", "--reverse", f"{base}..{sha}").stdout.split():
         msg = _git(repo, "log", "-n1", "--format=%B", c).stdout
         files = _git(repo, "show", "--name-only", "--format=", c).stdout.split()
-        out.append({"sha": c, "subject": msg.strip().split("\n", 1)[0], "message": msg, "tests": [f for f in files if TEST_FILE.search(f)]})
+        out.append({"sha": c, "subject": msg.strip().split("\n", 1)[0], "message": msg, "tests": [f for f in files if TEST_FILE.search(f)], "files": files})
     return out
 
 
@@ -490,8 +490,10 @@ def main(a) -> int:
     journal.append("activity", kind="land", key=f"land {sha[:9]}", state="end", ok=True)
     closing = {c["number"] for c in cited if c["kind"] in ("fixes", "closes")}
     left_open = sorted({c["number"] for c in cited} - closing)  # a row, not a close: nothing is silently left (owner ruling)
+    # the history headline: a commit is code when it changes a file outside docs/ (a spec or docs commit is not; a merge lists no file)
+    code = sum(any(not f.startswith("docs/") for f in c["files"]) for c in commits_of(repo, base, sha))
     journal.append("landed", sha=sha, step="done", ok=True, branch=branch, pushed=pushed, detail="landed",
-                   issues=sorted({c["number"] for c in cited}), left_open=left_open)
+                   issues=sorted({c["number"] for c in cited}), left_open=left_open, code_commits=code)
     print(f"landed {sha[:9]} on {branch}" + (" (pushed)" if pushed else " (not pushed)"))
     if left_open:
         print("left open: " + ", ".join(f"#{n}" for n in left_open))

@@ -872,6 +872,29 @@ def test_the_history_views_carry_phases_runners_and_hand_landings(tmp_path, monk
     assert v["hand_landings"] == 1, "the landed row at sha 2 has no check row"
 
 
+def test_the_history_headline_is_landed_steps_and_landed_code_commits_a_day(tmp_path, monkeypatch):
+    """local.speed.history-shows-phases-and-runners: per bucket the landed steps and the code commits they carried; a landed row
+    written before rows counted commits is counted apart, never as zero commits."""
+    from fichero_builder import history
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(history, "_CONN", {})
+    rows = [{"ts": "2026-11-20T10:00:00", "event": "landed", "sha": "1" * 40, "step": "done", "ok": True, "code_commits": 3},
+            {"ts": "2026-11-20T11:00:00", "event": "landed", "sha": "2" * 40, "step": "done", "ok": True, "code_commits": 0},
+            {"ts": "2026-11-21T10:00:00", "event": "landed", "sha": "3" * 40, "step": "done", "ok": True, "code_commits": 2},
+            {"ts": "2026-11-21T11:00:00", "event": "landed", "sha": "4" * 40, "step": "done", "ok": True},
+            {"ts": "2026-11-21T11:00:01", "event": "landed", "sha": "4" * 40, "step": "push", "ok": True}]
+    journal.path().write_text("".join(json.dumps(r) + "\n" for r in rows))
+    try:
+        history.update()
+        v = history.views("30", today="2026-11-21")
+    finally:
+        for c in history._CONN.values():
+            c.close()
+    assert v["buckets"] == ["2026-11-20", "2026-11-21"]
+    assert v["landings"] == [2, 2] and v["code_commits"] == [3, 2]
+    assert v["commits_uncounted"] == 1, "the landed row at sha 4 carries no count"
+
+
 def test_a_slow_status_recompute_never_blocks_a_request_once_an_answer_exists(monkeypatch):
     """local.speed.console-status-never-waits: past the TTL a request gets the last answer with its age at once; one thread recomputes."""
     monkeypatch.setattr(console, "_STATUS", {"at": 0.0, "data": None})
