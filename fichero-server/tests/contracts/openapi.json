@@ -12266,6 +12266,233 @@
         }
       }
     },
+    "/api/terms/vocabulary": {
+      "get": {
+        "tags": [
+          "terms",
+          "terms"
+        ],
+        "summary": "Vocabulary",
+        "description": "Every term the set's sources use: count, rate per thousand words read, documents, first and last attestation.",
+        "operationId": "terms_vocabulary",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "the set: a folder and everything under it; empty is the whole project",
+              "default": "",
+              "title": "Folder Id"
+            },
+            "description": "the set: a folder and everything under it; empty is the whole project"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "which reading is counted",
+              "default": "transcription",
+              "title": "Kind"
+            },
+            "description": "which reading is counted"
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "description": "at which level of that reading",
+              "title": "Level"
+            },
+            "description": "at which level of that reading"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "count, rate, documents, first, last, unevenness or term",
+              "default": "count",
+              "title": "Sort"
+            },
+            "description": "count, rate, documents, first, last, unevenness or term"
+          },
+          {
+            "name": "descending",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Descending"
+            }
+          },
+          {
+            "name": "min_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Min Count"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 1,
+              "nullable": true,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabularyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terms/concordance": {
+      "get": {
+        "tags": [
+          "terms",
+          "terms"
+        ],
+        "summary": "Concordance",
+        "description": "Every occurrence of a term in its line, the term centred; each row names its line and page.",
+        "operationId": "terms_concordance",
+        "parameters": [
+          {
+            "name": "term",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Term"
+            }
+          },
+          {
+            "name": "folder_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Folder Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "transcription",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "Level"
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 0,
+              "description": "words kept each side of the term",
+              "default": 6,
+              "title": "Window"
+            },
+            "description": "words kept each side of the term"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "left, right, date or order",
+              "default": "order",
+              "title": "Sort"
+            },
+            "description": "left, right, date or order"
+          },
+          {
+            "name": "descending",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Descending"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConcordanceResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sync-folders/duplicates": {
       "get": {
         "tags": [
@@ -66202,6 +66429,114 @@
         "title": "ComputePreferences",
         "description": "`priority`: balanced (default; the Mac stays usable), fast (no throttle, every core), or\nbackground (yields to everything). `device`: auto (Apple's GPU when available), cpu or gpu.\n`effective` is what applies now: an environment override (FICHERO_COMPUTE_PRIORITY /\nFICHERO_COMPUTE_DEVICE, for test runs) wins over the saved choice."
       },
+      "ConcordanceResponse": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "level": {
+            "type": "string",
+            "nullable": true,
+            "title": "Level"
+          },
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "window": {
+            "type": "integer",
+            "title": "Window"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ConcordanceRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "waits_for": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Waits For"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "term",
+          "window",
+          "count",
+          "rows",
+          "waits_for"
+        ],
+        "title": "ConcordanceResponse"
+      },
+      "ConcordanceRow": {
+        "properties": {
+          "segment_id": {
+            "type": "string",
+            "title": "Segment Id"
+          },
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "page_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Page Id"
+          },
+          "date_jdn": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Date Jdn"
+          },
+          "left": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Left"
+          },
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "right": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Right"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "segment_id",
+          "document_id",
+          "left",
+          "term",
+          "right",
+          "position",
+          "order"
+        ],
+        "title": "ConcordanceRow"
+      },
       "ConditionQuestion": {
         "properties": {
           "id": {
@@ -108435,6 +108770,20 @@
         ],
         "title": "TemplateColumn"
       },
+      "TermLines": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "title": "Term"
+          }
+        },
+        "type": "object",
+        "required": [
+          "term"
+        ],
+        "title": "TermLines",
+        "description": "The query that returns the lines a count counts: the term's concordance."
+      },
       "TextBlock": {
         "properties": {
           "region_segment_id": {
@@ -112920,6 +113269,110 @@
         "type": "object",
         "title": "VisionCompareRequest",
         "description": "Request to compare vision models."
+      },
+      "VocabularyResponse": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "level": {
+            "type": "string",
+            "nullable": true,
+            "title": "Level"
+          },
+          "words_read": {
+            "type": "integer",
+            "title": "Words Read"
+          },
+          "lines_read": {
+            "type": "integer",
+            "title": "Lines Read"
+          },
+          "term_count": {
+            "type": "integer",
+            "title": "Term Count"
+          },
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/VocabularyTerm"
+            },
+            "type": "array",
+            "title": "Terms"
+          },
+          "waits_for": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Waits For"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "words_read",
+          "lines_read",
+          "term_count",
+          "terms",
+          "waits_for"
+        ],
+        "title": "VocabularyResponse"
+      },
+      "VocabularyTerm": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "rate_per_thousand": {
+            "type": "number",
+            "title": "Rate Per Thousand"
+          },
+          "documents": {
+            "type": "integer",
+            "title": "Documents"
+          },
+          "first_jdn": {
+            "type": "integer",
+            "nullable": true,
+            "title": "First Jdn"
+          },
+          "last_jdn": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Last Jdn"
+          },
+          "unevenness": {
+            "type": "number",
+            "nullable": true,
+            "title": "Unevenness"
+          },
+          "forms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Forms"
+          },
+          "lines": {
+            "$ref": "#/components/schemas/TermLines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "term",
+          "count",
+          "rate_per_thousand",
+          "documents",
+          "forms",
+          "lines"
+        ],
+        "title": "VocabularyTerm"
       },
       "WebSearchRequest": {
         "properties": {

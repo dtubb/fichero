@@ -9177,6 +9177,34 @@ def fichero_tasks_get_result(
     return _rt.call("GET", f"/api/tasks/{task_id}/result")
 
 
+def fichero_terms_concordance(
+    *,
+    descending: Annotated[Optional[bool], Field(description='Descending')] = None,
+    folder_id: Annotated[Optional[str], Field(description='Folder Id')] = None,
+    kind: Annotated[Optional[str], Field(description='Kind')] = None,
+    level: Annotated[Optional[str], Field(description='Level')] = None,
+    sort: Annotated[Optional[str], Field(description='left, right, date or order')] = None,
+    term: Annotated[str, Field(description='Term')],
+    window: Annotated[Optional[int], Field(description='words kept each side of the term')] = None,
+) -> Any:
+    'Concordance\n\nEvery occurrence of a term in its line, the term centred; each row names its line and page.\n\nRoute: GET /api/terms/concordance (toolset `terms`; reads).'
+    return _rt.call("GET", "/api/terms/concordance", params={"descending": descending, "folder_id": folder_id, "kind": kind, "level": level, "sort": sort, "term": term, "window": window})
+
+
+def fichero_terms_vocabulary(
+    *,
+    descending: Annotated[Optional[bool], Field(description='Descending')] = None,
+    folder_id: Annotated[Optional[str], Field(description='the set: a folder and everything under it; empty is the whole project')] = None,
+    kind: Annotated[Optional[str], Field(description='which reading is counted')] = None,
+    level: Annotated[Optional[str], Field(description='at which level of that reading')] = None,
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    min_count: Annotated[Optional[int], Field(description='Min Count')] = None,
+    sort: Annotated[Optional[str], Field(description='count, rate, documents, first, last, unevenness or term')] = None,
+) -> Any:
+    "Vocabulary\n\nEvery term the set's sources use: count, rate per thousand words read, documents, first and last attestation.\n\nRoute: GET /api/terms/vocabulary (toolset `terms`; reads)."
+    return _rt.call("GET", "/api/terms/vocabulary", params={"descending": descending, "folder_id": folder_id, "kind": kind, "level": level, "limit": limit, "min_count": min_count, "sort": sort})
+
+
 def fichero_topics_list(
 ) -> Any:
     'List Topics\n\nEvery topic and every recipe job, each explained once.\n\nRoute: GET /api/topics (toolset `topics`; reads).'
@@ -10936,6 +10964,8 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_tasks_get", "tasks", "GET", "/api/tasks/{task_id}", fichero_tasks_get),
     GeneratedTool("fichero_tasks_cancel", "tasks", "POST", "/api/tasks/{task_id}/cancel", fichero_tasks_cancel),
     GeneratedTool("fichero_tasks_get_result", "tasks", "GET", "/api/tasks/{task_id}/result", fichero_tasks_get_result),
+    GeneratedTool("fichero_terms_concordance", "terms", "GET", "/api/terms/concordance", fichero_terms_concordance),
+    GeneratedTool("fichero_terms_vocabulary", "terms", "GET", "/api/terms/vocabulary", fichero_terms_vocabulary),
     GeneratedTool("fichero_topics_list", "topics", "GET", "/api/topics", fichero_topics_list),
     GeneratedTool("fichero_topics_get", "topics", "GET", "/api/topics/{topic_id}", fichero_topics_get),
     GeneratedTool("fichero_training_trained_model_cycle", "training", "GET", "/api/training/cycle", fichero_training_trained_model_cycle),
@@ -11016,4 +11046,4 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_views_document", "views", "GET", "/view/document/{doc_id}", fichero_views_document),
     GeneratedTool("fichero_views_global_kg", "views", "GET", "/view/kg/global", fichero_views_global_kg),
 )
-TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "organize", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)
+TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "organize", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "terms", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)
