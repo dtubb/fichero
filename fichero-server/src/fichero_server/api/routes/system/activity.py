@@ -1142,7 +1142,8 @@ async def list_background_jobs(
                 current=min(current, total) if total else current,
                 total=total,
                 # What is done, whatever its state: a failed row with nothing done is at 0, not 100 (#5615).
-                percent=round(current * 100.0 / total, 1) if total and current else 0.0,
+                percent=(_recipe_bar_percent(recipe_statuses[row["id"]]) if row["id"] in recipe_statuses
+                         else round(current * 100.0 / total, 1) if total and current else 0.0),
                 state=state,
                 reason=reason,
                 parent_id=row.get("parent_id"),
@@ -1335,6 +1336,23 @@ def _recipe_progress(status: dict[str, Any], pages: int) -> tuple[int, int]:
     if not stages or any(s.get("account") is None for s in stages):
         return 0, total
     return min(s["account"].pages_done for s in stages), total
+
+
+def _recipe_bar_percent(status: dict[str, Any]) -> float:
+    """A recipe run's bar (`activity.run.bar-never-goes-back`, #7208): (finished steps + the running step's pages done /
+    pages in all) over the number of steps. It only rises, and it claims no page count; the row's words name the step and
+    its own pages, which may restart per step."""
+    steps = status["steps"]
+    if not steps:
+        return 0.0
+    got = 0.0
+    for step in steps:
+        account = step.get("account")
+        if step.get("state") in ("done", "skipped"):
+            got += 1
+        elif step.get("state") == "running" and account is not None and account.pages_total:
+            got += min(account.pages_done, account.pages_total) / account.pages_total
+    return round(got * 100.0 / len(steps), 1)
 
 
 def _recipe_pages_done(status: dict[str, Any]) -> int:
