@@ -162,6 +162,97 @@ until ruled.
 Inspector's Making section) run the same deletion. *Recommendation:* "Delete This Order…" in both, and
 the Making section says which pass the order came from in its confirmation.
 
+### For the owner: Source and the editors (2026-12-01)
+
+Look-and-feel choices raised by the reading of the Source view, the segment editor, the Reader and
+its line editor, the Segments pane, the Inspector and the pane head (the tables are under "Source and
+the editors, control by control"). Each has its options and a pick; the behaviours under J hold the
+pick until it is answered.
+
+**Q14. What does a button look like in these panes?** Options: (a) the accessory-bar look the pane head
+already has (`.paneBarButtonStyle()`): no shape at rest, a bezel on hover; (b) a raised button always;
+(c) a faint shape behind the glyph at rest, stronger on hover. *Pick:* (a) in the bars (head, tool row,
+bottom bar, find bar), because they are rows of controls and read as such; (c) for controls that float
+over the image (the zoom pill, the magnifier strip, a drawn box's badge), where a hover-only bezel cannot
+be seen against a photograph; and (c) for the Inspector's text actions ("Make This Count", "Withdraw",
+"Restore"), which today are borderless text beside inert text.
+
+```
+bars (a):      [↖ Select] [▭ Region] [⬠ Polygon] [╱ Baseline] [✂︎ Split]      bezel on hover, label always
+over image (c): ( − ) 70% ( + ) ( ⤢ ) ( 1 )  │  ( ◎ Loupe ) ( ▬ Magnifier )   a faint capsule at rest
+Inspector (c):  Reading by Kraken · step Read            ( Make This Count ) ( Correct This Line… )
+```
+
+**Q15. How does an armed tool or an on toggle show?** Options: (a) tint only (today); (b) a selected
+bezel, a filled glyph, and the cursor on the page; (c) (b) plus the tool's name in a status line under
+the row. *Pick:* (b). A second click or Esc puts the tool down and returns to Select; there is never
+"no tool".
+
+**Q16. When are a box's handles drawn?** Options: (a) only in Segments mode with one box selected
+(today); (b) whenever a press on an edge would resize, for one box or the frame of several; (c) on hover
+only. *Pick:* (b), with a move cursor over the box and a resize cursor over an edge, so the page says
+what a press will do before it is pressed.
+
+**Q17. An Inspector action that cannot apply: dimmed or absent?** Q5 answers it for menus. For the
+Inspector's buttons, options: (a) the actions for a selection keep their places and a dead one is dimmed
+with its reason; (b) a button is absent when it cannot act (today). *Pick:* (a). A section still comes
+and goes with its content (no Hands section on a page with no hands), a single button does not.
+
+**Q18. Where does text get edited, if never in the Inspector?** The Inspector today has "Edit…" (an
+inline editor on the reading that counts), "Type a Reading…" (an alert with a field), and an Order tab
+whose rows rename in place. Options: (a) each becomes an ACTION that opens the one correction sheet
+(Correct This Line…), and the Order tab selects and reorders only; (b) the action moves the focus to the
+line in the Reader; (c) keep the inline editors. *Pick:* (a): one place to correct a line, reached from
+the Reader, the outline, the menu bar and the Inspector alike. This changes two older lines, which are
+the owner's to rule: `source.editor.double-click-a-line-edits-it-in-the-inspector` (work order of
+2026-11-11) and `source.editor.inspector-form-edits-the-selection-at-once`. *Pick for the form:* setting
+an attribute (kind, direction, language, a hand) is an action on the selection and stays; its free-text
+row shows the value with "Change…" instead of an empty field.
+
+**Q19. How does typing in the Reader show that it is not yet saved?** Options: (a) a Save / Revert pair
+on the line while it differs (the Lines lens has it, shown only after typing); (b) autosave as today in
+the Page lens, with a mark on the line ("Edited", "Saving…", "Saved") and Revert beside it; (c) nothing
+(today's Page lens). *Pick:* (b) in both lenses: it changes no saving rule of `reader-view.md`, and the
+line itself says where it stands. Return (split the line) and ⌫ at the start (join) say what they did,
+with Undo.
+
+**Q20. Counters: a visible label, or a tooltip?** "3/12", "1/3", "120px", "3 of 12", "42%". Options:
+(a) visible words ("Page 3 of 12", "Rendition: Original", "3 of 12 segments", "42% sure"); (b) a short
+visible prefix ("p. 3/12") with the full words in the tooltip; (c) tooltip only. *Pick:* (a) where the
+bar has room and (b) in the narrow head; never (c): the density rule of this spec says a label is not
+clutter.
+
+**Q21. One menu for a right-click on the page, or one per mode?** Options: (a) one page menu in groups
+(the segment verbs when a segment is under the pointer or selected, then Zoom, Loupe and Magnifier,
+Rendition ▸, Pass Shown ▸, Previous / Next Page, Reload, Full Screen); (b) the segment menu in Segments
+mode and a page menu in the other two; (c) today: segment verbs only. *Pick:* (a), with Q5's rule for
+what a context menu lists.
+
+**Q22. Which glyphs change?** Each pair below is one glyph on two verbs today. *Pick:* the head's "show
+the zoom controls" takes a controls glyph (`slider.horizontal.3`) and Zoom In keeps the plus magnifier;
+Zoom to Fit takes a fit glyph and Full Screen keeps the outward arrows; the magnifier strip's position
+menu takes a move glyph and its toggle keeps the half-filled rectangle; Clean Up the Folder takes a
+sparkles glyph and the pass keeps the stack; the Split tool takes a knife-like glyph and is named Split,
+so scissors means Cut only; Select Brush takes a selection glyph; the baseline tool is named Baseline;
+the Inspector's corrections menu is a titled pop-up; the tools toggle takes a tools glyph and "…" means
+overflow only. The alternative is to keep the glyphs and add a text label to each control.
+
+**Q23. What does Esc do in the segment editor?** Today it abandons a drawing, puts a tool down, ends add
+mode or clears the selection, and leaving Order by Esc COMMITS the order. Options: (a) Esc always cancels
+the innermost thing in progress and never commits; Return commits; (b) today. *Pick:* (a), with the hint
+by the pointer saying what Esc will do ("Esc: discard this order").
+
+**Q24. How does a pinned pane show, and does Follow Focus stay?** Options for the pin: (a) a pin mark
+beside the pane's name in the head, with "Unpin Pane" in the menu; (b) the path appearing (today).
+*Pick:* (a); Q11 separately asks whether the path shows unpinned. Follow Focus is always dimmed today
+(`linkingIsBuilt` is false) and explains itself inside a submenu that cannot open. *Pick:* remove the
+entry until `panes.link.from-the-pane-menu` is built.
+
+**Q25. Where do the pane menu's verbs sit in the menu bar?** Options: (a) one View › Pane ▸ submenu for
+the focused pane (Kind ▸, View As ▸, Pin, Full Screen, Show Tools Row, Close); (b) each where its nearest
+neighbour is (Close under File, Full Screen under View, Pin under Window). *Pick:* (a); the placement is
+`menus-and-commands.md`'s to record once ruled.
+
 ## Intent
 
 Fichero is a complex tool for people who use it all day. It favours DENSITY with visible affordances
