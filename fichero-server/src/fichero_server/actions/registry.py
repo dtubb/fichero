@@ -30,6 +30,8 @@ from typing import Any, Callable, Protocol, runtime_checkable
 
 from pydantic import BaseModel
 
+from fichero_server.actions import answered_rows
+
 logger = logging.getLogger(__name__)
 
 EmitFn = Callable[["ActionContext", "ChangeSpec"], None]
@@ -391,6 +393,9 @@ class ActionRegistry:
                 inverse_of=inverse_of,
             )
             save_chained_audit(db, audit)
+
+        # The request's answer names this row (`undo.one-path.every-answer-names-its-row`).
+        answered_rows.note(audit.id)
 
         # Broadcast to the observable layer — best-effort, never breaks the action.
         self._emit(ctx, spec)

@@ -51,17 +51,34 @@ exportable = not done. Every behavior below names which spine segment it lands o
 ## Behaviors
 
 ### A. Backend — the read model
-- `segment.read.list` [PARTIAL] (#4762) — list a document/page's segments (anchor + defaults);
+- `segment.read.list` [OK] (#4762) — list a document/page's segments (anchor + defaults);
   builds on the Kraken segmenter that already persists baseline geometry.
-- `segment.read.representations` [MISSING] (#4763) — for one segment, return its available
+  **Built**: `GET /api/segments/document/{doc_id}`. Tests:
+  `fichero-server/tests/unit/api/test_segment_representations_read.py::test_a_pages_segments_are_listed_with_their_place_and_defaults`.
+- `segment.read.representations` [OK] (#4763) — for one segment, return its available
   representations (kind + version + provenance), lazily producing the cheap ones
   (`image-crop` via existing `_segment_image`; `text` from its transcription).
-- `segment.read.transcriptions` [MISSING] (#4764) — a segment's transcriptions, each carrying
+  **Built**: on the segment read, `GET /api/segments/{segment_id}?representations=image-crop,text`. The
+  picture is cut by the segment picture cutter (`media/segment_pictures.py`), and its version is the
+  segment's version it was cut at; the text's version is its reading's place, oldest first, among the
+  segment's transcriptions at its level. Tests:
+  `fichero-server/tests/unit/api/test_segment_representations_read.py::test_the_picture_and_the_text_come_back_with_version_and_maker`,
+  `fichero-server/tests/unit/api/test_segment_representations_read.py::test_a_later_reading_is_a_later_version_of_the_text`.
+- `segment.read.transcriptions` [PARTIAL] (#4764) — a segment's transcriptions, each carrying
   language/script/edition/version, newest-version resolvable.
+  **Built**: `GET /api/segments/{segment_id}/readings?kind=transcription` lists them newest first, each
+  with its own language, script, kind and level (the edition, per the note at the top) and maker, and
+  names the one that counts. Tests:
+  `fichero-server/tests/unit/api/test_segment_transcriptions_read.py::test_two_transcriptions_keep_their_own_language_and_script_newest_first`.
+  **Not built**: a version number on each reading in that list (see "For the owner").
 - `segment.rep.versioned` — **[GAP]** (#4890) a new crop / new embedding is a NEW version; prior versions
   are never overwritten (provenance/version slot at finest grain).
-- `segment.rep.honest-absence` — **[GAP]** (#4890) a representation that hasn't been produced is reported as
-  absent, never faked (no empty vector, no placeholder crop). (Ties: prefer-raise.)
+- `segment.rep.honest-absence` — **[OK]** (#4763) a representation that hasn't been produced is reported as
+  absent, never faked (no empty vector, no placeholder crop). (Ties: prefer-raise.) —
+  **Built**: each kind asked for and not given comes back `available: false` with its reason; a kind
+  outside the list is refused (422) naming the kinds. Tests:
+  `fichero-server/tests/unit/api/test_segment_representations_read.py::test_what_cannot_be_given_is_absent_with_its_reason`,
+  `fichero-server/tests/unit/api/test_segment_representations_read.py::test_a_kind_nobody_knows_is_refused_naming_the_known_ones`.
 
 ### B. Front end — the inspector
 - `segment.inspector.shows-representations` [MISSING] (#4765) — selecting a segment in the
@@ -142,7 +159,7 @@ exportable = not done. Every behavior below names which spine segment it lands o
   **THE ENGINE HALF IS BUILT AND PINNED** (audited 2026-09-27): `vision_base.py` has
   `_render_pdf_page_to_temp_png` and `_KRAKEN_PDF_RENDER_DPI = 300` (matching Apple Vision's,
   so Kraken is not the lower-fidelity render), and
-  `fichero-server/tests/unit/workflows/test_kraken_segments_pdf_page.py` pins every clause of
+  `test_kraken_segments_pdf_page.py` pins every clause of
   that expectation rather than the happy path alone: the PDF path is never handed to the
   segmenter, the temp render is cleaned up, the artifact lands on the page AND a separate
   assertion proves it does not land on the parent PDF, the geometry is normalised and so
@@ -197,21 +214,33 @@ exportable = not done. Every behavior below names which spine segment it lands o
   `test_align_transcript_reports_its_artifacts.py` for the run-boundary key.
 
 ### C. AI / MCP / CLI — made available to an agent
-- `segment.mcp.get` [MISSING] (#4766) — an MCP tool returns a segment with requested
+- `segment.mcp.get` [OK] (#4766) — an MCP tool returns a segment with requested
   representations (`image+text`, or `vector`, or `text`→for-export). An AI can be *given*
   "these segments with their images" in one call.
-- `segment.cli.get` [MISSING] (#4767) — the same over the CLI (never curl/DuckDB direct).
-- `segment.access.consumer-chooses` — **[GAP]** (#4890) the consumer names which representations it wants;
+  **Built**: the tool `fichero_segments_get`, generated from the segment read; the picture comes back
+  as its `href`, which the tool `fichero_segments_get_picture` answers as an image. A vector is answered
+  as not available until one is produced. Tests:
+  `fichero-server/tests/unit/api/test_segment_representations_read.py::test_the_route_the_mcp_tool_and_the_command_give_the_same_segment`.
+- `segment.cli.get` [OK] (#4767) — the same over the CLI (never curl/DuckDB direct).
+  **Built**: `fichero segments get <id> --representations image-crop,text`, generated from the same route. Tests:
+  `fichero-server/tests/unit/api/test_segment_representations_read.py::test_the_route_the_mcp_tool_and_the_command_give_the_same_segment`.
+- `segment.access.consumer-chooses` — **[OK]** (#4766) the consumer names which representations it wants;
   the server produces/returns only those (an index wants vectors, an agent wants
   image+text, an exporter wants text).
+  Tests:
+  `fichero-server/tests/unit/api/test_segment_representations_read.py::test_only_what_was_asked_for_is_produced`.
 
 ### D. Tests (the pinning layer — this is what makes it real)
 - `segment.test.rep-roundtrip` — **[GAP]** (#4890) produce → store → read back a representation; version
   bump retains the prior; absent kind reads as absent.
-- `segment.test.transcription-language` — **[GAP]** (#4890) two transcriptions on one segment with different
+- `segment.test.transcription-language` — **[OK]** (#4764) two transcriptions on one segment with different
   language/script both resolve; the segment default doesn't clobber a transcription's own.
-- `segment.test.cross-surface` **[GAP]** (#4890) (HARD-GATE) — the same segment yields the same anchor +
+  Tests:
+  `fichero-server/tests/unit/api/test_segment_transcriptions_read.py::test_two_transcriptions_keep_their_own_language_and_script_newest_first`.
+- `segment.test.cross-surface` **[OK]** (#4767) (HARD-GATE) — the same segment yields the same anchor +
   same text from backend, MCP, and CLI (the invariant the constitution requires).
+  Tests:
+  `fichero-server/tests/unit/api/test_segment_representations_read.py::test_the_route_the_mcp_tool_and_the_command_give_the_same_segment`.
 - `segment.test.resource-safety` — **[GAP]** (#4890) vector/crop production is bounded and does not peg the
   machine (Article 4 resource-safety).
 
@@ -235,6 +264,46 @@ Prove the spine with the two **cheapest** representations on **existing** data:
 No new embedding models, no new schema beyond a representations read-view over what the
 segmenter already persists. Vectors/tokens/vers’d re-crops are the next slice, once
 slice-0 proves the pattern and the creative director approves.
+
+## Build order
+
+### Stage 1 — Read a segment and its pictures (engine first)
+#### Step 1.1 — List a page's segments and read their representations (#4762, #4763)
+- Behaviours: `segment.read.list`, `segment.read.representations`, `segment.rep.honest-absence`
+- Tests: test_segment_representations_read.py
+- Size: M
+#### Step 1.2 — Transcriptions with language, script, edition and version (#4764)
+- Behaviours: `segment.read.transcriptions`, `segment.test.transcription-language`, `segment.rep.versioned`
+- Tests: test_segment_transcriptions_read.py
+- Depends on: 1.1
+- Size: M
+#### Step 1.3 — The consumer chooses (#4766, #4767)
+- Behaviours: `segment.access.consumer-chooses`, `segment.mcp.get`, `segment.cli.get`, `segment.test.cross-surface`
+- Tests: test_segment_get_tool.py, test_segment_get.py
+- Depends on: 1.2
+- Size: M
+
+### Stage 2 — Show it
+#### Step 2.1 — Inspector shows a segment's representations (#4765)
+- Behaviours: `segment.inspector.shows-representations`, `segment.inspector.source-anchor`, `segment.inspector.version-visible`
+- Tests: SegmentRepresentationsInspectorTests.swift
+- Depends on: 1.3
+- Size: M
+#### Step 2.2 — Overlay refresh and PDF regions (#4890, #4892, #4418)
+- Behaviours: `segment.overlay.refreshes-when-segmentation-finishes`, `segment.kraken.segments-a-pdf-page`, `segment.overlay.recognized-text-regions`
+- Tests: test_kraken_pdf_page.py, OCRGeometryOverlayRefreshTests.swift
+- Size: M
+#### Step 2.3 — Split pages trace back to the original scan (#1647)
+- Behaviours: `segment.provenance.derived-from-split-page`
+- Tests: test_split_page_derived_from.py
+- Size: S
+
+## For the owner
+- #4890 is cited on eight lines in this spec (rep.versioned, honest-absence, source-anchor, version-visible, consumer-chooses and four tests) that are not about the Kraken overlay; options: give them issues of their own (my pick: one per Step above) or leave the citation.
+- This spec is DRAFT and awaits approval before any code: approve as it stands (my pick, slice-0 is small and built on existing data) or change the slice order.
+- Resource safety and segment export are in no step: export belongs to the Exporter Manager epic (#4640), resource safety waits for vectors; my pick: leave both out of this slice.
+- #4764: a reading in the readings list has no version number. The `text` representation reports its reading's place, oldest first, among the segment's transcriptions at its level; options: the readings list reports the same place (my pick, nothing new is stored) or a stored number per reading.
+- #6749 region metadata (note, free fields) is a product choice: free key/value fields on the segment (my pick, one place, exported in each format's own slot) or a fixed set of fields.
 
 ## Rulings
 

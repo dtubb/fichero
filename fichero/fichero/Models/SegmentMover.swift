@@ -50,6 +50,7 @@ enum SegmentMover {
         case .versionUnknown: "These lines are not saved yet, so they cannot be moved."
         case .noBaseline: "A line with no baseline cannot be redrawn from one."
         case .noOrder: "This page has no reading order to set."
+        case .noParentLine: "No line holds this one, so it cannot become a word."
         }
     }
 

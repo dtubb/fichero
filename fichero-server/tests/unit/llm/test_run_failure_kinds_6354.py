@@ -138,3 +138,54 @@ def test_every_kind_carries_the_pause_and_engine_retry_columns():
         built = failure_mod.of_kind(kind)
         assert built.pauses == (kind in failure_mod.PAUSES), kind
         assert built.engine_retries == (kind in failure_mod.ENGINE_RETRIES), kind
+
+
+# `_typed_failure` and `_classify_provider_error` answer from the table: a page's category is its kind's, never a second reading.
+
+@pytest.mark.parametrize("text, exc, kind, category", [
+    ("Provider returned 402: out of credits", None, "no-credit", "quota"),
+    ("HTTP 429 rate limit", None, "rate-limited", "quota"),
+    ("401 Unauthorized: invalid api key", None, "key-refused", "auth"),
+    ("404 model_not_found", None, "model-error", "model_not_found"),
+    ("connection timed out while calling provider", None, "network", "network"),
+    ("upstream returned 500 Internal Server Error", None, "network", "server"),
+    ("File is stored in iCloud and not downloaded locally", None, "files-unavailable", "file_unavailable"),
+    ("Provider call failed somehow", None, "unexpected", "unknown"),
+    ("", LocalModelNotInstalledError("x"), "model-missing", "model_missing"),
+    ("", AppleUnavailableError("x"), "runtime-unavailable", "unavailable_in_this_build"),
+    ("", EgressRefusedError("refused"), "images-refused", "egress_refused"),
+    # kinds the per-page vocabulary never had a name for take the table's kind, words and fix
+    ("", StructuredCallEmptyError("x"), "model-error", "model_error"),
+    ("the library at x was closed", None, "library-closed", "library_closed"),
+])
+def test_a_pages_category_is_its_kinds(text, exc, kind, category):
+    out = _classify_provider_error(text, exc)
+    assert (out["kind"], out["category"]) == (kind, category)
+    assert out["kind"] == classify(exc, text).kind
+    assert out["message"] and out["action"]
+
+
+def test_a_kind_without_a_page_category_of_its_own_says_the_tables_words_and_fix():
+    exc = StructuredCallEmptyError("x")
+    out = _classify_provider_error("", exc)
+    table = classify(exc, "")
+    assert out["message"] == table.words and out["action"] == table.fix
+
+
+def test_a_missing_file_whose_name_is_a_status_code_is_a_file_not_a_refused_key():
+    text = "[Errno 2] No such file or directory: '/a/401.jpg'"
+    assert _kind(None, text) == "files-unavailable"
+    out = _classify_provider_error(text)
+    assert out["category"] == "file_unavailable" and "401.jpg" in out["message"]
+    # a provider's own typed error still decides before the words do
+    assert _kind(cb.provider_stopped_error("openrouter", "key"), "no such file") == "key-refused"
+
+
+def test_the_typed_reading_is_the_tables_and_none_without_a_type():
+    from fichero_server.execution.runner import _typed_failure
+
+    assert _typed_failure(None) is None
+    assert _typed_failure(RuntimeError("HTTP 429 rate limit")) is None  # no type of its own: the words decide, in `classify`
+    typed = _typed_failure(cb.provider_stopped_error("openrouter", "key"))
+    assert typed["category"] == "auth" and typed["kind"] == "key-refused"
+    assert _typed_failure(StructuredDecodeError("x"))["kind"] == "model-error"

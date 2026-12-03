@@ -123,7 +123,7 @@ struct RegionInteractionLayer: View {
     @State var bandCurrent: CGPoint?
     /// ⌘ held as the band or lasso began: it selects regions (`segment-editor.select-marquee-lasso`).
     @State var bandCommand = false
-    /// A live lasso (⌥-drag on empty page in Select): the loop so far, in the page's fractions.
+    /// A live lasso (⌃-drag on empty page in Select): the loop so far, in the page's fractions.
     @State var lasso: [[Double]] = []
     /// ⌥ held as a Brush stroke began: the stroke takes segments out of the selection (`segment-editor.select-brush`).
     @State var brushSubtracts = false
@@ -382,8 +382,8 @@ extension RegionInteractionLayer {
     private func handleChosenTool(_ event: PreviewPointerEvent, at point: CGPoint, in size: CGSize) -> Bool {
         handleOrderClick(event, at: point, in: size)
             || handleKnife(event) || handleMarker(event, in: size) || handlePaint(event, in: size)
-            || handleBrush(event, in: size) || handleDrawShape(event, in: size) || handleCutMark(event, in: size)
-            || handleReshape(event, in: size) || handleLasso(event, at: point, in: size)
+            || handleBrush(event, in: size) || handleDrawShape(event, at: point, in: size) || handleCutMark(event, in: size)
+            || handleReshape(event, in: size) || handleBoxDraw(event, at: point, in: size) || handleLasso(event, at: point, in: size)
     }
 
     /// Mouse-down decides the verb: double-click enters, the check tool
@@ -452,10 +452,10 @@ extension RegionInteractionLayer {
         ) != nil
     }
 
-    /// Click = select; ⇧-click = add/toggle; click-away = deselect (regions
+    /// Click = select; ⌘-click = toggle; ⇧-click = extend; click-away = deselect (regions
     /// AND marquees — the honest reading of "click-away clears").
     func handleTap(at location: CGPoint, in size: CGSize) {
-        let additive = shiftHeld || commandHeld
+        let click = SegmentSelectionGestures.click(shift: shiftHeld, command: commandHeld)
         // Marquees first: they are drawn on top and are what the user
         // most recently made.
         if let marquees, marquees.documentId == documentId,
@@ -472,15 +472,21 @@ extension RegionInteractionLayer {
             let fullIndex = boxes[picked].index
             // A region comes with its lines, whichever way it is added or removed.
             let group = SegmentSelectionGestures.group(of: fullIndex, boxes: shownSelectionBoxes)
-            if additive {
+            switch click {
+            case .toggle:
                 selection.toggleGroup(group, artifactId: artifactId, documentId: documentId, in: allBoxes)
-            } else {
+            case .extend:
+                for index in group where !selection.isSelected(index, in: artifactId) {
+                    selection.toggle(index, artifactId: artifactId, documentId: documentId, in: allBoxes)
+                }
+            case .replace:
                 selection.selectAll(group, artifactId: artifactId, documentId: documentId, in: allBoxes)
             }
             marquees?.selectedIndex = nil
             return
         }
-        // Empty ground: clear everything ephemeral.
+        // Empty ground: clear everything ephemeral (unless ⌘ or ⇧ is held: that is a slip while building a selection).
+        guard SegmentSelectionGestures.emptyClickClears(shift: shiftHeld, command: commandHeld) else { return }
         selection.clear()
         marquees?.clear()
     }
@@ -537,6 +543,7 @@ extension RegionInteractionLayer {
         } else if isWordSelecting {
             selectWords(inBand: box)
         } else if isAddingRegion, drawsSegments, let onDrawRegionBox {
+            drawingPoints = []  // a box dragged from a polygon's first point: the point was its corner
             onDrawRegionBox(box)
         } else if isAddingRegion {
             marquees?.add(

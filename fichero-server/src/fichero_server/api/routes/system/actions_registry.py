@@ -300,6 +300,44 @@ async def list_audit_log(
     return AuditLogResponse(items=items, count=len(items))
 
 
+class AuditChainStatus(BaseModel):
+    """One audit chain's verification: the walk of its rows, from `verify_audit_chain`."""
+
+    ok: bool
+    status: str = Field(description="ok, ok_legacy, tampered, truncated or anchor_missing")
+    checked: int = Field(description="Rows walked before the walk ended")
+    broken_audit_id: str | None = Field(default=None, description="The first row that does not verify")
+    reason: str | None = None
+    anchored: bool = Field(description="Whether the chain's recorded head and length were compared")
+
+
+class AuditVerificationResponse(BaseModel):
+    ok: bool = Field(description="Both chains verify")
+    library: AuditChainStatus = Field(description="This project's action audit chain")
+    app: AuditChainStatus = Field(description="The app's account, invite and session audit chain (#5792)")
+
+
+def _chain_status(result) -> AuditChainStatus:
+    return AuditChainStatus(
+        ok=result.ok, status=result.status, checked=result.checked,
+        broken_audit_id=result.broken_audit_id, reason=result.reason, anchored=result.anchored,
+    )
+
+
+@router.get("/audit/verify", response_model=AuditVerificationResponse)
+async def verify_audit_chains(
+    db: Database = Depends(get_library_database),
+    x_fichero_library_path: str = Depends(require_library_path),
+) -> AuditVerificationResponse:
+    """Walk the project's audit chain and the app's account-audit chain and report each."""
+    from fichero_server.actions.audit_chain import verify_app_audit_chain, verify_audit_chain
+
+    library, app = await asyncio.gather(
+        asyncio.to_thread(verify_audit_chain, db), asyncio.to_thread(verify_app_audit_chain, get_app_db()),
+    )
+    return AuditVerificationResponse(ok=library.ok and app.ok, library=_chain_status(library), app=_chain_status(app))
+
+
 class UndoRefusalResponse(BaseModel):
     """Why a step was not taken back (`safety.undo.refusal-loses-nothing`)."""
 

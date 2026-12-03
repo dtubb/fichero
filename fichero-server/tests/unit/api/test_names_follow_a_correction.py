@@ -146,7 +146,7 @@ class TestTheReReadIsAJobOfItsOwn:
     def test_nothing_is_queued_where_the_library_does_not_read_names(self, db, monkeypatch):
         monkeypatch.setattr(nlp_draft, "auto_nlp_enabled", lambda: False)
         doc = _page(db, "Quito 1810.")
-        page_text_cache.queue_reread_names(db, [doc.id])
+        page_text_cache.queue_reread_names(db, [doc.id], None)
         assert self._queued(db) == []
 
     def test_the_reembed_job_no_longer_reads_names(self, db, monkeypatch):

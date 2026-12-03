@@ -19,7 +19,7 @@
 > and `compute/targets-and-connection.md` (the carriers and the paired machines a copy between
 > machines reuses), `source/models-chains-and-projects.md` (a project is what the code calls a
 > library; recipes and models), `compute/training-and-evaluation.md` (a model's card),
-> `transport/library-sharing.md` (people and permissions).
+> `source/sharing-two-macs.md` §12 (people and permissions).
 
 ## Intent
 
@@ -87,6 +87,7 @@ All paths below are under `fichero-server/src/fichero_server/`.
   display images are caches keyed by document id (`_thumb_path`, `_display_path`, `:226`, `:262`) and
   regenerate. The original is served by `GET /api/storage/source/{doc_id}`
   (`api/routes/system/storage.py:295`).
+- **Files stay relative to the package** (`source.package.files-relative`, #7093, **[OK]**): a file inside the package (`files/…`, `storage/…`) is stored as a path relative to the package and resolved against wherever the package is opened, so a project copied or moved to another Mac or another user name keeps every original. On every open `maintenance/package_paths.relativize_on_open` reads the documents once and rewrites each absolute `path` (and `metadata.source_path` / `full_path` / `display_path` / `local_path`) that runs through some `<name>.fichero/files/…` or `…/storage/…` whose tail exists in THIS package to `files/…`; a second open finds nothing to change, and ids never change. A tail with a `..` segment, or one that resolves outside the package, is never rewritten. A linked original outside the package keeps its absolute path and goes through Locate Originals. A rewrite is one audited action (`repair.package-files-relative`). Pinned by `fichero-server/tests/unit/maintenance/test_package_files_stored_relative_7093.py`.
 - **Passes, segments, readings.** `SegmentPass` and `Segment` (`models/segments.py:590`, `:654`), keyed
   by `document_id`; a segment points at its `pass_id`, `parent_segment_id`, and (from conversion)
   `source_artifact_id`, `rendition_id`, `run_id`. `SegmentMatch` (`:982`, `original_id`/`copy_id`),
@@ -107,7 +108,8 @@ All paths below are under `fichero-server/src/fichero_server/`.
   `readings.py`, `anchors.py`, `reading_orders.py`, `knowledge.py`, `checking.py`, `hermeneutics.py`,
   `research.py`, `campaigns.py`, `conversion.py`; `TypedLink` (`models/typed_links.py:169`, from/to
   kind and id, soft-deletable) relates segments, notes, documents, claims, canvas items, entities and
-  outside URIs.
+  outside URIs. A link's evidence rows carry segment ids inside the link's own record; a transfer keeps
+  them as written and does not re-point them.
 - **Knowledge graph.** `KnowledgeEntity` (`models/knowledge.py:849`: `canonical_name`, `entity_type`,
   `names`, `curation_state` (unreviewed / verified / rejected / merged), `merged_into_id`,
   `source_document_ids`, `attribution_chain`). An entity's **authority id** is a `same_as` `TypedLink`

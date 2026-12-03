@@ -329,3 +329,34 @@ def test_only_an_allowlisted_owner_file_in_a_hand_written_brief_is_inlined_never
                                      fetch=lambda n: {"number": n, "title": "t", "body": "see ~/Desktop/crash/app.crash", "comments": []},
                                      cluster=lambda issues, **k: issues[0]["body"] + "\n", lane="l")
     assert "Thread 0 crashed" not in written[0].read_text() and "not readable by workers" in written[0].read_text(), "issue text never inlines a file"
+
+
+def test_a_step_of_more_than_five_issues_is_split_into_chained_parts_before_it_is_sent():
+    """local.speed.big-steps-are-split-before-they-are-sent."""
+    big = {"step": "2.1", "title": "t", "issues": [{"number": n} for n in range(1, 12)], "waits": ["1.1"]}
+    after = {"step": "2.2", "title": "u", "issues": [{"number": 99}], "waits": ["2.1"]}
+    out = milestone.split_big([big, after])
+    assert [(c["step"], [i["number"] for i in c["issues"]], c["waits"]) for c in out] == [
+        ("2.1.p1", [1, 2, 3, 4], ["1.1"]), ("2.1.p2", [5, 6, 7, 8], ["2.1.p1"]), ("2.1.p3", [9, 10, 11], ["2.1.p2"]), ("2.2", [99], ["2.1.p3"])]
+    assert {c["of"] for c in out[:3]} == {"2.1"} and milestone.split_big([after]) == [after]
+
+
+def test_a_step_whose_issue_text_is_big_is_split_before_it_is_sent_even_with_few_issues():
+    """local.speed.big-steps-are-split-before-they-are-sent: four issues of 12,000 bytes each are two parts; four short ones stay one."""
+    big = {"step": "3.1", "title": "t", "issues": [{"number": n, "body": "x" * 12000} for n in range(1, 5)], "waits": []}
+    small = {"step": "3.2", "title": "u", "issues": [{"number": n, "body": "x"} for n in range(5, 9)], "waits": ["3.1"]}
+    out = milestone.split_big([big, small])
+    assert [(c["step"], [i["number"] for i in c["issues"]], c["waits"]) for c in out] == [
+        ("3.1.p1", [1, 2], []), ("3.1.p2", [3, 4], ["3.1.p1"]), ("3.2", [5, 6, 7, 8], ["3.1.p2"])]
+    one = {"step": "4.1", "title": "t", "issues": [{"number": 1, "body": "x" * 50000}], "waits": []}
+    assert milestone.split_big([one]) == [one], "one issue cannot be split"
+
+
+def test_the_code_preamble_does_not_repeat_what_the_standing_prompt_already_says():
+    """local.speed.briefs-carry-only-what-the-prompt-does-not: the brief's preamble is 636 bytes (732 before), not the prompt's test-first and readers rules again."""
+    from fichero_builder import brief_tool
+    text = "\n".join(brief_tool._CODE_PREAMBLE("#1"))
+    common = (Path(__file__).resolve().parents[1] / "agents" / "common" / "common.md").read_text()
+    assert len(text) <= 650 and "grep every" not in text and "One commit per issue" not in text
+    assert "Test first, then the change" in common and "list every reader" in common, "the prompt still carries them"
+    assert "Fixes #N" in text and "Already built: #N" in text and "DONE <short sha" in text

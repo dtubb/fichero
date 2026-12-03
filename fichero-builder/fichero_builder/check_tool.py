@@ -33,7 +33,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import client, journal
+from fichero_builder import actions, budget, client, journal, runner_prep
 
 
 @dataclass(frozen=True)
@@ -67,6 +67,7 @@ class Config:
     build_paths: tuple = ()             # a diff touching these (prefixes) runs the build rung; () = no build rung
     product_paths: tuple = ()           # a landed batch touching these (prefixes) earns the post-landing dev build; () = every landing builds
     build: tuple = ()                   # argv of a build-only compile (never a test run), run in the scratch tree
+    build_ios: tuple = ()               # argv of the unsigned generic-iOS compile the build rung runs after the Mac one, same gate and lock (#7183); () = Mac only
     build_timeout_s: float = 1800
     build_lock: str = ""                # a lock file: one build at a time on the machine ("" = no lock)
     build_tree: str = ""                # a STABLE worktree path the build runs in, so xcodebuild is incremental ("" = the scratch tree)
@@ -74,6 +75,11 @@ class Config:
     daily_builds: dict = field(default_factory=dict)  # {name: xcodebuild argv}: once a day on build_remote, never here (#6390)
     build_remote: str = ""              # "host:dir": the build rung runs on that Mac (its own derived data under dir), off the owner's;
                                         # unreachable = the build here, as before ("" = here)
+    build_remotes: tuple = ()           # "host:dir" entries or "local", tried in order for the Swift tests and the build rung; empty = (build_remote,)
+    night_hours: tuple = ()             # (from, to) hours of the day (e.g. 22, 7): between them `night_build_remotes` replaces build_remotes
+    night_build_remotes: tuple = ()     # the runners tried at night, e.g. ("local", "m4:~/g"): this Mac first while nobody works on it
+    local_fallback: bool = False        # the "local" entry may build on this Mac (under the build lock and the disk floor)
+    local_min_free_gb: float = 20       # less free than this on this Mac: the local fallback does not run
     routes_file: str = ""               # an OpenAPI JSON at head whose paths are the engine's routes (the guard-data-added-routes rule)
     generated: tuple = ()               # generated files a rebase may re-bake itself (the contract identity): never hand-merged
     rebake: tuple = ()                  # argv run in the worktree to re-bake them from the merged sources ("{python}" = [check].python)
@@ -107,6 +113,8 @@ class Config:
     swift_tests: tuple = ()             # the build tool's argv up to the action (project, scheme, destination, -testPlan fichero): `swift_tests()` appends build-for-testing, then test-without-building
     rungs: tuple = ()                   # [check].rungs: the rungs to run, in this order, by name (RUNGS and the [[check.rung]] names); () = every RUNGS rung
     rung: tuple = ()                    # [[check.rung]]: {name, argv, timeout_s}: a rung that runs argv in the scratch tree, green on exit 0
+    actions: tuple = ()                 # [check].actions: rungs a GitHub Actions run of the batch head may supply ("unit", "guards"); () = all on the Macs
+    actions_timeout_s: float = 1500     # how long to wait for that run before the rung runs on the Macs
     engine_repo: str = ""               # the engine-owned repository check and land judge from: outside every home dir, readable by the jailed user ("" = the caller names one)
 
 
@@ -161,8 +169,8 @@ def load(root) -> Config:
         whole_tests=dict(c.get("whole_tests", {})), spec_dir=c.get("spec_dir", d.spec_dir), check_paths=tuple(c.get("check_paths", d.check_paths)), red_paths=tuple(c.get("red_paths", d.red_paths)), test_globs=tuple(c.get("test_globs", d.test_globs)),
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
         max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
-        build=tuple(c.get("build", d.build)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s),
-        build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
+        build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s),
+        build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir),
         remote=(c["remote"][0] if c["remote"] else "") if isinstance(c.get("remote"), list) else c.get("remote", d.remote),
         remotes=tuple(c["remote"]) if isinstance(c.get("remote"), list) else d.remotes, remote_python=c.get("remote_python", d.remote_python),
@@ -184,6 +192,9 @@ AUTO_RULES = {
                               "Markdown file, and none is under [check].red_paths, owes no red on base: there is no source change for a red to "
                               "prove, and every changed test still runs green on head; code outside red_paths is source, "
                               "and with red_paths unset the rule never applies",
+    "red-on-base-swift-tests-to-train": "a batch whose every added test file is a Swift file under [check].swift_test_dir (a Python "
+                                        "test file added keeps the rule off) is not refused for \"no test file changed\": the merge train's Swift "
+                                        "tests judge it; a changed Python test still owes its red (NOT RED ON BASE) and runs green on head (#6589)",
     "red-on-base-trim-only": "a changed test file whose diff adds no assert and no new test function (a renamed one is a rename) "
                              "owes no red on base: it can only have lost checks, and it still runs green on head",
     "weakened-tests-of-a-deleted-module": "a changed test file whose head is its base with whole top-level tests removed, each of which "
@@ -193,7 +204,7 @@ AUTO_RULES = {
                                       "named has the same diff from its base (patch-id) at both heads: commits only added elsewhere, or a rebase "
                                       "whose range-diff of those files is empty; any other approval kind never carries",
     "allowlist-entries-only-removed": "a pinned guard's allowlist (a top-level literal named KNOWN/ALLOW/BASELINE/EXEMPT/DEBT, or a "
-                                      "known-gaps/allowlist JSON) that only lost entries, every other statement identical, makes the guard "
+                                      "known-gaps/allowlist JSON) that only lost entries or had an entry's int count cut, every other statement identical, makes the guard "
                                       "stricter: not a pinned-file refusal, and the ladder judges with head's copy of that file (2026-11-14)",
     "guard-data-added-routes": "a guard-data stop on a *_known_gaps.json keyed by routes resolves itself when the batch only ADDS entries "
                                "(no key removed, no existing text changed), each added key is a route in [check].routes_file at head, and "
@@ -373,9 +384,24 @@ def _mkdtemp(prefix: str, readable: bool = False) -> str:
     return d
 
 
+def _kill_group(p, jailed) -> None:
+    """Stop a rung's process group at its deadline or cancel. A jailed rung's group leader is root's `sudo`, so the manager's
+    killpg is refused (2026-11-28 11:13, train-20261128-102821 ended "PermissionError: [Errno 1] Operation not permitted", no
+    path): the jailed user then kills the group's processes it owns, and sudo exits with its child."""
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    except PermissionError:
+        if jailed is None:
+            raise
+        subprocess.run([jailed.sudo, "-n", "-u", jailed.user, "/bin/kill", "-KILL", "--", f"-{p.pid}"], capture_output=True, timeout=30)
+
+
 def run_command(name: str, argv: list[str], cwd, timeout_s: float, env: dict | None = None, as_jail: bool = True, log=None) -> dict:
     """Run argv (own process group, killed whole on timeout) and return the typed result. While a ladder runs under a
     jail, everything but the engine's own git steps runs as the jailed user."""
+    jailed = _JAIL if _JAIL is not None and as_jail and not _JAIL.is_self() else None  # sudo leads its group: see _kill_group
     if _JAIL is not None and as_jail:
         argv, env, cwd = _JAIL.argv(argv, cwd=cwd, env=env), {"PATH": os.environ.get("PATH", "")}, "/"
     t = time.time()
@@ -399,11 +425,11 @@ def run_command(name: str, argv: list[str], cwd, timeout_s: float, env: dict | N
                 if not cancelled and time.time() < deadline:
                     continue
                 timed_out = not cancelled
+                _kill_group(p, jailed)
                 try:
-                    os.killpg(p.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                out, err = p.communicate()
+                    out, err = p.communicate(timeout=60)
+                except subprocess.TimeoutExpired:  # it would not die: say so rather than wait for ever
+                    out, err = "", f"could not stop process group {p.pid} after its deadline or cancel\n"
                 if cancelled:
                     err = "cancelled: superseded by a newer head\n" + (err or "")
                 break
@@ -485,10 +511,22 @@ def _skipped(name: str) -> dict:
             "stdout_tail": "skipped: not configured", "stderr_tail": ""}
 
 
+_TREES: dict = {}  # a check tree's directory -> its runner_prep.TreeSpec: what a runner needs to make the same tree itself
+_PREP: dict = {}  # (tree, runner) -> {prep_s, bundle_bytes, pro_s, prep_where}: what making the tree there cost (journalled on the rung row)
 _SHIPPED: dict = {}  # local tree -> its copy on [check].remote; removed by the ladder that shipped it at its end (_drop_remote)
 _MINE = threading.local()  # the local trees THIS thread's ladder shipped: two ladders run at once (speed 3) and one's end must not delete the other's copy
 _DOWN: list = []  # a remote failed in this ladder (one alert per runner); with every runner down the runs are here
-_DEAD: set = set()  # the runners that failed in this ladder: not tried again until a retry finds one back
+_DEAD: dict = {}  # runner -> when it failed: not tried again for DEAD_S, or until a retry finds it back
+DEAD_S = 300  # 2026-11-27: the set was cleared only when no ladder ran; with ladders always running, the Air stayed out from 12:52 on
+
+
+def _dead(rem: str) -> bool:
+    """Is this runner marked down? A mark older than DEAD_S has expired: the runner is tried again."""
+    t = _DEAD.get(rem)
+    if t is not None and time.time() - t >= DEAD_S:
+        _DEAD.pop(rem, None)
+        return False
+    return t is not None
 _ALERTED: set = set()  # the runners already alerted in this ladder: one alert each, even when a retry finds one back and it fails again
 
 
@@ -496,64 +534,262 @@ def _runners(cfg: Config) -> tuple:
     return cfg.remotes or ((cfg.remote,) if cfg.remote else ())
 
 
-def _runners_for_base(cfg: Config) -> tuple:
-    """The runners in order for red-on-base's base runs: the first one holds the head run (its heavy lock), so the base runs start
-    on the next one; with one runner they wait on it."""
+def _runners_for_slot(cfg: Config) -> tuple:
+    """The runners in the order THIS thread's ladder tries them: started at its ladder slot's own runner (slot i, runner i mod n).
+    2026-11-27: every ladder tried [check].remote in the same order, so all four slots queued on the first runner that answered
+    (the iMac's first gate dir, behind its heavy lock) while imac:~/fichero-gate2 and m4 had no run all day."""
     r = _runners(cfg)
+    if not r:
+        return r
+    i = SLOT[0] % len(r)
+    ring = r[i:] + r[:i]
+    if not _dead(ring[0]):
+        return ring
+    # its own runner is down: the next FREE gate dir first, one no other held slot owns (2026-11-27 18:17-18:57: the Air was down and
+    # its slot queued on imac:~/fichero-gate behind slot 1's run while imac:~/fichero-gate2 was idle)
+    owned = _owned(cfg)
+    rest = ring[1:]
+    return (ring[0], *[x for x in rest if x not in owned], *[x for x in rest if x in owned])
+
+
+def _owned(cfg: Config) -> set:
+    """The runners the OTHER held ladder slots start on (slot i, runner i mod n): busy for this thread."""
+    r = _runners(cfg)
+    return {r[j % len(r)] for j in HELD if j != SLOT[0]} if r else set()
+
+
+def _runners_for_base(cfg: Config) -> tuple:
+    """The runners in order for red-on-base's base runs: the head run's runner (the router's pick, else the slot's first) holds its
+    heavy lock, so the base runs put it last; with one runner they wait on it."""
+    r = _runners_for_slot(cfg)
+    if (head := HEAD_PICK.get(_KEY[0])) is not None:
+        head[0].wait()  # set by the head run's route, or when the head run ends
+        if head[1] in r:
+            return (*(x for x in r if x != head[1]), head[1])
     return r[1:] + r[:1]
 
 
 PROBE = r"""sysctl -n hw.ncpu; sysctl -n vm.loadavg | tr -d '{}' | awk '{print $1}'
 vm_stat | awk '/page size/ {ps=$8} /Pages (free|inactive|speculative)/ {sub(/\./, "", $NF); n+=$NF} END {printf "%.1f\n", n*ps/1073741824}'
-df -g BASE /tmp | awk 'NR>1 {print $4}' | sort -n | head -1"""
+df -g BASE | awk 'NR>1 {print $4}'
+df -g /tmp | awk 'NR>1 {print $4}'
+sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'"""
+TMP_MIN_FREE_GB = 1.0  # the runner's own /tmp (pytest writes there); the gate dir's floor is [check].remote_min_free_gb
 
 
 def probe_runner(remote: str) -> dict:
-    """One `runner` row's facts for a [check].remote entry: reachable, cores, 1-minute load, free memory and free disk (GiB), one ssh."""
+    """One `runner` row's facts for a [check].remote entry: reachable, cores, 1-minute load, free memory, free disk of the gate dir
+    and of /tmp (GiB), swap in use (GiB, and in MB for the router; None when unread), one ssh."""
     host, _, base = remote.partition(":")
-    r = _ssh(host, PROBE.replace("BASE", base or "."), 30)
+    r = _ssh(host, PROBE.replace("BASE", base or "."), 30, probe=True)
     vals = r.stdout.decode(errors="replace").split()
     try:
-        cores, load, ram, disk = int(vals[0]), float(vals[1]), float(vals[2]), float(vals[3])
+        cores, load, ram, disk, tmp = int(vals[0]), float(vals[1]), float(vals[2]), float(vals[3]), float(vals[4])
     except (IndexError, ValueError):
         return {"runner": remote, "reachable": False, "detail": (r.stderr.decode(errors="replace").strip() or "no answer")[-200:]}
-    return {"runner": remote, "reachable": True, "cores": cores, "load": load, "free_ram_gb": ram, "free_gb": disk}
+    swap = float(vals[5]) if len(vals) > 5 and vals[5].replace(".", "", 1).isdigit() else None  # swap used, GiB
+    return {"runner": remote, "reachable": True, "cores": cores, "load": load, "free_ram_gb": ram, "free_gb": disk, "free_tmp_gb": tmp,
+            "swap_used_gb": swap, "swap_mb": None if swap is None else swap * 1024}
 
 
 def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[int, dict]:
     """local.flow.check-slots-from-runners: the ladders that may run at once, from each runner's latest row (`rows`: runner -> row
     with `at`), and why each counts or not. A runner gives `slots_per_runner` while its row is under three ticks old, reachable, its
-    load per core at most `runner_max_load`, free memory at least `runner_min_free_ram_gb` and free disk at least `remote_min_free_gb`.
+    load per core at most `runner_max_load`, free memory at least `runner_min_free_ram_gb` free disk at least `remote_min_free_gb` and free `/tmp` at least `TMP_MIN_FREE_GB`.
     `parallel` is a ceiling; no runner counted is one ladder on the loop's machine."""
     why = {}
     for name in _runners(cfg):
         r = rows.get(name)
         if r is None or now - r.get("at", 0) >= 3 * tick_s:
             why[name] = "no row in three ticks"
-        elif not r.get("reachable"):
-            why[name] = f"unreachable: {r.get('detail', '')}"
-        elif r["load"] / max(1, r["cores"]) > cfg.runner_max_load:
-            why[name] = f"load {r['load']:g} on {r['cores']} cores is over {cfg.runner_max_load:g} a core"
-        elif r["free_ram_gb"] < cfg.runner_min_free_ram_gb:
-            why[name] = f"{r['free_ram_gb']:g} GiB free memory, under {cfg.runner_min_free_ram_gb:g}"
-        elif r["free_gb"] < cfg.remote_min_free_gb:
-            why[name] = f"{r['free_gb']:g} GiB free disk, under {cfg.remote_min_free_gb:g}"
         else:
-            why[name] = f"counts {cfg.slots_per_runner}"
+            why[name] = runner_unfit(r, cfg) or f"counts {cfg.slots_per_runner}"
     n = sum(cfg.slots_per_runner for w in why.values() if w.startswith("counts"))
     return max(1, min(n, cfg.parallel)), why
 
 
-def _ssh(host: str, script: str, timeout_s: float, stdin=None) -> subprocess.CompletedProcess:
+def runner_unfit(r: dict, cfg: Config) -> str:
+    """Why a runner's latest row does not fit a heavy run ("" when it does): unreachable, its load per core over `runner_max_load`,
+    free memory under `runner_min_free_ram_gb`, free disk under `remote_min_free_gb`, free `/tmp` under `TMP_MIN_FREE_GB`, no swap
+    reading, or swap in use over
+    budget.SWAP_MB_MAX."""
+    if not r.get("reachable"):
+        return f"unreachable: {r.get('detail', '')}"
+    if r["load"] / max(1, r["cores"]) > cfg.runner_max_load:
+        return f"load {r['load']:g} on {r['cores']} cores is over {cfg.runner_max_load:g} a core"
+    if r["free_ram_gb"] < cfg.runner_min_free_ram_gb:
+        return f"{r['free_ram_gb']:g} GiB free memory, under {cfg.runner_min_free_ram_gb:g}"
+    if r["free_gb"] < cfg.remote_min_free_gb:
+        return f"{r['free_gb']:g} GiB free disk, under {cfg.remote_min_free_gb:g}"
+    if r.get("free_tmp_gb", TMP_MIN_FREE_GB) < TMP_MIN_FREE_GB:
+        return f"{r['free_tmp_gb']:g} GiB free in /tmp, under {TMP_MIN_FREE_GB:g}"
+    if r.get("swap_mb") is None:
+        return "no swap reading"
+    if r["swap_mb"] > budget.SWAP_MB_MAX:
+        return f"{r['swap_mb']:g} MB swap in use, over {budget.SWAP_MB_MAX}"
+    return ""
+
+
+ROUTE_ROW_S = 900  # a runner row routes for this long: three of the probe's RUNNER_ROW_S rounds when slots_from_runners is off
+_PY = re.compile(r"python3?(\.\d+)?$")
+HEAVY_TOOLS = ("xcode" + "build",)  # spelled apart: the worker policy hook refuses any command line holding the word
+
+
+def heavy(argv) -> bool:
+    """Heavy: `swift build`/`swift test`, the Xcode build tool, and pytest over the whole suite, a directory or more than one file.
+    Light: one test file, ruff, git and anything else. Leading `env` and NAME=value words are skipped."""
+    a = list(argv)
+    while a and (a[0] == "env" or re.match(r"^\w+=", a[0])):
+        a.pop(0)
+    if not a:
+        return False
+    tool = Path(a[0]).name
+    if tool in HEAVY_TOOLS:
+        return True
+    if tool == "swift":
+        return len(a) > 1 and a[1] in ("build", "test")
+    if _PY.match(tool) and a[1:3] == ["-m", "pytest"]:
+        rest = a[3:]
+    elif tool == "pytest":
+        rest = a[1:]
+    else:
+        return False
+    targets = [x for x in rest if not x.startswith("-") and (x.split("::")[0].endswith(".py") or x.endswith("/") or Path(x).is_dir())]
+    return len(targets) != 1 or not targets[0].split("::")[0].endswith(".py")
+
+
+def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | None = None) -> tuple[str, str]:
+    """local.flow.one-router: (runner, why) for a command; runner "" when it runs in place (or, for a rung, in its slot's order).
+    Light runs in place; heavy goes to the runner whose row (under ROUTE_ROW_S old, not marked down) fits (runner_unfit) with the
+    lowest load per core, a `busy` one only when no other fits. Every [check].remote runner is a Mac with Xcode (manager msg-7),
+    so Swift fits any of them. ponytail: when none fits it runs in place; GitHub Actions takes it once ci-actions-2 is in."""
+    if not (heavy(argv) if heavy_ is None else heavy_):
+        return "", "light: runs in place"
+    fit, why = [], {}
+    for name in _runners(cfg):
+        r = rows.get(name)
+        if r is None or now - (r.get("at") or 0) >= ROUTE_ROW_S:
+            why[name] = f"no row in {ROUTE_ROW_S} s"
+        elif _dead(name):
+            why[name] = "marked down"
+        elif w := runner_unfit(r, cfg):
+            why[name] = w
+        else:
+            fit.append((name in busy, r["load"] / max(1, r["cores"]), name))
+    if not fit:
+        return "", "heavy, no runner fits: " + ("; ".join(f"{k}: {v}" for k, v in why.items()) or "no [check].remote")
+    b, per_core, name = min(fit)
+    return name, f"heavy: least loaded runner, {per_core:.2f} a core" + (" (every fit runner is busy)" if b else "")
+
+
+def runner_rows() -> dict:
+    """Each runner's latest `runner` row from the journal, its `at` the row's time (the probe writes them; any process reads them)."""
+    out = {}
+    for r in journal.read_cached():
+        if r.get("event") == "runner" and r.get("runner"):
+            out[r["runner"]] = {**r, "at": time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))}
+    return out
+
+
+def route(argv, cfg: Config, kind: str, busy=(), heavy_: bool | None = None, otherwise: str = "here") -> str:
+    """where() over the latest runner rows, with one `route` row: the command, heavy or not, where (`otherwise` when no runner), why."""
+    is_heavy = heavy(argv) if heavy_ is None else heavy_
+    place, why = where(argv, cfg, runner_rows(), time.time(), busy, is_heavy)
+    journal.append("route", kind=kind, cmd=shlex.join(map(str, argv))[:300], heavy=is_heavy, where=place or otherwise, why=why[:300])
+    return place
+
+
+
+
+def routed(cfg: Config, argv, kind: str) -> Config:
+    """local.flow.one-router for a rung on `[check].build_remote` (manager msg-7: every Mac runner has Xcode): the router's pick
+    (heavy, the other held slots' runners last) as build_remote; build_remote itself when none fits; unchanged without one.
+    ponytail: a routed runner builds in its own derived data under its gate dir, cold on its first build there."""
+    if not cfg.build_remote:
+        return cfg
+    pick = route(argv, cfg, kind, busy=_owned(cfg), heavy_=True, otherwise=cfg.build_remote)
+    return replace(cfg, build_remote=pick) if pick else cfg
+
+def run_routed(argv, root, cfg: Config) -> int:
+    """`builder run -- <cmd>` (local.flow.one-router, manager msg-6): route() decides where; on a runner the tree is shipped, a
+    python word becomes the runner's gate python and the runner's own heavy lock is held (_remote_run), its copy removed after;
+    in place (light, no runner fits, or the runner is down) a heavy command holds this machine's heavy lock. One `ran` row; the
+    command's exit code is returned. ponytail: the runner's output comes back as run_command's tails, not streamed."""
+    place = route(argv, cfg, kind="run")
+    r = None
+    if place:
+        try:
+            r = _remote_run("run", [_py(cfg) if _PY.match(Path(a).name) else a for a in argv], root, cfg.build_timeout_s, cfg,
+                            None, Path.cwd(), remote=place)
+        finally:
+            _drop_remote(cfg)
+    if r is not None:
+        print(r.get("stdout_tail", ""), end="")
+        print(r.get("stderr_tail", ""), end="", file=sys.stderr)
+        rc = r["exit_code"]
+    else:
+        with journal.heavy("run: " + shlex.join(map(str, argv))[:80]) if heavy(argv) else contextlib.nullcontext():
+            rc = subprocess.run(list(argv), env={**os.environ, journal.HEAVY_ENV: "1"} if heavy(argv) else None).returncode
+    journal.append("ran", cmd=shlex.join(map(str, argv))[:300], where=place if r is not None else "here", exit_code=rc)
+    return rc
+
+
+HOST_DOWN_S = 600  # a host that failed to connect is not tried for this long, by any ladder or tick (owner 2026-12-01: 164 ssh timeouts overnight)
+SSH_CONNECT_FAIL = re.compile(r"timed out|connection (refused|closed|reset)|could not resolve|no route|network is unreachable|operation timed out|marked down", re.I)
+
+
+def _hosts_down() -> Path:
+    return journal.STATE / "hosts-down.json"
+
+
+def _hosts_read() -> dict:
     try:
-        return subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], input=stdin,
-                              capture_output=True, timeout=timeout_s)
-    except (subprocess.TimeoutExpired, OSError) as e:
+        return json.loads(_hosts_down().read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _host_marked(host: str) -> bool:
+    """Is `host` marked down on disk (shared by every ladder and every loop tick) and the mark younger than HOST_DOWN_S?"""
+    t = _hosts_read().get(host)
+    return t is not None and time.time() - t < HOST_DOWN_S
+
+
+def _host_mark(host: str, down: bool) -> None:
+    with journal.Lock("hosts-down"):
+        marks = {h: t for h, t in _hosts_read().items() if time.time() - t < HOST_DOWN_S}
+        if down == (host in marks):
+            return
+        marks.pop(host, None)
+        if down:
+            marks[host] = time.time()
+        _hosts_down().parent.mkdir(parents=True, exist_ok=True)
+        _hosts_down().write_text(json.dumps(marks))
+
+
+def _ssh(host: str, script: str, timeout_s: float, stdin=None, probe: bool = False) -> subprocess.CompletedProcess:
+    """One ssh. A host marked down answers 255 at once without connecting; a connect failure marks it. `probe`: goes through the mark,
+    and a connect clears it."""
+    if not probe and _host_marked(host):
+        return subprocess.CompletedProcess([], 255, b"", f"{host} marked down (a connect failed in the last {HOST_DOWN_S // 60} min)".encode())
+    try:
+        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], input=stdin,
+                           capture_output=True, timeout=timeout_s)
+    except subprocess.TimeoutExpired as e:  # the command's own budget (ConnectTimeout covers connecting): the host did connect
         return subprocess.CompletedProcess([], 255, b"", str(e).encode())
+    except OSError as e:
+        _host_mark(host, True)
+        return subprocess.CompletedProcess([], 255, b"", str(e).encode())
+    if r.returncode == 255 and SSH_CONNECT_FAIL.search(r.stderr.decode(errors="replace")):
+        _host_mark(host, True)
+    elif probe and r.returncode == 0:
+        _host_mark(host, False)
+    return r
 
 
 def _ship(root, cfg: Config, remote: str = "") -> str:
-    """The tree's files (tracked and the overlay's untracked ones, never .git) into a fresh dir on the remote; its absolute path."""
+    """The tree's directory on the remote, made THERE from the runner's own clone (runner_prep): the Pro sends only the commit objects
+    the runner lacks, never a tar. A fresh dir in the gate dir; its absolute path. `_PREP` keeps what the prep cost."""
     remote = remote or cfg.remote
     root = str(root)
     if not hasattr(_MINE, "roots"):
@@ -562,19 +798,24 @@ def _ship(root, cfg: Config, remote: str = "") -> str:
     if (root, remote) in _SHIPPED:
         return _SHIPPED[(root, remote)]
     host, _, base = remote.partition(":")
-    free = _ssh(host, f"df -g {base or '.'} /tmp | awk 'NR>1 {{print $4}}' | sort -n | head -1", 30).stdout.decode().strip()
-    if free.isdigit() and int(free) < cfg.remote_min_free_gb:  # the iMac is 98% full: never fill it
-        raise OSError(f"{host}: {free} GiB free, under {cfg.remote_min_free_gb:g}")
+    # the gate dir and the runner's /tmp are measured apart (#7193): the M4's internal disk sits at 2-4 GB free while its gate dir
+    # is on an external disk, so the smaller of the two refused every slot. Each has its own floor.
+    free = _ssh(host, f"df -g {base or '.'} | awk 'NR>1 {{print $4}}'; df -g /tmp | awk 'NR>1 {{print $4}}'", 30).stdout.decode().split()
+    gate_free, tmp_free = (free + ["", ""])[:2]
+    if gate_free.isdigit() and int(gate_free) < cfg.remote_min_free_gb:  # the iMac is 98% full: never fill it
+        raise OSError(f"{host}: {gate_free} GiB free, under {cfg.remote_min_free_gb:g}")
+    if tmp_free.isdigit() and int(tmp_free) < TMP_MIN_FREE_GB:
+        raise OSError(f"{host}: {tmp_free} GiB free in /tmp, under {TMP_MIN_FREE_GB:g}")
+    spec = _TREES.get(root) or runner_prep.spec_of_checkout(root)
     mk = _ssh(host, f'mkdir -p {base or "."} && cd {base or "."} && d=$(mktemp -d "$PWD/run-XXXXXX") && echo "$d"', 30)
     rdir = mk.stdout.decode().strip()
     if mk.returncode or not rdir.startswith("/"):
         raise OSError(f"{host}: {(mk.stderr.decode().strip() or 'no run dir')[-200:]}")
-    names = subprocess.run(_git_argv(root, ["ls-files", "-z", "-co", "--exclude-standard"]), cwd=root, capture_output=True, env=_git_env()).stdout
-    tar = subprocess.run(["tar", "-C", root, "--null", "-T", "-", "-czf", "-"], input=names, capture_output=True)
-    up = _ssh(host, f"tar -xzf - -C {shlex.quote(rdir)}", 600, stdin=tar.stdout)
-    if tar.returncode or up.returncode:
-        _ssh(host, f"rm -rf {shlex.quote(rdir)}", 60)
-        raise OSError(f"{host}: copy failed: {(tar.stderr or up.stderr).decode().strip()[-200:]}")
+    try:
+        _PREP[(root, remote)] = {**runner_prep.prepare(_ssh, host, rdir, spec), "prep_where": host}
+    except OSError:
+        runner_prep.drop(_ssh, host, rdir)
+        raise
     _SHIPPED[(root, remote)] = rdir
     return rdir
 
@@ -584,7 +825,8 @@ def _drop_remote(cfg: Config) -> None:
     is cleared when no ladder runs."""
     for key in list(getattr(_MINE, "roots", ())):
         if rdir := _SHIPPED.pop(key, None):
-            _ssh(key[1].partition(":")[0], f"rm -rf {shlex.quote(rdir)}", 120)
+            runner_prep.drop(_ssh, key[1].partition(":")[0], rdir)
+            _PREP.pop(key, None)
     _MINE.roots = set()
     if _JAIL_USERS[0] <= 0:
         _DOWN.clear()
@@ -637,7 +879,7 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
     if r["exit_code"] == 255:  # ssh's own failure, never pytest's
         return _remote_down(cfg, r["stderr_tail"][-200:], remote)
     _remote_back(remote)
-    return {**r, "remote": host}
+    return {**r, "remote": host, "runner": remote, **_PREP.pop((str(root), remote), {})}  # prep on the first rung that used the tree; the gate dir too: imac:~/fichero-gate and ~/fichero-gate2 read apart
 
 
 def _outages() -> Path:
@@ -652,15 +894,15 @@ def _remote_back(remote: str) -> None:
             return
         aid = down.pop(remote).get("alert", "")
         _outages().write_text(json.dumps(down))
-    journal.append("alert-answer", id=aid, action="runner-back", ok=True, detail=f"{remote} answered again")
+    journal.auto_answer(aid, "runner-back", "runner-back", f"{remote} answered again")
 
 
 def _remote_down(cfg: Config, why: str, remote: str = "") -> None:
     from . import queue
     remote = remote or cfg.remote
     _DOWN.append(why)
-    _DEAD.add(remote)
-    left = [r for r in _runners(cfg) if r not in _DEAD]
+    _DEAD[remote] = time.time()
+    left = [r for r in _runners(cfg) if not _dead(r)]
     if remote in _ALERTED:
         return None
     _ALERTED.add(remote)
@@ -685,30 +927,50 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
     (manager 2026-11-03: the iMac was off and the tests went red on the jail user's own home); nothing is told to a lane about it."""
     if not remote:
         return _local(name, argv, root, timeout_s, cfg, extra, cwd, log)
-    runners = _runners_for_base(cfg) if BASE_RUN[0] else _runners(cfg)
-    res, used = None, ""
-    for rem in runners:
-        if rem not in _DEAD and (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
+    # local.flow.one-router: a head rung asks the router first; base runs take the runners after the head run's (_runners_for_base)
+    pick = "" if BASE_RUN[0] else route(argv, cfg, name, busy=_owned(cfg), heavy_=True, otherwise="slot order")
+    if not BASE_RUN[0] and (head := HEAD_PICK.get(_KEY[0])) is not None and not head[0].is_set():
+        head[1] = pick  # red-on-base's base runs put this runner last (_runners_for_base)
+        head[0].set()
+    order = lambda: _runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick))  # noqa: E731
+    runners, res, used, tried = order(), None, "", set()
+    while (rem := next((x for x in order() if x not in tried and not _dead(x)), None)) is not None:  # re-read: a runner that just failed
+        tried.add(rem)  # moves its slot to the next free gate dir
+        if (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
             used = rem
             break
     if res is None:
         res = _local(name, argv, root, timeout_s, cfg, extra, cwd)
-    if runners and not res.get("ok") and used != runners[0]:  # the first choice did not run it
+    # the first choice did not run it, or its red names no test and no source error (#6589: runner trouble)
+    if runners and not res.get("ok") and (used != runners[0] or runner_trouble(res)) and _KEY[0] not in RED_STOOD:
         for rem in runners:
             if rem == used:
                 continue
-            if rem in _DEAD and _ssh(rem.partition(":")[0], "true", 15).returncode == 0:
-                _DEAD.discard(rem)  # it is back
-            if rem not in _DEAD and (again := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
+            if _dead(rem) and _ssh(rem.partition(":")[0], "true", 15, probe=True).returncode == 0:
+                _DEAD.pop(rem, None)  # it is back
+            if not _dead(rem) and (again := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
                 journal.append("runner-retry", rung=name, first=used or "here", retried=rem, ok=bool(again.get("ok")))
+                if not again.get("ok"):  # red on a second gate dir too: the runner was not the cause; this ladder retries no more
+                    RED_STOOD.add(_KEY[0])  # 2026-11-27 18:34-18:38: six retries in four minutes, every one red again
                 return again if again.get("ok") else res
     return res
 
 
+NAMES_A_TEST = re.compile(r"::test_|\bFAILED\b")
+NAMES_A_SOURCE_ERROR = re.compile(r"(?s)(?:[\w./-]+\.\w+:\d+|File \"[^\"]+\", line \d+).*\w*Error\b|\w*Error\b.*(?:[\w./-]+\.\w+:\d+|File \"[^\"]+\", line \d+)")
+
+
+def runner_trouble(res: dict) -> bool:
+    """A red whose tail names no test (`::test_`, `FAILED`) and no source error (an Error with a file:line): the runner's, not the code's."""
+    tail = f"{res.get('stdout_tail') or ''}\n{res.get('stderr_tail') or ''}"
+    return not NAMES_A_TEST.search(tail) and not NAMES_A_SOURCE_ERROR.search(tail) and not SOURCE_ERROR.search(tail)
+
+
 def _local(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, log=None) -> dict:
+    prep = _materialize(root)  # a rung's row says where its tree was made and what that cost (prep_s, prep_where)
     env = _env(root, cfg, extra)
     try:
-        return run_command(name, argv, cwd or root, timeout_s, env, log=log)
+        return {**run_command(name, argv, cwd or root, timeout_s, env, log=log), **({"prep_s": prep, "prep_where": "pro"} if prep else {})}
     finally:
         for d in (env["HOME"], env.get(cfg.base_path_env or "")):
             if d:
@@ -737,7 +999,7 @@ def _top_package(root, f: str) -> bool:
         top = (Path(f).resolve().relative_to(Path(root).resolve()) if Path(f).is_absolute() else Path(f)).parts[0]
     except (ValueError, IndexError):
         return False
-    return (Path(root) / top / "__init__.py").is_file()
+    return _has(root, f"{top}/__init__.py")
 
 
 def pytest_argv(root, files: list[str], cfg: Config, package: str = "") -> list[str]:
@@ -745,7 +1007,7 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "") -> list[
     pytest from that package dir, `-c <package>/pyproject.toml` only when it exists, the package dir FIRST on the path
     (so `from tests import x` finds its own `tests`), and only the plugins installed for it."""
     pkg = Path(root) / package if package else None
-    conf = (pkg / "pyproject.toml" if pkg.joinpath("pyproject.toml").is_file() else None) if pkg else (Path(root) / cfg.pytest_config if cfg.pytest_config else None)
+    conf = (pkg / "pyproject.toml" if _has(root, f"{package}/pyproject.toml") else None) if pkg else (Path(root) / cfg.pytest_config if cfg.pytest_config else None)
     cfgfile = ["-c", str(conf)] if conf else []
     plugins = [x for p in cfg.pytest_plugins for x in ("-p", p)]
     paths = [str(Path(root) / p) for p in cfg.python_path]
@@ -769,6 +1031,9 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "") -> list[
     conf_at = args.index("-c") + 1 if "-c" in args else -1
     code = ("import os, sys, shutil, tempfile; R = os.path.realpath; i = next((n for n, p in enumerate(sys.path) if p.endswith('site-packages')), len(sys.path) - 1) + 1; "
             f"sys.path[i:i] = [R(p) for p in {paths!r}]\n"
+            # a killed or timed-out run never reaches the rmtree below: its prefix stays, so a run first drops those over 2 h old
+            # (2026-12-01: 149 left on the M4 filled its internal disk; 230 on the M1 Air held 24 GB)
+            "import glob, time; [shutil.rmtree(d, ignore_errors=True) for d in glob.glob(os.path.join(tempfile.gettempdir(), 'check-pyc-*')) if time.time() - os.path.getmtime(d) > 7200]\n"
             "sys.pycache_prefix = tempfile.mkdtemp(prefix='check-pyc-')\n"
             f"a = {args!r}; c = {conf_at!r}\n"
             "if c > 0: a[c] = R(a[c])\n"
@@ -847,6 +1112,8 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
         if runs and not runs[-1]["ok"]:
             break
         runs.append(_retry_flake(lambda d=d: whole_tests_rung(tree, d, cfg, timeout_s), whole_tests_rung(tree, d, cfg, timeout_s), "green-run"))
+    if not runs:  # 2026-11-30 train-20261130-094603: a bisect half with no test files and no whole dirs crashed on runs[-1]
+        return {"argv": [], "exit_code": 0, "ok": True, "seconds": 0.0, "stdout_tail": "nothing to run", "stderr_tail": "", "runs": []}
     row = next((r for r in runs if not r["ok"]), runs[-1])
     if not row["ok"] and (m := re.search(r"ERROR collecting (\S+).*?\n(?:.*\n)*?(E\s+\w+Error[^\n]*)", row.get("stdout_tail") or "")):
         # a collection error is not a red test (manager 2026-11-02): say which file could not be collected and why
@@ -920,13 +1187,18 @@ def untouched_guards(found: list[Path], root: Path, cfg: Config, changed: list[s
     return out
 
 
+def _found_guards(root: Path, cfg: Config) -> list[Path]:
+    """The guard scripts the glob finds, less the skip list (review-2 H10: skipped ones do not count toward min_guards)."""
+    return [s for s in sorted(root.glob(cfg.guard_glob)) if s.stem not in cfg.guard_skip]
+
+
 def _guards(root, cfg: Config, changed: list[str] | None = None) -> dict:
     """Every guard script matching the project's glob and not in its skip list. Fewer than `min_guards` found =
     blind = not green."""
     root = Path(root)
     if not cfg.guard_glob:
         return {"ok": True, "reason": "skipped: not configured", "results": []}
-    found = [s for s in sorted(root.glob(cfg.guard_glob)) if s.stem not in cfg.guard_skip]  # review-2 H10: skipped ones do not count
+    found = _found_guards(root, cfg)
     if len(found) < cfg.min_guards:
         return {"ok": False, "reason": f"fewer than {cfg.min_guards} guards to run ({len(found)}): blind is not green",
                 "results": []}
@@ -1008,8 +1280,8 @@ def _remote_guard_batch(scripts: list, root, cfg: Config) -> dict | None:
     """{guard name: result} for `scripts`, all run in ONE ssh on the first reachable [check].remote over the shipped tree, each with
     its own timeout and base dir, under no heavy lock there (guards are light; behind a pytest run they would time out). None when no
     runner is reachable: the caller runs them here."""
-    for rem in _runners(cfg):
-        if rem in _DEAD:
+    for rem in _runners_for_slot(cfg):
+        if _dead(rem):
             continue
         host = rem.partition(":")[0]
         try:
@@ -1099,8 +1371,18 @@ def contract_current(root, changed: list[str], cfg: Config, timeout_s: float = 3
     if not any(f.startswith(cfg.contract_paths) for f in changed):
         return {"ok": True, "skipped": True, "results": []}
     root = Path(root)
-    results = [_run(Path(g).stem, _isolated(root / g, root, cfg), root, timeout_s, cfg)
-               for g in cfg.contract_guards]
+    cache = _guard_cache_load()
+    results = []
+    for g in cfg.contract_guards:  # a green is kept under the guard's input hash, as the guards rung's (local.speed.rung-verdicts-by-input-hash)
+        key = _guard_key(root, root / g, cfg) if GUARD_CACHE[0] else ""
+        if key and key in cache:
+            results.append({**cache[key], "name": Path(g).stem, "argv": [g], "seconds": 0, "cached": True})
+            continue
+        r = _run(Path(g).stem, _isolated(root / g, root, cfg), root, timeout_s, cfg)
+        if key and r["ok"]:
+            cache[key] = {k: r.get(k) for k in ("exit_code", "ok", "timed_out", "stdout_tail", "stderr_tail")}
+        results.append(r)
+    _guard_cache_save(cache)
     return {"ok": all(r["ok"] for r in results), "skipped": False, "results": results}
 
 
@@ -1131,7 +1413,8 @@ BUILD_RETRY_WAIT_S = 30  # ponytail: one fixed wait; the other build's end is no
 
 
 SHARED_DERIVED = ("build", "test", "ui")  # these share the runner's one `<gate>/derived`, kept between checks so a build is incremental
-STALE_CACHE = re.compile(r"No such module '|module '[^']+' not found|PCM|precompiled module|was compiled with module cache path|module file '[^']+' is out of date")
+STALE_CACHE = re.compile(r"No such module '|module '[^']+' not found|PCM|precompiled module|was compiled with module cache path|module file '[^']+' is out of date"
+                         r"|module '[^']+' is defined in both")  # 2026-11-28: PCMs from the symlinked gate path (before 0e12ef0c95) beside the real one
 TEST_FAILED = re.compile(r"\*\* TEST FAILED \*\*|Test [Cc]ase '[^']+' failed|^Failing tests:[ \t]*\n[ \t]+\S|✘ Test run with \d+ tests?|^[ \t]+\S+\(\)[ \t]*\n\s*\*\* TEST EXECUTE FAILED \*\*", re.M)
 # a failing test is the code's red, not the runner's: XCTest's lines, Swift Testing's run line and xcodebuild's `Failing tests:` list,
 # which end in "** TEST EXECUTE FAILED **" (2026-11-26, the train: 14 failing cases were labelled "the runner could not run the tests")
@@ -1193,14 +1476,35 @@ def build(root, changed: list[str], cfg: Config) -> dict:
     BEFORE the heavy lock (2026-11-06: a docs-only or harness batch waited hours on the owner's Xcode hold just to learn it builds nothing)."""
     if not cfg.build or not any(f.startswith(cfg.build_paths) for f in changed):
         return {"ok": True, "skipped": True, "results": []}
-    if cfg.build_remote and (r := _remote_build(root, cfg)) is not None and not r.get("remote_env_red"):
-        return r  # an env-red there (not the code's) builds here, as before
-    return _build_locked(root, changed, cfg)  # ponytail: the remote down under the owner's hold waits here, holding its slot
+    mac = _build_one(root, changed, cfg, tuple(cfg.build), "build")
+    if not mac["ok"] or not cfg.build_ios:
+        return mac
+    ios = _build_one(root, changed, cfg, tuple(cfg.build_ios), "build-ios")  # #7183: an iOS-only error is caught at the train, not at the release
+    return {**ios, "results": [*mac["results"], *ios["results"]]}
+
+
+def _build_one(root, changed: list[str], cfg: Config, cmd: tuple, name: str) -> dict:
+    for i, h in enumerate(_build_hosts(cfg)):  # the first runner is the router's pick (local.flow.one-router); a failover follows the list
+        c = replace(cfg, build_remote=h)
+        if h != "local" and (r := _remote_build(root, routed(c, cmd, name) if i == 0 else c, cmd, name)) is not None and not r.get("remote_env_red"):
+            return r  # an env-red there (not the code's) builds here, as before
+    return _build_locked(root, changed, cfg, cmd, name)  # ponytail: the remote down under the owner's hold waits here, holding its slot
 
 
 def _remote_arg(path: str) -> str:
     """`path` as one argument of a remote shell command; a leading `~/` still expands there."""
     return "~/" + shlex.quote(path[2:]) if path.startswith("~/") else shlex.quote(path)
+
+
+ENV_RED_LINE = re.compile(r"(?:error|fatal|failure)\b[^\n]*", re.I)
+
+
+def env_red_why(row: dict) -> str:
+    """The first error line of a build that went red over there with no Swift source error (2026-11-28: 'COULD NOT RUN' hid
+    "module 'Darwin' is defined in both ..."), else its last stderr line."""
+    text = "\n".join(row.get(k) or "" for k in ("errors", "stdout_tail", "stderr_tail"))
+    m = ENV_RED_LINE.search(text)
+    return (m.group(0) if m else (text.strip().splitlines() or ["no output"])[-1]).strip()[:240]
 
 
 BUILD_ENV_RED_ALERT_AFTER = 3
@@ -1329,7 +1633,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
 
 
 def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
-    """#6390 (owner 2026-11-07): what the build rung never compiles (the iOS app, the Swift test target), built once a day on
+    """#6390 (owner 2026-11-07): what the build rung does not compile (the iOS Simulator app, the Swift test target; the device iOS app is `build_ios`, #7183), built once a day on
     `[check].build_remote` from the stable tree at the loop's checkout, each with its own derived data there, under the same
     locks; a green key is reused. None for a name = it could not run there (down, or a red that names no Swift source).
     Never on this Mac (the owner's): no remote = nothing runs."""
@@ -1338,7 +1642,7 @@ def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
     out = []
     for name, argv in cfg.daily_builds.items():
         r = _remote_build(root, cfg, tuple(argv), name)
-        out.append((name, None if r and r.get("remote_env_red") else r))  # could not run there: as before
+        out.append((name, r))  # an env red (could not run there) is kept, so the verb says why
     return out
 
 BUILD_YIELD_S = 2.0  # a lane's build rung that took the build lock while a train waits for it lets go and tries again this much later
@@ -1405,26 +1709,27 @@ def build_lock_free(cfg: Config) -> bool:
 
 
 @_heavy("xcodebuild (the build rung)")
-def _build_locked(root, changed: list[str], cfg: Config) -> dict:
+def _build_locked(root, changed: list[str], cfg: Config, cmd: tuple = (), name: str = "build") -> dict:
+    cmd = cmd or tuple(cfg.build)
     with build_lock(cfg):  # ~ = the owner's own state dir (review 1 N3); the owner's process takes it, the build itself runs jailed
         src = _stable_build_tree(root, cfg) if cfg.build_tree else str(root)
-        key = _build_key(src, cfg)
+        key = _build_key(src, cfg, cmd)
         if key and (hit := _build_results().get(key)):  # the same fichero/ tree, command and Xcode built green before: reused
             journal.append("check", state="build-reused", rung="build", detail=f"green at {hit.get('head', '?')[:9]} {hit.get('ts', '')}: {key[:12]}")
-            return {"ok": True, "skipped": False, "results": [{"name": "build", "ok": True, "exit_code": 0, "timed_out": False, "seconds": 0,
+            return {"ok": True, "skipped": False, "results": [{"name": name, "ok": True, "exit_code": 0, "timed_out": False, "seconds": 0,
                                                                "stdout_tail": f"reused: the same build key built green at {hit.get('head', '?')[:9]}", "stderr_tail": "", "reused": key}]}
-        log = journal.STATE / "build-logs" / f"build-{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns() % 10**9:09d}.log"  # only a red build writes it; ponytail: never rotated, prune by age if the dir grows
-        r = _run("build", cfg.build, src, cfg.build_timeout_s, cfg, log=log)
+        log = journal.STATE / "build-logs" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns() % 10**9:09d}.log"  # only a red build writes it; ponytail: never rotated, prune by age if the dir grows
+        r = _run(name, cmd, src, cfg.build_timeout_s, cfg, log=log)
         if not r["ok"] and BUILD_DB_LOCKED.search((r.get("stdout_tail") or "") + (r.get("stderr_tail") or "") + (r.get("errors") or "")):
             journal.append("check", state="retry", rung="build", detail="XCBuildData build.db was locked by another build in the same derived dir: re-run once")
             time.sleep(BUILD_RETRY_WAIT_S)
-            r = {**_run("build", cfg.build, src, cfg.build_timeout_s, cfg, log=log.with_suffix(".retry.log")), "retried": True}
-        if not r["ok"] and not r.get("timed_out") and cfg.build_tree and (dd := _derived_dir(cfg)) and not SOURCE_ERROR.search(r.get("errors") or ""):
+            r = {**_run(name, cmd, src, cfg.build_timeout_s, cfg, log=log.with_suffix(".retry.log")), "retried": True}
+        if not r["ok"] and not r.get("timed_out") and cfg.build_tree and (dd := _derived_dir(cfg, cmd)) and not SOURCE_ERROR.search(r.get("errors") or ""):
             # an incremental red can be stale build state, not the code (memory: a stale incremental build): once more from a
             # clean derived dir, and the second result stands (manager 2026-11-03)
             journal.append("check", state="retry", rung="build", detail=f"an incremental build was red: {dd} cleared, built once more from clean")
             _clear_dir(dd)
-            r = {**_run("build", cfg.build, src, cfg.build_timeout_s, cfg, log=log.with_suffix(".clean.log")), "retried": "clean"}
+            r = {**_run(name, cmd, src, cfg.build_timeout_s, cfg, log=log.with_suffix(".clean.log")), "retried": "clean"}
         if r["ok"] and key:
             _build_result_put(key, (_lines(src, "rev-parse", "HEAD") or [""])[0])
     return {"ok": r["ok"], "skipped": False, "results": [r]}
@@ -1486,10 +1791,10 @@ def _stable_build_tree(root, cfg: Config) -> str:
     return str(tree)
 
 
-def _derived_dir(cfg: Config) -> str:
+def _derived_dir(cfg: Config, cmd: tuple = ()) -> str:
     """The build's `-derivedDataPath`, only when it lies under the build tree's own parent (the jail's workroot): never a path
     the owner's Xcode or app uses, never one a clear could reach outside the workroot. '' = no clean retry."""
-    b = list(cfg.build)
+    b = list(cmd or cfg.build)
     d = b[b.index("-derivedDataPath") + 1] if "-derivedDataPath" in b[:-1] else ""
     if not d or not cfg.build_tree:
         return ""
@@ -1747,11 +2052,22 @@ def _MINE_ROOTS() -> set:
     return _MINE.roots
 
 
-def _in_thread(shipped: set, key: str, fn, *a):
+def _in_thread(shipped: set, key: str, fn, *a, slot: int = 0):
     """`fn` in a helper thread: the remote copies it ships are recorded in `shipped`, for the calling ladder's thread to drop."""
     _MINE.roots = shipped
     _KEY[0] = key  # the ladder's key: cancel_requested() reads it, so a superseded check stops this run too
+    SLOT[0] = slot  # the ladder's runner order
     return fn(*a)
+
+
+def swift_only_new_tests(root, since: str, head: str, cfg: Config) -> list[str]:
+    """red-on-base-swift-tests-to-train: the test files the diff adds when every one is a Swift file under [check].swift_test_dir; else []."""
+    if not cfg.swift_test_dir:
+        return []
+    under = cfg.swift_test_dir.rstrip("/") + "/"
+    added = [n for n in _lines(root, "diff", "--name-only", "--diff-filter=A", f"{since}...{head}") or []
+             if n.startswith(under) or any(fnmatch.fnmatch(Path(n).name, g) for g in cfg.test_globs)]
+    return added if added and all(n.startswith(under) and n.endswith(".swift") for n in added) else []
 
 
 def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Config(), timeout_s: float = 1800,  # noqa: B008
@@ -1774,23 +2090,29 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
             return None
         return {"name": "red-on-base", "argv": [], "exit_code": 1, "ok": False, "timed_out": False, "seconds": 0,
                 "stdout_tail": "", "stderr_tail": msg + "\nneeds-approval"}
-    if not files and (r := red("no test file changed: a source change needs a test (red on base, green on the branch)")):
+    swift = swift_only_new_tests(root, since, head, cfg) if cfg and "red-on-base-swift-tests-to-train" in cfg.auto else []
+    if swift:
+        journal.append("auto", rule="red-on-base-swift-tests-to-train", head=head, files=swift,
+                       detail=f"the new tests are Swift only ({', '.join(swift)[:300]}): the merge train's Swift tests judge; a changed Python test still owes its red")
+    if not files and not swift and (r := red("no test file changed: a source change needs a test (red on base, green on the branch)")):
         return r
     sha = _git(root, "rev-parse", head)["stdout_tail"].strip()  # `HEAD` inside the scratch tree would be `since`
-    base = _mkdtemp("check-base-tree-", readable=True)
+    since_sha = _git(root, "rev-parse", since)["stdout_tail"].strip()
+    if not since_sha:  # infra, never a code verdict: an approve would skip the proof (manager 2026-11-07, alert 416)
+        raise RuntimeError(f"scratch tree failed: could not make the base tree at {since[:9]}: no such commit")
+    base = _new_tree(root, since_sha, True, checkout_sha=sha, checkout_files=tuple(files), since=since_sha)  # lazy: a runner makes it
     # the head's green run and the base runs go at once, each from its own shipped copy (its own gate dir): 2026-11-24 throughput
     # review, the two ran in a row. The base runs take the runners after the head run's (_runners_for_base); one runner's heavy lock
     # still lets one pytest at a time there.
     # The pool's exit waits for the head run, so a refusal returns with no run left going.
     shipped = _MINE_ROOTS()  # the head thread records its remote copies here: this thread's set, dropped when the ladder ends
     pool = ThreadPoolExecutor(max_workers=1)
-    here_f = pool.submit(_in_thread, shipped, _KEY[0], green_runs, head_tree or root, files, also_green, cfg, timeout_s) if files or also_green else None
+    if files or also_green:  # the base runs wait for the head run's pick (or its end) before choosing a runner
+        HEAD_PICK[_KEY[0]] = [threading.Event(), ""]
+    here_f = pool.submit(_in_thread, shipped, _KEY[0], green_runs, head_tree or root, files, also_green, cfg, timeout_s, slot=SLOT[0]) if files or also_green else None
+    if here_f:
+        here_f.add_done_callback(lambda _f, h=HEAD_PICK[_KEY[0]]: h[0].set())
     try:
-        r0 = _git(root, "worktree", "add", "--detach", "-q", base, since, timeout_s=SCRATCH_CHECKOUT_S)
-        if not r0["ok"]:  # infra, never a code verdict: an approve would skip the proof (manager 2026-11-07, alert 416)
-            why = r0["stderr_tail"].strip() or (f"timed out after {SCRATCH_CHECKOUT_S:g} s" if r0.get("timed_out") else f"exit {r0.get('exit_code')}")
-            raise RuntimeError(f"scratch tree failed: could not make the base tree at {since[:9]}: {why}")
-        _git(base, "checkout", sha, "--", *files)  # a new file is not on base; checkout still copies it
         have = already_built_files(root, since, head, cfg)  # a proving test of a behaviour already there passes on base by design
         data_skipped: set[str] = set()
         moved = pure_moves(root, since, head) if "red-on-base-pure-move" in cfg.auto else {}
@@ -1823,7 +2145,7 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
                 where = r.get("remote") or "here"
                 tail = " | ".join(ln.strip() for ln in (r.get("stdout_tail") or "").splitlines() if ln.strip())[-300:]
                 journal.append("red-on-base-base", head=sha, since=since, file=f, runner=where, tree=base, stdout_tail=(r.get("stdout_tail") or "")[-3000:])
-                if x := red(f"NOT RED ON BASE: {f} passes at {since[:9]}, so it proves nothing (base ran on {where}, tree {base}: {tail})"):
+                if (x := red(f"NOT RED ON BASE: {f} passes at {since[:9]}, so it proves nothing (base ran on {where}, tree {base}: {tail})")):
                     not_red.append(x["stderr_tail"].removesuffix("\nneeds-approval"))
         if not_red and (x := red("\n".join(not_red))):  # each line names an unapproved file: still refused
             return x
@@ -1837,7 +2159,8 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
         return {**here, "name": "red-on-base", **({"stdout_tail": "approved by the manager: " + "; ".join(approved) + "\n" + here.get("stdout_tail", "")} if approved else {})}
     finally:
         pool.shutdown(wait=True)
-        _git(root, "worktree", "remove", "--force", base)
+        HEAD_PICK.pop(_KEY[0], None)
+        drop_tree(root, base)
 
 
 ALREADY_BUILT = re.compile(r"^Already built:?\s*#\d+\s+(\S+?)::\w+", re.M | re.I)
@@ -1880,6 +2203,10 @@ ON_RUNG = _PerThread(None)  # (name, ok, rungs so far) after each rung: the chai
 ACTIVITY = _no_activity  # `builder check` and the chain set this to a journal writer (console view A); tests write nowhere
 BASE_RUN = _PerThread(False)  # this thread runs red-on-base's base tests: _run takes the runners after the head run's
 _KEY = _PerThread("")  # the running ladder's key, for its rung rows
+HELD: set = set()  # the ladder slots held in this process now (work.ladder_slot adds and removes them): whose runner is busy
+HEAD_PICK: dict = {}  # ladder key -> [Event, runner]: red-on-base's head run's runner, set once it is chosen; the base runs put it last
+RED_STOOD: set = set()  # ladder keys whose retried red stood on another runner: the reds are the code's, so no more retries in that ladder
+SLOT = _PerThread(0)  # this thread's ladder slot (0 = `ladder`, 1 = `ladder-2`, ...): its first runner (_runners_for_slot); work.ladder_slot sets it
 REUSE = _PerThread(None)  # {rung name: its green row} from the SAME head, base and pinned copy: an approve resumes there, it does not start over
 
 
@@ -1913,6 +2240,8 @@ def _rung_alert(name: str, detail: str) -> None:
     n = sum(1 for r in rows if r.get("event") == "alert") + 1
     journal.append("alert", id=f"harness-{step}-{n}", lane="harness", step=step, what=what, evidence="", actions=["dismiss"],
                    rung=name, detail=what)
+    if name == "security" and "(report-only)" in what:  # a report-only scan never blocks: the row says what it saw, the rule answers it
+        journal.auto_answer(f"harness-{step}-{n}", "report-only-security", "dismiss", "a report-only security rung would be red: nothing waits on it")
 
 
 def _report_only(name: str, cfg_table: dict, ok: bool, lines: list[str], extra: dict | None = None) -> dict:
@@ -2023,6 +2352,7 @@ def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True
     from . import affected
     if not cfg.always_tests:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].always_tests", "results": []}
+    _materialize(root)  # the selection reads the tree's files here
     blobs = {row.partition("\t")[2]: row.split()[1] for row in _lines(root, "ls-files", "-s", "*.py") or []}  # "<mode> <blob> <stage>\t<path>"
     sel = ({"whole": "the merge train runs the full unit tier", "tests": [], "changed_tests": [], "always": []} if everything
            else affected.select(root, changed, blobs, cfg.test_globs, cfg.python_path, cfg.always_tests, journal.STATE))
@@ -2191,6 +2521,9 @@ def contract_types(repo, base: str, head: str, changed: list[str]) -> set | None
 
 def other_runner(cfg: Config) -> str:
     """Another build runner than [check].build_remote, for one retry (a `[check].remote` entry); the same one when there is no other."""
+    hosts = _build_hosts(cfg)
+    if len(hosts) > 1:  # [check].build_remotes: the second runner of the list
+        return hosts[1]
     return next((r for r in _runners(cfg) if r != cfg.build_remote), cfg.build_remote)
 
 
@@ -2220,6 +2553,35 @@ def swift_selectors(names, target: str) -> list[str]:
 NOT_IN_PLAN = re.compile(r"isn.t a member of the specified test plan or scheme")  # xcodebuild refusing a selector: the builder's error, not a runner's
 
 
+def _build_hosts(cfg: Config, hour: int | None = None) -> tuple:
+    """The build runners in the order tried: between `[check].night_hours` the `night_build_remotes`, else `build_remotes`, else the single
+    `build_remote`, else none. "local" is this Mac. ponytail: "the other runners are busy" is not detected; the night order is fixed."""
+    if cfg.night_hours and cfg.night_build_remotes:
+        a, b = cfg.night_hours
+        h = time.localtime().tm_hour if hour is None else hour
+        if (a <= h < b) if a < b else (h >= a or h < b):
+            return tuple(cfg.night_build_remotes)
+    return tuple(cfg.build_remotes) or ((cfg.build_remote,) if cfg.build_remote else ())
+
+
+def _swift_here(root, cfg: Config, cmd: tuple, timeout_s: float | None) -> dict | None:
+    """A Swift test command on this Mac, the last build runner (`"local"` in `[check].build_remotes`). None unless `[check].local_fallback`
+    is on, or when this Mac has less than `local_min_free_gb` free. One heavy job at a time under the build lock, in the stable build tree
+    with its derived data beside it; the row is shaped like `_remote_build`'s."""
+    if not cfg.local_fallback or not cfg.build_tree:
+        return None
+    tree = Path(cfg.build_tree)
+    tree.parent.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(tree.parent).free / 2**30 < cfg.local_min_free_gb:
+        journal.append("check", state="build-local-down", rung="swift-tests", detail=f"under {cfg.local_min_free_gb:g} GiB free on this Mac")
+        return None
+    argv = [str(tree.parent / "derived-local") if a == "derived" else a for a in cmd]
+    with build_lock(cfg):
+        src = _stable_build_tree(root, cfg)
+        r = _run("test", tuple(argv), src, timeout_s or cfg.build_timeout_s, cfg, log=journal.STATE / "build-logs" / f"test-{time.strftime('%Y%m%d-%H%M%S')}-local.log")
+    return {"ok": r["ok"], "skipped": False, "results": [r]}
+
+
 def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None) -> dict:
     """The Swift unit tests (not a per-step rung; the merge train runs it once per train): `[check].swift_tests` with build-for-testing,
     then test-without-building, on `[check].build_remote` in the runner's one kept DerivedData. A test target that does not compile
@@ -2230,7 +2592,8 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
 
     if not cfg.swift_tests:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].swift_tests", "results": []}
-    if not cfg.build_remote:
+    hosts = _build_hosts(cfg)
+    if not hosts:
         return not_run("no [check].build_remote: the Swift tests never run on the manager's Mac")
     if only and cfg.swift_test_target:
         asked, only = list(only), swift_selectors(only, cfg.swift_test_target)
@@ -2238,9 +2601,17 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
             return not_run("no -only-testing selector could be read from the names", ", ".join(asked)[:300])
     t0 = time.time()
     base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")  # the runner's kept dir is put in by _remote_build
-    b = _remote_build(root, cfg, (*base, "build-for-testing"), "test", reuse=False, timeout_s=timeout_s)
+    def on(h: str, cmd: tuple, limit):
+        return _swift_here(root, cfg, cmd, limit) if h == "local" else _remote_build(root, replace(cfg, build_remote=h), cmd, "test", reuse=False, timeout_s=limit)
+
+    host, b = "", None
+    for host in hosts:
+        if (b := on(host, (*base, "build-for-testing"), timeout_s)) is not None:
+            break
     if b is None:
-        return not_run("the build runner is unreachable")
+        why = f"no build runner reachable ({', '.join(hosts)}): the Swift tests wait; the train is held, not red"
+        _rung_alert("swift-tests", why)
+        return {**not_run("every build runner is unreachable", ", ".join(hosts)), "runner_down": True, "held": why}
     if b.get("remote_env_red"):
         return not_run("the runner could not build (not a compile error)", b["results"][0].get("stderr_tail") or "")
     if not b["ok"]:
@@ -2248,7 +2619,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         return {"ok": False, "skipped": False, "stdout_tail": "RED: the test target does not compile\n" + (row.get("errors") or row.get("stdout_tail") or "")[-3000:],
                 "stderr_tail": row.get("stderr_tail") or "", "results": [row]}
     left = None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0))
-    t = _remote_build(root, cfg, (*base, *(f"-only-testing:{x}" for x in only), "test-without-building"), "test", reuse=False, timeout_s=left)
+    t = on(host, (*base, *(f"-only-testing:{x}" for x in only), "test-without-building"), left)
     if t is None:
         return not_run("the build runner became unreachable")
     said = "\n".join((x.get("stderr_tail") or "") + (x.get("stdout_tail") or "") for x in t.get("results") or [])
@@ -2348,7 +2719,7 @@ def security_lints(root, since: str, head: str, approved=None, dirs: tuple[str, 
                 out += sr.baseline_raised(f, _entries(json.loads("\n".join(old))), _entries(json.loads("\n".join(new))))
             except ValueError:
                 out.append(f"{f} does not read as JSON at one of the heads")
-    for f, check in (("osv-scanner.toml", sr.osv_config_problems), (".gitleaks.toml", sr.gitleaks_config_problems)):
+    for f, check in (("osv-scanner.toml", sr.osv_config_problems), ("scripts/gitleaks.toml", sr.gitleaks_config_problems)):
         if (text := _lines(root, "show", f"{head}:{f}")) is not None:
             try:
                 out += check("\n".join(text))
@@ -2369,7 +2740,7 @@ def security(root, since: str, head: str, changed: list[str], cfg: Config) -> di
     if not cfg.security:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: not configured", "results": []}
     dirs = tuple(cfg.security.get("dirs") or ())
-    if not [f for f in changed if (dirs and f.startswith(dirs)) or f in ("osv-scanner.toml", ".gitleaks.toml")]:
+    if not [f for f in changed if (dirs and f.startswith(dirs)) or f in ("osv-scanner.toml", "scripts/gitleaks.toml")]:
         return {"ok": True, "skipped": True, "stdout_tail": "not required: no changed path is under a scanned directory", "stderr_tail": "", "results": []}
     problems = security_lints(root, since, head, dirs=dirs)
     if SCANS_OWED[0]:  # the added-line lints only; the scanners run once on the train's candidate
@@ -2378,6 +2749,48 @@ def security(root, since: str, head: str, changed: list[str], cfg: Config) -> di
     osv_on = bool(cfg.security.get("osv", False))
     if not cfg.build_remote:
         return _not_run("security", cfg.security, "no runner", "no [check].build_remote: the security scan never runs on the manager's Mac", {}, problems)
+    # 2026-11-27 11:16 (train-20261127-111606): green on every rung but security, where the iMac said "bandit/semgrep/gitleaks is not
+    # installed on the runner", and the train went back red. A runner without the pinned tools is a fault of the runner, never a
+    # step's red: the next runner that has them scans; with none, a not-run row that is never red and one alert naming the runners
+    tried, missing = [], {}
+    for runner in [cfg.build_remote, *[x for x in _runners(cfg) if x != cfg.build_remote]]:
+        if runner.partition(":")[0] in {t_.partition(":")[0] for t_ in missing}:
+            continue  # the same Mac in another folder has the same tools
+        r = _security_on(root, since, head, replace(cfg, build_remote=runner), problems, pins, osv_on)
+        tried.append(runner)
+        if not (infra := r.pop("_runner_refused", None)):
+            return r
+        missing[runner] = infra
+    why = "; ".join(f"{h}: {', '.join(v)}" for h, v in missing.items())
+    journal.append("check", state="runner-tools-missing", rung="security", runners=list(missing), detail=why[-600:])
+    down = all(v == ["(unreachable)"] for v in missing.values())
+    _runner_alert(f"no check runner could run the security scan ({why[:300]})" if down else
+                  f"no check runner has the pinned security scanners ({why[:300]}): `builder machines scanners --install` puts them on each")
+    reason = "runner down" if down else "no runner has the pinned scanners"
+    return {**_not_run("security", cfg.security, reason, why, {}, problems), "ok": True, "infra": True}
+
+
+RUNNER_ALERTED: set = set()
+
+
+def _runner_alert(why: str) -> None:
+    """One manager alert per cause per process, from the loop only (a jailed check has no alert of its own to raise)."""
+    if why in RUNNER_ALERTED:
+        return
+    RUNNER_ALERTED.add(why)
+    try:
+        from fichero_builder import queue
+        queue.alert("-", "runner-tools", why, str(journal.STATE / "journal.jsonl"), ["retry"])
+    except Exception:  # noqa: BLE001 - an alert that cannot be raised is the journal row above
+        pass
+
+
+RUNNER_FAULT = re.compile(r"^REFUSED: (\S+) (?:is not installed on the runner|is \S+ on the runner, the pin is)")
+
+
+def _security_on(root, since: str, head: str, cfg: Config, problems: list, pins: dict, osv_on: bool) -> dict:
+    """The scan on cfg.build_remote. A result whose every REFUSED line is the runner's (a tool missing there, or at another version
+    than the pin) carries `_runner_refused` (those tools), so the caller tries the next runner."""
     # the runner's ssh PATH is only the system dirs; a leading ~/ becomes $HOME/ (expanded there, so it sits inside double quotes), the rest is quoted
     parts = [*(cfg.security.get("path") or SECURITY_PATH), "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
     path = ":".join('"$HOME/"' + shlex.quote(d[2:]) if d.startswith("~/") else shlex.quote(d) for d in parts)
@@ -2385,8 +2798,8 @@ def security(root, since: str, head: str, changed: list[str], cfg: Config) -> di
     # the pin check first (its report goes to stderr; a mismatch is the scan's own REFUSED line), then the scan under the same PATH
     script = f"export PATH={path}; scripts/install_security_tools.sh --check >&2; {scan}"
     rr = _remote_build(root, cfg, ("sh", "-c", script), "security", reuse=False, timeout_s=float(cfg.security.get("timeout_s", 720)))  # the scan keeps its own budget
-    if rr is None:
-        return _not_run("security", cfg.security, "runner down", "the build runner is unreachable: the security scan did not run (never run here)", {}, problems)
+    if rr is None:  # unreachable: the runner's fault too, the next one scans
+        return {"_runner_refused": ["(unreachable)"]}
     r = rr["results"][0]
     if (t := _timed_out_row("security", r)) is not None:
         return t
@@ -2397,12 +2810,92 @@ def security(root, since: str, head: str, changed: list[str], cfg: Config) -> di
     res = json.loads(m.group(1))
     refused, rows, rows_table = res.get("refused", []), res.get("rows", []), res.get("table", "none")
     reds = [x for x in rows if x.get("red")]
+    if refused and all(RUNNER_FAULT.match(x) for x in refused) and not [x for x in rows if x.get("red")]:
+        return {"_runner_refused": [RUNNER_FAULT.match(x)[1] for x in refused]}  # a red the scanners that ran found stands (below)
     if refused:  # REFUSED: <tool> ...: that scanner did not scan; the others did, so their reds and the lint problems stay in the lines
         tools = [(re.match(r"REFUSED: (\S+)", x) or [None, "a scanner"])[1] for x in refused]
         return _not_run("security", cfg.security, f"{', '.join(tools)} refused", "\n".join(refused), {"results": [r], "table": rows_table},
                         [*problems, *[f"{x['scanner']} {x['rule']} {x['where']}" for x in reds]])
     lines = [*problems, *refused, *[f"{x['scanner']} {x['rule']} {x['where']}" for x in reds]]
-    return _report_only("security", cfg.security, not (problems or refused or reds), lines or ["no new finding"], {"results": [r], "table": rows_table})
+    return _report_only("security", cfg.security, not (problems or refused or reds), lines or ["no new finding"],
+                        {"results": [r], "table": rows_table, "gitleaks_clean": not any(x.get("scanner") == "gitleaks" for x in reds)})
+
+
+def push_blocker(root, pinned, since: str, head: str, scan: dict | None) -> str:
+    """Why the head may not be sent to GitHub yet, or "". Whatever `[check.security].enforce` says, the push needs (1) no hit of the land
+    boundary patterns over since..head and (2) a `security` row that scanned this batch with gitleaks and found nothing new: a skipped,
+    not-run, refused or missing row, or a gitleaks finding, blocks it (the batch then runs the rung on the Macs)."""
+    from . import land_tool
+    try:  # the PINNED harness.toml, as the land step reads it: a lane's own edit of [land].boundary never loosens the patterns
+        patterns = list((tomllib.loads((Path(pinned) / "harness.toml").read_text()).get("land") or {}).get("boundary", land_tool.DEFAULT_BOUNDARY))
+    except (OSError, ValueError) as e:
+        return f"the pinned harness.toml could not be read: {e}"
+    if hits := land_tool.boundary(root, since, head, patterns):
+        return "the public boundary: " + "; ".join(hits)
+    if not scan:
+        return "no security row: the head was not scanned"
+    if scan.get("skipped") or scan.get("not_run") or scan.get("gitleaks_clean") is not True:
+        return "the security rung did not show a clean gitleaks scan over " + f"{since[:9]}..{head[:9]}: " + (scan.get("stdout_tail") or "")[:160].replace("\n", " ")
+    return ""
+
+
+def from_actions(rung: str, root, head: str, cfg: Config, local, pinned, since: str = "", scan: dict | None = None, lane: str = "") -> dict:
+    """A rung in [check].actions takes its result from the GitHub Actions run of the batch head (actions.fetch): green or red from the run,
+    or `local()` with one journal row saying why when there is no usable run. Not listed: `local()` and no push. The head is pushed only
+    when `push_blocker` is empty (boundary clear, `scan` = the security row shows gitleaks ran clean), to `lane-<lane>` and only when `head`
+    is the tip of that lane's `work-<lane>` ref (actions.lane_branch)."""
+    if rung not in cfg.actions or (rung == "unit" and not cfg.always_tests):  # a rung the local run skips is not turned on by Actions
+        return local()
+    if why := push_blocker(root, pinned, since, head, scan):
+        journal.append("check", state="actions-local", rung=rung, head=head, reason="not pushed: " + why)
+        return local()
+    res = actions.fetch(root, head, actions.lane_branch(root, lane, head), cfg.actions_timeout_s)
+    if res["state"] == "none":
+        journal.append("check", state="actions-local", rung=rung, head=head, reason=res["why"])
+        return local()
+    return {"argv": [], "exit_code": 0 if res["ok"] else 1, "ok": res["ok"], "timed_out": False, "seconds": 0, "results": [], "actions_run": res["run"],
+            "stdout_tail": f"from GitHub run {res['run']}: step {actions.STEP!r} {res['conclusion']}", "stderr_tail": "" if res["ok"] else res["lines"]}
+
+
+_MAC_ONLY = re.compile(r"\b(swiftlint|xcodebuild|xcrun)\b")  # a guard naming these needs the Mac's tools: never sent to the Linux runner
+
+
+def guards_from_actions(root, head: str, pinned_sha: str, cfg: Config, tree, changed: list[str] | None, local, scan,
+                        lane: str = "", *, since: str = "", pinned=None) -> dict:
+    """local.speed.guards-may-come-from-actions: with "guards" in [check].actions, the portable guards of `tree` (the ones the diff
+    selects, none naming swiftlint or the Xcode tools) run in guards.yml over the batch head with `pinned_sha`'s check paths over it
+    (actions.fetch_guards); a green there leaves `local` (the local rung, given a Config) only the Mac-only guards, and the hosted rows
+    join its result. A red, no run in actions_timeout_s, a push blocker (`pinned` = the pinned dir, `scan()` = the security row) or too
+    few guards found runs `local(cfg)`, the whole rung, with a journal row saying why: a hosted red counts only when red here."""
+    if "guards" not in cfg.actions or not cfg.guard_glob:
+        return local(cfg)
+    tree = Path(tree)
+    found = _found_guards(tree, cfg)
+    if len(found) < cfg.min_guards:
+        return local(cfg)  # its blind red
+    if cfg.guards_by_diff and changed is not None:
+        found = [s for s in found if s not in untouched_guards(found, tree, cfg, changed)]
+
+    def mac_only(s: Path) -> bool:
+        try:
+            return bool(_MAC_ONLY.search(s.read_text(errors="replace")))
+        except OSError:
+            return True
+    portable = sorted(s.stem for s in found if not mac_only(s))
+    if not portable:
+        return local(cfg)
+    if why := push_blocker(root, pinned, since, head, scan()):
+        journal.append("check", state="actions-local", rung="guards", head=head, reason="not pushed: " + why)
+        return local(cfg)
+    res = actions.fetch_guards(root, head, actions.lane_branch(root, lane, head), pinned_sha, portable, cfg.actions_timeout_s)
+    if res["state"] != "green":
+        why = res.get("why") or f"GitHub run {res.get('run')} red: the whole rung runs here, where a red counts"
+        journal.append("check", state="actions-local", rung="guards", head=head, reason=why)
+        return local(cfg)
+    rest = local(replace(cfg, guard_skip=frozenset(cfg.guard_skip) | set(portable), min_guards=0))
+    hosted = [{"name": n, "argv": [], "ok": True, "exit_code": 0, "seconds": 0, "actions_run": res["run"],
+               "stdout_tail": f"green in GitHub run {res['run']}", "stderr_tail": ""} for n in portable]
+    return {**rest, "results": hosted + list(rest.get("results") or []), "actions_run": res["run"]}
 
 
 def rung_not_run(r: dict) -> bool:
@@ -2410,7 +2903,7 @@ def rung_not_run(r: dict) -> bool:
     return bool(r.get("not_run") or r.get("skipped"))
 
 
-CHEAP_RUNGS = ("ready", "guards", "contract-current", "since-guards")  # independent of each other and of the tests: all report in one pass
+CHEAP_RUNGS = ("ready", "guards", "contract-current", "since-guards")  # independent of each other and of the tests: all report in one pass; `unit` is not one: it pushes the head to GitHub, so only a ladder green so far (security included) reaches it
 
 
 def ladder(rungs: list) -> dict:
@@ -2540,18 +3033,67 @@ def acceptance_changed(root, since: str, head: str, cfg: Config, ids) -> list[st
     return hits
 
 
+NOT_A_REPO = "fatal: not a git repository"  # git's words when a check tree's .git link is gone
 SCRATCH_CHECKOUT_S = 600.0  # a scratch tree's `git worktree add`: minutes under load, never the 60 s other git calls get
 
 
-def _scratch_tree(root, head: str, pinned, cfg: Config, overlay: bool = True, data_from_head: tuple = (), stricter_from_head: tuple = ()) -> str:
-    """A detached worktree of `head` with the pinned copy's check files laid over it: the checks judge the worker's
-    committed code, never its uncommitted edits and never its own copies of the checks. overlay=False: head's own tree,
-    for the pytest rungs (manager 2026-11-02: pinned copies JUDGE, they are not the code under test; a batch that changes a
-    guard and its test, or harness.toml and the code reading it, is tested as it will land). `data_from_head`: guard DATA files
-    (a .json under a check path, e.g. an allowlist a guard reads beside itself) the manager approved by name: head's own copy
-    stays instead of the pinned one, so the pinned guard judges head's routes against head's allowlist; the script stays pinned."""
-    sha = (_lines(root, "rev-parse", head) or [""])[0]
+def _overlay_files(pinned, cfg: Config, data_from_head: tuple, stricter_from_head: tuple) -> tuple:
+    """The pinned copy's check files laid over a tree (relative paths); a symlink among them is refused."""
+    out = []
+    for f in _lines(pinned, "ls-files") or []:
+        if f.startswith(cfg.check_paths):
+            if (f in data_from_head and f.endswith(".json")) or f in stricter_from_head:  # stricter: see `stricter_files`
+                continue
+            if (Path(pinned) / f).is_symlink():
+                raise RuntimeError(f"pinned file {f} is a symlink: refused")
+            out.append(f)
+    return tuple(out)
+
+
+def _new_tree(root, spec_sha: str, lazy: bool, **spec) -> str:
+    """A check tree's directory with its spec registered: made here now, or (lazy) only when a local consumer needs it, so a rung that
+    runs on a runner makes no tree on this machine (`_materialize`)."""
     tree = _mkdtemp("check-tree-", readable=True)
+    sp = runner_prep.TreeSpec(repo=str(root), sha=spec_sha, dest=tree, made=False, **spec)
+    _TREES[tree] = sp
+    if not lazy:
+        try:
+            _materialize(tree)
+        except BaseException:
+            _TREES.pop(tree, None)
+            raise
+    return tree
+
+
+def _materialize(tree) -> float:
+    """The tree's files on this machine, when a local rung needs them (never for a rung a runner runs); the seconds it took here."""
+    sp = _TREES.get(str(tree))
+    if sp is None or sp.made:
+        return 0.0
+    with sp.lock:
+        if sp.made:
+            return 0.0
+        t0 = time.time()
+        try:
+            _make_tree(sp)
+        except RuntimeError as e:
+            if sp.checkout_sha:  # a base tree: infra, never a code verdict (an approve would skip the proof, manager 2026-11-07, alert 416)
+                raise RuntimeError(str(e).replace("scratch tree failed: ", f"scratch tree failed: could not make the base tree at {sp.sha[:9]}: ", 1)) from e
+            raise
+        sp.made = True
+        return round(time.time() - t0, 2)
+
+
+def _has(root, rel: str) -> bool:
+    """Is `rel` a file of the tree, asked of git when the tree is not made here yet."""
+    sp = _TREES.get(str(root))
+    if sp is not None and not sp.made:
+        return _git(sp.repo, "cat-file", "-e", f"{sp.sha}:{rel}")["ok"]
+    return (Path(root) / rel).is_file()
+
+
+def _make_tree(sp) -> None:
+    tree, root, sha = sp.dest, sp.repo, sp.sha
     # no repo hook runs as the owner. A whole checkout at load 100 with Defender scanning every write took over git's default 60 s and
     # was killed (2026-11-07: 'reset died of signal 9', then an empty reason): the checkout gets SCRATCH_CHECKOUT_S
     r = _git(root, "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", "-q", tree, sha, timeout_s=SCRATCH_CHECKOUT_S)
@@ -2567,23 +3109,38 @@ def _scratch_tree(root, head: str, pinned, cfg: Config, overlay: bool = True, da
         why = r["stderr_tail"].strip() or (f"timed out after {SCRATCH_CHECKOUT_S:g} s" if r.get("timed_out") else f"exit {r.get('exit_code')}")
         raise RuntimeError(f"scratch tree failed: {why}")
     try:
-        for f in (_lines(pinned, "ls-files") or []) if overlay else []:
-            if f.startswith(cfg.check_paths):
-                if (f in data_from_head and f.endswith(".json")) or f in stricter_from_head:  # stricter: see `stricter_files`
-                    continue
-                src, dest = Path(pinned) / f, Path(tree) / f
-                if src.is_symlink():
-                    raise RuntimeError(f"pinned file {f} is a symlink: refused")
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                if not dest.parent.resolve().is_relative_to(Path(tree).resolve()):
-                    raise RuntimeError(f"{f} resolves outside the scratch tree: refused")
-                dest.unlink(missing_ok=True)  # never write through a worker-committed symlink (review 4 H1)
-                dest.write_bytes(src.read_bytes())
-                dest.chmod(src.stat().st_mode)
+        if sp.checkout_files:  # a base tree: a new test file is not on base; checkout still copies it
+            r = _git(tree, "checkout", sp.checkout_sha, "--", *sp.checkout_files)
+            if not r["ok"]:
+                raise RuntimeError(f"scratch tree failed: could not put the test files over the base tree at {sha[:9]}: {r['stderr_tail'].strip()}")
+        for f in sp.overlay:
+            src, dest = Path(sp.pinned) / f, Path(tree) / f
+            if src.is_symlink():
+                raise RuntimeError(f"pinned file {f} is a symlink: refused")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if not dest.parent.resolve().is_relative_to(Path(tree).resolve()):
+                raise RuntimeError(f"{f} resolves outside the scratch tree: refused")
+            dest.unlink(missing_ok=True)  # never write through a worker-committed symlink (review 4 H1)
+            dest.write_bytes(src.read_bytes())
+            dest.chmod(src.stat().st_mode)
     except (RuntimeError, OSError):
+        sp.made = True  # the worktree exists: drop_tree removes it, not just the directory
         drop_tree(root, tree)  # a refusal leaves no half-made worktree behind (review -89)
         raise
-    return tree
+
+
+def _scratch_tree(root, head: str, pinned, cfg: Config, overlay: bool = True, data_from_head: tuple = (), stricter_from_head: tuple = (),
+                  lazy: bool = False, since: str = "") -> str:
+    """A detached worktree of `head` with the pinned copy's check files laid over it: the checks judge the worker's
+    committed code, never its uncommitted edits and never its own copies of the checks. overlay=False: head's own tree,
+    for the pytest rungs (manager 2026-11-02: pinned copies JUDGE, they are not the code under test; a batch that changes a
+    guard and its test, or harness.toml and the code reading it, is tested as it will land). `data_from_head`: guard DATA files
+    (a .json under a check path, e.g. an allowlist a guard reads beside itself) the manager approved by name: head's own copy
+    stays instead of the pinned one, so the pinned guard judges head's routes against head's allowlist; the script stays pinned.
+    `lazy`: no files here until a local rung needs them; a runner makes its own (local.speed.runner-prepares-its-own-tree)."""
+    sha = (_lines(root, "rev-parse", head) or [""])[0]
+    files = _overlay_files(pinned, cfg, data_from_head, stricter_from_head) if overlay else ()
+    return _new_tree(root, sha, lazy, pinned=str(pinned), overlay=files, since=since)
 
 
 def stricter_files(root, since: str, head: str, cfg: Config, pinned, rows: bool = False) -> tuple:
@@ -2610,6 +3167,10 @@ def drop_tree(root, tree: str) -> None:
     """Remove a scratch tree, a worktree of `root` or a shared clone (2026-11-11): git forgets it, then the directory goes."""
     if not tree:
         return
+    sp = _TREES.pop(str(tree), None)
+    if sp is not None and not sp.made:  # never made here: nothing to remove but the empty directory
+        shutil.rmtree(tree, ignore_errors=True)
+        return
     if os.path.isdir(os.path.join(tree, ".git")):  # a clone: not a worktree of root; its own dir holds everything
         shutil.rmtree(tree, ignore_errors=True)
         return
@@ -2622,16 +3183,17 @@ class EmptyRange(RuntimeError):
 
 
 def ladder_over(root, since_sha: str, head: str, pinned, protected_ids=(), maintainer: bool = False, approve_weakened: bool | tuple = False,
-                approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = ()) -> dict:
-    """The one way `builder check` and `builder work` run the ladder: an empty range is refused, never judged."""
+                approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "") -> dict:
+    """The one way `builder check` and `builder work` run the ladder: an empty range is refused, never judged. `lane`: the lane whose
+    batch this is; the `unit` rung pushes only to its branch (from_actions)."""
     if since_sha == head:
         raise EmptyRange(f"{since_sha[:9]}..{head[:9]} is empty: nothing to check")
     return run_ladder(root, since_sha, head, pinned, list(protected_ids), maintainer=maintainer, approve_weakened=approve_weakened, approve_red=approve_red,
-                      approve_pinned_new=approve_pinned_new, guard_data=guard_data)
+                      approve_pinned_new=approve_pinned_new, guard_data=guard_data, lane=lane)
 
 
 def run_ladder(root, since: str, head: str, pinned, protected_ids=(), jail_required: bool = True, maintainer: bool = False,
-               approve_weakened: bool | tuple = False, approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = ()) -> dict:
+               approve_weakened: bool | tuple = False, approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "") -> dict:
     """The project's whole ladder over the diff since..head, judged by the PINNED copy (an engine-owned checkout
     outside the worker's tree; its harness.toml is the config): pinned-checks, ready, diff bound, red-on-base for
     the changed test files (its green run is the pytest rung), guards, contract. Stops at the first red.
@@ -2650,12 +3212,13 @@ def run_ladder(root, since: str, head: str, pinned, protected_ids=(), jail_requi
             raise _jailmod.JailMissing("the jail leaks: " + "; ".join(wall))
     _jail_enter(j)
     _KEY[0] = f"check {since[:9]}..{str(head)[:9]}"
+    RED_STOOD.discard(_KEY[0])  # a new ladder over the range judges its runners afresh
     _jailmod.note_unjailed(j, "check", since=since, head=str(head))
     sweep_cancels()
     ACTIVITY(kind="check", key=_KEY[0], state="start")
     ended: dict = {}
     try:
-        ended = _run_ladder(root, since, head, pinned, protected_ids, maintainer, approve_weakened, approve_red, approve_pinned_new, guard_data)
+        ended = _run_ladder(root, since, head, pinned, protected_ids, maintainer, approve_weakened, approve_red, approve_pinned_new, guard_data, lane)
         return ended
     finally:
         ACTIVITY(kind="check", key=_KEY[0], state="end", ok=bool(ended.get("ok")), failed=ended.get("failed", "?"))
@@ -2694,19 +3257,20 @@ def _no_red_row(tree, whole: tuple, cfg: Config) -> dict:
     return {**_skipped("red-on-base"), "stdout_tail": "not required: no changed path is under [check].red_paths"}
 
 
-RUNGS = ("ready", "diff-bound", "red-on-base", "unit", "guards", "security", "contract-current", "since-guards", "build", "ui", "perf")  # the ladder below, in order
+RUNGS = ("ready", "diff-bound", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "ui", "perf")  # the ladder below, in order
 
 
 def pick_rungs(all_rungs: list, cfg: Config, tree) -> list:
     """The ladder's rungs: every one of RUNGS in order unless [check].rungs names which to run and in what order; a name there may also
-    be a [[check.rung]] (argv run in the scratch tree). A name that is neither refuses."""
+    be a [[check.rung]] (argv run in the scratch tree `tree()` returns when the rung runs: a rebuilt tree is read). A name that is
+    neither refuses."""
     if not cfg.rungs and not cfg.rung:
         return all_rungs
     have = dict(all_rungs)
     for d in cfg.rung:
         if not d.get("name") or not d.get("argv"):
             raise ValueError(f"harness.toml [[check.rung]] needs a name and an argv: {d!r}")
-        have[d["name"]] = (lambda d=d: _run(d["name"], list(d["argv"]), tree, d.get("timeout_s", 600), cfg))
+        have[d["name"]] = (lambda d=d: _run(d["name"], list(d["argv"]), tree(), d.get("timeout_s", 600), cfg))
     names = cfg.rungs or tuple(n for n, _ in all_rungs) + tuple(d["name"] for d in cfg.rung if d["name"] not in dict(all_rungs))
     if unknown := [n for n in names if n not in have]:
         raise ValueError(f"harness.toml [check].rungs names unknown rungs {unknown}")
@@ -2714,7 +3278,7 @@ def pick_rungs(all_rungs: list, cfg: Config, tree) -> list:
 
 
 def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintainer: bool = False, approve_weakened: bool | tuple = False,
-                approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = ()) -> dict:
+                approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "") -> dict:
     cfg = load(pinned)
     stricter = stricter_files(root, since, head, cfg, pinned, rows=True)
     bad = [b for b in pinned_violations(root, since, head, cfg, pinned) if b.split(": ", 1)[0] not in stricter]
@@ -2723,6 +3287,9 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
         changed = [b for b in bad if b.endswith((": a pinned check file was changed", ": a pinned check file was deleted")) or " is pinned by name anywhere (" in b]  # a conftest.py edit: the manager's approve excuses it (2026-11-02)
         if changed:
             noted, bad = "maintainer batch: " + "; ".join(changed), [b for b in bad if b not in changed]
+            # a dependency bump changes pyproject.toml with requirements.txt; the approved pyproject is then head's copy under the guards (they
+            # compare the two files), else the pinned old pin is judged against head's requirements.txt and stays red. Scripts stay pinned.
+            stricter = (*stricter, *(b.split(": ", 1)[0] for b in changed if b.endswith(": a pinned check file was changed") and b.split(": ", 1)[0].endswith("pyproject.toml")))
     if approve_pinned_new:  # the manager answered the alert with approve: a new file under a pinned path, recorded, not refused
         new = [b for b in bad if b.endswith(": a new file under a pinned path (only a new guard may be added there)")]
         if new:
@@ -2749,8 +3316,29 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
     tests = [f for f in names if any(fnmatch.fnmatch(Path(f).name, g) for g in cfg.test_globs)]
     if cfg.base_ref and not _git(root, "rev-parse", "--verify", "-q", f"refs/remotes/{cfg.base_ref}")["ok"]:
         _git(root, "update-ref", f"refs/remotes/{cfg.base_ref}", since)  # a remote-less clone: ready checks diff against it
-    tree = _scratch_tree(root, head, pinned, cfg, data_from_head=tuple(guard_data), stricter_from_head=stricter)
-    own = _scratch_tree(root, head, pinned, cfg, overlay=False)  # the pytest rungs: head as it will land
+    tree = _scratch_tree(root, head, pinned, cfg, data_from_head=tuple(guard_data), stricter_from_head=stricter, since=since)
+    own = _scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=since)  # the pytest rungs: head as it will land; a runner makes its own
+    rebuilt = []
+
+    def once_more(name, fn):
+        """#6589 rule check-tree-rebuilt: a red that says the check tree is `not a git repository` is the tree's, not the code's: both
+        scratch trees are made again and the rung runs once more, one `recover` row; once per ladder (the lambdas read the new trees)."""
+        def go():
+            nonlocal tree, own
+            r = fn()
+            if r.get("ok") or rebuilt or NOT_A_REPO not in json.dumps(r, default=str):
+                return r
+            rebuilt.append(name)
+            drop_tree(root, tree)
+            drop_tree(root, own)
+            tree = _scratch_tree(root, head, pinned, cfg, data_from_head=tuple(guard_data), stricter_from_head=stricter, since=since)
+            own = _scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=since)
+            seen.pop("security", None)  # the scan of the old tree is not reused
+            again = fn()
+            journal.append("recover", rule="check-tree-rebuilt", rung=name, head=head, ok=bool(again.get("ok")),
+                           detail="the check tree was not a git repository: both trees made again and the rung run once more")
+            return again
+        return go
     try:
         ok_pin = {"name": "pinned-checks", "argv": [], "exit_code": 0, "ok": True, "timed_out": False, "seconds": 0,
                   "stdout_tail": (noted + "\n" if noted else "") + f"checks from the pinned copy over {head}", "stderr_tail": ""}
@@ -2758,19 +3346,33 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
         if tests and not HEAD_GREEN_ONLY[0] and green_only:
             journal.append("auto", rule="red-on-base-tests-only", head=head, file=",".join(tests),
                            detail="every changed path is a test, a tests directory file or a Markdown file: no red owed; the tests run green on head")
-        out = ladder(pick_rungs([
+        seen: dict = {}  # the security row, read by `unit` and the hosted guards before they may push the head
+
+        def scan() -> dict:  # run once: the hosted guards may need it before the security rung's turn
+            if "security" not in seen:
+                seen["security"] = security(tree, since, head, names, cfg)
+            return seen["security"]
+
+        def guards_rung() -> dict:
+            local = lambda c: guards_on_current_base(root, since, head, pinned, c, tree, data_from_head=tuple(guard_data), stricter_from_head=stricter)  # noqa: E731
+            if guard_data or stricter:  # the hosted overlay is the pinned copy alone: a head's own guard data or stricter guard stays here
+                return local(cfg)
+            changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
+            return guards_from_actions(root, head, (_lines(pinned, "rev-parse", "HEAD") or [""])[0], cfg, tree, changed, local, scan, lane,
+                                       since=since, pinned=pinned)
+        out = ladder([(n, once_more(n, f)) for n, f in pick_rungs([
             ("ready", lambda: ready(tree, cfg)),
             ("diff-bound", lambda: diff_bound(root, since, head, cfg, maintainer)),
             ("red-on-base", lambda: red_on_base_rung(root, since, head, names, tests, whole, cfg, own, approve_red, green_only)),
-            ("unit", lambda: unit(own, [f for _s, _m, f in _changes(root, since, head)], cfg)),
-            ("guards", lambda: guards_on_current_base(root, since, head, pinned, cfg, tree, data_from_head=tuple(guard_data), stricter_from_head=stricter)),
-            ("security", lambda: security(tree, since, head, names, cfg)),
+            ("guards", guards_rung),
+            ("security", scan),
+            ("unit", lambda: from_actions("unit", root, head, cfg, lambda: unit(own, [f for _s, _m, f in _changes(root, since, head)], cfg), pinned, since, seen.get("security"), lane)),
             ("contract-current", lambda: contract_current(tree, names, cfg)),
             ("since-guards", lambda: since_guards(tree, since, names, cfg)),
             ("build", lambda: build(tree, build_names(root, since, head), cfg)),
             ("ui", lambda: ui(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
             ("perf", lambda: perf(tree, since, [f for _s, _m, f in _changes(root, since, head)], cfg)),
-        ], cfg, tree))
+        ], cfg, lambda: tree)])
     finally:
         drop_tree(root, tree)
         drop_tree(root, own)

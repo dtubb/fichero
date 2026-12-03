@@ -118,6 +118,20 @@ final class DocumentStore {
         }
     }
 
+    /// What the engine says each document is doing now (`GET /api/activity/item-states`, #7119): id → `running` or
+    /// `failed`, a folder rolled up from its contents. The one source of every working indicator; nothing is derived
+    /// from client-side guesses. Pushed by `ActivityStore` whenever the job tree changes.
+    var engineItemStates: [String: String] = [:] {
+        didSet {
+            processingIndexDirty = true
+            childActivityMemoToken &+= 1
+            scheduleRowActivityRefresh()
+        }
+    }
+
+    /// The number of the latest item-states request; `applyEngineItemStates` drops an answer carrying an older one.
+    @ObservationIgnored var itemStatesTicket = 0
+
     /// Invalidation token for the childActivityCounts memo (2026-08-09 stall
     /// fix): bumps with every override write, alongside `revision` for the
     /// document containers. @ObservationIgnored — the memo is a cache, and
@@ -196,17 +210,10 @@ final class DocumentStore {
     @ObservationIgnored
     private var processingIndex: Set<String> = []
 
-    /// Every document id whose status reads `.processing` in any store the
-    /// spinners consult (overrides win by construction — they are unioned in).
+    /// Every document id the engine has work running on, or on something under it (`engineItemStates`, #7119).
     var processingDocumentIds: Set<String> {
         if processingIndexDirty {
-            var ids = Set(workflowStatusOverrides.filter { $0.value == .processing }.keys)
-            for doc in currentDocuments where doc.status == .processing { ids.insert(doc.id) }
-            for doc in collections where doc.status == .processing { ids.insert(doc.id) }
-            for kids in childrenCache.values {
-                for kid in kids where kid.status == .processing { ids.insert(kid.id) }
-            }
-            processingIndex = ids
+            processingIndex = Set(engineItemStates.filter { $0.value == "running" }.keys)
             processingIndexDirty = false
         }
         return processingIndex

@@ -548,7 +548,8 @@ def _load_capped_folder_files(
 # =============================================================================
 
 
-def segment_work_units(db, segment_ids: list[str], library_path: str) -> tuple[list[str], list[dict]]:
+def segment_work_units(db, segment_ids: list[str], library_path: str,
+                       input_reading: str | None = None) -> tuple[list[str], list[dict]]:
     """Each segment as a work unit: its picture, and its page standing for it (#5604).
 
     `source.extract.run-on-any-level`: the file is the segment's own picture, cut to it by the one
@@ -556,14 +557,19 @@ def segment_work_units(db, segment_ids: list[str], library_path: str) -> tuple[l
     is on, its text the segment's current reading, and it names the segment
     (`selection.SEGMENT_TARGET_KEY`), so what a reader reads is written on the segment. A segment
     whose picture cannot be cut honestly fails the run: it is never read as the whole page.
+
+    `input_reading` is the reading each segment's text is taken from (`input_reading.choose_readings`): the current one by
+    default. A segment without it is left out, and a run where none has it is refused in words (#7112).
     """
-    from fichero_server.api.routes.document.segment_readings import counting_texts  # noqa: PLC0415
     from fichero_server.media.region_crops import RegionCropUnavailable  # noqa: PLC0415
     from fichero_server.media.segment_pictures import segment_picture  # noqa: PLC0415
+    from fichero_server.workflows.input_reading import CURRENT, choose_or_refuse  # noqa: PLC0415
     from fichero_server.workflows.selection import SEGMENT_TARGET_KEY, live_segments  # noqa: PLC0415
 
     segments = live_segments(db, segment_ids)
-    texts = counting_texts(db, segments)
+    chosen = choose_or_refuse(db, segments, input_reading)
+    if input_reading not in (None, CURRENT):
+        segments = [s for s in segments if s.id in chosen]
     files: list[str] = []
     documents: list[dict] = []
     for segment in segments:
@@ -576,10 +582,12 @@ def segment_work_units(db, segment_ids: list[str], library_path: str) -> tuple[l
             picture = segment_picture(db, segment.id, library_path=library_path)
         except RegionCropUnavailable as exc:
             raise ValueError(f"files source: no picture of {segment.kind} {segment.id}: {exc}") from exc
-        text = texts.get(segment.id, "")
+        reading = chosen.get(segment.id)
+        text = reading.content if reading is not None else ""
         unit = page.model_dump(mode="json")
         unit["page_content"] = text
-        unit[SEGMENT_TARGET_KEY] = {"segment_id": segment.id, "level": segment.kind, "text": text}
+        unit[SEGMENT_TARGET_KEY] = {"segment_id": segment.id, "level": segment.kind, "text": text,
+                                    **({"input_reading_id": reading.id} if reading is not None and not getattr(reading, "provisional", False) else {})}
         files.append(picture.path)
         documents.append(unit)
     return files, documents
@@ -680,7 +688,8 @@ async def files_tool(
         if not library_path:
             raise ValueError("files source: a run on segments needs the project's path, and has none")
         files, documents = segment_work_units(
-            db_manager.get_database(library_path), selected_segment_ids, library_path
+            db_manager.get_database(library_path), selected_segment_ids, library_path,
+            input_reading=state.get("selected_segment_input_reading"),
         )
         logger.info(f"Files source tool: {len(files)} segment(s), each on its own picture")
         return {"files": files, "documents": documents, "count": len(files)}

@@ -174,13 +174,18 @@ extension ZoomableImagePreview {
 
     /// What the menu bar's Segment menu acts on (#5229): this pane's own verbs, nothing new.
     var segmentMenuTarget: SegmentMenuTarget {
-        SegmentMenuTarget(
+        let selected = documentId.map { selectedSegments($0) } ?? []  // read once for Add and Change Kind
+        return SegmentMenuTarget(
+            identity: "\(documentId ?? "")#\(ocrGeometry?.boxes.count ?? 0)",
             isEditing: isEditingSegments, selectionCount: regionSelection.count,
             toggleEditing: { windowState?.isEditingSegments.toggle() },
             canSelectAll: ocrGeometry?.boxes.isEmpty == false, selectAll: { selectAllGeometryForArmedTool() },
             selectSameKind: { selectSameKind() },
             nextDoubtful: { selectNextDoubtful() },
-            delete: { deleteSelectedRegions() }, join: { combineSelectedRegions() },
+            delete: { deleteSelectedRegions() },
+            duplicate: { duplicateSelectedSegments() }, copy: { _ = copySelectedSegments() }, cut: { cutSelectedSegments() },
+            paste: { pasteSegments() }, canPaste: { pasteboardHoldsSegments },
+            join: { combineSelectedRegions() },
             joinRows: { joinLinesInTheSameRow() },
             selectionHasBaselines: selectionHasBaselines, redraw: { redrawSelectedOutlines() },
             splitAtPoint: { splitSelectedLineAtLastPoint() },
@@ -188,14 +193,18 @@ extension ZoomableImagePreview {
             convertToBox: { convertSelectedToBox() },
             convertToLine: { convertSelected(to: "line") },
             convertToRegion: { convertSelected(to: "region") },
-            addVerb: documentId.flatMap { SegmentShapes.addLevel(for: selectedSegments($0)) },
+            addVerb: SegmentShapes.addLevel(for: selected),
             addDrawn: { addDrawnInSelection() },
+            canChangeKind: SegmentShapes.offersChangeKind(selected),
             makeRegion: { makeRegionFromSelectedLines() },
             ungroupRegion: { ungroupSelectedRegions() },
             cutWords: { cutWordsOnSelectedLines() },
             cutCharacters: { cutCharactersInSelectedWords() },
+            cutIntoLevels: SegmentCutter.Level.allCases.filter { SegmentCutter.isOffered($0, for: selected) },
+            cutInto: { cutSelection(into: $0) },
             hasBrokenWords: windowState?.brokenWords.isEmpty == false,
             joinBrokenWords: { joinBrokenWords() },
+            rotate90: { rotateSelectedLines() },
             addBaseline: { addBaselineToSelectedLines() },
             types: shownRegionTypes,
             attributeToLastHand: { attributeSelectedToLastHand() },

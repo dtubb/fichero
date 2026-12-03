@@ -8,7 +8,8 @@ import XCTest
 @MainActor
 final class TranscriptionFontWiringShapeTests: XCTestCase {
     func testTheFamilyIsOwnedPerLibraryAndInjectedByTheWorkspace() throws {
-        XCTAssertTrue(try AppSource.code("Models/LibraryManager.swift").contains("lazy var transcriptionFontStore = TranscriptionFontStore("))
+        XCTAssertTrue(try AppSource.code("Models/LibraryManager.swift")
+            .contains("lazy var transcriptionFontStore = TranscriptionFontStore("))
         let root = try AppSource.code("Views/Library/Workspace/LibraryWorkspaceRoot.swift")
         XCTAssertTrue(root.contains("await library.transcriptionFontStore.load()"))
         XCTAssertTrue(root.contains(".environment(library.transcriptionFontStore)"))
@@ -24,19 +25,28 @@ final class TranscriptionFontWiringShapeTests: XCTestCase {
     }
 
     func testSurfacesReadTheLibrarysFamily() throws {
-        XCTAssertTrue(try AppSource.code("Views/Reader/Page/ReaderLinesView.swift").contains("family: transcriptionFont?.family"))
+        XCTAssertTrue(try AppSource.code("Views/Reader/Page/Lines/ReaderLinesView.swift").contains("family: transcriptionFont?.family"))
         XCTAssertTrue(try AppSource.code("Views/Preview/ImageViewer/Regions/Zoomable/ZoomableImagePreviewMac+Regions.swift")
             .contains("overlay.transcriptionFamily = transcriptionFont?.family"))
         XCTAssertTrue(try AppSource.code("Views/Preview/ImageViewer/Regions/DocumentOverlayView.swift")
             .contains("family: overlay.transcriptionFamily"))
     }
 
+    /// Pane Options ▸ Font in the pane menu (owner 2026-11-28, over #7103's removal), on the transcription panes only.
     func testThePaneMenuOffersFontOnlyOnTranscriptionPanes() throws {
+        // Font is a Pane Option only where the pane offers it (#6741: Pane Options ▸ Font ▸).
+        XCTAssertEqual(PaneMenuEntries.paneOptions(offersFont: true, offersOrder: false), [.font])
+        XCTAssertEqual(PaneMenuEntries.paneOptions(offersFont: false, offersOrder: false), [])
         let menu = try AppSource.code("Views/Shell/PaneHead/PaneChromeMenu.swift")
-        XCTAssertTrue(menu.contains("if offersFont, let fontStore {"))
-        XCTAssertTrue(try AppSource.code("Views/Reader/Page/ReadingPaneView.swift").contains(".environment(\\.offersTranscriptionFont, true)"))
+        XCTAssertTrue(menu.contains("case .paneOptions: \"Pane Options\""))
+        XCTAssertTrue(menu.contains("TranscriptionFontMenu()"))
+        XCTAssertTrue(try AppSource.code("Views/Reader/TranscriptionFontMenu.swift").contains("Menu(\"Font\")"))
+        XCTAssertTrue(try AppSource.code("Views/Reader/Page/ReadingPaneView.swift")
+            .contains(".environment(\\.offersTranscriptionFont, true)"))
         XCTAssertTrue(try AppSource.code("Views/Shell/ContentView/Layout/ContentView+PreviewPaneHead.swift")
             .contains(".environment(\\.offersTranscriptionFont, true)"))
+        XCTAssertFalse(try AppSource.code("Views/Reader/ReaderToolbar.swift").contains("TranscriptionFontMenu()"),
+                       "the Font choice is in Pane Options, not a second copy in the bar")
     }
 
     func testTheScriptIsTheFirstOfTheSavedAnswers() {

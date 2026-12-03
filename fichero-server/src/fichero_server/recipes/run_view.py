@@ -17,7 +17,6 @@ import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import datetime
-import statistics
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field, model_validator
@@ -171,6 +170,8 @@ def step_timing(started: Optional[datetime], ended: Optional[datetime], work: li
     seconds: the time its page jobs ran; a step with no page jobs (names), its row's span."""
     from fichero_server.core.timeutil import ensure_utc
 
+    import statistics  # here, not at module level: this module loads at every app import (#7105)
+
     spans = _spans(work, now)
     if not spans and started is not None:
         spans = [(ensure_utc(started), ensure_utc(ended or now))]
@@ -185,6 +186,8 @@ def _kept_timing(kept: list[list[Any]]) -> tuple[StepTiming, list[tuple[datetime
     """A step with no job (Leave Out) timed from the runs it kept on the step (`spans`: [started, ended, pages]); each
     run's time is shared over its pages."""
     from fichero_server.core.timeutil import ensure_utc
+
+    import statistics  # here, not at module level: this module loads at every app import (#7105)
 
     spans = [(ensure_utc(datetime.fromisoformat(a)), ensure_utc(datetime.fromisoformat(b))) for a, b, _n in kept]
     pages = [(b - a).total_seconds() / n for (a, b), (_a, _b, n) in zip(spans, kept) for _ in range(n)]
@@ -368,6 +371,27 @@ async def _step_failure(db: Any, step: dict[str, Any]) -> Optional[dict[str, Any
     run = await get_activity_tracker(str(db.path)).store.get_workflow_run(step["child_id"])
     failure = getattr(run, "failure", None)
     return {**failure, "step": step.get("title") or failure.get("step")} if failure else None
+
+
+async def parked_failure(db: Any, job_id: str, status: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """The failure of the step run a recipe is parked on, when that run PAUSED for a cause (`llm/failure.PAUSES`), named for its
+    stage; None when the recipe is not parked on a run, or a person paused it (`activity.failure.credit-exhausted-pauses`, #6354)."""
+    from fichero_server.execution import jobs
+    from fichero_server.recipes import runner
+    from fichero_server.workflows.activity import get_activity_tracker
+
+    child = await asyncio.to_thread(runner._awaited_child, db, job_id)
+    run = await get_activity_tracker(str(db.path)).store.get_workflow_run(child) if child else None
+    if run is None or run.status != "paused":
+        return None
+    failure = run.failure
+    if not failure:  # a run paused before its row kept a failure says its cause in its reason's words
+        listed = await asyncio.to_thread(jobs.paused_failure, db, child, run.error)
+        failure = listed.model_dump(mode="json") if listed is not None else None
+    if not failure:
+        return None
+    title = next((s.get("title") for s in status.get("steps") or [] if s.get("child_id") == child), None)
+    return {**failure, "step": title or failure.get("step")}
 
 
 async def with_accounts(db: Any, status: dict[str, Any]) -> dict[str, Any]:

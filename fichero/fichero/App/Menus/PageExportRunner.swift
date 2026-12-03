@@ -45,6 +45,13 @@ enum PageExportRunner {
 
     // MARK: - The part with no UI in it
 
+    /// One thing the chosen format could not carry, as the report lists it.
+    struct Loss {
+        let what: String
+        let why: String
+        let count: Int
+    }
+
     /// Everything here is pure, so it can be tested without an engine, a
     /// window or a build destination.
     enum Text {
@@ -115,7 +122,7 @@ enum PageExportRunner {
         ///
         /// "Nothing was lost" is said OUT LOUD rather than by showing an empty
         /// list, because silence reads as "no report" and this is a report.
-        static func losses(_ items: [(what: String, why: String, count: Int)]) -> String {
+        static func losses(_ items: [Loss]) -> String {
             guard !items.isEmpty else { return "Nothing was lost: this format carried everything on the page." }
             let lines = items.map { item -> String in
                 let times = item.count > 1 ? " ×\(item.count)" : ""
@@ -161,7 +168,7 @@ enum PageExportRunner {
                 segmentCount: Int(choices.segmentCount)
             )
             let losses = Text.losses(result.losses.map {
-                (what: $0.what, why: $0.why, count: Int($0.count))
+                Loss(what: $0.what, why: $0.why, count: Int($0.count))
             })
             showReport(summary: summary, losses: [checked, losses].compactMap { $0 }.joined(separator: "\n\n"), url: url)
         } catch {
@@ -195,7 +202,7 @@ enum PageExportRunner {
                     passName: choices.passName, passBasis: choices.passBasis, orderName: choices.orderName,
                     readingKind: choices.readingKind, segmentCount: Int(choices.segmentCount)
                 )),
-                losses: [checked, Text.losses(result.losses.map { (what: $0.what, why: $0.why, count: Int($0.count)) })]
+                losses: [checked, Text.losses(result.losses.map { Loss(what: $0.what, why: $0.why, count: Int($0.count)) })]
                     .compactMap { $0 }.joined(separator: "\n\n"),
                 url: url
             )

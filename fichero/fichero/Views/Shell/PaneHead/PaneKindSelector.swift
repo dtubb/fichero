@@ -1,16 +1,13 @@
 import SwiftUI
 
-// MARK: - The two-level selector (R3)
+// MARK: - The head's far-left pane menu button (R3, #7103)
 
-/// Pane KIND, then the LENS within it — the control that makes a pane's type
-/// mutable in place.
+/// What a pane head knows about its pane: the KIND's name and icon, and the LENSES (views) within it. It draws the
+/// head's far-left button, the pane's icon, its name and a chevron, which opens the pane menu (`PaneChromeMenu`).
 ///
-/// Two menus rather than one flat list, because a lens is meaningless without
-/// its kind: "Map" means the reader's entity map here and the dataset's geo
-/// view there, and a single list of every lens in the app would be twenty rows
-/// that only make sense in pairs.
-///
-/// The kind choice is not here: it is Pane ▸ in the pane menu at the head's right (#6741).
+/// The kind choice is that menu's Pane ▸ (#6741) and the lenses are its View As ▸ (#7103): a lens is meaningless
+/// without its kind ("Map" is the reader's entity map here and the dataset's geo view there), so the views are
+/// listed under the pane they belong to, never as a second switcher beside the button.
 struct PaneKindSelector<Lens: Hashable & Identifiable>: View {
     let kindTitle: String
     let kindIcon: String
@@ -26,16 +23,13 @@ struct PaneKindSelector<Lens: Hashable & Identifiable>: View {
     /// keeps its browse/dataset/canvas sections (Daniel, 2026-08-23). Empty →
     /// one flat list.
     var lensSections: [(String, [Lens])] = []
-    /// What the pane is actually SHOWING, named beside the glyph (Daniel,
-    /// 2026-09-02: the reader head "never says WHAT is displayed — document
-    /// content, or which artifact"). The lens TITLE is not always the answer:
-    /// the Content lens can be pointed at a transcription, a translation or
-    /// one named artifact, and all four look identical without this. nil =
-    /// the pane has nothing more specific to say than its lens icon, and the
-    /// selector renders exactly as it did before.
+    /// What the pane is actually SHOWING (Daniel, 2026-09-02: the reader head "never says WHAT is displayed —
+    /// document content, or which artifact"). The lens TITLE is not always the answer: the Content lens can be
+    /// pointed at a transcription, a translation or one named artifact. Said in the button's tooltip and VoiceOver
+    /// value since #7103 took the view switcher off the head. nil = nothing more specific than the lens.
     var shownLabel: String?
-    /// #6458: the lens title in three forms (full, reader, lens name); the longest that fits is shown, the full form is the
-    /// tooltip and accessibility label. nil = the title is the lens name plus `shownLabel`, as before.
+    /// #6458: the lens title's forms; the full form (`tooltip`) is what the button's tooltip says. nil = the lens
+    /// name plus `shownLabel`.
     var titleForms: PaneTitleForms?
     /// Extra rows appended to the LENS menu below a divider — the reader's
     /// "Showing" submenu of representations and artifacts (Daniel,
@@ -46,61 +40,23 @@ struct PaneKindSelector<Lens: Hashable & Identifiable>: View {
     var extraLensMenu: (() -> AnyView)?
     @Binding var lens: Lens
 
-    // #4880: ONE ladder for every kind — Reader used to render a single
-    // merged icon (`collapsesKindIntoLens`, deleted) instead of this. That
-    // meant Reader's kind and view were one menu while Library/Preview kept
-    // two, and Reader had no separate view chooser to move its views into.
-    // The narrowest rung below still merges kind+lens into one icon when
-    // there truly isn't room for two — that is a WIDTH fallback every kind
-    // shares, not a per-kind mode.
+    /// The split, pin and close of the head this sits in (`PaneHead` sets it).
+    @Environment(\.paneMenuContext) private var menuContext
+
+    /// The head's far left (#7103): ONE button, the pane's icon, its name and a chevron, opening the pane menu. The
+    /// views this type lists are that menu's View As ▸; there is no separate view switcher beside it.
     var body: some View {
         BodyCount.tick("PaneKindSelector")
-        return adaptiveSelector
+        return PaneChromeMenu(
+            title: kindTitle, icon: kindIcon, shown: shownDescription, viewAs: viewAsMenu,
+            splitActions: menuContext.splitActions, isPinned: menuContext.isPinned,
+            closeTitle: menuContext.closeTitle, onClose: menuContext.onClose
+        )
     }
 
-    @ViewBuilder
-    private var adaptiveSelector: some View {
-        // Adaptive (Daniel, 2026-08-23): when the pane is tight the lens
-        // collapses to its ICON — the head can always be two glyphs on the
-        // left, one crumb icon in the middle, one glyph on the right.
-        ViewThatFits(in: .horizontal) {
-            selectorRow(lensIconOnly: false)
-            selectorRow(lensIconOnly: true)
-            // Narrowest rung (Daniel, 2026-08-23): kind and lens COLLAPSE
-            // into one control — the kind icon opens the lens menu. No
-            // `shownLabel` here: this rung exists because the head ran out of
-            // room, so it must stay the icon alone.
-            mergedRung(namesWhatIsShown: false)
-        }
-    }
-
-    /// The narrowest-width fallback: kind and lens collapse into ONE icon
-    /// that opens ONE menu (the maintainer, 2026-09-01 "one icon" ruling), used by
-    /// every kind once its normal two-control row no longer fits.
-    private func mergedRung(namesWhatIsShown: Bool) -> some View {
-        lensMenuContent {
-            HStack(spacing: 4) {
-                Label(kindTitle, systemImage: kindIcon)
-                    .font(.callout.weight(.medium))
-                    .labelStyle(.iconOnly)
-                if namesWhatIsShown, let shownLabel {
-                    Text(shownLabel)
-                        .font(.callout)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .frame(maxWidth: PaneKindSelectorMetrics.shownLabelMaxWidth,
-                               alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .help(shownLabel.map { "\(kindTitle) — showing \($0). Click to change." }
-            ?? "\(kindTitle) — choose what this pane shows")
-        .accessibilityLabel(shownLabel.map { "\(kindTitle), showing \($0)" } ?? kindTitle)
-    }
-
-    private func selectorRow(lensIconOnly: Bool) -> some View {
-        lensMenu(iconOnly: lensIconOnly)
+    /// The view on screen and, when the pane says more, what it shows (the reading, the artifact): for the tooltip.
+    private var shownDescription: String {
+        titleForms?.tooltip ?? shownLabel.map { "\(lensTitle(lens)), \($0)" } ?? lensTitle(lens)
     }
 
     /// One lens row: icon, title, and a trailing tick on the current lens
@@ -116,63 +72,6 @@ struct PaneKindSelector<Lens: Hashable & Identifiable>: View {
         } icon: {
             Image(systemName: lensIcon(option))
         }
-    }
-
-    private func lensMenu(iconOnly: Bool) -> some View {
-        lensMenuContent {
-            // Two literal branches, not an erased LabelStyle: calling
-            // makeBody by hand read Label's internal spacing environment
-            // outside an installed view (the Optional<CGFloat> fault storm,
-            // 2026-08-23 live).
-            if iconOnly {
-                Label(lensTitle(lens), systemImage: lensIcon(lens))
-                    .font(.callout)
-                    .labelStyle(.iconOnly)
-            } else if let titleForms {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 3) {
-                        titleLabel(titleForms.full)
-                        if let symbol = titleForms.symbol {
-                            Image(systemName: symbol).font(.caption)
-                        }
-                    }
-                    titleLabel(titleForms.middle)
-                    titleLabel(titleForms.short)
-                }
-            } else {
-                // Icon plus label plus, when the pane says what it is
-                // showing, its name too (#4880's "icon plus label plus
-                // chevron" — the chevron is the enclosing Menu's own).
-                HStack(spacing: 4) {
-                    Label(lensTitle(lens), systemImage: lensIcon(lens))
-                        .font(.callout)
-                        .labelStyle(.titleAndIcon)
-                    if let shownLabel {
-                        Text(shownLabel)
-                            .font(.callout)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .frame(maxWidth: PaneKindSelectorMetrics.shownLabelMaxWidth,
-                                   alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-        }
-        .accessibilityLabel(titleForms.map { "View: \($0.tooltip)" }
-            ?? shownLabel.map { "View: \(lensTitle(lens)), showing \($0)" }
-            ?? "View: \(lensTitle(lens))")
-        .help(titleForms.map { "\($0.tooltip). Click to change." }
-            ?? shownLabel.map { "\(lensTitle(lens)) — showing \($0). Click to change." }
-            ?? "Choose what this pane shows")
-    }
-
-    private func titleLabel(_ form: String) -> some View {
-        Label(form, systemImage: lensIcon(lens))
-            .font(.callout)
-            .labelStyle(.titleAndIcon)
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
     }
 
     /// The rows of the view menu, shared by the head's chooser and the pane menu's View As ▸.
@@ -215,16 +114,6 @@ struct PaneKindSelector<Lens: Hashable & Identifiable>: View {
             extraLensMenu()
         }
     }
-
-    private func lensMenuContent<L: View>(@ViewBuilder label: () -> L) -> some View {
-        Menu {
-            lensMenuItems
-        } label: {
-            label()
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-    }
 }
 
 /// A head's view chooser that hands its view list to the pane menu as View As ▸ (`panes.head.one-menu-button`).
@@ -235,13 +124,4 @@ protocol PaneViewChooser {
 
 extension PaneKindSelector: PaneViewChooser {
     var viewAsMenu: AnyView { AnyView(Menu("View As") { lensMenuItems }) }
-}
-
-/// The selector's own metric, kept out of `PaneHeadMetrics` because it is a
-/// property of this control rather than of the head's capsule geometry.
-enum PaneKindSelectorMetrics {
-    /// How much room the "what is shown" name may take before it truncates.
-    /// Wide enough for "Transcription — claude-opus-5", narrow enough that it
-    /// cannot squeeze the breadcrumb out of the head.
-    static let shownLabelMaxWidth: CGFloat = 190
 }

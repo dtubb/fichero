@@ -8,6 +8,7 @@ when it has no type of its own, and what the table does not name is `unexpected`
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from typing import Any, Literal, Optional, get_args
 
 from pydantic import BaseModel, Field
@@ -52,6 +53,17 @@ class ModelBrokenError(Exception):
         self.model = model
 
 
+class KindedFailure(RuntimeError):
+    """A failure whose caller already knows the table's kind (a far Job that ran out of GPU memory, a download that gave up on
+    the connection): `kind` is read by `typed_kind`; the message is for the log and the row."""
+
+    def __init__(self, message: str, kind: str | None = None) -> None:
+        super().__init__(message)
+        if kind is not None and kind not in KINDS:
+            raise ValueError(f"unknown failure kind {kind!r}")
+        self.kind = kind
+
+
 class FailureAction(BaseModel):
     kind: ActionKind
     control: Optional[str] = Field(default=None, description="`open-settings`: the control's id; `choose-folder`: the kept "
@@ -93,10 +105,18 @@ _LONG_QUOTED = re.compile(r"(['\"])[^'\"\n]{40,}\1")  # a long quoted string in 
 _URL_SECRET = re.compile(r"(?i)([?&](?:api[_-]?key|key|token|access_token|secret|sig|signature)=)[^&\s'\"]+")
 
 
-def redact(text: str) -> str:
+def names_pattern(names: Iterable[str]) -> re.Pattern[str] | None:
+    """One pattern for all of `names` (whole, any case, three letters or more, the longest first), or None when there are none.
+    A caller that redacts several texts builds it once and passes it to `redact`."""
+    kept = sorted({n.strip() for n in names if len(n.strip()) >= 3}, key=len, reverse=True)
+    return re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, kept)) + r")(?!\w)", re.IGNORECASE) if kept else None
+
+
+def redact(text: str, names: Iterable[str] | re.Pattern[str] | None = ()) -> str:
     """Text with what is private taken out: the home folder becomes `~`, every other `/…/` path `<path>`, a bearer header, a key
     shape, a `key=`/`token:` value and a document or page id `<redacted>`, and a long quoted string (a page's text or a model's
-    answer carried in an error message) `<text>`. Order matters: the home folder is named before paths are generalised."""
+    answer carried in an error message) `<text>`, and each of `names` (a person's name, three letters or more, whole, any case)
+    `<name>`. Order matters: the home folder is named before paths are generalised."""
     if not text:
         return ""
     out = _HOME.sub("~", text)
@@ -106,7 +126,9 @@ def redact(text: str) -> str:
     out = _SECRET_WORD.sub(lambda m: f"{m.group(1)}{m.group(2)}<redacted>", out)
     out = _ID_VALUE.sub(lambda m: f"{m.group(1)}{m.group(2)}<redacted>", out)
     out = _LONG_QUOTED.sub(lambda m: f"{m.group(1)}<text>{m.group(1)}", out)
-    return _KEY_SHAPE.sub("<redacted>", out)
+    out = _KEY_SHAPE.sub("<redacted>", out)
+    pattern = names if isinstance(names, re.Pattern) else names_pattern(names or ())
+    return pattern.sub("<name>", out) if pattern else out
 
 
 # --- the table -------------------------------------------------------------------------------------------------------------
@@ -114,6 +136,7 @@ def redact(text: str) -> str:
 _ICLOUD = ("stored in icloud", "not downloaded locally", ".icloud", "is in icloud")
 _MISSING_FILE = ("no such file", "file not found")
 _NETWORK = ("dns", "connection", "timeout", "timed out", "network", "unreachable")
+_MODEL_NOT_FOUND = ("model_not_found", "model not found", "unknown model")
 
 
 def _first_line(exc: BaseException | None, text: str) -> str:
@@ -178,16 +201,24 @@ def _provider_kind(exc: BaseException | None, text: str, status: int | None) -> 
     return None
 
 
-def kind_of(exc: BaseException | None, text: str = "") -> tuple[str, CloudRefusal | None]:
-    """The failure kind, and the typed refusal a refusal kind carries. The type of the exception decides first."""
+def typed_kind(exc: BaseException | None, text: str = "") -> tuple[str, CloudRefusal | None] | None:
+    """The kind an exception's own TYPE names, with a refusal kind's typed refusal; None when the type names none (`kind_of`)."""
     from fichero_server.execution.throttle import MemoryShortError
     from fichero_server.llm import (
-        AppleUnavailableError, EgressRefusedError, LocalOnlyViolationError, StructuredCallEmptyError, StructuredDecodeError,
+        AppleUnavailableError, EgressRefusedError, LocalOnlyViolationError, ProviderQuotaError, StructuredCallEmptyError,
+        StructuredDecodeError,
     )
     from fichero_server.llm.local_inference import LocalModelMemoryUnavailableError, LocalModelNotInstalledError
     from fichero_server.llm.spend import CloudSpendRefusedError
+    from fichero_server.workflows.circuit_breaker import ProviderRateLimitedError
+
+    from fichero_server.llm.model_downloads import DownloadInterrupted
 
     refusal = getattr(exc, "refusal", None)
+    if isinstance(exc, KindedFailure) and exc.kind:
+        return exc.kind, None
+    if isinstance(exc, DownloadInterrupted):
+        return "network", None
     if isinstance(exc, CloudSpendRefusedError):
         return "cap-refused", refusal
     if isinstance(exc, (EgressRefusedError, LocalOnlyViolationError)):
@@ -200,20 +231,32 @@ def kind_of(exc: BaseException | None, text: str = "") -> tuple[str, CloudRefusa
         return "model-broken", None
     if _of(exc, "ExportFolderGone"):
         return "export-folder-gone", None
-    if _library_closed(exc, text):
-        return "library-closed", None
     if isinstance(exc, (StructuredDecodeError, StructuredCallEmptyError)):
         return "model-error", None  # before the runtime-missing types: a decode error is an AppleUnavailableError subclass
     if isinstance(exc, AppleUnavailableError) or _of(exc, "LocalInferenceRuntimeMissingError", "KrakenRuntimeMissingError"):
         return "runtime-unavailable", None
+    if isinstance(exc, (ProviderRateLimitedError, ProviderQuotaError)):  # the breaker's errors and the quota error
+        kind = _provider_kind(exc, text, _status(exc, text))
+        return (kind, None) if kind else None
+    return None
+
+
+def kind_of(exc: BaseException | None, text: str = "") -> tuple[str, CloudRefusal | None]:
+    """The failure kind, and the typed refusal a refusal kind carries. The type of the exception decides first; then words about
+    the FILES, before any status or provider word (a missing `401.jpg` is a file, not a refused key)."""
+    typed = typed_kind(exc, text)
+    if typed is not None:
+        return typed
+    if _library_closed(exc, text):
+        return "library-closed", None
+    low = (text or (str(exc) if exc is not None else "")).lower()
+    if any(w in low for w in _ICLOUD) or any(w in low for w in _MISSING_FILE):
+        return "files-unavailable", None
     status = _status(exc, text)
     kind = _provider_kind(exc, text, status)
     if kind:
         return kind, None
-    low = (text or (str(exc) if exc is not None else "")).lower()
-    if any(w in low for w in _ICLOUD) or any(w in low for w in _MISSING_FILE):
-        return "files-unavailable", None
-    if status == 404 or any(w in low for w in ("model_not_found", "model not found", "unknown model")):
+    if status == 404 or any(w in low for w in _MODEL_NOT_FOUND):
         return "model-error", None
     if (status is not None and status >= 500) or "internal server error" in low or any(w in low for w in _NETWORK):
         return "network", None
@@ -362,6 +405,27 @@ def memory_pause_failure(paused: dict, *, step: str | None = None, done: int | N
     return failure
 
 
+def network_pause_failure(paused: dict, *, step: str | None = None, done: int | None = None,
+                          total: int | None = None) -> RunFailure:
+    """The failure a run PAUSED for a dropped connection carries (#6354): paused, not failed; Continue goes on from the first
+    page not done once the network is back."""
+    failure = _build("network", None, None, "", step=step, provider=paused["provider"], done=done, total=total)
+    name = failure.provider or "the provider"
+    failure.words = f"Fichero could not reach {name}, so the run is paused. Nothing was lost."
+    failure.fix = "Check the connection, then Continue; Fichero goes on from the first page not done."
+    failure.actions = [_a("resume")]
+    return failure
+
+
+def with_pages_kept(failure: dict, done: int | None, total: int | None) -> dict:
+    """A paused run's served failure, saying how many pages the run finished before it paused
+    (`activity.failure.partial-results-kept`): the count on `pages_done`/`pages_total` and in the words. No page done, no words."""
+    if not done:
+        return failure
+    kept = "The 1 page it finished is kept." if done == 1 else f"The {done} pages it finished are kept."
+    return {**failure, "pages_done": done, "pages_total": total, "words": f"{failure['words']} {kept}"}
+
+
 def _a(kind: str, control: str | None = None) -> FailureAction:
     return FailureAction(kind=kind, control=control)  # type: ignore[arg-type]
 
@@ -424,3 +488,58 @@ _WORDS: dict[str, Any] = {
         _a("report-bug"), _a("retry")),
 }
 
+
+# --- a page's reason, from the same table -----------------------------------------------------------------------------------
+
+#: kind -> the per-page `error_category`, hint and action that kind has had since #732 (`run.fail.kinds-table`): a page's reason
+#: is its kind's row here. A kind with no row says the table's own words and fix under its kind's name.
+_PAGE: dict[str, tuple[str, str, str]] = {
+    "no-credit": ("quota", "Provider quota or rate limit reached.", "Top up account or switch provider/model."),
+    "rate-limited": ("quota", "Provider quota or rate limit reached.", "Top up account or switch provider/model."),
+    "key-refused": ("auth", "Provider authentication failed.", "Update API key in Settings."),
+    "cap-refused": ("spend_refused", "A cloud spend cap refused this call.", "Raise the cap, or run past it once."),
+    "images-refused": ("egress_refused", "This project keeps its pages on this Mac.",
+                       "Allow cloud models for the project (one click, recorded), or choose a model on this Mac."),
+    "memory": ("memory", "This Mac does not have the memory for this model now.", "Close other work, or choose a smaller model."),
+    "model-missing": ("model_missing", "The model is not downloaded to this Mac.", "Download it in Settings, or choose another model."),
+    "runtime-unavailable": ("unavailable_in_this_build", "This runtime is not available in this build or on this Mac.",
+                            "Choose another model or runtime."),
+    "network": ("network", "Could not reach provider service.", "Check connectivity and provider status."),
+    "files-unavailable": ("file_unavailable", "Source files are not available locally.",
+                          "Copy the pages into the project, or download them from iCloud in Finder, then run again."),
+    "unexpected": ("unknown", "Provider call failed.", "Inspect detailed error and retry."),
+}
+
+
+def page_reason(exc: BaseException | None, text: str = "", *, typed_only: bool = False) -> dict[str, Any] | None:
+    """A failed page's `category`, `message` and `action`, with the `kind` they come from (and the typed `refusal` of a refusal
+    kind). `typed_only`: None unless the exception's own type names the kind."""
+    found = typed_kind(exc, text) if typed_only else kind_of(exc, text)
+    if found is None:
+        return None
+    kind, refusal = found
+    raw = text or (str(exc) if exc is not None else "")
+    low = raw.lower()
+    if kind in _PAGE:
+        category, message, action = _PAGE[kind]
+    else:
+        said = _build(kind, refusal, exc, text)
+        category, message, action = kind.replace("-", "_"), said.words, said.fix
+    if kind == "model-error" and (_status(exc, text) == 404 or any(w in low for w in _MODEL_NOT_FOUND)):
+        category, message, action = ("model_not_found", "Requested model is unavailable on this provider.",
+                                     "Choose a different model.")
+    elif kind == "network" and not any(w in low for w in _NETWORK):  # the provider answered, with a 5xx
+        category, message, action = "server", "Provider service error.", "Retry later or switch provider."
+    elif kind == "files-unavailable" and not any(w in low for w in _ICLOUD):
+        # #5019: a plain missing file is not an iCloud eviction; name the file and the folder, and nothing for an empty path.
+        named = re.search(r"['\"]([^'\"]+)['\"]", raw)
+        where = ""
+        if named:
+            folder, _, name = named.group(1).rpartition("/")
+            where = f" ({name} in {folder})" if folder else f" ({name})"
+        message = f"A source file could not be found at its recorded location{where}."
+        action = "Check the file still exists there (moved, renamed or folder access lost) and re-run."
+    out: dict[str, Any] = {"category": category, "message": message, "action": action, "kind": kind}
+    if refusal is not None:
+        out["refusal"] = refusal.model_dump()
+    return out

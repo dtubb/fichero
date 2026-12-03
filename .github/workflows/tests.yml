@@ -14,13 +14,35 @@ on:
   push:
     branches: ['lane-*', 'integration', 'train/**']
   workflow_dispatch:
+    inputs:
+      head:
+        description: 'The batch head (40-hex sha) the builder asks about; empty = the dispatched ref'
+        default: ''
+      key:
+        description: 'The builder key in the run name; empty = GitHub names the run'
+        default: ''
+      floor:
+        description: 'Floor probe: the deployment target to compile at; none = no probe'
+        type: choice
+        options: [none, '15.0', '14.0', '26.0', '18.0']
+        default: none
+      platform:
+        description: 'Floor probe: the platform'
+        type: choice
+        options: [macos, ios-simulator]
+        default: macos
 
 permissions:
   contents: read
 
+run-name: ${{ inputs.key && format('tests {0}', inputs.key) || '' }}
+
+# local.ci.dispatch-never-cancelled: a run the builder dispatches for a sha has a group of its own per sha, so no push and no
+# dispatch of another sha cancels it; only the push trigger cancels the run before it on the same ref, and never on
+# integration, where a running pass finishes (the engine and Swift jobs outlast the gap between pushes).
 concurrency:
-  group: tests-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/integration' }}  # integration: a running pass finishes (the engine takes ~25 min, pushes come faster); only the newest waiting run is kept
+  group: ${{ github.event_name == 'workflow_dispatch' && format('tests-sha-{0}', inputs.head || github.sha) || format('tests-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref != 'refs/heads/integration' }}
 
 jobs:
   changes:
@@ -34,6 +56,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.head }}  # empty: the event's own commit
           fetch-depth: 0
       - id: tiers
         run: |
@@ -50,24 +73,26 @@ jobs:
 
   # The Python tiers run on Linux (ci.python-tiers): Apple-only dependencies carry a darwin marker, so the same uv.lock
   # syncs here, and a test that needs macOS itself is marked macos_only, skipped here with its reason and run by
-  # engine-macos. The engine unit tier is split into eight jobs by test file, weighed by test count
-  # (scripts/ci_shard_tests.py). Python is the engine's own 3.12 (the repo's .python-version): a runner's default
+  # engine-macos. The engine unit tier is split into eighteen jobs by test file, weighed by the perf ratchet's stored test
+  # times (scripts/ci_shard_tests.py), so each job's tests take about the same time and the tier ends in about one job's time. Python is the engine's own 3.12 (the repo's .python-version): a runner's default
   # (3.14 on Linux, 3.15 on macOS) is not what ships, and onnxruntime has no 3.15 wheel.
   # Each pytest run: --timeout=300 per test (pytest-timeout, in the dev extra) with the gates' thread method, so a hang
   # ends the run with every thread's stack instead of the job's limit; -rfE names each failure in the summary.
   engine:
-    name: engine (${{ matrix.shard }}/8)
+    name: engine (${{ matrix.shard }}/18)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     needs: changes
     if: needs.changes.outputs.engine == 'true'
     continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -99,22 +124,30 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: fichero-server
         run: |
-          paths="$(python3 ../scripts/ci_shard_tests.py tests/unit ${{ matrix.shard }} 8)"
-          echo "shard ${{ matrix.shard }}/8: $(echo $paths | wc -w) files"
+          paths="$(python3 ../scripts/ci_shard_tests.py tests/unit ${{ matrix.shard }} 18)"
+          echo "shard ${{ matrix.shard }}/18: $(echo $paths | wc -w) files"
           uv run --frozen pytest $paths -q -rfE -p no:cacheprovider -m 'not macos_only' --timeout=300 --timeout-method=thread
 
   # The macos_only tests run on the Macs whatever this job says. When the engine cannot be installed on the hosted macOS
   # runner (no wheel for it, GitHub run 45666948572), the job says NOT RUN with the reason and is not red: a NOT RUN is
   # not a green either. Kept so it runs again by itself once it can install.
+  # Two legs, one per macOS (hosted.engine-macos-on-sequoia): macos-26 as before, macos-15 (Sequoia) new and always report-only
+  # (a red there never reaches train-gate) until the owner moves the floor's checks to required.
   engine-macos:
-    name: engine-macos (macos_only tests)
-    runs-on: macos-26
+    name: engine-macos (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     needs: changes
     if: needs.changes.outputs.engine == 'true'
-    continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
+    continue-on-error: ${{ matrix.os != 'macos-26' || !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red for macos-26 only: train-gate reads it
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -148,6 +181,8 @@ jobs:
     continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -178,6 +213,8 @@ jobs:
     continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -192,15 +229,25 @@ jobs:
     name: Swift build and unit tests
     needs: changes
     if: needs.changes.outputs.swift == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/integration' || startsWith(github.ref, 'refs/heads/train/'))
-    runs-on: macos-26
+    runs-on: xcode-27  # the image named for its Xcode: macOS 27, Xcode 27.x, arm64, 7 GB (hosted.swift-job-on-xcode-27)
     timeout-minutes: 90
-    continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
+    continue-on-error: true  # report-only until its first runs are read (hosted.swift-job-on-xcode-27); never a train's red
     env:
       XCODE_MAJOR: '27'  # the project's LastUpgradeCheck and deployment targets are 27: an older Xcode cannot build it
       DERIVED: ${{ github.workspace }}/.ci/DerivedData
       PACKAGES: ${{ github.workspace }}/.ci/SourcePackages
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
+      - name: Start the memory sampler
+        run: |
+          echo "SWIFT_JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+          (while true; do
+             vm_stat | awk -v t="$(sysctl -n hw.memsize)" '/page size of/ {ps=$8} /Pages (free|inactive|speculative)/ {gsub("\\.","",$NF); f+=$NF} END {print int((t - f*ps)/1048576)}' >> "$RUNNER_TEMP/mem_used_mb.txt"
+             sysctl -n vm.swapusage | awk '{gsub("M","",$6); print int($6)}' >> "$RUNNER_TEMP/swap_used_mb.txt"
+             sleep 5
+           done) >/dev/null 2>&1 &
       - name: Select Xcode
         id: xcode
         run: |
@@ -237,6 +284,57 @@ jobs:
           xcodebuild test-without-building -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
             -only-testing:FicheroTests -destination 'platform=macOS' -derivedDataPath "$DERIVED" \
             -clonedSourcePackagesDirPath "$PACKAGES" CODE_SIGNING_ALLOWED=NO | tail -n 200
+      - name: Minutes and peak memory
+        if: always()
+        run: |
+          mins=$(( ($(date +%s) - ${SWIFT_JOB_START:-$(date +%s)}) / 60 ))
+          mem=$(sort -n "$RUNNER_TEMP/mem_used_mb.txt" 2>/dev/null | tail -1)
+          swap=$(sort -n "$RUNNER_TEMP/swap_used_mb.txt" 2>/dev/null | tail -1)
+          {
+            echo "### Swift job on macOS $(sw_vers -productVersion)"
+            echo "- minutes: ${mins}"
+            echo "- peak memory in use: ${mem:-unknown} MB of $(( $(sysctl -n hw.memsize) / 1048576 )) MB"
+            echo "- peak swap in use: ${swap:-unknown} MB"
+            echo "- Xcodes on the image: $(ls -d /Applications/Xcode*.app 2>/dev/null | xargs -n1 basename | tr '\n' ' ')"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # hosted.floor-probe-job: started by hand with a floor and a platform. Compiles at that floor and changes no file in the
+  # tree: the deployment target is a build setting on the command line, and the client package's `platforms` is edited in this
+  # run's own checkout only. The count and the list of places go to the job summary. Report-only: it never fails the workflow.
+  floor-probe:
+    name: floor-probe (${{ inputs.platform }} ${{ inputs.floor }})
+    if: github.event_name == 'workflow_dispatch' && inputs.floor != 'none'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select Xcode
+        run: |
+          app="$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$app/Contents/Developer"
+          xcodebuild -version
+      - name: Compile at the floor
+        env:
+          FLOOR: ${{ inputs.floor }}
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          if [ "$PLATFORM" = "macos" ]; then
+            dest='platform=macOS'; setting="MACOSX_DEPLOYMENT_TARGET=$FLOOR"
+            sed -i '' -E "s/\.macOS\(\"[0-9.]+\"\)/.macOS(\"$FLOOR\")/" fichero/fichero-api-client/Package.swift
+          else
+            dest='generic/platform=iOS Simulator'; setting="IPHONEOS_DEPLOYMENT_TARGET=$FLOOR"
+            sed -i '' -E "s/\.iOS\(\"[0-9.]+\"\)/.iOS(\"$FLOOR\")/" fichero/fichero-api-client/Package.swift
+          fi
+          xcodebuild build -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -destination "$dest" \
+            -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO "$setting" > "$RUNNER_TEMP/build.log" 2>&1 || true
+      - name: Count what is missing
+        env:
+          FLOOR: ${{ inputs.floor }}
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          echo "### Floor probe: $PLATFORM $FLOOR" >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/floor_probe.py "$RUNNER_TEMP/build.log" --markdown >> "$GITHUB_STEP_SUMMARY" || true
 
   train-gate:
     name: train-gate

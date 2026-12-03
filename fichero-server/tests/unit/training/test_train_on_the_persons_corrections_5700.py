@@ -18,9 +18,10 @@ def _lines(db, doc):
                   key=lambda s: s.id)
 
 
-def test_the_set_holds_only_the_lines_a_person_corrected(client, db, tmp_path, notebook):  # noqa: F811
+def test_the_set_holds_only_the_lines_a_person_corrected(client, db, tmp_path, notebook, monkeypatch):  # noqa: F811
     """WHY: Kraken fine-tuned on a model's own lines learns the model's mistakes; the person's corrections are the
     only ground truth. A line nobody corrected must stay out, and the manifest must say a person checked these."""
+    monkeypatch.setattr("fichero_server.training.held_out.SHARE", 10**9)  # the page is not drawn held out (#6969)
     page = _page(db, tmp_path, "SM_NPQ_C09_001", notebook)
     lines = _lines(db, page)
     assert len(lines) > 2

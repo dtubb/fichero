@@ -2239,12 +2239,54 @@ def _render_search_results(data: Any) -> str:
     return "\n".join(lines)
 
 
-@app.command()
+activity_app = typer.Typer(help="Show recent workflow activity, the jobs, and a failed run's bug report.")
+app.add_typer(activity_app, name="activity")
+
+
+@activity_app.callback(invoke_without_command=True)
 def activity(
     ctx: typer.Context, limit: int = typer.Option(50, "--limit")
 ) -> None:
     """Show recent workflow activity."""
-    _invoke(ctx, lambda c: c.recent_activity(limit=limit))
+    if ctx.invoked_subcommand is None:
+        _invoke(ctx, lambda c: c.recent_activity(limit=limit))
+
+
+@activity_app.command("jobs")
+def activity_jobs(ctx: typer.Context) -> None:
+    """List the jobs. Each one that failed, or paused for a cause, also says why, the fix and the commands."""
+    try:
+        with _client(ctx) as client:
+            listed = client.background_jobs()
+    except FicheroError as exc:
+        _report_fichero_error(ctx, exc)
+    typer.echo(render(listed, as_json=ctx.obj["json"]))
+    for job in listed.get("jobs") or []:
+        if job.get("state") in ("failed", "paused") and (failure := run_failure.of(job)):
+            said = run_failure.words(failure, str(job.get("id")), paused=job.get("state") == "paused")
+            typer.secho(f"{job.get('id')}: {said}", fg=typer.colors.RED, err=True)
+    # A recipe run parked on a step paused for a cause is a live block of the summary, not a row of the list.
+    for block in (listed.get("activity") or {}).get("live") or []:
+        failure = block.get("failure")
+        if isinstance(failure, dict) and failure.get("kind"):
+            said = run_failure.words(failure, str(block.get("id")), paused=True)
+            typer.secho(f"{block.get('id')}: {said}", fg=typer.colors.RED, err=True)
+
+
+@activity_app.command("bug-report")
+def activity_bug_report(
+    ctx: typer.Context,
+    job_id: str = typer.Argument(..., help="The failed run's id."),
+    out: Path = typer.Option(..., "--out", help="The file the report is written to, as JSON."),
+) -> None:
+    """Write a failed run's bug report (title, body, attachments) to a file on this computer. Nothing is sent anywhere."""
+    try:
+        with _client(ctx) as client:
+            report = client.job_bug_report(job_id)
+    except FicheroError as exc:
+        _report_fichero_error(ctx, exc)
+    out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    typer.echo(f"Wrote the bug report to {out}")
 
 
 # -- docs ------------------------------------------------------------------
@@ -2504,6 +2546,7 @@ def _poll_until_terminal(
     *,
     timeout_seconds: float = _DEFAULT_WAIT_TIMEOUT_SECONDS,
     fallback_workflow_id: str | None = None,
+    stop_on: tuple[str, ...] = (),
 ) -> Any:
     """Block until the workflow truly stops, then return a status payload.
 
@@ -2555,6 +2598,8 @@ def _poll_until_terminal(
         except FicheroError as exc:
             if exc.status_code != 404:
                 raise
+        if _status_word(last_status) in stop_on:  # a caller's own stop (the MCP's: "paused")
+            return last_status
         time.sleep(_POLL_INTERVAL_SECONDS)
 
     raise FicheroError(
@@ -2568,7 +2613,7 @@ def _poll_until_terminal(
 def _status_word(status: Any) -> str:
     """The run's status in a word, not its whole state (that dump ran to a megabyte, #5393)."""
     value = status.get("status") if isinstance(status, dict) else getattr(status, "status", None)
-    return str(value or "unknown")
+    return str(getattr(value, "value", value) or "unknown")  # the typed status is an enum: its value, not its name
 
 
 def _merge_terminal_payload(
@@ -4252,7 +4297,7 @@ def workflow_status(
     ctx: typer.Context,
     thread_id: str = typer.Argument(..., help="Thread ID to inspect."),
 ) -> None:
-    """Show the current status of a workflow execution thread. A run that failed also says why, the fix and the commands."""
+    """Show the current status of a workflow execution thread. A run that failed also says why, the fix and the commands, and exits 1."""
     try:
         with _client(ctx) as client:
             status = client.execution_status(thread_id)
@@ -4261,6 +4306,7 @@ def workflow_status(
     typer.echo(render(status, as_json=ctx.obj["json"]))
     if failure := run_failure.of(status):
         typer.secho(run_failure.words(failure, thread_id), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=run_failure.EXIT_CODE)
 
 
 @workflow_app.command("stop")

@@ -4,6 +4,7 @@ the whole venv is copied to `<workroot>/jcodemunch/venv` and `<workroot>/bin/jco
 python. Everything here is optional: no setting, no install or a failed copy means a worker that greps, never a refusal."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -103,12 +104,23 @@ def index_args(root, server: str, worktree) -> list[str]:
 def index_prefix(root, worktree) -> str:
     """Shell to run as the worker before the session: each provided server's index over the worktree. A failed build prints
     which server and exits INDEX_FAILED, so the session never starts without its index."""
-    out = ""
+    # 2026-11-27: an unchanged tree still took 40-50 s to index (every file walked and hashed; longer at load 80-100), so each
+    # session start waited ~2 min. A build is skipped when the tree's HEAD and status match the last good build's, stamped in the
+    # tree's own git dir (it goes with the tree). ponytail: an index deleted by hand under an unchanged tree is not rebuilt until it changes
+    wt = shlex.quote(str(worktree))
+    # 2026-11-28: seven spec lanes' first builds at once took 8+ min each at load 120, and the loop gave their starts up. One build
+    # at a time per worker user (one lock in its home); a start waiting here is still a live start to the loop (its process lives)
+    # (no lockf, or no writable home: no lock, never a failed build)
+    out = 'lk=; command -v lockf >/dev/null 2>&1 && [ -d "$HOME" ] && [ -w "$HOME" ] && lk="lockf -k $HOME/.fichero-index.lock"; '
+
     for server in INDEX_SERVERS:
         w = wrapper(root, server)
         if w:
             args = " ".join(shlex.quote(x) for x in index_args(root, server, worktree))
-            out += f"{shlex.quote(w)} {args} >/dev/null 2>&1 || {{ echo 'index build failed: {server}' >&2; exit {INDEX_FAILED}; }}; "
+            stamp = f'"$(git -C {wt} rev-parse --absolute-git-dir)/{server}-index.stamp"'
+            key = f'"$({{ git -C {wt} rev-parse HEAD; git -C {wt} status --porcelain; }} 2>/dev/null | shasum | cut -c1-40)"'
+            out += (f"k={key}; [ \"$(cat {stamp} 2>/dev/null)\" = \"$k\" ] || {{ $lk {shlex.quote(w)} {args} >/dev/null 2>&1 && echo \"$k\" > {stamp} || "
+                    f"{{ echo 'index build failed: {server}' >&2; exit {INDEX_FAILED}; }}; }}; ")
     return out
 
 
@@ -119,17 +131,12 @@ def owner_binary(root) -> str:
     return str(p) if p and p.is_file() else ""
 
 
-def outlines(binary: str, repo_dir: str, files: list[str], timeout_s: float = 60.0) -> dict[str, list[str]] | None:
-    """{file: ["name (line)", ...]} for the given files, from a stdio MCP call to the server's get_file_outline; a file the
-    tree lacks is dropped. None when the server cannot answer or the repo is not indexed (the caller reads outlines by regex)."""
-    if not binary:
-        return None
-    try:
-        p = subprocess.Popen([binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                             env={**os.environ, "JCODEMUNCH_DEFAULT_FORMAT": "json"})
-    except OSError:
-        return None
-    guard = threading.Timer(timeout_s, p.kill)  # a hung server costs a grep, never the verb
+@contextlib.contextmanager
+def _mcp(binary: str, timeout_s: float, env: dict | None = None):
+    """A stdio MCP session with the server `binary`: yields `call(method, params) -> result`, the handshake done. A server that
+    has not finished by `timeout_s` is killed (a hung server costs a grep, never the verb). Raises OSError when it cannot start or closes its output."""
+    p = subprocess.Popen([binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env)
+    guard = threading.Timer(timeout_s, p.kill)
     guard.start()
     n = [0]
 
@@ -143,26 +150,48 @@ def outlines(binary: str, repo_dir: str, files: list[str], timeout_s: float = 60
                 return r["result"]
         raise OSError("the server closed its output")
 
-    def tool(name: str, **args) -> dict:
-        return json.loads(call("tools/call", {"name": name, "arguments": args})["content"][0]["text"])
-
     try:
         call("initialize", {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "builder", "version": "1"}})
         p.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
         p.stdin.flush()
-        found = tool("resolve_repo", path=str(repo_dir))
-        if not found.get("indexed"):
-            return None
-        repo = found["repo"]
-        files = [f for f in dict.fromkeys(files) if (Path(repo_dir) / f).is_file()]
-        if not files:
-            return None
-        outlines = tool("get_file_outline", repo=repo, file_paths=files).get("results", [])
-        by_file = {o.get("file"): [f"{x['name']} ({x['line']})" for x in o.get("symbols", [])[:12]] for o in outlines}
-        return {f: by_file[f] for f in files if f in by_file}
-    except (OSError, ValueError, KeyError, IndexError, TypeError):
-        return None
+        yield call
     finally:
         guard.cancel()
         p.kill()
         p.wait()
+
+
+def outlines(binary: str, repo_dir: str, files: list[str], timeout_s: float = 60.0) -> dict[str, list[str]] | None:
+    """{file: ["name (line)", ...]} for the given files, from a stdio MCP call to the server's get_file_outline; a file the
+    tree lacks is dropped. None when the server cannot answer or the repo is not indexed (the caller reads outlines by regex)."""
+    if not binary:
+        return None
+    try:
+        with _mcp(binary, timeout_s, {**os.environ, "JCODEMUNCH_DEFAULT_FORMAT": "json"}) as call:
+            def tool(name: str, **args) -> dict:
+                return json.loads(call("tools/call", {"name": name, "arguments": args})["content"][0]["text"])
+
+            found = tool("resolve_repo", path=str(repo_dir))
+            if not found.get("indexed"):
+                return None
+            repo = found["repo"]
+            files = [f for f in dict.fromkeys(files) if (Path(repo_dir) / f).is_file()]
+            if not files:
+                return None
+            outlines = tool("get_file_outline", repo=repo, file_paths=files).get("results", [])
+            by_file = {o.get("file"): [f"{x['name']} ({x['line']})" for x in o.get("symbols", [])[:12]] for o in outlines}
+            return {f: by_file[f] for f in files if f in by_file}
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return None
+
+
+def answers(root, timeout_s: float = 60.0) -> bool:
+    """The copied code-index server answers an MCP initialize and lists `search_symbols` within `timeout_s`
+    (local.speed.worker-starts-with-the-code-index-loaded). False when none is provided, it does not answer, or the tool is missing."""
+    if not (w := wrapper(root)):
+        return False
+    try:
+        with _mcp(w, timeout_s) as call:
+            return any(t.get("name") == "search_symbols" for t in call("tools/list", {})["tools"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False

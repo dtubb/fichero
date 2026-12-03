@@ -94,10 +94,41 @@ struct SegmentDrawLevelTests {
         #expect(SegmentShapes.noRegionNotice == "This line is in no region")
     }
 
-    @Test("Change Kind turns a region into a line and a line into a region, and offers nothing for a word")
+    @Test("Change Kind: a region becomes a line, a line a region or a word, a word a line")
     func changeKind() {
-        #expect(SegmentShapes.changedKind(of: segment("r", kind: "region", rect: [0, 0, 1, 1])) == "line")
-        #expect(SegmentShapes.changedKind(of: segment("l", kind: "line", rect: [0, 0, 1, 1])) == "region")
-        #expect(SegmentShapes.changedKind(of: segment("w", kind: "word", rect: [0, 0, 1, 1])) == nil)
+        #expect(SegmentShapes.changedKinds(of: segment("r", kind: "region", rect: [0, 0, 1, 1])) == ["line"])
+        #expect(SegmentShapes.changedKinds(of: segment("l", kind: "line", rect: [0, 0, 1, 1])) == ["region", "word"])
+        #expect(SegmentShapes.changedKinds(of: segment("w", kind: "word", rect: [0, 0, 1, 1])) == ["line"])
+        #expect(SegmentShapes.changedKinds(of: segment("c", kind: "character", rect: [0, 0, 1, 1])).isEmpty)
+    }
+
+    @Test("Change Kind offers a kind every selected segment is or can become; none for a character or an empty selection")
+    func changeKindOffered() {
+        let region = segment("r", kind: "region", rect: [0, 0, 1, 1])
+        let line = segment("l", kind: "line", rect: [0, 0, 1, 0.1])
+        let word = segment("w", kind: "word", rect: [0, 0, 0.1, 0.1])
+        let character = segment("c", kind: "character", rect: [0, 0, 0.1, 0.1])
+        #expect(SegmentShapes.offersChangeKind([region]))
+        #expect(SegmentShapes.offersChangeKind([word]))
+        #expect(SegmentShapes.offersChangeKind([region, line]))
+        #expect(SegmentShapes.changeKinds(for: [region, line]) == ["region", "line"])
+        #expect(SegmentShapes.changeKinds(for: [line]) == ["region", "word"])
+        #expect(SegmentShapes.changeKinds(for: [line, word]) == ["line", "word"])
+        #expect(SegmentShapes.changeKinds(for: [region, word]) == ["line"])
+        #expect(!SegmentShapes.offersChangeKind([line, character]))
+        #expect(!SegmentShapes.offersChangeKind([]))
+        #expect(!SegmentMenuTarget(
+            isEditing: true, selectionCount: 1, toggleEditing: {}, canSelectAll: true, selectAll: {}, delete: {}, join: {},
+            selectionHasBaselines: false, redraw: {}, apply: { _ in }
+        ).canChangeKind)
+    }
+
+    @Test("the parent line of a line made a word is the other line holding most of it, never itself")
+    func wordParent() {
+        let outer = segment("outer", kind: "line", rect: [0.1, 0.1, 0.8, 0.1])
+        let signature = segment("sig", kind: "line", rect: [0.2, 0.11, 0.2, 0.05])
+        let far = segment("far", kind: "line", rect: [0.1, 0.6, 0.8, 0.1])
+        #expect(SegmentShapes.wordParent(for: signature, among: [outer, signature, far])?.id == "outer")
+        #expect(SegmentShapes.wordParent(for: signature, among: [signature, far]) == nil)
     }
 }

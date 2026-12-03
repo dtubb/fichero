@@ -221,4 +221,36 @@ final class ArtifactStoreTests: XCTestCase {
         let requests = MockTransportURLProtocol.recorded()
         XCTAssertEqual(requests.count, 1, "only the PUT — no list re-fetch")
     }
+
+    // MARK: - apply: a deleted artifact leaves in place (#4824)
+
+    private static func deletedEvent(artifactIds: [String], documentIds: [String]) throws -> ChangeEvent {
+        let payload: [String: Any] = [
+            "type": "artifact.deleted", "actor": "test",
+            "artifact_ids": artifactIds, "document_ids": documentIds
+        ]
+        return try JSONDecoder().decode(ChangeEvent.self, from: JSONSerialization.data(withJSONObject: payload))
+    }
+
+    /// An `artifact.deleted` event names the artifact it removed, so the store drops that one row as the
+    /// event arrives and asks the engine for nothing.
+    func testADeletedEventRemovesTheNamedRowInPlaceWithNoRefetch() async throws {
+        let store = await Self.storeWithTwoArtifacts()
+
+        store.apply(try Self.deletedEvent(artifactIds: ["art-1"], documentIds: ["doc-1"]))
+
+        XCTAssertEqual(store.items.map(\.id), ["art-2"], "the named row is gone as the event is applied")
+        try await Task.sleep(for: .seconds(1))  // longer than the reload debounce
+        XCTAssertEqual(MockTransportURLProtocol.recorded().count, 0, "no list re-fetch for a delete the event names")
+    }
+
+    /// A page child's artifact shows under its parent's scope (include descendants); its delete event
+    /// names the page, not the scope document, and the row still leaves.
+    func testADeletedEventForAnotherDocumentStillRemovesARowTheStoreHolds() async throws {
+        let store = await Self.storeWithTwoArtifacts()
+
+        store.apply(try Self.deletedEvent(artifactIds: ["art-2"], documentIds: ["page-9"]))
+
+        XCTAssertEqual(store.items.map(\.id), ["art-1"])
+    }
 }

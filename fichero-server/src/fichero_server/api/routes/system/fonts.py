@@ -69,7 +69,19 @@ async def list_fonts() -> BundledFontList:
     return BundledFontList(items=items, count=len(items))
 
 
-@router.get("/{name}")
+#: The reply is the file's bytes, never JSON; declared so the generated client has a binary body (#5263).
+_FILE_RESPONSES = {
+    200: {
+        "description": "The font file (font/otf) or its licence (text/plain).",
+        "content": {
+            "font/otf": {"schema": {"type": "string", "format": "binary"}},
+            "text/plain": {"schema": {"type": "string", "format": "binary"}},
+        },
+    },
+}
+
+
+@router.get("/{name}", response_class=FileResponse, responses=_FILE_RESPONSES)
 async def font_file(name: str) -> FileResponse:
     """One bundled font file, or its licence."""
     media_type = _SERVED.get(name)

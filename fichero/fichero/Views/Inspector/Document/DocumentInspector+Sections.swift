@@ -56,7 +56,8 @@ extension DocumentInspector {
         // Source section = a Content / Outline mode toggle (#3440). The native
         // document Outline is a hierarchy mode within Source, not a new tab.
         // A selected folder's Source is the folder's own, not its first file's (#5300).
-        withInspectorBar(doc) { SourceSectionView(document: doc) }
+        // It draws its own bar, Metadata · Filter for the mode shown (`panes.chrome.one-filter-pattern`).
+        SourceSectionView(document: doc)
     }
 
     @ViewBuilder
@@ -128,12 +129,13 @@ private struct DocumentInspectorImageEditsTab: View {
     @Environment(StorageService.self) private var storageService
     @State private var model = ImageEditorModel()
 
-    @Environment(DocumentStore.self) private var documentStore
+    /// Optional: the inspector column does not inherit the window's environment (#4703).
+    @Environment(DocumentStore.self) private var documentStore: DocumentStore?
     @State private var showThroughFailure: String?
 
     var body: some View {
         VStack(spacing: 0) {
-            if ShowThroughOnly.isMarked(document) {
+            if let documentStore, ShowThroughOnly.isMarked(document) {
                 ShowThroughPageRow(
                     page: document, documents: documentStore.currentDocuments, store: documentStore, failure: $showThroughFailure)
                     .padding(10)

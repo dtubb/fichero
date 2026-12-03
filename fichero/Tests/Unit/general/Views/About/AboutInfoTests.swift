@@ -125,4 +125,56 @@ final class AboutInfoTests: XCTestCase {
         )
         XCTAssertTrue(about.contains("Build: 2b9b216c34"))
     }
+
+    // MARK: build detail lines (#7107)
+
+    private func devInfo(dirty: String? = "NO") -> [String: Any] {
+        ["FicheroBuildSHA": "2b9b216c34", "FicheroBuildBranch": "integration",
+         "FicheroBuildDate": "2026-11-28T09:30:00Z", "FicheroBuildDirty": dirty as Any,
+         "FicheroBuildConfiguration": "Dev Local"]
+    }
+
+    func testNonReleaseBuildShowsCommitBranchDateTreeAndConfiguration() {
+        let lines = AboutInfo.buildDetailLines(info: devInfo(), engineVersion: "2026.11.27")
+        XCTAssertEqual(lines, [
+            "Build 2b9b216c34 on integration",
+            "Built 2026-11-28T09:30:00Z (Dev Local)",
+            "Tree: clean",
+            "Server 2026.11.27"
+        ])
+    }
+
+    func testDirtyTreeIsNamed() {
+        let lines = AboutInfo.buildDetailLines(info: devInfo(dirty: "YES"), engineVersion: nil)
+        XCTAssertTrue(lines.contains("Tree: uncommitted changes"))
+        XCTAssertFalse(lines.contains { $0.hasPrefix("Server") })
+    }
+
+    func testReleaseBuildShowsOnlyTheCommit() {
+        var info = devInfo()
+        info["FicheroBuildConfiguration"] = "Release"
+        XCTAssertEqual(AboutInfo.buildDetailLines(info: info, engineVersion: nil),
+                       ["Build 2b9b216c34"])
+    }
+
+    func testNoStampShowsNothing() {
+        XCTAssertEqual(AboutInfo.buildDetailLines(info: [:], engineVersion: nil), [])
+    }
+
+    func testSupportHeaderCarriesTheBuildDetail() {
+        let about = SupportLogs.aboutText(
+            version: "1", build: "2", tier: "dev", osVersion: "27", model: "m", physicalMemory: 1,
+            freeDisk: "1 GB", date: Date(timeIntervalSince1970: 0), buildSha: "2b9b216c34",
+            buildDetail: ["Build 2b9b216c34 on integration", "Tree: clean"]
+        )
+        XCTAssertTrue(about.contains("Build 2b9b216c34 on integration"))
+        XCTAssertTrue(about.contains("Tree: clean"))
+    }
+
+    func testOutsideGitTheStampedValuesSayUnknown() {
+        let info: [String: Any] = ["FicheroBuildSHA": "unknown", "FicheroBuildBranch": "unknown",
+                                   "FicheroBuildDate": "2026-11-28T09:30:00Z", "FicheroBuildDirty": "NO",
+                                   "FicheroBuildConfiguration": "Dev Local"]
+        XCTAssertEqual(AboutInfo.buildDetailLines(info: info, engineVersion: nil).first, "Build unknown on unknown")
+    }
 }

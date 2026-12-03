@@ -239,6 +239,7 @@ def page_from_library(
                 language=row.language,
                 script=row.script,
                 direction=row.direction,
+                orientation=row.orientation,
                 readings=[(i.kind, i.content) for i in items],
                 ref=row.id,
                 parent_ref=row.parent_segment_id if row.parent_segment_id in ids else None,

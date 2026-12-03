@@ -80,7 +80,7 @@ struct ModelsWindowLayoutTests {
     @Test("the Inspector says a model's size, fits-here, account, what is using it and its newest failure; '—' where nothing measures")
     func inspectorLines() {
         let lines = ModelsWindowModel.inspectorLines(for: broken)
-        #expect(lines.map(\.label) == ["Name", "Where", "Size", "Fits here", "Account", "Using now", "Last failed"])
+        #expect(lines.map(\.label) == ["Name", "Where", "Runs on", "Cost", "Size", "Fits here", "Account", "Using now", "Last failed"])
         #expect(lines.first { $0.label == "Size" }?.value == "—")
         #expect(lines.first { $0.label == "Last failed" }?.value == "Model failed to load")
         #expect(ModelsWindowModel.inspectorLines(for: kraken).first { $0.label == "Using now" }?.value == "kraken-lines")

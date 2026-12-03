@@ -1,5 +1,6 @@
 """dev-workflows.run.nightly-build (#6665): one dev build a night, of one frozen sha.
 
+Each part's whole output is kept as a log file per night (keep_log); its journal row names the path.
 Pure rules first (the night's window, a lane's median land time, the order of the parts), then the real runners that the loop
 hands to `run_night`; the tests give it fakes and a fake clock. Nothing here builds in the loop's own checkout."""
 from __future__ import annotations
@@ -7,19 +8,22 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import shutil
 import statistics
 import subprocess
 import sys
 import threading
 from pathlib import Path
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Callable
 
 from fichero_builder import client, journal
 
+LOG_DAYS = 7  # a night's whole part logs (state/nightly/logs/NIGHT/PART.log) are kept this many days
+BUILD_LOG_LINES = (" error: ", "failed", ".xcresult")  # the lines of the app build's log that a red row keeps beside its tail
 KEYS = ("no_new_steps_at", "freeze_at", "check_runner", "build_machine", "smoke_machine", "publish", "check_footprint_mb")
-OPTIONAL = {"notarize_timeout_min": 90}  # local.nightly.notarize-own-timeout
+OPTIONAL = {"notarize_timeout_min": 90, "smoke_fallbacks": ()}  # local.nightly.notarize-own-timeout
 BUILD_S = 7200  # the DMG part's build budget; notarization (the app and the DMG, two round trips) gets its own on top (notarize_budget_s)
 NOTARY_POLL_S = 20  # scripts/notarize.sh polls `notarytool info` this often (FICHERO_NOTARY_POLL_SECONDS)
 
@@ -41,6 +45,7 @@ class Cfg:
     publish: str
     check_footprint_mb: int
     notarize_timeout_min: int = 90  # [nightly].notarize_timeout_min: each notarization's own submit-then-poll budget, beside the build's
+    smoke_fallbacks: tuple = ()  # [nightly].smoke_fallbacks: machines with a GUI session the smoke falls to, in order, when smoke_machine is down (then "local")
 
 
 def _hm(key: str, text: str) -> tuple[int, int]:
@@ -65,8 +70,23 @@ def load(rules: dict) -> Cfg | None:
     nt = n.get("notarize_timeout_min", OPTIONAL["notarize_timeout_min"])
     if not isinstance(nt, int) or nt <= 0:
         raise ValueError("[nightly].notarize_timeout_min must be a whole number of minutes above 0")
+    fb = n.get("smoke_fallbacks", OPTIONAL["smoke_fallbacks"])
+    if not isinstance(fb, (list, tuple)) or not all(isinstance(m, str) and m for m in fb):
+        raise ValueError("[nightly].smoke_fallbacks must be a list of machines")
     return Cfg(_hm("no_new_steps_at", n["no_new_steps_at"]), _hm("freeze_at", n["freeze_at"]), n["check_runner"], n["build_machine"],
-               n["smoke_machine"], n["publish"], int(n["check_footprint_mb"]), nt)
+               n["smoke_machine"], n["publish"], int(n["check_footprint_mb"]), nt, tuple(fb))
+
+
+def resolve_smoke(cfg: Cfg, reach: Callable[[str], bool]) -> Cfg:
+    """`cfg` with the smoke on the first of smoke_machine, smoke_fallbacks that `reach` answers, else "local". Only a smoke on another
+    machine than the build's moves (the build machine being down is its own problem); a build here is the one that lets it move.
+    Without `[nightly].smoke_fallbacks` nothing moves: a down smoke machine is the preflight's problem, as before."""
+    if cfg.smoke_machine in ("local", cfg.build_machine) or cfg.build_machine != "local" or not cfg.smoke_fallbacks:
+        return cfg
+    for m in (cfg.smoke_machine, *cfg.smoke_fallbacks, "local"):
+        if m == "local" or reach(m):
+            return replace(cfg, smoke_machine=m)
+    return cfg
 
 
 def window(now: datetime, cfg: Cfg) -> tuple[datetime, datetime]:
@@ -120,6 +140,35 @@ def candidate_due(now: datetime, cfg: Cfg, read: Callable[[], list[dict]]) -> st
     return key
 
 
+def logs_dir(night: str) -> Path:
+    return Path(journal.STATE) / "nightly" / "logs" / night
+
+
+def keep_log(night: str, name: str, output: str) -> Path:
+    """Write a part's whole output to its log file under logs_dir(night) and delete the night folders older than LOG_DAYS."""
+    f = logs_dir(night) / f"{name}.log"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(output)
+    try:
+        cutoff = datetime.strptime(night, "%Y-%m-%d") - timedelta(days=LOG_DAYS - 1)
+    except ValueError:
+        return f
+    for d in f.parent.parent.iterdir():
+        try:
+            old = d.is_dir() and datetime.strptime(d.name, "%Y-%m-%d") < cutoff
+        except ValueError:
+            continue
+        if old:
+            shutil.rmtree(d, ignore_errors=True)  # the check, dmg and ci parts prune in parallel threads: one may remove it first
+    return f
+
+
+def red_detail(output: str) -> str:
+    """What a red row keeps of a part: the lines naming an error, a failure or an .xcresult, then the tail of the output."""
+    keys = [ln.strip() for ln in output.splitlines() if any(k in ln for k in BUILD_LOG_LINES)]
+    return ("\n".join(dict.fromkeys(keys))[:1500] + "\n--\n" if keys else "") + output[-300:]
+
+
 @dataclass
 class Runners:
     """What the nightly does to the world; each takes the frozen sha and returns (rc, output). The tests replace them."""
@@ -147,7 +196,12 @@ def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str],
             results[name] = fn(sha)
         except (RuntimeError, OSError, ValueError) as e:  # a runner that cannot run is red with its reason
             results[name] = (1, f"{type(e).__name__}: {e}")
-        row(f"{name}-{'green' if results[name][0] == 0 else 'red'}", results[name][1])
+        rc, out = results[name]
+        try:
+            log = str(keep_log(night, name, out))
+        except OSError as e:  # a log that cannot be kept is said in the row, never silently dropped
+            log, out = "", f"{out}\nlog not kept: {e}"
+        journal.append("nightly", state=f"{name}-{'green' if rc == 0 else 'red'}", night=night, sha=sha, detail=red_detail(out) if rc else out[-300:], log=log)
     first = (("check", r.check), ("dmg", r.dmg)) + ((("ci", lambda s: r.ci(s, night)),) if r.ci else ())  # hosted CI beside the local verify
     ts = [threading.Thread(target=part, args=(n, f)) for n, f in first]
     [t.start() for t in ts]
@@ -203,9 +257,9 @@ def when_due(cfg: Cfg | None, r: Runners | None, now: datetime, alert: Callable[
 
 # --- the real runners -------------------------------------------------------------------------------------------------------
 
-def _on(machine: str, script: str, timeout_s: float) -> tuple:
+def _on(machine: str, script: str, timeout_s: float, tail: int | None = 2000) -> tuple:
     """Run a shell script on `machine`: 'local' here, else `host[:dir]` over ssh (the dir is where `_tree` puts the part's clone).
-    (rc, output). ponytail: no placement or lock logic."""
+    (rc, output: its last `tail` characters, all of it with None). ponytail: no placement or lock logic."""
     if machine == "local":
         argv = ["bash", "-ec", script]
     else:
@@ -214,7 +268,8 @@ def _on(machine: str, script: str, timeout_s: float) -> tuple:
         p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout_s)
     except (subprocess.TimeoutExpired, OSError) as e:
         return 1, str(e)
-    return p.returncode, (p.stdout + p.stderr)[-2000:]
+    out = p.stdout + p.stderr
+    return p.returncode, out if tail is None else out[-tail:]
 
 
 def _q(path: str) -> str:
@@ -268,7 +323,9 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
 
     def check(sha):
         t = tree(cfg.check_runner, "check")
-        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)}/fichero-builder && GATE_FOOTPRINT_MB={cfg.check_footprint_mb} PYTHONPATH=. python3 -m fichero_builder verify-all --full --root {_q(t)} --state {shlex.quote(str(state))}", 14400)
+        # a remote Mac has no jail user: the check runs as the ssh login user, its journal beside the tree (not the loop's state path)
+        where = f"--no-jail --state {_q(t + '-state')}" if cfg.check_runner != "local" else f"--state {shlex.quote(str(state))}"
+        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)}/fichero-builder && GATE_FOOTPRINT_MB={cfg.check_footprint_mb} PYTHONPATH=. python3 -m fichero_builder verify-all --full --root {_q(t)} {where}", 14400, tail=None)
 
     def dmg(sha):
         t = tree(cfg.build_machine, "dmg")
@@ -276,13 +333,13 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
         polls = cfg.notarize_timeout_min * 60 // NOTARY_POLL_S  # scripts/notarize.sh submits, then polls this many times (never --wait)
         return _on(cfg.build_machine, f"{env(cfg.build_machine)}{_clean_tree(origin, sha, t)}{link_venv(cfg.build_machine, t)} && cd {_q(t)} && python3 scripts/release_guard.py auto-notes {version} && "
                    f"FICHERO_NOTARY_POLL_SECONDS={NOTARY_POLL_S} FICHERO_NOTARY_MAX_POLLS={polls} scripts/release-all.sh --dev --skip-testflight",
-                   BUILD_S + notarize_budget_s(cfg))
+                   BUILD_S + notarize_budget_s(cfg), tail=None)
 
     def smoke(sha):
         built, here = tree(cfg.build_machine, "dmg"), tree(cfg.smoke_machine, "smoke")
         if cfg.smoke_machine == cfg.build_machine:
             return _on(cfg.smoke_machine, f"{env(cfg.smoke_machine)}cd {_q(built)} && APP_SRC={_q(built)}/{shlex.quote(app)} "
-                       "scripts/smoke-release-embedded-backend.sh", 3600)
+                       "scripts/smoke-release-embedded-backend.sh", 3600, tail=None)
         host = cfg.smoke_machine.split(":")[0]  # the app is only in the build tree: clone the sha there, copy the app over, smoke it
         rc, out = _on(cfg.smoke_machine, f"{_clean_tree(origin, sha, here)} && mkdir -p {_q(here)}-app/Fichero.app", 1800)
         if rc:
@@ -293,10 +350,10 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
         rc, out = _on("local", f"rsync -a --delete {_q(built)}/{shlex.quote(app)}/ {shlex.quote(f'{host}:{there}/')}", 3600)
         if rc:
             return rc, out
-        return _on(cfg.smoke_machine, f"cd {_q(here)} && APP_SRC={_q(here)}-app/Fichero.app scripts/smoke-release-embedded-backend.sh", 3600)
+        return _on(cfg.smoke_machine, f"cd {_q(here)} && APP_SRC={_q(here)}-app/Fichero.app scripts/smoke-release-embedded-backend.sh", 3600, tail=None)
 
     def publish(sha):
-        return _on(cfg.build_machine, f"{env(cfg.build_machine)}cd {_q(tree(cfg.build_machine, 'dmg'))} && scripts/release-all.sh --{cfg.publish} --skip-dmg --github --prerelease", 7200)
+        return _on(cfg.build_machine, f"{env(cfg.build_machine)}cd {_q(tree(cfg.build_machine, 'dmg'))} && scripts/release-all.sh --{cfg.publish} --skip-dmg --github --prerelease", 7200, tail=None)
 
     def test_list(sha):
         rel = client.release_branch(root)  # "" = no release branch: the last 30 commits
@@ -343,6 +400,7 @@ def preflight(root, cfg: Cfg, rules: dict, which: Callable[[str], tuple] | None 
     """What would make tonight's nightly red before any build: each one cheap to read (local.nightly.preflight, 2026-11-25: three
     reds, each found hours into the night). [] = go. `which(script)` runs a shell line on 'local' (the tests fake it)."""
     run = which or (lambda script: _on("local", script, 60))
+    cfg = resolve_smoke(cfg, lambda m: not (_on(m, "true", 30) if which is None else run(f"ssh {m.split(':')[0]} true"))[0])
     out = []
     venv = project_venv(root)
     if any(m == "local" for m in (cfg.check_runner, cfg.build_machine, cfg.smoke_machine)):
@@ -353,10 +411,6 @@ def preflight(root, cfg: Cfg, rules: dict, which: Callable[[str], tuple] | None 
             rc, said = run(f"{_q(venv)}/bin/python -c 'import sys, tomllib; print(sys.version.split()[0])'")
             if rc:
                 out.append(f"the project venv's python ({venv}) cannot import tomllib: {said.strip()[-120:]}")
-    user = (rules.get("jail") or {}).get("user")
-    if user and rules.get("jail", {}).get("enabled", True) and cfg.check_runner != "local":
-        out.append(f"[nightly].check_runner = {cfg.check_runner!r}: verify-all runs as the jail user {user!r}, which exists only on "
-                   "this machine (2026-11-25 03:41: 'jail user does not exist' on the iMac); set check_runner = \"local\"")
     for m in {cfg.check_runner, cfg.smoke_machine, cfg.build_machine} - {"local"}:
         rc, said = _on(m, "true", 30) if which is None else run(f"ssh {m.split(':')[0]} true")
         if rc:
@@ -455,6 +509,10 @@ def run_detached(root, state, sha: str, night: str, alert: Callable[[str], None]
     if cfg is None:
         raise ValueError("harness.toml has no [nightly]")
     rules = tomllib.loads((Path(root) / "harness.toml").read_text())
+    if runners is None:
+        was, cfg = cfg.smoke_machine, resolve_smoke(cfg, lambda m: not _on(m, "true", 30)[0])
+        if cfg.smoke_machine != was:
+            journal.append("nightly", state="smoke-fallback", night=night, sha=sha, detail=f"{was} is down: the smoke runs on {cfg.smoke_machine}")
     if runners is None and (bad := preflight(root, cfg, rules)):  # said at the freeze, not hours in; the night still runs
         journal.append("nightly", state="preflight-red", night=night, sha=sha, detail="; ".join(bad)[-300:])
         alert(f"the nightly of {sha[:9]} starts with a problem: {bad[0]}")
@@ -467,3 +525,15 @@ def run_detached(root, state, sha: str, night: str, alert: Callable[[str], None]
                 f.unlink()
         except (OSError, ValueError):
             pass
+
+
+def status(rows: list[dict], nights: int = 3) -> list[str]:
+    """`builder nightly-status`: the last `nights` nights' part rows, a red part with the path of its whole log."""
+    keys = sorted({r["night"] for r in rows if r.get("event") == "nightly" and r.get("night")})[-nights:]
+    out = []
+    for n in keys:
+        out.append(f"night {n}")
+        for r in (r for r in rows if r.get("event") == "nightly" and r.get("night") == n):
+            red = str(r.get("state", "")).endswith("-red")
+            out.append(f"  {r['ts']} {r['state']}" + (f"  log: {r['log']}" if red and r.get("log") else ""))
+    return out

@@ -73,6 +73,10 @@ class _Lib(DatabaseEmbeddingMixin):
     def _delete_embedding_rows(self, field, value):
         self.store[:] = [r for r in self.store if r[field] != value]
 
+    def _delete_embedding_rows_for_documents(self, document_ids):  # the host's one-delete batch form (#6867)
+        gone = set(document_ids)
+        self.store[:] = [r for r in self.store if r["document_id"] not in gone]
+
     def save_vectors(self, table, records):
         self.store.extend(records)
 

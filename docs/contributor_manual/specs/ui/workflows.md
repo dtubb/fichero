@@ -16,9 +16,9 @@
 > `fichero-server/src/fichero_server/`). Also grounded in two prior read-only
 > reviews carried into this spec as design evidence (not re-verified line-by-line
 > here; flagged where a claim may have drifted since 2026-07-29/2026-08-02):
-> `agent-work/reviews/workflow-results-review.md` (results/provenance/activity
-> architecture review) and `agent-work/reviews/2026-08-02-node-editor-fabel-review.md`
-> (canvas edge-legality review). See "Sources folded in" at the end.
+> the workflow results review of 2026-07-29 (results/provenance/activity
+> architecture review) and the node-editor review of 2026-08-02
+> (canvas edge-legality review), both working notes since deleted. See "Sources folded in" at the end.
 >
 > Tags: **[OK]** true today · **[BROKEN]** regression, code contradicts the
 > intent · **[GAP]** intended, never built · **[PROPOSED]** decided here, not
@@ -46,6 +46,17 @@
 > and window (`ui/activity-pane.md`, which carries the former Activity spec's sections G to I since 2026-11-18); how a
 > run fails, pauses and goes on (`compute/runner-reliability.md`); a recipe run (`source/recipes-run.md`) and its design
 > (`source/recipe-designer.md`); models and places (`ui/models-and-compute-window.md`).
+
+## The words (owner, 2026-11-28)
+
+On screen this surface says **Recipe**, **Step** and **Tool** (`../../roadmap/questions.yaml`, questions 1 to 3;
+the full list is "The words" in `windows-models-recipes-training.md`). What this spec calls a **workflow** is a
+**Step**: a graph of Tools, edited on the canvas. What it calls a **node** is a **Tool**, with its own instructions
+(a prompt, settings) and typed inputs; the editor sidebar's palette lists the Tools; a Tool made of other tools is
+still a "Tool", with "made of 3 tools" as secondary text. What it calls a **chain** is the bar's unsaved sequence,
+**"Run steps…"**; saving it makes a **Recipe**. "Workflow", "chain" and "node" appear on no screen. The `workflows.*`
+ids, the engine's packages and routes and the Swift type names keep their names, and the lines below keep the code's
+words until the vocabulary step of the roadmap's Phase 2 rewords the labels they describe.
 
 ## Intent (the design)
 
@@ -367,6 +378,10 @@ refs), `run_comparison.py`/`model_comparison.py` (the Compare Models feature).
   verbs the bar shows is a pure function of the current selection against each
   workflow's server-declared `accepted_inputs`, computed in `WorkflowBarPolicy`
   with no SwiftUI (`WorkflowBar.swift:8-12`). Pinned: `WorkflowBarPolicyTests`.
+- `workflows.bar.unsaved-sequence-is-run-steps` — **[GAP]** (#4797; owner 2026-11-28) the sequence a person
+  assembles in the bar and has not saved is titled "Run steps…"; saving it makes a Recipe; no label, menu item or
+  tooltip of the bar says "chain" or "workflow". *Test (to write):* WorkflowBarWordsTests,
+  theUnsavedSequenceIsRunStepsAndSavingMakesARecipe.
 - `workflows.bar.click-appends-not-runs` — **[PARTIAL]** (implemented,
   unpinned; #4797) clicking a verb appends it to an in-progress chain; running
   is a separate, deliberate action (`WorkflowBar.swift:39-41`).
@@ -607,6 +622,11 @@ Swift, after the Stage 1-3 regeneration. Pure types are verified with a standalo
 - Depends on: 2.3
 - Size: S
 
+#### Step 4.7 — The bar's unsaved sequence is "Run steps…"; saving it makes a Recipe (#4797)
+- Behaviours: `workflows.bar.unsaved-sequence-is-run-steps`
+- Tests: WorkflowBarWordsTests (to write)
+- Size: S
+
 ### Stage 5 — Swift: the canvas
 
 Swift.
@@ -701,15 +721,15 @@ Swift.
 
 Per the manager's instruction to fold still-true design content from agent-work
 files triaged `MERGE-INTO-SPEC → Workflows` in
-`INVENTORY_mode_specs.md` §3/§5, and to list which are now superseded (files
-are NOT deleted or moved — this is a report only):
+`INVENTORY_mode_specs.md` §3/§5, and to list which are now superseded (a report
+only when written; the tracked notes named here were read again and deleted in November 2026):
 
-- `agent-work/reviews/2026-08-02-node-editor-fabel-review.md` — **superseded**
+- The node-editor review of 2026-08-02 (a working note, since deleted) — **superseded**
   for its Finding 1 (edge-legality divergence) and Finding 2 (fabricated
   fallback ports), both carried into §A above as `[BROKEN]`/`[BROKEN-partial]`
   behaviors. Its Finding 3 (no tests assert canvas/engine agreement) is carried
   into this spec's Test matrix as the pure-policy-first recommendation.
-- `agent-work/reviews/workflow-results-review.md` — **superseded** for its §2
+- The workflow results review of 2026-07-29 (a working note, since deleted) — **superseded** for its §2
   P0/P1 findings (F1–F11) folded into §C `workflows.run.*` behaviors above, and
   its §3 target-design sections (results surfacing, provenance-first artifact
   browser, per-step trace, activity model) which back the `[GAP]` tags and the
@@ -718,15 +738,12 @@ are NOT deleted or moved — this is a report only):
   (artifact ordering, default-workflow duplication F15, AI-tier/preflight
   gaps F16, LangChain observability F17, sub-workflow DB-vs-JSON drift F18,
   stubbed E2E tests F19, activity-plumbing races F20) are evidence for this
-  spec's `[GAP]`s but the review itself remains the fuller citation — kept in
-  agent-work as the detailed record.
-- `agent-work/reviews/workflow-issue-drafts.md` — **not superseded**: it is the
-  issue-draft source for many of the ISSUE numbers cited above (#4312 and its
-  siblings were filed from this document per its own commit trail); it remains
-  the readable narrative behind those issue numbers and should stay in
-  agent-work as backlog-drafting history, not be folded verbatim into this
-  spec.
-- `agent-work/design/text-workflows-report.md` — **partially folded**: its
+  spec's `[GAP]`s; with the review deleted, the issues cited beside those `[GAP]`s are the record.
+- The workflow issue drafts (a working note, since deleted) — the issue-draft
+  source for many of the ISSUE numbers cited above (#4312 and its siblings were filed
+  from it); the issues are the record, and the drafts were not folded into
+  this spec.
+- The text-workflows exercise report (a working note, since deleted) — **partially folded**: its
   quality findings (programmatic cleaner destroying tally-page numbers,
   DeepL host/quota misdiagnosis, translation prompt trailing-space tune,
   Capture-OCR-and-Transcribe wrong-file bug) are all backend/tool-behavior
@@ -739,26 +756,24 @@ are NOT deleted or moved — this is a report only):
   (#4397) and is worth a future pass, not carried as its own behavior id here
   to avoid inventing an id for content that is process-note-shaped, not
   surface-shaped.
-- `agent-work/design/workflow-exercise-report.md` — **not folded**: read only
-  for its section headers; it is the earlier (2026-09-02) sibling of
-  `text-workflows-report.md` covering the same class of tool-execution defects
-  (already fixed/committed per its own account) rather than surface design.
-  Kept in agent-work as exercise-run history.
-- `agent-work/superpowers/specs/2026-07-24-context-menu-run-workflow-targets-design.md`
-  — **folded conceptually, not as a numbered behavior**: this document
-  specifies "Run Workflow" from a Sidebar/Library context menu using a pure
-  target resolver (clicked target vs. selection, folders contribute direct
-  children only, no recursion). It reads as SHIPPED design intent for the
-  workflow bar's selection-projection behavior family
-  (`workflows.bar.selection-projected-through-accepted-inputs`) rather than a
-  distinct gap; no code was checked this session to confirm the resolver
-  exists as specified, so it is not tagged `[OK]` here — flagged for the
-  `workflows.bar.*` section's next revision to verify and either promote to a
-  numbered `[OK]` behavior or demote to `[GAP]`.
+- The workflow exercise report of 2026-09-02 (a working note, since deleted) — **not
+  folded**: it is the earlier sibling of the text-workflows report, covering the same
+  class of tool-execution defects (already fixed/committed per its own account) rather
+  than surface design.
+- The July 2026 context-menu run-workflow design (a working note, since deleted)
+  — **folded conceptually, not as a numbered behavior**: it specified "Run
+  Workflow" from a Sidebar/Library context menu using a pure target resolver
+  (clicked target vs. selection, folders contributing direct children only).
+  The resolver exists (`fichero/fichero/Models/WorkflowRunTargetResolver.swift`)
+  and has since changed: a folder expands to its descendant files at any depth.
+  It belongs to the workflow bar's selection-projection behavior family
+  (`workflows.bar.selection-projected-through-accepted-inputs`); no numbered
+  behavior states the resolver's rule — flagged for the `workflows.bar.*`
+  section's next revision.
 
 Not folded (per the inventory's own "not reviewed line-by-line" budget note):
-`agent-work/design/manual-capability-reference.md`,
-`agent-work/design/grand-sweep-report.md`,
+the manual-capability-reference and grand-sweep notes (read in November 2026 and deleted;
+neither left Workflows design to fold) and
 `agent-work/design/view-unification-notes.md` — these came up in the original
 broad grep as cross-cutting UI surveys, not Workflows-specific; worth a second
 pass in a future revision of this spec, not read this session.
@@ -926,3 +941,26 @@ cluster with ≥4 issues; PROPOSAL ONLY, not written, no milestone created):
 - `workflows.translate-from-artifact-menu-runs` — **[PARTIAL]** (#4306) Translate from an artifact's context menu starts the run instead of failing with an error. Engine half pinned by `fichero-server/tests/unit/workflows/test_translate_and_extraction_checks_to_spec.py` (the action runs against the project db it is handed; an unknown document is a 404); the app half is `DocumentScopeGuardTests`.
 - `workflows.stop-cancels-at-every-boundary` — **[OK]** (Step 1.4: a node's start is checked too, so a serial node with no per-item loop stops or pauses before its one call; `_make_node_function` in `workflows/builder.py`; pinned by `fichero-server/tests/unit/workflows/test_stop_at_every_boundary_to_spec.py`. A single call already running is not interrupted: that is a provider call's own length.) Was **[PARTIAL]** (#4402) see `workflows.run.controls-are-fire-and-forget` above for what is built; a serial node with no per-item loop is still unproved. Test: a new test_cancellation_boundaries.py in `fichero-server/tests/unit/workflows/` (to write).
 - `workflows.canvas.cost-chip-counts-vision-and-unpriced` — **[PARTIAL]** (#5742) the cost chip adds image (vision) tokens to text tokens and shows "unknown" for a model with no price entry (gemini-3-flash-preview), never a low or zero figure. Test: a new test_workflow_cost_estimate_vision.py in `fichero-server/tests/unit/core/` (to write).
+
+## Found by the code audit of the node editor (2026-11-27)
+
+Behaviours the editor has, or should have, that no line above states. Seven were fixed by the audit and one it found is still broken; the rest were already built.
+
+- `workflows.canvas.edit-keeps-mappings-with-edges` — **[OK]** (#2524) removing an edge on the canvas (its context menu, the Delete key, or dragging it off its input port) or removing a node also removes the input mappings that read the removed source, and a mapping that reads another source stays. The engine wires a node from its input mappings when it has any and from its edges only when it has none, so a mapping left behind would still feed the node at run. Test: fichero/Tests/Unit/general/Views/Workflow/WorkflowGraphEditsTests.swift.
+- `workflows.canvas.one-edge-per-port-pair` — **[OK]** (#2524) connecting an output port to an input port that already holds that edge adds nothing; a drawn connection and the connection made when a node is added after the selected one both write the edge with its input mapping. Test: fichero/Tests/Unit/general/Views/Workflow/WorkflowGraphEditsTests.swift.
+- `workflows.canvas.node-popover-follows-its-node` — **[OK]** (#115) the node popover reads and writes its node by id: after the node is deleted from the popover it writes nothing, and it never reads or writes the node that took the deleted one's place in the list. Test: fichero/Tests/Unit/general/Views/Workflow/WorkflowGraphEditsTests.swift.
+- `workflows.canvas.duplicate-node-ids-do-not-crash` — **[OK]** (#115) a workflow whose nodes share an id (the engine does not refuse one) opens on the canvas; its steps are numbered in visual order, as a cyclic graph's are. Test: fichero/Tests/Unit/general/Views/Workflow/WorkflowGraphLayoutTests.swift.
+- `workflows.inspector.run-rows-are-runs` — **[OK]** (#115) the inspector's Run tab shows one row for each run of the workflow, told apart by the run's thread. Test: fichero/Tests/Unit/general/Views/Workflow/WorkflowInspectorListsTests.swift.
+- `workflows.inspector.chain-in-execution-order` — **[OK]** (#115) the inspector's Chain tab numbers the steps in execution order, the same numbers as the canvas badges and the editor's list. Test: fichero/Tests/Unit/general/Views/Workflow/WorkflowInspectorListsTests.swift.
+- `workflows.list.icon-double-click-opens` — **[BROKEN]** (#115) in the workflow list's icon view a click selects a workflow and a double click opens it in the editor. Today the double click does nothing: the single-tap gesture is attached before the double-tap one (`WorkflowListView+Views.swift`, `iconGridView`) and takes every click. The list view opens on a single click. Test: a UI test, to write with the fix.
+- `workflows.list.table-sorts-by-its-headers` — **[OK]** (#115) in the workflow list's table view, clicking the Name, Nodes or Connections header sorts the rows by that column. Test: fichero/Tests/Unit/general/Views/Workflow/WorkflowListViewControlsTests.swift.
+- `workflows.canvas.steps-numbered-in-execution-order` — **[OK]** (#4322) each node on the canvas carries its step number in execution order (a topological sort, ties broken left to right then top to bottom); a cyclic graph is numbered in visual order. Test: fichero/Tests/Unit/general/Views/Workflow/WorkflowGraphLayoutTests.swift.
+- `workflows.canvas.tidy-layout` — **[OK]** (#4323) Tidy Layout lays the graph out left to right by execution order, one column per depth, and can be undone. Test: fichero/Tests/Unit/general/Views/Workflow/WorkflowGraphLayoutTests.swift.
+- `workflows.canvas.added-node-lands-after-its-anchor` — **[OK]** (#4323) a node added from the palette is placed after the selected node, or after the last step when nothing is selected, and never on top of another node. Test: fichero/Tests/Unit/general/Views/Workflow/WorkflowGraphLayoutTests.swift.
+- `workflows.canvas.drop-lands-under-the-cursor` — **[OK]** (#4323) a tool dropped on a zoomed or panned canvas lands under the cursor. Test: fichero/Tests/Unit/general/Views/Workflow/WorkflowCanvasMathTests.swift.
+- `workflows.canvas.parallel-edges-stay-apart` — **[OK]** (#4322) two edges between the same two points are drawn as separate curves. Test: fichero/Tests/Unit/general/Views/Workflow/WorkflowCanvasMathTests.swift.
+- `workflows.canvas.edge-fan-badges-from-registry` — **[OK]** (#4322) an edge shows a fan-out or merge badge derived from the served tool registry (the source port's data type and each tool's batch support), and no badge when the cardinality is unknown. Test: fichero/Tests/Unit/general/Views/Workflow/EdgeFanRoleTests.swift.
+- `workflows.canvas.grows-to-fit-its-nodes` — **[OK]** (#3191) the canvas is as large as its nodes need plus a margin, never smaller than its minimum. Test: fichero/Tests/Unit/general/Models/WorkflowCanvasSizeTests.swift.
+- `workflows.inspector.palette-gated-categories` — **[OK]** (#1220) the palette shows every built-in category; the MCP and agent categories appear only with their feature flags, and the palette says how many tools a flag hides. Test: fichero/Tests/Unit/general/Views/Workflow/WorkflowInspectorPaletteGateTests.swift.
+- `workflows.canvas.edits-are-undoable` — **[GAP]** (#115) adding, moving, duplicating and deleting a node, and adding and deleting a connection, each register one undo step named for the edit. Built (`WorkflowUndoProxy`, `registerUndo` in `WorkflowCanvasView`); no test drives an edit and its undo.
+- `workflows.canvas.diagram-preview` — **[GAP]** (#115) Preview Diagram shows the workflow's LangGraph diagram and its generated Python beside it, says why when neither could be loaded, and offers Retry. Built (`WorkflowDiagramPreview`, `WorkflowMermaidView`); no test. Today a diagram that fails to load beside code that loads shows "No diagram" with no reason.

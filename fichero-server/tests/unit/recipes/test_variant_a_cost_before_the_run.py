@@ -101,6 +101,7 @@ def test_the_scan_is_one_read_for_all_the_pages(db, monkeypatch):
 def test_the_start_plan_route_builds_the_plan_off_the_event_loop(monkeypatch, tmp_path):
     import asyncio
     import threading
+    from types import SimpleNamespace
 
     from fichero_server.api.routes.system import recipes as route
 
@@ -109,7 +110,9 @@ def test_the_start_plan_route_builds_the_plan_off_the_event_loop(monkeypatch, tm
     monkeypatch.setattr(route, "_start_plan", lambda db, folder, clusters=(): seen.append(threading.get_ident()) or {})
     monkeypatch.setattr(route, "StartPlan", lambda **kw: kw)
     monkeypatch.setattr(route, "_library", lambda db: tmp_path)
-    asyncio.run(route.get_start_plan(None, None, None, None))
+    # The route reads the library's folder off the database and the caller's ETag off the request (#6446).
+    db = SimpleNamespace(path=tmp_path / "fichero.duckdb")
+    asyncio.run(route.get_start_plan(SimpleNamespace(headers={}), None, None, None, False, db))
     assert seen and seen[0] != threading.get_ident()
 
 
@@ -140,7 +143,7 @@ def test_variant_a_on_this_mac_costs_nothing_and_an_unpriced_place_is_unpriced()
     assert other["cost_usd"] is None
 
 
-def test_every_route_that_returns_the_start_plan_builds_it_off_the_event_loop(monkeypatch):
+def test_every_route_that_returns_the_start_plan_builds_it_off_the_event_loop(monkeypatch, tmp_path):
     import asyncio
     import threading
     from types import SimpleNamespace
@@ -166,11 +169,13 @@ def test_every_route_that_returns_the_start_plan_builds_it_off_the_event_loop(mo
     monkeypatch.setattr(route, "known_cards", lambda **k: [SimpleNamespace(id="c")])
     monkeypatch.setattr(start, "use_instead", lambda *a, **k: {})
 
+    db = SimpleNamespace(path=tmp_path / "fichero.duckdb")  # Start reads the library's folder off the database for its kept tries
+
     async def go():
-        await route.start_project(None, None, None, None)
-        await route.change_project_layers(None, SimpleNamespace(model_dump=lambda **k: {}), None, None)
-        await route.use_installed_instead(SimpleNamespace(card="", provider="p", model="m"), None, None)
-        await route.use_installed_instead(SimpleNamespace(card="c", provider="", model="m"), None, None)
+        await route.start_project(None, None, db, None)
+        await route.change_project_layers(None, SimpleNamespace(model_dump=lambda **k: {}), db, None)
+        await route.use_installed_instead(SimpleNamespace(card="", provider="p", model="m"), db, None)
+        await route.use_installed_instead(SimpleNamespace(card="c", provider="", model="m"), db, None)
 
     asyncio.run(go())
     # five plans: start_project builds one for its unpriced-model accept (#6259) and one for its answer, all off the loop

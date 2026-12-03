@@ -26,6 +26,16 @@ def test_a_red_cheap_rung_does_not_stop_the_other_cheap_rungs_and_every_red_is_r
     assert ran == ["ready", "guards", "contract-current", "since-guards"], "after a red only the cheap independent rungs go on"
 
 
+def test_unit_reads_actions_only_after_every_earlier_rung_is_green_security_included():
+    """`unit` pushes the head to GitHub: a red ready or security must stop the ladder before it."""
+    assert "unit" not in check_tool.CHEAP_RUNGS
+    assert check_tool.RUNGS.index("unit") > check_tool.RUNGS.index("security")
+    for red in ("ready", "security"):
+        ran = []
+        check_tool.ladder(_rungs(ran, {red}))
+        assert "unit" not in ran, red
+
+
 def test_a_red_cheap_rung_before_a_green_ladder_end_still_skips_the_heavy_rungs():
     ran = []
     out = check_tool.ladder(_rungs(ran, {"guards"}))
@@ -138,7 +148,8 @@ def test_the_head_run_and_the_base_runs_start_on_different_runners_at_the_same_t
     def fake_remote(name, argv, root, timeout_s, cfg, extra, cwd, remote=""):
         started[name + ("-head" if str(root).endswith("/headtree") else "-base")] = remote
         both.wait()  # a run that waited for the other one (the same runner's lock) would time out here
-        return {"name": name, "ok": str(root).endswith("/headtree"), "exit_code": 0, "stdout_tail": "", "stderr_tail": "", "argv": [], "seconds": 0, "remote": remote}
+        ok = str(root).endswith("/headtree")  # the base red names its test, as pytest's does (a red naming none is runner trouble, #6589)
+        return {"name": name, "ok": ok, "exit_code": 0, "stdout_tail": "" if ok else "FAILED t_test.py::test_a", "stderr_tail": "", "argv": [], "seconds": 0, "remote": remote}
 
     head_tree, base_tree = tmp_path / "headtree", tmp_path / "basetree"
     head_tree.mkdir()
@@ -148,10 +159,39 @@ def test_the_head_run_and_the_base_runs_start_on_different_runners_at_the_same_t
     monkeypatch.setattr(check_tool, "already_built_files", lambda *a, **k: set())
     monkeypatch.setattr(check_tool, "data_only", lambda *a, **k: False)
     monkeypatch.setattr(check_tool, "_mkdtemp", lambda *a, **k: str(base_tree))
-    monkeypatch.setattr(check_tool, "_DEAD", set())
+    monkeypatch.setattr(check_tool, "_DEAD", {})
     r = check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, ["t_test.py"], cfg, head_tree=head_tree)
     assert r["ok"]
     assert set(started.values()) == {"imac:~/g", "air:~/g"} and started["pytest-head"] != started["pytest-base"]
+
+
+def test_when_the_router_picks_the_base_runs_first_runner_the_base_runs_take_the_other_one(monkeypatch, tmp_path):
+    """#6589 review: the head run went to the router's pick (air, the slot ring's second runner) while the base runs still put air
+    first, so both queued on air's heavy lock. The base runs now put the head's pick last."""
+    from fichero_builder.check_tool import Config
+    cfg = Config(remotes=("imac:~/g", "air:~/g"))
+    started: dict = {}
+    both = threading.Barrier(2, timeout=10)
+
+    def fake_remote(name, argv, root, timeout_s, cfg, extra, cwd, remote=""):
+        started[name + ("-head" if str(root).endswith("/headtree") else "-base")] = remote
+        both.wait()  # a run that waited for the other one (the same runner's lock) would time out here
+        ok = str(root).endswith("/headtree")
+        return {"name": name, "ok": ok, "exit_code": 0, "stdout_tail": "" if ok else "FAILED t_test.py::test_a", "stderr_tail": "", "argv": [], "seconds": 0, "remote": remote}
+
+    head_tree, base_tree = tmp_path / "headtree", tmp_path / "basetree"
+    head_tree.mkdir()
+    monkeypatch.setattr(check_tool, "route", lambda *a, **k: "air:~/g")  # the router's pick: the base order's first runner
+    monkeypatch.setattr(check_tool, "_remote_run", fake_remote)
+    monkeypatch.setattr(check_tool, "_git", lambda *a, **k: {"ok": True, "stdout_tail": "abc\n", "stderr_tail": ""})
+    monkeypatch.setattr(check_tool, "_lines", lambda *a, **k: [])
+    monkeypatch.setattr(check_tool, "already_built_files", lambda *a, **k: set())
+    monkeypatch.setattr(check_tool, "data_only", lambda *a, **k: False)
+    monkeypatch.setattr(check_tool, "_mkdtemp", lambda *a, **k: str(base_tree))
+    monkeypatch.setattr(check_tool, "_DEAD", {})
+    r = check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, ["t_test.py"], cfg, head_tree=head_tree)
+    assert r["ok"]
+    assert started == {"pytest-head": "air:~/g", "pytest-base": "imac:~/g"}
 
 
 def test_with_one_runner_the_base_runs_wait_on_the_same_one(monkeypatch):
@@ -311,4 +351,65 @@ def test_security_contract_current_and_the_since_guards_keep_their_green_when_th
     assert "contract-current" not in after("api/routes.py")
     assert "since-guards" not in after("app/V.swift")
     assert "security" not in after("srv/x.py")
-    assert "security" not in after(".gitleaks.toml"), "the scanner's own config is an input"
+    assert "security" not in after("scripts/gitleaks.toml"), "the scanner's own config is an input"
+
+
+def test_a_step_whose_new_tests_are_swift_only_defers_its_red_on_base_to_the_train(monkeypatch, tmp_path):
+    """#6589 gains-auto, rule red-on-base-swift-tests-to-train (#6893): when every test file the diff adds is a Swift file under
+    [check].swift_test_dir, "no test file changed" is not raised; one `auto` row names the rule and the files, and the train's Swift
+    tests judge. A changed or new Python test passing on base is still NOT RED ON BASE (the train never runs it); off, the refusals stand."""
+    from fichero_builder import journal
+    from fichero_builder.check_tool import Config
+    rows = []
+    monkeypatch.setattr(journal, "append", lambda *a, **k: rows.append((a, k)))
+    monkeypatch.setattr(check_tool, "pytest_rung", lambda *a, **k: {"ok": True, "remote": "imac", "stdout_tail": "1 passed"})
+    monkeypatch.setattr(check_tool, "green_runs", lambda *a, **k: {"ok": True, "stdout_tail": "", "name": "pytest"})
+    monkeypatch.setattr(check_tool, "_git", lambda *a, **k: {"ok": True, "stdout_tail": "abc\n", "stderr_tail": ""})
+    added = ["fichero/Tests/Unit/AFeatureTests.swift", "fichero/Sources/A.swift"]
+    monkeypatch.setattr(check_tool, "_lines", lambda root, *a: added if "--diff-filter=A" in a else [])
+    monkeypatch.setattr(check_tool, "already_built_files", lambda *a, **k: set())
+    monkeypatch.setattr(check_tool, "data_only", lambda *a, **k: False)
+    monkeypatch.setattr(check_tool, "_mkdtemp", lambda *a, **k: str(tmp_path / "base"))
+    on = Config(swift_test_dir="fichero/Tests/Unit", auto=("red-on-base-swift-tests-to-train",))
+    assert check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, [], on)["ok"], "no Python test: the train judges"
+    r = check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, ["x/test_a.py"], on)
+    assert not r["ok"] and "NOT RED ON BASE: x/test_a.py" in r["stderr_tail"], "a changed Python test passing on base owes its red"
+    auto = [k for a, k in rows if a == ("auto",)]
+    assert len(auto) == 2 and auto[0]["rule"] == "red-on-base-swift-tests-to-train" and "AFeatureTests.swift" in auto[0]["detail"]
+    assert not check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, [], Config(swift_test_dir="fichero/Tests/Unit"))["ok"], "off: refused"
+    added.append("x/test_new.py")
+    assert not check_tool.red_on_base(tmp_path, "s" * 40, "h" * 40, ["x/test_new.py"], on)["ok"], "a new Python test owes its red"
+
+
+def test_a_rung_red_on_a_check_tree_that_is_not_a_git_repository_rebuilds_the_trees_and_reruns_the_rung_once(monkeypatch):
+    """#6589 gains-auto, rule check-tree-rebuilt: a rung whose red says `fatal: not a git repository` gets fresh scratch trees and is
+    run once more, with one `recover` row; a second such red in the same ladder stands."""
+    from fichero_builder import journal
+    rows, made, dropped, seen = [], [], [], []
+    monkeypatch.setattr(journal, "append", lambda *a, **k: rows.append((a, k)))
+    for f in ("pinned_violations", "weakened_tests", "acceptance_changed", "stricter_files"):
+        monkeypatch.setattr(check_tool, f, lambda *a, **k: [])
+    monkeypatch.setattr(check_tool, "_changes", lambda *a, **k: [("A", "", "pkg/a.py")])
+    monkeypatch.setattr(check_tool, "_git", lambda *a, **k: {"ok": True})
+    monkeypatch.setattr(check_tool, "_lines", lambda *a, **k: [])  # the hosted guards read the pinned sha: no repo here
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: made.append(f"t{len(made)}") or made[-1])
+    monkeypatch.setattr(check_tool, "drop_tree", lambda root, t: dropped.append(t))
+    broken, why = set(), "fatal: not a git repository (or any of the parent directories): .git"
+
+    def guards(root, since, head, pinned, cfg, tree, **k):
+        seen.append(tree)
+        ok = tree not in broken and "all" not in broken
+        return {"ok": ok, "stderr_tail": "" if ok else why}
+    monkeypatch.setattr(check_tool, "guards_on_current_base", guards)
+    check_tool.REUSE[0] = {n: {"ok": True} for n in check_tool.RUNGS if n != "guards"}
+    broken.add("t0")
+    out = check_tool._run_ladder("/r", "s", "h", "/p", ())
+    assert out["ok"] and seen == ["t0", "t2"], "the rung runs again on the rebuilt overlay tree"
+    assert sorted(dropped) == ["t0", "t1", "t2", "t3"], "the broken trees and the rebuilt ones are all removed"
+    rec = [k for a, k in rows if a == ("recover",)]
+    assert len(rec) == 1 and rec[0]["rule"] == "check-tree-rebuilt" and rec[0]["rung"] == "guards"
+    rows.clear(), made.clear(), seen.clear()
+    broken.add("all")
+    out = check_tool._run_ladder("/r", "s", "h", "/p", ())
+    assert not out["ok"] and seen == ["t0", "t2"], "rebuilt once per ladder: the second red stands"
+    assert len([k for a, k in rows if a == ("recover",)]) == 1

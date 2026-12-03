@@ -35,6 +35,9 @@ struct PageAndProjectMenuCommands: Commands {
 
             Divider()
             RotateImageMenuSection()
+
+            Divider()
+            FocusedRunSheetButton()
         }
 
         // MARK: Project — the recipe, stage by stage (ruled 2026-10-10, menus-and-commands spec).

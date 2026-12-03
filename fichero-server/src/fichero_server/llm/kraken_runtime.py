@@ -1222,6 +1222,23 @@ def _say_boxed(count: int) -> None:
     jobs.note_call_log(boxed_words(count))  # a no-op outside a job's slot
 
 
+#: Kraken's line finder drops skeletons past 400 endpoints (`vectorize_lines(max_endpoints=400)`), so a dense page comes
+#: back with 181-202 lines whatever its height (kraken-scripts-eval finding 4). A page this near the cap probably lost lines.
+#: ponytail: said, not fixed; cutting the page into regions or tiles first is the fix and has no code yet.
+LINE_CAP_NEAR = 180
+
+
+def _say_line_cap(count: int) -> None:
+    from fichero_server.execution import jobs
+
+    jobs.note_call_log(line_cap_words(count))  # a no-op outside a job's slot
+
+
+def line_cap_words(count: int) -> str:
+    return (f"{count} lines found; Kraken stops at about 200 per page, so a dense page may have lost lines "
+            "(cut it into regions first)")
+
+
 def boxed_words(count: int) -> str:
     return f"{count} line{'' if count == 1 else 's'} had no outline; boxed from their baselines"
 
@@ -1267,6 +1284,8 @@ def _segment_raw(image_path: str | Path, direction: str | None = None) -> dict[s
             segmentation = blla.segment(image, model=model, **text_direction(direction))
         width, height = image.width, image.height
     lines = _raw_lines(segmentation)
+    if len(lines) >= LINE_CAP_NEAR:
+        _say_line_cap(len(lines))
     return {"width": width, "height": height, "lines": lines, "regions": _raw_regions(segmentation),
             "boxed_lines": boxed_lines(lines)}
 
@@ -1389,7 +1408,7 @@ def release_resident_models(reason: str = "unspecified") -> None:
 #: processes stayed in the engine until the next model switch on the lane -- which a job with no
 #: model (`evaluate-models`, `check-lines`) never causes. Long enough that a run's pages, which come
 #: one after another, keep the reader they share (loading one takes seconds).
-IDLE_RELEASE_SECONDS = 120.0
+MODEL_IDLE_GRACE_SECONDS = 120.0
 _idle_timer: threading.Timer | None = None
 
 
@@ -1398,7 +1417,7 @@ def _release_when_idle() -> None:
     global _idle_timer
     if _idle_timer is not None:
         _idle_timer.cancel()
-    _idle_timer = threading.Timer(IDLE_RELEASE_SECONDS, _release_if_idle)
+    _idle_timer = threading.Timer(MODEL_IDLE_GRACE_SECONDS, _release_if_idle)
     _idle_timer.daemon = True
     _idle_timer.start()
 

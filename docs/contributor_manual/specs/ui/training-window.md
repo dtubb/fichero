@@ -183,6 +183,10 @@ is what the earlier stages cost it. Train Recipe… plans the stages in order.
   Activity; when it lands, the student is a row with its score, cost and speed beside the
   teacher's and a verdict; Switch… names what will change, switches, and Switch Back restores the
   teacher; Train Recipe… trains both stages in order and the end score is shown for both chains.
+- **Model cycle.** After Fine-tune… lands a model that beats the teacher past the noise band, the
+  stage's Model cycle section shows teacher, set, place, cost, score with its range and the switch
+  from one answer, offers the new card with the A/B table, and Take it bumps the recipe version;
+  declining leaves the version and the defaults unchanged.
 
 ## Behaviors
 
@@ -280,6 +284,21 @@ Swift tests in `fichero/Tests/Unit/general/Views/Training/`; each is named as fi
   the chosen model got most wrong, each with its picture, the editor's answer and the model's
   (`training.errors.worst-lines`), and opens one where it is corrected. Test:
   `TrainingStagePaneTests.swift::showErrorsListsTheWorstHeldOutExamplesFirst`.
+- `training-window.stage.model-cycle-section` — **[PARTIAL]** (#5240, #4947, #5337, #5941; app) the
+  stage pane's Model cycle section shows the loop as one visible cycle from one answer
+  (`compute.tune.loop-is-one-visible-cycle`, read from `GET /api/training/cycle`): the teacher, the
+  set, the place, the cost, the score (the error per step with its range, `measure.error.range-is-stated`)
+  and the switch. A trained model that beat the step's current card past the noise band is offered
+  there with the A/B table; Take it (`POST /api/training/offers/take`) bumps the recipe version, and
+  nothing else does. It opens from Window › Training on the stage, from Train… and from the
+  recipe's step in Models. Empty: "No trained model yet", with Fine-tune…. Loading: the six facts
+  draw at once from the one answer and the offer as it arrives. Error: the section says the answer
+  could not be read and keeps the last answer with its time. Test:
+  `TrainingStagePaneTests.swift::theModelCycleSectionShowsTheSixFactsAndTakingBumpsTheVersion`.
+  Built: the section itself (`ModelCycleSection`, worded by `ModelCycleFacts`), with Take It and Fine-tune…, in the
+  trained model's Inspector (the Models node), loading and error states included; tested in
+  `fichero/Tests/Unit/general/Models/TrainedModelCycleTests.swift`. Not built: the section on this window's stage pane
+  and its three openers here, and the "No trained model yet" empty state (a model's Inspector always has a model).
 
 ### D. Actions and the switch
 
@@ -337,6 +356,39 @@ Swift tests in `fichero/Tests/Unit/general/Views/Training/`; each is named as fi
   generated from the same routes. Test:
   `test_training_tree.py::test_the_tree_route_is_in_the_generated_surfaces`.
 
+### G. The shared layout, and training any step (owner 2026-11-27; DRAFT, not approved)
+
+Asked for by the owner on 2026-11-27 with the Models & Cluster and Recipes windows: one window for training,
+fine-tuning and distilling models, in the layout the three share (`windows-models-recipes-training.md`, which holds
+the owner's open questions). No issue is filed yet — proposed: "Windows: Models & Cluster, Recipes, Training".
+
+**Layout.** Sidebar: the search field, then Recipes (each opening to its steps), Steps (those that stand alone),
+Trained Models, Runs. Detail: a step's ground truth, measure, teacher and students and actions, or a recipe's steps
+and end score, as above. Inspector: the selected candidate (how it was made, its scores, where it can run, Open in
+Models), example (who corrected it, train or held out, Open Where Corrected) or run.
+
+**What it replaces.** The loop's rows in Models' Recipe steps item (`models.loop.drawn-in-training`); the Train a
+Model… sheet as a place to look (it stays as the start sheet the actions open); Set Up's Train page as the only place
+the offer is seen (the offer stays there and opens this window). What it reuses: every line above and the loop the
+training lane builds (`../compute/distillation.md`, `../compute/correct-measure-distil.md`); section G adds no
+mechanism.
+
+- `training-window.layout.is-the-shared-layout` — **[GAP]** (#5941; app) the window is drawn in the shared three-column
+  container (`windows.pattern.three-columns`); its sidebar's search field filters by recipe, step, model or state; the
+  Inspector shows the candidate, example or run selected in the detail. *Test (to write):* TrainingWindowTests,
+  searchFiltersTheTreeAndTheInspectorFollowsTheCandidate.
+- `training-window.sidebar.same-recipes-as-the-recipes-window` — **[GAP]** (#5941, #6052; app + engine) the sidebar's
+  recipes and steps are the ones the Recipes window lists for the project (`recipes-window.library.one-read`), each
+  with its loop state added by the tree; Show in Recipes opens a row there, and Train… on a step there opens it here.
+  *Test (to write):* test_training_tree, the tree names the same recipes and steps as the library read.
+- `training-window.sidebar.trained-models` — **[GAP]** (#5941, #5439; app) Trained Models lists every model trained in
+  the project, by distilling or fine-tuning, with the step it was made for, how it was made and the gate's verdict;
+  choosing one opens its step with that candidate selected; its card stays in Models & Cluster. *Test (to write):*
+  TrainingSidebarTests, aTrainedModelOpensItsStepOnThatCandidate.
+- `training-window.words.step-and-tool` — **[GAP]** (#5941; app) the window says Step where this spec says stage, and
+  Tool for a workflow's node, in every label (question 3 of the shared spec); the ids keep their names. *Test (to
+  write):* TrainingWindowTests, noLabelSaysStageOrNode (a check over the window's string keys).
+
 ## Build order
 
 Order among milestones (manager default, owner to confirm): `training-window` follows `activity` and
@@ -365,7 +417,7 @@ can start beside `correct-measure-distil.md` Stage 1, which it reads.
 - Depends on: 2.1, 1.2
 - Size: M
 #### Step 2.3 — Teacher and students; the worst examples (#TBD)
-- Behaviours: `training-window.stage.teacher-and-students`, `training-window.stage.worst-first`
+- Behaviours: `training-window.stage.teacher-and-students`, `training-window.stage.worst-first`, `training-window.stage.model-cycle-section`
 - Tests: TrainingStagePaneTests.swift
 - Size: M
 
@@ -398,6 +450,18 @@ can start beside `correct-measure-distil.md` Stage 1, which it reads.
 - Behaviours: `training-window.small-screens`, `training-window.mcp-cli`
 - Tests: TrainingWindowTests.swift, test_training_tree.py
 - Depends on: 4.2
+- Size: S
+
+### Stage 6 — The shared layout (owner 2026-11-27; DRAFT)
+#### Step 6.1 — The shared container, search, the Recipes window's list, the words (#TBD)
+- Behaviours: `training-window.layout.is-the-shared-layout`, `training-window.sidebar.same-recipes-as-the-recipes-window`, `training-window.words.step-and-tool`
+- Tests: TrainingWindowTests, test_training_tree (to write)
+- Depends on: 2.1
+- Size: M
+#### Step 6.2 — Trained Models in the sidebar (#TBD)
+- Behaviours: `training-window.sidebar.trained-models`
+- Tests: TrainingSidebarTests (to write)
+- Depends on: 2.3
 - Size: S
 
 ## Test matrix
@@ -447,7 +511,8 @@ candidate row is spoken as a sentence: "Student, 4.1 percent character error, ra
 | Control (a11y id) | Label | Tooltip/help text | Localized key | Verified by |
 |---|---|---|---|---|
 | `training-window.action.distil` | Distil… | Teach a small model from this stage's large model and your corrections | `training.window.action.distil` | [MISSING] |
-| `training-window.action.fine-tune` | Fine-tune… | Train this stage's model on your corrections | `training.window.action.fine-tune` | [MISSING] |
+| `training-window.action.fine-tune` | Fine-tune… | Train this stage's model on your corrections | `training.window.action.fine-tune` | `TrainedModelCycleTests.swift::fineTuneReasons` (the item on a trained model; no String Catalog key yet) |
+| `training-window.cycle.take` | Take It | Use this model for the step; the recipe's version goes up by one, and you can undo it | `training.window.cycle.take` | `TrainedModelCycleTests.swift::theModelCycleSectionShowsTheSixFactsAndTakingBumpsTheVersion` (no String Catalog key yet) |
 | `training-window.action.evaluate` | Evaluate | Measure this stage's models on the examples set aside | `training.window.action.evaluate` | [MISSING] |
 | `training-window.action.switch` | Switch… | Use this model for the stage; you can switch back | `training.window.action.switch` | [MISSING] |
 | `training-window.action.switch-back` | Switch Back | Return to the model this stage used before | `training.window.action.switch-back` | [MISSING] |

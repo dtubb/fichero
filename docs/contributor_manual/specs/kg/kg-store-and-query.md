@@ -122,8 +122,7 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
   in the same transaction as the statement it describes (the statement's old rows deleted, its new
   rows inserted) and by nothing else. Built: `Database.save`, `save_many` and `delete` write it for a
   statement, with the roles `subject` (the statement's `subject_entity_id`) and `named` (every other
-  id in `entity_ids`). Not built: the `object` role, which waits for the object's id on the statement
-  (`kg.store.edge-ends-are-ids`, #6756). The readers still use the JSON list `entity_ids`, searched
+  id in `entity_ids`). The `object` role is written from `object_entity_id` (#6756). The readers still use the JSON list `entity_ids`, searched
   with `LIKE '%"id"%'` (`db/__init__.py::knowledge_claim_entity_id_values`,
   `knowledge_claims_for_entity_frontier`, `entity_document_link_rows`) or in Python; moving them
   is Step 2.2 and 2.3. Was: no such table; the link was the JSON list `entity_ids` alone.
@@ -136,14 +135,18 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
   Not built: the rebuild at open and its Activity-pane job; the `/api/kg/rebuild` response does not
   carry the row count. Was: the rebuild remade vectors, triples and predictions only.
   *Test:* `tests/unit/db/test_rebuild_remakes_the_link_table.py`.
-- `kg.store.edge-ends-are-ids` — **[GAP]** (#6756, #5032) a statement that joins two names
-  stores both ends as ids when it is written: `subject_entity_id` and the object's id among its
-  roles. Code today: the graph ignores `subject_entity_id`; it reads the verb and the object's
-  TEXT from `metadata` (`knowledge/_common.py::extract_svo`) and finds the object by a lower-cased
-  name lookup at every question (`knowledge/graph.py::build_graph`,
-  `api/routes/kg/graph.py::neighborhood_impl`), so two names spelled alike share one end and
-  which one is an accident of row order. *Test:*
-  `test_an_edge_joins_ids_never_spellings.py` (not yet written).
+- `kg.store.edge-ends-are-ids` — **[OK]** (#6756, #5032) a statement that joins two names
+  stores both ends as ids when it is written: `subject_entity_id` and `object_entity_id`, the
+  latter set by `save_claim` when the object's text is a canonical name or alias at that moment.
+  `knowledge/graph.py::build_graph` takes the subject from `subject_entity_id` (else each id in
+  `entity_ids`) and the object from `object_entity_id`; `api/routes/kg/graph.py::neighborhood_impl`
+  takes the object from `object_entity_id`. Neither looks the object up by spelling. A statement
+  saved before its object was a known name gets the id when `save_claim` writes it again (the
+  duplicate path, and a re-run that agrees with a person's edit); one that has an id keeps it. A
+  library from before the field gets its ids on the open that adds the column
+  (`db/__init__.py::_backfill_claim_object_ids`: the same lookup as `save_claim`, then
+  `rebuild_kg_mentions`); that step runs on no later open. Built: the extractors (`_write_kg_rows`) queue a section's statements, write every entity first, and resolve the section's objects with one `entity_ids_by_lowered_name` call. Was: the graph ignored `subject_entity_id` and found the object by a
+  lower-cased lookup of its text at every question. *Test:* `tests/unit/knowledge/test_an_edge_joins_ids_never_spellings.py`.
 - `kg.store.mention-rows-carry-the-segment` — **[GAP]** (#5488) when the mention on a segment
   stretch becomes the record of a name's tie to a page
   (`kg.one.mention-is-the-link`), the link table is derived from mentions and gains the segment
@@ -202,7 +205,7 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
   object and place text with one query per hop; the degree rank counts in `kg_mentions`. The "Code today"
   sentence above describes the code before this. Not built: the ranking and the cut are still done in Python
   over the hop's edges, not in SQL; the degree rank leaves out only statements whose own source page is in the
-  Trash. *Test:* `tests/unit/kg/test_neighbourhood_reads_only_its_rows.py`; the case in
+  Trash. *Test:* `tests/unit/api/test_neighbourhood_reads_only_its_rows.py`; the case in
   `test_kg_neighbourhood_perf.py` is not yet written.
 - `kg.query.traverse-reads-real-links` — **[OK]** (#5551, #6759) `GET /api/kg/graph/traverse/{id}`
   walks statement-to-statement links. Code: the route and
@@ -224,7 +227,7 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
   `NEIGHBOURHOOD_CLAIM_LIMIT` statements per hop and sets `truncated` when it meets more. The traverse route reads
   the statements of the name through `kg_mentions` and the links of each claim by its id, stops at
   `TRAVERSE_NODE_LIMIT` nodes and sets `truncated`. Not built: the path route builds the whole graph and has no
-  hop limit. *Test:* `tests/unit/kg/test_traverse_is_bounded.py`.
+  hop limit. *Test:* `tests/unit/api/test_traverse_is_bounded.py`.
 
 ### D. Whole-graph measures
 
@@ -233,10 +236,15 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
   (`knowledge/graph.py::_build_cached`, `_cache_signature`). Pinned:
   `tests/unit/kg/test_kg_untested_symbols.py` (the key),
   `tests/unit/api/test_trash_full_graph_leaves_it_out_5406.py` (the Trash).
-- `kg.graph.built-from-rows-not-models` — **[GAP]** (#6760, #5551) the cached graph is built
+- `kg.graph.built-from-rows-not-models` — **[PARTIAL]** (#6760, #5551) the cached graph is built
   from the link table's rows (ids and counts) and the names' id, name and type, never by
-  hydrating every statement into a model: 4.4 s and about 1 GB at 50,000 statements today for a
-  graph of 12,500 nodes and 67,000 edges; 20 s and 8.5 GB at 500,000. *Test:* a case in `test_kg_graph_build_perf.py`
+  hydrating every statement into a model: 4.4 s and about 1 GB at 50,000 statements today, for a
+  graph of 12,500 nodes and 67,000 edges; 20 s and 8.5 GB at 500,000. Built: `build_full_graph`
+  and `build_full_cooccurrence` read plain column records (`Database.query_fields`) and build the
+  graph from them (`knowledge/graph.py::build_graph`), so no `KnowledgeClaim` or
+  `KnowledgeEntity` is made; the time is not re-measured on this path. Not built: it reads the statements table's columns (ids, JSON lists, metadata), not the
+  link table, and memory is not measured. Pinned: `tests/unit/kg/test_graph.py::TestCachedGraphFromRows`.
+  *Test:* a case in `test_kg_graph_build_perf.py`
   (not yet written).
 - `kg.graph.measures-take-a-scope` — **[GAP]** (#5551, #5032) centrality, PageRank, communities and
   co-occurrence take a scope (a folder, a box, a set of names) and are refused, with the reason,

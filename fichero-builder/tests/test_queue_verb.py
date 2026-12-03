@@ -212,7 +212,8 @@ def test_a_rebase_conflict_before_the_next_step_blocks_that_step(state):
     assert steps()["1.1"]["state"] == "landed" and steps()["1.2"]["state"] == "blocked" and "could not finish" in steps()["1.2"]["why"]
 
 
-def test_a_gone_worker_gets_a_new_session_on_the_same_step_and_a_parked_one_blocks(state):
+def test_a_gone_worker_gets_a_new_session_on_the_same_step_and_a_parked_one_blocks(state, monkeypatch):
+    monkeypatch.setattr(queue, "START_BACKOFF_S", 0)  # the backoff's own test: test_loop.py, start-backoff
     lane(state)
     fake = Fake()
     handles = {}
@@ -227,13 +228,39 @@ def test_a_gone_worker_gets_a_new_session_on_the_same_step_and_a_parked_one_bloc
     assert steps()["1.1"]["state"] == "blocked" and "parked" in steps()["1.1"]["why"]
 
 
-def test_an_owner_restart_stops_the_old_session_before_starting_a_new_one(state):
-    """No handle for a sent step: the old session may still be up, and two workers must never share a worktree."""
+def test_starts_that_die_on_the_same_error_class_are_one_alert_naming_it_and_a_row_for_each_other(state, monkeypatch):
+    """#6589 gains-auto: a step whose session dies past RESTARTS blocks with the start error's class (tmux, session-gone, sign-in,
+    other) in its alert; while that class's alert is open, another step dying on it blocks with a `recover` row
+    (rule start-error-one-alert) naming that alert, not a second alert."""
+    monkeypatch.setattr(queue, "START_BACKOFF_S", 0)
+    queue.add("m1", "/w/m1", "1.1", str(state / "b1.1"), [7])
+    queue.add("m2", "/w/m2", "2.1", str(state / "b1.2"), [8])
+    fake = Fake()
+    fake.procs.last_output = lambda ln: "error connecting to /private/tmp/tmux-503/default (No such file or directory)"
+    handles = {}
+    for _ in range(4):
+        queue.tick(fake.procs, handles, workers_n=2, push=False, out=lambda s: None)
+        fake.alive_now, fake.seqs = False, set()
+        queue.tick(fake.procs, handles, workers_n=2, push=False, out=lambda s: None)
+    assert [x["steps"][0]["state"] for x in queue.load()] == ["blocked", "blocked"]
+    (a,) = [r for r in journal.read() if r["event"] == "alert"]
+    assert "start error class: tmux" in a["what"]
+    (row,) = [r for r in journal.read() if r.get("event") == "recover" and r.get("rule") == "start-error-one-alert"]
+    assert row["alert"] == a["id"] and row["lane"] != a["lane"] and row["error_class"] == "tmux"
+    assert queue.start_error_class("Please run /login: OAuth token revoked") == "sign-in"
+    assert queue.start_error_class("the session is gone") == "session-gone" and queue.start_error_class("Killed: 9") == "other"
+
+
+def test_an_owner_restart_stops_the_old_session_before_starting_a_new_one(state, monkeypatch):
+    """No handle for a sent step: the old session may still be up, and two workers must never share a worktree. Past the start-up
+    grace (queue.START_GRACE_S): a session sent moments ago may still be starting."""
     lane(state)
     fake = Fake()
     queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
     fake.seqs = set()
     handles = {}
+    later = queue._now() + queue.START_GRACE_S + 1
+    monkeypatch.setattr(queue, "_now", lambda: later)
     queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
     assert fake.stops == ["m1"] and len(fake.starts) == 1 and steps()["1.1"]["state"] == "queued"
     queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
@@ -695,10 +722,10 @@ def test_queue_drop_takes_a_parked_step_out_of_its_lane_with_a_reason_and_refuse
     assert [r["detail"][:24] for r in journal.read() if r.get("state") == "dropped"] == ["superseded by 1aebb9d0e "]
 
 
-def test_stop_kills_the_lanes_windows_by_id_once_its_run_is_gone_and_start_refuses_while_a_same_named_window_lives(state, monkeypatch):
+def test_stop_kills_the_lanes_windows_by_id_once_its_run_is_gone_and_start_closes_a_same_named_window_by_id(state, monkeypatch):
     """#6496: a lost `builder run` left its Claude session alive in a window the loop could not reach, and a second start made a
     second window of the same name. stop ends every window named the lane (by id, as the jail user) when no run watches the feed;
-    start refuses while one exists, naming it."""
+    start closes a leftover one by id (the leftover-session rule) and goes on."""
     (state / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n[jail]\nuser = "wu"\nworkroot = "' + str(state / "wr") + '"\n'
                                         '[models]\nproviders = ["claude-code"]\nbuilder = { provider = "claude-code", model = "sonnet" }\nreviewer = { provider = "claude-code", model = "opus" }\n')
     (state / "wr").mkdir(), (state / "feed").mkdir()
@@ -714,14 +741,18 @@ def test_stop_kills_the_lanes_windows_by_id_once_its_run_is_gone_and_start_refus
     alive[0] = False
     procs.stop(the_lane)
     assert [a for a in calls if a[0] == "kill-window"] == [("kill-window", "-t", "@0"), ("kill-window", "-t", "@1")], "by id, never by the ambiguous name"
-    with pytest.raises(RuntimeError, match=r"@0.*m1|m1.*@0"):
-        procs.start(the_lane, {"step": "1.1", "brief": str(state / "b1.1"), "issues": [7]})
+    calls.clear()
+    monkeypatch.setattr(queue.work, "as_worker", lambda a, s: type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})())
+    monkeypatch.setattr(queue.subprocess, "Popen", lambda argv, **k: object())
+    procs.start(the_lane, {"step": "1.1", "brief": str(state / "b1.1"), "issues": [7]})
+    assert [a for a in calls if a[0] == "kill-window"] == [("kill-window", "-t", "@0"), ("kill-window", "-t", "@1")], "a leftover same-named window is closed by the rule, by id"
+    assert [r["rule"] for r in journal.read() if r.get("state") == "window-closed"] == ["leftover-session"] * 2
 
 
-def test_start_closes_an_idle_window_of_its_own_name_itself_and_refuses_only_one_with_a_live_session(state, monkeypatch):
+def test_start_closes_a_window_of_its_own_name_itself_and_goes_on(state, monkeypatch):
     """Alert 540 (2026-11-11): a step could not start because an idle tmux window of its lane's name was still up, and a person had to
     run `queue stop` and retry. An idle window (its pane runs a shell) is closed by start itself, then the start goes on; a window whose
-    pane runs a live session is still the refusal."""
+    pane runs a live session is closed too, by the leftover-session rule."""
     (state / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n[jail]\nuser = "wu"\nworkroot = "' + str(state / "wr") + '"\n'
                                         '[models]\nproviders = ["claude-code"]\nbuilder = { provider = "claude-code", model = "sonnet" }\nreviewer = { provider = "claude-code", model = "opus" }\n')
     (state / "wr").mkdir()
@@ -738,8 +769,10 @@ def test_start_closes_an_idle_window_of_its_own_name_itself_and_refuses_only_one
     assert [a for a in calls if a[0] == "kill-window"] == [("kill-window", "-t", "@0")], "the idle window was closed; the start went on"
     assert [r["detail"] for r in journal.read() if r.get("state") == "window-closed"] == ["an idle tmux window named m1 (@0, zsh) was closed before the start"]
     windows[0] = "@1\tm1\tclaude\n"
-    with pytest.raises(RuntimeError, match=r"live session"):
-        procs.start(the_lane, {"step": "1.1", "brief": str(state / "b1.1"), "issues": [7]})
+    calls.clear()
+    procs.start(the_lane, {"step": "1.1", "brief": str(state / "b1.1"), "issues": [7]})
+    assert [a for a in calls if a[0] == "kill-window"] == [("kill-window", "-t", "@1")], "a window with a live session is closed by the leftover-session rule"
+    assert [r["rule"] for r in journal.read() if r.get("state") == "window-closed" and r.get("rule")] == ["leftover-session"]
 
 
 def test_a_crashed_daily_builds_verb_is_a_not_run_row_and_a_legible_alert_and_retry_reruns_it_now(state):
@@ -800,3 +833,24 @@ def test_add_refuses_a_repeated_brief_by_name_and_a_continuation_appends_the_lan
     kept = Path(next(s for s in queue.load()[-1]["steps"] if s["step"] == "b")["brief"]).read_text()
     assert kept.startswith("Do the thing.") and "## Continues a" in kept and "- a: abcdef123" in kept and kept.rstrip().endswith("the second half: the tests")
     assert cli.main(["queue", "add", "--lane", "m7", "--worktree", "/w", "--step", "c", "--brief", str(state / "b1.2"), *st]) == 0, "another text is taken"
+
+
+def test_a_day_cap_park_the_raised_cap_clears_blocks_nothing_and_any_other_park_still_does():
+    """2026-11-28 08:29: canvas-organize's session parked at the 300 cap at 07:53 while its step was in a train; the cap went to 800
+    at 08:20, and the train's send-back then blocked it "parked (a cap or a provider refusal)"."""
+    day = "2026-11-28"
+    park = {"event": "watch", "task": "c", "ts": f"{day}T07:53:03", "what": "park: today's spend 300.79 USD reached the cap 300.00"}
+    cost = [{"event": "cost", "task": "x", "ts": f"{day}T07:00:00", "usd": 300.79}]
+    assert queue.day_cap_park_cleared(cost + [park], "c", 800.0, day), "the cap is 800 now: cleared"
+    assert not queue.day_cap_park_cleared(cost + [park], "c", 300.0, day), "the cap still holds"
+    assert queue.day_cap_park_cleared(cost + [park], "c", 300.0, "2026-11-29"), "a new day"
+    refused = {**park, "what": "park: the provider refused for quota or credit"}
+    assert not queue.day_cap_park_cleared(cost + [refused], "c", 800.0, day), "a provider refusal is still a person's call"
+    assert not queue.day_cap_park_cleared(cost, "c", 800.0, day), "no park at all"
+
+
+def test_workers_zero_starts_nothing_while_other_counts_keep_one_per_lane(tmp_path):
+    """dev-workflows.queue.workers-zero-stops-starts: `[queue].workers = 0` is no start; any other count still gives every lane a slot."""
+    for n, lanes, want in ((0, 3, 0), (1, 3, 3), (4, 2, 4)):
+        (tmp_path / "harness.toml").write_text(f"[queue]\nworkers = {n}\n")
+        assert queue.worker_slots(tmp_path, lanes) == want

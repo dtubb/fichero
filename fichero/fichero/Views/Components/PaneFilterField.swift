@@ -13,6 +13,14 @@ struct PaneFilterField<MenuContent: View>: View {
 
     /// The filter icon every bar shows, Xcode's navigator filter.
     static var symbol: String { "line.3.horizontal.decrease.circle" }
+    /// The field's one font, set here so no host's bar changes its size (#7102).
+    static var font: Font { .body }
+    /// Whether the glyph opens a menu: a pane with no filter toggles shows the glyph alone, never an empty menu.
+    static var hasMenu: Bool { MenuContent.self != EmptyView.self }
+
+    /// One size for the Filter and Metadata controls of every bar: the Items bar's small text (owner 2026-11-27), so the
+    /// sidebar, Reader, Source and inspector bars read the same whatever their host sets.
+    static var controlSize: ControlSize { .small }
 
     @ViewBuilder
     private var field: some View {
@@ -28,21 +36,27 @@ struct PaneFilterField<MenuContent: View>: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Menu {
-                menu()
-            } label: {
-                HStack(spacing: 1) {
-                    Image(systemName: Self.symbol)
-                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).imageScale(.small)
+            if Self.hasMenu {
+                Menu {
+                    menu()
+                } label: {
+                    HStack(spacing: 1) {
+                        Image(systemName: Self.symbol)
+                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).imageScale(.small)
+                    }
+                    .foregroundStyle(.secondary)
                 }
-                .foregroundStyle(.secondary)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("What this list shows")
+                .accessibilityLabel("Filter options")
+            } else {
+                Image(systemName: Self.symbol)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("What this list shows")
-            .accessibilityLabel("Filter options")
             field
             if !text.isEmpty {
                 Button {
@@ -55,15 +69,27 @@ struct PaneFilterField<MenuContent: View>: View {
                 .accessibilityLabel("Clear filter")
             }
         }
+        .font(Self.font)
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
         .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 6))
+        .controlSize(Self.controlSize)
+    }
+}
+
+extension PaneFilterField where MenuContent == EmptyView {
+    /// The field for a pane with no filter toggles: the glyph, the text and the clear button.
+    init(text: Binding<String>, prompt: String = "Filter", accessibilityID: String = "paneFilterField",
+         focus: FocusState<Bool>.Binding? = nil) {
+        self.init(text: text, prompt: prompt, accessibilityID: accessibilityID, focus: focus) { EmptyView() }
     }
 }
 
 /// The one Metadata button of every bottom bar (`panes.chrome.one-filter-pattern`): what each row shows about an item.
 /// Present in every bar; its menu may be empty where a view has nothing to show yet.
 struct PaneMetadataButton<MenuContent: View>: View {
+    /// The tooltip: what this bar's Metadata chooses.
+    var help: LocalizedStringKey = "Metadata: what each row shows"
     @ViewBuilder var menu: () -> MenuContent
 
     /// The Metadata icon every bar shows (the Items bar's row-attributes menu already used it).
@@ -79,8 +105,9 @@ struct PaneMetadataButton<MenuContent: View>: View {
         .paneBarButtonStyle()
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Metadata: what each row shows")
+        .help(help)
         .accessibilityLabel("Metadata")
+        .controlSize(PaneFilterField<EmptyView>.controlSize)
     }
 }
 

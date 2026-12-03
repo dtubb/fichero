@@ -8,21 +8,25 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import runpy
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import journal
+from fichero_builder import journal, queue
 
 # Groups run one after the other; a group's chains run side by side (Mac DMG on one machine, iOS on another).
 PLAN: list[list[list[str]]] = [
-    [["sweep"]], [["freeze"]], [["verify"]],
+    [["pause"]], [["sweep"]], [["freeze"]], [["guard"]], [["verify"]],
     [["mac-dmg", "notarize"], ["ios"]],
-    [["publish"]], [["merge"]], [["text"]],
+    [["publish"]], [["merge"]], [["restore"]], [["text"]],
 ]
 STAGES = [s for g in PLAN for c in g for s in c]
 
@@ -139,7 +143,107 @@ def sweep(candidates: list[Path], live: list[Path]) -> list[str]:
     return done
 
 
+# --- the nightly's rules (#6665, release.nightly.*): lanes, the fixed disk free-list, the publish guards --------------------
+
+NEED_GB = 10.0  # the measured peak need of a dev release
+FORBIDDEN = re.compile(r"(^|/)(venv-[^/]*|\.venv|DerivedData)(/|$)")  # never freed, even if a list entry resolves under one
+OPEN_STATES = ("queued", "sent", "done", "blocked", "checking", "reviewing")
+
+
+def lanes_to_pause(lanes: list[dict]) -> list[str]:
+    """Lanes with a step not yet landed or parked that are not paused already (those stay paused when the run ends)."""
+    return [x["id"] for x in lanes if not x.get("paused") and any(s["state"] in OPEN_STATES for s in x["steps"])]
+
+
+@dataclass(frozen=True)
+class Item:
+    name: str
+    path: Path | None  # None = Time Machine local snapshots (a command, not a path)
+
+
+def free_list(*, api_client_roots: list[Path], jcm_indexes: Path | None, live_trees: set[str], pip_cache: Path | None,
+              sparkle: Path | None, release_tree: Path | None, app_staged: bool) -> list[Item]:
+    """The only things a run may free, in order. venv-*, what integration/.venv points at, owner app data and the DerivedData of the
+    owner's own checkout are not here, and `free` refuses them anyway."""
+    items = [Item("Time Machine local snapshots", None)]
+    items += [Item(f"SwiftPM cache {r.parent.parent.name}", r) for r in api_client_roots]
+    if jcm_indexes and jcm_indexes.is_dir():
+        items += [Item(f"jcodemunch index {d.name}", d) for d in sorted(jcm_indexes.iterdir()) if d.is_dir() and d.name not in live_trees]
+    items += [Item("worker pip cache", pip_cache)] if pip_cache else []
+    items += [Item("Sparkle downloaded installers", sparkle)] if sparkle else []
+    if release_tree and app_staged:  # once the app is staged the DMG stage no longer needs its intermediates
+        items.append(Item("release tree Xcode Intermediates", release_tree / "fichero" / "build" / "xcode" / "Build" / "Intermediates.noindex"))
+    return items
+
+
+def machine_list(app_staged: bool, env=os.environ) -> list[Item]:
+    """This machine's free-list from the environment (FICHERO_NIGHTLY_*: the paths the owner's setup names)."""
+    p = lambda k: Path(env[k]) if env.get(k) else None  # noqa: E731
+    workers = Path(env.get("FICHERO_NIGHTLY_WORKERS", "/Users/Shared/fichero-worker"))
+    roots = sorted(workers.glob("*/fichero-api-client/.build")) + sorted(workers.glob("*/*/fichero-api-client/.build"))
+    return free_list(api_client_roots=roots, jcm_indexes=p("FICHERO_NIGHTLY_JCM_INDEXES"), live_trees={d.name for d in workers.glob("wt-*") if d.is_dir()},
+                     pip_cache=Path(env.get("FICHERO_NIGHTLY_PIP_CACHE", str(workers / ".cache" / "pip"))), sparkle=p("FICHERO_NIGHTLY_SPARKLE_CACHE"),
+                     release_tree=p("FICHERO_NIGHTLY_RELEASE_TREE"), app_staged=app_staged)
+
+
+def _size_gb(path: Path) -> float:
+    out = subprocess.run(["du", "-sk", str(path)], capture_output=True, text=True, check=False).stdout.split()
+    return int(out[0]) / 1e6 if out else 0.0
+
+
+def free(items: list[Item], need_gb: float, *, free_gb: Callable[[], float], thin: Callable[[], None], size: Callable[[Path], float] = _size_gb,
+         remove: Callable[[Path], None] = shutil.rmtree, log: Callable[[str], None] = print, allowed: list[Item] | None = None) -> tuple[bool, float]:
+    """Free `items` in order until `need_gb` are free, logging each with its size. A path not in `allowed` (default `items`) or under a
+    forbidden name raises before anything is removed. Returns (enough, free GB at the end)."""
+    on_list = {i.path for i in (items if allowed is None else allowed)}
+    for it in items:
+        if it.path is not None and (it.path not in on_list or FORBIDDEN.search(str(it.path))):
+            raise ValueError(f"refusing to free {it.path}: not on the free-list")
+    for it in items:
+        have = free_gb()
+        if have >= need_gb:
+            return True, have
+        if it.path is None:
+            log(f"  disk: {have:.1f} GB free; thinning Time Machine local snapshots")
+            thin()
+        elif it.path.exists():
+            log(f"  disk: {have:.1f} GB free; freeing {it.name} ({size(it.path):.1f} GB) at {it.path}")
+            remove(it.path)
+    have = free_gb()
+    return have >= need_gb, have
+
+
+def version_key(v: str) -> tuple:
+    """YYYY.MM.DD[.N][-beta] ordered by date, then sub-number (a bare date is .1)."""
+    m = re.fullmatch(r"(\d{4})\.(\d{2})\.(\d{2})(?:\.(\d+))?(-beta)?", v)
+    if not m:
+        raise ValueError(f"not a release version: {v!r}")
+    y, mo, d, n, _ = m.groups()
+    return int(y), int(mo), int(d), int(n or 1)
+
+
+def appcast_versions(xml: str) -> list[str]:
+    return re.findall(r"<sparkle:shortVersionString>\s*([^<\s]+)\s*</sparkle:shortVersionString>", xml)
+
+
+def version_problem(version: str, candidate: str, live: list[str], tag_commit: str | None) -> str | None:
+    """None when `v<version>` is free or already on the candidate and `version` is above every version in the live appcast; an empty
+    feed refuses (blind is not green)."""
+    if tag_commit and tag_commit != candidate:
+        return f"tag v{version} exists on {tag_commit[:9]}, not on the candidate {candidate[:9]}"
+    if not live:
+        return "the live appcast lists no version; cannot tell whether this one is newer"
+    top = max(live, key=version_key)
+    return f"version {version} is not newer than the live appcast's newest, {top}" if version_key(version) <= version_key(top) else None
+
+
 # --- the real stages and manager -------------------------------------------------------------------------------------------
+
+def _feed(root) -> str:
+    # run from its path, never imported: the builder imports only the standard library (tests/test_no_engine_import.py), and a
+    # sys.path insert would outlive the call
+    return runpy.run_path(str(Path(root) / "scripts" / "release_guard.py"))["fetch_feed"]()
+
 
 def _sh(script: str, machine: str, timeout_s: float) -> tuple:
     from fichero_builder.nightly import _on
@@ -152,13 +256,18 @@ def _last_detail(run_id: str, stage: str) -> str:
 
 def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, check_runner: str, floor_gb: int,
                 text: Callable[[str], None], merge_branch: str = "", tmp_root: Path | None = None,
-                snapshot_cmd: tuple[str, ...] = ("tmutil", "deletelocalsnapshots", "/")) -> dict[str, Stage]:
+                snapshot_cmd: tuple[str, ...] = ("tmutil", "deletelocalsnapshots", "/"), need_gb: float = NEED_GB,
+                free_gb: Callable[[], float] | None = None, items: Callable[[bool], list[Item]] = machine_list,
+                feed: Callable[[], str] | None = None) -> dict[str, Stage]:
     """Stage callables. `mac`, `ios` and `check_runner` are comma lists of candidate machines ('local' or host[:dir]); `sweep` picks
     one awake, reachable, over-floor machine per role and journals the choice. `freeze` journals the sha of origin/`branch` and makes
     a clean clone of it on each chosen machine (never `root`, the loop's checkout, which only names the origin and runs `gh`). Every
     build stage runs in its machine's clone. ponytail: the Mac app, DMG and notarize are release-all.sh's own steps (one script builds
-    the app and the DMG), so mac-dmg builds both and notarize is the same script resumed."""
-    from fichero_builder.nightly import _clean_tree, _q, _tree
+    the app and the DMG), so mac-dmg builds both and notarize is the same script resumed. `pause` pauses every lane with open work and
+    `restore` resumes those (a lane paused before stays paused); `sweep` also frees this machine, the Pro, from the fixed free-list
+    until `need_gb` are free; `guard` refuses a tag on another commit or a version not newer than the live appcast; every release-all.sh
+    call carries the version `guard` journaled (the script stamps it) and `--skip-app-build` once the app is staged."""
+    from fichero_builder.nightly import DEV_APP, _clean_tree, _q, _tree
     root, state = Path(root), Path(state)
     roles = {"mac": mac, "ios": ios, "check": check_runner}
 
@@ -188,7 +297,10 @@ def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, ch
         chosen = {role: pick_runner([m.strip() for m in cands.split(",")], disk, floor_gb) for role, cands in roles.items()}
         sweep([*(tmp_root or Path(tempfile.gettempdir())).glob("fichero-nightly-*"), *(state / "nightly").glob("release-*")],  # this run's own clone dirs only (one per role): run.nightly-build keeps its trees beside it
                       [root / "integration" / ".venv", root / ".venv"])
-        subprocess.run(list(snapshot_cmd), capture_output=True, text=True)
+        ok, have = free(items(False), need_gb, free_gb=free_gb or (lambda: shutil.disk_usage("/").free / 1e9),
+                        thin=lambda: subprocess.run(list(snapshot_cmd), capture_output=True, text=True))
+        if not ok:
+            return 1, f"{have:.1f} GB free after freeing everything on the list; the release needs {need_gb:g} GB, {need_gb - have:.1f} GB are missing"
         return 0, json.dumps(chosen)  # the detail is read back by `at`: the paths removed are not in it
 
     def freeze():
@@ -210,17 +322,69 @@ def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, ch
     def on(role, cmd, timeout_s):
         return lambda: _sh(f"cd {tree(role)} && {cmd}", at(role), timeout_s)
 
+    def staged(role):
+        return _sh(f"test -d {tree(role)}/{_q(DEV_APP)}", at(role), 30)[0] == 0
+
+    def release(role, args, timeout_s):
+        """release-all.sh with the stamped version; a build that fails on disk frees from the list and goes on, with --skip-app-build
+        once the app is staged, in this stage and never from the top."""
+        def go():
+            for attempt in (1, 2):
+                cmd = f"FICHERO_RELEASE_VERSION={_q(green_detail('guard'))} scripts/release-all.sh {args}" + (" --skip-app-build" if attempt == 2 and staged(role) else "")
+                rc, out = on(role, cmd, timeout_s)()
+                if rc == 0 or attempt == 2 or "No space left" not in out:
+                    return rc, out
+                free(items(staged(role)), need_gb, free_gb=free_gb or (lambda: shutil.disk_usage("/").free / 1e9),
+                     thin=lambda: subprocess.run(list(snapshot_cmd), capture_output=True, text=True))
+        return go
+
+    def pause():
+        lanes = queue.load()
+        ids = lanes_to_pause(lanes)
+        for lane in ids:
+            p = subprocess.run([sys.executable, "-m", "fichero_builder", "queue", "pause", "--lane", lane, "--root", str(root), "--state", str(state)],
+                               capture_output=True, text=True)
+            if p.returncode:
+                return 1, f"pause {lane}: {p.stdout}{p.stderr}"
+        text(f"Fichero release {run_id}: paused {len(ids)} lane(s): {', '.join(ids) or 'none'}")
+        return 0, json.dumps(ids)
+
+    def restore():
+        for lane in json.loads(green_detail("pause")):
+            p = subprocess.run([sys.executable, "-m", "fichero_builder", "queue", "resume", "--lane", lane, "--root", str(root), "--state", str(state)],
+                               capture_output=True, text=True)
+            if p.returncode:
+                return 1, f"resume {lane}: {p.stdout}{p.stderr}"
+        return 0, "resumed"
+
+    def guard():
+        """The version the script will stamp, checked before anything is built or published."""
+        sha = green_detail("freeze")
+        pinned = os.environ.get("FICHERO_RELEASE_VERSION", "")
+        rc, out = _sh(f"cd {tree('mac')} && " + (f"echo {_q(pinned)}" if pinned else "scripts/set-release-version.sh --print-version"), at("mac"), 300)
+        version = out.strip().splitlines()[-1] if out.strip() else ""
+        if rc or not version:
+            return 1, f"the version cannot be read: {out}"
+        _, tag = _sh(f"cd {tree('mac')} && git fetch -q --tags origin; git rev-parse -q --verify refs/tags/v{version}^{{commit}}; true", at("mac"), 120)
+        tag = tag.strip().splitlines()[-1] if re.fullmatch(r"[0-9a-f]{40}", (tag.strip().splitlines() or [""])[-1]) else None
+        try:
+            live = appcast_versions((feed or _feed)(root))
+        except OSError as e:
+            return 1, f"the live appcast cannot be read: {e}"
+        why = version_problem(version, sha, live, tag)
+        return (1, why) if why else (0, version)
+
     def text_stage():
         text(f"Fichero release {run_id} is green on every stage.")
         return 0, "texted"
     out = {
-        "sweep": do_sweep, "freeze": freeze,
+        "pause": pause, "sweep": do_sweep, "freeze": freeze, "guard": guard, "restore": restore,
         "verify": lambda: on("check", "cd fichero-builder && PYTHONPATH=. python3 -m fichero_builder verify-all --full --root .."
                              + (f" --state {shlex.quote(str(state))}" if at("check") == "local" else ""), 14400)(),  # a remote machine has its own state dir
-        "mac-dmg": on("mac", "scripts/release-all.sh --dev --mac-only --skip-testflight --skip-notarize", 7200),
-        "notarize": on("mac", "scripts/release-all.sh --dev --mac-only --skip-testflight", 7200),
-        "ios": on("ios", "scripts/release-all.sh --dev --ios-only --skip-dmg", 7200),
-        "publish": on("mac", "scripts/release-all.sh --dev --skip-dmg --skip-testflight --github --prerelease", 7200),
+        "mac-dmg": release("mac", "--dev --mac-only --skip-testflight --skip-notarize", 7200),
+        "notarize": release("mac", "--dev --mac-only --skip-testflight", 7200),
+        "ios": release("ios", "--dev --ios-only --skip-dmg", 7200),
+        "publish": release("mac", "--dev --skip-dmg --skip-testflight --github --prerelease", 7200),
         "text": text_stage,
     }
     import tomllib
@@ -232,7 +396,11 @@ def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, ch
     if cic.testflight == "xcode-cloud":  # local.ci.testflight-from-xcode-cloud: no local archive (it ran the machine out of memory)
         out["ios"] = lambda: ci.testflight(cic, ci.Hosted(cic, str(root)), green_detail("freeze"), run_id)
     if merge_branch:
-        out["merge"] = lambda: _sh(f"cd {shlex.quote(str(root))} && gh pr merge {shlex.quote(merge_branch)} --squash", "local", 600)
+        def merge():  # a PR from the branch to main at the released sha (opened when there is none), merged by PR: main is never pushed
+            b, sha = shlex.quote(merge_branch), shlex.quote(green_detail("freeze"))
+            return _sh(f"cd {shlex.quote(str(root))} && (gh pr view {b} --json state -q .state | grep -qx OPEN || gh pr create --base main --head {b} "
+                       f"--title \"release {run_id}\" --body \"Released at {sha}.\") && gh pr merge {b} --merge --match-head-commit {sha}", "local", 600)
+        out["merge"] = merge
     return out
 
 

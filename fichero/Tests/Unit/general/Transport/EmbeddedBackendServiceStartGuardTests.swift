@@ -55,69 +55,6 @@ struct EmbeddedBackendServiceStartGuardTests {
     }
 }
 
-/// A new window/tab's connect trigger must reuse the app-level connection rather
-/// than reprovision the backend (#3394/#3407).
-@Suite("Window-lifecycle connection reuse (#3394)")
-@MainActor
-struct ConnectionReuseDecisionTests {
-
-    @Test("a new window on a running+ready backend attaches — no reconnect")
-    func newWindowReusesRunningConnection() {
-        #expect(EmbeddedBackendService.shouldReuseExistingConnection(
-            restart: false, status: .running, isBackendReady: true) == true)
-    }
-
-    @Test("the first/not-yet-connected window proceeds to connect")
-    func firstWindowConnects() {
-        #expect(EmbeddedBackendService.shouldReuseExistingConnection(
-            restart: false, status: .stopped, isBackendReady: false) == false)
-    }
-
-    @Test("an explicit Retry always re-runs, even when running")
-    func retryAlwaysReconnects() {
-        #expect(EmbeddedBackendService.shouldReuseExistingConnection(
-            restart: true, status: .running, isBackendReady: true) == false)
-    }
-
-    @Test("running but not-yet-ready does not short-circuit the readiness probe")
-    func runningButNotReadyStillConnects() {
-        #expect(EmbeddedBackendService.shouldReuseExistingConnection(
-            restart: false, status: .running, isBackendReady: false) == false)
-    }
-
-    @Test("a failed/starting backend never counts as reusable")
-    func failedOrStartingNotReused() {
-        #expect(EmbeddedBackendService.shouldReuseExistingConnection(
-            restart: false, status: .failed, isBackendReady: true) == false)
-        #expect(EmbeddedBackendService.shouldReuseExistingConnection(
-            restart: false, status: .starting, isBackendReady: true) == false)
-    }
-
-    // MARK: - Native tab + split lifecycle (#3407)
-
-    @Test("opening a native TAB reuses the connection — tabs open the same guarded scene")
-    func nativeTabReusesConnection() {
-        // WindowOpener.open(asTab: true) calls openWindow(id: "main"), the same
-        // scene a new window opens, whose `.task` runs connectBackend(restart:
-        // false). So a tab hits the identical reuse decision as a new window —
-        // no re-auth, no backend restart. `addTabbedWindow` never touches the
-        // backend. (#3407, narrowed scope of #3394.)
-        #expect(EmbeddedBackendService.shouldReuseExistingConnection(
-            restart: false, status: .running, isBackendReady: true) == true)
-    }
-
-    @Test("a window SPLIT never reprovisions — it is an in-window view, not a scene")
-    func windowSplitDoesNotReprovision() {
-        // A SplittablePane triggers no connect at all (no new scene, no
-        // openWindow). This documents that the ONLY paths reaching connectBackend
-        // are window/tab scene mounts (restart: false → reuse) and explicit Retry
-        // (restart: true). There is no restart:false-on-a-connected-backend path
-        // that reprovisions, so a split can't either. (#3407)
-        #expect(EmbeddedBackendService.shouldReuseExistingConnection(
-            restart: false, status: .running, isBackendReady: true) == true)
-    }
-}
-
 /// The spawned engine's security posture (auth on/off, bind surface) must come
 /// only from the FICHERO_* the app sets — never from a stray FICHERO_* inherited
 /// from the shell that launched the app (#3933). `childEnvironmentBase` strips

@@ -7,6 +7,9 @@
 > pinning test cited by name in the test's docstring.
 > Status: APPROVED — creative director ratified; shipped.
 
+
+> Tags and colour labels on sidebar rows, and the sidebar's Tags section, are specified in `../source/attributes-and-prototypes.md`, section 6 (`proto.app.tags-shown-everywhere`, `proto.tags.find-and-filter`).
+
 ## Intent (the design)
 
 The sidebar IS the library's file tree. Users create, rename, move, and delete
@@ -343,7 +346,7 @@ Everything above the Delete section is the larger design, pinned in later waves 
 NOT this PR.
 
 ## Sharing rows (ruled 2026-10-17)
-Shared libraries appear in PROJECTS, not in a section of their own; the three behaviours live in `transport/library-sharing.md`: `sharing.sidebar.guest-row`, `sharing.sidebar.host-mark`, `sharing.sidebar.off-greys-row` (all [GAP] until built).
+Shared libraries appear in PROJECTS, not in a section of their own; the three behaviours live in `source/sharing-two-macs.md` §12: `sharing.sidebar.guest-row`, `sharing.sidebar.host-mark`, `sharing.sidebar.off-greys-row` (all [GAP] until built).
 
 - `sidebar.guest-has-no-library-of-its-own` — **[PARTIAL]** (#6556; manager, 2026-11-12) a device whose engine is always another Mac's (an iPad or iPhone paired to a host) has no library of its own, so its sidebar shows only the host's: the always-there section is drawn only while it holds the host's paired library (`LibraryManager.adoptPairedRemoteLibrary`), never the device's own global package, which no engine serves. A Mac always draws its own. *Built:* `SidebarProjectSections.showsAlwaysThere`. *Test:* `AlwaysThereOnAGuestTests`. *Not seen:* the unpaired or not-yet-adopted iPad on screen; and the host's own always-there library still appears in the shared Mac's list, which `sharing.guest.machines-group`'s open-libraries rule (#6556) covers.
 
@@ -438,3 +441,15 @@ read change; types, files and identifiers keep their names.
 - `sidebar.accessibility-identifiers` — **[PARTIAL]** (#5763) *Built 2026-10-17 (app), not yet seen:* every row, project header, the Projects heading and the list carry a stable identifier, spelled once in `SidebarAccessibilityID` (`sidebar.row.<id>`, `sidebar.project.<libraryId>`, `sidebar.projectsHeading`, `sidebar.trash.<libraryId>`, `sidebar.models.<libraryId>`, `sidebar.list`). *Test:* `SidebarAccessibilityIDTests` (the strings, and that each view applies its identifier). *Not built:* the XCUITest that finds the Sources row.
 - `read.leaf.no-chevron` — **[PARTIAL]** (#5764) *Built 2026-10-17 (model pinned, not yet seen):* a leaf row (a page, an image, Trash, a model) is not a disclosure row and lines up with Sources and Workflows. `SidebarItem.isExpandable` is false for a page or image whatever its child count says; Trash and each trained model are plain rows. *Test:* `SidebarLeafRowsTests` (a multi-page PDF opens, an empty folder or childless PDF does not, and the invisible slot is built only for a row that opens). *Not built:* that the closed folder's slot draws one chevron and a leaf lines up with Sources cannot be seen from the model; needs a screen.
 - `sidebar.top-section.order` — **[PARTIAL]** (#5655, #5764) each project's nodes after its items are knowledge rows, Models, Trash last (`SidebarProjectNode.order`), the always-there project's top section included. *Test:* `SidebarLeafRowsTests.nodeOrder`.
+
+## Found by the code audit of the sidebar (2026-11-28)
+
+Behaviours the sidebar has that no line above states. Each was fixed by the audit.
+
+- `sidebar.drop.malformed-id-does-not-crash` — **[OK]** (#4530) dropped text that is a row prefix with nothing after it (`doc:`, `doc::`, `:`) is not a row id: it is refused as a drop and nothing is moved or deleted. Test: fichero/Tests/Unit/general/Models/DragDropTests.swift, fichero/Tests/Unit/general/Views/SidebarDropPayloadTests.swift.
+- `sidebar.drop.cleanup-deletes-only-staging` — **[OK]** (#4459) after a drop of files from another application, the cleanup deletes only the staging directories the drop made (a `fichero-drop-` directory directly inside the temporary directory), never a folder of the person's whose path contains that name, nor its parent. The sidebar row, the project header, the Items pane and its cells decide which URL is staged with one predicate. Test: fichero/Tests/Unit/general/Views/Sidebar/SidebarDropCleanupTests.swift.
+- `create.folder.failure-is-shown` — **[PARTIAL]** (#4697) a New Folder the engine refuses says so in an alert and keeps the message until it is dismissed. Built; the state is tested in fichero/Tests/Unit/general/Models/SidebarStateTests.swift, but no test covers the Create button's call. Test owed: the button's action as its own function with a test that fails when it goes back to `resetFolderCreationState()`.
+- `sidebar.bottom-bar.trash-enabled-for-delete-targets` — **[PARTIAL]** (#6235) the bottom bar's Trash button is enabled exactly when Delete would take something from the selection, and disabled otherwise. Built; `sidebarDeleteTargets` is tested in fichero/Tests/Unit/general/Views/Sidebar/SidebarDeleteTests.swift, but no test reads the bottom bar's `hasSelection` rule. Test owed: the rule as its own function (as `SidebarTrashRow.accessibilityValue(count:)` is) with a test that fails on the old rule.
+- `sidebar.row.exclude-failure-is-shown` — **[PARTIAL]** (#5652) an Exclude or Include from a row's menu that the engine refuses says so in the sidebar's error alert. Built; its only test reads the app source, which is not a test of behaviour. Test owed: the failure handling as its own function, tested for the message it sets.
+- `sidebar.reorder.failure-is-shown` — **[PARTIAL]** (#611) dragging a saved search or a workflow to a new place, when the engine refuses the new order, says so in the sidebar's error alert, and the rows show the order the engine holds. Built; its only test reads the app source, which is not a test of behaviour. Test owed: the reorder failure handling as its own function, tested for the message it sets and the order the rows show.
+- `sidebar.trash.count-is-read-in-the-singular` — **[OK]** (#5243) VoiceOver reads the Trash row's value as "Empty", "1 item" or the count followed by "items". Test: fichero/Tests/Unit/general/Models/TrashStoreTests.swift.

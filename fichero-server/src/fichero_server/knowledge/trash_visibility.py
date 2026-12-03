@@ -77,9 +77,11 @@ def hidden_entity_ids(
     return hidden
 
 
-def visible_entities(db: Any, entities: Iterable[Any], trashed: set[str] | None = None) -> list[Any]:
+def visible_entities(
+    db: Any, entities: Iterable[Any], trashed: set[str] | None = None, claims: Iterable[Any] | None = None
+) -> list[Any]:
     entities = list(entities)
-    hidden = hidden_entity_ids(db, entities, trashed)
+    hidden = hidden_entity_ids(db, entities, trashed, claims)
     return [entity for entity in entities if entity.id not in hidden] if hidden else entities
 
 

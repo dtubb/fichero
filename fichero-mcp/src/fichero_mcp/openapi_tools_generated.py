@@ -51,6 +51,12 @@ def fichero_actions_undo_set(
     return _rt.call("POST", "/api/actions/audit/undo", json=_rt.body({"audit_ids": audit_ids}))
 
 
+def fichero_actions_verify_audit_chains(
+) -> Any:
+    "Verify Audit Chains\n\nWalk the project's audit chain and the app's account-audit chain and report each.\n\nRoute: GET /api/actions/audit/verify (toolset `actions`; reads)."
+    return _rt.call("GET", "/api/actions/audit/verify")
+
+
 def fichero_actions_undo(
     *,
     audit_id: Annotated[str, Field(description='Audit Id')],
@@ -279,6 +285,12 @@ def fichero_activity_get_history(
     return _rt.call("GET", "/api/activity/history", params={"minutes": minutes})
 
 
+def fichero_activity_get_item_states(
+) -> Any:
+    'Get Item States\n\nThe one source every "working" indicator reads (#7119): the job tree\'s page rows, a folder rolling up its contents.\n\nRoute: GET /api/activity/item-states (toolset `activity`; reads).'
+    return _rt.call("GET", "/api/activity/item-states")
+
+
 def fichero_activity_list_background_jobs(
     *,
     archived: Annotated[Optional[bool], Field(description='the ARCHIVED rows instead (Show Archived, `activity.pane.archive-old-runs`)')] = None,
@@ -367,9 +379,11 @@ def fichero_activity_get_job_tree(
 def fichero_activity_post_job_bug_report(
     *,
     job_id: Annotated[str, Field(description='Job Id')],
+    app_build: Annotated[Optional[str], Field(description="the app's build number.")] = None,
+    app_version: Annotated[Optional[str], Field(description="the app's version, as its About box says it.")] = None,
 ) -> Any:
-    'Post Job Bug Report\n\nThe bug report for a failed workflow run (`run.fail.bug-report-route`, #6354): a title, a plain-text body and two attachments\n(`run.json`, `log.txt`), built here so the app, the CLI and an agent send the same one, with what is private taken out\n(`llm/failure.redact`). Builds and answers; sends nothing. 404 when the project has no such run, 409 (in words) when the run\ndid not fail.\n\nRoute: POST /api/activity/jobs/{job_id}/bug-report (toolset `activity`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", f"/api/activity/jobs/{job_id}/bug-report")
+    'Post Job Bug Report\n\nThe bug report for a failed workflow run (`run.fail.bug-report-route`, #6354): a title, a plain-text body and two attachments\n(`run.json`, `log.txt`), built here so the app, the CLI and an agent send the same one, with what is private taken out\n(`llm/failure.redact`). Builds and answers; sends nothing. The body is optional: the app names its version and build there, and\nthe report carries them. 404 when the project has no such run, 409 (in words) when the run did not fail.\n\nRoute: POST /api/activity/jobs/{job_id}/bug-report (toolset `activity`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", f"/api/activity/jobs/{job_id}/bug-report", json=_rt.body({"app_build": app_build, "app_version": app_version}))
 
 
 def fichero_activity_cancel_job(
@@ -1383,7 +1397,7 @@ def fichero_canvas_list_folder_items(
 def fichero_canvas_create_folder_item(
     *,
     folder_id: Annotated[str, Field(description='Folder Id')],
-    kind: Annotated[Optional[str], Field(description='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text.')] = None,
+    kind: Annotated[Optional[str], Field(description='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text, set.')] = None,
     payload: Annotated[Optional[dict[str, Any]], Field(description='Payload.')] = None,
     source_item_id: Annotated[Optional[str], Field(description='Source Item Id.')] = None,
     target_item_id: Annotated[Optional[str], Field(description='Target Item Id.')] = None,
@@ -1406,7 +1420,7 @@ def fichero_canvas_update_folder_item(
     *,
     folder_id: Annotated[str, Field(description='Folder Id')],
     item_id: Annotated[str, Field(description='Item Id')],
-    kind: Annotated[Optional[str], Field(description='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text.')] = None,
+    kind: Annotated[Optional[str], Field(description='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text, set.')] = None,
     payload: Annotated[Optional[dict[str, Any]], Field(description='Payload.')] = None,
     source_item_id: Annotated[Optional[str], Field(description='Source Item Id.')] = None,
     target_item_id: Annotated[Optional[str], Field(description='Target Item Id.')] = None,
@@ -5422,6 +5436,7 @@ def fichero_library_sync_get_object(
 def fichero_links_create(
     *,
     certainty: Annotated[Optional[float], Field(description='Certainty.')] = None,
+    evidence: Annotated[Optional[list[Any]], Field(description='Evidence.')] = None,
     from_id: Annotated[str, Field(description='From Id.')],
     from_kind: Annotated[Optional[str], Field(description='From Kind. Default: "segment".')] = None,
     link_type: Annotated[str, Field(description='Link Type.')],
@@ -5430,7 +5445,7 @@ def fichero_links_create(
     to_kind: Annotated[Optional[str], Field(description='To Kind. Default: "segment".')] = None,
 ) -> Any:
     'Create Link\n\nRoute: POST /api/links (toolset `links`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/links", json=_rt.body({"certainty": certainty, "from_id": from_id, "from_kind": from_kind, "link_type": link_type, "note": note, "to_id": to_id, "to_kind": to_kind}))
+    return _rt.call("POST", "/api/links", json=_rt.body({"certainty": certainty, "evidence": evidence, "from_id": from_id, "from_kind": from_kind, "link_type": link_type, "note": note, "to_id": to_id, "to_kind": to_kind}))
 
 
 def fichero_links_segments_naming_place(
@@ -6144,6 +6159,103 @@ def fichero_notes_delete_link(
     return _rt.call("DELETE", f"/api/notes/{note_id}/links/{link_id}")
 
 
+def fichero_organize_folder_filed_order(
+    *,
+    folder_id: Annotated[str, Field(description='Folder Id')],
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
+) -> Any:
+    "Folder Filed Order\n\n`GET /api/organize/folders/{id}/filed-order` — As Filed: the library's own order, never stored, paged; an\nitem the caller may not read is left out and counted in `withheld`.\n\nRoute: GET /api/organize/folders/{folder_id}/filed-order (toolset `organize`; reads)."
+    return _rt.call("GET", f"/api/organize/folders/{folder_id}/filed-order", params={"limit": limit, "offset": offset})
+
+
+def fichero_organize_folder_relations(
+    *,
+    folder_id: Annotated[str, Field(description='Folder Id')],
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
+) -> Any:
+    "Folder Relations\n\n`GET /api/organize/folders/{id}/relations` — every link, set and order in a folder's scope, paged; what sits\non a page the caller may not read is left out and counted in `withheld`.\n\nRoute: GET /api/organize/folders/{folder_id}/relations (toolset `organize`; reads)."
+    return _rt.call("GET", f"/api/organize/folders/{folder_id}/relations", params={"limit": limit, "offset": offset})
+
+
+def fichero_organize_create_item_order(
+    *,
+    certainty: Annotated[Optional[float], Field(description='Certainty.')] = None,
+    kind: Annotated[Optional[str], Field(description='Kind. Default: "as-read".')] = None,
+    name: Annotated[str, Field(description='Name.')],
+    owner_id: Annotated[str, Field(description='Owner Id.')],
+    owner_kind: Annotated[str, Field(description='Owner Kind. One of: set, group, folder.')],
+) -> Any:
+    'Create Item Order\n\nRoute: POST /api/organize/orders (toolset `organize`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/organize/orders", json=_rt.body({"certainty": certainty, "kind": kind, "name": name, "owner_id": owner_id, "owner_kind": owner_kind}))
+
+
+def fichero_organize_remove_from_item_order(
+    *,
+    entry_id: Annotated[str, Field(description='Entry Id')],
+) -> Any:
+    'Remove From Item Order\n\nRoute: DELETE /api/organize/orders/entries/{entry_id} (toolset `organize`; changes data, as the agent account when one exists).'
+    return _rt.call("DELETE", f"/api/organize/orders/entries/{entry_id}")
+
+
+def fichero_organize_delete_item_order(
+    *,
+    order_id: Annotated[str, Field(description='Order Id')],
+) -> Any:
+    'Delete Item Order\n\nRoute: DELETE /api/organize/orders/{order_id} (toolset `organize`; changes data, as the agent account when one exists).'
+    return _rt.call("DELETE", f"/api/organize/orders/{order_id}")
+
+
+def fichero_organize_item_order_entries(
+    *,
+    order_id: Annotated[str, Field(description='Order Id')],
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
+) -> Any:
+    "Item Order Entries\n\n`GET /api/organize/orders/{id}/entries` — an item order's entries in its own order, paged; an entry whose\nitem the caller may not read is left out and counted in `withheld`.\n\nRoute: GET /api/organize/orders/{order_id}/entries (toolset `organize`; reads)."
+    return _rt.call("GET", f"/api/organize/orders/{order_id}/entries", params={"limit": limit, "offset": offset})
+
+
+def fichero_organize_place_in_item_order(
+    *,
+    order_id: Annotated[str, Field(description='Order Id')],
+    after_entry_id: Annotated[Optional[str], Field(description='After Entry Id.')] = None,
+    at_end: Annotated[Optional[bool], Field(description='At End. Default: false.')] = None,
+    item_id: Annotated[str, Field(description='Item Id.')],
+) -> Any:
+    'Place In Item Order\n\nRoute: POST /api/organize/orders/{order_id}/place (toolset `organize`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", f"/api/organize/orders/{order_id}/place", json=_rt.body({"after_entry_id": after_entry_id, "at_end": at_end, "item_id": item_id}))
+
+
+def fichero_organize_create_set(
+    *,
+    color: Annotated[Optional[str], Field(description='Color.')] = None,
+    folder_id: Annotated[str, Field(description='Folder Id.')],
+    label: Annotated[str, Field(description='Label.')],
+    set_kind: Annotated[str, Field(description='Set Kind.')],
+) -> Any:
+    'Create Set\n\nRoute: POST /api/organize/sets (toolset `organize`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/organize/sets", json=_rt.body({"color": color, "folder_id": folder_id, "label": label, "set_kind": set_kind}))
+
+
+def fichero_organize_delete_set(
+    *,
+    set_id: Annotated[str, Field(description='Set Id')],
+) -> Any:
+    'Delete Set\n\nRoute: DELETE /api/organize/sets/{set_id} (toolset `organize`; changes data, as the agent account when one exists).'
+    return _rt.call("DELETE", f"/api/organize/sets/{set_id}")
+
+
+def fichero_organize_rename_set(
+    *,
+    set_id: Annotated[str, Field(description='Set Id')],
+    label: Annotated[str, Field(description='Label.')],
+) -> Any:
+    'Rename Set\n\nRoute: PATCH /api/organize/sets/{set_id} (toolset `organize`; changes data, as the agent account when one exists).'
+    return _rt.call("PATCH", f"/api/organize/sets/{set_id}", json=_rt.body({"label": label}))
+
+
 def fichero_renditions_get_image_chain(
     *,
     page_id: Annotated[str, Field(description='Page Id')],
@@ -6754,12 +6866,13 @@ def fichero_recipes_model_candidates(
     material: Annotated[Optional[str], Field(description='Material')] = None,
     online: Annotated[Optional[bool], Field(description='Online')] = None,
     period: Annotated[Optional[str], Field(description='Period')] = None,
+    q: Annotated[Optional[str], Field(description='Q')] = None,
     scripts: Annotated[str, Field(description='Scripts')],
     step: Annotated[Optional[str], Field(description='Step')] = None,
     worth_only: Annotated[Optional[bool], Field(description='Worth Only')] = None,
 ) -> Any:
-    'Model Candidates\n\nEvery candidate for a step\'s job (a reader\'s by default; any job a card can name, #5619) for these scripts\nand languages (comma-separated codes or names), from the shipped cards, the models on this Mac (and the\nperson\'s own Ollama and LM Studio servers), Kraken\'s model repository and Hugging Face, each as a\ncard saying where it came from and why it is offered, ranked by the rules\' fixed order (#5519,\n`source.find.by-need`). The network is never reached inside this call: with `online=true` the search is\nthe open project\'s Activity job (`search_job`, #5594), and this call answers at once with what the earlier\nsearches kept; a later call lists what the job found. Never searched when this engine works offline. The\nsearch is the step\'s own (#5668): readers for a reading job, and for another job Hugging Face by that job\'s\npipeline and Hub tags (`STEP_SEARCHES`); a job with no search of its own says so. With `step` (a step of the open project\'s recipe), the\nstep\'s reader now is marked `chosen` and listed first, the person\'s choice included when the finder would not\nlist it for these answers (#5660 item 8). Each candidate says plainly whether it ships with Fichero, is on this\nMac or can be downloaded, with its size (`availability`). With `period` ("16th century", "1650–1700"), a reader\nmade for it ranks first (#5683). For `read-a-line`, the page readers (Apple Vision, a vision model) are listed\ntoo, the person\'s to choose with no rule rank: a line step reads Kraken\'s lines with them, as the bake-off\ncounts them. Refused (422), in words, for an unknown script, language, material or job.\n\nRoute: GET /api/recipes/candidates (toolset `recipes`; reads).'
-    return _rt.call("GET", "/api/recipes/candidates", params={"cloud_allowed": cloud_allowed, "job": job, "languages": languages, "mac_memory_gb": mac_memory_gb, "material": material, "online": online, "period": period, "scripts": scripts, "step": step, "worth_only": worth_only})
+    'Model Candidates\n\nEvery candidate for a step\'s job (a reader\'s by default; any job a card can name, #5619) for these scripts\nand languages (comma-separated codes or names), from the shipped cards, the models on this Mac (and the\nperson\'s own Ollama and LM Studio servers), Kraken\'s model repository and Hugging Face, each as a\ncard saying where it came from and why it is offered, ranked by the rules\' fixed order (#5519,\n`source.find.by-need`). The network is never reached inside this call: with `online=true` the search is\nthe open project\'s Activity job (`search_job`, #5594), and this call answers at once with what the earlier\nsearches kept; a later call lists what the job found. Never searched when this engine works offline. The\nsearch is the step\'s own (#5668): readers for a reading job, and for another job Hugging Face by that job\'s\npipeline and Hub tags (`STEP_SEARCHES`); a job with no search of its own says so. With `step` (a step of the open project\'s recipe), the\nstep\'s reader now is marked `chosen` and listed first, the person\'s choice included when the finder would not\nlist it for these answers (#5660 item 8). Each candidate says plainly whether it ships with Fichero, is on this\nMac or can be downloaded, with its size (`availability`). With `period` ("16th century", "1650–1700"), a reader\nmade for it ranks first (#5683). For `read-a-line`, the page readers (Apple Vision, a vision model) are listed\ntoo, the person\'s to choose with no rule rank: a line step reads Kraken\'s lines with them, as the bake-off\ncounts them. With none, `period` is the open project\'s saved one (#7085). A card whose script, language, material and\nperiod all fit the project is never cut by the per-tier cap of `worth_only`; `worth_only=false` is Show All Models, and\n`q` keeps the candidates whose name, id or short name contains it (any case). Refused (422), in words, for an unknown\nscript, language, material or job.\n\nRoute: GET /api/recipes/candidates (toolset `recipes`; reads).'
+    return _rt.call("GET", "/api/recipes/candidates", params={"cloud_allowed": cloud_allowed, "job": job, "languages": languages, "mac_memory_gb": mac_memory_gb, "material": material, "online": online, "period": period, "q": q, "scripts": scripts, "step": step, "worth_only": worth_only})
 
 
 def fichero_recipes_add_candidate_by_address(
@@ -7046,6 +7159,8 @@ def fichero_recipes_start_project(
     documents: Annotated[Optional[list[Any]], Field(description="run the recipe on these pages alone, as a finished run's `missed.documents` names them (source.recipe.run-again-on-what-was-missed, #6170); never with `folder_id`.")] = None,
     first_pages: Annotated[Optional[int], Field(description='run the recipe on the first N pages of the project in Finder order alone ("run fewer pages", #6295); never with `folder_id` or `documents`.')] = None,
     folder_id: Annotated[Optional[str], Field(description='run the whole recipe on this folder alone: its live pages, its folders inside it included (source.recipe.folder-scoped-start); null: the whole project.')] = None,
+    input_reading: Annotated[Optional[str], Field(description='with `segments`: the reading their text is taken from, `current` (the default), a reading level (`modernised`) or a run or reading id; a segment without it is left out and counted, and a selection where none has it is refused (`segment-actions.input-reading-is-chosen-and-says-what-it-read`, #7112)')] = None,
+    model: Annotated[Optional[str], Field(description="`provider/model` the run's workflow steps use instead of the recipe's pin, as the run sheet chooses it (`segment-actions.run-sheet-from-the-outline`, #7112); a cloud model still follows the project's cloud rule and caps.")] = None,
     over_cap_once: Annotated[Optional[bool], Field(description="let THIS run's calls go past a cloud spend cap; the spend is still booked (`ai.cloud.one-run-overrides`) Default: false.")] = None,
     redo: Annotated[Optional[list[Any]], Field(description='step ids to run again on pages that already have their output; the others run only on pages that do not.')] = None,
     run_cap_usd: Annotated[Optional[float], Field(description="the most this run's cloud calls may cost, held beside the project's caps, the lowest deciding (`designer.budget.run-cap`, #6295); kept on the run's row; null: the project's caps alone.")] = None,
@@ -7053,7 +7168,7 @@ def fichero_recipes_start_project(
     steps: Annotated[Optional[list[Any]], Field(description="run these steps alone over the whole project (one stage's Run this step, `wide.output.run-this-step`); empty: the whole recipe.")] = None,
 ) -> Any:
     "Start Project\n\nThe first yes: record that the person pressed Start, on which recipe version (audited,\nundoable), and run the recipe over the project's material as one `run-a-recipe` job\n(`source.recipe.start-runs-the-steps`): its runnable steps in order, the skipped ones named with why.\nRefused with 422 while the plan has refusals (a recipe that fails the check, or nothing to run).\nWith `folder_id`, the run covers that folder's live pages alone, and a folder not in the project, or one\nwith no pages, is refused with 422 (`source.recipe.folder-scoped-start`).\nThe response is the plan as started: its `runs` and `workflows` are the run's, as `started.workflows` is.\n\nRoute: POST /api/recipes/project/start (toolset `recipes`; changes data, as the agent account when one exists)."
-    return _rt.call("POST", "/api/recipes/project/start", json=_rt.body({"accept_unpriced": accept_unpriced, "allow_cloud_once": allow_cloud_once, "documents": documents, "first_pages": first_pages, "folder_id": folder_id, "over_cap_once": over_cap_once, "redo": redo, "run_cap_usd": run_cap_usd, "segments": segments, "steps": steps}))
+    return _rt.call("POST", "/api/recipes/project/start", json=_rt.body({"accept_unpriced": accept_unpriced, "allow_cloud_once": allow_cloud_once, "documents": documents, "first_pages": first_pages, "folder_id": folder_id, "input_reading": input_reading, "model": model, "over_cap_once": over_cap_once, "redo": redo, "run_cap_usd": run_cap_usd, "segments": segments, "steps": steps}))
 
 
 def fichero_recipes_use_installed_instead(
@@ -8382,9 +8497,10 @@ def fichero_segments_undelete(
 def fichero_segments_get(
     *,
     segment_id: Annotated[str, Field(description='Segment Id')],
+    representations: Annotated[Optional[str], Field(description="The representations to return with the segment, separated by commas: image-crop, text, tokens, image-vector, text-vector. `image-crop` is the segment's picture, cut on asking; `text` is the transcription that counts. Only the kinds named are produced. Unset: none.")] = None,
 ) -> Any:
-    'Get Segment\n\nThe live row for `segment_id`, resolving through `resolve_segment`\nwhen it has been forwarded (and saying so) -- never a silent\nsubstitution.\n\nRoute: GET /api/segments/{segment_id} (toolset `segments`; reads).'
-    return _rt.call("GET", f"/api/segments/{segment_id}")
+    'Get Segment\n\nThe live row for `segment_id`, resolving through `resolve_segment`\nwhen it has been forwarded (and saying so) -- never a silent\nsubstitution. With `representations`, the kinds named come back beside it\n(`segment.read.representations`).\n\nRoute: GET /api/segments/{segment_id} (toolset `segments`; reads).'
+    return _rt.call("GET", f"/api/segments/{segment_id}", params={"representations": representations})
 
 
 def fichero_segments_update(
@@ -9051,6 +9167,14 @@ def fichero_topics_get(
     return _rt.call("GET", f"/api/topics/{topic_id}")
 
 
+def fichero_training_trained_model_cycle(
+    *,
+    model: Annotated[str, Field(description='The model id: kraken-trained-<job> or fichero-trained/<name>.')],
+) -> Any:
+    "A trained model's cycle: teacher, set, place, cost, score and the switch\n\n`compute.tune.loop-is-one-visible-cycle`: the six facts from the model's node and the offer waiting for it. 404\nfor a model this project did not train.\n\nRoute: GET /api/training/cycle (toolset `training`; reads)."
+    return _rt.call("GET", "/api/training/cycle", params={"model": model})
+
+
 def fichero_training_job_status(
     *,
     job_id: Annotated[str, Field(description='Job Id')],
@@ -9127,6 +9251,15 @@ def fichero_training_make_trained_model_global(
     return _rt.call("POST", "/api/training/models/make-global", json=_rt.body({"model": model}))
 
 
+def fichero_training_take_trained_model_offer(
+    *,
+    model: Annotated[str, Field(description="The offered model's id.")],
+    step_id: Annotated[str, Field(description='The recipe step the model was offered for.')],
+) -> Any:
+    "Take an offered model: the recipe step's card changes and its version goes up by one\n\n404 when no such offer is open (taken already, or its step left the recipe).\n\nRoute: POST /api/training/offers/take (toolset `training`; changes data, as the agent account when one exists)."
+    return _rt.call("POST", "/api/training/offers/take", json=_rt.body({"model": model, "step_id": step_id}))
+
+
 def fichero_training_start_gathering_reasons(
     *,
     checked: Annotated[str, Field(description='The model id of the CHECKED pass (its lines and their right readings).')],
@@ -9199,6 +9332,17 @@ def fichero_training_preview_set(
 ) -> Any:
     "What a training set from these pages would hold, and the flagged lines it leaves out\n\nCounted exactly as a training job builds its set, nothing written or sent\n(`compute.tune.set-excludes-flagged-lines`): the pages and lines that would teach, the lines left\nout by flag (an empty or `null` reading, a reading whose standing check verdict rejects it: a person's verdict outranks a model's, otherwise the newest) with\neach line's segment, whether the check had run on the set's lines, the held-out pages and the\npages missing with why.\n\nRoute: GET /api/training/set (toolset `training`; reads)."
     return _rt.call("GET", "/api/training/set", params={"held_out_ids": held_out_ids, "scope_ids": scope_ids, "teacher": teacher})
+
+
+def fichero_training_start_sheet(
+    *,
+    base_model: Annotated[str, Field(description='Base Model')],
+    lines: Annotated[Optional[int], Field(description='Lines')] = None,
+    pages: Annotated[Optional[int], Field(description='Pages')] = None,
+    recipe: Annotated[str, Field(description='Recipe')],
+) -> Any:
+    "The start sheet: every place a training run could go\n\nThis Mac, Hugging Face and the cluster, each with the time and cost of this project's newest finished training\nthere (null where it never trained there) and whether the app's places allow it, with the refusal in words when\nnot. Nothing is started.\n\nRoute: GET /api/training/start-sheet (toolset `training`; reads)."
+    return _rt.call("GET", "/api/training/start-sheet", params={"base_model": base_model, "lines": lines, "pages": pages, "recipe": recipe})
 
 
 def fichero_training_start_vision_lora(
@@ -9823,6 +9967,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_actions_create", "actions", "POST", "/api/actions", fichero_actions_create),
     GeneratedTool("fichero_actions_list_audit_log", "actions", "GET", "/api/actions/audit", fichero_actions_list_audit_log),
     GeneratedTool("fichero_actions_undo_set", "actions", "POST", "/api/actions/audit/undo", fichero_actions_undo_set),
+    GeneratedTool("fichero_actions_verify_audit_chains", "actions", "GET", "/api/actions/audit/verify", fichero_actions_verify_audit_chains),
     GeneratedTool("fichero_actions_undo", "actions", "POST", "/api/actions/audit/{audit_id}/undo", fichero_actions_undo),
     GeneratedTool("fichero_actions_list_builtin", "actions", "GET", "/api/actions/builtin", fichero_actions_list_builtin),
     GeneratedTool("fichero_actions_list_categories", "actions", "GET", "/api/actions/categories", fichero_actions_list_categories),
@@ -9848,6 +9993,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_activity_continue_all", "activity", "POST", "/api/activity/continue-all", fichero_activity_continue_all),
     GeneratedTool("fichero_activity_put_foreground", "activity", "PUT", "/api/activity/foreground", fichero_activity_put_foreground),
     GeneratedTool("fichero_activity_get_history", "activity", "GET", "/api/activity/history", fichero_activity_get_history),
+    GeneratedTool("fichero_activity_get_item_states", "activity", "GET", "/api/activity/item-states", fichero_activity_get_item_states),
     GeneratedTool("fichero_activity_list_background_jobs", "activity", "GET", "/api/activity/jobs", fichero_activity_list_background_jobs),
     GeneratedTool("fichero_activity_archive_jobs", "activity", "POST", "/api/activity/jobs/archive", fichero_activity_archive_jobs),
     GeneratedTool("fichero_activity_clear_failed_jobs", "activity", "POST", "/api/activity/jobs/clear-failed", fichero_activity_clear_failed_jobs),
@@ -10450,6 +10596,16 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_notes_forward_links", "notes", "GET", "/api/notes/{note_id}/forward-links", fichero_notes_forward_links),
     GeneratedTool("fichero_notes_create_link", "notes", "POST", "/api/notes/{note_id}/links", fichero_notes_create_link),
     GeneratedTool("fichero_notes_delete_link", "notes", "DELETE", "/api/notes/{note_id}/links/{link_id}", fichero_notes_delete_link),
+    GeneratedTool("fichero_organize_folder_filed_order", "organize", "GET", "/api/organize/folders/{folder_id}/filed-order", fichero_organize_folder_filed_order),
+    GeneratedTool("fichero_organize_folder_relations", "organize", "GET", "/api/organize/folders/{folder_id}/relations", fichero_organize_folder_relations),
+    GeneratedTool("fichero_organize_create_item_order", "organize", "POST", "/api/organize/orders", fichero_organize_create_item_order),
+    GeneratedTool("fichero_organize_remove_from_item_order", "organize", "DELETE", "/api/organize/orders/entries/{entry_id}", fichero_organize_remove_from_item_order),
+    GeneratedTool("fichero_organize_delete_item_order", "organize", "DELETE", "/api/organize/orders/{order_id}", fichero_organize_delete_item_order),
+    GeneratedTool("fichero_organize_item_order_entries", "organize", "GET", "/api/organize/orders/{order_id}/entries", fichero_organize_item_order_entries),
+    GeneratedTool("fichero_organize_place_in_item_order", "organize", "POST", "/api/organize/orders/{order_id}/place", fichero_organize_place_in_item_order),
+    GeneratedTool("fichero_organize_create_set", "organize", "POST", "/api/organize/sets", fichero_organize_create_set),
+    GeneratedTool("fichero_organize_delete_set", "organize", "DELETE", "/api/organize/sets/{set_id}", fichero_organize_delete_set),
+    GeneratedTool("fichero_organize_rename_set", "organize", "PATCH", "/api/organize/sets/{set_id}", fichero_organize_rename_set),
     GeneratedTool("fichero_renditions_get_image_chain", "renditions", "GET", "/api/pages/{page_id}/image-chain", fichero_renditions_get_image_chain),
     GeneratedTool("fichero_pairing_pair_device", "pairing", "POST", "/api/pair", fichero_pairing_pair_device),
     GeneratedTool("fichero_pairing_pair_addresses", "pairing", "GET", "/api/pair/addresses", fichero_pairing_pair_addresses),
@@ -10756,6 +10912,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_tasks_get_result", "tasks", "GET", "/api/tasks/{task_id}/result", fichero_tasks_get_result),
     GeneratedTool("fichero_topics_list", "topics", "GET", "/api/topics", fichero_topics_list),
     GeneratedTool("fichero_topics_get", "topics", "GET", "/api/topics/{topic_id}", fichero_topics_get),
+    GeneratedTool("fichero_training_trained_model_cycle", "training", "GET", "/api/training/cycle", fichero_training_trained_model_cycle),
     GeneratedTool("fichero_training_job_status", "training", "GET", "/api/training/jobs/{job_id}", fichero_training_job_status),
     GeneratedTool("fichero_training_cancel_job", "training", "POST", "/api/training/jobs/{job_id}/cancel", fichero_training_cancel_job),
     GeneratedTool("fichero_training_start_kraken", "training", "POST", "/api/training/kraken", fichero_training_start_kraken),
@@ -10763,6 +10920,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_training_trained_model_inspector", "training", "GET", "/api/training/model", fichero_training_trained_model_inspector),
     GeneratedTool("fichero_training_list_trained_models", "training", "GET", "/api/training/models", fichero_training_list_trained_models),
     GeneratedTool("fichero_training_make_trained_model_global", "training", "POST", "/api/training/models/make-global", fichero_training_make_trained_model_global),
+    GeneratedTool("fichero_training_take_trained_model_offer", "training", "POST", "/api/training/offers/take", fichero_training_take_trained_model_offer),
     GeneratedTool("fichero_training_start_gathering_reasons", "training", "POST", "/api/training/reasons", fichero_training_start_gathering_reasons),
     GeneratedTool("fichero_training_start_reasons_ab", "training", "POST", "/api/training/reasons-ab", fichero_training_start_reasons_ab),
     GeneratedTool("fichero_training_reasons_ab_status", "training", "GET", "/api/training/reasons-ab/{job_id}", fichero_training_reasons_ab_status),
@@ -10770,6 +10928,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_training_cancel_reasons_job", "training", "POST", "/api/training/reasons/{job_id}/cancel", fichero_training_cancel_reasons_job),
     GeneratedTool("fichero_training_start_regions_here", "training", "POST", "/api/training/regions/here", fichero_training_start_regions_here),
     GeneratedTool("fichero_training_preview_set", "training", "GET", "/api/training/set", fichero_training_preview_set),
+    GeneratedTool("fichero_training_start_sheet", "training", "GET", "/api/training/start-sheet", fichero_training_start_sheet),
     GeneratedTool("fichero_training_start_vision_lora", "training", "POST", "/api/training/vision-lora", fichero_training_start_vision_lora),
     GeneratedTool("fichero_triggers_list", "triggers", "GET", "/api/triggers", fichero_triggers_list),
     GeneratedTool("fichero_triggers_create", "triggers", "POST", "/api/triggers", fichero_triggers_create),
@@ -10831,4 +10990,4 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_views_document", "views", "GET", "/view/document/{doc_id}", fichero_views_document),
     GeneratedTool("fichero_views_global_kg", "views", "GET", "/view/kg/global", fichero_views_global_kg),
 )
-TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)
+TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "organize", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)

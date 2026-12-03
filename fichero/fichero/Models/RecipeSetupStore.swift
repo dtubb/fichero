@@ -223,19 +223,6 @@ final class RecipeSetupStore {
         (recipe?.cloudOffer ?? []).map(\.sentence)
     }
 
-    /// The purposes, once, in the engine's order.
-    func loadPurposes() async {
-        guard purposeOptions.isEmpty else { return }
-        do {
-            if case .ok(let success) = try await client.api.listPurposesApiRecipesPurposesGet() {
-                purposeOptions = try success.body.json.items
-            }
-        } catch {
-            if error.isCancellationError { return }
-            errorMessage = "Could not read the purposes: \(error.localizedDescription)"
-        }
-    }
-
     // MARK: Saved on the project (GET/PUT /api/recipes/project)
 
     /// Fill the answers and the recipe from what the project already saved, so
@@ -271,13 +258,6 @@ final class RecipeSetupStore {
     /// menu's Run a Step Again on This Folder ▸. Read with the setup, at project open and after Start; empty before the
     /// first yes.
     private(set) var redoSteps: [Components.Schemas.RedoStep] = []
-
-    /// Read only `redoSteps` from the project's setup, leaving the answers on screen as they are.
-    func loadRedoSteps() async {
-        guard case .ok(let success) = try? await client.api.getProjectSetupApiRecipesProjectGet(),
-              let saved = try? success.body.json else { return }
-        redoSteps = saved.redoSteps ?? []
-    }
 
     /// Whether saved answers (JSON) carry `key` at all.
     nonisolated private static func hasKey(_ key: String, in data: Data) -> Bool {
@@ -336,21 +316,43 @@ final class RecipeSetupStore {
     /// The folder the shown plan covers (`source.recipe.folder-scoped-start`); nil: the whole project.
     private(set) var startPlanFolderId: String?
 
-    /// Read what Start would run: on the whole project, or with `folderId` on that folder alone (its
-    /// live pages, its folders inside it included; `source.recipe.folder-scoped-start`).
-    func loadStartPlan(folderId: String? = nil) async {
-        do {
-            if case .ok(let success) = try await client.api.getStartPlanApiRecipesProjectStartGet(
-                query: .init(folderId: folderId, firstPages: folderId == nil ? runFirstPages : nil)
-            ) {
-                startPlan = try success.body.json
-                if startPlanFolderId != folderId { startPlanFolderId = folderId }
-            }
-        } catch {
-            if error.isCancellationError { return }
-            errorMessage = "Could not read what Start would run: \(error.localizedDescription)"
-        }
+    /// The recipe run Start queued (`run-a-recipe`), once the engine has kept the first yes: setup
+    /// closes onto it (#5576, `source.onboard.auto.lands-on-the-run`).
+    var startedRunJobId: String? { startPlan?.started?.jobId }
+
+    /// A step's reader changed by any road (Use for This Step, Use Instead, back to Set Up's pick, a step turned on): the
+    /// one place the revision the finder and the stage page read candidates again on is moved (## 1097).
+    func readerChanged() { choiceRevision += 1 }
+
+    private var currentAnswers: RecipeSetupAnswers {
+        RecipeSetupAnswers(purposes: purposes, jobs: addedJobs, languages: languages, scripts: scripts,
+                           directions: directions, materials: materials, pages: pages,
+                           cloudAllowed: cloudAnswered ? cloudAllowed : nil, ingestMode: wayIn.savedName,
+                           layers: layers, automatic: automatic, jobAnswers: jobAnswers,
+                           jobAnswersByFolder: jobAnswersByFolder, removedJobs: removedJobs,
+                           period: period, hands: hands, place: place,
+                           hfSpendCapUsd: spendCapUsd, cloudSpendCapUsd: cloudSpendCapUsd,
+                           cloudProjectCapUsd: cloudProjectCapUsd, cloudDailyCapUsd: cloudDailyCapUsd,
+                           copiesMayStayOnCluster: copiesMayStay, condition: conditions,
+                           how: how.isEmpty ? nil : how)
     }
+
+    /// The answers as the project last saved them, as JSON, so a save keeps every field the
+    /// engine wrote that setup does not ask about (`answers.layers`, `mac_memory_gb`, …).
+    var savedAnswers: Data?
+
+    /// One Codable shape to another through JSON: the generated object
+    /// containers and the typed answers and recipe are the same JSON.
+    static func convert<From: Encodable, To: Decodable>(_ value: From, to type: To.Type) throws -> To {
+        try JSONDecoder().decode(type, from: JSONEncoder().encode(value))
+    }
+
+    /// The recipe's `overrides` as the engine last saved them (Use This writes them,
+    /// `source.try.use-this-scope`). A recipe proposed for an open project carries them (and a
+    /// project-scope one has already set its step's reader); one that does not (read before the
+    /// engine sent them) has them kept here and sent back with every save, so a save never drops
+    /// a reader the person chose.
+    @ObservationIgnored private var savedRecipeOverrides: Data?
 
     /// A download that finished (#5583, `source.onboard.auto.installed-model-first`): the engine says
     /// `model.installed` on the project's change stream, and the plan on screen is read again, so the
@@ -369,16 +371,20 @@ final class RecipeSetupStore {
     /// `wide.output.run-this-step`). `documents`: a run's pages alone, as
     /// its `missed` names them (a run an import started, #6170).
     /// `segments`: run `steps` on these segments alone (Run Step on regions, lines or words, `segment-actions.run-step-on-selection`).
+    /// `inputReading` (with `segments`): the reading to read; `model`: `provider/model` for this run's workflow steps (#7112).
     func start(folderId: String? = nil, redo: [String] = [], documents: [String]? = nil, firstPages first: Int? = nil,
-               steps chosen: [String]? = nil, segments: [String]? = nil) async -> Bool {
+               steps chosen: [String]? = nil, segments: [String]? = nil, inputReading: String? = nil,
+               model: String? = nil) async -> Bool {
         // A step run again is those steps alone (#6744): a run that sent `redo` without `steps` ran the whole recipe, the
         // Kraken lines after a regions-only choice with it.
         let steps = chosen ?? (redo.isEmpty ? nil : redo)
         do {
             let body: Operations.StartProjectApiRecipesProjectStartPost.Input.Body? =
-                folderId == nil && redo.isEmpty && documents == nil && first == nil && steps == nil && segments == nil && runCapUsd == nil
+                folderId == nil && redo.isEmpty && documents == nil && first == nil && steps == nil && segments == nil
+                    && model == nil && runCapUsd == nil
                 ? nil : .json(.init(redo: redo.isEmpty ? nil : redo, folderId: folderId, documents: documents,
-                                    firstPages: first, steps: steps, segments: segments, runCapUsd: runCapUsd))
+                                    firstPages: first, steps: steps, segments: segments, inputReading: inputReading, model: model,
+                                    runCapUsd: runCapUsd))
             switch try await client.api.startProjectApiRecipesProjectStartPost(body: body) {
             case .ok(let success):
                 var started = try success.body.json
@@ -413,29 +419,7 @@ final class RecipeSetupStore {
         return false
     }
 
-    /// The recipe run Start queued (`run-a-recipe`), once the engine has kept the first yes: setup
-    /// closes onto it (#5576, `source.onboard.auto.lands-on-the-run`).
-    var startedRunJobId: String? { startPlan?.started?.jobId }
-
-    /// A step's reader changed by any road (Use for This Step, Use Instead, back to Set Up's pick, a step turned on): the
-    /// one place the revision the finder and the stage page read candidates again on is moved (## 1097).
-    func readerChanged() { choiceRevision += 1 }
-
-    /// A skipped step by its title in the recipe ("Find names"), else by its id.
-    func title(ofStepId step: String) -> String {
-        guard let found = recipe?.steps.first(where: { $0.id == step }) else { return title(ofJob: step) }
-        return title(of: found)
-    }
-
     // MARK: What the engine wrote on the recipe (Use This, #4951)
-
-    /// The recipe's `overrides` as the engine last saved them (Use This writes them,
-    /// `source.try.use-this-scope`). A recipe proposed for an open project carries them (and a
-    /// project-scope one has already set its step's reader); one that does not (read before the
-    /// engine sent them) has them kept here and sent back with every save, so a save never drops
-    /// a reader the person chose.
-    @ObservationIgnored private var savedRecipeOverrides: Data?
-
     func rememberOverrides(from recipeJSON: Data) {
         // `"overrides": null` arrives as NSNull, and `data(withJSONObject:)` RAISES an Objective-C
         // exception on a non-collection, which `try?` cannot catch: it ended the process.
@@ -444,18 +428,6 @@ final class RecipeSetupStore {
             return
         }
         savedRecipeOverrides = try? JSONSerialization.data(withJSONObject: overrides)
-    }
-
-    /// The recipe as saved: the one on screen, with the engine's overrides kept.
-    private func recipePayload(_ recipe: Components.Schemas.AssembledRecipe) throws
-        -> Components.Schemas.ProjectSetup.RecipePayload {
-        var object = (try JSONSerialization.jsonObject(with: JSONEncoder().encode(recipe)) as? [String: Any]) ?? [:]
-        if object["overrides"] == nil, let kept = savedRecipeOverrides,
-           let overrides = try? JSONSerialization.jsonObject(with: kept) {
-            object["overrides"] = overrides
-        }
-        return try JSONDecoder().decode(Components.Schemas.ProjectSetup.RecipePayload.self,
-                                        from: JSONSerialization.data(withJSONObject: object))
     }
 
     /// The recipe the engine saved after a change it made itself (Use This): each step it
@@ -486,100 +458,6 @@ final class RecipeSetupStore {
             recipe?.overrides = saved.overrides
         }
     }
-
-    private var currentAnswers: RecipeSetupAnswers {
-        RecipeSetupAnswers(purposes: purposes, jobs: addedJobs, languages: languages, scripts: scripts,
-                           directions: directions, materials: materials, pages: pages,
-                           cloudAllowed: cloudAnswered ? cloudAllowed : nil, ingestMode: wayIn.savedName,
-                           layers: layers, automatic: automatic, jobAnswers: jobAnswers,
-                           jobAnswersByFolder: jobAnswersByFolder, removedJobs: removedJobs,
-                           period: period, hands: hands, place: place,
-                           hfSpendCapUsd: spendCapUsd, cloudSpendCapUsd: cloudSpendCapUsd,
-                           cloudProjectCapUsd: cloudProjectCapUsd, cloudDailyCapUsd: cloudDailyCapUsd,
-                           copiesMayStayOnCluster: copiesMayStay, condition: conditions,
-                           how: how.isEmpty ? nil : how)
-    }
-
-    /// The answers as the project last saved them, as JSON, so a save keeps every field the
-    /// engine wrote that setup does not ask about (`answers.layers`, `mac_memory_gb`, …).
-    var savedAnswers: Data?
-
-    /// Setup's answers over the saved ones: a field setup asks about takes setup's value; any
-    /// other field the engine saved stays as it was (`source.onboard.add-layer`). The old
-    /// single `purpose` and `material` give way to the lists.
-    private func answersToSave() throws -> Data {
-        var merged = (savedAnswers.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
-        merged.removeValue(forKey: "purpose")
-        merged.removeValue(forKey: "material")
-        let current = try JSONSerialization.jsonObject(with: JSONEncoder().encode(currentAnswers)) as? [String: Any] ?? [:]
-        merged.merge(current) { _, new in new }
-        return try JSONSerialization.data(withJSONObject: merged)
-    }
-
-    private func apply(_ saved: RecipeSetupAnswers) {
-        applyMaterial(saved)
-        applyHowAndPlaces(saved)
-        applyCaps(saved)
-        if let value = saved.ingestMode {
-            // The engine's ingest modes are lowercase; the app's enum is upper.
-            // An unknown mode is an error, never a silent fallback to link.
-            guard let way = SetupWayIn(savedName: value) else {
-                errorMessage = "This project's saved import choice “\(value)” is not one Fichero knows"
-                return
-            }
-            wayIn = way
-        }
-    }
-
-    /// What the pages are: purposes, jobs, languages, scripts, material, condition.
-    private func applyMaterial(_ saved: RecipeSetupAnswers) {
-        // A project saved before 2026-10-05 holds one purpose and one material: a list of one.
-        if let value = saved.purposes ?? saved.purpose.map({ [$0] }) {
-            purposes = value.filter { $0 != "not-sure" }
-        }
-        if let value = saved.jobs { addedJobs = value }
-        if let value = saved.removedJobs { removedJobs = value }
-        if let value = saved.languages { languages = value }
-        layers = saved.layers ?? []
-        if let value = saved.scripts { scripts = value }
-        if let value = saved.directions { directions = value }
-        if let value = saved.materials ?? saved.material.map({ [$0] }), !value.isEmpty { materials = value }
-        if let value = saved.pages { pages = value }
-        if let value = saved.condition { conditions = value }
-    }
-
-    /// How the work runs and where, and what each stage asks.
-    private func applyHowAndPlaces(_ saved: RecipeSetupAnswers) {
-        if let value = saved.how {
-            how = value
-            howMattersByHand = value.matters != nil
-        }
-        if let value = saved.cloudAllowed {
-            cloudAllowed = value
-            cloudAnswered = true
-        }
-        if let value = saved.automatic { automatic = value }
-        if let value = saved.jobAnswers { jobAnswers = value }
-        jobAnswersByFolder = saved.jobAnswersByFolder ?? [:]
-        if let value = saved.period { period = value }
-        if let value = saved.hands { hands = value }
-        if let value = saved.place { place = value }
-    }
-
-    private func applyCaps(_ saved: RecipeSetupAnswers) {
-        spendCapUsd = saved.hfSpendCapUsd
-        cloudSpendCapUsd = saved.cloudSpendCapUsd
-        cloudProjectCapUsd = saved.cloudProjectCapUsd
-        cloudDailyCapUsd = saved.cloudDailyCapUsd
-        copiesMayStay = saved.copiesMayStayOnCluster
-    }
-
-    /// One Codable shape to another through JSON: the generated object
-    /// containers and the typed answers and recipe are the same JSON.
-    static func convert<From: Encodable, To: Decodable>(_ value: From, to type: To.Type) throws -> To {
-        try JSONDecoder().decode(type, from: JSONEncoder().encode(value))
-    }
-
 }
 
 // Behaviour over the stored answers above, in an extension so the class body holds the state.
@@ -879,7 +757,6 @@ extension RecipeSetupStore {
             return jobs[id]
         }
     }
-
 }
 
 // MARK: - ChangeEventConsumer (#5583)
@@ -896,5 +773,131 @@ extension RecipeSetupStore: ChangeEventConsumer {
     func resync() async {
         guard startPlan != nil else { return }
         await loadStartPlan()
+    }
+}
+
+extension RecipeSetupStore {
+    /// The purposes, once, in the engine's order.
+    func loadPurposes() async {
+        guard purposeOptions.isEmpty else { return }
+        do {
+            if case .ok(let success) = try await client.api.listPurposesApiRecipesPurposesGet() {
+                purposeOptions = try success.body.json.items
+            }
+        } catch {
+            if error.isCancellationError { return }
+            errorMessage = "Could not read the purposes: \(error.localizedDescription)"
+        }
+    }
+
+    /// Read only `redoSteps` from the project's setup, leaving the answers on screen as they are.
+    func loadRedoSteps() async {
+        guard case .ok(let success) = try? await client.api.getProjectSetupApiRecipesProjectGet(),
+              let saved = try? success.body.json else { return }
+        redoSteps = saved.redoSteps ?? []
+    }
+
+    /// Read what Start would run: on the whole project, or with `folderId` on that folder alone (its
+    /// live pages, its folders inside it included; `source.recipe.folder-scoped-start`).
+    func loadStartPlan(folderId: String? = nil) async {
+        do {
+            if case .ok(let success) = try await client.api.getStartPlanApiRecipesProjectStartGet(
+                query: .init(folderId: folderId, firstPages: folderId == nil ? runFirstPages : nil)
+            ) {
+                startPlan = try success.body.json
+                if startPlanFolderId != folderId { startPlanFolderId = folderId }
+            }
+        } catch {
+            if error.isCancellationError { return }
+            errorMessage = "Could not read what Start would run: \(error.localizedDescription)"
+        }
+    }
+
+    /// A skipped step by its title in the recipe ("Find names"), else by its id.
+    func title(ofStepId step: String) -> String {
+        guard let found = recipe?.steps.first(where: { $0.id == step }) else { return title(ofJob: step) }
+        return title(of: found)
+    }
+
+    /// The recipe as saved: the one on screen, with the engine's overrides kept.
+    private func recipePayload(_ recipe: Components.Schemas.AssembledRecipe) throws
+        -> Components.Schemas.ProjectSetup.RecipePayload {
+        var object = (try JSONSerialization.jsonObject(with: JSONEncoder().encode(recipe)) as? [String: Any]) ?? [:]
+        if object["overrides"] == nil, let kept = savedRecipeOverrides,
+           let overrides = try? JSONSerialization.jsonObject(with: kept) {
+            object["overrides"] = overrides
+        }
+        return try JSONDecoder().decode(Components.Schemas.ProjectSetup.RecipePayload.self,
+                                        from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    /// Setup's answers over the saved ones: a field setup asks about takes setup's value; any
+    /// other field the engine saved stays as it was (`source.onboard.add-layer`). The old
+    /// single `purpose` and `material` give way to the lists.
+    private func answersToSave() throws -> Data {
+        var merged = (savedAnswers.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+        merged.removeValue(forKey: "purpose")
+        merged.removeValue(forKey: "material")
+        let current = try JSONSerialization.jsonObject(with: JSONEncoder().encode(currentAnswers)) as? [String: Any] ?? [:]
+        merged.merge(current) { _, new in new }
+        return try JSONSerialization.data(withJSONObject: merged)
+    }
+
+    private func apply(_ saved: RecipeSetupAnswers) {
+        applyMaterial(saved)
+        applyHowAndPlaces(saved)
+        applyCaps(saved)
+        if let value = saved.ingestMode {
+            // The engine's ingest modes are lowercase; the app's enum is upper.
+            // An unknown mode is an error, never a silent fallback to link.
+            guard let way = SetupWayIn(savedName: value) else {
+                errorMessage = "This project's saved import choice “\(value)” is not one Fichero knows"
+                return
+            }
+            wayIn = way
+        }
+    }
+
+    /// What the pages are: purposes, jobs, languages, scripts, material, condition.
+    private func applyMaterial(_ saved: RecipeSetupAnswers) {
+        // A project saved before 2026-10-05 holds one purpose and one material: a list of one.
+        if let value = saved.purposes ?? saved.purpose.map({ [$0] }) {
+            purposes = value.filter { $0 != "not-sure" }
+        }
+        if let value = saved.jobs { addedJobs = value }
+        if let value = saved.removedJobs { removedJobs = value }
+        if let value = saved.languages { languages = value }
+        layers = saved.layers ?? []
+        if let value = saved.scripts { scripts = value }
+        if let value = saved.directions { directions = value }
+        if let value = saved.materials ?? saved.material.map({ [$0] }), !value.isEmpty { materials = value }
+        if let value = saved.pages { pages = value }
+        if let value = saved.condition { conditions = value }
+    }
+
+    /// How the work runs and where, and what each stage asks.
+    private func applyHowAndPlaces(_ saved: RecipeSetupAnswers) {
+        if let value = saved.how {
+            how = value
+            howMattersByHand = value.matters != nil
+        }
+        if let value = saved.cloudAllowed {
+            cloudAllowed = value
+            cloudAnswered = true
+        }
+        if let value = saved.automatic { automatic = value }
+        if let value = saved.jobAnswers { jobAnswers = value }
+        jobAnswersByFolder = saved.jobAnswersByFolder ?? [:]
+        if let value = saved.period { period = value }
+        if let value = saved.hands { hands = value }
+        if let value = saved.place { place = value }
+    }
+
+    private func applyCaps(_ saved: RecipeSetupAnswers) {
+        spendCapUsd = saved.hfSpendCapUsd
+        cloudSpendCapUsd = saved.cloudSpendCapUsd
+        cloudProjectCapUsd = saved.cloudProjectCapUsd
+        cloudDailyCapUsd = saved.cloudDailyCapUsd
+        copiesMayStay = saved.copiesMayStayOnCluster
     }
 }

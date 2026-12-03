@@ -221,13 +221,14 @@ class TestGoingBlind:
 
 
 def _since_repo(tmp_path, module, monkeypatch):
-    """A small git repo with the two configs and an item branch off `main`."""
+    """A small git repo with the one root config and an item branch off `main`."""
     repo = tmp_path / "repo"
     (repo / "fichero" / "fichero").mkdir(parents=True)
     (repo / ".swiftlint.yml").write_text(
-        "included:\n  - fichero/fichero\nexcluded:\n  - fichero/fichero/Excluded\n", encoding="utf-8"
+        "included:\n  - fichero/fichero\nexcluded:\n  - fichero/fichero/Excluded\n"
+        "line_length:\n  warning: 40\n  error: 200\n",
+        encoding="utf-8",
     )
-    (repo / "fichero" / ".swiftlint.yml").write_text("line_length:\n  warning: 40\n  error: 200\n", encoding="utf-8")
     monkeypatch.setattr(module, "ROOT", repo)
 
     def git(*args):
@@ -292,7 +293,8 @@ class TestSince:
     def test_loosening_a_threshold_in_the_same_item_does_not_hide_a_warning(self, tmp_path, monkeypatch):
         module = self._module_or_skip()
         repo, git = _since_repo(tmp_path, module, monkeypatch)
-        (repo / "fichero" / ".swiftlint.yml").write_text("line_length:\n  warning: 180\n  error: 200\n", encoding="utf-8")
+        root = repo / ".swiftlint.yml"
+        root.write_text(root.read_text(encoding="utf-8").replace("warning: 40", "warning: 180"), encoding="utf-8")
         (repo / "fichero" / "fichero" / "B.swift").write_text(f"let longNameTwo = {'2' * 40}\n", encoding="utf-8")
         git("add", ".")
         git("commit", "-m", "adds one and raises the limit")
@@ -405,3 +407,26 @@ def test_json_writes_the_count_and_per_rule_counts_for_the_warnings_list(tmp_pat
     _seed_baseline(baseline, count=3)
     assert module.main(["--baseline", str(baseline), "--json", str(out)]) == 0
     assert json.loads(out.read_text()) == {"count": 3, "rules": [{"rule": "todo", "count": 2}, {"rule": "line_length", "count": 1}]}
+
+
+def test_the_xcode_lint_phase_holds_lines_to_140(tmp_path):
+    """The Xcode phase runs `swiftlint lint --config "$SRCROOT/../.swiftlint.yml"` from fichero/, which turns
+    off nested configs: the root config alone must set line_length 140, not SwiftLint's default 120."""
+    import pytest
+
+    if shutil.which("swiftlint") is None:
+        pytest.skip("swiftlint not installed")
+    sources = tmp_path / "fichero" / "fichero"
+    sources.mkdir(parents=True)
+    shutil.copy(REPO_ROOT / ".swiftlint.yml", tmp_path / ".swiftlint.yml")
+
+    def line_length_hits(width: int) -> int:
+        (sources / "A.swift").write_text(f"let value = \"{'x' * (width - 15)}\"\n", encoding="utf-8")
+        result = subprocess.run(
+            ["swiftlint", "lint", "--quiet", "--no-cache", "--reporter", "json", "--config", "../.swiftlint.yml"],
+            cwd=tmp_path / "fichero", capture_output=True, text=True, timeout=120,
+        )
+        return sum(v["rule_id"] == "line_length" for v in json.loads(result.stdout))
+
+    assert line_length_hits(130) == 0
+    assert line_length_hits(150) == 1

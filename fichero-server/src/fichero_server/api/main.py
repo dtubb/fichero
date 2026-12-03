@@ -199,6 +199,9 @@ class LibraryAccessDeniedError(HTTPException):
 #: another person's library.
 LIBRARY_OUTSIDE_ALLOWED_LOCATIONS = "library_outside_allowed_locations"
 LIBRARY_NOT_A_PACKAGE = "library_not_a_package"
+#: A dev engine refusing a project in the owner's real library folders because its FICHERO_LIBRARY_ALLOWED_ROOTS does
+#: not list them (#6588, #7104): a folder grant cannot lift it, so the app offers to allow the folder instead.
+LIBRARY_OUTSIDE_DEV_ROOTS = "library_outside_dev_roots"
 
 
 def _rejected_library_path_payload(path: str) -> dict[str, str]:
@@ -206,6 +209,11 @@ def _rejected_library_path_payload(path: str) -> dict[str, str]:
     authentication, so it names no library of this host: a caller who sent a path this engine does not serve is told to ask the
     host for its libraries once signed in (`GET /api/authz/libraries`, filtered to what the credential may open;
     `sharing.guest-addresses-the-hosts-library`, #5965)."""
+    from fichero_server.security.real_data_guard import library_refusal
+
+    refused = library_refusal(path)
+    if refused:
+        return {"detail": refused, "code": LIBRARY_OUTSIDE_DEV_ROOTS}
     detail = _rejected_library_path_detail(path)
     if Path(path).expanduser().suffix == ".fichero":
         detail += " If this device is connected to another Mac, ask that Mac for its libraries after signing in."
@@ -928,6 +936,23 @@ def _gate_multiuser_env() -> None:
         startup_warnings.note("multiuser-gate", type(exc).__name__)
 
 
+def _verify_app_audit_chain_at_start() -> None:
+    """Walk the app's account-audit chain once at engine start and log a break (#5792). Never stops startup."""
+    from fichero_server import startup_warnings
+    from fichero_server.actions.audit_chain import verify_app_audit_chain
+    from fichero_server.db.app import get_app_db
+
+    try:
+        result = verify_app_audit_chain(get_app_db())
+    except Exception as exc:  # the walk must not stop the engine; the audit route answers the same question
+        logger.warning("could not verify the app audit chain: %s", exc)
+        startup_warnings.note("app-audit-chain", type(exc).__name__)
+        return
+    if not result.ok:
+        logger.error("app audit chain does not verify: %s at row %s (%s)", result.status, result.broken_audit_id, result.reason)
+        startup_warnings.note("app-audit-chain", result.status)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup and shutdown events."""
@@ -966,10 +991,6 @@ async def lifespan(app: FastAPI):
     from fichero_server.core import loop_lag
 
     _loop_watch = loop_lag.start(asyncio.get_running_loop())  # a held-up loop is logged with its stack (#5843)
-    # The Vision bundle load (seconds, PyObjC) happens here, off the loop, so a route that asks later reads a cache.
-    from fichero_server.workflows.tools import vision_base as _vision_base
-
-    threading.Thread(target=_vision_base.warm_supported_locales, name="vision-locales-warm", daemon=True).start()
     # The keys of the providers the person has set up (the app's own record: enabled, not on-device), read from the
     # Keychain once on a thread, so a route on the loop finds them cached. Never every provider type: each unread legacy
     # item can raise a Keychain dialog for a rebuilt/bundled python (#4534).
@@ -1042,6 +1063,7 @@ async def lifespan(app: FastAPI):
         _collapse_duplicate_providers()
         _api_stamp("app db open + provider seed/collapse complete")
         _gate_multiuser_env()
+        _verify_app_audit_chain_at_start()
 
     async def _app_db_task() -> None:
         try:
@@ -1123,6 +1145,12 @@ async def lifespan(app: FastAPI):
 
             _ensure_tools_loaded()
 
+            # The Vision bundle load (seconds, PyObjC), so a route that asks later reads a cache. Here and not before the
+            # lifespan yields (#7105): importing `vision_base` there imported the whole tools package on the event loop.
+            from fichero_server.workflows.tools import vision_base
+
+            vision_base.warm_supported_locales()
+
             # Also warm the langgraph execution stack. It used to ride in for
             # free because MCP's manager imported langchain_mcp_adapters at
             # module scope (which transitively pulls langgraph), so importing
@@ -1176,7 +1204,12 @@ async def lifespan(app: FastAPI):
     warm_started = asyncio.create_task(_warm_after_ready())
 
     async def _load_mcp_tools() -> None:
-        """An enabled MCP server's tools are in the workflow registry from start (#5760), off the bind path."""
+        """An enabled MCP server's tools reach the workflow registry with no button (#5760), once the warm-up is over (#7105).
+
+        Waits for `warm_started`: the app is ready and idle, and the tools package (langgraph, Quartz, defusedxml) was
+        imported in the executor. Started as the lifespan yielded, the import below ran on the event loop.
+        """
+        await warm_started
         try:
             from fichero_server.workflows.tools.mcp import note_load_result, sync_mcp_tools_from_db
 
@@ -1403,7 +1436,7 @@ async def _handle_library_not_found(
 @app.exception_handler(RealLibraryRefused)
 async def _handle_real_library_refused(_request: Request, exc: RealLibraryRefused):
     """A dev engine never opens the owner's real projects (#6588): 403, in words, nothing opened."""
-    return JSONResponse({"detail": str(exc)}, status_code=403)
+    return JSONResponse({"detail": str(exc), "code": LIBRARY_OUTSIDE_DEV_ROOTS}, status_code=403)
 
 
 @app.exception_handler(ConversionRefusal)
@@ -1517,6 +1550,10 @@ cors_origins = _get_cors_origins()
 from fichero_server.core import no_model_in_get as _no_model_in_get  # noqa: E402
 
 app.add_middleware(_no_model_in_get.NoModelWorkInGet)
+# A mutating answer names the audit rows written for it (`undo.one-path.every-answer-names-its-row`).
+from fichero_server.actions import answered_rows as _answered_rows  # noqa: E402
+
+app.add_middleware(_answered_rows.NamesItsAuditRows)
 _no_model_in_get.install_handler(app)
 from fichero_server.core import egress as _egress  # noqa: E402
 
@@ -1533,7 +1570,7 @@ app.add_middleware(
         "X-Fichero-Library-Path",
         "X-API-Key",
     ],
-    expose_headers=["X-Request-ID"],
+    expose_headers=["X-Request-ID", _answered_rows.HEADER, _answered_rows.OMITTED_HEADER],
     max_age=600,
 )
 
@@ -1785,7 +1822,7 @@ def _get_library_database_for_access(
         # #5136: a missing library is refused, never created.
         raise HTTPException(status_code=404, detail=str(e)) from e
     except RealLibraryRefused as e:
-        raise HTTPException(status_code=403, detail=str(e)) from e
+        raise LibraryAccessDeniedError({"detail": str(e), "code": LIBRARY_OUTSIDE_DEV_ROOTS}) from e
     except Exception as e:
         logger.error(f"Failed to get database for {x_fichero_library_path}: {e}")
         raise HTTPException(
@@ -2743,6 +2780,7 @@ from fichero_server.api.routes.document import (  # noqa: E402
     segment_pictures as document_segment_pictures,
     segment_readings as document_segment_readings,
     page_export as document_page_export,
+    organize as document_organize,
     reading_orders as document_reading_orders,
     segments as document_segments,
     source_settings as document_source_settings,
@@ -2865,6 +2903,8 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     # page holds several orders and answering from a default would be the engine
     # choosing a reading without saying so.
     (document_reading_orders.router, "/api", ["reading-orders"]),
+    # `canvas-organize` Stage 1.2 (#4192): sets, item orders and the filed order; one listing for a folder scope.
+    (document_organize.router, "/api", ["organize"]),
     # `source.format.everywhere` (#4943): one page out as PAGE XML, ALTO or TEI, with the loss
     # report and the choices (pass, order, reading kind) that were made.
     (document_page_export.router, "/api", ["formats"]),

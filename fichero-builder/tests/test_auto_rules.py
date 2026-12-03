@@ -1,0 +1,67 @@
+"""An alert a rule can answer is answered by the rule: one `alert-answer` row naming it."""
+from __future__ import annotations
+
+import pytest
+
+from fichero_builder import check_tool, journal, queue
+from test_queue_verb import state as qstate  # noqa: F401  the queue verb tests' fixture
+
+
+@pytest.fixture
+def state(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    return tmp_path
+
+
+def _answers():
+    return {r["id"]: r for r in journal.read() if r["event"] == "alert-answer"}
+
+
+@pytest.mark.parametrize("rule, why", [
+    ("hosted-ci", "hosted CI check build at abcdef123 failed on its infrastructure twice: it is not run, never red"),
+    ("hosted-ci", "the merge train t7 is red on hosted CI: a, b; its steps wait again"),
+    ("runner-down", "the check runner imac is unreachable; the tests ran here; one alert for this outage"),
+    ("watchdog", "watchdog sent-silent: no output for 40 min; action: nudged"),
+])
+def test_an_alert_a_rule_can_answer_is_answered_by_the_rule(state, rule, why):
+    aid = queue.alert("-", "s", why, "ev", [])
+    assert _answers()[aid]["rule"] == rule and _answers()[aid]["ok"]
+
+
+def test_the_hosted_ci_spend_warning_stays_open(state):
+    aid = queue.alert("-", "s", "hosted CI has used 80 of its 100 minutes this month (80%): one alert", "ev", [])
+    assert aid not in _answers()
+
+
+def test_an_alert_no_rule_covers_stays_open(state):
+    aid = queue.alert("l", "1.1", "the check is red at abc", "ev", ["retry"])
+    assert aid not in _answers()
+
+
+def test_a_report_only_security_alert_is_answered_and_another_rung_is_not(state):
+    check_tool._rung_alert("security", "security (report-only) would be red: a finding")
+    check_tool._rung_alert("ui", "ui (report-only) would be red: x")
+    ans = list(_answers().values())
+    assert [a["rule"] for a in ans] == ["report-only-security"] and ans[0]["id"].startswith("harness-rung-security")
+
+
+def test_a_watchdog_alert_with_no_session_to_nudge_stays_for_a_person(state):
+    why = "watchdog sent-silent: no output for 40 min; action: none: no live session to nudge (x); the step is sent with no session, a person's call"
+    aid = queue.alert("-", "s", why, "ev", [])
+    assert aid not in _answers()
+
+
+def test_a_runner_that_answers_again_is_answered_by_the_runner_back_rule(state):
+    check_tool._outages().parent.mkdir(parents=True)
+    check_tool._outages().write_text('{"imac": {"alert": "check-remote-1"}}')
+    check_tool._remote_back("imac")
+    assert _answers()["check-remote-1"]["rule"] == "runner-back"
+
+
+def test_a_rebase_refusal_is_retried_once_by_the_rule_and_the_second_is_the_managers(qstate):  # noqa: F811
+    import test_queue_verb as tq
+    tq.lane(qstate)
+    assert tq.run(tq.Fake(rebase="rebase could not finish")) == 0
+    rows = [r for r in journal.read() if r.get("rule") == "rebase-boilerplate"]
+    assert len(rows) == 1 and rows[0]["state"] == "retry", "retried once, by the rule, with a journal row"
+    assert tq.steps()["1.2"]["state"] == "blocked", "the second refusal blocks as before"

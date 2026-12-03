@@ -407,7 +407,7 @@ struct FicheroApp: App {
                 // A host stopped sharing, or a shared library would not open: one alert (Step 8.8).
                 .background { Color.clear.failureAlert(Bindable(libraryManager).sharingFailure) }
                 // What the quit left unfinished: one alert, nothing runs until the person chooses (#6584).
-                .modifier(StoppedAtQuitAlertModifier(libraryManager: libraryManager))
+                .modifier(StoppedAtQuitAlertModifier(libraryManager: libraryManager, engineReady: appState.isBackendRunning))
                 .onOpenURL { url in
                     handleOpenURL(url)
                 }
@@ -426,7 +426,7 @@ struct FicheroApp: App {
             // NOT here (#3945). A window no longer triggers connect/auth — it only
             // observes EngineSession — so opening a second window/tab can't re-run
             // the sequence, which is what shouldReuseExistingConnection existed to
-            // suppress (#3394/#3407). That guard is now unreachable from the app.
+            // suppress (#3394/#3407). That guard is deleted.
         }
         .defaultSize(ContentView.defaultWindowSize)
         .windowStyle(.titleBar)

@@ -201,9 +201,14 @@ final class GraphSimulation {
         // its edge and `literalStatementCounts` counts it on the subject (#6772).
         // ponytail: filtered here by the engine's `literal:` id prefix until the
         // engine classifies literals itself (#6768).
-        var peripheral: [(id: String, name: String, kind: Components.Schemas.EntityTypeOutput?)] = []
+        struct Peripheral {
+            let id: String
+            let name: String
+            let kind: Components.Schemas.EntityTypeOutput?
+        }
+        var peripheral: [Peripheral] = []
         for neighbor in response.neighbors.filter({ Self.isEntityId($0.id) }).prefix(maxNeighbors) {
-            peripheral.append((
+            peripheral.append(Peripheral(
                 id: neighbor.id,
                 name: neighbor.canonicalName,
                 kind: neighbor.entityType.flatMap {

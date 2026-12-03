@@ -461,7 +461,7 @@ level it was made for.
   from its heading, recorded with its status and conflicts. Not built: the heading as a date mention
   on its line.* The page's date is a date mention on the heading's line, and the document's date
   columns are worked out from it.
-- `source.extract.date-run-taken-back` — **[PARTIAL]** (#5597) a run's writes to a document's date
+- `source.extract.date-run-taken-back` — **[OK]** (#5597) a run's writes to a document's date
   are recorded under the run and undone when the run is taken back, as its readings are. *Built:
   Work Out Dates writes a page's four date columns only through the audited, undoable
   `document.write_extracted_date` action under the run's id (`date_extract._write_date`); undoing
@@ -471,9 +471,13 @@ level it was made for.
   replace it is kept and says so, and a date a person (or a later run) set after the run is kept
   when the run is taken back. Redo puts the run's date back. Tests:
   `fichero-server/tests/unit/workflows/test_date_run_taken_back_5597.py` (the shipped preset through
-  the real runner; the person's date and the take-back through the routes). Left: the run's `dates`
+  the real runner; the person's date and the take-back through the routes). Left, now
+  `source.extract.date-run-artifacts-taken-back`: the run's `dates`
   artifacts are still saved bare and stay after a take-back; taking a whole run back as one step
   is #5245.*
+- `source.extract.date-run-artifacts-taken-back` — **[GAP]** (#5597) split from
+  `source.extract.date-run-taken-back` (manager 2026-11-27 retag); what that line left: the run's `dates`
+  artifacts are still saved bare and stay after a take-back; taking a whole run back as one step is #5245.
 - `source.extract.entries-are-units` — **[PARTIAL]** (#5467; #5601) *Built: entry nodes with a
   date, a region and a prototype. Built (#5601): on a page tied to its lines, the one splitter
   (`diary_entries.split_pages_into_entries`) records the lines each entry covers, in order
@@ -1263,7 +1267,7 @@ action record holding a researcher's words is ruled out.
 - (#4638) Design-first brief for edition kinds/methodologies/export formats; edition picker tracked in archival-data-model-plan.md (P4), full methodology model is Future
 
 ## Triaged from the backlog (2026-10-04)
-- `source.store.every-model-registered` — **[GAP]** (#5055) every persisted model is in `Database._all_schema_models`, so a library open creates every table and index.
+- `source.store.every-model-registered` — **[OK]** (#5055) every persisted model is in `Database._all_schema_models`, so a library open creates every table and index. *Built (under #5178): a guard reads the engine's code for every model it saves, gets or queries and fails on one that is not declared. Test:* `fichero-server/tests/unit/db/test_every_used_model_is_declared.py::test_every_model_the_engine_stores_is_declared`.
 - `source.store.saved-is-found-after-a-crash` — **[OK]** (#5644) what a run saved is found after the engine was killed mid-work: a page's segment pass and its lines are listed, its run's activity is found, and a library damaged before the fix opens repaired, once. DuckDB 1.4–1.5.6 writes stale secondary indexes at the first checkpoint after replaying a WAL (`scripts/repro_duckdb_wal_index.py`); the first open of a file after a crash rebuilds them in `core/duckdb_session.py::connect_utc`, whoever opens it. Pinned by `fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py::test_a_pages_segments_are_listed_after_the_engine_was_killed`, `::test_the_activity_store_opening_first_finds_a_crashed_runs_rows`, `::test_a_library_damaged_before_the_fix_is_repaired_once` (a real engine process killed mid-write).
 - `source.store.one-managed-database` — **[PARTIAL]** (#5645) a library's stores keep their rows as registered
   models through the library's one managed `Database` (one connection, one lock, opened through `connect_utc`), not
@@ -1323,5 +1327,23 @@ action record holding a researcher's words is ruled out.
   next statement and cannot open a second `Database` on the file for it to write through outside the transaction.
   `close_all` takes each `Database` out of the manager's table before it closes it, as `close_database` does. Tests:
   `fichero-server/tests/unit/db/test_a_closed_database_stays_closed_6238.py::test_a_statement_after_close_is_refused_and_opens_nothing`, `::test_a_library_closed_inside_a_transaction_opens_no_second_database`.
-- `source.store.fresh-open-invariant` — **[GAP]** (#5056) a guard opens a real library and asserts every registered model's table and declared index exists.
+- `source.store.fresh-open-invariant` — **[OK]** (#5056) a guard opens a real library and asserts every registered model's table and declared index exists. *Built: the guard reads the catalog of a freshly opened library. Tests:* `fichero-server/tests/unit/db/test_fresh_open_invariant.py::test_no_registered_model_is_missing_its_table`, `::test_nothing_declared_is_missing`, `::test_opening_twice_keeps_every_declared_index`.
 - `source.certainty.damage-and-certainty-model` — **[GAP]** (#5097) slice 14's certainty and damage get behaviours: a scholar's certainty about a reading and physical damage on the page are two separate records.
+
+## Spec audit of the milestone's open issues (2026-12-01)
+
+The 202 open issues on the source-model milestone were read against the specs. 177 are named by a behaviour line already (or are the issue of a spec itself: #5323 `iiif.md`, #5328 `undeciphered-scripts.md`); 7 from the UX window session of 2026-11-10 have their lines in the new DRAFT `segments-bar-and-display.md`; 6 got a line in the spec that owns the behaviour (`image-preparation.md` #5696, `cataloguing.md` #6277, `historical-text-normalization.md` #5543, `compute/distillation.md` #5554, and the two below); 12 are for the owner, below and in `segments-bar-and-display.md`.
+
+- `source.read.a-failed-page-says-why-in-words` — **[GAP]** (#5745) engine. A page a reading step fails on gives its reason as a sentence a person can act on (what could not be opened or read, and the step), never a bare function or exception name, and the run summary shows that sentence. Found on a five-page print PDF whose first page failed in `read-a-line` with the reason `CGImageGetWidth` and was left with no lines while the run ended Done. The step's state for lost pages is `activity.run.step-honest-about-lost-pages` (`ui/activity-pane.md`); this line is the wording of the reason. Not reproduced or built. *Test:* `test_a_failed_page_says_why_in_words.py` (to write): a page whose image cannot be opened fails with a reason that names the page and the cause in words and holds no bare symbol name.
+- `source.read.vision-tools-reuse-a-saved-result` — **[BROKEN]** (#6330) engine. A vision tool run again on the same input with the same model reuses its saved result and sends nothing (the rule of `compute.recipe.done-is-landed`, #6127, `compute/recipe-steps-at-scale.md`), unless the person asked to redo it. Five do not: `classify_script` and `handwriting` send every time (`force_ocr`), and `analyze`, `table_extract` and `convert` force a send or turn the skip off (read from the callers of `process_vision`, not probed). Each either reuses, or its reason to send every time is written beside it and shown in the Start plan's price. *Test:* `test_vision_tools_reuse_a_saved_result.py` (to write): each of the five, run twice on one page with one model, makes one model call.
+
+### For the owner
+
+Each line: the question, the options, the pick. Lines 1 to 5 of the same kind, for #6518, #6509, #6514, #6522 and #6523, are at the end of `segments-bar-and-display.md`.
+
+1. **#6246 and #6282 are one piece of work.** Both are the catalogue workbook of `catalogue-export.md`, which cites only #6282. Options: (a) close #6246 as a duplicate of #6282; (b) keep #6246 as the build issue and #6282 as the spec issue. Pick: (a).
+2. **#5547 is six unrelated items under one number.** Image-patch vectors, federated SPARQL toponyms, apparatus and collation, prose about networks, lemmatisation and crowd transcription each have a different home spec and no behaviour line; `SPEC-PLAN.md` item 14 lists them. Options: (a) split into six issues, each with a line in its home spec; (b) leave it parked as item 14 and take it off this milestone; (c) close. Pick: (b); none is asked for by a slice of the source model.
+3. **Seven UX-gap issues look built.** `build-notes-ux-wiring.md` records commits and a test for #5149, #5152, #5153, #5156, #5157, #5158 and #5163, and each is item 2 to 8 or 21 of its own checklist for the running app. Options: (a) close each once its checklist item is seen in the running app; (b) close now on the recorded tests; (c) keep open. Pick: (a).
+4. **#5201 looks built.** `line-editor.md` says the Inspector's Edit… on the reading that counts is built (`InspectorReadingEdit`, with `InspectorEditReadingTests`). Options: (a) close after one look in the running app; (b) keep open. Pick: (a).
+5. **Issues whose titles still ask for a ruling.** #5067, #5078, #5090, #5097 and #5115 ask for a ruling, #4942 and #4953 say they are blocked on the maintainer, #3077 is held for confirmation, and #5232 opens with "Rule on". A spec line names each; this audit did not read whether each has since been answered. Options: (a) the manager brings them four at a time; (b) leave them until their slice is reached. Pick: (a) for #5078, #5067 and #5115, which other open issues build on; (b) for the rest.
+6. **Risk to data, already specified.** #5906 (copy into a project repoints the source pages; `source.copy.source-is-read-only`, PARTIAL), #5181 and #5182 (stores and knowledge-graph reads a page deny does not reach; `rights-and-access.md`) and #4498 (four cloud-backed libraries never surveyed for commentary; `survey.box-libraries-commentary`) each have a line and no build step ahead of feature work. Options: (a) move them ahead of the milestone's feature issues; (b) leave the order as it is. Pick: (a) for #5906, (b) for the others until the claims question of #4953 is answered.

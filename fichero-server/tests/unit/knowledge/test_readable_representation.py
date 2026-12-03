@@ -128,28 +128,6 @@ def test_a_claim_with_no_resolved_subject_entity_never_merges():
     assert {g.claim_ids[0] for g in result} == {a.id, b.id}
 
 
-# ---- Stage 5: referring expressions -------------------------------------------------
-
-def test_first_mention_uses_full_name():
-    from fichero_server.knowledge.readable import referring_expression
-    assert referring_expression("María de Córdoba", first_mention=True) == "María de Córdoba"
-
-
-def test_subsequent_mention_uses_family_name():
-    from fichero_server.knowledge.readable import referring_expression
-    assert referring_expression("María de Córdoba", first_mention=False) == "Córdoba"
-
-
-def test_single_token_name_is_unchanged_when_subsequent():
-    from fichero_server.knowledge.readable import referring_expression
-    assert referring_expression("Quibdó", first_mention=False) == "Quibdó"
-
-
-def test_blank_name_is_empty():
-    from fichero_server.knowledge.readable import referring_expression
-    assert referring_expression("   ", first_mention=True) == ""
-
-
 def test_aggregation_collects_place_distribution():
     # "seven witness appearances -> one sentence with a count and a place distribution"
     a = _svo("Ana", "witnessed", "a will", claim_location="Nóvita", subject_entity_id="ana", source_languages=["en"])
@@ -563,7 +541,7 @@ def test_render_entry_sale_with_recipient_is_the_real_two_claim_shape_english(db
     sentences = render_entry(db, seller.id)
     assert len(sentences) == 2
     texts = [s["text"] for s in sentences]
-    assert texts == ["Marta Escobar sold the mine.", "Marta Escobar sold to Pedro Mosquera."]
+    assert texts == ["In 1780, Marta Escobar sold the mine.", "In 1780, Marta Escobar sold to Pedro Mosquera."]
     assert " and to " not in " ".join(texts)
     assert {s["claim_ids"][0] for s in sentences} == {patient.id, recipient.id}
 
@@ -592,7 +570,7 @@ def test_render_entry_sale_with_recipient_is_the_real_two_claim_shape_spanish(db
     sentences = render_entry(db, seller.id)
     assert len(sentences) == 2
     texts = [s["text"] for s in sentences]
-    assert texts == ["Marta Escobar vendió la mina.", "Marta Escobar vendió a Pedro Mosquera."]
+    assert texts == ["En 1780, Marta Escobar vendió la mina.", "En 1780, vendió a Pedro Mosquera."]
     assert " y a " not in " ".join(texts)
     assert {s["claim_ids"][0] for s in sentences} == {patient.id, recipient.id}
 
@@ -757,7 +735,7 @@ def test_render_entry_spanish_sale_with_recipient_example(db, capsys):
     sentences = render_entry(db, seller.id)
     text = " ".join(s["text"] for s in sentences)
     print("\n[readable/es] " + text)
-    assert text == "Marta Escobar vendió la mina. Marta Escobar vendió a Pedro Mosquera."
+    assert text == "Marta Escobar vendió la mina. Vendió a Pedro Mosquera."
     assert " y a " not in text
     assert {s["claim_ids"][0] for s in sentences} == {patient.id, recipient.id}
 

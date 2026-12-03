@@ -489,6 +489,11 @@ A project's settings:
 - **Its defaults** (the recipe's profile, as overridden): languages, scripts, period, direction,
   where the line sits, guideline and level of normalisation, fonts, metadata fields, the views
   that open first.
+- **Its translation language** (owner direction 2026-11-28, #7162): what the names and statements
+  of the knowledge graph are also shown in, beside the original: a language, or a level of the
+  material's own language such as modernised. Chosen in setup, changed in the Inspector, and set
+  on a folder for a collection that differs (`source.project.translation-language`). What it
+  does to a statement is `kg/kg-entities-and-statements.md`, section K.
 - **Its rules**: whether pages may leave this machine (`source.project.stays-local`); what counts
   as the record, strict or relaxed (a new project is strict); rights defaults
   (`rights-and-access.md`).
@@ -2063,7 +2068,7 @@ writes it, runs it, records it, or carries it:
 | **IIIF** (`iiif.md`) | Runs **on** IIIF pages kept by reference; results leave **as** IIIF annotations. A shared recipe's measurement pages can be IIIF links to public pages. |
 | **Fine-tuning** (`compute/distillation.md`, `compute/jobs-and-fine-tuning.md`) | Is **a step and a version**: a `train-a-model` step runs where the recipe says; the trained student's card is pinned into the project's next recipe version only where it clears the bar. A training job's "recipe file" (`compute.tune.lora`) is the settings of that step. |
 | **Decipherment and connections across corpora** | Use the same folder format for **analysis recipes** (`undeciphered-scripts.md`). |
-| **Sharing a library** (`transport/library-sharing.md`) | Everyone in a shared library works under its one recipe; jobs run on the host; every reading still names who or what made it. |
+| **Sharing a library** (`source/sharing-two-macs.md` §12) | Everyone in a shared library works under its one recipe; jobs run on the host; every reading still names who or what made it. |
 | **API keys** (`ai/ai-settings.md` (section K)) | A recipe names providers, **never keys**. |
 | **Cataloguing** (#5365) | A recipe's profile can declare the project's **metadata fields** (typed, with controlled vocabularies, mapped to Dublin Core or ISAD(G) where one fits), inherited like language through the prototypes; a "describe for the catalogue" step proposes values. |
 | **Image editing** (`ui/preview-image-editing.md`) | "Prepare the image" is a step that makes a new rendition; later steps read it, and every segment records which rendition its coordinates belong to. |
@@ -3652,6 +3657,30 @@ Setup
   stages: Normalise offers as written, abbreviations expanded, normalised spelling and modernised;
   Translate's target is any language, found by the language search. *Test:* pytest, the two stages and
   their questions; pure Swift, Translate's target field is the language search.
+- `source.project.translation-language` — **[GAP]** (#7162; owner direction 2026-11-28) a project holds a translation language at
+  the project rung of the cascade, and a folder may hold its own; a statement's target is the value resolved for the
+  folder its page is in. The value is one of the reading-level values (`source.recipe.into-what-is-a-multi-select`): a
+  language as `translation:<tag>`, or a level of the material's language such as `modernised`; none is a value, and then
+  originals are shown alone. It is shown and edited in the Inspector when the library or a folder is selected, with where
+  the value came from. Changing it starts no run and deletes nothing: translations made for the old value stay on their
+  statements, and the plan says how many statements have no current translation for the new one and offers the Step. Not
+  built: no project or folder setting of this name exists; the nearest thing is the Translate stage's `translate_into`
+  answer (`recipes/stages.py`), which reaches the reading run only. *Tests (to write):*
+  `test_translation_language_resolves_through_the_cascade_7162.py` in fichero-server/tests/unit/recipes/; pure Swift, the
+  Inspector row and its source label.
+- `source.onboard.translation-language-is-asked` — **[GAP]** (#7162) setup asks it once, on What you want to do, when Names or
+  Statements is ticked: "Also show names and statements in", with None, one "Modernised" choice per language of the
+  material, and any language through the language search. It is the same saved value the Translate stage's "Into which
+  language?" writes (`translate_into`), so ticking both asks once and a project cannot hold two by accident (open question
+  19). Nothing is pre-filled: an unanswered question is None. *Tests (to write):*
+  `test_translation_language_is_asked_once_7162.py`; pure Swift, the question shows under Statements and not without it.
+- `source.recipe.translate-statements-step` — **[GAP]** (#7162; `kg.lang.translated-by-a-recipe-step`) the job registry gains
+  `translate-statements` (takes statements, gives statement translations; needs a model; a language job and a rewriting
+  job for the egress rule). The assembled recipe holds one Step of that job after `find-statements` whenever statements
+  are on and the resolved translation language is not None; its Tool is `text_translate`; it belongs to the Statements
+  stage, not Translate. A page is done for the Step when every statement on it has a current translation for the
+  target. A folder with its own translation language runs the Step with its own target and no second recipe. *Test (to
+  write):* `test_translate_statements_step_is_assembled_7162.py`.
 - `source.onboard.stages.page-trains` — **[PARTIAL]** (#5668) **Built 2026-10-11 (app), not yet seen:** the stage page shows the engine's train offers for its own jobs (`RecipeTrainOffersFields(onlyJobs:)`, `RecipeSetupStore.trainOffers(forJobs:)`); pinned by `SetupStagesTests`. each stage page offers training or fine-tuning
   for its step (Kraken, spaCy, Core ML, MLX LoRA) where the step can be trained. *Test:* pure Swift, a
   trainable stage's page offers it and another's does not. **Superseded by `source.recipe.train-offered-once-ready` (#5804):** there is no Train step and no per-stage "Train your own" block; Set Up ends at Ready, which shows the offers only once there are some.
@@ -3797,6 +3826,7 @@ Setup
   that cannot be written is refused on the screen in words; Set Up… on an existing project skips
   this screen. *Test:* through the real first-run path, Continue with a chosen folder leaves a
   package there that the engine opens.
+- `source.onboard.synced-folder-is-the-services-own-folder` — **[OK]** (#4530) the synced-location warning applies to a service's own folder (Dropbox, iCloud Drive's `Mobile Documents`, and the like) and anything inside it; a sibling whose name only starts the same (`Dropboxes`, `Mobile Documents-old`) is not warned about. Test: fichero/Tests/Unit/general/App/NewLibraryPanelTests.swift (`testDropboxMatchIsAFolderNotAPrefix`).
 - `source.onboard.saves-into-the-project` — **[PARTIAL]** (#5477) **Built 2026-10-05 (engine):** a project made by `POST /api/library` (under `~/Fichero/`, an allowed root, among others) takes `PUT`/`GET /api/recipes/project` and `GET /api/recipes/project/start` at once through its own path, and the same calls with no path answer 400 (the first-run bug's shape); pinned by `fichero-server/tests/unit/api/test_setup_round_two.py`. Proposing `~/Fichero/<project name>` is the app's. **Built 2026-10-05 (app), not yet seen:** `AppState`'s app-wide setup store is deleted; each project has its own (`LibraryReference.recipeSetupStore`, over its client), and first run, Set Up New Project… and Set Up… read and save through the project Where it lives made or the window shows; the made project's store names its path, and its save is kept where the app-wide client's is refused (a stub answering as the engine does); pinned by `fichero/Tests/Unit/general/Models/LibraryManagerCreateProjectTests.swift`. *Not pinned: against the real engine.* every setup read and save after Where it
   lives goes through **that project's** client (its library path sent), the one path Set Up… from
   a project uses; the app-wide client is never used for setup, so `GET`/`PUT /api/recipes/project`
@@ -4504,6 +4534,8 @@ Finding models
   since the scripts and languages are the project's answers). The finder never works out a candidate,
   a rank or a fit: it shows `GET /api/recipes/candidates` in the engine's order, and a change to the
   list replaces it as the engine answered it.
+- `source.find.fitting-card-never-capped` — **[OK]** (#7085; owner bug, released 2026.11.24 (43)) the finder's worth-using list keeps at most five cards per tier, but a card whose script, language, material and period all fit the project is never cut by that cap: Kraken McCATMuS (read-a-line, Latn, any language, handwriting, 1500-2100) is in the first list for a Spanish handwriting project of the 19th century. When no `period` is passed, `GET /api/recipes/candidates` reads the open project's saved period (a date range, never a place name). Pinned by `fichero-server/tests/unit/recipes/test_finder_never_hides_a_fitting_card_7085.py`.
+- `source.find.show-all-models-and-search` — **[OK]** (#7085; engine and app code; the app screen is not yet seen) **What the person sees:** the finder (opened from Set Up's Find a Reader, or a step's model list) has a *Search models* field and a *Show All Models* checkbox above the cards. Both start off: the list is what is worth using. Show All Models lists every candidate that does the step's job, in the order the rules rank them, each with the reason it is offered (`offered_because`); the engine is asked without `worth_only`. The search field applies when the person presses Return and keeps the cards whose name, id or short name contains the text (`q`, not case sensitive); a cleared field and Return lists everything again. A search or a list with no card shows the finder's own "nothing found" words (the same empty state as a job with no candidate); an engine error shows its orange line. The two controls act on the engine's answer; the app keeps no list. Tests: `fichero-server/tests/unit/recipes/test_finder_never_hides_a_fitting_card_7085.py`, `fichero/Tests/Unit/general/Models/ModelFinderStoreTests.swift` (unrun).
 - `source.find.app-card-says` — **[PARTIAL]** (built in part, pinned by `fichero/Tests/Unit/general/Models/ModelFinderStoreTests.swift`; what is still unbuilt is not yet written down here, R0 2026-10-17; #5611) each candidate is a card: its name, the engine's
   reason it is offered (`offered_because`), its size in the engine's words (`size`: "1.2 GB" or "size
   not stated", never 0), where it came from in words (ships with Fichero, installed on this Mac, Kraken's
@@ -4848,6 +4880,11 @@ To be filled at approval. The legs this slice will need, so the gap is visible:
 
 ## Rulings
 
+- **2026-11-28 (#7162), owner direction, in this spec's words:** each project has a translation language, chosen in
+  onboarding, changeable later and settable per collection; it may be a modernised form of the material's own language,
+  English, or any other language. Names and statements are shown in the original and in it, together; the original is
+  the record. Behaviours: `source.project.translation-language`, `source.onboard.translation-language-is-asked`,
+  `source.recipe.translate-statements-step`; the statement side is `kg/kg-entities-and-statements.md`, section K.
 - **2026-10-04 (#5444, refines #5217):** in a recipe, a page's text is tied to its lines
   automatically wherever the alignment scores above a match threshold. A line whose alignment is
   doubtful is still given its best stretch, but it is flagged for review and stays out of the
@@ -5020,6 +5057,15 @@ Part B of #6443 (the builder's audit is part A, in the issue's comment). Engine 
 
 Amended 2026-11-08 21:12 (the owner's one go during the spec pause; the builder's comment on #6443, section "level readings (Normalise) and promotion", code read `workflows/tools/llm_base.py`, `api/routes/document/content_representations.py`, `models/readings.py`): the step also covers LEVEL READINGS, the four bullets below. The landed bullets above are untouched; what they say of a page reader's text now holds for a level reading made on a whole page, and the enumeration test gains the level rows. Still no new route: the per-segment run exists (`write_readings` through the `segment_target` path of `llm_base`), the tie is the existing check run, `reading.choose` and `representation.revise` are existing actions.
 
+### Stage 4 — The translation language of a project and a collection (owner 2026-11-28)
+
+#### Step 4.1 — the setting in the cascade, the setup question, the Step in the assembled recipe (#7162)
+- Behaviours: `source.project.translation-language`, `source.onboard.translation-language-is-asked`, `source.recipe.translate-statements-step`
+- Tests: test_translation_language_resolves_through_the_cascade_7162.py (not yet written), test_translation_language_is_asked_once_7162.py (not yet written), test_translate_statements_step_is_assembled_7162.py (not yet written)
+- Size: M
+
+Engine first: the setting and its resolution, the question on the stage list, the job in the registry and its place in the assembled recipe. The Step's own work (the record it writes, stale entries, corrections) is Steps 9.1 to 9.3 of `kg/kg-entities-and-statements.md`. The app's Inspector row and setup question follow in the same step only if it stays under 25 files; otherwise they are cut as Step 4.2 before building.
+
 ## Open questions (with recommendations)
 
 Ruled 2026-10-01 (former questions 1-4):
@@ -5114,6 +5160,13 @@ Ruled 2026-10-01 (former questions 1-4):
     (Latin: Caroline minuscule, Gothic textualis, Gothic cursiva, Secretary, Humanistic, Italic,
     Kurrent, Copperplate; others as their own lists grow), each with the Hugging Face tags it maps to;
     anything typed is kept as typed, and Not sure is an answer.
+
+19. **One translation language for readings and for statements, or two** (#7162, 2026-11-28). Open. The Translate stage
+    already asks "Into which language?" for a page's reading; the owner's direction adds a translation language for names
+    and statements. *Recommend:* one saved value, asked once, read by both Steps
+    (`source.onboard.translation-language-is-asked`); a project that wants its readings in one language and its statements
+    in another sets the second on the Step. The other questions this direction raises are in
+    `kg/kg-entities-and-statements.md`, "Open questions for the owner".
 
 **Not asked** (already decided by rulings): purpose first; purpose decides layers; offer, never
 hide; the recipe's contents; deterministic rules; the flagship and generated paths; the bake-off;
@@ -5279,9 +5332,9 @@ Each is described in the paragraph named; the id lets a test cite it.
   is proposed (no language answered; the engine's refusal; or the plan is still being made), never a silent empty proposal (`SetupFooterTests.swift`).
   *Engine (#6078, 2026-10-24):* the answer is sent as `languages: ["und"]` with no scripts; assembling then works the language and script out from the sample pages (the page's own text, else a quick read on this Mac; script from the letters' Unicode blocks, language from function words) and returns `inferred_language` (`code`, `name`, `script`, `from: pages`, `sentence`) on the assembled recipe, "Language worked out from your pages: Spanish in the Latin script. Change it if that is wrong."; the pages not saying leaves `code` and `script` null with a sentence saying so, and the plan is made with the language unknown (Kraken blla for lines; readers ranked by what is known), every model step proposing its model. The person confirms or changes it; nothing is saved by the inference. The inference runs off the event loop and is kept per project and sample-page set (it changes when the samples do). *Pinned by `fichero-server/tests/unit/recipes/test_not_sure_works_the_language_out_from_the_pages.py`.*
 - `source.order.from-position` — **[PARTIAL]** (#6080; owner bug 2026-10-24: the Order tab's Region 1 was not the page's top block; engine built, tested on invented geometry and measured on corpus layout truth) The regions Find Regions saves, and each region's lines, are in reading order from where they are
-  (`media/layout_order.py`, an XY-cut: the cut on the axis with the widest gap, columns taken in the page's direction (`rtl` and `ttb` from the right, `ttb-lr` from the left), marginalia placed after the body block beside them, lines top-down
+  (`media/layout_order.py`, an XY-cut: the columns first when every run cut off sideways spans at least half the group's height (#6823), else the cut on the axis with the widest gap, columns taken in the page's direction (`rtl` and `ttb` from the right, `ttb-lr` from the left), marginalia placed after the body block beside them, lines top-down
   within a region), not in the order the segmenter listed them (Kraken lists regions by type, a detector by score): `geometry_from_segmentation` and `recipes.regions.geometry` apply it, and the Reader text follows (`test_layout_order.py`).
-  The read path's own geometry builder (`recognize_to_geometry`) orders the same way before it joins the transcript, so the text a Read saves follows it. Measured on 47 corpus pages with PAGE reading order, the Syriac Vienna set stays below the old key (0.686 to 0.633 of region pairs in truth order) because its annotators' order is a convention, not a layout: margin and numbering zones come before or after the body by page (SegmOnto `MarginTextZone` / `NumberingZone` are treated as marginalia, placed after the block beside them, the ruling). *Not built:* learned layout for blocks that interlock. Run green on the Pro 2026-11-04: `test_layout_order.py` 9 passed. Open: only the learned layout above.
+  The read path's own geometry builder (`recognize_to_geometry`) orders the same way before it joins the transcript, so the text a Read saves follows it. Measured on 47 corpus pages with PAGE reading order, the Syriac Vienna set stays below the old key (0.686 to 0.633 of region pairs in truth order) because its annotators' order is a convention, not a layout: margin and numbering zones come before or after the body by page (SegmOnto `MarginTextZone` / `NumberingZone` are treated as marginalia, placed after the block beside them, the ruling). *Not built:* learned layout for blocks that interlock; the 47 pages (the Syriac Vienna figure above among them) not re-measured under the columns-first rule of #6823. Run green 2026-11-21: `test_layout_order.py` 14 passed. Open: the learned layout and the re-measure above.
 - `source.onboard.project.about-material-language-inferred` — **[PARTIAL]** (#6078; Test 13, 2026-10-24; app wired, uncompiled) With Languages answered "Not sure", the plan carries `inferred_language` (the engine worked the language and script out from the
   sample pages), and every stage page says its `sentence` above Which model does it, with Change… back to About the Material; the steps, each with its model and Choose a model…, come from that plan, not from a job list (`SetupFooterTests.swift`).
 - `source.editor.delete-selected-lines` — **[PARTIAL]** (#6081; owner item A, 2026-10-24; built, uncompiled) The lines selected can be deleted from every surface that lists them, by the ONE audited `segment.delete` batch (one audit id, so one ⌘Z for the whole

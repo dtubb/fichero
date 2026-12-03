@@ -2,6 +2,8 @@
 # Fichero is the first project; another project carries its own harness.toml with the same keys.
 [check]
 max_files = 40  # owner 2026-11-24: steps carry 3-5 related bugs, so a batch passes the 25 files one bug needed
+max_lines = 2500  # owner 2026-11-24 + 2026-11-28: steps carry 3-5 related owner bugs (the #7111 batch is 2337 lines), so a batch passes the 1500 lines one bug needed
+reuse_fix_verdicts = true  # manager 2026-11-30: a fix round keeps the green rungs its commits cannot change (builder-speed review, sink 3); first of five switches, one a week, each measured before and after with `builder rung-stats --flow`
 # The jail user's own tools, copied into the workroot by the owner-side set-up (nothing is read from the owner's home).
 python = "/Users/Shared/fichero-worker/venv/bin/python"
 path = "/Users/Shared/fichero-worker/bin:/Users/Shared/fichero-worker/venv/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -12,8 +14,13 @@ base_ref = "origin/integration"
 max_commits = 100  # the most commits a lane may be ahead of origin/integration (lane_ready_check.sh reads it; the pinned copy's value judges)
 guard_glob = "scripts/check_*.py"
 guard_timeout_s = 60
+# ci.actions-or-local: rungs a GitHub Actions run of the batch head (tests.yml, pushed to the lane's branch) may supply; no run in
+# actions_timeout_s, or Actions down, and the rung runs on the Macs. Swift, red-on-base, perf and security never come from here.
+actions = ["unit"]
+actions_timeout_s = 1500
 min_guards = 20
-parallel = 4   # owner 2026-11-23 afternoon: the iMac runs two checks at once (two gate dirs, two heavy locks), the M1 Air one
+parallel = 10  # owner 2026-12-01: more checks at once (was 6)
+slots_from_runners = true  # #6589 gains-auto (owner 2026-12-01 "be more dynamic"): ladder slots counted from the reachable runners each tick, `parallel` the ceiling
 # Guards the nightly gate runs instead (reasons: pipeline/projects/fichero.toml [ladder.skip]).
 guard_skip = [
   "check_closed_issues_landed", "check_unmerged_work", "check_merged_worktrees", "check_no_orphan_stashes",
@@ -41,13 +48,14 @@ red_paths = ["fichero-server/src/", "fichero-cli/src/", "fichero-mcp/src/", "fic
 spec_dir = "docs/contributor_manual/specs"
 test_globs = ["test_*.py", "*_test.py"]
 # speed batch 1 (manager 2026-11-03): rule classes the ladder decides by itself, each an `auto` journal row the manager audits
-auto = ["red-on-base-tests-only", "red-on-base-pure-move", "red-on-base-trim-only", "red-on-base-timeout-only", "weakened-tests-of-a-deleted-module", "approval-carry-same-file-diffs", "guard-data-added-routes",
+auto = ["red-on-base-tests-only", "red-on-base-swift-tests-to-train", "red-on-base-pure-move", "red-on-base-trim-only", "red-on-base-timeout-only", "weakened-tests-of-a-deleted-module", "approval-carry-same-file-diffs", "guard-data-added-routes",
         "allowlist-entries-only-removed"]
 routes_file = "fichero-server/tests/contracts/openapi.json"  # the engine's routes at head (guard-data-added-routes)
 # manager 2026-11-04: a rebase whose ONLY conflict is the generated contract identity takes upstream's and re-bakes it with the
 # project's own tool (#4705), never by hand
 generated = ["fichero-server/src/fichero_server/api/contract_identity_generated.py",
-             "fichero/fichero-api-client/Sources/FicheroAPIClient/ContractIdentity.generated.swift"]
+             "fichero/fichero-api-client/Sources/FicheroAPIClient/ContractIdentity.generated.swift",
+             "fichero/fichero.xcodeproj/xcshareddata/FicheroEngineEmbedInputs.xcfilelist"]  # manager 2026-11-27: regen rebuilds it
 rebake = ["{python}", "fichero-server/scripts/export_openapi_schema.py", "--bake-identity-from", "fichero-server/tests/contracts/openapi.json"]
 rebake_issue = "#4705"
 # 2026-11-14: a rebase left the contracts and the engine embed list stale and the guards bounced the batch: after every rebase that moves a
@@ -59,7 +67,7 @@ pytest_config = "fichero-server/pyproject.toml"
 # manager 2026-11-02 (the Pro is CPU-bound): the engine pytest runs go to the M4 iMac, then the M1 Air (added 2026-11-03; each venv
 # synced by `builder machines sync`); a runner unreachable or under 5 GiB free = an alert and the next, then the run here; the build
 # rung and the guards that call git stay on the Pro
-remote = ["air:~/fichero-gate", "imac:~/fichero-gate", "imac:~/fichero-gate2"]  # owner 2026-11-26: testing on the Air and the iMac; the Pro stays light
+remote = ["m4:~/fichero-gate", "m4:~/fichero-gate2", "m4:~/fichero-gate3", "m4:~/fichero-gate4", "air:~/fichero-gate", "imac:~/fichero-gate", "imac:~/fichero-gate2", "imac:~/fichero-gate3", "imac:~/fichero-gate4", "imac:~/fichero-gate5", "imac:~/fichero-gate6", "localhost:~/fichero-gate"]  # owner 2026-12-01 21:25: the Pro takes backlog checks too (one slot); owner 2026-12-01: run the M4 Air and iMac flat out; swap is the limit
 # manager 2026-11-06 (the Pro at load 30 to 57 beside the owner's Xcode): "auto" sends every guard that names no git, subprocess, swiftlint
 # or xcodebuild to the first runner in ONE ssh batch (no heavy lock there); a red there is re-run here before it counts
 remote_guards = "auto"
@@ -68,8 +76,15 @@ swift_test_target = "FicheroTests"  # the train runs only the Swift suites its d
 swift_test_dir = "fichero/Tests/Unit"
 # manager 2026-11-06 t88: the build rung on the M1 Air (its own derived data under ~/fichero-gate), so the Pro stays the owner's; the Air
 # unreachable, or a red there that names no Swift source error, builds here as before
-build_remote = "imac:~/fichero-gate"  # 2026-11-25 12:25: back to the iMac (27 GB free); the Pro swapped 14 GB running Swift builds beside the owner's work
-remote_min_free_gb = 4  # manager 2026-11-22: checks need about 1-2 GB of /tmp; the M4 internal disk sits near 5 GB with the work on its external disk
+# runner failover (owner 2026-12-01): the Swift tests and the build rung try these in order; "local" is this Mac, only with local_fallback;
+# every one down holds the train (cancelled, every step waits again) with one alert, never a red
+# manager 2026-12-01 17:35: the iMac first (the owner's unlocked session); the M4 Air console was another user's locked session at 13:05
+build_remotes = ["imac:~/fichero-gate", "m4:~/fichero-gate", "local"]
+local_fallback = true
+build_remote = "imac:~/fichero-gate"  # manager 2026-12-01 13:05: the M4 Air console is another user and locked, so xcodebuild tests NOT RUN (train-20261201-121144 stuck 50 min); the iMac is the owner's unlocked session. Was m4: manager 2026-11-30: iMac offline on Tailscale, owner: use the M4 Air (was imac; the Pro swapped 14 GB on Swift builds)
+runner_min_free_ram_gb = 1.5  # owner 2026-12-01: the M1 Air (8 GB) never met 4 and sat idle; free counts only free pages, not reclaimable; default 4
+runner_max_load = 2.5  # owner 2026-12-01: run the M4 Air flat out; Apple silicon stays responsive at 2-3 per core; default 1.0
+remote_min_free_gb = 1  # owner 2026-12-01 19:45: use the M4 Air (internal disk ~2 GB free; a check run puts ~20 MB in /tmp); was 2.5; manager 2026-12-01: the M4 internal disk sits at 3.5-4 GB (its owner's data); the work is on its external disk; was 4; manager 2026-11-22: checks need about 1-2 GB of /tmp; the M4 internal disk sits near 5 GB with the work on its external disk
 pytest_plugins = ["anyio.pytest_plugin", "_hypothesis_pytestplugin", "langsmith.pytest_plugin", "pytest_timeout", "pytest_asyncio.plugin"]
 
 # A diff under build_paths compiles the app (build only, never a test run: a test run quits the owner's app) in the
@@ -82,14 +97,21 @@ product_paths = ["fichero/", "fichero-server/src/", "fichero-cli/src/", "fichero
 # engine, which is the release lane's job, not a check). No signing: the worker user has no identity (review 1 M6, N7).
 # The check tree is owner-made and read-only to the worker, and Package.resolved is tracked: resolution reads it and writes
 # nothing (-disableAutomaticPackageResolution); a first real Swift check failed with exit 74 writing it (2026-11-01).
+# manager 2026-12-02 20:40: -jobs 8 (was 4) for build, build_ios and swift_tests: the build runners are the iMac (10 cores, 24 GB) and the M4 Air
+# (10 cores, 16 GB); the iMac sat at load 2 with 71% memory free during a train. The swap guard still stops a runner that swaps.
 build = ["xcodebuild", "-project", "fichero/fichero.xcodeproj", "-scheme", "Fichero (Dev Local)",
-         "-destination", "platform=macOS", "-derivedDataPath", "/Users/Shared/fichero-worker/derived", "-jobs", "4",
+         "-destination", "platform=macOS", "-derivedDataPath", "/Users/Shared/fichero-worker/derived", "-jobs", "8",
          "-skipPackagePluginValidation", "-disableAutomaticPackageResolution", "CODE_SIGNING_ALLOWED=NO", "build"]
+# #7183: the same rung compiles the iOS app after the Mac one (unsigned, generic iOS, the App Store scheme), so an iOS-only
+# error is caught at the train and not at the release. Its own derived data.
+build_ios = ["xcodebuild", "-project", "fichero/fichero.xcodeproj", "-scheme", "Fichero (App Store)", "-configuration", "App Store",
+             "-destination", "generic/platform=iOS", "-derivedDataPath", "/Users/Shared/fichero-worker/derived-ios", "-jobs", "8",
+             "-skipPackagePluginValidation", "-disableAutomaticPackageResolution", "CODE_SIGNING_ALLOWED=NO", "build"]
 build_timeout_s = 3600
 # The Swift unit tests (the merge train runs them once per train, never per step): `builder` appends build-for-testing, then
 # test-without-building, and runs both on [check].build_remote in the runner's one kept derived data. The UI test target stays out.
 swift_tests = ["xcodebuild", "-project", "fichero/fichero.xcodeproj", "-scheme", "Fichero (Dev Local)", "-destination", "platform=macOS",
-               "-testPlan", "fichero", "-jobs", "4", "-skipPackagePluginValidation", "CODE_SIGNING_ALLOWED=NO"]
+               "-testPlan", "fichero", "-jobs", "8", "-skipPackagePluginValidation", "CODE_SIGNING_ALLOWED=NO"]
 # Only the owner's process takes this lock, so it lives in the owner's own state dir (~ expands), not the shared area.
 build_lock = "~/.local/state/fichero-builder/build.lock"
 # one STABLE tree for the build rung (and build-check), so xcodebuild is incremental (manager 2026-11-03: every ladder built
@@ -340,6 +362,7 @@ check_no_hardcoded_engine_base = ["fichero/fichero", "scripts"]
 check_no_home_paths_in_project = ["fichero", "scripts"]
 check_no_raw_urlsession = ["fichero/fichero-api-client", "scripts"]
 check_no_raw_urlsession_app = ["fichero/fichero", "scripts"]
+check_no_silent_catch_in_views = ["fichero/fichero", "scripts"]
 check_observer_pattern = ["fichero/fichero", "scripts"]
 check_openapi_client_parity = ["fichero-cli/src", "fichero-server/tests", "fichero/fichero-api-client", "scripts"]
 check_openapi_route_set_current = ["docs/contributor_manual", "fichero-server/pyproject.toml", "fichero-server/src", "fichero-server/tests", "fichero/fichero-api-client", "scripts"]
@@ -370,7 +393,7 @@ check_spec_manual_refs = ["docs/contributor_manual", "scripts"]
 check_spec_milestones = ["docs/contributor_manual", "scripts"]
 check_spec_no_archive_names = ["docs/contributor_manual", "scripts"]
 check_spec_no_duplicates = ["docs/contributor_manual", "scripts"]
-check_specs_have_tests = ["agent-work/specs", "docs/contributor_manual", "fichero-cli/tests", "fichero-mcp/tests", "fichero-server/tests", "fichero/Tests", "scripts"]
+check_specs_have_tests = ["docs/contributor_manual", "fichero-cli/tests", "fichero-mcp/tests", "fichero-server/tests", "fichero/Tests", "scripts"]
 check_stacked_presentation_modifiers = ["fichero/fichero", "scripts"]
 check_store_wholesale_reload = ["fichero/fichero", "scripts"]
 check_swift_hand_rolled_urls = ["fichero/fichero", "scripts"]
@@ -407,7 +430,7 @@ timeout_s = 360   # the 6-minute budget
 [check.security]
 # #6600 Step 2.30: the security rung (REPORT-ONLY). Reads only what is NEW in the batch. Runs in the scratch tree because semgrep
 # --baseline-commit and gitleaks need git history. osv-scanner stays OFF until lane deps-security clears the Dependabot alerts.
-enforce = false
+enforce = false  # manager 2026-11-27 11:55: off until bandit/semgrep/gitleaks are installed on every runner (train-111606 went red only on "not installed on the runner"); was true  # owner 2026-11-27: a NEW finding in a step's added lines is red and goes back to that step (was report-only)
 timeout_s = 720
 osv = false
 dirs = ["fichero-server/src", "fichero-cli/src", "fichero-mcp/src", "fichero-builder", "scripts", "fichero"]  # what the scanners and the waiver lints cover
@@ -455,10 +478,17 @@ boundary = ['/Users/(?!Shared/)[A-Za-z0-9._-]+/', 'sk-ant-[A-Za-z0-9_-]{8,}', 'g
 no_new_steps_at = "22:00"
 freeze_at = "00:00"
 check_runner = "imac:~/code/fichero-worktrees/nightly"  # 24 GB; the M4 is overnight-only and 16 GB hit the gate ceiling
-build_machine = "local"
+build_machine = "local"  # stays local: the dev DMG is signed with the owner's keychain, which no other Mac has (owner 2026-11-30)
 smoke_machine = "imac"  # owner 2026-11-23: the M4 Air is taken away
 publish = "dev"
 check_footprint_mb = 14336  # passed to the verify run as GATE_FOOTPRINT_MB (the kraken two-model test peaks at 9.4 GB)
+
+# local.ci.caps-and-fallback (#7164, owner 2026-11-30). Xcode Cloud: the owner's 26 hours a month less a 2 hour margin. GitHub Actions
+# is treated as free: the repo is public, so standard hosted runners have no minutes cap and actions_minutes_month stays unset.
+# A paid larger-runner label would change that: set actions_minutes_month before using one.
+# train and nightly stay off here; this table only sets the caps they need before they may be turned on.
+[ci]
+xcode_cloud_hours_month = 24
 
 [loop]
 # manager 2026-11-04 (alerts 315, 316): the lanes the loop ticks, named; a lane not here (an old milestone lane in queue.json) never starts.
@@ -479,6 +509,9 @@ dispatch = ["lane-ie"]  # first watched batch 2026-11-10; widen to lane-sharing,
 blocked_hours = 4
 # #6589 2026-11-20: under this many free GB on the Mac no new lane starts (a `disk-hold` row says why)
 disk_floor_gb = 30
+# manager 2026-11-27: the loop follows landed builder code at most once per this many seconds from its last follow (four follows in
+# 24 min reset every check queue); `touch ~/.local/state/fichero-builder/follow.now` forces the next follow at once
+follow_min_s = 1800
 
 [loop.approved_pinned]
 # #6466: a maintainer lane's pinned-checks refusal naming ONLY these files at exactly these blobs is approved by itself
@@ -493,7 +526,7 @@ m4air = { ssh = "m4", dir = "~/fichero-gate", min_free_gb = 5 }    # the M4 Air:
 [queue]
 # `builder queue run` (dev-workflows.tool.queue): how many `builder work` processes run at once; the ladder is one at a time regardless.
 # owner 2026-11-14 (#6590): two at once
-workers = 2
+workers = 4  # owner 2026-11-30: four sessions at once, steady
 
 [train]
 # The merge train (local.train.*): a step green on the cheap rungs waits; the build, Swift tests, UI pass and unit tier run once
@@ -501,6 +534,12 @@ workers = 2
 enabled = true
 min_steps = 4        # a train starts when this many steps wait
 max_wait_min = 45    # or when the oldest has waited this long
+whole_tests = true   # manager 2026-12-01: a step runs only its changed tests on base and head; the train runs the whole suite once (speed review 2026-11-30, sink 3)
+side_by_side = true  # manager 2026-12-01: the train's Python rungs run beside the build and Swift tests (sink 3)
+security_perf = true # owner 2026-11-27: the security scanners and perf run once per train
+
+[review]
+beside_ladder = true  # manager 2026-12-01: the review starts beside the cheap rungs, not after them (sink 3)
 
 [brief]
 # Project rules put at the top of every cluster brief (scripts/harness_brief.py); project names belong here, not in code.
@@ -529,17 +568,17 @@ window = 200000   # plain sonnet's window (owner 2026-11-02: every turn stays un
 handoff_at = 0.85
 handoff_tokens = 175000   # owner 2026-11-02: hand off here, an absolute count (a lane used 17M tokens for three steps on a 1M window)
 session_usd = 12  # owner 2026-11-21: Sonnet workers; the meter reads ~1.9x high until #6870 lands (8 handed off too often)
-day_usd = 300  # owner ruling B5 2026-11-21: 300 USD-equivalent a day from 2026-11-22 (today-only raises are over)
+day_usd = 800  # owner 2026-11-28: new week, Sonnet code + Opus review, "you can increase budget"; was 300 (2000 on 11-27 for the Fable push)
 silent_s = 1800
-prices = { sonnet = [3, 15], opus = [15, 75], haiku = [1, 5], claude-fable-5-1 = [15, 75] }  # fable: notional like the others (Max login); opus rates until the owner sets its own
+prices = { sonnet = [3, 15], opus = [15, 75], haiku = [1, 5], claude-fable-5-1 = [15, 75], claude-fable-5-2 = [15, 75] }  # fable: notional like the others (Max login); opus rates until the owner sets its own
 
 [models]
 # One model per role (dev-workflows.models.by-config); a role whose provider is not in `providers` is a question for a
 # person, never a fallback. `claude-code` = an interactive Claude Code session in a pane (the model is its /model name);
 # `anthropic` and `omlx` are Pi providers (their models and prices live in Pi's models.json). Change by editing here.
 providers = ["claude-code", "anthropic", "omlx"]
-builder = { provider = "claude-code", model = "sonnet" }  # owner 2026-11-21 11:20: back to Sonnet after the burn (Opus cost ~40x a landing); Haiku trial on chosen lanes
-reviewer = { provider = "claude-code", model = "opus", context = 200000 }  # its review cap is 40% of this at 3.5 bytes a token
+builder = { provider = "claude-code", model = "sonnet" }  # owner 2026-11-28: new week, Sonnet writes code again; was opus (Fri 11-27 Max credits)
+reviewer = { provider = "claude-code", model = "opus", context = 200000 }  # owner 2026-11-28: new week, Opus reviews; was Fable 1M (11-27)
 # manager 2026-11-02 (6a): sonnet reviews by default; opus (`reviewer`) when a range touches these paths, and once per milestone
 reviewer_fast = { provider = "claude-code", model = "sonnet", context = 200000 }
 # owner 2026-11-06 (t28): these lanes' batches always get the full reviewer; half-done fast reviews cost them whole rounds
@@ -551,7 +590,8 @@ helper = { provider = "claude-code", model = "haiku" }
 manager = { provider = "claude-code", model = "haiku" }  # reads alerts and answers them (dev-workflows.run.loop-roles)
 researcher = { provider = "claude-code", model = "sonnet" }
 # owner 2026-11-18: a lane runs its worker on this role (`builder queue add --role maintainer-fable`); its handoff mark is 85 % of `context`
-maintainer-fable = { provider = "claude-code", model = "claude-fable-5-1", context = 200000 }
+maintainer-fable = { provider = "claude-code", model = "sonnet", context = 200000 }  # owner 2026-11-28: new week, the lanes on this role write with Sonnet; was claude-fable-5-2[1m] 1M (11-27)
+spec-fable = { provider = "claude-code", model = "opus", context = 200000 }  # owner 2026-11-30: no Fable this week; Opus writes specs
 
 [models.display]
 # the name the `Written-By:` trailer carries for each model alias a worker is started with (agent-profiles.trailer.one-line);
@@ -583,7 +623,7 @@ needs-design = "needs-spec"
 # repo root, or FICHERO_PERF_WORKLOAD=<w> for an app scenario in the Dev Local build), corpus (a name in scripts/perf_corpus.json), outputs
 # (the directories the workload writes, which the disk reader subtracts) and budget_s. A workload missing one is refused by name.
 w1 = { side = "engine", corpus = "perf-trial-samples", budget_s = 900, outputs = ["library", "cache", "log"], driver = [
-  "pytest fichero-server/tests/perf/test_document_pipeline_perf.py fichero-server/tests/perf/test_engine_cold_start_perf.py fichero-server/tests/perf/test_recipe_run_100_pages.py"] }
+  "pytest fichero-server/tests/perf/test_document_pipeline_perf.py fichero-server/tests/perf/test_engine_cold_start_perf.py fichero-server/tests/perf/test_engine_launch_budget_perf.py fichero-server/tests/perf/test_recipe_run_100_pages.py"] }
 w2 = { side = "engine", corpus = "perf-trial-page", budget_s = 1800, outputs = ["library", "cache", "log", "models"], driver = [
   "pytest fichero-server/tests/perf/test_dense_page_whole_read_perf.py fichero-server/tests/perf/test_segment_edit_undo_perf.py",
   "python fichero-server/scripts/bench_reading.py --pages 20"] }
@@ -618,3 +658,17 @@ first_done_median_min = 90
 first_done_p90_min = 240
 train_p90_min = 30
 ready_reds = 0
+
+# builder-console.progress.page (owner 2026-11-27): the specs whose [OK] count the console's Progress page charts over time,
+# read from the git history of each file on the land branch. name = path in the repo.
+[console.progress_specs]
+"Segment editor" = "docs/contributor_manual/specs/ui/segment-editor.md"
+"Activity" = "docs/contributor_manual/specs/ui/activity-pane.md"
+"Runner" = "docs/contributor_manual/specs/compute/runner-reliability.md"
+"Models window" = "docs/contributor_manual/specs/ui/models-and-compute-window.md"
+
+[console]
+# owner 2026-11-28: the Builder Console over `tailscale serve --bg --https=8443 http://127.0.0.1:8766` (tailnet only, no funnel),
+# for the one tailnet login `tailnet_owner` (set in the live file: it is the owner's account, kept out of the repo)
+tailnet_hosts = ["macbook-pro-m1.tail677e72.ts.net"]
+# tailnet_owner = "<the owner's Tailscale login>"

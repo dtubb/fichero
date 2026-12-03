@@ -545,3 +545,9 @@ current status.
 - `kg.tables.research-layout-follows-entity-or-claim` — **[GAP]** (#4978) clicking an entity or a claim fills a related-library-items list, and clicking one opens it in the Preview at the highlighted place.
 - `kg.tables.claims-held-in-a-store` — **[GAP]** (#4984) the Claims table's data lives in an observable store like the entities, so rebuilding the view never refetches from nothing.
 - `kg.tables.claims-at-a-folder-shows-everything-under-it` **[BROKEN]** (#5010): browsing Claims at a library's top folder shows every claim in the library, and 'No claims here yet' appears only when there are none. (The code hypotheses are ruled out; the symptom has not been re-checked on screen.)
+
+## Cards as columns (owner 2026-11-30)
+
+- `kg.tables.entity-columns-from-the-card` — **[GAP]** (#1768, #5380 → #NEW-9) the Entities table's columns, for rows of one kind, are that kind's card fields (`../source/attributes-and-prototypes.md`, section 7) in declared order after the name and the type, each cell with its state and its maker; rows of mixed kinds show the union grouped by kind, as folders do; a cell edit is the audited attribute edit on the entity; the type picker filters by kind with the kinds beneath it. The engine read is the dataset query with `rows: entities` (`catalogue.table.rows-are-entries-or-cards`), not a second query. Built in `../source/structured-data.md`, Step 3.1. *Test (to write):* test_dataset_query_entries_and_cards.py.
+
+Ruled by the owner, 2026-11-30: the Entities table becomes the catalogue table with entities as rows once cards have columns (one grid, one engine read), this table's create, merge, split and curate actions kept as its row menu; until then this table is unchanged.

@@ -213,7 +213,10 @@ def _fake_gh(tmp_path):
     counter = tmp_path / "gh-counter"
     counter.write_text("7000")
     gh = tmp_path / "gh"
-    gh.write_text(f"""#!{sys.executable}
+    # a shebang cannot hold a path with spaces (a runner's venv on "/Volumes/Fichero Dev Disk"): sh runs the interpreter
+    gh.write_text(f"""#!/bin/sh
+'''exec' "{sys.executable}" "$0" "$@"
+' '''
 import json, sys
 a = sys.argv[1:]
 open({str(log)!r}, "a").write(json.dumps(a) + "\\n")

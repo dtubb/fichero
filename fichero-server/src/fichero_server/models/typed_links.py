@@ -30,6 +30,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -91,6 +92,34 @@ SOURCE_LINK_TYPES: tuple[tuple[str, str, str], ...] = (
     ("controls", "Controls", "Is controlled by"),
 )
 
+#: The eight relations the archive's board adds (`canvas-organize.link.archival-types`, #4639). Replies,
+#: duplicates, translations and "came after" are not here: they are `answers`, `duplicate_of`, `translates`
+#: and `follows` already. `joins` reads the same from both ends.
+ARCHIVAL_LINK_TYPES: tuple[tuple[str, str, str], ...] = (
+    ("joins", "Joins", "Joins"),
+    ("verso_of", "Is the verso of", "Is the recto of"),
+    ("encloses", "Encloses", "Is enclosed in"),
+    ("copy_of", "Is a copy of", "Has the copy"),
+    ("draft_of", "Is a draft of", "Has the draft"),
+    ("stacked_on", "Lay on", "Lay under"),
+    ("belongs_in", "Belongs in", "Has misfiled"),
+    ("member_of", "Is a member of", "Has the member"),
+)
+
+#: What each archival type may join, by what the end IS: `page`, `file`, `group`, `folder` (a document of
+#: that `DocType`) or `set` (a canvas item of kind set). `(from ends, to ends)`. A type absent here fits any
+#: end, as before. Kept as data so the first open question's answer (a set, or a folder) is one line.
+ARCHIVAL_END_RULES: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    "joins": (frozenset({"page", "file"}), frozenset({"page", "file"})),
+    "verso_of": (frozenset({"page", "file"}), frozenset({"page", "file"})),
+    "stacked_on": (frozenset({"page", "file"}), frozenset({"page", "file"})),
+    "encloses": (frozenset({"page", "file", "group"}), frozenset({"page", "file", "group"})),
+    "copy_of": (frozenset({"page", "file", "group"}), frozenset({"page", "file", "group"})),
+    "draft_of": (frozenset({"page", "file", "group"}), frozenset({"page", "file", "group"})),
+    "belongs_in": (frozenset({"page", "file", "group"}), frozenset({"group", "folder", "set"})),
+    "member_of": (frozenset({"page", "file", "group", "folder"}), frozenset({"set"})),
+}
+
 #: The words the four existing records use that the KG does NOT have. `follows`,
 #: `refines`, `supports` and `contradicts` are deliberately absent: they are in
 #: `ClaimRelationType` already, and listing them here would be the duplication
@@ -137,12 +166,31 @@ def builtin_link_types() -> tuple[tuple[str, str, str], ...]:
         seen.add(key)
         label = key.replace("_", " ").capitalize()
         rows.append((key, label, f"Is {key.replace('_', ' ')} of"))
-    for key, label, inverse in SOURCE_LINK_TYPES + LEGACY_LINK_TYPES:
+    for key, label, inverse in SOURCE_LINK_TYPES + ARCHIVAL_LINK_TYPES + LEGACY_LINK_TYPES:
         if key in seen:
             continue
         seen.add(key)
         rows.append((key, label, inverse))
     return tuple(rows)
+
+
+class LinkEvidence(BaseModel):
+    """Who or what says a link is so (`canvas-organize.link.evidence`): one row of a link's evidence.
+
+    Stored inside the link's own row, so evidence cannot outlive or part from its link.
+    """
+
+    #: `person`, `recognizer` or `model`.
+    source_kind: Literal["person", "recognizer", "model", "unknown"] = "person"
+    #: The person, the recognizer's name, or the model.
+    source: str = Field(default="", max_length=200)
+    method_version: str | None = Field(default=None, max_length=100)
+    score: float | None = Field(default=None, ge=0, le=1)
+    #: A SHORT reason, never source text: it lands in the audit chain.
+    reason: str | None = Field(default=None, max_length=500)
+    #: Where on each end the evidence points (a torn edge, a hole, a line of text).
+    from_segment_id: str | None = Field(default=None, max_length=64)
+    to_segment_id: str | None = Field(default=None, max_length=64)
 
 
 class LibraryLinkType(BaseModel):
@@ -187,6 +235,8 @@ class TypedLink(BaseModel):
     #: chain, which nothing can purge.
     note: str | None = None
     created_at: datetime = Field(default_factory=utc_now)
+    #: Who or what says so; a link made by hand has one row naming its person.
+    evidence: list[LinkEvidence] = Field(default_factory=list)
     #: Soft delete, so a withdrawn link is still auditable.
     deleted_at: datetime | None = None
 

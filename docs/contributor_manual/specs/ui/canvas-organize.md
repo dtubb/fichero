@@ -18,6 +18,9 @@
 > `canvas-organize.*`.
 > Tags: [OK] built · [PARTIAL] exists in part / not wired · [GAP] not built · [BROKEN] seen fail.
 
+
+> Tags and colour labels on canvas cards are specified in `../source/attributes-and-prototypes.md`, section 6 (`proto.app.tags-shown-everywhere`).
+
 ## Intent
 
 A researcher in a box of loose papers keeps finding the same things: two halves of one sheet; the
@@ -439,45 +442,65 @@ letter by letter by a crowd. Seven things change.
 
 ## Behaviors
 
-Every test named below is owed (none is written). Engine tests go in `fichero-server/tests/unit/organize/` and
+A test named under an **[OK]** behaviour exists; every other test named below is owed. Engine tests go in `fichero-server/tests/unit/models/` and
 `fichero-server/tests/unit/physical/` (the bounded-run test under `fichero-server/tests/perf/`), Swift tests in
 `fichero/Tests/Unit/general/Views/Library/` (the Relations section's under `Views/Inspector/`); each is named as
 file, then function.
 
 ### A. Links, sets and orders in the engine
 
-- `canvas-organize.link.archival-types` — **[GAP]** (→ #4639; engine) the library's link vocabulary
+- `canvas-organize.link.archival-types` — **[OK]** (→ #4639; engine) the library's link vocabulary
   gains `joins`, `verso_of`, `encloses`, `copy_of`, `draft_of`, `stacked_on`, `belongs_in` and
   `member_of`, each with its label and inverse label, seeded on open like the others; `joins` is
   symmetric. No existing key changes. Test:
-  `test_archival_link_types.py::test_the_eight_types_are_seeded_once`.
-- `canvas-organize.link.document-ends` — **[GAP]** (→ #4639; engine) `typed_link.create` takes a
+  `fichero-server/tests/unit/models/test_archival_link_types.py::test_the_eight_types_are_seeded_once`.
+- `canvas-organize.link.document-ends` — **[OK]** (→ #4639; engine) `typed_link.create` takes a
   page, file, group, folder or canvas item as either end, refuses an id that is none of those, and
   refuses a type that does not fit its ends (a `joins` between a folder and a page). One audited,
   undoable action. Test:
-  `test_links_between_documents.py::test_a_letter_answers_a_letter`.
-- `canvas-organize.link.evidence` — **[GAP]** (→ #4639; engine) a link and a proposal carry evidence
+  `fichero-server/tests/unit/models/test_links_between_documents.py::test_a_letter_answers_a_letter`.
+- `canvas-organize.link.evidence` — **[OK]** (→ #4639; engine) a link and a proposal carry evidence
   rows (who or what, method and version, score, short reason, the segment it points at on each
   end); a link made by hand has one row naming a person; evidence is returned with the link. Test:
-  `test_link_evidence.py::test_a_hand_made_link_says_a_person_made_it`.
-- `canvas-organize.set.record` — **[GAP]** (→ #4192; engine) a set is a `CanvasItem` of kind `set`
+  `fichero-server/tests/unit/models/test_link_evidence.py::test_a_hand_made_link_says_a_person_made_it`.
+- `canvas-organize.set.record` — **[OK]** (→ #4192; engine) a set is a `CanvasItem` of kind `set`
   with a label and a set kind (series, correspondence, case, file, bundle, free, project terms);
   its members are `member_of` links; a thing can be in several sets; adding to a set changes no
   parent and no sort order. Test:
-  `test_sets.py::test_a_set_holds_items_from_two_folders_and_moves_none`.
-- `canvas-organize.order.items` — **[GAP]** (→ #5548; engine) a named order over pages and documents is a reading order whose entries point at items (the
+  `fichero-server/tests/unit/models/test_sets.py::test_a_set_holds_items_from_two_folders_and_moves_none`.
+  The generic canvas item actions leave sets alone: `canvas.item.create` with kind `set`, a change of kind to or
+  from `set`, and `canvas.item.delete` of a set each answer 422 and point to `/api/organize/sets`, so a set is
+  never made without its label and kind checks or deleted with its `member_of` links left standing. Test:
+  `fichero-server/tests/unit/models/test_canvas_items_keep_sets_apart.py`. `canvas.item.update` of a set's text, payload or ends answers 422 the same way (a set is renamed by `set.rename`, which caps the label); test: `test_the_canvas_update_leaves_a_set_label_and_payload_to_set_rename` in the same file.
+- `canvas-organize.order.items` — **[OK]** (→ #5548; engine) a named order over pages and documents is a reading order whose entries point at items (the
   reading-order records widened, one renumbering rule, no second pair of tables); it belongs to a
   set, group or folder; positions are fractions, so placing one item writes one row;
   it carries a kind, an author and a certainty; several orders can hold the same items. Test:
-  `test_item_orders.py::test_moving_one_item_writes_one_row`.
-- `canvas-organize.order.filed-is-kept` — **[GAP]** (→ #5548; engine) no link, set, order, join or
+  `fichero-server/tests/unit/models/test_item_orders.py::test_moving_one_item_writes_one_row`.
+  An item order is never of kind `flow` (a flow follows text from line to line): `item_order.create` answers 422
+  (`test_an_item_order_cannot_be_a_flow`). The segment and line actions (`reading_order.place`, `.remove`, `.sequence`,
+  `.move` and the rest that name a segment) answer 422 for an item order
+  (`test_the_segment_and_line_actions_refuse_an_item_order`), and `reading_order.restore_place` answers 422 when the
+  entry names a segment for an item order or an item for an order of segments
+  (`test_restore_place_refuses_an_entry_of_the_wrong_kind_for_its_order`), so an item order never holds an entry without an item.
+- `canvas-organize.order.filed-is-kept` — **[OK]** (→ #5548; engine) no link, set, order, join or
   accepted proposal changes an item's folder or its filed position; *As Filed* is answered from the
   library's sort order and is never stored as an order. Test:
-  `test_filed_order_is_kept.py::test_organizing_changes_no_parent_and_no_sort_order`.
-- `canvas-organize.link.listed-for-a-scope` — **[GAP]** (→ #4639; engine) one route answers every
+  `fichero-server/tests/unit/models/test_filed_order_is_kept.py::test_organizing_changes_no_parent_and_no_sort_order`.
+- `canvas-organize.link.listed-for-a-scope` — **[OK]** (→ #4639; engine) one route answers every
   link, set and order whose ends are in a folder scope, with a segment's links rolled up to its
   page and counted, in one bounded, paged call. Test:
-  `test_links_for_a_scope.py::test_segment_links_roll_up_to_their_pages`.
+  `fichero-server/tests/unit/models/test_links_for_a_scope.py::test_segment_links_roll_up_to_their_pages`.
+
+Routes the engine behaviours above add (the app's view of each is Stage 2; the engine, the generated CLI and MCP reach them first):
+`GET /api/organize/folders/{folder_id}/relations`, `GET /api/organize/folders/{folder_id}/filed-order`, `POST /api/organize/sets`,
+`PATCH /api/organize/sets/{set_id}`, `DELETE /api/organize/sets/{set_id}`, `POST /api/organize/orders`,
+`GET /api/organize/orders/{order_id}/entries`, `POST /api/organize/orders/{order_id}/place`,
+`DELETE /api/organize/orders/{order_id}` and `DELETE /api/organize/orders/entries/{entry_id}`.
+The three reads (`relations`, `filed-order`, `entries`) leave out what sits on a page the caller may not read and
+count it in `withheld`, as every listing does (#5135/#5180); the API reference gives which counts are taken
+before that filter. Test:
+`fichero-server/tests/unit/security/test_a_page_deny_reaches_every_read.py::test_the_organize_listings_leave_out_a_denied_page`.
 
 ### B. The board
 
@@ -894,7 +917,7 @@ Order among milestones (decided 2026-11-26): `canvas-organize` follows the segme
 |-----|---------------|------|------|
 | Pure rule (Swift) | y | drop table, link styles, order numbering, set membership, proposal layer | `Canvas*Tests.swift` |
 | Availability (Swift) | y | every tool and command reachable from the toolbar, menu and context menu | `CanvasOrganizeToolbarTests.swift` |
-| Backend (pytest) | y | links, sets, orders, proposals, recognizers on known-answer images | `tests/unit/organize/`, `tests/unit/physical/` in the engine |
+| Backend (pytest) | y | links, sets, orders, proposals, recognizers on known-answer images | `tests/unit/models/`, `tests/unit/physical/` in the engine |
 | MCP | y | tools map to routes | `test_mcp_generated.py` |
 | CLI | y | commands wire the same routes | `test_cli_generated.py` |
 | Click-around (XCUITest, Mac) | y | the acceptance walk in "What the person sees" | `CanvasOrganizeUITests.swift` |

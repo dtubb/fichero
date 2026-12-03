@@ -10,6 +10,12 @@ So every built page must be either:
   - reachable from `nav`, or
   - listed in check_docs_publication_allowlist.json (public on purpose, unlinked).
 
+And the pages kept for the agents are never public (owner 2026-12-01: the site is for
+people who use the app): nothing under `contributor_manual/`, and not `contributors.md`,
+may be built or named in `nav`. `exclude_docs` in mkdocs.yml keeps them out; a config
+that stops excluding them, or a nav line that names one, fails this check. A new
+contributor page therefore needs no nav line.
+
 A NEW unlinked page fails this check. That is the point: publishing is a decision,
 not a side effect of putting a file in a folder. Anything that must never be public
 belongs outside docs/ (agent scratch -> agent-work/, priority spine -> agents/).
@@ -96,6 +102,20 @@ def built_pages(text: str) -> set[str]:
     return pages
 
 
+#: Kept in the repository for the agents, never built into the site (owner 2026-12-01).
+INTERNAL_DIR = "contributor_manual"
+INTERNAL_PAGE = "contributors.md"
+
+
+def is_internal(rel: str) -> bool:
+    return rel == INTERNAL_PAGE or rel.split("/", 1)[0] == INTERNAL_DIR
+
+
+def internal_published(text: str) -> set[str]:
+    """Agent-only pages this config would build or link from nav."""
+    return {p for p in built_pages(text) | nav_pages(text) if is_internal(p)}
+
+
 def load_allowlist() -> set[str]:
     if not ALLOWLIST.exists():
         return set()
@@ -159,6 +179,14 @@ def main() -> int:
     require_scan_floor(len(built_pages(text)), 61, "built docs pages (~122 on 2026-08-02)")
     print(f"  built pages: {len(built_pages(text))}, in nav: {len(nav_pages(text))}")
     print(f"  unlinked but public: {len(unlinked_all)} ({len(new)} unaccounted)")
+
+    internal = internal_published(text)
+    if internal:
+        print(f"\nFAIL {len(internal)} agent-only page(s) would be public. Rule: this file's docstring.")
+        for p in sorted(internal)[:20]:
+            print(f"  built or in nav: {p}")
+        print(f"    -> keep `{INTERNAL_DIR}/` and `/{INTERNAL_PAGE}` in mkdocs.yml exclude_docs, and out of nav.")
+        return 1
 
     if new or stale:
         print(f"\nFAIL docs publication drift. Rule: {RULE_DOC}")

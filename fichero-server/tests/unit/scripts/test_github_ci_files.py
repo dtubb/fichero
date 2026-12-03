@@ -40,10 +40,12 @@ def test_security_workflow_runs_on_prs_and_nightly_reuses_the_rungs_scanner_and_
 def test_test_workflow_runs_on_prs_to_integration_report_only_with_a_cached_uv_engine_job_and_a_swift_job():
     doc = _workflow("tests.yml")
     assert doc["on"]["pull_request"]["branches"] == ["integration"]
-    assert set(doc["on"]["push"]["branches"]) == {"lane-*", "integration"}, "lane pushes and integration pushes run it too"
+    assert set(doc["on"]["push"]["branches"]) == {"lane-*", "integration", "train/**"}, "lane, integration and merge-train pushes run it"
     jobs = doc["jobs"]
-    assert set(jobs) == {"engine", "engine-macos", "contracts", "builder", "swift"}
-    assert all(j["continue-on-error"] is True for j in jobs.values()), "report-only: every job"
+    assert set(jobs) == {"changes", "engine", "engine-macos", "contracts", "builder", "swift", "floor-probe", "train-gate"}
+    tiers = ("engine", "engine-macos", "contracts", "builder")
+    assert all("train/" in jobs[n]["continue-on-error"] for n in tiers), "report-only except on a train branch"
+    assert jobs["swift"]["continue-on-error"] is True and jobs["floor-probe"]["continue-on-error"] is True, "hosted Swift jobs start as report, never required"
     assert "enable-cache: true" in (ROOT / ".github/workflows/tests.yml").read_text()
 
 
@@ -61,18 +63,21 @@ def test_each_python_tier_is_its_own_job_with_cached_uv_and_the_engine_job_keeps
     for name in ("engine", "engine-macos", "contracts", "builder"):
         uv = next(s for s in jobs[name]["steps"] if s.get("uses", "").startswith("astral-sh/setup-uv"))
         assert uv["with"]["enable-cache"] is True, name
-        assert "if" not in jobs[name], f"{name} runs on every trigger, lane pushes included"
+        assert jobs[name]["if"] == f"needs.changes.outputs.{'builder' if name == 'builder' else 'engine'} == 'true'", f"{name} runs on every trigger, a train branch only when its diff touches the tier"
 
 
 def test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_package_resolved_and_skips_lane_pushes():
     """ci.swift-on-actions: the app scheme's build and unit tests (never the UI plans), on the newest macOS runner."""
     swift = _workflow("tests.yml")["jobs"]["swift"]
-    assert swift["if"] == "github.event_name != 'push' || github.ref == 'refs/heads/integration'", "the Macs own Swift for lane checks"
-    assert swift["runs-on"] == "macos-26"
+    assert swift["if"] == "needs.changes.outputs.swift == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/integration' || startsWith(github.ref, 'refs/heads/train/'))", "the Macs own Swift for lane checks"
+    assert swift["runs-on"] == "xcode-27", "the only hosted image with Xcode 27 (hosted.swift-job-on-xcode-27)"
     steps = _steps(swift)
+    assert "SWIFT_JOB_START" in steps["Start the memory sampler"]["run"]
+    summary = steps["Minutes and peak memory"]
+    assert summary["if"] == "always()" and "GITHUB_STEP_SUMMARY" in summary["run"] and "peak memory" in summary["run"]
     select = steps["Select Xcode"]["run"]
     assert "xcode-select -s" in select and "Swift NOT RUN" in select and "exit 0" in select and "available=false" in select
-    gated = [s for s in swift["steps"] if s.get("name") not in ("Select Xcode", None)]
+    gated = [s for s in swift["steps"] if s.get("name") not in ("Select Xcode", "Start the memory sampler", "Minutes and peak memory", None)]
     assert gated and all(s["if"] == "steps.xcode.outputs.available == 'true'" for s in gated), "no Xcode: the rest is skipped, not red"
     cache = steps["DerivedData and SwiftPM cache"]
     assert cache["uses"].startswith("actions/cache@") and "swiftpm/Package.resolved" in cache["with"]["key"]
@@ -99,23 +104,23 @@ def test_xcode_cloud_scripts_never_start_python():
         assert p.stat().st_mode & 0o111, f"{p.name} must be executable for Xcode Cloud to run it"
 
 
-def test_the_python_tiers_run_on_linux_with_the_unit_tier_in_eight_shards_and_macos_runs_only_the_macos_only_tests():
-    """ci.python-tiers: Linux runs everything but `macos_only` (the unit tier as eight shards that together are the whole tier,
-    each inside 30 minutes, the spec guards once, from the repo root); engine-macos runs exactly the `macos_only` tests on a
+def test_the_python_tiers_run_on_linux_with_the_unit_tier_in_eighteen_shards_and_macos_runs_only_the_macos_only_tests():
+    """ci.python-tiers: Linux runs everything but `macos_only` (the unit tier as eighteen shards that together are the whole tier,
+    each inside 15 minutes, the spec guards once, from the repo root); engine-macos runs exactly the `macos_only` tests on a
     macOS runner, or says NOT RUN with the reason when the engine does not install there. Every engine job is on the
     engine's Python (3.12), and every pytest run has a per-test timeout and names its failures."""
     jobs = _workflow("tests.yml")["jobs"]
     for name in ("engine", "contracts", "builder"):
         assert jobs[name]["runs-on"] == "ubuntu-latest", name
     engine = jobs["engine"]
-    assert engine["strategy"]["matrix"]["shard"] == list(range(1, 9)) and engine["strategy"]["fail-fast"] is False
-    assert engine["name"] == "engine (${{ matrix.shard }}/8)" and engine["timeout-minutes"] <= 30
+    assert engine["strategy"]["matrix"]["shard"] == list(range(1, 19)) and engine["strategy"]["fail-fast"] is False
+    assert engine["name"] == "engine (${{ matrix.shard }}/18)" and engine["timeout-minutes"] <= 15
     steps = _steps(engine)
-    assert steps["Spec guards"]["if"] == "matrix.shard == 1", "the guards run once, not eight times"
+    assert steps["Spec guards"]["if"] == "matrix.shard == 1", "the guards run once, not in every shard"
     assert "working-directory" not in steps["Spec guards"], "the guards scan docs/ from the repo root (run 45666948572)"
     assert "for g in scripts/check_spec_*.py" in steps["Spec guards"]["run"] and "--project fichero-server" in steps["Spec guards"]["run"]
     assert steps["Unit tests"]["if"] == "${{ !cancelled() }}", "a red guard still lets the shard's tests run"
-    assert "ci_shard_tests.py tests/unit ${{ matrix.shard }} 8" in steps["Unit tests"]["run"]
+    assert "ci_shard_tests.py tests/unit ${{ matrix.shard }} 18" in steps["Unit tests"]["run"]
     assert "-m 'not macos_only'" in steps["Unit tests"]["run"] and "-m 'not macos_only'" in _steps(jobs["contracts"])["Contract tests"]["run"]
     for name, step in (("engine", "Unit tests"), ("contracts", "Contract tests"), ("engine-macos", "macOS-only tests")):
         run = _steps(jobs[name])[step]["run"]
@@ -133,7 +138,10 @@ def test_the_python_tiers_run_on_linux_with_the_unit_tier_in_eight_shards_and_ma
         names = [s.get("name") for s in jobs[name]["steps"]]
         assert names.index("Install the bundle's own requires") == names.index("Install the engine") + 1, name
     mac = jobs["engine-macos"]
-    assert mac["runs-on"].startswith("macos-") and "-m macos_only" in _steps(mac)["macOS-only tests"]["run"]
+    assert mac["runs-on"] == "${{ matrix.os }}" and mac["strategy"]["matrix"]["os"] == ["macos-15", "macos-26"], "a result on Sequoia and on 26"
+    assert mac["strategy"]["fail-fast"] is False and mac["name"] == "engine-macos (${{ matrix.os }})"
+    assert mac["continue-on-error"].startswith("${{ matrix.os != 'macos-26' ||"), "the Sequoia leg is report-only on every branch"
+    assert "-m macos_only" in _steps(mac)["macOS-only tests"]["run"]
     install = _steps(mac)["Install the engine"]
     assert "NOT RUN" in install["run"] and "exit 0" in install["run"] and "available=false" in install["run"]
     assert _steps(mac)["macOS-only tests"]["if"] == "steps.install.outputs.available == 'true'", "no install: the tests are skipped, not red"
@@ -145,7 +153,7 @@ def test_the_shards_together_are_the_whole_unit_tier_each_entry_once():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     items = mod.entries(ROOT / "fichero-server" / "tests" / "unit")
-    shards = mod.shards(items, 8)
+    shards = mod.shards(items, 18)
     flat = [p for s in shards for p in s]
     assert sorted(flat) == sorted(p for p, _ in items) and len(flat) == len(set(flat))
     assert all(shards), "no shard is empty"
@@ -153,8 +161,37 @@ def test_the_shards_together_are_the_whole_unit_tier_each_entry_once():
                                        if "__pycache__" not in p.parts}, "every test file once"
     weight = dict(items)
     loads = [sum(weight[p] for p in s) for s in shards]
-    assert max(loads) <= 1.1 * min(loads), f"the shards are even by test count: {loads}"
+    assert max(loads) <= 1.1 * min(loads), f"the shards are even by recorded duration: {loads}"
     assert mod.shards([("a", 5), ("b", 3), ("c", 2), ("d", 1)], 2) == [["a", "d"], ["b", "c"]], "largest first, to the lightest shard, a tie to the lowest"
+
+
+def test_a_file_weighs_its_recorded_test_times_plus_the_noise_floor_per_test_and_a_missing_baseline_is_refused(tmp_path):
+    """ci.python-tiers: the stored timings are the perf ratchet's `test::` rows (tests/perf_baseline.json), which hold every test
+    at or above its noise floor; a test with no row ran under it, so each `def test_` adds the floor and each row its time."""
+    import importlib.util
+    import json
+
+    import pytest
+    spec = importlib.util.spec_from_file_location("ci_shard_tests", ROOT / "scripts" / "ci_shard_tests.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    unit = tmp_path / "tests" / "unit"
+    (unit / "a").mkdir(parents=True)
+    (unit / "a" / "test_slow.py").write_text("def test_one():\n    pass\n\ndef test_two():\n    pass\n")
+    (unit / "test_fast.py").write_text("async def test_x():\n    pass\n")
+    (unit / "test_none.py").write_text("x = 1\n")
+    with pytest.raises(FileNotFoundError):
+        mod.entries(unit)
+    (tmp_path / "tests" / "perf_baseline.json").write_text(json.dumps({
+        "test::tests/unit/a/test_slow.py::test_one": {"ms": 1000.0},
+        "test::tests/unit/a/test_slow.py::test_two[p]": {"ms": 500.0},
+        "test::tests/integration/test_slow.py::test_one": {"ms": 9000.0},
+        "mem::session::tests/unit": {"mb": 1.0},
+    }))
+    floor = mod.NOISE_FLOOR_MS
+    assert floor == 25.0
+    assert dict((str(__import__("pathlib").Path(p).relative_to(unit)), w) for p, w in mod.entries(unit)) == {
+        "a/test_slow.py": 1500.0 + 2 * floor, "test_fast.py": floor, "test_none.py": floor}
 
 
 def test_apple_only_dependencies_carry_a_darwin_marker_so_the_lock_syncs_on_linux():
@@ -178,3 +215,43 @@ def test_macos_only_is_a_registered_marker_that_skips_off_darwin_with_its_reason
     assert any(m.startswith("macos_only") for m in markers)
     text = (ROOT / "fichero-server" / "tests" / "conftest.py").read_text()
     assert 'get_closest_marker("macos_only")' in text and 'sys.platform != "darwin"' in text and '"macOS only: "' in text
+
+
+def test_a_run_the_builder_dispatches_for_a_sha_is_never_cancelled_and_only_push_runs_cancel():
+    """local.ci.dispatch-never-cancelled: a workflow_dispatch with a head is grouped by that sha (a later push or dispatch of
+    another sha never cancels it), names itself by the builder's key, and every testing job checks the head out; only the
+    push trigger cancels the run before it, and never on integration, where a running pass finishes."""
+    doc = _workflow("tests.yml")
+    inputs = doc["on"]["workflow_dispatch"]["inputs"]
+    assert inputs["head"]["default"] == "" and inputs["key"]["default"] == "", "a person's dispatch needs neither"
+    conc = doc["concurrency"]
+    assert conc["group"] == "${{ github.event_name == 'workflow_dispatch' && format('tests-sha-{0}', inputs.head || github.sha) || format('tests-{0}', github.ref) }}"
+    assert conc["cancel-in-progress"] == "${{ github.event_name == 'push' && github.ref != 'refs/heads/integration' }}", (
+        "integration: a running pass finishes (pushes come faster than a run ends)")
+    assert doc["run-name"] == "${{ inputs.key && format('tests {0}', inputs.key) || '' }}", "empty: GitHub's own name"
+    for name in ("changes", "engine", "engine-macos", "contracts", "builder", "swift"):
+        checkout = next(s for s in doc["jobs"][name]["steps"] if s.get("uses", "").startswith("actions/checkout"))
+        assert checkout.get("with", {}).get("ref") == "${{ inputs.head }}", name
+
+
+def test_the_floor_probe_is_started_by_hand_with_floor_and_platform_changes_no_file_and_never_fails_the_run():
+    """hosted.floor-probe-job: inputs on workflow_dispatch; the deployment target is a build setting; a report-only job on xcode-27."""
+    doc = _workflow("tests.yml")
+    inputs = doc["on"]["workflow_dispatch"]["inputs"]
+    assert {"floor", "platform"} <= set(inputs) and inputs["platform"]["options"] == ["macos", "ios-simulator"]
+    assert inputs["floor"]["type"] == "choice" and inputs["floor"]["options"] == ["none", "15.0", "14.0", "26.0", "18.0"], "a fixed list, never free text"
+    probe = doc["jobs"]["floor-probe"]
+    assert probe["runs-on"] == "xcode-27" and probe["continue-on-error"] is True
+    assert probe["if"] == "github.event_name == 'workflow_dispatch' && inputs.floor != 'none'", "no probe unless a person gives a floor"
+    assert "floor-probe" not in doc["jobs"]["train-gate"]["needs"]
+    run = _steps(probe)["Compile at the floor"]["run"]
+    assert "MACOSX_DEPLOYMENT_TARGET=$FLOOR" in run and "IPHONEOS_DEPLOYMENT_TARGET=$FLOOR" in run and "project.pbxproj" not in run
+    assert all("${{" not in s.get("run", "") for s in probe["steps"]), "an input reaches a script only through env"
+    assert "|| true" in run and "scripts/floor_probe.py" in _steps(probe)["Count what is missing"]["run"]
+
+
+def test_no_hosted_job_touches_the_project_file_a_scheme_or_package_resolved():
+    text = (ROOT / ".github/workflows/tests.yml").read_text()
+    code = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
+    assert "pbxproj" not in code and ".xcscheme" not in code, "build settings go on the command line"
+    assert "git add" not in code and "git commit" not in code

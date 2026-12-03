@@ -131,7 +131,8 @@ extension SegmentService {
                     producerModel: $0.producerModel, producerProvider: $0.producerProvider,
                     producerRunId: $0.producerRunId, producerStep: $0.producerStep, createdAt: $0.createdAt,
                     provisional: $0.provisional, derivedFromArtifactId: $0.derivedFromArtifactId,
-                    derivedFromId: $0.derivedFromRepresentationId
+                    derivedFromId: $0.derivedFromRepresentationId,
+                    bands: $0.bands.map(ReaderConfidenceBands.init)
                 )
             }
             let counting = body.counting.additionalProperties.mapValues {
@@ -340,6 +341,12 @@ struct PassOriginal: Equatable {
 enum SegmentServiceError: Error, LocalizedError {
     case unexpectedResponse(Int)
     case serverError(String)
+
+    /// True for the engine's 404 on `segmentBoxes`: the page has no such rendition, so there is nothing to map.
+    var isNotFound: Bool {
+        if case .unexpectedResponse(404) = self { return true }
+        return false
+    }
 
     var errorDescription: String? {
         switch self {

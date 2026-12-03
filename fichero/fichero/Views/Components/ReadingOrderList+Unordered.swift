@@ -2,6 +2,16 @@ import SwiftUI
 
 /// The page-with-no-named-order state of `ReadingOrderList`: its head, the as-written rows and Create Named Order.
 extension ReadingOrderList {
+    /// A move key's glyph, for the key row's help.
+    static func keyName(_ key: KeyEquivalent) -> String {
+        switch key {
+        case .upArrow: "↑"
+        case .downArrow: "↓"
+        case .pageUp: "⇞"
+        default: "⇟"
+        }
+    }
+
     /// The order's name, at the top of the list in every state (#6482).
     var layoutOrderHead: some View {
         // The order's name sits at the top, like the renditions: always there, even with no named order, so it is
@@ -77,7 +87,7 @@ extension ReadingOrderList {
     func nestedRows(top: [String]) -> (rows: [String: SegmentsPane.OutlineRow], tones: [String: RegionColours.Tone])? {
         guard nests, let segmentService else { return nil }
         let segments = SegmentStore.shared(for: segmentService).workingSegments(documentId: documentId)
-        let rows = SegmentsPane.pruned(SegmentsPane.outline(segments, top: top), keeping: filter?.shown)
+        let rows = SegmentsPane.pruned(SegmentsPane.outline(segments, top: top, order: store?.sequence ?? []), keeping: filter?.shown)
         return (Dictionary(rows.map { ($0.segmentId, $0) }, uniquingKeysWith: { first, _ in first }),
                 RegionColours.tones(of: segments))
     }

@@ -172,6 +172,15 @@ write, the audited `classification.patch` for the column menu, and in the app th
   table's scope with the rows' effective prototype through the workbook route and a save panel; a
   fixture project's table cells and its exported sheet 1 agree cell for cell; a second item exports the
   Word transcript per folder. Test: fichero-server/tests/unit/export/test_catalogue_table_matches_export.py.
+- `catalogue.table.rows-are-entries-or-cards` — **[GAP]** (#6282, #5636 → #NEW-9) (owner 2026-11-30) the same table
+  shows two more sorts of row through the same query: `rows: entries` gives the entry nodes of a kind under the
+  scope in page and line order, a `group` entry drawn as a heading over the rows it covers; `rows: entities` gives
+  the entities of a kind sourced in the scope, one row per card. Columns, cell states, sort, filter, the column
+  menu and Export behave as for folders; a cell of an entity row edits the entity's own attribute by one audited
+  action; an `entity_ref` cell shows the words as written and the linked entity and opens its card; selecting any
+  cell lights its cited words in the Source view (`structured.cite.words-lit-in-preview`). Today the query's rows
+  are documents only (`api/routes/document/dataset.py`). Built in `../source/structured-data.md`, Step 3.1.
+  *Test (to write):* test_dataset_query_entries_and_cards.py.
 
 ## Build order
 
@@ -217,5 +226,6 @@ origins and the exported sheet compared cell for cell.
    prototypes (a shared parent) keep kinds on the same columns.
 
 ## Open questions for the owner
-
-None open.
+None open. Ruled by the owner, 2026-11-30: one table for folders, entries and cards; the Entities table becomes it
+once cards have columns (`catalogue.table.rows-are-entries-or-cards`, `kg.tables.entity-columns-from-the-card`).
+Taken as leaned: a heading of an inventory is a heading over its rows, not a row.

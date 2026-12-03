@@ -104,22 +104,6 @@ def test_create_github_release_steps() -> None:
         assert marker in text, f"create-github-release.sh missing step {marker!r}"
 
 
-def test_nightly_release_tracks_daily_prerelease_flow() -> None:
-    text = _script_text(NIGHTLY_RELEASE)
-    assert 'TAG="daily-$TODAY"' in text
-    assert 'TITLE="Nightly $TAG"' in text
-    assert "gh release view" in text
-    assert "gh release edit" in text
-    assert "gh release create" in text
-    assert "--prerelease" in text
-    assert "--clobber" in text
-
-
-# ---------------------------------------------------------------------------
-# Key features present
-# ---------------------------------------------------------------------------
-
-
 def test_build_release_has_dry_run_flag() -> None:
     text = _script_text(BUILD_RELEASE)
     assert "--dry-run" in text
@@ -224,20 +208,12 @@ def test_create_release_has_dry_run_flag() -> None:
     assert "run_or_dry" in text
 
 
-def test_nightly_release_builds_changelog_from_merged_prs() -> None:
+def test_nightly_release_is_a_builder_release_call_and_never_pushes_main() -> None:
+    """release.nightly.one-command: the script is one `builder release` call on integration."""
     text = _script_text(NIGHTLY_RELEASE)
-    assert "gh pr list --state merged" in text
-    assert 'merged:>=$TODAY' in text
-    assert "## Merged today" in text
-    assert "_No PRs merged on $TODAY._" in text
-
-
-def test_nightly_release_has_dry_run_and_skip_build_flags() -> None:
-    text = _script_text(NIGHTLY_RELEASE)
-    assert "--dry-run" in text
-    assert "--skip-build" in text
-    assert "run()" in text
-    assert 'run "$DEV" build-all' in text
+    assert "fichero_builder release" in text
+    assert "--branch integration" in text
+    assert "git " + "push" not in text, "main is merged by PR, never pushed"
 
 
 def test_build_release_guards_openapi_skip() -> None:
@@ -469,3 +445,104 @@ def test_verify_all_gives_the_engine_imports_check_the_staged_bundle() -> None:
     staged bundle's app_packages (no argument is usage exit 2)."""
     text = _script_text(SCRIPTS_DIR / "verify_all.sh")
     assert '"$guardrail" \\\n        "fichero-server/build/fichero_server/macos/app/Fichero Server.app/Contents/Resources/app_packages"' in text
+
+
+def _publish_part_body() -> str:
+    text = (SCRIPTS_DIR / "release-all.sh").read_text()
+    start = text.index("publish_part() {")
+    return text[start:text.index("\n}\n", start) + 3]
+
+
+@pytest.mark.parametrize("public", [False, True])
+def test_publish_deploys_the_appcast_with_the_netlify_cli_after_writing_it_and_before_verifying(tmp_path: Path, public: bool) -> None:
+    """2026-11-27: the dev publish committed appcast.xml into the tubb.ca repo, but Netlify ignores git pushes on this account, so the
+    live feed never moved and verify-appcast failed after 10 minutes. The order is: appcast write, eleventy build, netlify deploy,
+    verify, on the dev channel too; FICHERO_SKIP_SITE skips only the docs site."""
+    log = tmp_path / "order.log"
+    site = tmp_path / "site"
+    (site / "apps" / "fichero").mkdir(parents=True)
+    root, bin_ = tmp_path / "root", tmp_path / "bin"
+    (root / "scripts").mkdir(parents=True)
+    bin_.mkdir()
+    shutil.copy(SCRIPTS_DIR / "deploy-appcast.sh", root / "scripts" / "deploy-appcast.sh")
+
+    def stub(path: Path, body: str) -> None:
+        path.write_text("#!/usr/bin/env bash\n" + body + "\n")
+        path.chmod(0o755)
+    stub(root / "scripts" / "create-github-release.sh", f'echo "<rss/>" > "{site}/apps/fichero/appcast.xml"; echo appcast-write >> "{log}"')
+    stub(root / "scripts" / "deploy-site.sh", f'echo docs-site >> "{log}"')
+    stub(bin_ / "npx", f'[ "$1" = "@11ty/eleventy" ] && [ "$PWD" = "{site}" ] && echo eleventy-build >> "{log}"')
+    stub(bin_ / "netlify", f'[ "$*" = "deploy --prod --dir _site" ] && echo netlify-deploy >> "{log}"')
+    harness = "\n".join([
+        "set -uo pipefail",
+        f'ROOT_DIR="{root}"; DMG_PATH="{tmp_path}/x.dmg"; DEV_DMG_PATH="{tmp_path}/none.dmg"; GITHUB_ARGS=()',
+        f"PUBLIC_RELEASE={'true' if public else 'false'}",
+        f'guard() {{ [ "$1" = verify-appcast ] && echo verify >> "{log}"; return 0; }}',
+        "fail_part() { echo \"FAIL: $*\"; exit 1; }",
+        "project_setting() { echo 1; }",
+        _publish_part_body(),
+        "publish_part",
+    ])
+    r = subprocess.run(["bash", "-c", harness], capture_output=True, text=True,
+                       env={**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "FICHERO_SITE_DIR": str(site)})
+    assert r.returncode == 0, r.stdout + r.stderr
+    want = ["appcast-write", "docs-site", "eleventy-build", "netlify-deploy", "verify"]  # owner 2026-11-27: every release updates the Fichero page
+    assert log.read_text().split() == want
+
+
+def _run_update_main(tmp_path: Path, in_main: bool, there: str = "") -> tuple[subprocess.CompletedProcess, list[str]]:
+    log, merged = tmp_path / "calls.log", tmp_path / "merged"
+    if in_main:
+        merged.touch()
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    for name, body in {
+        "git": f'echo "git $*" >> "{log}"; [ "$1" = merge-base ] && {{ [ -f "{merged}" ]; exit; }}; '
+               f'[ "$1" = ls-remote ] && [ -n "{there}" ] && printf "{there}\\t$4\\n"; exit 0',
+        "gh": f'echo "gh $*" >> "{log}"; [ "$2" = view ] && exit 1; [ "$2" = merge ] && touch "{merged}"; exit 0',
+    }.items():
+        (bin_ / name).write_text("#!/usr/bin/env bash\n" + body + "\n")
+        (bin_ / name).chmod(0o755)
+    r = subprocess.run(["bash", str(SCRIPTS_DIR / "update-main.sh"), "abc123", "2026.11.27", "41"], capture_output=True, text=True,
+                       env={**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "FICHERO_REPO_DIR": str(tmp_path)})
+    return r, log.read_text().splitlines()
+
+
+def test_a_release_updates_main_by_a_release_branch_and_a_merged_pr_never_a_push_to_main(tmp_path: Path) -> None:
+    """Owner 2026-11-16, done by hand on 2026-11-27 (#7099): push release/<version> at the released sha, open the PR into main,
+    merge it with --merge, verify the sha is in origin/main. main is protected: nothing pushes to it, and no v* tag is touched."""
+    r, calls = _run_update_main(tmp_path, in_main=False)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert calls == [
+        "git fetch -q origin main",
+        "git merge-base --is-ancestor abc123 origin/main",
+        "git ls-remote --heads origin refs/heads/release/2026.11.27",
+        "git push origin abc123:refs/heads/release/2026.11.27",
+        "gh pr view release/2026.11.27 --json url -q .url",
+        "gh pr create --base main --head release/2026.11.27 --title Release 2026.11.27 --body "
+        "Release 2026.11.27 at abc123, opened by scripts/update-main.sh after the publish.",
+        "gh pr merge release/2026.11.27 --merge",
+        "git fetch -q origin main",
+        "git merge-base --is-ancestor abc123 origin/main",
+    ]
+    pushes = [c for c in calls if c.startswith("git push")]
+    assert pushes == ["git push origin abc123:refs/heads/release/2026.11.27"] and not any("tag" in c for c in calls)
+
+
+def test_a_release_whose_sha_is_already_in_main_updates_nothing(tmp_path: Path) -> None:
+    r, calls = _run_update_main(tmp_path, in_main=True)
+    assert r.returncode == 3 and calls == ["git fetch -q origin main", "git merge-base --is-ancestor abc123 origin/main"]
+
+
+def test_a_failed_main_update_is_its_own_row_and_never_fails_the_release() -> None:
+    text = (SCRIPTS_DIR / "release-all.sh").read_text()
+    assert text.index('"$ROOT_DIR/scripts/update-main.sh"') > text.index("run_part Publish publish_part")
+    assert 'grep -q "^Publish	OK	"' in text and 'grep -v "^Main updated	" "$FICHERO_RELEASE_SUMMARY" | grep -q "	FAILED	"' in text
+
+
+def test_a_second_release_the_same_day_updates_main_by_a_branch_with_the_build_suffix(tmp_path: Path) -> None:
+    """release/<version> already at another sha (an earlier release that day): release/<version>-<build>, so main still moves."""
+    r, calls = _run_update_main(tmp_path, in_main=False, there="fff999")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert [c for c in calls if c.startswith(("git push", "gh pr merge"))] == [
+        "git push origin abc123:refs/heads/release/2026.11.27-41", "gh pr merge release/2026.11.27-41 --merge"]

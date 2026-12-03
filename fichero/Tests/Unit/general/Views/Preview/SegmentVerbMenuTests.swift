@@ -1,4 +1,5 @@
 @testable import Fichero
+import FicheroAPIClient
 import Foundation
 import Testing
 
@@ -44,5 +45,19 @@ struct SegmentVerbMenuTests {
         let value: [String: (any Sendable)?] = ["region_id": "r1", "n": 3, "segment_ids": ["r1"]]
         #expect(ActionInvokeResult.strings(value) == ["region_id": "r1"])
         #expect(ActionInvokeResult.strings(nil).isEmpty)
+    }
+
+    /// The owner, 2026-11-28: a segment's right-click in the Segments pane's Strip and Grid had no Convert to Region;
+    /// the picture's menu now mounts this one verb menu for the segment's page.
+    @Test("a picture's menu offers the segment verbs for its segment's page")
+    func pictureMenuMountsTheVerbs() {
+        let anchor = SourceAnchorValue(generated: Components.Schemas.SourceAnchorOutput(documentId: "page-1"))
+        let line = Segment(
+            id: "line-1", provisional: false, documentId: "page-1", passId: "p", kind: "line", kindRaw: nil,
+            parentSegmentId: nil, provenanceKind: .externalImport, anchor: anchor, baseline: nil, text: "", confidence: nil,
+            sourceArtifactId: nil, boxIndex: 0, pageIndex: nil, metadata: nil
+        )
+        #expect(SegmentsPictureGrid.verbsPage(of: "line-1", in: ["line-1": line]) == "page-1")
+        #expect(SegmentsPictureGrid.verbsPage(of: "missing", in: ["line-1": line]) == nil)
     }
 }

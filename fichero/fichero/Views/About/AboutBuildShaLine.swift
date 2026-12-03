@@ -9,16 +9,17 @@ extension AboutInfo {
     }
 }
 
-/// The About box's build line (#6474), so a screenshot or a crash can be tied to the build that ran.
+/// The About box's build lines (#6474, #7107), so a screenshot or a crash can be tied to the build that ran.
 struct AboutBuildShaLine: View {
     var body: some View {
-        if let line = AboutInfo.buildShaLine(Bundle.main.infoDictionary?["FicheroBuildSHA"] as? String) {
+        let info = Bundle.main.infoDictionary ?? [:]
+        ForEach(AboutInfo.buildDetailLines(info: info, engineVersion: nil), id: \.self) { line in
             Text(line)
                 .font(.callout.monospaced())
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
-                .accessibilityIdentifier("about.buildSha")
         }
+        .accessibilityIdentifier("about.buildSha")
     }
 }
 

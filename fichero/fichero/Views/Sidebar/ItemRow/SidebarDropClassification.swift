@@ -186,11 +186,12 @@ enum SidebarDropPayload: Equatable {
 }
 
 /// The sidebar's document-row id shape, `doc:<uuid>` (`SidebarItem.swift:193`).
-/// A Finder drag can never produce one.
+/// A Finder drag can never produce one. The prefix alone, or the prefix and
+/// only colons (`doc::`), names no document and is not one.
 func isInternalSidebarItemID(_ candidate: String) -> Bool {
     let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
     guard trimmed.hasPrefix("doc:") else { return false }
-    return trimmed.count > "doc:".count
+    return !extractActualId(from: trimmed).isEmpty
 }
 
 /// The inspector entities list's drag shape, `entity:<id>[,<id>…]`

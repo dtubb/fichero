@@ -60,7 +60,7 @@ def tomllib_land_branch(pinned) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="builder")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    r = sub.add_parser("run", help="start a worker through the start path and watch its session file")
+    r = sub.add_parser("run", help="start a worker through the start path and watch its session file; `builder run -- <cmd>` runs a command where the router picks (local.flow.one-router)")
     r.add_argument("--worktree", required=True)
     r.add_argument("--brief", required=True, help="file holding the brief text")
     r.add_argument("--root", default=str(Path.cwd()))
@@ -79,6 +79,7 @@ def main(argv=None) -> int:
     r.add_argument("--attach", default="", help="watch the live session in this tmux pane instead of starting one (a watcher that died; local.run.sessions-survive-watchers)")
     r.add_argument("--base", default="", help="with --attach: the head the step was sent at")
     r.add_argument("--idle", action="store_true", help="with --attach: no step is out (the session waits for its next message)")
+    r.add_argument("--pinned", help="the pinned copy the run starts from: the worker's red prediction judges with it and never makes one")
     r.add_argument("--rules", help="the queue's <feed>/rules.json: the caps and [models], re-read every tick in place of --root's (#6851)")
     r.add_argument("--state", help="where the journal lives (default $FICHERO_BUILDER_STATE, else <[jail].workroot>/state, else the XDG state home)")
     c = sub.add_parser("check", help="run the ladder over SINCE..HEAD from the pinned copy; exit 1 if red")
@@ -158,7 +159,7 @@ def main(argv=None) -> int:
     gw.add_argument("--state", help="where the journal lives (default: the owner's journal dir)")
     q = sub.add_parser("queue", help="one long-running worker per lane, fed step by step: no action prints the steps; add; run (the owner-side loop; push only with --push); pause (no new step is fed); stop (the worker commits what is green and its session ends; the tree is kept); resume")
     q.add_argument("action", nargs="?", choices=["add", "run", "pause", "resume", "tell", "stop", "move", "park", "unpark", "drop", "landed", "moved", "said-done"])
-    q.add_argument("--to", type=int, help="move: the step's new index in the lane's steps (below the cursor = next; past the end = last)")
+    q.add_argument("--to", type=int, help="move: the step's new index in the lane's steps (below the cursor = next; past the end = last); with no --step, the lane's new index among the lanes")
     q.add_argument("--grace", type=float, default=300.0, help="stop: seconds the worker has to commit what is green before its session is closed")
     q.add_argument("--text", help="tell: the finding to put into the lane's live session"), q.add_argument("--file", help="tell: read the finding from this file")
     q.add_argument("--sha", help="landed: the commit a hand landing put on the branch"), q.add_argument("--lane"), q.add_argument("--worktree"), q.add_argument("--step"), q.add_argument("--brief"), q.add_argument("--issues", type=int, nargs="*", default=[])
@@ -190,7 +191,7 @@ def main(argv=None) -> int:
     bc = sub.add_parser("build-check", help="the app's build rung over a lane's HEAD now, before its done: every error line with file:line and the log; a green result is reused by the ladder's build rung for the same tree; lands nothing")
     bc.add_argument("lane"), bc.add_argument("--root", default="."), bc.add_argument("--state", help="where the queue and the journal live")
     va = sub.add_parser("verify-all", help="everything on a checkout's HEAD verified before a dev DMG: every guard, the full engine suite (on [check].remote), the app build; one `verify` row; --build makes the dev DMG only after a green verdict")
-    va.add_argument("--root", default="."), va.add_argument("--state", help="where the journal lives"), va.add_argument("--build", action="store_true"), va.add_argument("--full", action="store_true", help="also the guards [check].guard_skip leaves to the nightly")
+    va.add_argument("--root", default="."), va.add_argument("--state", help="where the journal lives"), va.add_argument("--build", action="store_true"), va.add_argument("--full", action="store_true", help="also the guards [check].guard_skip leaves to the nightly"), va.add_argument("--no-jail", action="store_true", help="run as the calling user, not the jail user (the nightly's check on a remote Mac, where no jail user exists)")
     db = sub.add_parser("daily-builds", help="what the build rung never compiles ([check.daily_builds]: the iOS app, the Swift test target), on [check].build_remote only; exit 0 green, 1 red, 2 could not run (#6390)")
     db.add_argument("--root", default="."), db.add_argument("--state", help="where the journal lives")
     hv = sub.add_parser("heavy", help="run a heavy command (xcodebuild, a full pytest run) under the machine's one-heavy-job lock; waits, and says who holds it after 30 s: builder heavy -- <cmd>")
@@ -207,6 +208,8 @@ def main(argv=None) -> int:
     nr.add_argument("--root", default=str(Path.cwd())), nr.add_argument("--state"), nr.add_argument("--sha", required=True), nr.add_argument("--night", required=True)
     npf = sub.add_parser("nightly-preflight", help="what would make tonight's nightly red before any build (venv, jail user, ssh, the text); builds and publishes nothing")
     npf.add_argument("--root", default=str(Path.cwd())), npf.add_argument("--state")
+    nst = sub.add_parser("nightly-status", help="the last nights' nightly rows; a red part shows the path of its whole log")
+    nst.add_argument("--state"), nst.add_argument("--nights", type=int, default=3)
     rl = sub.add_parser("release", help="run (or resume) tonight's release stages; a model is started only when a stage is red (#6726)")
     rl.add_argument("--root", default=str(Path.cwd())), rl.add_argument("--state"), rl.add_argument("--run", help="the run id to resume (default: today's date)")
     rl.add_argument("--branch", required=True, help="the branch whose origin head is frozen as the candidate")
@@ -233,7 +236,7 @@ def main(argv=None) -> int:
     rs.add_argument("--flow", action="store_true", help="the check flow's targets (local.flow.report): one line each, ok or over; exit 1 when any is over")
     rs.add_argument("--root", default=".", help="where harness.toml's [flow] targets are read")
     mc = sub.add_parser("machines", help="test machines: `sync <name>` installs the test plugins at the jail venv's exact pins into the machine's gate venv")
-    mc.add_argument("action", choices=["sync"]), mc.add_argument("machine"), mc.add_argument("--root", default=str(Path.cwd())), mc.add_argument("--state")
+    mc.add_argument("action", choices=["sync", "scanners"]), mc.add_argument("machine", nargs="?", default=""), mc.add_argument("--install", action="store_true", help="scanners: install the pinned security scanners where missing first"), mc.add_argument("--root", default=str(Path.cwd())), mc.add_argument("--state")
     ins = sub.add_parser("install", help="copy the newest dev DMG to a [machines] test machine over ssh, install it in ~/Applications there, open it and say whether the app and its engine run")
     ins.add_argument("machine", nargs="?", default=""), ins.add_argument("dmg", nargs="?", default=""), ins.add_argument("--root", default=str(Path.cwd())), ins.add_argument("--state")
     ins.add_argument("--corpus", action="store_true", help="instead of a DMG: make every corpus in the manifest, hash-verified, under --dest (refused on a mismatch)")
@@ -252,6 +255,21 @@ def main(argv=None) -> int:
     ln.add_argument("--gh", default="gh"), ln.add_argument("--state")
     od = sub.add_parser("order", help="the owner's build order (JSON {order, parked}) as one commit on branch build-order, queued as a tiny batch the loop lands")
     od.add_argument("--file", required=True), od.add_argument("--root", default=str(Path.cwd())), od.add_argument("--state")
+    rm = sub.add_parser("roadmap", help="the roadmap as data: `check` refuses a milestone in no phase, in two, or not in build-order.md or on GitHub, and a phase with no exit; `questions` lists the owner's unanswered questions")
+    rm.add_argument("what", choices=("check", "questions")), rm.add_argument("--root", default=str(Path.cwd())), rm.add_argument("--gh", default="gh")
+    rm.add_argument("--json", action="store_true"), rm.add_argument("--all", action="store_true", help="questions: answered ones too"), rm.add_argument("--state")
+    tb = sub.add_parser("triage-bulk", help="the backlog triage in bulk: `plan` reads only; `apply` closes the next 50 with evidence, a tenth reviewed by a second model; `undo BATCH` reopens a batch")
+    tb.add_argument("what", choices=("plan", "judge", "apply", "recheck", "undo")), tb.add_argument("batch", nargs="?", default="")
+    tb.add_argument("--batches", type=int, default=1, help="judge: how many batches of 50 a worker reads (each one's cost is a row)")
+    tb.add_argument("--newest", action="store_true", help="judge: the newest issues first")
+    tb.add_argument("--cls", default="fixed", choices=("fixed", "residue", "duplicate", "obsolete", "spec-ok"), help="recheck: the held class to read one by one")
+    tb.add_argument("--root", default=str(Path.cwd())), tb.add_argument("--gh", default="gh"), tb.add_argument("--state")
+    et = sub.add_parser("eta", help="when the backlog reaches zero: each milestone's and the whole backlog's 20/50/80%% dates at the trailing 7- and 14-day net close rate (the console's, else read from GitHub)")
+    et.add_argument("--json", action="store_true"), et.add_argument("--line", action="store_true", help="the status text's one line only")
+    et.add_argument("--root", default=str(Path.cwd())), et.add_argument("--gh", default="gh"), et.add_argument("--state")
+    hl = sub.add_parser("land-by-hand", help="before any hand push: fetch origin, refuse a head that does not fast-forward the land branch or whose new commits cross the boundary; prints the push (--push runs it)")
+    hl.add_argument("head"), hl.add_argument("--repo", default=str(Path.cwd()), help="the engine checkout to push from")
+    hl.add_argument("--root", default=str(Path.cwd()), help="where harness.toml is"), hl.add_argument("--push", action="store_true"), hl.add_argument("--state")
     au = sub.add_parser("auto", help="the day's auto decisions (the manager's audit): every `auto` journal row by rule, with head, file and why")
     au.add_argument("--day", default="", help="YYYY-MM-DD (default: today)"), au.add_argument("--state")
     au.add_argument("--root", default=str(Path(__file__).resolve().parents[2]), help="the checkout whose specs say what is folded")
@@ -264,6 +282,8 @@ def main(argv=None) -> int:
     cs = sub.add_parser("status", help="the owner's console on 127.0.0.1: lanes live, alerts with their actions, Build, loop start/stop; /api/status, /api/events, POST /api/action onto the existing verbs")
     cs.add_argument("--port", type=int, default=8766), cs.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     cs.add_argument("--root", default=str(Path.cwd()), help="the checkout whose harness.toml the verbs read")
+    mcp = sub.add_parser("mcp", help="the builder's MCP server on stdio: the console's reads and controls as tools (status, lanes, alerts, now, review_list, thread; lane_pause, lane_resume, alert_answer, review_verdict, message_manager)")
+    mcp.add_argument("--root", default=str(Path.cwd()), help="the checkout whose harness.toml the verbs read"), mcp.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     w = sub.add_parser("work", help="run, patches, fetch, check, review, land as one process; stops with QUESTION: (exit 2), never pushes")
     w.add_argument("--brief", required=True), w.add_argument("--worktree", required=True), w.add_argument("--name", required=True)
     w.add_argument("--kind", default="claude", choices=["claude"])
@@ -287,7 +307,13 @@ def main(argv=None) -> int:
     sp.add_argument("--issue", type=int, required=True), sp.add_argument("--out", required=True), sp.add_argument("--gh", default="gh")
     sp.add_argument("--root", default=str(Path.cwd()), help="the checkout holding harness.toml and the spec template")
     sp.add_argument("--state", help="where the journal lives (default: the owner's journal dir)")
-    a = ap.parse_args(argv)
+    args = sys.argv[1:] if argv is None else list(argv)
+    if args[:2] == ["run", "--"]:  # local.flow.one-router (manager msg-6): the builder decides where the command runs
+        if not args[2:]:
+            print("REFUSED: builder run -- <command>")
+            return 2
+        return check_tool.run_routed(args[2:], Path.cwd(), check_tool.load(check_tool.pinned_root(Path.cwd())))
+    a = ap.parse_args(args)
     if a.cmd == "milestone":
         import tomllib
 
@@ -311,6 +337,7 @@ def main(argv=None) -> int:
             return 1
         order = milestone.build_order(a.spec, root=a.repo_dir)
         planned = milestone.plan(milestone.list_issues(a.name, gh=a.gh, cwd=str(a.repo_dir)), order, milestone.spec_slug(a.spec))
+        planned = {**planned, "clusters": milestone.split_big(planned["clusters"])}
         rules_doc = tomllib.loads((Path(a.repo_dir) / "harness.toml").read_text())
         base = a.base or resolve(a.repo_dir, "origin/" + rules_doc.get("land", {}).get("branch", ""))
         rules = rules_doc.get("brief", {}).get("rules", "")
@@ -375,11 +402,12 @@ def main(argv=None) -> int:
             one = (r or {}).get("results", [r or {}])[0]  # a build has results; the green run is its own row
             text = (one.get("errors") or one.get("stdout_tail") or "").strip().splitlines()
             why = next((ln for ln in text if ln.startswith("FAILED ")), text[0] if text else "")[:200]
-            print(f"{name}: " + ("COULD NOT RUN (the remote is down, or red with no Swift source error)" if r is None
+            print(f"{name}: " + ("COULD NOT RUN (the remote is down)" if r is None
+                                 else f"COULD NOT RUN on {r.get('remote', '?')}: {check_tool.env_red_why(one)} (log {one.get('log', '-')})" if r.get("remote_env_red")
                                  else "GREEN" if r["ok"] else f"RED {why} (log {one.get('log', '-')})"))
-        if any(r is not None and not r["ok"] for _, r in res):
+        if any(r is not None and not r["ok"] and not r.get("remote_env_red") for _, r in res):
             return 1
-        return 2 if not res or any(r is None for _, r in res) else 0
+        return 2 if not res or any(r is None or r.get("remote_env_red") for _, r in res) else 0
     if a.cmd == "verify-all":
         from fichero_builder import verify
 
@@ -441,6 +469,12 @@ def main(argv=None) -> int:
         bad = nightly.preflight(a.root, nightly.load(rules), rules)
         print("\n".join(f"RED: {b}" for b in bad) or f"nightly preflight green (project venv {nightly.project_venv(a.root)})")
         return 1 if bad else 0
+    if a.cmd == "nightly-status":
+        from fichero_builder import nightly
+
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        print("\n".join(nightly.status(journal.read(), a.nights)) or "no nightly rows")
+        return 0
     if a.cmd == "nightly-run":
         from fichero_builder import nightly, queue
 
@@ -494,7 +528,7 @@ def main(argv=None) -> int:
         # manager 2026-11-04: a fresh loop (the LaunchAgent) took an old build-order milestone the hand loop had long skipped and started a
         # worker on steps lane-sharing had landed: the lanes are named in [loop].only, and milestones are taken only when feed_milestones is on
         queue.apply_loop_cfg(cfg)  # and again at every tick (#6589)
-        return queue.run(procs, workers_n=max(queue.workers(a.root), lanes_n), push=True, lanes_n=lanes_n, tick_s=a.tick, forever=True, heartbeat=True,
+        return queue.run(procs, workers_n=queue.worker_slots(a.root, lanes_n), push=True, lanes_n=lanes_n, tick_s=a.tick, forever=True, heartbeat=True,
                          feed_milestones=bool(cfg.get("feed_milestones", False)))
     if a.cmd == "queue":
         from fichero_builder import queue
@@ -524,7 +558,12 @@ def main(argv=None) -> int:
         from fichero_builder import measure
 
         journal.STATE = Path(a.state) if a.state else journal.STATE
-        rc, out = measure.sync(a.root, a.machine)
+        if a.action == "scanners":  # the security rung's runner preflight (manager 2026-11-27)
+            rc, out = measure.scanners(a.root, a.install, a.machine)
+        elif not a.machine:
+            rc, out = 2, "machines sync: name the machine"
+        else:
+            rc, out = measure.sync(a.root, a.machine)
         print(out)
         return rc
     if a.cmd == "install" and a.corpus:
@@ -582,6 +621,44 @@ def main(argv=None) -> int:
 
         journal.STATE = Path(a.state) if a.state else journal.STATE
         return order.main(a)
+    if a.cmd == "roadmap":
+        from fichero_builder import roadmap
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        return roadmap.main(a)
+    if a.cmd == "triage-bulk":
+        from fichero_builder import bulk_triage
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        return bulk_triage.main(a)
+    if a.cmd == "eta":
+        import time as _t
+        import urllib.request
+
+        from fichero_builder import eta
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        try:  # the console's copy, when it runs and has one (worked out hourly); else one gh read here
+            v = json.loads(urllib.request.urlopen("http://127.0.0.1:8766/api/roadmap", timeout=3).read())
+            est = v["estimates"]
+        except (OSError, ValueError, KeyError):
+            est = eta.estimate(eta.fetch(a.root, a.gh), _t.strftime("%Y-%m-%d"))
+        if a.line:
+            print(eta.line(est))
+        elif a.json:
+            print(json.dumps(est, indent=1, sort_keys=True))
+        else:
+            for g, e in sorted(est.items(), key=lambda x: (x[0] != eta.ALL, x[0])):
+                r = e["14"]
+                print(f"{g:32} {e['open']:5} open  " + ("not converging" if r.get("not_converging") else f"{r['p20']} / {r['p50']} / {r['p80'] or 'later'}"))
+        return 0
+    if a.cmd == "land-by-hand":
+        import subprocess as _sp
+
+        from fichero_builder import land_tool
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        ok, said, argv = land_tool.hand_gate(a.repo, a.head, a.root)
+        print(said if not ok else ("pushing: " if a.push else "READY: ") + said)
+        if ok and a.push:
+            return _sp.run(argv).returncode
+        return 0 if ok else 1
     if a.cmd == "auto":
         import collections
         import time as _t
@@ -619,6 +696,10 @@ def main(argv=None) -> int:
         from fichero_builder import console
 
         return console.main(a)
+    if a.cmd == "mcp":
+        from fichero_builder import mcp_server
+
+        return mcp_server.main(a)
     if a.cmd == "review":
         from fichero_builder import review
 
@@ -743,7 +824,7 @@ def main(argv=None) -> int:
         procs = pi_rpc.pi_procs(root=a.root, scratch=scratch, provider=a.provider, session_dir=scratch / "pi-sessions" / a.name,
                                 agent_dir=agent_dir)
     else:
-        procs = run_mod.real_procs(Path.home(), a.worktree)
+        procs = run_mod.real_procs(Path.home(), a.worktree, a.root, a.pinned)
     end = run_mod.run(a.root, a.worktree, a.brief, name=a.name, model=a.model, kind=a.kind, tmux_session=a.session,
                       tick_s=a.tick, procs=procs, handoff=a.handoff, feed=a.feed, seq=a.seq, role=a.role, rules=a.rules,
                       provider=a.provider if a.kind == "pi" else "claude-code", attach=a.attach, outstanding=not a.idle, base_sha=a.base)

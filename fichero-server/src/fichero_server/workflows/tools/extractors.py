@@ -2854,6 +2854,14 @@ def _write_kg_rows(
         text = to_plain_text(text)
         return " ".join(text.split())
 
+    # Statements are queued while the items are walked and written after every
+    # entity is, so an object that a later item names resolves too and the
+    # section's objects are looked up once.
+    queued: list[tuple[bool, dict[str, Any]]] = []
+
+    def queue_claim(for_entity: bool, **kwargs: Any) -> None:
+        queued.append((for_entity, kwargs))
+
     for item in items:
         if not isinstance(item, dict):
             # Keywords come through as bare strings — wrap minimally.
@@ -3213,8 +3221,7 @@ def _write_kg_rows(
             mentioned = _scan_for_mentioned_entities(
                 scan_text, alias_pairs, exclude=set()
             )
-            claim_id = save_claim(
-                db,
+            queue_claim(False,
                 text=claim_text,
                 source_document_id=container_id,
                 entity_ids=mentioned,
@@ -3255,12 +3262,6 @@ def _write_kg_rows(
                 ),
                 claim_recorded_at=doc_date,
             )
-            if claim_id is not None:
-                claims_written += 1
-                written_claim_ids.append(claim_id)
-                claim = db.get(KnowledgeClaim, claim_id)
-                if claim is not None:
-                    claims_to_embed.append(claim)
             continue
 
         # A DATED entity claim is a timeline row (#4667). Events, above all:
@@ -3297,8 +3298,7 @@ def _write_kg_rows(
                     alias_pairs,
                     exclude=set(),
                 )
-                claim_id = save_claim(
-                    db,
+                queue_claim(False,
                     text=claim_text,
                     source_document_id=container_id,
                     entity_ids=mentioned,
@@ -3326,12 +3326,6 @@ def _write_kg_rows(
                     claim_recorded_at=doc_date,
                     **quote_kw,
                 )
-                if claim_id is not None:
-                    claims_written += 1
-                    written_claim_ids.append(claim_id)
-                    claim = db.get(KnowledgeClaim, claim_id)
-                    if claim is not None:
-                        claims_to_embed.append(claim)
             continue
         aliases = (
             item.get("alternative_spellings")
@@ -3424,8 +3418,7 @@ def _write_kg_rows(
         if pred_en:
             _suffix_en = "" if pred_en.endswith((".", "!", "?")) else "."
             claim_text_en = f"{canonical} {pred_en}{_suffix_en}".strip()
-        claim_id = save_claim(
-            db,
+        queue_claim(True,
             text=claim_text,
             source_document_id=container_id,
             entity_ids=[entity_id, *mentioned],
@@ -3488,7 +3481,17 @@ def _write_kg_rows(
             claim_recorded_at=doc_date,
             **quote_kw,
         )
-        entities_written += 1
+
+    object_ids = db.entity_ids_by_lowered_name(
+        sorted({k["svo_object"].strip().lower() for _, k in queued if k.get("svo_object")})
+    )
+    for for_entity, kwargs in queued:
+        text = (kwargs.get("svo_object") or "").strip().lower()
+        claim_id = save_claim(
+            db, **kwargs, object_entity_id=object_ids.get(text) if text else None, resolve_object=False
+        )
+        if for_entity:
+            entities_written += 1
         if claim_id is not None:
             claims_written += 1
             written_claim_ids.append(claim_id)

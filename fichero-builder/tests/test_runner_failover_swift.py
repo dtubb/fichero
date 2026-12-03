@@ -1,0 +1,111 @@
+"""dev-workflows.runner-failover (owner 2026-12-01): the build runners are a list tried in order; the Swift tests never turn red because
+a runner is unreachable: the next runner takes them, then this Mac when allowed, else the train is held (cancelled, every step waits
+again) with one alert."""
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+
+from fichero_builder import check_tool, journal, train
+
+GREEN = {"ok": True, "skipped": False, "results": [{"name": "test", "ok": True, "exit_code": 0, "stdout_tail": "Executed 3 tests, with 0 failures", "stderr_tail": ""}]}
+CFG = check_tool.Config(swift_tests=("xb", "test"), build_remote="imac:~/g", build_remotes=("m4:~/g", "imac:~/g"))
+
+
+@pytest.fixture
+def state(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    return tmp_path
+
+
+def _remote(monkeypatch, up: dict, tried: list):
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None):
+        tried.append(cfg.build_remote)
+        return up.get(cfg.build_remote)
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+
+
+def test_build_remotes_is_a_list_the_single_key_still_reads(tmp_path):
+    (tmp_path / "harness.toml").write_text('[check]\nbuild_remotes = ["m4:~/g", "imac:~/g", "local"]\nbuild_remote = "m4:~/g"\nlocal_fallback = true\n')
+    c = check_tool.load(tmp_path)
+    assert c.build_remotes == ("m4:~/g", "imac:~/g", "local") and c.local_fallback
+    assert check_tool._build_hosts(check_tool.Config(build_remote="a:~/g")) == ("a:~/g",)
+    assert check_tool._build_hosts(check_tool.Config()) == ()
+
+
+def test_swift_tests_use_the_next_build_runner_when_the_first_is_unreachable_never_not_run(state, monkeypatch):
+    tried = []
+    _remote(monkeypatch, {"imac:~/g": GREEN}, tried)
+    r = check_tool.swift_tests(state, CFG)
+    assert r["ok"] and not r.get("not_run")
+    assert tried == ["m4:~/g", "imac:~/g", "imac:~/g"], "build-for-testing falls to the iMac, and the tests run on the same runner"
+
+
+def test_every_build_runner_down_is_a_held_not_run_with_one_alert_across_ticks(state, monkeypatch):
+    tried = []
+    _remote(monkeypatch, {}, tried)
+    a = check_tool.swift_tests(state, CFG)
+    b = check_tool.swift_tests(state, CFG)
+    assert a["not_run"] and a["runner_down"] and not a["ok"] and b["runner_down"]
+    assert len([x for x in journal.read() if x.get("event") == "alert"]) == 1
+
+
+def test_local_is_the_last_fallback_when_allowed(state, monkeypatch):
+    tried, here = [], []
+    real_here = check_tool._swift_here
+    _remote(monkeypatch, {}, tried)
+    monkeypatch.setattr(check_tool, "_swift_here", lambda root, cfg, cmd, t: here.append(cmd[-1]) or GREEN)
+    cfg = replace(CFG, build_remotes=("m4:~/g", "local"), local_fallback=True)
+    assert check_tool.swift_tests(state, cfg)["ok"]
+    assert tried == ["m4:~/g"] and here == ["build-for-testing", "test-without-building"]
+    assert real_here(state, replace(cfg, local_fallback=False), ("x",), None) is None, "never unless [check].local_fallback is on"
+
+
+def test_a_train_whose_swift_rung_was_held_ends_cancelled_and_every_step_waits_again(state):
+    def rung(name, cand, only=()):
+        rung.last = {}
+        return (None, "no build runner reachable") if name == "swift-tests" else (True, "ok")
+    rung.last = {}
+    for side in (False, True):  # side_by_side: the other chain resets `rung.last` while the Swift chain runs
+        res = train.run_train([{"key": "a", "head": "h1"}, {"key": "b", "head": "h2"}], merge=lambda heads: ("c", {}), rung=rung,
+                              rungs_for=lambda h: ["unit", "swift-tests"], tid="t1", side_by_side=side)
+        assert res.result == "cancelled" and res.again == ["a", "b"] and not res.back
+
+
+def test_a_down_smoke_machine_falls_to_the_next_with_a_gui_then_local_and_the_preflight_stays_quiet(tmp_path, monkeypatch):
+    from fichero_builder import nightly
+    base = nightly.Cfg((23, 30), (1, 0), "local", "local", "imac", "dev", 14336, 90, ("m4",))
+    assert nightly.resolve_smoke(base, lambda m: m == "m4").smoke_machine == "m4"
+    assert nightly.resolve_smoke(base, lambda m: m == "imac").smoke_machine == "imac"
+    assert nightly.resolve_smoke(base, lambda m: False).smoke_machine == "local"
+    assert nightly.resolve_smoke(replace(base, smoke_fallbacks=()), lambda m: False).smoke_machine == "imac", "no list, no move"
+    assert nightly.resolve_smoke(replace(base, build_machine="imac"), lambda m: False).smoke_machine == "imac", "a remote build machine is not moved"
+    assert nightly.load({"nightly": {"no_new_steps_at": "23:30", "freeze_at": "01:00", "check_runner": "local", "build_machine": "local", "smoke_machine": "imac",
+                                     "publish": "dev", "check_footprint_mb": 1, "smoke_fallbacks": ["m4"]}}).smoke_fallbacks == ("m4",)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "find_project_python.sh").write_text("echo /v/bin/python")
+    monkeypatch.setenv("FICHERO_NIGHTLY_TEXT_TO", "x")
+    assert nightly.preflight(tmp_path, base, {}, which=lambda s: (255, "timed out") if s.startswith("ssh imac") else (0, "3.12")) == []
+
+
+def test_between_the_night_hours_the_night_runners_come_first():
+    cfg = check_tool.Config(build_remotes=("m4:~/g", "local"), night_hours=(22, 7), night_build_remotes=("local", "m4:~/g"))
+    assert check_tool._build_hosts(cfg, hour=23) == check_tool._build_hosts(cfg, hour=3) == ("local", "m4:~/g")
+    assert check_tool._build_hosts(cfg, hour=12) == ("m4:~/g", "local")
+    assert check_tool._build_hosts(replace(cfg, night_hours=()), hour=23) == ("m4:~/g", "local")
+
+
+def test_the_not_run_retry_uses_the_other_runner_of_build_remotes_and_a_held_search_rung_holds_the_train(state):
+    cfg = check_tool.Config(build_remote="imac:~/g", build_remotes=("imac:~/g", "m4:~/g"))
+    other = check_tool.other_runner(cfg)
+    assert other == "m4:~/g"
+    assert check_tool._build_hosts(replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=())) == ("m4:~/g",)
+
+    def rung(name, cand, only=()):
+        return None, "no build runner reachable"
+    rung.last = {}
+    res = train.Result(id="t", steps=["a"])
+    res.landed = ["a"]
+    out = train.search(res, [{"key": "a", "head": "h1"}], ["A.b()"], lambda heads: ("c", {}), rung, lambda *a: True)
+    assert out.result == "cancelled" and out.again == ["a"] and not out.back and out.rungs[-1]["held"]

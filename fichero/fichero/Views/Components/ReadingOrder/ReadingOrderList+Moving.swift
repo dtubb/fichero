@@ -43,31 +43,52 @@ extension ReadingOrderList {
         return .handled
     }
 
-    func canTake(_ regionId: String) -> Bool {
-        guard let region = segment(regionId), region.kind == "region" else { return false }
-        return true
-    }
-
     func dragPayload(_ segmentId: String) -> SegmentDrag {
         SegmentDrag.forRow(segmentId) { segment($0)?.text }
     }
 
-    func dropped(_ ids: [String], onto regionId: String) -> Bool {
-        guard let region = segment(regionId), region.kind == "region" else { return false }
-        let accepted = OrderDrop.accepted(ids, into: region, in: pageSegments)
-        guard !accepted.isEmpty else { return false }
-        moveLines(accepted, into: regionId)
-        return true
+    /// The outline the list shows, following the order at every level (a reorder below the top shows at once).
+    var shownOutline: [SegmentsPane.OutlineRow] {
+        SegmentsPane.outline(pageSegments, top: store?.shown.map(\.segmentId) ?? [], order: store?.sequence ?? [])
     }
 
-    /// A drop on a row that takes nothing in: the dragged rows (one or several, in their list order) go just before this
-    /// row, where the insertion line showed, as ONE `reading_order.move` and one ⌘Z (`segment-editor.list-drag-reorder`;
-    /// the List has no `.onMove`: it would take the drag, #6577). Why it failed is said under the list.
+    /// What a drop of `ids` on `targetId` does: one decision for the lit row, the insertion line and the drop itself.
+    func decision(_ ids: [String], on targetId: String) -> OrderDrop.Decision {
+        OrderDrop.decide(dragged: ids, on: targetId, segments: pageSegments, outline: shownOutline)
+    }
+
+    /// The drop: into a region, or before a row at its level, as ONE `reading_order.move` and one ⌘Z; a refusal is said
+    /// under the list. The insertion line and the lit row are cleared whatever the drop does.
+    func drop(_ ids: [String], on targetId: String) -> Bool {
+        indicator.clear()
+        switch decision(ids, on: targetId) {
+        case .into(let regionId):
+            guard let region = segment(regionId) else { return false }
+            moveLines(OrderDrop.accepted(ids, into: region, in: pageSegments), into: regionId)
+            return true
+        case .before(let id):
+            return reordered(ids, to: id)
+        case .refused(let why):
+            createNote = why
+            return false
+        }
+    }
+
+    /// The rows a drag in progress carries: the picked rows when it started on one of them, else that row alone.
+    var dragIds: [String]? {
+        guard let dragging else { return nil }
+        return picks.contains(dragging) ? movedIds(named: picks) : [dragging]
+    }
+
+    /// The dragged rows go just before `targetId`, among ITS siblings (a line among its region's lines, not only the top
+    /// level: the list held just the top, so a line dropped beside a line was never found and nothing moved).
     func reordered(_ ids: [String], to targetId: String) -> Bool {
         guard let store, let orderId = store.orderId, let documentStore, let actionsService = actionStore?.actionsService,
-              case .success(let call) = ReadingOrderMove.move(
-                  orderId: orderId, entries: store.shown, moving: ids, before: targetId, parentSegmentId: parentSegmentId
-              ) else { return false }
+              let level = OrderDrop.level(of: targetId, in: shownOutline) else { return false }
+        let siblings = level.ids.map { ReadingOrderMove.Entry(entryId: $0, segmentId: $0, version: 0) }
+        guard case .success(let call) = ReadingOrderMove.move(
+            orderId: orderId, entries: siblings, moving: ids, before: targetId, parentSegmentId: level.parent ?? parentSegmentId
+        ) else { return false }
         let steps = windowSteps, documentId = documentId
         Task {
             do {
@@ -96,15 +117,12 @@ extension ReadingOrderList {
         view
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
-            .itemProvider { dragPayload(segmentId).itemProvider() }
+            .itemProvider { dragging = segmentId; return dragPayload(segmentId).itemProvider() }
             .dropDestination(for: SegmentDrag.self, action: { drags, _ in
-                let ids = drags.flatMap(\.ids)
-                // On a region it moves them in; anywhere else it puts the dragged line in this row's place.
-                return dropped(ids, onto: segmentId) || reordered(ids, to: segmentId)
+                drop(drags.flatMap(\.ids), on: segmentId)
             }, isTargeted: { targeting in
-                if targeting, canTake(segmentId) { dropTarget = segmentId } else if dropTarget == segmentId { dropTarget = nil }
-                // A row that takes nothing in shows where the drop lands: a line with a circle, just above it.
-                if targeting, !canTake(segmentId) { insertBefore = segmentId } else if insertBefore == segmentId { insertBefore = nil }
+                // A region that takes the rows lights; any other row shows where they land, a line just above it.
+                indicator.drag(over: segmentId, dragIds.map { decision($0, on: segmentId) }, targeting: targeting)
             })
             .overlay(alignment: .top) { if insertBefore == segmentId { OrderInsertionLine() } }
     }
@@ -121,7 +139,7 @@ extension ReadingOrderList {
     func rowLine(_ segmentId: String, at index: Int) -> some View {
         HStack {
             if renaming == segmentId {
-                TextField("Words", text: $draft)
+                TextField(OrderRename.placeholder(for: segment(segmentId)), text: $draft)
                     .font(BundledFonts.shared.font(.body))
                     .focused($renameFocused)
                     .onSubmit { commitRename() }
@@ -130,11 +148,12 @@ extension ReadingOrderList {
                     #endif
                     .onChange(of: renameFocused) { _, focused in if !focused { commitRename() } }
             } else {
-                Text(rowLabel?(segmentId, index) ?? label(for: segmentId, at: index))
-                    .font(BundledFonts.shared.font(.body))
-                    .lineLimit(2)
+                OrderRowNameLabel(
+                    label: rowLabel?(segmentId, index) ?? label(for: segmentId, at: index),
                     // An unread line says what to do (#5505).
-                    .help(SegmentsPane.rowHelp(segment(segmentId)) ?? "")
+                    help: SegmentsPane.rowHelp(segment(segmentId)) ?? "",
+                    isOnlySelected: selection == segmentId
+                ) { _ = beginRename(segmentId) }
                 if let rowAccessory {
                     Spacer(minLength: 4)
                     rowAccessory(segmentId)

@@ -3,7 +3,13 @@ import SwiftUI
 /// What the menu bar's Edit › Segments ▸ acts on (#5229; was the Segment menu, #5652): the focused Preview's Edit Segments state, its
 /// selection, and its OWN verbs -- the same audited calls its toolbar and context menu make, so the
 /// menu is one more way in, never a second implementation.
-struct SegmentMenuTarget {
+///
+/// Equatable on what the menu shows and acts on, not on the closures (they capture the same view): a fresh value on
+/// every Preview body pass was published as a new focused value each time, SwiftUI's "FocusedValue update tried to
+/// update multiple times per frame". `identity` names the page and its boxes, so a closure over another page republishes.
+struct SegmentMenuTarget: Equatable {
+    /// The page shown and how many boxes it has: the closures act on that page's snapshot.
+    var identity = ""
     let isEditing: Bool
     let selectionCount: Int
     let toggleEditing: () -> Void
@@ -14,6 +20,13 @@ struct SegmentMenuTarget {
     /// Next Doubtful Line: the next line the engine is least sure of (`segment-editor.low-confidence-lens`).
     var nextDoubtful: () -> Void = {}
     let delete: () -> Void
+    /// Duplicate (⌘D), Copy, Cut and Paste of segments (`SegmentClipboard`, #7111), and whether copied segments wait on the pasteboard.
+    var duplicate: () -> Void = {}
+    var copy: () -> Void = {}
+    var cut: () -> Void = {}
+    var paste: () -> Void = {}
+    /// Asked when the menu is validated, never while the pane draws: it reads the pasteboard.
+    var canPaste: () -> Bool = { false }
     let join: () -> Void
     /// Join Lines in the Same Row (⌥⇧⌘J): the selection's lines, or the page's when none is selected, one line per row.
     var joinRows: () -> Void = {}
@@ -32,6 +45,8 @@ struct SegmentMenuTarget {
     /// Add Line (one selected region) or Add Word (one selected line): the polygon tool armed at that level (#7083).
     var addVerb: SegmentShapes.DrawnLevel?
     var addDrawn: () -> Void = {}
+    /// Whether Change Kind acts: every selected segment is a region or a line (`SegmentShapes.offersChangeKind`).
+    var canChangeKind = false
     /// Make Region from Lines (⌘G) and Ungroup Region (no chord: ⇧⌘G shows or hides Items).
     var makeRegion: () -> Void = {}
     var ungroupRegion: () -> Void = {}
@@ -39,9 +54,15 @@ struct SegmentMenuTarget {
     var cutWords: () -> Void = {}
     /// Cut Characters: the selected words cut into characters at their positions (`segment-editor.cut-characters`).
     var cutCharacters: () -> Void = {}
+    /// Cut into Words / Cut into Characters on regions, lines or words (`source.editor.cut-into-words-or-characters`):
+    /// the levels the selection can be cut into, and the cut.
+    var cutIntoLevels: [SegmentCutter.Level] = []
+    var cutInto: (SegmentCutter.Level) -> Void = { _ in }
     /// Whether the last Cut Words found words broken at a line's end, and Join Broken Words, which joins them.
     var hasBrokenWords = false
     var joinBrokenWords: () -> Void = {}
+    /// Rotate 90°: each selected line's text orientation plus 90, one undoable edit (`source.segment.text-orientation`).
+    var rotate90: () -> Void = {}
     /// Add Baseline: a proposed baseline on each selected line that has none.
     var addBaseline: () -> Void = {}
     /// The region types the engine offers for the shown page, for the Type submenu.
@@ -50,6 +71,13 @@ struct SegmentMenuTarget {
     var attributeToLastHand: () -> Void = {}
     var removeHand: () -> Void = {}
     let apply: (SegmentEdit.Attribute) -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.identity == rhs.identity && lhs.isEditing == rhs.isEditing && lhs.selectionCount == rhs.selectionCount
+            && lhs.canSelectAll == rhs.canSelectAll && lhs.selectionHasBaselines == rhs.selectionHasBaselines
+            && lhs.addVerb == rhs.addVerb && lhs.canChangeKind == rhs.canChangeKind
+            && lhs.hasBrokenWords == rhs.hasBrokenWords && lhs.types == rhs.types
+    }
 }
 
 extension FocusedValues {
@@ -60,6 +88,7 @@ extension FocusedValues {
 /// that greys out with no word is how Delete went undiscovered.
 struct SegmentMenuContent: View {
     @FocusedValue(\.segmentMenu) private var target
+    @FocusedValue(\.focusedPaneKind) private var focusedPane
 
     var body: some View {
         let editing = target?.isEditing == true
@@ -82,6 +111,17 @@ struct SegmentMenuContent: View {
         // (`SegmentDeleteRoute`). A bare ⌫ here would take the key from every text field.
         Button(Self.deleteTitle(count), role: .destructive) { target?.delete() }
             .disabled(!Self.canDelete(selected: count))
+        // ⌘D only while the Preview or the outline holds the focus: every other pane keeps its own (`SegmentClipboardRoute`).
+        Button(SegmentClipboard.duplicateTitle(count)) { target?.duplicate() }
+            .keyboardShortcut("d", modifiers: [.command])
+            .disabled(!SegmentClipboardRoute.takesSelection(focusedPane: focusedPane, selectedSegments: count))
+        // ⌘C, ⌘X and ⌘V are the Preview's own copy commands (`ZoomableImagePreviewMac`), so no chord here.
+        Button("Copy Segments") { target?.copy() }
+            .disabled(count == 0)
+        Button("Cut Segments") { target?.cut() }
+            .disabled(count == 0)
+        Button("Paste Segments") { target?.paste() }
+            .disabled(target?.canPaste() != true)
         Button(Self.joinTitle(count)) { target?.join() }
             .keyboardShortcut("j", modifiers: [.command, .option])
             .disabled(!Self.canJoin(selected: count))
@@ -109,7 +149,7 @@ struct SegmentMenuContent: View {
             Button("Region") { target?.convertToRegion() }
             Button("Line") { target?.convertToLine() }
         }
-        .disabled(count == 0)
+        .disabled(target?.canChangeKind != true)
         Button("Convert to Line") { target?.convertToLine() }
             .disabled(count == 0)
         Button("Convert to Region") { target?.convertToRegion() }
@@ -119,6 +159,8 @@ struct SegmentMenuContent: View {
             .disabled(count < 2)
         Button("Ungroup Region") { target?.ungroupRegion() }
             .disabled(count == 0)
+        Button("Rotate 90°") { target?.rotate90() }
+            .disabled(count == 0)
         Button("Add Baseline") { target?.addBaseline() }
             .disabled(count == 0 || target?.selectionHasBaselines != false)
         Button("Cut Words") { target?.cutWords() }
@@ -126,6 +168,10 @@ struct SegmentMenuContent: View {
             .disabled(count == 0 || target?.selectionHasBaselines != true)
         Button("Cut Characters") { target?.cutCharacters() }
             .disabled(count == 0)
+        ForEach(SegmentCutter.Level.allCases, id: \.self) { level in
+            Button(level.title) { target?.cutInto(level) }
+                .disabled(target?.cutIntoLevels.contains(level) != true)
+        }
         Button("Join Broken Words") { target?.joinBrokenWords() }
             .disabled(target?.hasBrokenWords != true)
         Menu("Hand") {

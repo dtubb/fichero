@@ -111,6 +111,12 @@ wrong subject / not multilingual) — see `kg.read.one-renderer` below.
    entity evidenced in two languages gets sentences in each source's language, never a gloss or
    cross-language realisation — record that as deliberately deferred, not a gap to fix now. See
    `kg.read.source-language-only`.
+   **Superseded in part, 2026-11-28 (#7162).** Kept: a sentence built from the original is in
+   its statement's own language, and no sentence mixes two. Replaced: "never a gloss". A project
+   or collection with a translation language gets a second paragraph in that language, built
+   from each statement's stored translation and shown with the original
+   (`kg.para.two-paragraphs` in `kg-paragraph-realisation.md`; `kg.lang.*` in
+   `kg-entities-and-statements.md` section K).
 
 **Today's complaints, restated as the problem these rulings answer:** not clear; hard to edit;
 often the wrong subject; not multilingual.
@@ -463,15 +469,17 @@ often the wrong subject; not multilingual.
   `source_languages[0]` (`readable.py:128`), that value rides on the `Aggregation` as `language`
   (`:124`), and `render_aggregation` now REQUIRES the language as an argument (`:328`). The
   hard-coded English glue this line listed is gone from `paragraph.py` and `EntityDigestView`.
-  Pinned: `test_readable_representation.py::test_render_entry_language_is_none_when_claim_carries_none`,
-  `test_readable_representation.py::test_object_slot_is_prepositional_matches_the_claims_own_language`,
-  `test_readable_representation.py::test_realisation_refuses_to_guess_a_language` (298 passing in `tests/unit/knowledge/`).
+  Pinned: `tests/unit/knowledge/test_readable_representation.py::test_render_entry_language_is_none_when_claim_carries_none`,
+  `tests/unit/knowledge/test_readable_representation.py::test_object_slot_is_prepositional_matches_the_claims_own_language`,
+  `tests/unit/knowledge/test_readable_representation.py::test_realisation_refuses_to_guess_a_language` (298 passing in `tests/unit/knowledge/`).
   Corrected 2026-09-26: this stayed [BROKEN] after the work landed. The last piece was real
   though — `render_aggregation` still DEFAULTED to `"es"`, so a caller who forgot the argument
   got Spanish glue around English words with no error. Nothing called it that way, so the default
   was removed rather than documented, and the third test above pins that forgetting is now an
   error. **Deferred, recorded not built (ruling 4 itself, not a gap):** multilingual gloss /
   cross-language realisation — explicitly out of scope, not forgotten.
+  Superseded 2026-11-28 (#7162): the deferral ends. This line still governs the paragraph in
+  the original; the paragraph in the translation language is `kg.para.two-paragraphs`.
 - `kg.read.aggregation-never-crosses-languages` — **[OK]** (#4839 closed 2026-09-26) the aggregation
   key is `(subject identity, verb, language)` (`readable.py:262`), so two claims that share a
   subject and verb but declare different languages land in different groups and are realised as
@@ -510,10 +518,10 @@ and tested, reachable from no screen.
   and `test_readable_representation.py::test_realises_aggregated_objects_and_places_in_english`
   (#4649 closed 2026-09-26; a bare test name is not a citation rule (d) can resolve). `render_aggregation` still returns a
   bare `str` by design: the claim ids travel on `Aggregation.claim_ids` and onto the composed
-  sentence (see `kg.read.every-sentence-sourced`). Not built: measured 2026-11-21, the entry
+  sentence (see `kg.read.every-sentence-sourced`). Not built: the entry
   path (`render_entry`, the only caller a route has) does not call `render_aggregation`; its own
-  `_render_group_sentence` keeps the objects and drops every place and every date, and joins
-  same-verb statements from anywhere in the list. The rules are now
+  `_render_group_sentence` keeps the objects and places each unit's place and date, and joins only
+  neighbouring units, four at most. The rules are
   `kg.para.run-is-neighbours` and `kg.para.run-keeps-each-date` (`kg-paragraph-realisation.md`).
 - `kg.read.every-sentence-sourced` — **[OK]** (#4840 closed 2026-09-26) every rendered sentence carries
   at least one claim id through to the click target, and provenance now survives aggregation:
@@ -542,6 +550,8 @@ and tested, reachable from no screen.
   literal "they". Not built: measured 2026-11-21, the full name is printed in 17 of 18
   sentences; and the last-word rule gives the wrong surname for a name with two. The rules are
   now `kg.para.name-once` and `kg.para.short-name-is-attested` (→ #6843).
+  Built since: `referring_expression` is removed; the entry path says the name in full once, then a recorded short
+  name or, where the table allows, no subject (`kg.para.name-once`); `render_aggregation` takes no short name.
 - `kg.read.lexicalisation` — **[MISSING]** (#4650) stage 4 — an (event-type, role) pair → a verb
   phrase in the claim's language, via a per-language table including the INVERSE map
   (`kg.read.recentred-on-page-entity` depends on this) and notarial first→third-person formulas.
@@ -701,9 +711,19 @@ own unit test** — which is exactly why this whole feature is headless-testable
      realisation is needed before committing to GF.
    - **SimpleNLG-ES** (Java, via server/bridge) — mature Spanish realiser if the ES rule tables prove
      too weak before GF is worth it.
-   NEVER translate a claim across languages — render each in its own (the `_en` fields are a
+   ~~NEVER translate a claim across languages — render each in its own (the `_en` fields are a
    pre-existing extraction-time translation, usable for an English rendering, not a license to
-   translate other languages).
+   translate other languages).~~
+   **Superseded 2026-11-28 (owner direction, #7162).** What replaces it: the realiser itself
+   still translates nothing and calls no model. A statement's translation is made before
+   realisation, by the recipe's `translate-statements` Step, and stored on the statement with
+   its producer and date (`kg.lang.translated-by-a-recipe-step`,
+   `kg.lang.translation-is-a-field-on-the-statement`). The pipeline realises the original
+   paragraph from the originals, each sentence in its statement's language, and a second
+   paragraph from the stored translations for the scope's target (`kg.para.two-paragraphs`).
+   A statement with no current translation appears in the second paragraph in its original
+   words, marked as untranslated; it is never translated on read. The `_en` fields become
+   `translation:en` entries of that record (`kg-entities-and-statements.md`, section G).
 
 `paragraph.py` already implements a thin slice of stages 3–6 for a single paragraph; this spec
 extends it stage by stage to entry/biography scale, each stage landed test-first.

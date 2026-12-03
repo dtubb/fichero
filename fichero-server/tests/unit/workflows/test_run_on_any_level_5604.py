@@ -180,14 +180,14 @@ def test_a_segment_is_given_its_current_reading(db, page, test_package):
     from fichero_server.workflows.tools.sources import segment_work_units
 
     line = _segment(db, page, "line", (0.0, 0.25, 1.0, 0.25))
-    write_readings(db, document_id=page.id, readings=[(line.id, "lo que dice la linea")], artifact_id=None,
-                   run_id="earlier-run", library_path=str(test_package))
+    [reading_id] = write_readings(db, document_id=page.id, readings=[(line.id, "lo que dice la linea")], artifact_id=None,
+                                  run_id="earlier-run", library_path=str(test_package))
 
     files, documents = segment_work_units(db, [line.id], str(test_package))
 
     assert documents[0]["id"] == page.id
     assert documents[0][SEGMENT_TARGET_KEY] == {"segment_id": line.id, "level": "line",
-                                                "text": "lo que dice la linea"}
+                                                "text": "lo que dice la linea", "input_reading_id": reading_id}
     assert documents[0]["page_content"] == "lo que dice la linea"
     from PIL import Image
 

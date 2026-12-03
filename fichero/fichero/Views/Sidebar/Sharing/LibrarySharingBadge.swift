@@ -41,7 +41,9 @@ struct LibrarySharingBadge: View {
                 .help(helpText(for: snapshot))
                 .accessibilityLabel(helpText(for: snapshot))
                 .popover(isPresented: $showPopover, arrowEdge: .bottom) {
-                    membersPopover
+                    // On the popover's own content: the failure comes from a
+                    // menu inside it, and it is the view on screen then.
+                    membersPopover.failureAlert($failurePrompt)
                 }
                 .sheet(isPresented: $showShareSheet) {
                     ShareLibrarySheet(library: library, usersStore: appState.usersStore)

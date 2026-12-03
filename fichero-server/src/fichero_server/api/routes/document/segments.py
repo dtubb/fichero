@@ -18,6 +18,7 @@ own body.
 from __future__ import annotations
 
 import logging
+import math
 import re
 import uuid
 from typing import Any, Literal, Optional
@@ -39,6 +40,13 @@ from fichero_server.api.routes.document.segment_conversion import (
 )
 from fichero_server.api.library_header import optional_library_path
 from fichero_server.api.routes.document.segment_inspect_rows import SegmentInspectRead, inspect_selection
+from fichero_server.api.routes.document.segment_representations import (
+    KNOWN_KINDS,
+    SegmentRepresentation,
+    UnknownRepresentationKind,
+    representations_of,
+    wanted_kinds,
+)
 from fichero_server.api.main import get_library_database, get_library_database_for_write, readable_documents
 from fichero_server.core.timeutil import utc_now
 from fichero_server.db import Database
@@ -63,6 +71,8 @@ from fichero_server.models.anchors import (
 )
 from fichero_server.models.knowledge import Annotation, ProvenanceKind
 from fichero_server.models.segments import (
+    effective_orientation,
+    segments_with_ancestors,
     TILE_SIZE,
     PassRead,
     ProvisionalSegmentIdError,
@@ -1905,12 +1915,12 @@ def _same_pass_and_document(db: Database, segment_ids: list[str]) -> dict[str, S
     `segment.merge` enforces, applied to every action that takes several
     segment ids together (#4923: "refusals from slices 3 and 4 apply to
     every new action")."""
+    found = {row.id: row for row in db.query_in(Segment, "id", segment_ids)}
     rows: dict[str, Segment] = {}
     for segment_id in segment_ids:
-        row = db.get(Segment, segment_id)
-        if not row:
+        if segment_id not in found:
             raise HTTPException(status_code=404, detail=f"Segment not found: {segment_id}")
-        rows[segment_id] = row
+        rows[segment_id] = found[segment_id]
     first = next(iter(rows.values()))
     for row in rows.values():
         if row.pass_id != first.pass_id or row.document_id != first.document_id:
@@ -2507,6 +2517,7 @@ def _copy_version_onto_row(row: Segment, target: "SegmentVersion") -> None:
     row.script_meta = target.script_meta
     row.direction_meta = target.direction_meta
     row.line_progression = target.line_progression
+    row.orientation = target.orientation
     row.doc_kind = f"{row.document_id}:{row.kind}"
     bbox_x, bbox_y, bbox_w, bbox_h, tile = bbox_and_tile_from_anchor(row.anchor)
     row.bbox_x, row.bbox_y, row.bbox_w, row.bbox_h, row.tile = bbox_x, bbox_y, bbox_w, bbox_h, tile
@@ -2623,6 +2634,8 @@ class SegmentAttributeUpdate(BaseModel):
     direction: Optional[str] = None
     #: A region's lines-or-columns succession (ltr, rtl, ttb, btt); refused on any other kind.
     line_progression: Optional[str] = None
+    #: Degrees clockwise the text is turned from upright, on a line or a region (`source.segment.text-orientation`).
+    orientation: Optional[float] = None
 
 
 class SegmentUpdateManyParams(BaseModel):
@@ -2785,6 +2798,15 @@ def _set_line_progression(row: Segment, value: str) -> None:
     row.line_progression = value
 
 
+def _set_orientation(row: Segment, value: float) -> None:
+    """A line's or a region's orientation, taken modulo 360 into [0, 360)."""
+    if row.kind not in ("line", "region"):
+        raise HTTPException(status_code=422, detail=f"orientation is a line's or a region's fact; segment {row.id!r} is a {row.kind}")
+    if not math.isfinite(value):
+        raise HTTPException(status_code=422, detail="orientation must be a finite number of degrees")
+    row.orientation = value % 360
+
+
 @action(
     "segment.update_many",
     SegmentUpdateManyParams,
@@ -2820,6 +2842,8 @@ def _action_segment_update_many(db: Database, params: SegmentUpdateManyParams, c
             row.kind_raw = item.kind_raw
         if item.line_progression is not None:
             _set_line_progression(row, item.line_progression)
+        if item.orientation is not None:
+            _set_orientation(row, item.orientation)
         if item.is_furniture is not None:
             _mark_furniture(row, item.is_furniture, item.left_out_reason)
         # The cascade's facts through the SAME writer `segment.update` uses, so a
@@ -4506,13 +4530,31 @@ def _action_convert_to_box(db: Database, params: SegmentConvertToBoxParams, ctx:
 
 
 class SegmentConvertLevelParams(BaseModel):
-    """`segment-editor.convert-level`: a region becomes a line, or a line a region."""
+    """`segment-editor.convert-level`: a region becomes a line, a line a region or a word, a word a line."""
 
     model_config = ConfigDict(extra="forbid")
 
     segment_ids: list[str] = Field(min_length=1, description="The segments to convert.")
-    to_kind: Literal["line", "region"] = Field(description="The level they become.")
+    to_kind: Literal["line", "region", "word"] = Field(description="The level they become.")
     expected_versions: dict[str, int] = Field(description="Each segment's version as last read, {segment_id: version}; a changed segment is refused.")
+    parent_segment_id: str | None = Field(
+        default=None, description="The line a line becomes a word of (required for line to word; refused otherwise).")
+
+
+#: The conversions Change Kind allows, (from, to): a signature drawn as a line is one word, and back.
+_CONVERSIONS = {("region", "line"), ("line", "region"), ("line", "word"), ("word", "line")}
+
+
+def _children_noun(kind: str, count: int) -> str:
+    return kind if count == 1 else f"{kind}s"
+
+
+def _children_held(db: Database, rows: list[Segment]) -> dict[str, int]:
+    held: dict[str, int] = {}
+    for child in db.query_in(Segment, "parent_segment_id", [row.id for row in rows]):
+        if child.deleted_at is None:
+            held[child.parent_segment_id] = held.get(child.parent_segment_id, 0) + 1
+    return held
 
 
 @action(
@@ -4525,8 +4567,10 @@ class SegmentConvertLevelParams(BaseModel):
 def _action_convert_level(db: Database, params: SegmentConvertLevelParams, ctx: ActionContext):
     """Change each segment's kind (`segment-editor.convert-level`); shape, id, readings and order entries are kept.
     A region becomes a line with a baseline along the lower third of its box; a line keeps its baseline as a region.
-    A region that holds lines is refused with "This region holds N lines; move or delete them first" (manager's ruling: no merge), as is a segment already at that level.
-    One action, one undo, all or nothing."""
+    A line becomes a word of the line named by `parent_segment_id`; a word becomes a line of the region its line sits in.
+    A segment that holds children (a region its lines, a line its words, a word its characters) is refused with
+    "This <kind> holds N <children>; move or delete them first" (manager's ruling: no merge), as is a segment already
+    at that level. One action, one undo, all or nothing."""
     _refuse_repeated_ids(params.segment_ids)
     rows: list[Segment] = []
     for segment_id in params.segment_ids:
@@ -4535,27 +4579,50 @@ def _action_convert_level(db: Database, params: SegmentConvertLevelParams, ctx: 
     already = [row.id for row in rows if row.kind == params.to_kind]
     if already:
         raise HTTPException(status_code=422, detail=f"already a {params.to_kind}: {already}")
-    if params.to_kind == "line":
-        not_regions = [row.id for row in rows if row.kind != "region"]
-        if not_regions:
-            raise HTTPException(status_code=422, detail=f"only a region becomes a line: {not_regions}")
-        held: dict[str, int] = {}
-        for child in db.query_in(Segment, "parent_segment_id", [row.id for row in rows]):
-            if child.deleted_at is None:
-                held[child.parent_segment_id] = held.get(child.parent_segment_id, 0) + 1
-        if held:
-            raise HTTPException(status_code=422, detail="; ".join(
-                f"This region holds {n} {'line' if n == 1 else 'lines'}; move or delete them first ({region_id})"
-                for region_id, n in held.items()))
-    elif any(row.kind != "line" for row in rows):
-        raise HTTPException(status_code=422, detail="only a line becomes a region")
+    wrong = [row.id for row in rows if (row.kind, params.to_kind) not in _CONVERSIONS]
+    if wrong:
+        raise HTTPException(status_code=422, detail=(
+            f"Change Kind makes a region a line, a line a region or a word, and a word a line; not a {params.to_kind}: {wrong}"))
+    if params.parent_segment_id is not None and params.to_kind != "word":
+        raise HTTPException(status_code=422, detail="parent_segment_id is only for a line becoming a word")
+    # A segment that holds children loses nothing: it is refused (a line becoming a region keeps its words).
+    holders = {("region", "line"): "line", ("line", "word"): "word", ("word", "line"): "character"}
+    child_rows = [row for row in rows if (row.kind, params.to_kind) in holders]
+    held = _children_held(db, child_rows) if child_rows else {}
+    if held:
+        kinds = {row.id: row.kind for row in child_rows}
+        raise HTTPException(status_code=422, detail="; ".join(
+            f"This {kinds[owner]} holds {n} {_children_noun(holders[(kinds[owner], params.to_kind)], n)};"
+            f" move or delete them first ({owner})"
+            for owner, n in held.items()))
+    new_parent: str | None = None
+    if params.to_kind == "word":
+        if not params.parent_segment_id:
+            raise HTTPException(status_code=422, detail="Choose the line this word belongs to (parent_segment_id)")
+        parent = db.get(Segment, params.parent_segment_id)
+        if parent is None or parent.deleted_at is not None or parent.kind != "line":
+            raise HTTPException(status_code=422, detail="A word goes under a line; the parent given is not a live line")
+        if any((parent.document_id, parent.pass_id) != (row.document_id, row.pass_id) for row in rows):
+            raise HTTPException(status_code=422, detail="The line must be on the same page and pass as the segments")
+        if parent.id in {row.id for row in rows}:
+            raise HTTPException(status_code=422, detail="A line cannot become a word of itself")
+        new_parent = parent.id
+
+    word_parent_ids = {row.parent_segment_id for row in rows if row.kind == "word" and row.parent_segment_id}
+    old_lines = {line.id: line for line in db.query_in(Segment, "id", word_parent_ids)} if word_parent_ids else {}
 
     audit_id = uuid.uuid4().hex
     after_versions = []
     for row in rows:
         snapshot_segment_version(db, row, deleted=False, actor=ctx.actor, audit_id=audit_id)
+        was = row.kind
         row.kind = params.to_kind
         row.doc_kind = f"{row.document_id}:{row.kind}"
+        if params.to_kind == "word":
+            row.parent_segment_id = new_parent
+        elif was == "word":
+            line = old_lines.get(row.parent_segment_id)
+            row.parent_segment_id = line.parent_segment_id if line is not None else None
         if params.to_kind == "line" and not row.baseline:
             y = row.bbox_y + row.bbox_h * 2 / 3
             row.baseline = [[row.bbox_x, y], [row.bbox_x + row.bbox_w, y]]
@@ -5113,16 +5180,28 @@ class SegmentAddBaselineParams(BaseModel):
     expected_versions: dict[str, int] = Field(description="Each line's version as last read, {segment_id: version}; a changed line is refused.")
 
 
-def proposed_baseline(rect: list[float], direction: str | None) -> list[list[float]]:
+def proposed_baseline(rect: list[float], direction: str | None, orientation: float | None = None) -> list[list[float]]:
     """A baseline through a box in its line's direction, for a person to drag onto the ink: a quarter of the way up
-    from the bottom of a horizontal line (where letters stand), down the middle of a vertical one."""
+    from the bottom of a horizontal line (where letters stand), down the middle of a vertical one.
+
+    `orientation` (`source.segment.text-orientation`) is the degrees clockwise the text is turned on the page: the
+    baseline is worked out upright, in the box's own frame, and carried to the page by that turn.
+    ponytail: the turn is taken to the nearest quarter, as a box says nothing about a tilt; a drawn baseline is exact."""
     x, y, w, h = rect
     if direction in ("ttb", "btt"):
-        top, bottom = [x + w / 2, y], [x + w / 2, y + h]
-        return [top, bottom] if direction == "ttb" else [bottom, top]
-    standing = y + h * 0.75
-    left, right = [x, standing], [x + w, standing]
-    return [right, left] if direction == "rtl" else [left, right]
+        points = [[0.5, 0.0], [0.5, 1.0]]
+        points = points if direction == "ttb" else points[::-1]
+    else:
+        points = [[0.0, 0.75], [1.0, 0.75]]
+        points = points[::-1] if direction == "rtl" else points
+    quarter = round(((orientation or 0) % 360) / 90) % 4
+    turn = (
+        lambda u, v: (u, v),
+        lambda u, v: (1 - v, u),
+        lambda u, v: (1 - u, 1 - v),
+        lambda u, v: (v, 1 - u),
+    )[quarter]
+    return [[x + a * w, y + b * h] for a, b in (turn(u, v) for u, v in points)]
 
 
 @action(
@@ -5157,6 +5236,7 @@ def _action_add_baseline(db: Database, params: SegmentAddBaselineParams, ctx: Ac
     shapes = [row for row in db.query(Segment, pass_id=rows[0].pass_id) if row.deleted_at is None]
     vertical, rungs = _lines_are_vertical(shapes, document), direction_rungs(db, document)
 
+    by_id = segments_with_ancestors(db, wanting)
     audit_id = uuid.uuid4().hex
     after_versions = []
     for row in wanting:
@@ -5164,7 +5244,7 @@ def _action_add_baseline(db: Database, params: SegmentAddBaselineParams, ctx: Ac
         _rid, text = counted.get("transcription") or next(iter(counted.values()), (None, ""))
         direction, _level = _direction_of(row, document, text, vertical, rungs)
         snapshot_segment_version(db, row, deleted=False, actor=ctx.actor, audit_id=audit_id)
-        row.baseline = [[round(x, 6), round(y, 6)] for x, y in proposed_baseline(list(row.anchor.rect), direction)]
+        row.baseline = [[round(x, 6), round(y, 6)] for x, y in proposed_baseline(list(row.anchor.rect), direction, effective_orientation(row, by_id))]
         row.metadata = {**(row.metadata or {}), "baseline": "estimated"}
         db.save(row)
         after_versions.append({"segment_id": row.id, "version": row.version})
@@ -6977,23 +7057,43 @@ class SegmentDetailResponse(BaseModel):
     #: The ids merged into this segment, directly or through a segment merged into it, and not put back by an undo
     #: since (`segment-editor.provenance-on-every-segment`).
     merged_from: list[str] = []
+    #: One answer for each kind named in `representations`, in the order asked; empty when none was asked for
+    #: (`segment.access.consumer-chooses`). A kind that cannot be given is listed as not available, with the reason.
+    representations: list[SegmentRepresentation] = []
 
 
 @router.get("/{segment_id}", response_model=SegmentDetailResponse)
-async def get_segment(
+@off_loop
+def get_segment(
     segment_id: str,
+    representations: Optional[str] = Query(
+        None,
+        description=(
+            "The representations to return with the segment, separated by commas: "
+            f"{', '.join(KNOWN_KINDS)}. `image-crop` is the segment's picture, cut on asking; `text` is the "
+            "transcription that counts. Only the kinds named are produced. Unset: none."
+        ),
+    ),
     db: Database = Depends(get_library_database),
 ) -> SegmentDetailResponse:
     """The live row for `segment_id`, resolving through `resolve_segment`
     when it has been forwarded (and saying so) -- never a silent
-    substitution."""
+    substitution. With `representations`, the kinds named come back beside it
+    (`segment.read.representations`)."""
     _assert_not_provisional_http(segment_id, what="segment_id")
+    try:
+        kinds = wanted_kinds(representations)
+    except UnknownRepresentationKind as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     row = db.get(Segment, segment_id)
     if not row:
         raise HTTPException(status_code=404, detail=f"Segment not found: {segment_id}")
     if row.deleted_at is None:
         [read] = _with_texts(db, [row], [segment_read_from_row(row)])
-        return SegmentDetailResponse(segment=read, resolved_from_forwarding=False, merged_from=merged_from(db, row))
+        return SegmentDetailResponse(
+            segment=read, resolved_from_forwarding=False, merged_from=merged_from(db, row),
+            representations=representations_of(db, row, read, kinds),
+        )
 
     resolved = resolve_segment(db, segment_id)
     live_id = primary_live_segment_id(resolved)
@@ -7011,4 +7111,9 @@ async def get_segment(
         resolved_from_forwarding=(live_id != segment_id),
         trail=resolved.trail,
         merged_from=merged_from(db, live_row),
+        representations=representations_of(db, live_row, read, kinds),
     )
+
+
+# The actions built on the ones above; importing them here registers them wherever these are.
+from fichero_server.api.routes.document import segment_copy, segment_cut_into, segment_rename  # noqa: E402, F401

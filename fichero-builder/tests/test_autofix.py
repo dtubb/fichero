@@ -3,7 +3,9 @@ pinned copies over a worktree's head; a stale allowlist entry is fixable by the 
 its red carries the exact command; a missing Spec-change trailer and stale generated files carry theirs."""
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 import subprocess
 import sys
 
@@ -121,6 +123,22 @@ def test_precheck_runs_the_pinned_guards_over_the_head_and_a_stale_entry_red_car
     assert len(_g(lane, "worktree", "list").splitlines()) == 1, "the scratch tree is gone"
     assert cli.main(["precheck", str(lane), "--pinned", str(world / "pinned"), "--state", str(journal.STATE)]) == 0
     assert "all green" in capsys.readouterr().out
+
+
+def test_precheck_runs_only_the_guards_the_diff_can_affect_when_the_pinned_config_says_so(world):
+    """local.speed.guards-by-declared-inputs: the worker's own prediction selects guards like the ladder (guards_by_diff + guard_inputs)."""
+    lane, toml = world / "lane", world / "pinned" / "harness.toml"
+    (lane / "new.py").write_text("")  # makes the embed guard red if it runs
+    _g(lane, "add", "."), _g(lane, "commit", "-qm", "add a module")
+    rc, said = _precheck(world)
+    assert rc == 1 and "embed filelist is STALE" in said, "off (the default): every guard runs"
+    toml.write_text(toml.read_text() + 'guards_by_diff = true\n[check.guard_inputs]\ncheck_known = ["a.swift", "b.swift", "scripts"]\n'
+                    'check_spec_acceptance = ["spec.md", "scripts"]\ncheck_engine_embed_filelist = ["embed.txt", "scripts"]\n')
+    rc, said = _precheck(world)
+    assert rc == 0, said
+    _g(lane, "rm", "-q", "b.swift"), _g(lane, "commit", "-qm", "drop b")  # an input of check_known (and a deletion, which `names` does not list)
+    rc, said = _precheck(world)
+    assert rc == 1 and "drop from the set" in said and "STALE" not in said, said
 
 
 def test_a_pinned_guard_edit_that_is_not_only_removed_entries_is_still_judged_by_the_pinned_copy(world):
@@ -351,3 +369,92 @@ def test_uncommitted_tracked_edits_survive_every_class_and_the_red_goes_to_the_w
     assert _g(w, "rev-parse", "HEAD") == head and "Spec-change" not in _g(w, "log", "-1", "--format=%B")
     assert (w / "other.txt").read_text() == "worker's edit\n" and (w / "scripts" / "ratchet.json").read_text() == '{"n": 9}\n'
     assert _g(w, "status", "--porcelain").splitlines() == ["M other.txt", "M  scripts/ratchet.json"]
+
+
+def test_a_guard_baseline_a_step_only_shrank_judges_the_train_and_a_grown_one_stays_pinned(world):
+    """2026-11-27 train 192930: seg-finish (#7077) removed the entries it fixed from scripts/check_spec_app_evidence_baseline.json; the
+    train's guards rung laid the PINNED copy over it and the stale entries failed the guard. Fewer entries is stricter: the step's copy
+    judges; a grown baseline is still replaced by the pinned one."""
+    lane, pinned, f = world / "lane", world / "pinned", "scripts/check_spec_app_evidence_baseline.json"
+    full = {"engine_only": ["a.md::x", "a.md::y"]}
+    for d in (lane, pinned):
+        (d / f).write_text(json.dumps(full))
+    for d in (lane, pinned):
+        _g(d, "add", f), _g(d, "commit", "-qm", "baseline")
+    since = _g(lane, "rev-parse", "HEAD").strip()
+    cfg = check_tool.load(pinned)
+
+    def judged(entries):
+        _g(lane, "checkout", "-q", since)
+        (lane / f).write_text(json.dumps({"engine_only": entries}))
+        _g(lane, "commit", "-qam", "edit the baseline")
+        head = _g(lane, "rev-parse", "HEAD").strip()
+        stricter = check_tool.stricter_files(lane, since, head, cfg, pinned)  # the train's guards rung (train.py)
+        tree = check_tool._scratch_tree(lane, head, pinned, cfg, stricter_from_head=stricter)
+        try:
+            return stricter, json.loads((Path(tree) / f).read_text())["engine_only"]
+        finally:
+            check_tool.drop_tree(lane, tree)
+    assert judged(["a.md::x"]) == ((f,), ["a.md::x"]), "shrunk: the step's copy judges"
+    assert judged(["a.md::x", "a.md::y", "a.md::z"]) == ((), ["a.md::x", "a.md::y"]), "grown: the pinned copy judges"
+
+
+# #7166: an approved cut of a guard's in-script ratchet counts failed the guards rung, which runs the pinned copy
+def test_a_ratchet_count_only_lowered_in_a_known_literal_is_stricter_and_passes_the_guards_rung(world):
+    counts = "import sys\nKNOWN_COUNTS = {\n    'a.swift': 3,\n    'b.swift': 2,\n}\nsys.exit(0)\n"
+    lane, pinned = world / "lane", world / "pinned"
+    (lane / "scripts" / "check_counts.py").write_text(counts)
+    _g(lane, "add", "."), _g(lane, "commit", "-qm", "counts")
+    _g(lane, "push", "-q", "origin", "HEAD:integration"), _g(pinned, "pull", "-q")
+    ok = counts.replace("'a.swift': 3", "'a.swift': 1").replace("'b.swift': 2,\n", "")
+    assert autofix.allowlist_only_removed("scripts/check_x.py", counts, ok)
+    assert autofix.allowlist_only_removed("scripts/check_x.py", counts, counts.replace("'a.swift': 3", "'a.swift': 0"))
+    assert not autofix.allowlist_only_removed("scripts/check_x.py", counts, counts.replace("'a.swift': 3", "'a.swift': 4")), "a raised count"
+    assert not autofix.allowlist_only_removed("scripts/check_x.py", counts, counts.replace("'a.swift': 3", "'a.swift': -1")), "a negative count"
+    assert not autofix.allowlist_only_removed("scripts/check_x.py", counts, counts.replace("'a.swift'", "'c.swift'")), "a renamed key"
+    assert not autofix.allowlist_only_removed("scripts/check_x.py", counts.replace("KNOWN_COUNTS", "BASELINE"), ok.replace("KNOWN_COUNTS", "BASELINE"))
+    assert not autofix.allowlist_only_removed("scripts/check_x.py", counts, counts.replace("'a.swift': 3", "'a.swift': 1, 'a.swift': 5").replace("    'b.swift': 2,\n", "")), "a repeated key: the later, raised count wins"
+    assert not autofix.allowlist_only_removed("scripts/check_x.py", counts, counts.replace("    'a.swift': 3,\n    'b.swift': 2,\n", "    'b.swift': 2,\n    'a.swift': 3,\n")), "a reorder is not a cut"
+    (lane / "scripts" / "check_counts.py").write_text(ok)
+    _g(lane, "commit", "-qam", "lower the counts")
+    cfg = check_tool.load(pinned)
+    assert check_tool.stricter_files(lane, "origin/integration", "HEAD", cfg, pinned) == ("scripts/check_counts.py",)
+
+
+def test_the_precheck_runs_the_ready_check_in_the_scratch_tree_and_a_red_names_it(world):
+    """local.speed.worker-predicts-red-before-done: `ready` (the trailer and commit-count checks) is a cheap rung of the ladder too."""
+    lane = world / "lane"
+    toml = world / "pinned" / "harness.toml"
+    toml.write_text(toml.read_text() + f'ready = ["{sys.executable}", "-c", "import sys; print(\'FAIL: abc has no Written-By trailer\'); sys.exit(1)"]\n')
+    (lane / "x.txt").write_text("x")
+    _g(lane, "add", "."), _g(lane, "commit", "-qm", "a change")
+    rc, said = _precheck(world)
+    assert rc == 1 and "FAIL: ready" in said and "has no Written-By trailer" in said, said
+    toml.write_text(toml.read_text().replace("sys.exit(1)", "sys.exit(0)"))
+    rc, said = _precheck(world)
+    assert rc == 0 and "FAIL: ready" not in said, said
+
+
+def test_a_dependency_bump_with_an_approved_pyproject_change_passes_the_requirements_guard_and_an_unapproved_one_stays_pinned(world):
+    """deps-7064: pyproject.toml + requirements.txt bumped together; the guard read the PINNED pyproject against head's requirements.txt and
+    stayed red after the manager's approve. An approved (maintainer) pyproject change is head's copy under the guards; unapproved is refused."""
+    lane, pinned = world / "lane", world / "pinned"
+    guard = "import sys\nsys.exit(0 if open('pyproject.toml').read() == open('requirements.txt').read() else 1)\n"
+    (lane / "pyproject.toml").write_text("pin>=1\n"), (lane / "requirements.txt").write_text("pin>=1\n"), (lane / "scripts" / "check_pins.py").write_text(guard)
+    (lane / "harness.toml").write_text((lane / "harness.toml").read_text().replace('["scripts/", "harness.toml"]', '["scripts/", "harness.toml", "pyproject.toml"]') + 'rungs = ["guards"]\n')
+    _g(lane, "add", "."), _g(lane, "commit", "-qm", "pins")
+    _g(lane, "push", "-q", "origin", "HEAD:integration"), _g(pinned, "pull", "-q")  # a fast-forward: no divergent-branch config needed
+    since = _g(lane, "rev-parse", "HEAD").strip()
+    for f in ("pyproject.toml", "requirements.txt"):
+        (lane / f).write_text("pin>=2\n")
+    _g(lane, "commit", "-qam", "bump the pin")
+    head = _g(lane, "rev-parse", "HEAD").strip()
+    cfg = check_tool.load(pinned)
+    refused = check_tool.run_ladder(lane, since, head, pinned, [], jail_required=False)
+    assert refused["failed"] == "pinned-checks"
+    cfg_files = check_tool._overlay_files(pinned, cfg, (), ())
+    assert "pyproject.toml" in cfg_files, "unapproved: the pinned copy is laid over"
+    approved = check_tool._overlay_files(pinned, cfg, (), ("pyproject.toml",))
+    assert "pyproject.toml" not in approved and "scripts/check_pins.py" in approved, "approved: head's pyproject, the guard script stays pinned"
+    r = check_tool.run_ladder(lane, since, head, pinned, [], jail_required=False, maintainer=True)
+    assert r["ok"] and [x["name"] for x in r["rungs"]][-1] == "guards", r

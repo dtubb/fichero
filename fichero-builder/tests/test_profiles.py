@@ -71,6 +71,11 @@ def test_the_trailer_names_the_model_by_its_display_name_from_models_display_and
 def test_the_common_prompt_says_small_commits_and_only_added_commits_after_done():
     """local.step.small-commits-one-landing: every worker hears it, whatever its role."""
     text = profiles.assemble(ROOT, **RUN)
-    for words in ("commit each logical change by itself", "After your first DONE only add commits", "never amend, squash or rebase",
+    for words in ("commit each logical change by itself", "After your first DONE only add commits", "never amend or squash", "Before any DONE, rebase onto the land branch", "never a merge",
                   "A step lands whole"):
         assert words in text, words
+
+
+def test_a_context_suffixed_alias_takes_its_base_models_display_name():
+    """2026-11-27: maintainer-fable runs `claude-fable-5-2[1m]`; its trailer said that id, and review refused 11 commits."""
+    assert profiles.trailer("claude-fable-5-2[1m]", "Claude Code").startswith("Written-By: Claude Fable 5.2 using Claude Code")

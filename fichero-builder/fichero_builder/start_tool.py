@@ -44,6 +44,12 @@ def _hook_cmd(root, worktree, scratch, bound: tuple[int, str] | None = None) -> 
     return " ".join(shlex.quote(str(x)) for x in argv)
 
 
+def token_file(workroot) -> Path | None:
+    """<workroot>/.claude-token: the worker's `claude setup-token` (owner 2026-11-27). Only its path is ever handled here; the worker's
+    own shell reads it (`export CLAUDE_CODE_OAUTH_TOKEN="$(cat <path>)"`)."""
+    return Path(workroot) / ".claude-token" if workroot else None
+
+
 def find_claude(*homes) -> str | None:
     """claude on PATH, else <home>/.local/bin/claude for each home given (sudo -u keeps HOME as the owner's, so the caller
     passes the workroot too, #6466); a dangling link is skipped."""
@@ -82,7 +88,7 @@ _READ_PROMPT = 'export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CO
 
 
 def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_bin: str = "claude", *, role: str | None = None,
-            stack: str | None = None, project: str | None = None) -> list[str]:
+            stack: str | None = None, project: str | None = None, effort: str | None = None) -> list[str]:
     """Write settings.json, mcp.json under `scratch` and the commit-msg hook in the clone; return claude's argv, whose
     --append-system-prompt is the assembled common + role + stack + project (profiles.assemble)."""
     root, worktree, scratch = Path(root), Path(worktree), Path(scratch)
@@ -96,6 +102,8 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
     settings = {"skipDangerousModePermissionPrompt": True, "hooks": {
         "PreToolUse": [{"matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit", "hooks": [hook]}],
         "PostToolUse": [handoff], "Stop": [handoff]}}
+    if effort:  # the adapter's "effort" answer: the row decides, the builder sets neither --effort nor CLAUDE_CODE_EFFORT_LEVEL
+        settings[adapters.ClaudeCode.effort_key] = effort
     (scratch / "settings.json").write_text(json.dumps(settings, indent=1))
     # the worker's git must open owner-made trees (the engine repo, the ladder's scratch worktrees) or every call there dies with
     # "dubious ownership" (first real check, 2026-11-01): _READ_PROMPT exports safe.directory=* into the worker's own environment.
@@ -125,6 +133,7 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
                                role=role, stack=stack, project=project, servers=list(servers)))  # a file, never the text on tmux's line
     claude = [claude_bin, "--dangerously-skip-permissions", "--model", model, "--settings", str(scratch / "settings.json"),
               "--setting-sources", "", "--strict-mcp-config", f"--mcp-config={scratch / 'mcp.json'}"]  # =form: --mcp-config is variadic and would swallow the brief
-    if "PYTEST_ADDOPTS" in os.environ:  # #6869: set by queue.real_procs.start for the lane; a window in a running tmux server gets the server's environment, not ours
-        claude = ["env", *(f"{k}={os.environ[k]}" for k in ("TMPDIR", "PYTEST_ADDOPTS") if k in os.environ), *claude]
+    # #7171: ENABLE_TOOL_SEARCH=false keeps the index's tools in the first turn's tool list, not behind a tool search.
+    # #6869: PYTEST_ADDOPTS is set by queue.real_procs.start for the lane; a window in a running tmux server gets the server's environment, not ours
+    claude = ["env", "ENABLE_TOOL_SEARCH=false", *(f"{k}={os.environ[k]}" for k in ("TMPDIR", "PYTEST_ADDOPTS") if k in os.environ), *claude]
     return ["sh", "-c", _READ_PROMPT, "sh", str(scratch / "prompt.md"), brief, *claude]  # the brief stays the first user message

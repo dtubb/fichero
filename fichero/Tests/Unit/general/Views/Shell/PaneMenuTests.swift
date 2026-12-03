@@ -17,6 +17,27 @@ struct PaneMenuTests {
         #expect(PaneMenuEntries.buttonIcon(nil) != "plus")
     }
 
+    @Test("any pane with a parent in its path has ↑ to it, not only Source")
+    func upToTheParentInEveryPane() {
+        let library = PaneCrumb(id: "lib", title: "Marshall", icon: "books.vertical")
+        let folder = PaneCrumb(id: "f", title: "1933", icon: "folder")
+        let page = PaneCrumb(id: "p", title: "Hoja 1", icon: "photo")
+        #expect(PaneHeadUp.parent(of: [library, folder], canNavigate: true)?.id == "lib")
+        #expect(PaneHeadUp.parent(of: [library, folder, page], canNavigate: true)?.id == "f")
+        #expect(PaneHeadUp.parent(of: [library], canNavigate: true) == nil, "the top has nowhere to go up to")
+        #expect(PaneHeadUp.parent(of: [library, folder], canNavigate: false) == nil, "a head that cannot navigate")
+        let alwaysThere = PaneCrumb(
+            id: PaneCrumb.libraryPrefix + LibraryManager.globalLibraryId.uuidString, title: "Global", icon: "books.vertical"
+        )
+        #expect(
+            PaneHeadUp.parent(of: [alwaysThere, folder], canNavigate: true) == nil,
+            "the always-there project's root is never a ↑ target: selecting it routes back to Sources"
+        )
+        var fixed = library
+        fixed.isNavigable = false
+        #expect(PaneHeadUp.parent(of: [fixed, folder], canNavigate: true) == nil, "a parent that cannot be shown")
+    }
+
     @Test("Focus on Pane for the pane chosen on; Leave Focus while that very pane is in Focus")
     func focusEntry() {
         let mine = UUID(), other = UUID()

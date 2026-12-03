@@ -114,6 +114,19 @@ struct EngineTransportModeTests {
         #expect(mode == nil)
     }
 
+    /// The Dev Local app (unsandboxed) dialled /var/folders/…/T/fichero.sock, which no engine binds; it reached the dev
+    /// engine only through a hand-made symlink (2026-11-28). Unsandboxed, it is the container path the engine binds.
+    @Test("unsandboxed, the socket is the container tmp the dev engine binds; sandboxed, the sandbox's tmp")
+    func socketPathFollowsTheSandbox() {
+        #expect(EngineConfig.udsSocketPath(
+            sandboxed: false, temporaryDirectory: "/var/folders/xx/T/", home: "/Users/Shared/test-home", bundleId: "app.fichero.fichero"
+        ) == "/Users/Shared/test-home/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock")
+        #expect(EngineConfig.udsSocketPath(
+            sandboxed: true, temporaryDirectory: "/Users/Shared/test-home/Library/Containers/app.fichero.fichero/Data/tmp/",
+            home: "/Users/Shared/test-home/Library/Containers/app.fichero.fichero/Data", bundleId: "app.fichero.fichero"
+        ) == "/Users/Shared/test-home/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock")
+    }
+
     @Test("socket path stays well under the ~104-byte sun_path limit")
     func socketPathIsShortEnough() {
         // AF_UNIX `sun_path` is ~104 bytes; a path at/over that fails to bind.

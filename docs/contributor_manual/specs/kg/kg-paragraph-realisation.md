@@ -40,6 +40,11 @@ phrasing, and a verb with no inverse keeps its true subject; the paragraph lives
 each sentence is in its source's language; ordering is by time unless the reader chooses by
 source; doubt reads as words and as how many sources agree, never as a bare number.
 
+Changed by the owner's direction of 2026-11-28 (#7162): "each sentence is in its source's
+language" now describes the paragraph in the original, which stays the record. A project or
+collection with a translation language gets a second paragraph in that language, realised from
+the translations stored on the statements and shown with the first (section I).
+
 ## Measured (2026-11-21, a synthetic evaluation set, no archive data)
 
 One invented person with 21 statements, shaped like the engine's rows: day, month, year, span,
@@ -138,7 +143,8 @@ What the renderer does today, checked in the code:
   others, [Multilingual access to cultural heritage content](https://aclanthology.org/W13-2715/)
   (LaTeCH 2013), did it for museum records. Adopted now: the plan is language-neutral, so a
   grammar can replace a table later without touching the stages before it. Not adopted now: a
-  grammar; the rulings ask for the source language only.
+  grammar. The paragraph in the translation language (section I, #7162) uses the same plan and
+  the target's table, not a grammar.
 
 ## Words
 
@@ -161,7 +167,7 @@ no words; only the last two read a language's table.
 | Stage | Takes | Gives | Today |
 |---|---|---|---|
 | 1 Select | the name, its statements | statements to say, each with its role; the mention list | role built; no filter |
-| 2 Unite | selected statements, `contradicts` links | units: same statement from several sources; one passage's two halves; a dispute | objects merged; nothing else |
+| 2 Unite | selected statements, `contradicts` links | units: same statement from several sources; one passage's two halves; a dispute | built |
 | 3 Order | units | units by time (or by source), undated last | built by time only |
 | 4 Group | ordered units | sentences: a run of one verb joins; everything else stands alone | merges across the whole list |
 | 5 Qualify | each unit | its date, place, state, doubt as values, with their basis | not built |
@@ -181,6 +187,11 @@ no words; only the last two read a language's table.
   `claim:<id>:<field>`, `entity:<id>`, `table:<language>:<key>`, `punctuation`.
 - **`also_mentioned_in[]`**: `claim_id`, `text`, `document_id`, for the mention list.
 - **`ordering`** (a query value, `time` or `source`), echoed in the answer.
+- **`translation`** (#7162): null when the scope has no translation language; otherwise `target`,
+  `paragraph` and `sentences[]` of the same shape, each clause with `translation_state`
+  (`machine`, `corrected`, `stale`, `none`). A segment origin there is one of
+  `claim:<id>:translation:<target>:<field>`, `claim:<id>:<field>` (an untranslated part),
+  `entity:<id>`, `table:<language>:<key>`, `punctuation`.
 
 ## Behaviors
 
@@ -260,20 +271,28 @@ held, never finer. A statement with no stored level is said to the year.
 | worked out, not read (`basis` inferred) | the date, then "(fecha inferida)" | the date, then "(date inferred)" |
 | none | under "Sin fecha conocida:" at the end | under "Undated:" at the end |
 
-- `kg.para.date-at-stored-level` — **[GAP]** (#6773, → #6837) every dated statement's clause
+- `kg.para.date-at-stored-level` — **[PARTIAL]** (#6773, → #6837) every dated statement's clause
   states its date in the sentence's language at the level held: a year-level statement stored
   as 1 January never reads as a day; a month never gains a day. The sentence says the date
   normalised at that level; the form written on the page is kept in `date.as_written` and the
   app shows it on hover (owner ruling 2026-11-21, G3). Today no sentence has a date
   (0 of 18). Test (to write): `test_each_level_reads_as_its_row_of_the_table`.
-- `kg.para.date-bound-and-about` — **[GAP]** (#6773, → #6837) a bound and an approximate date
+  Built: on the entry path for a language with a table that holds `dates`, the clause says the date at its level. Test:
+  `fichero-server/tests/unit/knowledge/test_paragraph_dates.py::test_each_level_reads_as_its_row_of_the_table`.
+  Not built: the app's hover showing `date.as_written`.
+- `kg.para.date-bound-and-about` — **[OK]** (#6773, → #6837) a bound and an approximate date
   read as the table's rows, and a date whose basis is `inferred` is followed by the table's
   "inferred" words; a bound is never said as a date. Test (to write):
   `test_a_bound_and_an_about_date_never_read_as_exact`.
-- `kg.para.date-leads-the-sentence` — **[GAP]** (#4648, → #6837) a sentence of one unit opens
+  Built: the bound and about rows and the inferred words. Test:
+  `fichero-server/tests/unit/knowledge/test_paragraph_dates.py::test_a_bound_and_an_about_date_never_read_as_exact`.
+- `kg.para.date-leads-the-sentence` — **[OK]** (#4648, → #6837) a sentence of one unit opens
   with its date, so the paragraph reads as a chronology and consecutive sentences do not open
   with the name; in a joined sentence each object's date follows it in brackets.
   Test (to write): `test_a_single_unit_sentence_opens_with_its_date`.
+  Built: a one-unit sentence opens with its date; a joined sentence follows each object with its date. Tests:
+  `fichero-server/tests/unit/knowledge/test_paragraph_dates.py::test_a_single_unit_sentence_opens_with_its_date`,
+  `test_a_joined_sentence_follows_each_object_with_its_own_date`.
 - `kg.para.order-by-time` — **[PARTIAL]** (#4648, → #6837) units are ordered by the earliest
   bound of their date, then source document, then position in it, then id; undated units come
   last under the table's "undated" words; `ordering=source` orders by document, page and
@@ -282,24 +301,34 @@ held, never finer. A statement with no stored level is said to the year.
   (`fichero-server/tests/unit/knowledge/test_readable_representation.py::test_render_entry_orders_by_date_then_created_at_then_id`).
   Not built: the undated lead-in, the query value, the by-source order on the route.
   Test (to write): `test_undated_units_come_last_under_their_own_words`.
+  Built: the undated lead-in, said once before the first undated sentence that follows a dated one
+  (`fichero-server/tests/unit/knowledge/test_paragraph_dates.py::test_undated_units_come_last_under_their_own_words`).
+  Not built: the query value, the by-source order on the route, the tie-break by source document and position.
 
 ### D. Where
 
-- `kg.para.place-stated-once` — **[GAP]** (#6773, → #6838) a statement's place
+- `kg.para.place-stated-once` — **[OK]** (#6773, → #6838) a statement's place
   (`claim_location`, else its first place value's label) is said in its clause unless the
   object already says it; a place that qualifies several clauses of one sentence is said once
   and its segment names every statement it qualifies. Today no place is said unless the object
   holds it (0 of 6). The prototype named only some of the statements on a shared place, which
   is why this line says "every". Test (to write): `test_a_place_is_said_once_and_names_all_it_qualifies`.
-- `kg.para.place-says-its-basis` — **[GAP]** (#6773, → #6838) a place read in the statement's
+  Built: on the entry path for a language with a table that holds `places`, a clause says its place after its object unless the object holds it; a merged sentence says a place every statement has once at the end, its segment naming every statement; when the statements' places differ, each object is followed by its own. Tests:
+  `fichero-server/tests/unit/knowledge/test_paragraph_places.py::test_a_place_is_said_once_and_names_all_it_qualifies`, `test_a_place_not_every_statement_shares_follows_its_own_object`, `test_two_places_each_follow_their_own_object`.
+- `kg.para.place-says-its-basis` — **[OK]** (#6773, → #6838) a place read in the statement's
   own sentence is said plainly; a place that is only where the document was drawn up
   (`basis` source-anchored) is said as the document's place, in the table's words, never as
   where the event happened; an inferred place carries the table's "inferred" words; a place
   given relative to another is said as written. Test (to write):
   `test_a_documents_place_is_not_said_as_the_events_place`.
-- `kg.para.place-links-its-name` — **[GAP]** (#6773, → #6838) when the place is a known name,
+  Built: the document's place, the inferred words and the relative place as written. Tests:
+  `fichero-server/tests/unit/knowledge/test_paragraph_places.py::test_a_documents_place_is_not_said_as_the_events_place`, `test_a_place_given_relative_to_another_is_said_as_written`.
+- `kg.para.place-links-its-name` — **[PARTIAL]** (#6773, → #6838) when the place is a known name,
   `place.entity_id` holds it so the app can open that name. Test (to write):
   `test_a_known_place_carries_its_entity_id`.
+  Built: `place.entity_id` is the one entity whose canonical name is the place's label, else null; an entry's places are looked up in one query. Tests:
+  `fichero-server/tests/unit/knowledge/test_paragraph_places.py::test_a_known_place_carries_its_entity_id`, `test_every_place_of_an_entry_is_looked_up_in_one_call`, `test_a_real_entry_links_one_known_place_and_not_a_shared_name`.
+  Not built: the app's link; the app does not open a place from `place.entity_id`.
 
 ### E. How sure
 
@@ -314,54 +343,96 @@ Doubt is decided in this order, and the first rule that fits is the only one use
 | 5 | one document, and it is tentative or its measured band is low | ", al parecer," / ", apparently," and "(una sola fuente)" / "(one source only)" | `one_source_unsure` |
 | 6 | anything else | said plainly | `none` |
 
-- `kg.para.doubt-is-attribution` — **[GAP]** (#4751, → #6839) rule 5: a single-source statement
+- `kg.para.doubt-is-attribution` — **[OK]** (#4751, → #6839) rule 5: a single-source statement
   that is tentative, or whose confidence has the source `measured` and falls in the engine's
   low band, is never said as plain fact; it takes the table's hedge and its one-source words.
-  Test (to write): `test_a_single_unsure_statement_is_hedged_and_attributed`.
-- `kg.para.no-figure-no-hedge` — **[GAP]** (#4751, → #6839) a confidence that was not measured
+  Test (in `test_paragraph_doubt.py`): `test_a_single_unsure_statement_is_hedged_and_attributed`.
+  Built: the low band is below 0.4, the low edge of `ConfidenceBand.band(for:)` (the engine has no
+  band of its own); the hedge follows the subject (or closes a statement said as its stored text)
+  and the one-source words follow the object; in a merged group an unsure object is a sentence of
+  its own. Tests: `fichero-server/tests/unit/knowledge/test_paragraph_doubt.py::test_a_single_unsure_statement_is_hedged_and_attributed`,
+  `test_an_unsure_object_is_not_joined_into_a_plain_sentence`, `test_a_hedge_is_served_by_the_route`.
+- `kg.para.no-figure-no-hedge` — **[OK]** (#4751, → #6839) a confidence that was not measured
   (no source, or `default`) changes no word: the stored 0.5 a statement is born with is not a
-  doubt (`kg.confidence.no-made-up-figure`). No number is ever printed. Test (to write):
+  doubt (`kg.confidence.no-made-up-figure`). No number is ever printed. Test (in `test_paragraph_doubt.py`):
   `test_an_unmeasured_figure_changes_no_word`.
-- `kg.para.sources-are-counted-in-words` — **[GAP]** (#4751, → #6839) rule 4: the count is of
+  Built: a confidence whose source is anything but `measured` is not read. Test:
+  `fichero-server/tests/unit/knowledge/test_paragraph_doubt.py::test_an_unmeasured_figure_changes_no_word`.
+- `kg.para.sources-are-counted-in-words` — **[OK]** (#4751, → #6839) rule 4: the count is of
   distinct source documents, in words from the table up to twelve, and `sources` holds the
-  number. Test (to write): `test_two_documents_read_as_two_sources`.
-- `kg.para.dispute-states-both` — **[GAP]** (#4751, → #6839) rule 3: two statements joined by
+  number. Test (in `test_paragraph_doubt.py`): `test_two_documents_read_as_two_sources`.
+  Built: the count follows the object in the table's `sources` words, in digits past twelve; in a
+  joined sentence each object counts its own documents. Test:
+  `fichero-server/tests/unit/knowledge/test_paragraph_doubt.py::test_two_documents_read_as_two_sources`.
+- `kg.para.dispute-states-both` — **[OK]** (#4751, → #6839) rule 3: two statements joined by
   a `contradicts` link are one sentence that says what they share once and what differs twice,
   each with the table's attribution, in source order ("… el 14 de marzo de 1702 según una
   fuente y en 1704 según otra"); neither is dropped or preferred. Only a stored link makes a
-  dispute; the renderer never infers one. Test (to write):
+  dispute; the renderer never infers one. Test (in `test_paragraph_doubt.py`):
   `test_a_dispute_is_one_sentence_with_both_readings`.
-- `kg.para.person-decision-is-plain` — **[GAP]** (#4751, → #6839) rule 2 outranks 3 to 5: a
-  statement a person confirmed carries no hedge whatever its figure. Test (to write):
+  Built: the pieces both readings open with (subject, verb, object, place, date, in that order)
+  are said once and the rest of each follows with the table's attribution; each statement is its
+  own clause with `doubt` `disputed`; a statement a person decided, or two in a language with no
+  doubt words, makes no dispute. Tests: `fichero-server/tests/unit/knowledge/test_paragraph_doubt.py::test_a_dispute_is_one_sentence_with_both_readings`,
+  `test_a_confirmed_statement_in_a_dispute_is_said_plainly`, `test_a_dispute_is_served_by_the_route`.
+- `kg.para.person-decision-is-plain` — **[OK]** (#4751, → #6839) rule 2 outranks 3 to 5: a
+  statement a person confirmed carries no hedge whatever its figure. Test (in `test_paragraph_doubt.py`):
   `test_a_confirmed_statement_is_never_hedged`.
+  Built: a statement curated, or with `epistemic_status` confirmed, takes no hedge and no count.
+  Tests: `fichero-server/tests/unit/knowledge/test_paragraph_doubt.py::test_a_confirmed_statement_is_never_hedged`,
+  `test_a_confirmed_statement_in_a_dispute_is_said_plainly`.
 
 ### F. Fewer, better sentences
 
-- `kg.para.same-statement-one-clause` — **[PARTIAL]** (#3808, → #6840) statements with the same
+- `kg.para.same-statement-one-clause` — **[OK]** (#3808, → #6840) statements with the same
   subject entity, verb, object, date and language are one unit and one clause naming all of
   them. Built: identical objects are listed once and every id kept
   (`fichero-server/tests/unit/knowledge/test_readable_representation.py::test_render_entry_merge_keeps_every_source_claim_id_in_order`).
-  Not built: the date in the key (today two sources with different dates collapse into one
-  sentence that says neither). Test (to write):
-  `test_same_statement_different_date_is_two_units`.
-- `kg.para.one-passage-one-sentence` — **[GAP]** (#3808, → #6840) two statements with the same
+  Test (in `test_paragraph_units.py`): `test_same_statement_different_date_is_two_units`.
+  Built: the date as the language's table says it is in the key, so the same object with two
+  dates is two clauses, each with its own date, and the same object and date from two documents
+  is one clause naming both; a unit unsure on one source is a sentence of its own. Tests:
+  `fichero-server/tests/unit/knowledge/test_paragraph_units.py::test_an_unsure_statement_of_another_date_is_said_apart_from_the_plain_one`,
+  `test_two_dates_of_one_statement_are_two_clauses_on_the_route`.
+- `kg.para.one-passage-one-sentence` — **[OK]** (#3808, → #6840) two statements with the same
   subject entity and verb that rest on the SAME stretch of one page (the same character
   range), one with a plain object and one whose object opens with a preposition, are said as
   one clause pair, the plain object first, with no conjunction between them ("vendió una casa
   a …"). Anything less than the same stretch stays two sentences, as ruled for #4836. This
   narrows that ruling: the two halves of one act from the same passage may share one sentence
-  (owner ruling 2026-11-21, G2). Test (to write):
+  (owner ruling 2026-11-21, G2). Test (in `test_paragraph_units.py`):
   `test_two_halves_of_one_passage_are_one_sentence_and_never_coordinated`.
-- `kg.para.run-is-neighbours` — **[BROKEN]** (#4648, → #6841) only units next to each other in
+  Built: exactly two statements with the same subject entity, verb, language, document, page
+  label and character range, one object plain and one prepositional, said with the same date,
+  place and doubt, are one sentence of two clauses; three statements on one stretch, or two
+  that differ in date, place or doubt, stay as they were. Tests:
+  `fichero-server/tests/unit/knowledge/test_paragraph_units.py::test_anything_less_than_the_same_stretch_stays_two_sentences`,
+  `test_two_halves_of_one_passage_are_one_sentence_on_the_route`.
+- `kg.para.run-is-neighbours` — **[OK]** (#4648, → #6841) only units next to each other in
   the paragraph's order, with the same subject entity, verb, language and doubt, join into one
   sentence, four at most. Today `aggregate_claims` joins every same-verb statement of the
   whole list into the place of the first, so a sentence dated 1741 holds an act of 1745 ahead
   of acts of 1744. Test (to write): `test_only_neighbours_in_order_join`.
-- `kg.para.run-keeps-each-date` — **[BROKEN]** (#4648, → #6841) in a joined sentence each
+  Was: the "Today" sentence describes the code before #6841. Test: `fichero-server/tests/unit/knowledge/test_paragraph_runs.py::test_only_neighbours_in_order_join`.
+  Built: a unit is the statements with the same subject entity, verb, language, object and said date; a unit joins
+  the sentence before it when both have the same subject entity, verb, language and doubt and that sentence holds
+  fewer than four units; a dispute's or a passage pair's sentence joins nothing. Tests:
+  `fichero-server/tests/unit/knowledge/test_paragraph_runs.py::test_a_run_is_four_units_at_most`,
+  `test_neighbours_of_another_doubt_do_not_join`,
+  `test_one_statement_from_two_documents_is_one_unit_with_another_statement_between`,
+  `test_only_neighbours_join_on_the_route`.
+- `kg.para.run-keeps-each-date` — **[PARTIAL]** (#4648, → #6841) in a joined sentence each
   object is followed by its own date and place in brackets ("… del testamento de … (1741,
   …) y de la venta de … (9 de mayo de 1743, …)"), each object its own clause. Today the
   dates and places of joined statements are dropped. Test (to write):
   `test_each_joined_object_keeps_its_date_and_place`.
+  Was: the "Today" sentence describes the code before #6841.
+  Built, and not the written form: in a joined sentence whose statements' places differ, each object is followed by
+  its place and then its date in brackets ("un testamento en Quito (en 1741)"), not by both inside the brackets, and
+  each object's clause holds its own `date` and `place`. The acceptance's bracket form has no ruling to change it;
+  until there is one this line stays [PARTIAL]. This test passed on the base, so no commit of #6841 built the
+  clause form. Test:
+  `fichero-server/tests/unit/knowledge/test_paragraph_runs.py::test_each_joined_object_keeps_its_date_and_place`.
 
 ### G. Words
 
@@ -374,8 +445,7 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   Built: `fichero-server/src/fichero_server/resources/language_tables/<language>.json`
   holds the joining, place and count words, the leading prepositions and the contractions, and
   `load_language_tables` refuses a file with a missing key or a name other than its language.
-  Not built: date patterns, month names, doubt words, number words and frames are not in the
-  files. Test: `test_a_language_is_added_by_a_file_alone` in `fichero-server/tests/unit/knowledge/test_paragraph_tables.py`.
+  The table format has `frames` (checked by `_check_frames`); no shipped table holds any. Test: `test_a_language_is_added_by_a_file_alone` in `fichero-server/tests/unit/knowledge/test_paragraph_tables.py`.
 - `kg.para.no-table-is-verbatim` — **[OK]** (#4650, → #6842) a sentence in a language
   with no table is the statement's stored subject, verb and object and nothing else, with its
   year in digits in brackets; it joins nothing and takes no word from another language. Built:
@@ -394,19 +464,35 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   sentence the contraction is made against the first object only. Not built: a joined sentence
   whose objects begin with a preposition is never merged (`_is_prepositional_object`), so the
   repeated preposition before each object does not arise there. Tests: in `fichero-server/tests/unit/knowledge/test_paragraph_tables.py`.
-- `kg.para.name-once` — **[GAP]** (#4651, → #6843) the page name is given in full in the first
+- `kg.para.name-once` — **[OK]** (#4651, → #6843) the page name is given in full in the first
   sentence. After it, while the page name stays the subject: a language whose table says the
   subject may be left out (Spanish) leaves it out; any other uses the short name. After a
   sentence whose subject is someone else, the next uses the short name. Today the full name
   is printed in every sentence (17 times in 18). Test (to write):
   `test_the_full_name_is_given_once`.
-- `kg.para.short-name-is-attested` — **[BROKEN]** (#4651, → #6843) the short name is the
+  Built: on the entry path, a sentence whose subject is the page name and whose subject text is the canonical name
+  has it in full the first time; after that, a sentence that follows another with the page name as subject
+  leaves the subject out when its language's table has `subject_may_drop` (Spanish: the verb then opens the sentence with a
+  capital, and stays in lower case after the date or the undated words), and takes the short name
+  otherwise; so does a sentence after one with another subject. A sentence with a hedge keeps a name. A dispute's or
+  a passage pair's sentence is not changed. Tests in `fichero-server/tests/unit/knowledge/test_paragraph_names.py`:
+  `test_the_full_name_is_given_once`, `test_a_language_that_keeps_its_subject_uses_the_short_name`,
+  `test_the_next_sentence_after_another_subject_uses_the_short_name_never_a_dropped_subject`,
+  `test_a_dropped_subject_is_not_said_when_the_sentence_holds_a_hedge`, `test_the_name_is_given_once_on_the_route`.
+- `kg.para.short-name-is-attested` — **[PARTIAL]** (#4651, → #6843) the short name is the
   shortest of the entity's own recorded names that is made of words of the canonical name, has
   two words or more, and is no other entity's name in the project; with none, the full name.
   It is never computed from a token: `referring_expression` takes the last word, which for a
   Spanish name with two surnames is the mother's. No pronoun is used while no gender is held.
   Test (to write): `test_a_short_name_is_always_a_recorded_name`.
-- `kg.para.recentre-by-frame` — **[GAP]** (#4837, → #6844) a statement whose object is the
+  Not built: the check that the short name is no other entity's name looks at other entities' canonical names only, not their aliases.
+  Built: `_short_name` takes the shortest of the entity's `aliases` made of words of the canonical name, with two
+  words or more, that is no other entity's canonical name (`entity_ids_by_canonical_name`); with none, the full
+  name; its segment has the origin `name:<entity id>`, and the sentence keeps the claim's own subject when no
+  short name exists. `referring_expression` is removed. Tests in
+  `fichero-server/tests/unit/knowledge/test_paragraph_names.py`: `test_a_short_name_is_always_a_recorded_name`,
+  `test_the_last_word_rule_is_gone`.
+- `kg.para.recentre-by-frame` — **[PARTIAL]** (#4837, → #6844) a statement whose object is the
   page name is said with the page name as subject only when: the verb, folded, has a frame in
   the language's table; what stands before the name in the object is nothing or one of the
   table's prepositions; and what stands after it is nothing or the frame has a slot for it
@@ -416,16 +502,29 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   English frames are drafted by a worker from the project's 50 most frequent verbs and reviewed
   by the owner before they ship (owner ruling 2026-11-21, G6). Test (to write):
   `test_an_object_statement_is_recentred_only_through_a_frame`.
-- `kg.para.frame-needs-agreement` — **[GAP]** (#4837, → #6844) a frame lists the forms it has
+  Not built: the short name in the object of a statement that is not re-centred (the name stays in full there); frames for the 50 most frequent verbs (three per language exist); the owner's review of the drafted frames, so the shipped tables hold none and no page is re-centred today.
+  Built: `_frame_for` finds the frame in the language table's `frames`; `_recentre_pieces` builds the
+  sentence; the clause is `revoiced` and the frame words have the origin `table:<language>:frame:<verb>`.
+  Drafted frames (es nombró, designó, bautizó; en appointed, named, baptised; a worker's draft, not reviewed) are in
+  `docs/contributor_manual/specs/kg/kg-paragraph-frames-draft.json`, which the loader does not read; the tests load them
+  into the tables, and `test_the_shipped_tables_hold_no_frames_until_the_owner_reviews_them` pins that the shipped ones hold none. Tests in `fichero-server/tests/unit/knowledge/test_paragraph_frames.py`:
+  `test_an_object_statement_is_recentred_only_through_a_frame`,
+  `test_a_frame_without_a_slot_keeps_the_true_subject_when_text_follows_the_name`.
+- `kg.para.frame-needs-agreement` — **[PARTIAL]** (#4837, → #6844) a frame lists the forms it has
   (one for all, or one per gender and number); a frame with only gendered forms is used only
   when the page name's grammatical gender is held, else the true subject is kept. Measured:
   of four object statements, one is re-centred with no gender held and three with it.
   Test (to write): `test_a_gendered_frame_waits_for_a_held_gender`.
-- `kg.para.gender-is-evidence` — **[GAP]** (#4837, → #6845) a person's grammatical gender,
+  Not built: forms per number; only `any`, `f` and `m` exist.
+  Built: `_frame_for` takes the form for the held gender (`_page_gender`), else the form `any`, else no frame;
+  Tests in `fichero-server/tests/unit/knowledge/test_paragraph_frames.py`: `test_a_gendered_frame_waits_for_a_held_gender`,
+  `test_gender_from_a_name_never_reaches_a_frame`, `test_a_recentred_sentence_follows_the_name_rules_on_the_route`.
+- `kg.para.gender-is-evidence` — **[PARTIAL]** (#4837, → #6845) a person's grammatical gender,
   for agreement only, is a value on the name with its basis and source like any other: set by a
   person, or read from an agreeing word the page itself uses of them (a title, an adjective),
   marked as read and naming that page as its source; never guessed from a given name (owner
   ruling 2026-11-21, G4). Test (to write): `test_gender_is_never_guessed_from_a_name`.
+  Built: `_page_gender` reads a held value only; nothing guesses from a name. Not built: nothing writes the value, so none is ever held. Test in `fichero-server/tests/unit/knowledge/test_paragraph_frames.py`: `test_gender_is_never_guessed_from_a_name`.
 
 ### H. The app, and what stays out
 
@@ -442,6 +541,29 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   already wrote are labelled as model-written and kept for a person to keep or clear (the
   migration risk in `kg-readable-representation.md`). Test (to write):
   `test_no_route_writes_a_model_biography`.
+
+### I. Two paragraphs: the original, and the translation language (#7162)
+
+- `kg.para.two-paragraphs` — **[GAP]** (#7162; `kg.lang.shown-together`,
+  `kg.lang.translation-is-a-field-on-the-statement` in `kg-entities-and-statements.md`) the
+  route returns the paragraph in the original as today, and, when the name's scope has a
+  translation language, a second paragraph under `translation`. Both come from ONE plan (stages
+  1 to 5): the same statements, units and order, so clause n of one is clause n of the other and
+  names the same statement ids. The last two stages run twice: once with each statement's
+  original words and its language's table, once with each statement's current translation for
+  the target and the target's table (a level such as `modernised` uses its language's table; a
+  target with no table reads as `kg.para.no-table-is-verbatim`). A name is written in its
+  target-language form where one is held, else as the pages write it
+  (`kg.lang.name-is-not-machine-translated`). A statement with no current translation keeps its
+  original words in the second paragraph with `translation_state` `none`, and a stale one is
+  said and marked `stale`. The route translates nothing and calls no model
+  (`kg.para.no-model-in-the-path`): it reads what the `translate-statements` Step stored. Every
+  character of the second paragraph has an origin, as in the first. Acceptance: on the
+  evaluation set with target `translation:en`, each name's answer holds two paragraphs with
+  equal clause counts and equal statement ids clause by clause; with no target, `translation`
+  is null and the first paragraph's bytes are unchanged; with any model client raising, both
+  are returned. Test (to write): `test_paragraph_in_the_translation_language.py` in
+  fichero-server/tests/unit/knowledge/.
 
 ## The evaluation set and its pass bar
 
@@ -556,7 +678,7 @@ the behaviour's words before the change. Stages 1 to 3 change the engine only.
 
 #### Step 2.4 — Doubt as attribution, sources in words, disputes in one sentence (#6839)
 - Behaviours: `kg.para.doubt-is-attribution`, `kg.para.no-figure-no-hedge`, `kg.para.sources-are-counted-in-words`, `kg.para.dispute-states-both`, `kg.para.person-decision-is-plain`
-- Tests: to write: `test_paragraph_doubt.py` in fichero-server/tests/unit/knowledge/
+- Tests: `test_paragraph_doubt.py` in fichero-server/tests/unit/knowledge/
 - Depends on: 2.1
 - Size: M
 
@@ -564,25 +686,25 @@ the behaviour's words before the change. Stages 1 to 3 change the engine only.
 
 #### Step 3.1 — Units: one statement from many sources; one passage, one sentence (#6840)
 - Behaviours: `kg.para.same-statement-one-clause`, `kg.para.one-passage-one-sentence`
-- Tests: to write: `test_paragraph_units.py` in fichero-server/tests/unit/knowledge/
+- Tests: `test_paragraph_units.py` in fichero-server/tests/unit/knowledge/
 - Depends on: 2.2
 - Size: S
 
 #### Step 3.2 — Only neighbours join, and each keeps its date and place (#6841)
 - Behaviours: `kg.para.run-is-neighbours`, `kg.para.run-keeps-each-date`
-- Tests: to write: `test_paragraph_runs.py` in fichero-server/tests/unit/knowledge/
+- Tests: `test_paragraph_runs.py` in fichero-server/tests/unit/knowledge/
 - Depends on: 3.1
 - Size: M
 
 #### Step 3.3 — The name once, then an attested short form or nothing (#6843)
 - Behaviours: `kg.para.name-once`, `kg.para.short-name-is-attested`
-- Tests: to write: `test_paragraph_names.py` in fichero-server/tests/unit/knowledge/
+- Tests: `test_paragraph_names.py` in fichero-server/tests/unit/knowledge/
 - Depends on: 2.1
 - Size: S
 
 #### Step 3.4 — Re-centring through frames, with agreement (#6844, #6845)
 - Behaviours: `kg.para.recentre-by-frame`, `kg.para.frame-needs-agreement`, `kg.para.gender-is-evidence`
-- Tests: to write: `test_paragraph_frames.py` in fichero-server/tests/unit/knowledge/
+- Tests: `test_paragraph_frames.py` in fichero-server/tests/unit/knowledge/
 - Depends on: 3.3
 - Size: M
 
@@ -593,6 +715,17 @@ the behaviour's words before the change. Stages 1 to 3 change the engine only.
 - Tests: to write: `EntityParagraphClauseTests` in the app's unit tests, `test_paragraph_edit.py` in fichero-server/tests/unit/knowledge/
 - Depends on: 1.3
 - Size: M
+
+### Stage 5 — The paragraph in the translation language
+
+#### Step 5.1 — Two paragraphs from one plan; the second reads stored translations (#7162)
+- Behaviours: `kg.para.two-paragraphs`
+- Tests: to write: `test_paragraph_in_the_translation_language.py` in fichero-server/tests/unit/knowledge/
+- Depends on: 1.3, 2.1
+- Size: M
+
+Needs Steps 9.1 and 9.2 of `kg-entities-and-statements.md` (the translation record and the
+Step that fills it). Engine only; the app draws both under `kg.lang.shown-together`.
 
 ## Test matrix (legs this surface touches)
 
@@ -608,7 +741,7 @@ the behaviour's words before the change. Stages 1 to 3 change the engine only.
 ## Open questions for the owner
 
 Answered by the owner on 2026-11-21 (rulings G1 to G7) except question 3; the behaviours above
-carry each answer.
+carry each answer. Question 9 is new on 2026-11-28.
 
 1. **A model for smoothness, ever?** Ruled (G1): no model smooths the prose for now. The
    literature's hybrid (rules state the facts; a small model only reorders, joins and smooths; a
@@ -633,6 +766,11 @@ carry each answer.
 8. **The model-written biography route** (question 8 of `kg-readable-representation.md`).
    Ruled (G7): retire it (`kg.para.no-model-in-the-path`, Step 1.4).
 
+9. **The translated paragraph: its own order, or the original's?** (2026-11-28, #7162.) Open.
+   *Recommendation:* the original's, clause for clause (`kg.para.two-paragraphs`), so a person
+   reads the two side by side and a click on either reaches the same statement. Joining that
+   differs between the two languages is given up for that.
+
 ## Future (ideas, not scheduled)
 
 - A Grammatical Framework grammar, or a Wikifunctions renderer once Abstract Wikipedia's are
@@ -656,4 +794,5 @@ carry each answer.
 - #6844 (NEW-10): re-centring through per-verb frames with a slot for the rest of the object and forms per gender; no frame, no re-centring.
 - #6845 (NEW-11): a person's grammatical gender as a value with basis and source, for agreement only, never guessed from a name.
 - #6846 (NEW-12): the synthetic evaluation set and the scorer with its pass bar, as an engine test.
+- NEW-14, not filed (parent #7162): the readable route returns a second paragraph in the scope's translation language, from the same plan and the statements' stored translations, clause for clause with the first.
 - NEW-13 (owner question 1), not filed: measure a small local model as a smoothing pass on the evaluation set behind the pass bar.

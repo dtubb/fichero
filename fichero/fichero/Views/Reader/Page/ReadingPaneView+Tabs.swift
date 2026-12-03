@@ -276,56 +276,9 @@ extension ReadingPaneView {
     /// status, previous/next match, clear. The query and current match drive
     /// the shared WebKit surface's CSS-highlight finder; the surface reports
     /// the match count back.
-    @ViewBuilder
-    var readerFindBar: some View {
-        Image(systemName: ToolbarSymbols.findField)
-            .foregroundStyle(.secondary)
-        TextField("Find in document", text: Binding(
-            get: { searchState.query },
-            set: { searchState.query = $0 }
-        ))
-        .textFieldStyle(.plain)
-        .onSubmit { searchState.next() }
-        .accessibilityIdentifier("readerFindField")
-
-        if !searchState.query.isEmpty {
-            Text(searchState.statusText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-            Button {
-                searchState.previous()
-            } label: {
-                Image(systemName: ToolbarSymbols.findPrevious)
-                    .readerIconTarget()
-            }
-            .buttonStyle(.plain)
-            .disabled(searchState.matchCount == 0)
-            .help("Previous match")
-            .accessibilityLabel("Previous match")
-            Button {
-                searchState.next()
-            } label: {
-                Image(systemName: ToolbarSymbols.findNext)
-                    .readerIconTarget()
-            }
-            .buttonStyle(.plain)
-            .disabled(searchState.matchCount == 0)
-            .help("Next match")
-            .accessibilityLabel("Next match")
-            Button {
-                searchState.dismiss()
-            } label: {
-                Image(systemName: ToolbarSymbols.clearField)
-                    .foregroundStyle(.secondary)
-                    .readerIconTarget()
-            }
-            .buttonStyle(.plain)
-            .help("Clear find")
-            .accessibilityLabel("Clear find")
-        }
-        Spacer(minLength: 0)
-    }
+    /// The Reader's bottom bar, a named view (not `some View`): `ReadingPaneView.body` mounts it from another file, and an
+    /// incremental build that missed this property's changed opaque type crashed there copying the old shape (2026-11-27).
+    var readerFindBar: ReaderFindBar { ReaderFindBar(searchState: searchState) }
 
     /// The page children of the document this reader shows, live from the store.
     /// Page children live in `childrenCache` (the sidebar's cache) and, when the

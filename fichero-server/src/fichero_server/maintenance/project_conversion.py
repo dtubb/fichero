@@ -445,6 +445,9 @@ def _convert_one_page(db: Any, document_id: str, run_id: str | None) -> str:
     ctx = ActionContext(
         actor=SYSTEM_ACTOR,
         run_id=run_id,
+        # Without the library the registry publishes no change event, and an open Source pane sees nothing of the page
+        # until the run ends (`source.segment.live-during-a-run`, #7115).
+        library_path=str(Path(db.path).parent),
         # The engine owns the project it has open, and this is the engine's own
         # background work rather than a request from anybody. `is_bootstrap`
         # says so to the action layer's authz gate; a per-user permission check

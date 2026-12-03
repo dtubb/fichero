@@ -11,6 +11,12 @@ gate, AND integrates/merges) and the **worker** (implements + tests its own diff
 Start with `/session-start-manager` or `/session-start-worker`. Work happens on
 the milestone branch this worktree is on — commit directly, no per-task branches.
 
+**The master order (owner, 2026-11-28).** The roadmap to 1.0 is `docs/contributor_manual/roadmap/master-plan-2026-11-28.md`.
+It sets the phases (Alpha 1 → Beta 1–3 → 1.0), what each phase builds and tests, the channel ladder, and the vocabulary:
+a Recipe has Steps; a Step is a graph of Tools; each Tool has its own instructions and typed inputs. The owner's answers
+to its questions are in `docs/contributor_manual/roadmap/questions.yaml`; an answered question there is a ruling.
+Choose work from the current phase first. `build-order.md` and the milestones follow it.
+
 ---
 
 ## Who Verifies What
@@ -135,7 +141,7 @@ Read this first when you pick the work up from another session or another tool (
 - Real-run check of onboarding on a scratch project: `scripts/realrun_check.py "~/Fichero Dev Test/<project>.fichero" --redo read-a-line,find-names-tag-words` (it refuses any other path).
 
 **Rules from the maintainer that outlive a session.**
-- Real data is never touched by tests, workers or experiments: `~/Fichero`, `~/Fichero Projects` (Marshall Diaries and the other collections), and the saved app containers `~/Library/Containers/app.fichero.fichero*.saved-2026-10-10` (restore only when told). Use a scratch copy under `~/Fichero Dev Test`.
+- Real data is never touched by tests, workers or experiments: `~/Fichero`, `~/Fichero Projects` (the research collections), and the saved app containers `~/Library/Containers/app.fichero.fichero*.saved-2026-10-10` (restore only when told). Use a scratch copy under `~/Fichero Dev Test`.
 - Push only `integration`, and only after the gates are green (combined tree: app suite + engine suite + every guard). Never push `main`, tag, or release without the maintainer. Never print the Hugging Face token or enter a password.
 - **Mac unit tests run from a GUI-session shell, not a sandboxed agent shell** (#6111): WebKit's web-content process cannot start under a sandboxed shell, so `ReaderAllHitsTests` and `ReaderTranscriptWrapTests` (a real `WKWebView`) fail there with "error 159 - Sandbox restriction". They now fail with that cause named (`WebKitProbe`); they are never skipped. A red from them in an agent shell is the shell's, so rerun them from a GUI-session shell before calling the code wrong.
 - No `xcodebuild test` while the maintainer is using the app (the test host shares its bundle id and quits his app). One `xcodebuild` at a time. Do not take over the screen.
@@ -218,8 +224,7 @@ stay reachable by SHA / `git log --grep` / the closed issue.
 
 **Commit, never stash.** Park interrupted work as a WIP commit on the lane
 branch — a stash doesn't survive a worktree teardown. Baseline-diffing happens
-in a **separate worktree**, never stash-and-checkout in the same one (see
-`agent-work/design/git-practices-fabel-review.md` "stash-pop hazard").
+in a **separate worktree**, never stash-and-checkout in the same one.
 
 **Bring an agent up to speed with data, not a long-lived branch:**
 `agents/ROADMAP.md` + GitHub milestones for "what's next", `*_STATUS.md` /
@@ -236,8 +241,7 @@ before the result lands and the agent loops without ever committing.
 splits a file must update every `scripts/check_*.py` `TARGET_FILES`-style
 constant and guardrail allowlist in the SAME commit (see "A `pytest -k` subset
 skips the architecture guardrails" below) — the guardrail's own test files are
-part of the gate, not optional. Full rationale:
-`agent-work/design/git-practices-fabel-review.md`.
+part of the gate, not optional.
 
 ### Manager loop — use the scripts, don't improvise
 
@@ -669,7 +673,7 @@ a live public page; `mkdocs.yml` `nav` controls only site navigation — a page 
 out of `nav` is still public at its URL, just unlinked (`/ROADMAP/`, `/CLAUDE/` and
 `/archive/` all shipped this way before anyone noticed). So:
 
-- **`docs/`** — durable documentation you are content to publish; anything added here is public.
+- **`docs/`** — durable documentation you are content to publish; anything added here is public, except what `mkdocs.yml` `exclude_docs` names (`docs/contributor_manual/` and `docs/contributors.md`: kept for the agents, never built).
 - **`agent-work/`** — AGENT scratch, never part of `docs/` or the build: session notes, handoffs, QA logs, reviews, audits, design explorations, proposals.
 - **`agents/`** — the harness: skills, prompts, `agents/ROADMAP.md` (the priority spine). Operational planning, not documentation.
 - **delete** — pure crud or superseded material: `git rm` it.
@@ -689,8 +693,9 @@ is `docs/`; anything that must never be public goes outside `docs/` entirely.
 - **`contributor_manual` — AI-authored markdown in the repo.** Agents edit these files
   directly; one topic per file, `# Title` H1, plain markdown; `> 🤖 *AI Drafted (Not
   reviewed)*` marks an unreviewed page. Gate every edit with
-  `scripts/check_docs_publication.py` + `mkdocs build --strict` (a new page needs a
-  `mkdocs.yml` nav line).
+  `scripts/check_docs_publication.py` + `mkdocs build --strict`. The contributor manual
+  is not built into the site (owner 2026-12-01): `mkdocs.yml` excludes it, a new page
+  needs no nav line, and the guard refuses one.
 - **`reference_manual` — generated, never hand-written.** Regenerate with
   `scripts/generate_capability_reference.py`; the freshness guardrail fails if the
   committed pages drift from the engine.
@@ -717,13 +722,13 @@ misplaced — no exceptions.
 
 | What you are writing | Where |
 |---|---|
-| Status / handoff / session notes | `agent-work/status/` (e.g. `agent-work/status/SIDEBAR_STATUS.md`) |
+| Status / handoff / session notes | `agent-work/status/` |
 | Plans, sequencing, dispatch batches | `agent-work/plans/` |
 | Specs and design explorations | `agent-work/specs/` |
 | Reviews, audits, QA logs, validation reports | `agent-work/reviews/` |
 
-The four `*_STATUS.md` files already live in `agent-work/status/` — follow that
-convention; a new `FOO_STATUS.md` at the root is wrong by construction.
+A `FOO_STATUS.md` belongs in `agent-work/status/`; one at the root is wrong by
+construction.
 
 `agent-work/` is listed in `.gitignore`, so a note that is worth keeping must be
 added deliberately: `git add -f agent-work/status/<file>.md`. Scratch you do not

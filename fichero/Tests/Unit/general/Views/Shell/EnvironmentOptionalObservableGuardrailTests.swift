@@ -159,23 +159,23 @@ struct EnvironmentOptionalObservableGuardrailTests {
         // #4703 follow-up
         "Views/Inspector/DisplayAttributesStrip.swift:57 ClaimStore->claimStore",
         // #4703 follow-up
-        // Line pins re-synced to source (-1, unrelated shrink above them, 2026-10-11).
-        "Views/Inspector/Document/DocumentInspector+Sections.swift:126 APIClient->apiClient",
+        // #7101: line pins re-synced to source (+1, unrelated growth above them); #7186 branch: +1 more
+        "Views/Inspector/Document/DocumentInspector+Sections.swift:128 APIClient->apiClient",
         // #4703 follow-up
-        "Views/Inspector/Document/DocumentInspector+Sections.swift:127 StorageService->storageService",
+        "Views/Inspector/Document/DocumentInspector+Sections.swift:129 StorageService->storageService",
         // #4703 follow-up
-        // #4902: line pins re-synced to source (+3, unrelated growth above them)
-        "Views/Inspector/Document/DocumentInspector.swift:76 DocumentStore->documentStore",
+        // #7101: line pins re-synced to source (+5, unrelated growth above them)
+        "Views/Inspector/Document/DocumentInspector.swift:81 DocumentStore->documentStore",
         // #4703 follow-up
-        "Views/Inspector/Document/DocumentInspector.swift:77 EntityService->entityService",
+        "Views/Inspector/Document/DocumentInspector.swift:82 EntityService->entityService",
         // #4703 follow-up
-        "Views/Inspector/Document/DocumentInspector.swift:78 ArtifactService->artifactService",
+        "Views/Inspector/Document/DocumentInspector.swift:83 ArtifactService->artifactService",
         // #4703 follow-up
-        "Views/Inspector/Document/DocumentInspector.swift:79 KGCurationService->kgCurationService",
+        "Views/Inspector/Document/DocumentInspector.swift:84 KGCurationService->kgCurationService",
         // #4703 follow-up
-        "Views/Inspector/Document/DocumentInspector.swift:80 ClaimFocusState->claimFocusState",
+        "Views/Inspector/Document/DocumentInspector.swift:85 ClaimFocusState->claimFocusState",
         // #4703 follow-up
-        "Views/Inspector/Document/DocumentInspector.swift:92 KGFocusState->kgFocusState",
+        "Views/Inspector/Document/DocumentInspector.swift:97 KGFocusState->kgFocusState",
         // #4703 follow-up
         "Views/Inspector/Document/DocumentInspectorRelatedTab.swift:17 DocumentStore->documentStore",
         // #4703 follow-up

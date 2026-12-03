@@ -137,7 +137,7 @@ and three of them are also **spring-loaded**: hold the key for a stroke, let go,
 
 | Tool | Key | Spring-loaded | What a drag does |
 |---|---|---|---|
-| Select | V, Esc | — | band (marquee); ⌥-drag lasso; drag on a selected shape moves it; drag a handle reshapes |
+| Select | V, Esc | — | band (marquee); ⌃-drag lasso; ⌥-drag draws a new box; drag on a selected shape moves it; drag a handle reshapes |
 | Select Brush | B | hold B | paints a selection mask; ⌥ subtracts; `[` `]` size |
 | Knife | K | hold K | one stroke cuts every line it crosses |
 | Marker | M | hold M | freehand outline (closed) or baseline (open), simplified on release |
@@ -305,11 +305,11 @@ targets are at least 44 pt.
 
 ### Selecting and moving
 
-- `segment-editor.select-marquee-lasso` — **[PARTIAL]** (→ #4941; app) a drag on empty page is a band; ⌥-drag is a
-  lasso (a drawn loop); both select every segment whose outline is mostly (over half its area)
+- `segment-editor.select-marquee-lasso` — **[PARTIAL]** (→ #4941; app) a drag on empty page is a band; ⌃-drag is a
+  lasso (a drawn loop), and ⌥-drag draws a new box (`source.editor.make-new-in-the-preview`; the owner's ruling of 2026-11-26); both select every segment whose outline is mostly (over half its area)
   inside, at the level being edited (lines by default; regions when the band starts on nothing
   and ⌘ is held). *Built:* the band on the Mac (`finishBand`, regions and words). *Built (2026-11-14):*
-  the lasso (⌥-drag from empty page in Select, drawn dashed), the over-half rule and the level rule
+  the lasso (⌃-drag from empty page in Select, drawn dashed), the over-half rule and the level rule
   for the band and the lasso (`SegmentSelectionGestures.inside`, `level`: lines when the page shows
   any, regions with ⌘, else what is shown). *Not built:* touch. *Tests:*
   `fichero/Tests/Unit/general/Views/Segments/SegmentSelectionGesturesTests.swift`.
@@ -371,7 +371,7 @@ targets are at least 44 pt.
   the whole selection one image pixel, ⇧ ten, ⌥⇧ a hundred; with a pressed point, the point
   alone (built). A held key gathers into one action, committed when the key is released or
   after half a second of stillness (`undo.typing.commit-is-one-step` applied to keys).
-- `segment-editor.make-region-from-lines` — **[PARTIAL]** (#6737, owner 2026-11-19; app + engine) **Make Region from Lines**
+- `segment-editor.make-region-from-lines` — **[OK]** (#6737, owner 2026-11-19; app + engine) **Make Region from Lines**
   (Edit › Segments ▸, ⌘G, and the page's context menu on two or more selected segments) makes one new region whose box is the
   union of the lines' shapes and moves the lines into it as its children, in their reading order (`segment.group_lines`;
   the region takes the lines' own parent, so lines inside a region that keeps other lines make a region nested in it; when the
@@ -380,9 +380,11 @@ targets are at least 44 pt.
   region's lines to its parent and deletes the region (`segment.ungroup_region`). Each is one audit row and one undo, and
   each is the other's undo: undoing a group deletes the region (and brings back the region it emptied), undoing an ungroup
   brings the same region back with the same lines and their reading-order entries as they were. The region joins the pass's `as-written` order only.
-  *Tests:* `test_segment_group_lines.py` (including the emptied region's delete, undo and redo); `test_segment_redo_of_drawn_and_converted.py` (redo of each puts back the same region); `SegmentGroupLinesTests.swift`.
-  *Not built:* the new region open for its type; the region in orders other than `as-written`; the existing marquee path "New Region from
+  *Tests:* `fichero-server/tests/unit/api/test_segment_group_lines.py` (including the emptied region's delete, undo and redo); `fichero-server/tests/unit/api/test_segment_redo_of_drawn_and_converted.py` (redo of each puts back the same region); `fichero/Tests/Unit/general/Views/Preview/SegmentGroupLinesTests.swift`.
+  *Left, now `segment-editor.make-region-opens-for-its-type`:* the new region open for its type; the region in orders other than `as-written`; the existing marquee path "New Region from
   Selection…" stays as it was (it names a drawn selection, it does not group segments).
+- `segment-editor.make-region-opens-for-its-type` — **[GAP]** (#6737; app + engine) split from `segment-editor.make-region-from-lines`
+  (manager 2026-11-27 retag); what that line left: the new region open for its type; the region in orders other than `as-written`. Not built.
 - `segment-editor.make-region-in-every-menu` — **[OK]** (#6737, #7070; app) Make Region from Lines (two or more selected
   segments) and Ungroup Region (a selected region) are in every menu that lists the verbs: the Segment menu, the page's
   context menu and `SegmentVerbMenu` (the Order list's row menu and the Reader's line menu); a verb that cannot apply is
@@ -586,7 +588,7 @@ targets are at least 44 pt.
 
 See section 7.2 below for what exists. The design:
 
-- `segment-editor.char-positions-kept` — **[PARTIAL]** (→ #5154; engine) when Kraken reads a line, the recogniser's
+- `segment-editor.char-positions-kept` — **[OK]** (→ #5154; engine) when Kraken reads a line, the recogniser's
   per-character cuts are kept on the reading as `char_positions` (the fraction of the baseline's
   length at which each character starts, in the frame the line was read in) beside
   `char_confidences`, so every later cut can be measured instead of guessed. A reading from a
@@ -601,7 +603,9 @@ See section 7.2 below for what exists. The design:
   drawn). *Built 2026-11-21:* the full-page read's writer: `recognize_to_geometry` keeps each line's positions on
   its box (trimmed with the text), and converting the result into a pass puts them on the line's reading when there
   is one per character (`fichero-server/tests/unit/llm/test_full_page_read_keeps_char_positions.py`).
-  *Not built:* the app's `Reading` model. *Tests:* `test_kraken_char_positions.py`.
+  *Left:* `segment-editor.char-positions-on-the-reading-model`. *Tests:* `fichero-server/tests/unit/llm/test_kraken_char_positions.py`.
+- `segment-editor.char-positions-on-the-reading-model` — **[GAP]** (→ #5154; app) split from `segment-editor.char-positions-kept`
+  (manager 2026-11-27 retag); what that line left: the app's `Reading` model. Not built: no Swift file names `char_positions`.
 - `segment-editor.cut-words-from-positions` — **[PARTIAL]** (→ #5212; engine + app) **Cut Words** (⌘⇧W) on selected lines, or
   a page, derives word segments from the counting reading: each space in the text is a gap
   between two characters; the cut is the point on the baseline midway between the end of the
@@ -646,7 +650,7 @@ See section 7.2 below for what exists. The design:
   into words at all and says why. *Built (2026-11-13):* `line_cut.cuts_from_ink_gaps` (the profile
   along the chord of the baseline, gaps a seventh of the line's height, confidence at most 0.4);
   a line with too few gaps is left alone and named. *Tests:* `fichero-server/tests/unit/api/test_segment_cut_words.py::TestFallback`.
-- `segment-editor.cut-records-source-and-confidence` — **[PARTIAL]** (→ #5212; engine) every word and character made by a cut
+- `segment-editor.cut-records-source-and-confidence` — **[OK]** (→ #5212; engine) every word and character made by a cut
   carries `cut_source` (`ctc`, `ink-gap`, `person`), `cut_confidence` (0 to 1; the recogniser's
   character confidence at the cut for `ctc`, the gap measure for `ink-gap`, 1 for `person`) and
   the reading it was cut from, in the segment's metadata, so a later pass, the Check lens and an
@@ -657,7 +661,7 @@ See section 7.2 below for what exists. The design:
   *Built 2026-11-21:* the engine for a cut a person adds: `segment.split` with a `cut_path` across a word marks both
   pieces `cut_source: person` with confidence 1 and the reading they were cut from
   (`test_segment_move_cut.py::test_a_cut_added_inside_a_word_splits_its_stretch_of_the_reading_at_the_nearest_character`).
-  *Not built:* the app's click that sends it. Needs an on-screen check.
+  *Left to `segment-editor.cut-marks-editable`:* its "click that adds a cut", which sends this.
   *Tests:* `fichero-server/tests/unit/api/test_segment_cut_characters.py`,
   `fichero-server/tests/unit/api/test_segment_move_cut.py`.
 - `segment-editor.cut-marks-editable` — **[PARTIAL]** (→ #5212; app + engine) in the word layer each cut is a short mark
@@ -895,7 +899,7 @@ See section 7.2 below for what exists. The design:
   for the prepared one, the transform, since ALTO and PAGE have no place for it. *Built:*
   storage in the upright frame; the carry for Kraken, YOLO and crops. *Not built:* the app
   naming the shown rendition on a create or update; the export choice and its loss-report line.
-- `segment-editor.corrections-train` — **[PARTIAL]** (→ #4947; engine; ties to `../compute/training-and-evaluation.md`)
+- `segment-editor.corrections-train` — **[OK]** (→ #4947; engine; ties to `../compute/training-and-evaluation.md`)
   a corrected page's working pass, with its lines, baselines, outlines, regions and order, is
   what the Kraken training set writes (`training/kraken_set.py`); word and character cuts made
   or confirmed by a person are included as PAGE `Word` / `Glyph` so a recogniser trained on
@@ -905,8 +909,11 @@ See section 7.2 below for what exists. The design:
   *Built 2026-11-21:* the set (a full PAGE export) carries regions, words and glyphs; a word or glyph whose `custom`
   names a machine's cut (`cut {source:ctc|ink-gap}`) is left out (`kraken_set.drop_flagged_lines`), a person's cut
   and a word no cut made stay (`fichero-server/tests/unit/training/test_training_set_keeps_a_persons_cuts.py`).
-  *Not built:* an option to include a machine's cuts, the manifest counting the cuts left out, the YOLO label from
-  corrected regions.
+  *Built under `prep.yolo.fine-tune-from-corrected-regions`:* the YOLO label from corrected regions (`persons_regions`;
+  `fichero-server/tests/unit/training/test_yolo_regions_training.py::test_a_persons_regions_become_labels_and_a_models_do_not`).
+  *Left, now `segment-editor.corrections-train-machine-cuts`:* an option to include a machine's cuts, the manifest counting the cuts left out.
+- `segment-editor.corrections-train-machine-cuts` — **[GAP]** (→ #4947; engine) split from `segment-editor.corrections-train`
+  (manager 2026-11-27 retag); what that line left: an option to include a machine's cuts, the manifest counting the cuts left out. Not built.
 - `segment-editor.provenance-on-every-segment` — **[PARTIAL]** (→ #4923; engine) every segment says who made it
   (`created_by`, `provenance_kind`: model and run, or person, set by the engine from the
   action's context, never from the client) and every change is a version with who and when
@@ -960,12 +967,30 @@ See section 7.2 below for what exists. The design:
   line does not become a band when zoomed in. Opacity per layer is the person's.
 - Dark mode uses the same hues at the same lightness; the wash is lighter.
 
+### The outline: no move buttons, and density (owner 2026-11-28)
+
+> The owner, 2026-11-28 (`affordances-and-commands.md`, rules 4, 6, 7 and 9): the segment outline
+> (the nested Order list, `ReadingOrderList`) showed Move Up and Move Down as buttons twice. SETTLED
+> (#7111, part 13): the reorder buttons are removed; a row moves by drag and by the keyboard, and Edit › Segments ▸ Move ▸. The outline also gains the density icons the Reader has. These lines restate none of
+> `source.editor.order-list-*` (`../source/segment-editor-crud.md`), which own the drag, the keys and
+> the row's menu; which keys move a row while the outline has focus is question Q3 of
+> `affordances-and-commands.md`, and the row's density is its Q2, with a sketch.
+
+- `segment-editor.outline.no-move-buttons` — **[PARTIAL]** (#7111; owner 2026-11-28, settled) app. The segment outline draws NO Move Up, Move Down, Move to Start or Move to End button, at its top, at its bottom or on a row, in any pane that mounts it (the Segments pane, the Inspector's Order tab, the Reader's list). The four moves stay: by drag (`source.editor.order-list-drag-reorders-and-reparents`), by key while the outline has focus (⌥⌘↑ ⌥⌘↓ ⌥⌘⇞ ⌥⌘⇟, and ⌥↑ ⌥↓, ⌘↑ ⌘↓ for one place; `source.editor.order-list-moves-with-command-arrows`), in the row's context menu and in Edit › Segments ▸ Move ▸ (`source.editor.order-list-context-menu-and-menu-commands`), each showing its chord. *Built:* `ReadingOrderList.keyRow`, `stepButton` and `ReadingOrderListKeys` are removed; the keys are `onKeyPress` handlers on the list. *Not built:* the Move items in the row's context menu (`SegmentVerbMenu` has none) and the chords on the menu-bar items. *Tests:* `OrderListHasNoMoveButtonsTests` (to write: no button with a move title is mounted by the list; each of the four moves is in the row's menu and in the menu bar with its chord, so removing the buttons removes no verb); the engine's reorder is `test_reading_order_move.py`.
+- `segment-editor.outline.drop-target` — **[PARTIAL]** (#7111 part 6; owner 2026-11-28) app. One decision (`OrderDrop.decide`) serves the lit row, the insertion line and the drop: a region that takes the dragged rows one level in takes them (`into`); any other row is an insertion before it among ITS siblings (`before`), which needs every dragged row at that level; the rest is refused in words under the list. The drop sends ONE `reading_order.move` with the target's parent. *Cause of "nothing moves" (found 2026-11-29):* `ReadingOrderList.reordered` looked the target up in the top level only (`store.shown`), so a line beside a line, inside a region, was `notInThisOrder` and the drop returned false; and the nested outline ordered a region's lines by the segments' own order, ignoring the order's sequence, so a move that did land did not show (`SegmentsPane.outline(order:)`). The insertion line and the lit row clear on a drop, on leaving a row and on a cancel (`OrderDrop.Indicator`). *Not built:* the system's own drop indicator in place of the hand-drawn one, the line's position at the row edge (needs an on-screen check), edge auto-scroll, Escape during a drag, and a drop of a line before a line of another region. *Tests:* `OrderDropDecisionTests.swift`.
+- `segment-editor.outline.empty-space-is-the-page` — **[GAP]** (#7111; owner 2026-11-28, settled: the Finder convention) app. A right-click on empty space in the outline (below the last row, or anywhere in an outline with no rows) shows the PAGE's menu, the same menu the page's row and the page's path component show: New Region, New Line, Paste, Run Recipe on This Page…, Order ▸ (the picker's choices), Show ▸ (the kinds of `segment-editor.density.show-hide-toggles`), Get Info. With a region opened as the outline's root, empty space is that region. A drop on empty space takes the dragged rows out of their region to the page, after the last row. *Tests:* `OutlineEmptySpaceMenuTests` (to write: the menu's items as a pure function of the root; the same table as the page row's menu; the drop's target).
+- `segment-editor.density.row-shows-what-differs` — **[GAP]** (#7108, #6482; owner 2026-11-28) app. An outline row shows a small value glyph for direction, orientation (#7108), script and hand, and language ONLY where the segment's value differs from its parent's (a right-to-left line in a left-to-right region, a region turned 90°); an inherited value is not repeated on the row. Each glyph is a pop-up menu button showing the value, listing every value with the current one check-marked, and making the same audited edit as the attribute menu (`source.editor.segment-verbs-are-the-same-everywhere`). This narrows where `source.editor.segment-row-shows-its-facts-as-icons` draws a fact; it changes none of that line's facts. *Tests:* `OutlineRowDensityTests` (to write: the glyphs shown as a pure function of the row's and its parent's resolved values; none when all are inherited; the menu's inventory).
+- `segment-editor.density.head-row-shows-the-pages-values` — **[GAP]** (#7108, #6482; owner 2026-11-28) app. The outline's head row (the page row of `source.editor.segments-list-starts-at-the-page-with-its-orders`) shows the page's own direction, orientation, script and language as the four value buttons of `reader.density.value-buttons-show-and-change`, so the values every row inherits are read in one place. *Tests:* `OutlineRowDensityTests` (to write: the head row's four values equal the page's resolved values).
+- `segment-editor.density.show-hide-toggles` — **[GAP]** (#5114, #4856; owner 2026-11-28) app. The outline's bottom bar carries the same toggle group as the Reader's (`reader.density.show-hide-toggles-in-the-bar`): Regions, Lines, Words and the Kinds pop-up, beside the filter field. A hidden kind's rows stay in the outline, dimmed and marked "hidden", never removed, so the tree's shape does not change under the person; its boxes leave the page (`segment-editor.layers`, the same switch). Each state has its glyph, tooltip and accessibility value. *Tests:* `DensityBarInventoryTests` (to write, shared with the Reader's), `OutlineHiddenKindTests` (to write: a hidden kind's rows are dimmed and present; the layer switch and the toggle are one state).
+
 ## Keyboard and gesture map
 
 - `segment-editor.draw-a-line` — **[OK]** (→ #7083; app) the tool row has a New Line tool (⌘⌥⇧L): click the corners of a line, click the
-  first point or double-click to close it. The new segment is a line, in the region that holds most of it; outside every region it
+  first point or double-click to close it, or drag a box from the first point. The new segment is a line, in the region that holds most of it; outside every region it
   is a line with no region and the page says "This line is in no region". The new segment is selected, and ⌘Z removes it.
-  *Tests:* `fichero/Tests/Unit/general/Views/Segments/SegmentDrawLevelTests.swift` (`polygonAtALevel`, `parents`, `noRegionNotice`). Needs an on-screen check.
+  *Tests:* `fichero/Tests/Unit/general/Views/Segments/SegmentDrawLevelTests.swift` (`polygonAtALevel`, `parents`, `noRegionNotice`);
+  `fichero/Tests/Unit/general/Views/Segments/DrawRegionPointerTests.swift` (the drag hands one box to the host and leaves no point; clicks
+  still place points; at the Region or Word level, or under Follow Selection, the Polygon tool's drag makes no box). Needs an on-screen check.
 - `segment-editor.draw-kind-picker` — **[OK]** (→ #7083; app) beside the tools a Makes picker says what the polygon and rectangle tools
   draw: Region, Line or Word, kept for the window; Follow Selection (the default, until one is chosen) draws a line when a region is
   selected and a word when a line is selected, else a region. A word goes into the line that holds most of it. Before this every
@@ -975,10 +1000,32 @@ See section 7.2 below for what exists. The design:
   Preview's context menu and the Inspector's head) arms the polygon tool at the Line level; with one line selected, Add Word does
   the same at the Word level; the shape drawn inside the selection goes into it. Neither is offered for any other selection.
   *Tests:* `fichero/Tests/Unit/general/Views/Segments/SegmentDrawLevelTests.swift` (`addVerbs`, `parents`). Needs an on-screen check.
-- `segment-editor.change-kind` — **[OK]** (→ #7083; app) Change Kind (Edit › Segments ▸, the Preview's context menu and the
-  Inspector's head) makes the selected regions lines or the selected lines regions: one `segment.convert_level`, one ⌘Z. It is
-  not offered for words. *Tests:* `fichero/Tests/Unit/general/Views/Segments/SegmentDrawLevelTests.swift` (`changeKind`); the call is `SegmentEdit.convertLevel`
-  (`fichero/Tests/Unit/general/Views/Preview/SegmentConvertLevelTests.swift`). Needs an on-screen check.
+- `segment-editor.change-kind` — **[PARTIAL]** (→ #7083, #7111 part 10; app) Change Kind (Edit › Segments ▸, the
+  Preview's context menu and the Inspector's head) is one `segment.convert_level`, one ⌘Z. Which kind becomes which: a region
+  becomes a line, a line a region or a word, a word a line; nothing else (said in words). A line becomes a word of the line
+  named by `parent_segment_id`, keeping its polygon and text; a word becomes a line under the region its line sits in, with a
+  baseline along the lower third when it has none. A region that holds lines, a line that holds words (becoming a word) and a
+  word that holds characters are refused: "This line holds N words; move or delete them first (id)". *Built:* the engine
+  half (`test_segment_convert_level.py`: each allowed change and its undo, the refusals). *Built (app, unbuilt and untested here):* `SegmentShapes.changedKinds/changeKinds/offersChangeKind`
+  offer each kind every selected segment is or can become (region ↔ line ↔ word) in the three menus;
+  `SegmentConvertLevelRequest.parentSegmentId`; a line made a word goes under `SegmentShapes.wordParent` (the other line holding
+  most of it; none: refused "No line holds this one, so it cannot become a word."). *Not built:* choosing the parent line, and "a
+  new parent line". Needs an on-screen check.
+
+- `segment-editor.selection-survives-edits` — **[OK]** (#7111 part 7; owner 2026-11-28) app. A selected shape stays selected through any edit to it: a resize, move, vertex drag or baseline edit, its undo and redo, and the engine's write and the refresh after it. `RegionSelection.resolvedIndices` finds a selected box by its segment id first; it used to match on the box's rect, text and level, so an edit that changed the rect made the key stop matching and the selection was dropped. *Tests:* `fichero/Tests/Unit/general/Models/BoxKeyIdentityTests.swift` (`selectionSurvivesAnEditOfTheShape`) (a drag, then an undo that reorders the boxes). Needs an on-screen check that the handles stay shown.
+
+- `segment-editor.click-modifiers` — **[PARTIAL]** (#7111 part 8; owner 2026-11-28, Finder's convention) app. The click table, on the canvas and in the outline:
+
+  | Gesture | Canvas | Outline |
+  |---|---|---|
+  | click | selects only that shape (a region with its lines) | selects only that row |
+  | ⌘-click | toggles the shape in or out; on a selected shape it deselects | toggles the row (the List's own) |
+  | ⇧-click | extends: adds the shape, never removes (Finder's icon view) | extends by the range of rows (the List's own, Finder's list view) |
+  | click on empty canvas, Escape | clears the selection (a click with ⌘ or ⇧ held does not) | — |
+  | ⌥-drag | draws a new box | — |
+  | Control-drag | the lasso | — |
+
+  ⌘ wins when ⌘ and ⇧ are both held. *Built:* the canvas rule (`SegmentSelectionGestures.click`, used by `RegionInteractionLayer.handleTap`); before this ⌘ and ⇧ both toggled. Escape already clears (`clearEphemeralRegionState`). *Not built:* ⌥-click adds a vertex (part 11). *Tests:* `fichero/Tests/Unit/general/Models/SegmentClickModifierTests.swift`; the outline's modifiers are the system List's and are not tested.
 
 Mac keys (every one is also a Segment menu item; ⌘ chords stay unique across the app):
 
@@ -990,7 +1037,8 @@ Mac keys (every one is also a Segment menu item; ⌘ chords stay unique across t
 | Brush size down / up | [ / ] |
 | Pan while held | Space |
 | Add to / remove from selection | ⇧-click, ⇧-drag |
-| Lasso | ⌥-drag on empty page |
+| Lasso | ⌃-drag on empty page |
+| Draw a new box in Select | ⌥-drag on empty page |
 | Select all (level) / same kind | ⌘A / ⌘⇧A |
 | Merge (Join) | ⌥⌘J |
 | Join Lines in the Same Row | ⌥⇧⌘J |
@@ -1134,7 +1182,7 @@ The umbrella's speed trial (slice 12) is the gate and is not restated. This file
   box's bottom along its direction (down the middle of a vertical line), marked
   `baseline: estimated`, one undo. *Not built:* the offer on the tools' own refusal (the menu says
   it). *Tests:* `fichero-server/tests/unit/api/test_segment_add_baseline.py`; `fichero/Tests/Unit/general/Views/Source/RedrawOutlineTests.swift`.
-- `segment-editor.edge.word-across-lines` — **[PARTIAL]** (→ #5212; engine) a word broken at a line end is one segment with
+- `segment-editor.edge.word-across-lines` — **[OK]** (→ #5212; engine) a word broken at a line end is one segment with
   two shapes (`source.segment.shape-kinds`); Cut Words on both lines makes the two pieces and
   offers to join them as one word when the second line's reading starts without a space and the
   first's ends with a hyphen; the join is `segment.merge` keeping both shapes. *Built (2026-11-14):* the engine:

@@ -3,6 +3,20 @@ import Foundation
 /// The selection gestures on the page in Select (`segment-editor.select-marquee-lasso`, `segment-editor.select-shift-toggles`),
 /// as pure rules so they are tested as decisions. Points are the page's fractions.
 enum SegmentSelectionGestures {
+    /// What a click on a shape does to the selection, Finder's way (`segment-editor.click-modifiers`): ⌘ toggles the shape in
+    /// or out; ⇧ extends (adds the shape, and on a list the rows between); a plain click selects only it. ⌘ wins when both
+    /// are held, as in Finder. Option is not here: Option-drag draws and Option-click adds a vertex.
+    enum Click: Equatable {
+        case replace, toggle, extend
+    }
+
+    static func click(shift: Bool, command: Bool) -> Click {
+        command ? .toggle : (shift ? .extend : .replace)
+    }
+
+    /// A click on empty canvas: clears unless ⌘ or ⇧ is held (a slip beside a shape must not drop a selection being built).
+    static func emptyClickClears(shift: Bool, command: Bool) -> Bool { !shift && !command }
+
     /// One box on the page: its index in the full list, its `[x, y, w, h]`, its level (`OCRGeometryBox.level`).
     struct Box {
         let index: Int

@@ -978,7 +978,7 @@ def delete_entity_impl(
 
     before_state = entity.model_dump(mode="json")
 
-    dependent = _claims_referencing_entity_ids(db, [entity_id])
+    dependent = _claims_a_delete_touches(db, entity_id)
     claim_field_clears: list[dict[str, str]] = []
 
     if cascade_claims:
@@ -1065,6 +1065,17 @@ def _claims_referencing_entity_ids(
     ]
 
 
+def _claims_a_delete_touches(db: Database, entity_id: str) -> list[KnowledgeClaim]:
+    """The claims that list the entity in `entity_ids`, then those that hold it only as `object_entity_id` (#6756)."""
+    listed = _claims_referencing_entity_ids(db, [entity_id])
+    seen = {claim.id for claim in listed}
+    return listed + [
+        claim
+        for claim in db.query(KnowledgeClaim, object_entity_id=entity_id)
+        if claim.id not in seen
+    ]
+
+
 @action(
     "entity.delete",
     EntityDeleteActionParams,
@@ -1080,7 +1091,7 @@ def _action_delete_entity(
         raise HTTPException(status_code=404, detail=f"Entity not found: {params.entity_id}")
     claim_snapshots = [
         claim.model_dump(mode="json")
-        for claim in _claims_referencing_entity_ids(db, [params.entity_id])
+        for claim in _claims_a_delete_touches(db, params.entity_id)
     ]
     # #5072: a delete is a correction ("this is not a real entity"), so the suppress rule that
     # keeps the next import from recreating it is written FIRST, in this same action.

@@ -165,7 +165,7 @@ def vlm_reader(package: Path, step: dict[str, Any], device: str) -> Callable[...
         lines = find_lines(image) if found is None else found
         kept = []
         for line in lines:
-            text = ask(crop_line(image, line["polygon"]))
+            text = ask(crop_line(image, line["polygon"], line.get("orientation")))
             if text is not None:  # no writing on this line: dropped, as the line reader does
                 kept.append({**line, "text": text})
         return kept
@@ -199,7 +199,7 @@ def vllm_reader(package: Path, step: dict[str, Any], device: str) -> Callable[..
 
     def read(image: Any, found: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
         lines = find_lines(image) if found is None else found
-        texts = ask([crop_line(image, line["polygon"]) for line in lines]) if lines else []
+        texts = ask([crop_line(image, line["polygon"], line.get("orientation")) for line in lines]) if lines else []
         return [{**line, "text": text} for line, text in zip(lines, texts) if text is not None]
 
     return read

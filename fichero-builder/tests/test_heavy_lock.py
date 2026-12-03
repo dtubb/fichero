@@ -165,7 +165,7 @@ def test_a_manual_hold_is_a_live_builder_heavy_holder_and_a_dead_one_is_none(tmp
 
 
 def _fit(name, **kw):
-    return {"runner": name, "reachable": True, "cores": 8, "load": 2.0, "free_ram_gb": 10.0, "free_gb": 50.0, "at": 1000.0, **kw}
+    return {"runner": name, "reachable": True, "cores": 8, "load": 2.0, "free_ram_gb": 10.0, "free_gb": 50.0, "swap_mb": 0.0, "at": 1000.0, **kw}
 
 
 def test_ladder_slots_are_the_sum_of_runners_under_the_load_and_memory_limits_and_parallel_is_a_ceiling():
@@ -203,6 +203,22 @@ def test_a_runner_over_its_load_or_with_a_stale_row_gives_no_slot_and_one_slots_
     assert n == 1 and "no row in three ticks" in [r for r in journal.read() if r["event"] == "slots"][-1]["runners"]["imac:~/g"]
     (tmp_path / "harness.toml").write_text('[check]\nparallel = 4\n')
     assert queue.count_slots(tmp_path) == 0 and work.SLOTS[0] == 0, "off: [check].parallel, as before"
+
+
+def test_a_runner_over_the_swap_bound_gives_no_slot_and_the_slots_row_says_swap(tmp_path, monkeypatch):
+    from fichero_builder import budget, queue, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(queue, "RUNNERS", {})
+    monkeypatch.setattr(queue, "PROBING", [None])
+    monkeypatch.setattr(queue, "SLOT_WHY", [None])
+    monkeypatch.setattr(work, "SLOTS", [0])
+    (tmp_path / "harness.toml").write_text('[check]\nslots_from_runners = true\nparallel = 4\nremote = ["air:~/g", "imac:~/g"]\n')
+    probe = {"air:~/g": dict(_fit("air:~/g"), swap_mb=budget.SWAP_MB_MAX + 1), "imac:~/g": _fit("imac:~/g")}
+    for name in probe:
+        probe[name].pop("at")
+    assert queue.count_slots(tmp_path, probe=lambda n: dict(probe[n])) == 1 and work.SLOTS[0] == 1
+    row = [r for r in journal.read() if r["event"] == "slots"][-1]
+    assert "swap in use" in row["runners"]["air:~/g"] and row["runners"]["imac:~/g"] == "counts 1"
 
 
 def test_a_train_waiting_for_the_build_lock_builds_before_a_lane_that_waited_longer(state, monkeypatch, tmp_path):
@@ -278,3 +294,25 @@ def test_an_unreadable_rules_file_keeps_the_last_slot_count_with_one_row_and_nev
     (tmp_path / "harness.toml").write_text("[check\nbroken")
     assert queue.count_slots(tmp_path) == 3 and queue.count_slots(tmp_path) == 3 and work.SLOTS[0] == 3
     assert len([r for r in journal.read() if r.get("state") == "slots-cfg-refused"]) == 1
+
+
+def test_a_green_run_with_nothing_to_run_is_green_not_a_crash(state, tmp_path):
+    # 2026-11-30 train-20261130-094603: a bisect half with no changed test files and no whole dirs raised IndexError
+    r = check_tool.green_runs(tmp_path, [], (), check_tool.Config(), 5)
+    assert r["ok"] and r["runs"] == []
+
+
+def test_a_runner_with_under_one_gib_of_tmp_gives_no_slot_and_the_probe_prints_five_values(monkeypatch):
+    """#7193: the gate dir's disk and the runner's /tmp are measured apart; /tmp under 1 GiB gives no slot, and probe_runner reads the
+    five lines the real PROBE prints (cores, load, memory, gate dir, /tmp)."""
+    import subprocess
+    from fichero_builder import check_tool
+    cfg = check_tool.Config(remotes=("air:~/g",), parallel=4)
+    n, why = check_tool.runner_slots({"air:~/g": _fit("air:~/g", free_tmp_gb=0.5)}, cfg, 1010.0, 30)
+    assert n == 1 and "free in /tmp, under 1" in why["air:~/g"]
+    n, why = check_tool.runner_slots({"air:~/g": _fit("air:~/g", free_tmp_gb=2.0)}, cfg, 1010.0, 30)
+    assert n == 1 and why["air:~/g"] == "counts 1"
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, **_: subprocess.CompletedProcess([], 0, b"8\n0.5\n9.0\n60\n2\n", b""))
+    r = check_tool.probe_runner("air:~/g")
+    assert r["free_gb"] == 60.0 and r["free_tmp_gb"] == 2.0
+    assert check_tool.PROBE.count("df -g") == 2

@@ -127,14 +127,12 @@ struct SourceAnchorValue: Codable, Hashable {
     /// `Segment.metadata` below is where a box's own unrecognised data
     /// already travels in this slice; carrying the ANCHOR's separately would
     /// be a second place to look for the same kind of thing).
-    ///
     /// **`shapes` and `media_ref` ARE carried, and this reverses an earlier
     /// decision — #5050.** They were dropped in slice 7 on the argument that
     /// this draw model cannot draw them: every surface it feeds renders a
     /// rectangle, the engine already fills `rect` with the bound of the area
     /// shapes, and carrying a field nothing reads is how a second, staler
     /// answer to "what shape is this" gets started.
-    ///
     /// That reasoning was right about RENDERERS and wrong about a TYPE, and the
     /// distinction is the whole ruling: **a faithful type is foundation; a
     /// renderer is UI.** While this struct said a segment is a rectangle, every
@@ -143,7 +141,6 @@ struct SourceAnchorValue: Codable, Hashable {
     /// whoever came next, which is not the mapper's cost to impose. The type is
     /// now total over what the contract DECLARES, and totality is proved by a
     /// round-trip test per field rather than by a renderer existing.
-    ///
     /// So these fields being carried is NOT a promise that something draws
     /// them. `regionRect` still prefers the resolved rect exactly as before, and
     /// the polygon overlay is its own work. **Do not delete a field here for
@@ -226,6 +223,8 @@ struct Segment: Codable, Hashable, Identifiable {
     var language: String?
     var script: String?
     var direction: String?
+    /// Degrees clockwise the text is turned from upright, as this segment states it; nil is not stated.
+    var orientation: Double?
     var sourceArtifactId: String?
     /// Position inside the owning artifact's `ocr_geometry.boxes` — only
     /// meaningful, and only ever set, for a provisional segment. Segments
@@ -348,6 +347,7 @@ extension Segment {
         self.language = generated.language
         self.script = generated.script
         self.direction = generated.direction
+        self.orientation = generated.orientation
         self.sourceArtifactId = generated.sourceArtifactId
         self.boxIndex = generated.boxIndex
         self.pageIndex = generated.pageIndex

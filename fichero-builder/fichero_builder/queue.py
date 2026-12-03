@@ -15,6 +15,7 @@ runs in its own thread, so a lane waits only for the ladder lock (`work.after_ru
 from __future__ import annotations
 
 import hashlib
+import importlib
 import contextlib
 import json
 import os
@@ -36,7 +37,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, train, watcher, work
+from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, train, watcher, work, worker_cli
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -50,6 +51,8 @@ PARKED: list = []  # the lanes whose worker a cap or a provider refusal parked i
 DISK_HELD: list = []  # the lanes the floor held in this tick; `tick` turns them into one alert, and one more when the floor clears
 STALE_H: list = [dict(stale.HOURS)]  # [loop].stale_hours.<state> over the defaults (builder-console.stale.acted-on)
 SENT_H: list = [3.0]  # [loop].sent_hours: a sent step this old with no row of its own is one alert (retry, park)
+MAX_ROUNDS: list = [3]  # [loop].max_rounds: fix rounds a step is sent in all, across sessions and retries; past it the step is blocked with every finding (#7168)
+PER_STAGE: list = [False]  # [review].per_stage: a worker lane's steps wait `held` for one review of their build-order stage (local.speed.one-review-per-stage)
 BLOCKED_H: list = [4.0]  # [loop].blocked_hours: a blocked step this old is retried once in a fresh session, then parked (#6466)
 _now = time.time  # the tests set the clock
 TRAIN: list = [train.Cfg()]  # [train]: the merge train (local.train.*); re-read at every tick
@@ -79,7 +82,9 @@ def load_cfg(root) -> None:
     if cfg["batch_max"] < 1 or cfg["session_max_steps"] < 1 or not 0 < cfg["session_max_context"] <= 1:
         raise ValueError(f"[queue] batch_max and session_max_steps are at least 1, session_max_context is in (0, 1]: {cfg}")
     CFG.update(cfg)
-    TEST_PYTHON[0] = str((tomllib.loads(f.read_text()).get("check", {}) if f.is_file() else {}).get("python") or "")
+    toml = tomllib.loads(f.read_text()) if f.is_file() else {}
+    TEST_PYTHON[0] = str(toml.get("check", {}).get("python") or "")
+    PER_STAGE[0] = bool(toml.get("review", {}).get("per_stage", False))
 
 
 def parts_of(text: str) -> dict[int, tuple[list[int], str]]:
@@ -90,7 +95,7 @@ def parts_of(text: str) -> dict[int, tuple[list[int], str]]:
             for i, m in enumerate(heads)}
 
 
-STATES = ("queued", "sent", "said-done", "checking", "reviewing", "train", "fixing", "blocked", "red", "done-not-landed", "landed", "parked", "closed-out")
+STATES = ("queued", "sent", "said-done", "checking", "reviewing", "train", "held", "fixing", "blocked", "red", "done-not-landed", "landed", "parked", "closed-out")
 
 
 def state_view(lane: dict, s: dict, now: float | None = None, on_origin: bool = True) -> dict:
@@ -112,11 +117,11 @@ def state_view(lane: dict, s: dict, now: float | None = None, on_origin: bool = 
             "flags": [f for f, on in (("paused", lane.get("paused")), ("held", lane.get("hold"))) if on]}
 
 
-FILE_BOUND = re.compile(r"failed rung: diff-bound\b[\s\S]*?diff bound: (\d+) files, over (\d+)")
-SPLIT = ("Step {step}: the diff is {files} files, over the bound of {bound}. Split it, do not shrink the work: keep the core, at most {bound} files, "
+FILE_BOUND = re.compile(r"failed rung: diff-bound\b[\s\S]*?diff bound: (\d+) (files|lines), over (\d+)")
+SPLIT = ("Step {step}: the diff is {size} {unit}, over the bound of {bound}. Split it, do not shrink the work: keep the core, at most {bound} {unit}, "
          "on this branch; the rest goes to the branch {part2}.\n"
          "1. `git branch -f {part2} HEAD` (everything you have now is kept there).\n"
-         "2. `git reset --soft $(git merge-base HEAD origin/integration)`, `git reset`, then `git add` the core files only (at most {bound} files, "
+         "2. `git reset --soft $(git merge-base HEAD origin/integration)`, `git reset`, then `git add` the core files only (at most {bound} {unit}, "
          "the ones the step cannot do without) and commit them as before, one commit per behaviour.\n"
          "3. Leave the other files to {part2}: `git checkout -- .` and `git clean -fd` remove them from this tree (they are kept on {part2}).\n"
          "The next step brings {part2} back. When the core is committed, end your turn with the exact line DONE <short sha of the branch head>.\n")
@@ -129,7 +134,7 @@ PART2_BRIEF = ("Step {step}-part2: the rest of step {step}, which was over the d
 def split_text(lane_id: str, step: str, findings: str) -> str:
     """The split brief for a step red only on the file bound ('' for any other red): core on the lane branch, the rest on <lane>-part2."""
     m = FILE_BOUND.search(findings)
-    return SPLIT.format(step=step, files=m.group(1), bound=m.group(2), part2=f"{lane_id}-part2") if m else ""
+    return SPLIT.format(step=step, size=m.group(1), unit=m.group(2), bound=m.group(3), part2=f"{lane_id}-part2") if m else ""
 
 
 def moved_on(lane: dict, left: str) -> None:
@@ -137,6 +142,10 @@ def moved_on(lane: dict, left: str) -> None:
     ('-' when the lane has none left; the feed then takes the next milestone's first step and says so)."""
     nxt = lane["steps"][lane["cursor"]]["step"] if lane["cursor"] < len(lane["steps"]) else "-"
     journal.append("moves-on", lane=lane["id"], left=left, taken=nxt)
+
+
+RETRY_NOTE = "Retried by the manager:"
+QUOTED_ALERT = (RETRY_NOTE, "Sent back by the manager:", "QUESTION")  # lines that quote an alert's text, never the brief's ask
 
 
 def brief_of(s: dict) -> str:
@@ -152,7 +161,7 @@ def brief_of(s: dict) -> str:
         old = Path(rb).read_text()
     except OSError:
         return rb if Path(rb).is_file() else s["brief"]
-    marks = [f"Step {s['step']}: the ", STOPPED, "Sent back by the manager:"]
+    marks = [f"Step {s['step']}: the ", STOPPED, "Sent back by the manager:", RETRY_NOTE]
     at = max((old.rfind(m) for m in marks), default=-1)
     tail = old[at:] if at > 0 else ""
     Path(rb).write_text(b.read_text().rstrip("\n") + ("\n\n" + tail if tail else "\n"))
@@ -184,7 +193,28 @@ def path() -> Path:
 
 
 def load() -> list[dict]:
-    return json.loads(path().read_text())["lanes"] if path().is_file() else []
+    lanes = json.loads(path().read_text())["lanes"] if path().is_file() else []
+    for x in lanes:  # 2026-11-27 10:52-11:15: two lanes with no `paused` key crashed every tick in idle_alert, and launchd restarted the loop into it
+        x.setdefault("paused", False)
+    return lanes
+
+
+def requeue_lost_trains() -> list[str]:
+    """At the loop's start no train runs in this process: a step still holding a train_id (a restart mid-train, 2026-11-27 10:58,
+    train-20261127-104519) waits again, its train_since kept; one `train-lost` row per train."""
+    lost: dict = {}
+    with journal.Lock("queue"):
+        lanes = load()
+        for x in lanes:
+            for st in x["steps"]:
+                if st["state"] == "train" and "train_back" not in st and (tid := st.pop("train_id", None)):
+                    st.pop("train_pos", None)
+                    lost.setdefault(tid, []).append(f"{x['id']}/{st['step']}")
+        if lost:
+            save(lanes)
+    for tid, keys in lost.items():
+        journal.append("train", state="train-lost", id=tid, steps=keys, detail=f"train {tid} lost to a restart: {', '.join(keys)} wait for the next one")
+    return sorted(lost)
 
 
 def save(lanes: list[dict]) -> None:
@@ -252,6 +282,12 @@ def store(lane: dict, expect: tuple | None = None) -> bool:
 def workers(root) -> int:
     f = Path(root) / "harness.toml"
     return int(tomllib.loads(f.read_text()).get("queue", {}).get("workers", 1)) if f.is_file() else 1
+
+
+def worker_slots(root, lanes_n: int) -> int:
+    """How many sessions the loop may run at once: one per lane at least, but `[queue].workers = 0` is no new start at all."""
+    w = workers(root)
+    return 0 if w == 0 else max(w, lanes_n)
 
 
 def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], waits: list[str] | None = None, kind: str = "worker",
@@ -349,15 +385,21 @@ class Procs:
     free_gb: Callable[[], float] | None = None  # the free disk on the Mac the lanes' trees live on; None = not checked (#6589 2026-11-20)
     head_of: Callable[[dict], str] = lambda lane: ""  # lane -> its tree's HEAD now (recorded when a step is sent: an adopted session must descend from it)
     descends: Callable[[dict, str], bool] = lambda lane, sha: bool(sha)  # lane, sha -> the tree's HEAD is the sha or a commit on it
+    last_output: Callable[[dict], str] = lambda lane: ""  # lane -> its pane's and its run log's last lines, saved as session-<lane>-<seq>.log
     session_live: Callable[[dict], Optional[bool]] = lambda lane: True  # lane -> a session at work on its step: a window that runs more than a shell (local.run.sent-needs-a-live-session)
     live_windows: Callable[[dict], list] = lambda lane: []  # #6850: lane -> ids of its tmux windows that run more than an idle shell; the loop never ends one
+    end_start: Callable[[object], None] = lambda h: None  # a given-up start's own process group (its index build, its run) is killed
     drop_index: Callable[[str], None] = lambda tree: None  # a removed tree's path -> its jcodemunch index in the worker's home is deleted
     uv_prune: Callable[[], tuple] | None = None  # () -> (rc, output): the worker's uv cache pruned; None = off
+    worker_cli: Callable[[], None] | None = None  # local.run.worker-cli-current: the worker's claude synced, its models probed; None = off
     deps: Callable[[], int] | None = None  # `builder deps` once (local.deps.weekly); None = [deps] off
     deps_cfg: object = None  # its deps.Cfg: the day and hour it runs
     gh_watch: Callable[[], int] | None = None  # `builder github-watch` once (local.github.watch); None = [github_watch] off
     gh_watch_s: float = 600.0  # how often it runs
     model_of: Callable[[dict], str] = lambda lane: ""  # lane -> the model its worker should run on now ([models] role); "" = not known
+    park_cleared: Callable[[dict], bool] = lambda lane: False  # lane -> its last park was a day cap that today's cap and spend clear
+    watched: Callable[[dict], bool] = lambda lane: False  # lane -> a `builder run` watches its feed now (run_alive)
+    builder_moved: Callable[[dict], str] = lambda lane: ""  # lane -> why its session's pinned builder code is behind the land branch's; "" = it is not
     premerge: Callable[[dict, str], list] | None = None  # (lane, head) -> [(waiting step key, [files])] its head conflicts with (merge-tree)
     # local.step.stacks-on-a-waiting-step: (lane, step, under head) -> '' or why: the step's work as commits under stack/<lane>/<step>
     # (its uncommitted work as one `wip: <step>` commit) and the tree reset to the head under it
@@ -369,6 +411,9 @@ class Procs:
     stack_resume: Callable[[dict, dict, str], str] = lambda lane, step, under: ""
     build_free: Callable[[], bool] = lambda: True  # a runner that can build the app is free for a second train (local.train.second-train-on-the-first)
     train_run: Callable[[list, str], train.Result] | None = None  # ([{key, head}] in queue order, train id) -> the merge train's result; None = no train, each step lands by itself
+    # local.speed.one-review-per-stage: (lane, the held steps of one stage in order) -> {ok, text}: ONE review of their whole range; None = per-step reviews
+    stage_review: Callable[[dict, list], dict] | None = None
+    step_files: Callable[[dict, dict], list] = lambda lane, step: []  # (lane, step) -> the files the step's own commits touch
 
 
 QUIET = ("queued", "blocked", "landed", "parked")  # a step state in which the lane's own worker is not moving its tree
@@ -493,6 +538,8 @@ def end_session(lane: dict, s: dict, handles: dict, procs: Procs) -> None:
         why = "the session is gone"
     elif want and have and want not in have and have not in want:
         why = f"the lane's model changed: the session runs {have}, the lane now runs {want}"
+    elif moved := procs.builder_moved(lane):  # owner 2026-11-27: a step never runs on the builder code of an old pin
+        why = moved
     elif ctx and win and ctx / win > CFG["session_max_context"]:
         why = f"context {pct} is over {CFG['session_max_context'] * 100:.0f}%"
     elif lane["session_steps"] >= CFG["session_max_steps"]:
@@ -526,9 +573,11 @@ ACTIVE = ("sent", "said-done", "done", "checking", "reviewing", "fixing", "done-
 
 
 WRITING = ("sent", "fixing", "queued", "blocked", "red")  # local.flow.writers-are-not-capped-by-checks: a model session at work (or its window kept)
-PAST_DONE = ("said-done", "done", "checking", "reviewing", "done-not-landed", "train")  # finished work its checks have not landed yet
+PAST_DONE = ("said-done", "done", "checking", "reviewing", "done-not-landed", "train", "held")  # finished work its checks have not landed yet
 MAX_IN_FLIGHT: list = [0]  # [loop].max_in_flight; 0 = three times [loop].lanes
 IN_FLIGHT_SAID = [False]
+DONE_STALE_H: list = [6.0]  # [loop].done_stale_hours: a step done or said-done this long without moving is not counted in flight
+STALE_DONE_SAID: list = [frozenset()]  # the stale steps the one alert already named
 
 
 def _working(handles: dict) -> int:
@@ -540,8 +589,18 @@ def _working(handles: dict) -> int:
 
 
 def _in_flight_full(lane: dict, s: dict, workers_n: int) -> bool:
-    """Steps past DONE and not landed, over every lane, at `[loop].max_in_flight`: no new step starts, one row until it falls below."""
-    n = sum(1 for x in load() for st in x["steps"] if st["state"] in PAST_DONE)
+    """Steps past DONE and not landed, over every lane, at `[loop].max_in_flight`: no new step starts, one row until it falls below.
+    A `done` step whose check never starts (its lane paused, or not one of the lane's live steps) holds no place (2026-12-01: 16 held it 5 h),
+    nor does a step done for over `[loop].done_stale_hours` (one alert names those)."""
+    def never_checked(x, st):
+        return st["state"] == "done" and (x.get("paused") or not any(st is v for v in live_steps(x)))
+    old = [(x["id"], st["step"]) for x in load() for st in x["steps"]
+           if st["state"] in ("done", "said-done") and not never_checked(x, st) and _now() - st.get("entered_at", 0.0) > DONE_STALE_H[0] * 3600]
+    n = sum(1 for x in load() for st in x["steps"] if st["state"] in PAST_DONE and not never_checked(x, st)) - len(old)
+    if (names := frozenset(f"{lid} {step}" for lid, step in old)) != STALE_DONE_SAID[0]:
+        STALE_DONE_SAID[0] = names
+        if names:
+            alert("harness", "in-flight", f"{len(names)} step(s) done for over {DONE_STALE_H[0]:g} h are not counted against [loop].max_in_flight: {', '.join(sorted(names))}", "", ["dismiss"])
     cap = MAX_IN_FLIGHT[0] or 3 * workers_n
     if n < cap:
         IN_FLIGHT_SAID[0] = False
@@ -677,6 +736,141 @@ def _close_idle(lane: dict, s: dict | None, handles: dict, procs: Procs, why: st
     journal.append("queue", lane=lane["id"], step=s["step"] if s else "-", state="idle-window-closed", detail=f"the lane's tmux window was idle: {why}")
 
 
+def stage_key(step: str) -> str:
+    """The build-order stage of a step: its number before the last dot (1.1, 1.2 and 1.3 are stage 1)."""
+    return step.rsplit(".", 1)[0]
+
+
+def route_findings(text: str, owned: dict[str, list[str]], last: str) -> dict[str, str]:
+    """A stage review's findings by the step to fix them: a blank-line block naming a file one step's commits touch goes to the earliest
+    such step, a block naming no step's file goes to `last` (the stage's last step). ponytail: a file name match, not a diff-line match."""
+    out: dict[str, list[str]] = {}
+    for b in (x.strip() for x in re.split(r"\n\s*\n", text) if x.strip()) or [text.strip() or "the stage review is not READY"]:
+        owner = next((k for k, files in owned.items() if any(f in b for f in files)), last)
+        out.setdefault(owner, []).append(b)
+    return {k: "\n\n".join(v) for k, v in out.items()}
+
+
+def carry_head(steps: list, i: int) -> None:
+    """A fix round's head carries the commits of the held steps after it in its own stage; a later stage's held steps keep their heads."""
+    for x in steps[i + 1:]:
+        if x["state"] == "held" and stage_key(x["step"]) == stage_key(steps[i]["step"]):
+            x["head"] = steps[i]["head"]
+
+
+def _run_stage(procs: Procs, lane: dict, held: list) -> dict:
+    try:
+        return procs.stage_review(lane, held)
+    except Exception as e:  # noqa: BLE001 - one lane's bug is that lane's error, never the loop's death
+        journal.append("loop", state="lane-error", lane=lane["id"], step=held[-1]["step"], detail=traceback.format_exc()[-1500:])
+        return {"ok": False, "error": True, "text": f"{type(e).__name__}: {e}"}
+
+
+def send_fix(lane: dict, s: dict, text: str, findings: str, why: str, procs: Procs, handles: dict, move) -> None:
+    """One fix round for a step: count it, keep its findings, and put the brief into the lane's live session; with none, write the brief
+    plus the findings as the step's resume brief and queue it (a new session)."""
+    s["rounds"] += 1
+    s["fix_rounds"] = s.get("fix_rounds", 0) + 1
+    s.setdefault("fix_findings", []).append(findings[-1500:])
+    live = handles.get(lane["id"])
+    if live is not None and procs.alive(live):  # the findings into the running session (dev-workflows.run.loop-tell)
+        lane["seq"] += 1
+        procs.send(lane, text)
+        move(s, "sent", f"fix brief, round {s['rounds']}: {why}")
+        return
+    fix = journal.STATE / f"fix-{lane['id']}-{s['step']}-{s['rounds']}.txt"  # gone: a new session on the brief plus the findings
+    fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + text)
+    s["resume_brief"], lane["feed"] = str(fix), ""
+    move(s, "queued", f"fix brief, round {s['rounds']}, in a new session: {why}")
+
+
+def land_held(procs: Procs, lane: dict, x: dict, head: str, why: str, move, chains: dict | None) -> None:
+    """The one landing of a held step: its alerts close, it moves to landed, its issues reconcile."""
+    close_alerts(lane["id"], x["step"], f"the step landed at {head[:9]}")
+    move(x, "landed", why)
+    if procs.reconcile:
+        reconcile_landed(procs, lane, x, head, chains)
+
+
+def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, push: bool, move, block) -> bool:
+    """local.speed.one-review-per-stage: once every step of the first held step's stage is held or landed, ONE review reads the stage's
+    range (in the chain pool; inline when `chains` is None). READY lands the held steps in order; a NOT READY sends the earliest step
+    that owns a file its findings name back through the usual fix round. True when it changed a step (the tick ends there).
+    ponytail: a merge train and a base that moves between this review and the landing are not handled for held steps."""
+    steps = lane["steps"]
+    first = next((x for x in steps if x["state"] == "held"), None)
+    if first is None:
+        return False
+    stage = [x for x in steps if stage_key(x["step"]) == stage_key(first["step"])]
+    if any(x["state"] not in ("held", "landed") for x in stage):
+        return False
+    held = [x for x in stage if x["state"] == "held"]
+    writing = lane["cursor"] < len(steps) and steps[lane["cursor"]]["state"] in ACTIVE  # the lane's session is at work on a later step
+    heads, key = tuple(x["head"] for x in held), lane["id"] + "#stage"
+    fut = (chains or {}).get(key)
+    if fut is None and chains is not None:
+        chains[key] = chains["pool"].submit(_run_stage, procs, lane, [dict(x) for x in held])
+        chains[key].heads = heads
+        return False
+    if fut is not None:
+        if not fut.done():
+            return False
+        if fut.heads == heads and not fut.result().get("ok") and writing:
+            return False  # a not-READY waits until the lane's session is quiet: the fix brief must not land in a session writing a later step
+        chains.pop(key)
+        if fut.heads != heads:  # a step moved while the review ran: it is read again
+            journal.append("queue", lane=lane["id"], step=held[-1]["step"], state="stale-result", detail="the stage review read heads that have moved: dropped")
+            return True
+        res = fut.result()
+    else:
+        res = _run_stage(procs, lane, held)
+    idx = {x["step"]: i for i, x in enumerate(steps)}
+    if res.get("error"):
+        lane["cursor"] = idx[held[-1]["step"]]
+        block(held[-1], f"the stage review of {stage_key(first['step'])} could not run: {res['text']}")
+        return True
+    if res["ok"]:
+        done: set = set()
+        for name in [h["step"] for h in held]:
+            x = next(y for y in steps if y["step"] == name)  # store() swaps an untouched step for the file's copy: read it again by name
+            x["product"] = bool(procs.touches_product(lane, x["head"]))
+            rc, output = (0, "") if x["head"] in done else procs.landed(lane, x["head"], push)  # a fix round's head covers the steps after it
+            if rc:
+                if not writing:  # the session is mid-step on a later stage: the cursor stays on that step
+                    lane["cursor"] = idx[x["step"]]
+                block(x, output)
+                return True
+            done.add(x["head"])
+            land_held(procs, lane, x, x["head"], f"landed {x['head'][:9]} after the stage review" + (" (pushed)" if push else " (not pushed)"), move, chains)
+            while lane["cursor"] < len(steps) and steps[lane["cursor"]]["state"] == "landed":
+                lane["cursor"] += 1
+        if writing:  # the session is mid-step on a later stage: it is neither stopped nor told it moved on
+            lane["session_steps"] = lane.get("session_steps", 0) + len(held)
+        else:
+            end_session(lane, held[-1], handles, procs)
+            moved_on(lane, held[-1]["step"])
+        if push and lane["cursor"] >= len(steps) and any(x.get("product") for x in steps):
+            (journal.STATE / VERIFY_PENDING).write_text(held[-1]["head"])
+        store(lane)
+        return True
+    later = next((x for x in steps if x["state"] == "held" and stage_key(x["step"]) != stage_key(first["step"])), None)
+    if later is not None:  # the fix round's commits would sit under a later stage's held step: that stage's head would cover this stage's landing
+        lane["cursor"] = idx[held[-1]["step"]]
+        block(held[-1], f"the stage review of {stage_key(first['step'])} is not READY while stage {stage_key(later['step'])} is held: {res['text'][:300]}")
+        return True
+    routed = route_findings(res["text"], {x["step"]: procs.step_files(lane, x) for x in held}, held[-1]["step"])
+    owner = next(x for x in held if x["step"] in routed)
+    findings = "\n\n".join(f"## {k}\n{v}" for k, v in routed.items())
+    lane["cursor"] = idx[owner["step"]]
+    if owner.get("fix_rounds", 0) >= MAX_ROUNDS[0] or owner["rounds"] >= ROUNDS:
+        every = "\n".join(f"round {i}: {f}" for i, f in enumerate(owner.get("fix_findings", []), 1))
+        block(owner, f"fix rounds spent after the stage review: {res['text'][:300]}\nevery finding:\n{every}", red=True)
+        return True
+    text = fix_text(owner["step"], "stage review", findings)
+    send_fix(lane, owner, text, findings, "the stage review is not READY", procs, handles, move)
+    return True
+
+
 def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: bool, out, chains: dict | None = None) -> bool:
     """One pass over one lane. False when it can do nothing more without a person: finished, blocked or paused."""
     def move(s, state, detail="", only_head=None):
@@ -743,6 +937,14 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             store(lane)
         journal.append("queue", lane=lane["id"], step="-", state="stopped", detail="the session is closed; the tree is kept")
         return False
+    if PER_STAGE[0] and procs.stage_review and lane.get("kind") != "external":
+        if _stage_tick(lane, procs, handles, chains, push, move, block):
+            return True
+        while lane["cursor"] < len(lane["steps"]) - 1 and lane["steps"][lane["cursor"]]["state"] == "held":
+            lane["cursor"] += 1  # a held step waits for its stage's review; the lane goes on to the next step
+            store(lane)
+        if lane["cursor"] < len(lane["steps"]) and lane["steps"][lane["cursor"]]["state"] == "held":
+            return True  # the lane's last step is held: its stage review is pending
     if lane["cursor"] >= len(lane["steps"]):
         if h is not None:
             _close_idle(lane, None, handles, procs, "its lane has no step left")
@@ -801,6 +1003,12 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     fut = (chains or {}).get(lane["id"])
     if fut is not None and not fut.done():
         return True  # its check or review is running in its own thread
+    if s["state"] == "train" and s.get("train_wait_land") and not _pending(s.get("train_after") or ()):
+        # the steps it conflicted with in its train landed (or left the train): its chain rebases it onto origin, then it rides again
+        for k in ("train_wait_land", "train_after", "train_since", "premerged"):
+            s.pop(k, None)
+        move(s, "done", "the steps it conflicted with in its train are no longer waiting: rebased onto origin and checked again")
+        return True
     back = s.pop("train_back", None) if s["state"] == "train" else None  # the train's verdict on this step: sent back (a red, a conflict)
     if s["state"] == "train" and back is None:
         return True  # waits for a train (train_when_due)
@@ -820,19 +1028,34 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             h = None
         else:
             h, lane["feed"], end = None, "", procs.end_of(lane)
+            if end == "parked" and procs.park_cleared(lane):  # 2026-11-28 08:29: canvas-organize's 07:53 park at the 300 cap blocked it when
+                # its train sent it back, after the cap went to 800; a day-cap park the cap now clears blocks nothing: a fresh session takes the step
+                journal.append("queue", lane=lane["id"], step=s["step"], state="park-cleared", detail="its session was parked at a day cap that no longer holds")
+                end = "gone"
             if end == "parked":
                 PARKED.append(lane["id"])
                 return block(s, "the worker was parked (a cap or a provider refusal); read the journal, then `builder queue resume`", quiet=True)
+            if s["state"] == "sent" and end == "gone":  # 2026-11-27: 'gone' rows said nothing; the pane's and the run's last lines
+                tail = procs.last_output(lane)
+                journal.append("queue", lane=lane["id"], step=s["step"], state="gone", tail=tail, detail="the worker's session ended 'gone'")
+                if refused := _refusal(tail):
+                    return _refused_block(block, s, refused, tail)
+            if s["state"] == "sent" and end == "gone" and _now() - s.get("entered_at", 0) < QUICK_GONE_S:
+                WORKER_CLI_AT[0] = 0.0  # gone at once: the next tick probes the worker's CLI (a revoked sign-in holds every lane)
             if s["state"] == "sent":
                 s["restarts"] += 1
                 if s["restarts"] > RESTARTS:
-                    return block(s, f"the worker ended {end!r} {s['restarts']} times on this step")
-                move(s, "queued", f"the worker ended {end!r}: a new session next tick")
+                    return start_error_block(block, lane, s, f"the worker ended {end!r} {s['restarts']} times on this step", procs.last_output(lane))
+                start_backoff(lane, s, f"the worker ended {end!r}")
+                move(s, "queued", f"the worker ended {end!r}: a new session after {s['start_after'] - _now():.0f} s")
                 return True
     if h is None and (s["state"] == "sent" or (s["state"] == "queued" and lane["feed"])):  # no handle: this loop restarted; the old session may be up
         mismatch = "" if s["state"] != "sent" else (f"the session was sent step {lane.get('session_step') or '-'}, the queue is at {s['step']}" if lane.get("session_step") != s["step"]
                     else f"the tree's HEAD does not descend from the head the session was sent at ({(lane.get('session_head') or '-')[:9]})"
-                    if not procs.descends(lane, lane.get("session_head", "")) else "")  # a queued step's kept session holds no step
+                    if not procs.descends(lane, lane.get("session_head", "")) and not procs.watched(lane) else "")  # a queued step's kept session holds no step
+        # 2026-11-27 20:35: activity's fix round rewrote 16 commits' trailers (the round's own ask), so its HEAD no longer descended from
+        # the sent head; the restarted loop refused to adopt the watched session and alerted "no `builder run` on its feed", which was
+        # wrong. The same step, with its watcher on the feed, is adopted whatever its history did; the check judges the new head.
         if mismatch:  # never adopt a session of another step or of a tree that moved under it
             journal.append("queue", lane=lane["id"], step=s["step"], state="adopt-refused", detail=mismatch)
         elif (adopted := procs.adopt(lane)) is not None:  # #6589: a restart resets nothing: the live window of this lane is watched again
@@ -852,9 +1075,21 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             if s.get("live_window_alert") != wins:
                 s["live_window_alert"] = wins
                 store(lane)
-                alert(lane["id"], s["step"], f"a live session runs in tmux window {', '.join(wins)} and this loop cannot watch it (no `builder run` on its feed): "
+                why = f"it was not adopted: {mismatch}" if mismatch else "no `builder run` on its feed"
+                alert(lane["id"], s["step"], f"a live session runs in tmux window {', '.join(wins)} and this loop cannot watch it ({why}): "
                       "it is left running; `builder queue stop` ends it, then retry", str(journal.STATE / "journal.jsonl"), ["retry", "park"])
             return True
+        if not mismatch and s["state"] == "sent" and _now() - s.get("entered_at", 0) < START_GRACE_S:  # a mismatch is never a slow start
+            # 2026-11-27 12:14:52: a re-exec came 40-90 s after seg-tools, training and perf-optimize were sent; their sessions had no
+            # window, process id or watcher yet, and the restarted loop stopped all three as lost. A session this young is still
+            # starting: wait for it to show (one row), and judge it once the grace is over.
+            if not s.get("start_wait"):
+                s["start_wait"] = True
+                store(lane)
+                journal.append("queue", lane=lane["id"], step=s["step"], state="start-wait",
+                               detail=f"no handle, window or watcher yet for a session sent {_now() - s.get('entered_at', 0):.0f} s ago: waiting up to {START_GRACE_S} s for it to start")
+            return True
+        s.pop("start_wait", None)
         procs.stop(lane)  # ponytail: it stops within its own tick and the new one starts one tick later; two workers never share a worktree for long
         lane["feed"] = ""
         move(s, "queued", "stopping the session this loop lost track of")
@@ -875,6 +1110,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         s["trees"], s["trees_at"] = procs.trees(_others(lane, handles, procs)), time.strftime("%Y-%m-%dT%H:%M:%S")  # before the worker can move anything
         try:
             if h is None:
+                if _now() < s.get("start_after", 0):  # #6589: a failed start waits out its backoff
+                    return True
                 if _working(handles) >= workers_n or _in_flight_full(lane, s, workers_n):
                     return True
                 if procs.free_gb is not None and DISK_FLOOR_GB[0] and (free := procs.free_gb()) < DISK_FLOOR_GB[0] and procs.thin is not None \
@@ -884,6 +1121,14 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                     after = procs.free_gb()
                     journal.append("queue", lane=lane["id"], step=s["step"], state="disk-thinned",
                                    detail=f"{free:.0f} GB free before, {after:.0f} GB after" + (f"; thinning failed: {err}"[:200] if err else ""))
+                if worker_cli.HELD[0]:  # local.run.worker-cli-current: a revoked sign-in would end every session 'gone' at once
+                    if not s.get("auth_held"):
+                        s["auth_held"] = True
+                        store(lane)
+                        journal.append("queue", lane=lane["id"], step=s["step"], state="auth-hold",
+                                       detail="the worker's Claude sign-in is revoked: no new session until a probe passes")
+                    return False
+                s.pop("auth_held", None)
                 if procs.free_gb is not None and DISK_FLOOR_GB[0] and (free := procs.free_gb()) < DISK_FLOOR_GB[0]:
                     why = f"{free:.0f} GB free, under the floor of {DISK_FLOOR_GB[0]:g} GB: no new lane starts"
                     DISK_HELD.append(lane["id"])
@@ -913,6 +1158,11 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             else:
                 if not s.get("stacked_on") and (why := procs.rebase(lane)):  # a stacked step stays on the head under it
                     if work.REBASE_CONFLICT not in why:
+                        if not s.get("rebase_auto"):  # rule rebase-boilerplate: the first rebase refusal is retried once by the rule; a second is the manager's
+                            s["rebase_auto"] = True
+                            journal.append("queue", lane=lane["id"], step=s["step"], state="retry", rule="rebase-boilerplate", detail=f"retried once by the rule: {why[:200]}")
+                            move(s, "queued", why)
+                            return True
                         return block(s, why)
                     # run.rebase-conflict-fix-round: the live session gets the step with the conflict to resolve first, not a block
                     head_line, text = why.split(work.REBASE_CONFLICT, 1)
@@ -935,20 +1185,36 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         row = procs.row(lane)
         if row is None:
             live = procs.session_live(lane)  # True, False, or None when the window list could not be read: unknown counts nothing
+            starting = (hh := handles.get(lane["id"])) is not None and getattr(hh, "poll", lambda: 0)() is None
+            if live is False and starting and _now() - s.get("entered_at", 0) < START_SLOW_S:
+                # 2026-11-28 spec-view-choosers: its start runs the code index before `builder run`, which took over 8 min at load 120;
+                # the 300 s grace stopped it as "no session" three times, and each restart added an indexer. While the start's own
+                # process lives, no window yet is a slow start, up to START_SLOW_S
+                return True
+            if live is False and _now() - s.get("entered_at", 0) < START_GRACE_S and not _refusal(procs.last_output(lane)):
+                # 2026-11-27 spec-retag: its `builder run` took ~2 min to open the window (sent 14:39:06, window 14:41:23); two misses
+                # had already stopped it (14:41:00), so the run opened the window and ended it at once as lane-done, six times. A run that
+                # refused its start says so in its output and blocks below at once; with no refusal, a young step's missing window is a slow start.
+                return True
             if live is False:  # local.run.sent-needs-a-live-session: a shell in the window is no session
                 lane["sent_misses"] = lane.get("sent_misses", 0) + 1
                 if lane["sent_misses"] < 2:
                     store(lane)
                     return True
                 lane["sent_misses"] = 0
-                journal.append("queue", lane=lane["id"], step=s["step"], state="sent-no-session", detail="the window runs no session: the step is queued again from its tree")
+                tail = procs.last_output(lane)  # before the stop: the pane goes with its window
+                journal.append("queue", lane=lane["id"], step=s["step"], state="sent-no-session", tail=tail,
+                               detail="the window runs no session: the step is queued again from its tree")
                 procs.stop(lane)
-                handles.pop(lane["id"], None)
+                procs.end_start(handles.pop(lane["id"], None))  # 2026-11-28: seven given-up starts' index builds ran on, at load 120
                 lane["feed"] = ""
+                if refused := _refusal(tail):  # a start the run refuses (a config gap) is never three rounds of 'gone'
+                    return _refused_block(block, s, refused, tail)
                 s["restarts"] += 1
                 if s["restarts"] > RESTARTS:
-                    return block(s, f"the step lost its session {s['restarts']} times")
-                move(s, "queued", "no session was at work on it: a new session next tick")
+                    return start_error_block(block, lane, s, f"the step lost its session {s['restarts']} times", tail, evidence=tail)
+                start_backoff(lane, s, "no session was at work on it")
+                move(s, "queued", f"no session was at work on it: a new session after {s['start_after'] - _now():.0f} s")
                 return True
             if live is True and lane.get("sent_misses"):
                 lane["sent_misses"] = 0
@@ -957,6 +1223,15 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 s["sent_alerted"] = True
                 alert(lane["id"], s["step"], f"sent {SENT_H[0]:g} h ago with no word from the session", str(journal.STATE / "journal.jsonl"), ["retry", "park"])
                 store(lane)
+            return True
+        if row.get("waiting") and s.get("waiting") and same_blocker(s["waiting"], row["waiting"]):
+            # local.speed.repeat-waiting-is-not-retried: the unanswered question again: its text joins the first alert's file, the step is parked, no new alert
+            q = journal.STATE / f"question-{lane['id']}-{s['step']}.txt"
+            with q.open("a") as f:
+                f.write(f"REPEAT: {row['waiting']}\n")
+            _park(lane, s, f"asked again with no answer: {row['waiting'][:200]}")
+            journal.append("auto", rule="waiting-repeat-parks", lane=lane["id"], step=s["step"], detail=f"the same blocker asked again: parked, no new alert: {row['waiting'][:200]}")
+            store(lane)
             return True
         if row.get("waiting"):  # #6855: the worker ended its turn with `WAITING: <question>`: one ask alert, and the step waits for an answer
             s["waiting"] = row["waiting"]
@@ -974,6 +1249,16 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             stray_alert(lane["id"], s["step"], moved)
     if s["state"] == "done" and (lane["paused"] or next((x.get("paused") for x in load() if x["id"] == lane["id"]), False)):
         lane["paused"] = True  # manager 2026-11-02: a paused lane is never checked; its DONE head waits for `queue resume`
+        checked = f"{time.strftime('%Y-%m-%d')} {s.get('head', '')}"  # nothing writes a paused tree: one `git cherry` a lane a day a head, never one a tick
+        if lane.get("paused_done_checked") == checked or str(lane.get("paused_done_told", ""))[:10] >= time.strftime("%Y-%m-%d"):
+            return False
+        lane["paused_done_checked"] = checked
+        store(lane)
+        if procs.ahead_of_origin(lane):  # one alert a lane a day
+            lane["paused_done_told"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            store(lane)
+            alert(lane["id"], s["step"], f"{lane['id']} is paused with a DONE head {s.get('head', '')[:9]} whose commits are not on integration; "
+                                         "resume it to check and land them, or park the step", str(journal.STATE / "queue.json"), ["resume", "park"])
         return False
 
     h0 = s.get("head", "")
@@ -1032,14 +1317,30 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 journal.append("queue", lane=lane["id"], step=s["step"], state="held", detail=f"waits for the heavy-lock hold ({hold[:80]}): its batch builds Swift")
                 store(lane, expect=(s["step"], s.get("head", "")))  # review 116: a newer `builder done` saved meanwhile wins
             return True
-        if running := [k for k, f in chains.items() if k not in ("pool", lane["id"]) and not f.done()]:
-            if len(running) >= chains["pool"]._max_workers:  # #6506: held HERE (one row per head), never queued FIFO in the pool: the next free slot goes to the tick's first ready lane (green-first)
-                if lane.get("waiting_head") != s.get("head"):
-                    lane["waiting_head"] = s.get("head")
-                    journal.append("queue", lane=lane["id"], step=s["step"], state="waiting-for-worker",
-                                   detail=f"waiting for a chain worker ({len(running)} running: {', '.join(sorted(running))}; [loop].lanes = {chains['pool']._max_workers})")
-                    store(lane, expect=(s["step"], s.get("head", "")))
-                return True
+        running = [k for k, f in chains.items() if k not in ("pool", lane["id"]) and not f.done()]
+        free = chains["pool"]._max_workers - len(running)
+        # 2026-11-27: canvas-organize, code-audit, console and perf-optimize waited 1-2 h for a chain worker while lanes that became ready
+        # later took each freed one (green-first order); the lanes waiting longest now go first
+        mine = lane.get("waiting_since") or _now()
+        older = [x["id"] for x in load() if x["id"] != lane["id"] and x["id"] not in running and x.get("waiting_since") and x["waiting_since"] < mine
+                 and not x.get("paused") and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in ("done", "checking", "reviewing")
+                 and not x["steps"][x["cursor"]].get("retry_of")]  # #6506 still: an alert's retry never goes before a fresh done
+        # owner 2026-11-27 (lanes stay 9): a chain takes a worker only when no other chain already waits for a ladder slot; ready checks
+        # wait here, in waiting_since order, instead of pinning workers in the slot wait (9 workers on 4 slots: up to 5 pinned)
+        slot_wait = [x for x in work.SLOT_WAITING if x != lane["id"]]
+        if free <= 0 or len(older) >= free or slot_wait:  # #6506: held HERE (one row per head), never queued FIFO in the pool
+            if (told := (str(journal.STATE), lane["id"], s.get("head", ""))) not in WAIT_TOLD:  # one row per head and process: a restarted loop says it again
+                WAIT_TOLD.add(told)
+                journal.append("queue", lane=lane["id"], step=s["step"], state="waiting-for-worker",
+                               detail=f"waiting for a chain worker ({len(running)} running: {', '.join(sorted(running))}; [loop].lanes = {chains['pool']._max_workers}"
+                                      + (f"; {len(older)} waited longer: {', '.join(sorted(older))}" if older else "")
+                                      + (f"; {', '.join(slot_wait)} already waits for a ladder slot" if slot_wait else "") + ")")
+            if not lane.get("waiting_since"):
+                lane["waiting_since"] = mine
+                store(lane, expect=(s["step"], s.get("head", "")))
+            return True
+        if lane.pop("waiting_since", None) is not None:
+            store(lane, expect=(s["step"], s.get("head", "")))
         s.pop("retry_of", None)
         chains[lane["id"]] = chains["pool"].submit(chain)
         chains[lane["id"]].head = s.get("head", "")
@@ -1062,6 +1363,12 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     s.pop("retry_rungs", None)
     if not store(lane, expect=(s["step"], h0)):
         journal.append("queue", lane=lane["id"], step=s["step"], state="stale-result", detail=f"the check of {h0[:9]} ended after a newer head took the step: dropped")
+        return True
+    if r["ok"] and r.get("held") and PER_STAGE[0] and not s.get("part2"):  # a split step lands per step (push_part2, #6849); cheap rungs green: the step waits for its stage's one review (local.speed.one-review-per-stage)
+        carry_head(lane["steps"], lane["cursor"])
+        if lane["cursor"] + 1 < len(lane["steps"]):
+            lane["cursor"] += 1
+        move(s, "held", f"cheap rungs green at {s['head'][:9]}; waits for its stage's review")
         return True
     if r["ok"]:
         part2_commits = ""
@@ -1091,6 +1398,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             s["issues"] = [n for n in s["issues"] if n not in gone]
         left = [] if procs.reconcile else procs.still_open(lane, s)  # the reconcile (below) is off the loop; without one the plain open check
         close_alerts(lane["id"], s["step"], f"the step landed at {r['head'][:9]}")
+        for x in lane["steps"][:lane["cursor"]]:  # held siblings of this step's stage: their commits are in this head and its review read them
+            if x["state"] == "held" and stage_key(x["step"]) == stage_key(s["step"]):
+                land_held(procs, lane, x, r["head"], f"landed with {s['step']} at {r['head'][:9]}", move, chains)
         lane["cursor"] += 1  # ONE write ends the landing: the step is landed and the cursor is past it in the same store, so no `builder done` can run between the two
         if s.get("part2"):  # a split step: its rest is the next step of this lane, so the lane is not landed until it is
             brief = Path(s["brief"]).with_name(f"brief-{lane['id']}-{s['step']}-part2.txt")
@@ -1159,7 +1469,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             return True
         s["approve_kind"] = r["kind"]
         s["approvals"] = r.get("approvals") or []  # every reason the refusal listed: one approve sets them all
-        return block(s, r["why"], ("approve", "send-back"), r.get("evidence", ""), red=True)
+        changed = refused_files(r.get("findings", "")) or pinned_files(r.get("evidence", ""))  # an approve is the manager's: the alert says what changed
+        return block(s, (f"[changed: {', '.join(changed[:6])}] " if changed else "") + r["why"].rstrip(), ("approve", "send-back"), r.get("evidence", ""), red=True)
     if r.get("kind") == "conflict" and s.get("conflict_rounds", 0) < 1 and lane.get("kind") != "external":
         # run.rebase-conflict-fix-round (2026-11-25: 4 steps blocked on "conflict left to a person"): the loop's rebase stopped on a conflict;
         # the lane's worker gets ONE fix round naming the files and the commits that touched them. A second conflict is an alert.
@@ -1193,8 +1504,13 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             move(s, "red", r["why"])
             move(s, "done", "autofix " + ", ".join(x["class"] for x in res["rows"]) + ": the check runs again, no message to the worker")
             return True
+    capped = s.get("fix_rounds", 0) >= MAX_ROUNDS[0]
+    if r.get("kind") in ("red", "not-ready", "refused") and not ask and capped and lane.get("kind") != "external":
+        # local.speed.rounds-are-capped-per-step: the step's own count, kept across sessions and retries; only a manager's answer clears it
+        every = "\n".join(f"round {i}: {f}" for i, f in enumerate(s.get("fix_findings", []), 1))
+        return block(s, f"fix rounds spent ({s['fix_rounds']} of [loop].max_rounds): {r['why']}\nladder log: {r.get('evidence', '')}\nevery finding:\n{every}\nlast: {r.get('findings', '')}".strip(), ACTIONS,
+                     evidence="", red=True)  # the question file above is the evidence: it lists every round
     if r.get("kind") in ("red", "not-ready", "refused") and not ask and s["rounds"] < ROUNDS and lane.get("kind") != "external":  # external: an alert
-        s["rounds"] += 1
         move(s, "red", r["why"])  # the failed check is its own state with its rung; the fix brief below moves the step on
         text = split_text(lane["id"], s["step"], r.get("findings") or "")
         if text:
@@ -1202,16 +1518,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             journal.append("queue", lane=lane["id"], step=s["step"], state="split", detail=f"over the file bound: the core stays, the rest goes to {s['part2']}")
         else:
             text = fix_text(s["step"], r["kind"], r.get("findings") or r["why"])
-        live = handles.get(lane["id"])
-        if live is not None and procs.alive(live):  # the findings into the running session (dev-workflows.run.loop-tell)
-            lane["seq"] += 1
-            procs.send(lane, text)
-            move(s, "sent", f"fix brief, round {s['rounds']}: {r['why']}")
-            return True
-        fix = journal.STATE / f"fix-{lane['id']}-{s['step']}-{s['rounds']}.txt"  # gone: a new session on the brief plus the findings
-        fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + text)
-        s["resume_brief"], lane["feed"] = str(fix), ""
-        move(s, "queued", f"fix brief, round {s['rounds']}, in a new session: {r['why']}")
+        send_fix(lane, s, text, r.get("findings") or r["why"], r["why"], procs, handles, move)
         return True
     # an external lane fixes its own reds: send-back (findings to its pane, its next done re-takes); park keeps the lane too
     acts = ("send-back", "retry", "park") if lane.get("kind") == "external" else ACTIONS
@@ -1226,6 +1533,15 @@ def pinned_files(diff_path: str) -> list[str]:
         return list(dict.fromkeys(re.findall(r"(?m)^diff --git a/(\S+) b/", Path(diff_path).read_text())))
     except OSError:
         return []
+
+
+BLOCKER = re.compile(r"#\d+|\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b|[\w./-]+/[\w.-]+\.\w{1,5}\b|\b[\w-]+\.(?:py|md|sh|toml|swift|json|yml|yaml|html|txt)\b|\blocal\.[\w.-]*[\w-]")  # an issue number, a commit, a file or a behaviour id
+
+
+def same_blocker(old: str, new: str) -> bool:
+    """local.speed.repeat-waiting-is-not-retried: two WAITING texts name the same blocker when they share an issue number, a commit, a file
+    or a behaviour id; a text that names none is never a repeat."""
+    return bool(set(BLOCKER.findall(old)) & set(BLOCKER.findall(new)))
 
 
 def _park(lane: dict, s: dict, why: str) -> None:
@@ -1273,6 +1589,22 @@ def continuation(lane_id: str, step: str, left: str) -> str:
     if len(lines) == 3:
         lines.append("- nothing yet")
     return "\n".join(lines + ["", "Left:", left.strip()])
+
+
+def move_lane(lane_id: str, to: int | None) -> str:
+    """`builder queue move --lane L --to N` with no `--step` (builder-console.control.lanes-and-steps): the lane goes to index N of the
+    queue's lanes (clamped to the list). '' or why; one `queue` row `lane-moved`."""
+    with journal.Lock("queue"):
+        lanes = load()
+        lane = next((x for x in lanes if x["id"] == lane_id), None)
+        if lane is None or to is None:
+            return f"no lane {lane_id!r}" if lane is None else "move needs --to"
+        lanes.remove(lane)
+        at = min(max(0, to), len(lanes))
+        lanes.insert(at, lane)
+        save(lanes)
+        journal.append("queue", lane=lane_id, step="-", state="lane-moved", detail=f"to place {at + 1} of {len(lanes)}")
+    return ""
 
 
 def reorder(lane_id: str, step: str, action: str, to: int | None = None, why: str = "") -> str:
@@ -1354,7 +1686,11 @@ def intake_sha(lane: dict, branch: str, commits: int, hours: float, now: float |
 
 def brief_preflight(text: str, lane_id: str, gh_ok: bool = False) -> list[str]:
     """#6495 (run.loop-brief-preflight): what a managed worker, the jail user, cannot do that this brief asks for, each with what
-    to put in the brief instead (short: an alert's text is one line). ponytail: three regexes; a fourth kind when one turns up."""
+    to put in the brief instead (short: an alert's text is one line). ponytail: three regexes; a fourth kind when one turns up.
+    A line that quotes an alert (the retry note, a send-back, a QUESTION) is not scanned: gains-auto item 15, masterplan-1 alerts
+    2878/2879, the retry note quoted `gh (gh issue list)` and every retry was refused on its own quote. The owner's brief and the
+    manager's new text (`Note:`, `Answer:`) still are."""
+    text = "\n".join(ln for ln in text.splitlines() if not ln.startswith(QUOTED_ALERT))
     out = []
     if m := OWNER_PATH.findall(text):
         out.append(f"owner paths ({', '.join(dict.fromkeys(x.rstrip('.') for x in m))}): paste their text in")
@@ -1506,7 +1842,7 @@ def landed(lane_id: str, step: str, sha: str) -> str:
     return why
 
 
-MECHANICAL = re.compile(r"holds a live session|a live session runs in tmux window|said DONE with no commit")  # the two alerts the manager answered `retry` to, unread
+MECHANICAL = re.compile(r"a live session runs in tmux window|said DONE with no commit")  # the alerts the manager answered `retry` to, unread
 
 
 RETRY_SCANNED = [-1]  # the journal size at the loop's last scan for mechanical alerts
@@ -1551,7 +1887,19 @@ def alert(lane_id: str, step: str, why: str, evidence: str, actions: list[str], 
     aid = f"{lane_id.lstrip('-') or 'harness'}-{step}-{n}"  # the console refuses an id that starts with "-": a lane named "-" made Dismiss do nothing
     extra = {"issues": issues} if issues else {}
     journal.append("alert", id=aid, lane=lane_id, step=step, what=(why.strip().splitlines() or [""])[0][:300], evidence=evidence, actions=actions, **extra)
+    for rule, pattern, detail in AUTO_RULES:  # an alert a rule can answer is answered by the rule, in the journal
+        if pattern.match(why.strip()):
+            journal.auto_answer(aid, rule, "dismiss", detail)
+            break
     return aid
+
+
+# (rule, what-pattern, why a person is not needed): the alerts overnight 2026-12-01 that a rule answered 65-70% of
+AUTO_RULES = (
+    ("hosted-ci", re.compile(r"hosted CI check \S+ at \S+ failed on its infrastructure|the merge train \S+ is red on hosted CI"), "hosted CI's own state: the train's steps wait again and the next run judges them"),
+    ("runner-down", re.compile(r"the check runner \S+ is unreachable"), "the check ran on the next runner or here; the outage ends with a runner-back row"),
+    ("watchdog", re.compile(r"watchdog (?!.*no live session)"), "the watchdog's alert names what it did; its second strike stops and retries by itself (an alert that says there was no session to nudge is a person's call)"),
+)
 
 
 def patch_id(diff_path: str) -> str:
@@ -1715,6 +2063,8 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
             again = "done" if action == "approve" or (action == "retry" and head_) else "queued"
             said = f"{a.get('what', '')}\n{s.get('why', '')}"
             s.update(state=again, rounds=0, restarts=0, why="")
+            if s.get("fix_rounds", 0) >= MAX_ROUNDS[0]:  # only a manager's answer to the cap's alert sends a capped step again
+                s.pop("fix_rounds"), s.pop("fix_findings", None)
             s.pop("waiting", None)  # the question is answered, retried or approved past: it is not asked again by a later alert
             if action == "retry" and head_ and not moved:  # the same head, the chain again from the failed rung: green rungs stand, no fresh session
                 s["head"], s["retry_rungs"] = head_, True
@@ -1764,6 +2114,11 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
                     kinds = s.setdefault("approved_for", {}).setdefault(judged, [])
                     if s["approve_kind"] not in kinds:
                         kinds.append(s["approve_kind"])
+            if action == "retry" and text.strip() and lane is not None and lane.get("kind") != "external":
+                # 2026-11-27 23:03: `alert <id> retry --text` dropped the text; activity's next message repeated its brief unchanged
+                note = journal.STATE / f"retrynote-{alert_id}.txt"
+                note.write_text(Path(brief_of(s)).read_text().rstrip("\n") + OWNER_PATH.sub("<a path outside the jail>", f"\n\n{RETRY_NOTE} {a['what']}\nNote: {text.strip()}\n"))
+                s["resume_brief"] = str(note)
             if action == "send-back":
                 fix = journal.STATE / f"sendback-{alert_id}.txt"
                 fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + OWNER_PATH.sub("<a path outside the jail>", f"\n\nSent back by the manager: {a['what']}\nEvidence: {a['evidence']}\n" + (f"Answer: {text.strip()}\n" if text.strip() else "")) + test_python_line())
@@ -1777,7 +2132,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
         rc, out = tell_mod.send(lane["pane"], f"SENT BACK ({action}) {a['lane']} {a['step']}: {a['what'][:300]} (evidence: {a['evidence']}). "
                                 f"Fix on your branch (a conflict: rebase onto origin/integration), then run: {done_cmd(a['lane'])}") if lane.get("pane") else (1, "no registered pane")
         journal.append("queue", lane=a["lane"], step=a["step"], state="told" if rc == 0 else "tell-refused", detail=out[-200:])
-    journal.append("alert-answer", id=alert_id, action=action, ok=True, detail="")
+    journal.append("alert-answer", id=alert_id, action=action, ok=True, detail="", **({"text": text.strip()[:500]} if text.strip() else {}))
     return 0, f"{alert_id}: {action}"
 
 
@@ -2076,7 +2431,7 @@ DAILY_S = 24 * 3600
 
 
 def daily_when_due(procs: Procs, chains: dict | None) -> None:
-    """#6390 (owner 2026-11-07): the iOS app and the Swift test target, which the build rung never compiles, built once a day
+    """#6390 (owner 2026-11-07): the iOS Simulator app and the Swift test target, which the build rung does not compile, built once a day
     on the build remote (`builder daily-builds`), busy lanes or not: a `daily-builds` row, and an alert when one is red. It runs
     in a BUILDS thread, so a re-exec waits for it. ponytail: one day from the last START; a down Air waits the day too."""
     if procs.daily_builds is None or any(t.name == "daily-builds" and t.is_alive() for t in BUILDS):
@@ -2133,6 +2488,87 @@ def uv_prune_when_due(procs: Procs, chains: dict | None) -> None:
         t = threading.Thread(target=run_it, name="uv-prune", daemon=True)
         BUILDS.append(t)
         t.start()
+
+
+WORKER_CLI_S = 3600
+WORKER_CLI_HELD_S = 300
+START_SLOW_S = 2700  # a start whose own process still lives (the index build before `builder run`) has this long to open its window
+START_GRACE_S = 300  # a sent step's session this young may have no window, process id or watcher yet: a restarted loop waits for it
+START_BACKOFF_S = 60  # #6589 gains-auto: the first restart of a failed start waits this long, each further one twice the last
+
+
+def start_backoff(lane: dict, s: dict, why: str) -> None:
+    """#6589 gains-auto: a worker start that failed (its session gone, no session in its window) is started again after
+    START_BACKOFF_S * 2**(restarts - 1), not at the next tick; one `recover` row (rule start-backoff)."""
+    wait = START_BACKOFF_S * 2 ** (s["restarts"] - 1)
+    s["start_after"] = _now() + wait
+    journal.append("recover", rule="start-backoff", lane=lane["id"], step=s["step"], wait_s=wait, restarts=s["restarts"], detail=f"{why}: started again after {wait} s")
+
+
+START_ERRORS = (("tmux", re.compile(r"\btmux\b|no server running|can't find (?:pane|window|session)", re.I)),
+                ("sign-in", re.compile(r"/login|sign.?in|log.?in|oauth|unauthori[sz]ed|\b401\b|credential", re.I)),
+                ("session-gone", re.compile(r"\bsession\b.{0,20}\b(?:gone|ended|not found|died)\b|\bno session\b", re.I)))
+
+
+def start_error_class(tail: str) -> str:
+    """#6589 gains-auto: the class of a failed start's last output: tmux, sign-in, session-gone, or other."""
+    return next((name for name, rx in START_ERRORS if rx.search(tail or "")), "other")
+
+
+def start_error_block(block, lane: dict, s: dict, why: str, tail: str, evidence: str = "") -> bool:
+    """#6589 gains-auto: a step past RESTARTS blocks naming its start error class; while an alert of that class is open, the block
+    is quiet and one `recover` row (rule start-error-one-alert) names that alert, so N lanes dying on one cause are one alert."""
+    cls = start_error_class(tail)
+    why, mark = f"{why} (start error class: {cls})", f"(start error class: {cls})"
+    rows = journal.read()
+    answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
+    if same := next((r["id"] for r in rows if r.get("event") == "alert" and r["id"] not in answered and mark in r.get("what", "")), None):
+        journal.append("recover", rule="start-error-one-alert", lane=lane["id"], step=s["step"], error_class=cls, alert=same,
+                       detail=f"{why}: alert {same} is open for this class")
+        return block(s, why, evidence=evidence, quiet=True)
+    return block(s, why, evidence=evidence)
+
+
+QUICK_GONE_S = 60  # a session that ends 'gone' this soon is probed for a revoked sign-in at the next tick
+WORKER_CLI_AT = [0.0]  # in memory: so the first tick after a start checks
+
+
+def worker_cli_when_due(procs: Procs, chains: dict | None) -> None:
+    """local.run.worker-cli-current: at start and hourly, the worker's claude matches the manager's and takes every lane's model."""
+    from fichero_builder import worker_cli
+    every = WORKER_CLI_HELD_S if worker_cli.HELD[0] else WORKER_CLI_S  # held: probed every few minutes, so a new sign-in frees it soon
+    if procs.worker_cli is None or any(t.name == "worker-cli" and t.is_alive() for t in BUILDS) or time.time() - WORKER_CLI_AT[0] < every:
+        return
+    WORKER_CLI_AT[0] = time.time()
+    if chains is None:
+        procs.worker_cli()
+        return
+    t = threading.Thread(target=procs.worker_cli, name="worker-cli", daemon=True)
+    BUILDS.append(t)
+    t.start()
+
+
+def worker_cli_job(root, rules: dict, mdl: dict):
+    """The real check: <workroot>/bin/claude against the manager's, with the Claude Code models of the builder and every lane's role."""
+    from fichero_builder import start_tool, worker_cli
+
+    work_root = rules.get("jail", {}).get("workroot")
+    manager = start_tool.find_claude()
+    if not (rules.get("jail", {}).get("user") and work_root and manager):
+        return None
+    worker = Path(work_root) / "bin" / "claude"
+
+    def say(_model, _ver, what, why):
+        alert("-", "worker-cli", what, why, ["retry"])
+    j = jail.load(root)
+    as_user = (j.sudo, "-n", "-H", "-u", j.user) if j and j.user and j.enabled else ()
+    def job():
+        try:
+            worker_cli.check(worker, manager, worker_cli.wanted_models(mdl, [x.get("role") for x in load()]), say, as_user, user=rules["jail"]["user"],
+                             token=start_tool.token_file(work_root))
+        except Exception:  # noqa: BLE001 - never a silent thread: the probe's own failure is a row
+            journal.append("worker-cli", state="error", detail=traceback.format_exc()[-1500:])
+    return job
 
 
 DEPS_LAST = "deps.last"  # the date `builder deps` last ran from the loop
@@ -2466,6 +2902,60 @@ def disk_floor_alerts(procs: Procs) -> None:
             alert("-", "disk-floor", why, str(journal.STATE / "journal.jsonl"), [])
 
 
+CYCLES_SEEN: set = set()
+
+
+def _after_no_cycle(waiting: list) -> dict:
+    """{key: the keys it rides after} among the waiting steps, with every train_after cycle broken: the oldest step of a cycle (lowest
+    train_since) rides first, one `train-after-cycle` row per cycle found."""
+    since = {f"{x['id']}/{s['step']}": s.get("train_since", 0) for x, s in waiting}
+    after = {k: set(s.get("train_after") or ()) & set(since) for (x, s), k in zip(waiting, since)}
+    while True:
+        cycle = _a_cycle(after)
+        if not cycle:
+            return after
+        oldest = min(cycle, key=lambda k: since[k])
+        after[oldest] -= set(cycle)
+        if frozenset(cycle) not in CYCLES_SEEN:
+            CYCLES_SEEN.add(frozenset(cycle))
+            journal.append("queue", lane=oldest.split("/")[0], step=oldest.split("/", 1)[1], state="train-after-cycle", other=", ".join(sorted(cycle)),
+                           detail=f"{' -> '.join(cycle)} each rode after the next: {oldest}, the oldest, rides first")
+
+
+def _a_cycle(after: dict) -> list:
+    """One cycle of the rides-after graph as a list of keys, or []."""
+    state: dict = {}
+
+    def visit(k, path):
+        state[k] = 1
+        path.append(k)
+        for n in sorted(after.get(k, ())):
+            if state.get(n) == 1:
+                return path[path.index(n):]
+            if not state.get(n) and (c := visit(n, path)):
+                return c
+        path.pop()
+        state[k] = 2
+        return []
+    for k in sorted(after):
+        if not state.get(k) and (c := visit(k, [])):
+            return c
+    return []
+
+
+def _pending(keys) -> list[str]:
+    """The keys among `keys` whose step still waits to land from a train: in a train, or cleared and not landed yet."""
+    want = set(keys)
+    return [f"{x['id']}/{st['step']}" for x in load() for st in x["steps"] if f"{x['id']}/{st['step']}" in want
+            and (st["state"] == "train" or (st["state"] in ("done", "checking", "reviewing") and st.get("train_cleared")))]
+
+
+def other_heads(lane_id: str) -> list[tuple[str, str]]:
+    """[(lane/step, head)] of every OTHER lane's step that has a head and has not landed: commits a step of this lane must never hold."""
+    return [(f"{x['id']}/{st['step']}", st["head"]) for x in load() if x["id"] != lane_id for st in x["steps"]
+            if st.get("head") and st["state"] not in ("landed", "parked")]
+
+
 def told_at_done(lane: dict, s: dict, procs: Procs) -> None:
     """local.check.conflict-told-at-done: before the step's ladder, its head is test-merged (in memory) onto each step waiting for the
     train; one `conflicts-with` row per conflict, and the step is held out of that step's train, so it merges after it. A conflict
@@ -2483,6 +2973,26 @@ def mark_conflicts(lane: dict, s: dict, head: str, hits: list | None) -> None:
         return
     s["premerged"] = head
     s.pop("train_after", None)
+    me, mine = f"{lane['id']}/{s['step']}", s.get("train_since") or float("inf")  # not waiting yet: the newer one
+    freed = []  # 2026-11-26/27: seg-batch-6 and seg-select-1 each rode after the other and joined no train for 9 h
+    with journal.Lock("queue"):
+        lanes = load()
+        for k, _f in list(hits):
+            o = next((st for x in lanes for st in x["steps"] if f"{x['id']}/{st['step']}" == k), None)
+            if o is None or me not in (o.get("train_after") or ()):
+                continue
+            if (o.get("train_since") or float("inf")) <= mine:  # the other is older: it goes first, so it stops waiting on this one
+                o["train_after"] = [x for x in o["train_after"] if x != me] or None
+                if o["train_after"] is None:
+                    o.pop("train_after")
+                freed.append(k)
+            else:  # this one is older: it never waits on a step that waits on it
+                hits = [h for h in hits if h[0] != k]
+        if freed:
+            save(lanes)
+    for k in freed:
+        journal.append("queue", lane=lane["id"], step=s["step"], state="train-after-cycle", other=k,
+                       detail=f"{k} waited on {me} and {me} on it: {k}, the older, rides first; only {me} waits")
     if hits:
         s["train_after"] = sorted(k for k, _f in hits)
     store(lane, expect=(s["step"], s.get("head", "")))  # the chain's outcome is claimed from the file: these fields must be in it first
@@ -2546,6 +3056,17 @@ def _train_memory(save_it: bool = False) -> None:
         TRAIN_SIZE[0], RECENT[:] = int(d.get("size", 0)), [str(r) for r in d.get("recent", [])][-5:]
 
 
+def _follow_now(root) -> str:
+    """One follow of the landed builder code at once (`follow.now` lifts the [loop].follow_min_s hold); the loop then re-execs at its next tick."""
+    if not root:
+        return ""
+    (journal.STATE / "follow.now").touch()
+    FOLLOWED_AT[0] = time.time()
+    got = follow_landed(root)
+    FOLLOWED[0] = FOLLOWED[0] or got.startswith("followed")
+    return got
+
+
 def train_when_due(procs: Procs, chains: dict | None) -> None:
     """local.train.start: when `[train].min_steps` steps wait, or the oldest has waited `[train].max_wait_min`, one train runs over them
     (a thread; inline when `chains` is None). One at a time; a step's cheap rungs never wait for it."""
@@ -2568,13 +3089,18 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                     journal.append("queue", lane=x["id"], step=st["step"], state="train-requeued", detail="the train that held it did not finish: it waits for the next one")
         if requeued:
             save(lanes)
-    waiting = _under_first([(x, s) for x, s in _waiting_for_train() if not s.get("train_id")])  # a step another train holds is not taken twice
+    waiting = _under_first([(x, s) for x, s in _waiting_for_train() if not s.get("train_id") and not s.get("train_wait_land")])  # a step another train holds is not taken twice; a held one is rebased first
     keys = {f"{x['id']}/{s['step']}" for x, s in waiting}
-    waiting = _under_first([(x, s) for x, s in waiting if not set(s.get("train_after") or ()) & keys])  # it merges after the step it conflicts with
-    if not train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0]) or (base_tid and len(waiting) < TRAIN[0].min_steps):
+    waiting = _under_first([(x, s) for x, s in waiting if not set(_after_no_cycle(waiting).get(f"{x['id']}/{s['step']}", ())) & keys])  # it merges after the step it conflicts with
+    if not (any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], RECENT[-5:])) \
+            or (base_tid and len(waiting) < TRAIN[0].min_steps):
         return
     size = min(TRAIN_SIZE[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
-    waiting, left = waiting[:size], len(waiting) - min(size, len(waiting))  # queue order; the rest wait for the next train
+    # 2026-11-27 07:05-10:15: trains of 1-2 (the size halves after each non-green) took the same front steps in queue order every time
+    # (bug-7077, nav-3, unresolved again and again) while training 1b, seg-select-1, 0.3, seg-batch-6 and 3.1 waited 3-5 h. The fewest
+    # rides first, then the longest wait; a stacked step still follows its base
+    waiting = _under_first(sorted(waiting, key=lambda p: (p[1].get("train_rides", 0), p[1].get("train_since", 0))))
+    waiting, left = waiting[:size], len(waiting) - min(size, len(waiting))  # the rest wait for the next train
     tid = "train-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(_now())) + ("-2" if base_tid else "")
     spec = [{"key": f"{x['id']}/{s['step']}", "head": s["head"]} for x, s in waiting]
     with journal.Lock("queue"):
@@ -2582,6 +3108,8 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         for i, (x, s) in enumerate(waiting):
             st = next(y for z in lanes if z["id"] == x["id"] for y in z["steps"] if y["step"] == s["step"])
             st["train_id"], st["train_pos"] = tid, i
+            st["train_rides"] = st.get("train_rides", 0) + 1
+            st.pop("train_due", None)
             if base_tid:
                 st["train_base"] = base_tid  # it lands only after every step of that train
             else:
@@ -2591,9 +3119,20 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     def run_it():
         t0 = _now()
         try:
-            res = procs.train_run(spec, tid, **({"base": cand} if base_tid else {}))
+            try:
+                res = procs.train_run(spec, tid, **({"base": cand} if base_tid else {}))
+            except ValueError as e:
+                if not (RULES_NEWER.search(str(e)) or str(e).startswith("harness.toml")):  # check_tool.load's refusals all name the file
+                    raise
+                # local.speed.train-follows-code-on-a-rules-error: the rules do not load (an unknown key, a bad value): the landed builder code
+                # is followed now, whatever [loop].follow_min_s says, and the train starts once more; a second failure is the one alert below
+                followed = _follow_now(getattr(procs, "root", "") or "")
+                journal.append("train", id=tid, steps=[x["key"] for x in spec], result="rules-error", detail=str(e)[:300], followed=followed)
+                res = procs.train_run(spec, tid, **({"base": cand} if base_tid else {}))
         except Exception as e:  # noqa: BLE001 - a train that cannot run is a row and an alert; its steps wait again
-            journal.append("train", id=tid, steps=[x["key"] for x in spec], result="error", detail=f"{type(e).__name__}: {e}"[:500])
+            # 2026-11-28: "PermissionError: [Errno 1] Operation not permitted" said neither where nor what: the row has both now
+            journal.append("train", id=tid, steps=[x["key"] for x in spec], result="error", detail=f"{type(e).__name__}: {e}"[:500],
+                           path=str(getattr(e, "filename", "") or ""), traceback=traceback.format_exc()[-3000:])
             alert("-", "train", f"the merge train {tid} could not run: {type(e).__name__}: {e}"[:300], str(journal.path()), [])
             res = train.Result(id=tid, steps=[x["key"] for x in spec], again=[x["key"] for x in spec], result="error")
         else:
@@ -2613,10 +3152,11 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 res = train.Result(id=tid, steps=res.steps, again=list(res.steps), result="cancelled")
         TRAIN_DONE[tid] = res
         train.CANCEL.pop(tid, None)
-        RECENT.append(res.result)
-        del RECENT[:-5]
-        TRAIN_SIZE[0] = train.next_size(size, res.result, TRAIN[0])
-        _train_memory(save_it=True)
+        if res.result != "cancelled":  # local.train.speculative-cancel-is-no-result: its base's own result is already counted
+            RECENT.append(res.result)
+            del RECENT[:-5]
+            TRAIN_SIZE[0] = train.next_size(size, res.result, TRAIN[0])
+            _train_memory(save_it=True)
         apply_train(res, spec)
     if base_tid:
         def base_failed(b=base_tid) -> str:  # it stops at its next run once the first train has a result that is not all landed
@@ -2654,10 +3194,22 @@ def apply_train(res: train.Result, spec: list) -> None:
                     continue
                 if key in res.landed:
                     st.update(state="done", why=f"cleared by {res.id}: lands next", entered_at=_now(), train_cleared=res.id)
+                elif key in res.back and res.back[key].get("kind") == "conflict" and (earlier := [
+                        x["key"] for x in spec[:[y["key"] for y in spec].index(key)] if x["key"] not in res.back]):
+                    # it conflicts only with steps of this train, not with origin: no worker round. It waits for them to land, then its
+                    # chain rebases it onto origin (a conflict THERE is the worker's round); cycle-safe as mark_conflicts
+                    st.pop("train_id", None)
+                    st["train_after"] = sorted(set(st.get("train_after") or ()) | set(earlier))
+                    st["train_wait_land"] = res.id
+                    journal.append("queue", lane=lane["id"], step=st["step"], state="train-conflict-held", other=", ".join(earlier),
+                                   detail=f"{res.id}: conflicts with {', '.join(earlier)} in the train: it waits for them to land, then is rebased onto origin")
+                    continue
                 elif key in res.back:
                     st["train_back"] = {"ok": False, **res.back[key]}
                 else:
                     st.pop("train_id", None)
+                    if res.result == "cancelled":  # its base did not land: it boards the next train at once (speed idea 4)
+                        st["train_due"] = res.id
                     continue
                 journal.append("queue", lane=lane["id"], step=st["step"], state="train-cleared" if key in res.landed else "train-sent-back",
                                detail=f"{res.id}: " + ("green; lands in train order" if key in res.landed else res.back[key]["why"][:200]))
@@ -2665,6 +3217,8 @@ def apply_train(res: train.Result, spec: list) -> None:
 
 
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
+    workers_n = WRITERS[0] or workers_n  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick
+    workers_n = min(workers_n, LANES_CAP[0]) if LANES_CAP[0] else workers_n  # local.loop.from-roadmap: the phase's lane count
     busy = False
     DISK_HELD.clear()
     PARKED.clear()
@@ -2673,7 +3227,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
             if manage(lane, procs):
                 lane = next(x for x in load() if x["id"] == lane["id"])
             snapshot(lane)  # #6589 reliab-1: before the stale watch stores this copy, so an outside park, move or drop is kept
-            if stale.act(lane, q=sys.modules[__name__], chains=chains, hours=STALE_H[0], now=_now(), gh="gh"):
+            if stale.act(lane, q=importlib.import_module(__name__), chains=chains, hours=STALE_H[0], now=_now(), gh="gh"):
                 lane = next(x for x in load() if x["id"] == lane["id"])
             snapshot(lane)  # #6589 reliab-1: what a `store` of this copy tells an outside change from
             busy = tick_lane(lane, procs, handles, workers_n, push, out, chains) or busy
@@ -2699,8 +3253,12 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
             journal.append("loop", state="watchdog-error", detail=traceback.format_exc()[-1500:])
     reconcile_when_due(procs, chains)
     uv_prune_when_due(procs, chains)
+    worker_cli_when_due(procs, chains)
     deps_when_due(procs, chains)
     gh_watch_when_due(procs, chains)
+    if getattr(procs, "root", ""):
+        from fichero_builder import scratch
+        scratch.daily(procs.root)
     if not busy:
         verify_when_idle(procs, chains)
         if getattr(procs, "root", ""):  # housekeeping at a quiet tick: the ladders' old scratch dirs (run.scratch-sweep)
@@ -2712,10 +3270,11 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
 DRAIN: list = [False]
 DRAIN_MAX_S = 15 * 60  # 2026-11-11: a live worker session held the re-exec off 5 h; every other lane's check waited, silently, for a hand restart
 DRAIN_SINCE: list = [0.0]
+WAIT_TOLD: set = set()  # (lane, head) whose `waiting-for-worker` row this process wrote
 BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for them
 
 
-PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "only", "dispatch", "blocked_hours", "sent_hours", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
+PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "lanes_max", "lanes_min")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
 
 
 def code_mark(root="") -> tuple:
@@ -2736,6 +3295,8 @@ def code_mark(root="") -> tuple:
 
 
 RUNNERS: dict = {}  # runner -> its latest `runner` row (with `at`), written by the probe thread
+PROBED_AT: list = [0.0]
+RUNNER_ROW_S = 300  # with slots_from_runners off, the runners are probed for their rows this often, not every tick
 PROBING: list = [None]
 SLOT_WHY: list = [None]
 
@@ -2753,20 +3314,27 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
             SLOT_WHY[0] = ("refused", str(e)[:200])
             journal.append("slots", state="slots-cfg-refused", slots=work.SLOTS[0], detail=f"[check] does not read: {e}"[:300])
         return work.SLOTS[0]
-    if not cfg.slots_from_runners:
-        work.SLOTS[0] = 0
-        return 0
     probe = probe or check_tool.probe_runner
+    t_now = now if now is not None else time.time()
 
     def run():
         hosts: dict = {}
         for name in check_tool._runners(cfg):
             hosts.setdefault(name.partition(":")[0], []).append(name)
         for names in hosts.values():
-            row = probe(names[0])
-            journal.append("runner", **{**row, "runner": names[0].partition(":")[0], "dirs": names})
-            for name in names:
+            row = probe(names[0])  # one ssh per host
+            for name in names:  # 2026-11-27: one row per listed gate dir, so a dir that runs nothing (m4 all day) is seen
+                journal.append("runner", **{**row, "runner": name, "host": name.partition(":")[0]})
                 RUNNERS[name] = {**row, "runner": name, "at": time.time()}
+    if not cfg.slots_from_runners:  # the count stays [check].parallel; the rows still come, every RUNNER_ROW_S
+        work.SLOTS[0] = 0
+        if t_now - PROBED_AT[0] >= RUNNER_ROW_S and (PROBING[0] is None or not PROBING[0].is_alive()):
+            PROBED_AT[0] = t_now
+            PROBING[0] = threading.Thread(target=run, daemon=True, name="runner-probe")
+            PROBING[0].start()
+            if probe is not check_tool.probe_runner:
+                PROBING[0].join()
+        return 0
     if PROBING[0] is None or not PROBING[0].is_alive():
         PROBING[0] = threading.Thread(target=run, daemon=True, name="runner-probe")
         PROBING[0].start()
@@ -2780,6 +3348,137 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
     return n
 
 
+LANES_MAX: list = [0]  # [loop].lanes_max: the owner's ceiling on writers that follow the checks; 0 = off, workers_n as started
+WRITERS: list = [0]  # local.flow.writers-follow-the-checks: this tick's writer count; 0 = workers_n as started
+LANES_MIN: list = [1]  # [loop].lanes_min: the floor the writers never go under
+SWAP_UNREAD: list = [False]  # the swap could not be read last tick (one row a spell)
+CHECK_WAITING = ("done", "said-done", "checking")  # a step waiting for (or in) its check
+LOAD_PER_CORE_MAX = 1.5
+
+
+def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None = None, spent: float | None = None,
+                    swap_mb: float | None = None) -> int:
+    """local.flow.writers-follow-the-checks (#6589): with `[loop].lanes_max`, the writers go up one while the steps waiting for a check
+    are fewer than the ladder slots (`slots`, or `[check].parallel`), the load per core is under LOAD_PER_CORE_MAX, the swap in use is
+    under half SWAP_MB_MAX and today's spend is under `[spend].day_usd`; down one when the waiting steps reach twice the slots, the
+    load per core reaches twice LOAD_PER_CORE_MAX or the swap is over SWAP_MB_MAX; within [`[loop].lanes_min`, lanes_max]. Only the
+    start gate in tick_lane reads the count, so a lower one never stops a running writer. One `capacity` row per change, with its reason."""
+    if not LANES_MAX[0]:
+        WRITERS[0] = 0
+        return 0
+    floor = min(max(1, LANES_MIN[0]), LANES_MAX[0])
+    cur = min(max(WRITERS[0] or workers_n, floor), LANES_MAX[0])
+    if not slots:
+        try:
+            slots = check_tool.load(check_tool.pinned_root(root)).parallel
+        except (OSError, ValueError, TypeError, tomllib.TOMLDecodeError):  # count_slots wrote its own row: the writers hold
+            return WRITERS[0]
+    waiting = sum(1 for x in load() for s in x["steps"] if s["state"] in CHECK_WAITING)
+    per_core = os.getloadavg()[0] / (os.cpu_count() or 1) if per_core is None else per_core
+    spent = watcher.spent_today(journal.read_cached(), time.strftime("%Y-%m-%d")) if spent is None else spent
+    if swap_mb is None:
+        swap_mb = budget.swap_mb()
+        if swap_mb is None and not SWAP_UNREAD[0]:  # one row a spell; the writers never go up while it lasts
+            journal.append("capacity", state="swap-unread", detail="`sysctl -n vm.swapusage` gave no `used`: the writers do not go up")
+        SWAP_UNREAD[0] = swap_mb is None
+    cap = float(watcher.table(root).get("day_usd", 0) or 0)
+    new, reason = cur, ""
+    if waiting >= 2 * slots:
+        new, reason = cur - 1, f"checks behind: {waiting} step(s) wait for {slots} check slot(s)"
+    elif per_core >= 2 * LOAD_PER_CORE_MAX:
+        new, reason = cur - 1, f"load: {per_core:.2f} per core"
+    elif swap_mb is not None and swap_mb > budget.SWAP_MB_MAX:
+        new, reason = cur - 1, f"swap: {swap_mb:.0f} MB in use"
+    elif (waiting < slots and per_core < LOAD_PER_CORE_MAX and swap_mb is not None and swap_mb < budget.SWAP_MB_MAX / 2
+          and (not cap or spent < cap)):
+        new, reason = cur + 1, f"room: {waiting} step(s) wait for {slots} check slot(s)"
+    new = min(max(new, floor), LANES_MAX[0])
+    if new != (WRITERS[0] or workers_n):
+        reason = reason or f"bounds: [{floor}, {LANES_MAX[0]}]"
+        journal.append("capacity", writers=new, was=WRITERS[0] or workers_n, reason=reason.split(":")[0], waiting=waiting, slots=slots,
+                       per_core=round(per_core, 2), swap_mb=None if swap_mb is None else round(swap_mb), spent=round(spent, 2), cap=cap,
+                       detail=f"writers {WRITERS[0] or workers_n} -> {new}: {reason}")
+    WRITERS[0] = new
+    return new
+
+SPEC_LANES = 1  # owner 2026-11-28: 6 writing lanes and 1 spec lane; a phase's `lanes` counts the writing ones
+ROADMAP_S = 1800  # the current phase is worked out from GitHub's open counts at most this often
+PHASE: dict = {}  # local.loop.from-roadmap: {at, id, lanes, lane_ids, why}
+LANES_CAP: list = [0]  # the phase's workers cap (0 = none: workers_n as started)
+
+
+def from_roadmap(root, cfg: dict, now: float | None = None, open_counts=None) -> None:
+    """local.loop.from-roadmap: with [loop].from_roadmap, the lanes ticked are the current phase's `lane_ids`, its milestones' own
+    lanes (local.loop.feed-by-phase: the feed takes only its milestones), the rotating slot's lane, the hand-named [loop].only lanes
+    and `owner-bugs`; the workers are capped at the phase's `lanes` plus the spec lane. A roadmap that cannot be
+    read, or a GitHub that does not answer, keeps [loop].only as it is, with one row a spell."""
+    from fichero_builder import roadmap
+    now = time.time() if now is None else now
+    if not cfg.get("from_roadmap"):
+        LANES_CAP[0] = 0
+        PHASE.clear()
+        return
+    if not PHASE or now - PHASE.get("at", 0) >= ROADMAP_S:
+        try:
+            counts = (open_counts or roadmap.open_counts)(root)
+            if counts is None:
+                raise roadmap.Missing("GitHub did not answer the milestones' open counts")
+            was = PHASE.get("id")
+            PHASE.clear()
+            d = roadmap.load(root)
+            p = roadmap.current(d, counts.get)
+            PHASE.update(at=now, id=p["id"] if p else "", lanes=int(p.get("lanes") or 0) if p else 0,
+                         lane_ids=tuple(p.get("lane_ids") or ()) if p else (), milestones=tuple(p.get("milestones") or ()) if p else (),
+                         rotate=tuple(d.get("rotate") or ()), why="")
+            if PHASE["id"] != was:  # one row a change of phase
+                journal.append("loop", state="phase", phase=PHASE["id"], lanes=PHASE["lanes"], lane_ids=list(PHASE["lane_ids"]))
+        except roadmap.Missing as e:
+            if PHASE.get("why") != str(e):
+                journal.append("loop", state="roadmap-unread", detail=str(e)[:300])
+            PHASE.update(at=now, why=str(e))
+    if not PHASE.get("id"):
+        LANES_CAP[0] = 0
+        return
+    # the phase's milestones' own lanes too (feed names a milestone's lane by its slug), and the one rotating slot
+    turn = rotation(PHASE.get("rotate", ()), load())
+    ONLY[0] = tuple(dict.fromkeys((*PHASE["lane_ids"], *(slug(m) for m in PHASE.get("milestones", ())), *((turn,) if turn else ()),
+                                   *cfg.get("only", ()), "owner-bugs")))
+    LANES_CAP[0] = PHASE["lanes"] + SPEC_LANES if PHASE["lanes"] else 0
+
+
+def _landed_n(lane: dict) -> int:
+    return sum(1 for s in lane.get("steps", ()) if s["state"] == "landed")
+
+
+def _has_work(lane: dict | None) -> bool:
+    return bool(lane) and lane["cursor"] < len(lane["steps"]) and lane["steps"][lane["cursor"]]["state"] not in ("blocked", "parked") and not lane.get("hold")
+
+
+def rotation(order: tuple, lanes: list[dict]) -> str:
+    """Owner 2026-11-28: one slot of the phase rotates through `roadmap.yaml`'s `rotate:` lanes (KG, canvas-organize, read-any-hand), so
+    none is forgotten. A lane keeps the slot until it lands a step, runs out of steps, or blocks; then the next one with work takes it.
+    The turn is kept in `<state>/rotation.json`; '' when none has work."""
+    if not order:
+        return ""
+    by = {x["id"]: x for x in lanes}
+    f = journal.STATE / "rotation.json"
+    try:
+        cur = json.loads(f.read_text())
+    except (OSError, ValueError):
+        cur = {}
+    lane = by.get(cur.get("lane", ""))
+    if cur.get("lane") in order and _has_work(lane) and _landed_n(lane) == cur.get("landed", -1):
+        return cur["lane"]
+    start = (order.index(cur["lane"]) + 1) if cur.get("lane") in order else 0
+    for k in range(len(order)):
+        nxt = order[(start + k) % len(order)]
+        if _has_work(by.get(nxt)):
+            f.write_text(json.dumps({"lane": nxt, "landed": _landed_n(by[nxt])}))
+            journal.append("loop", state="rotation", lane=nxt, detail=f"the rotating slot goes to {nxt}" + (f" after {cur['lane']}" if cur.get("lane") else ""))
+            return nxt
+    return ""
+
+
 def reload_rules(root) -> None:
     """#6589: `[loop]` of harness.toml, read at every tick: a new lane in `only` needs no restart. An unreadable file keeps what was set."""
     f = Path(root) / "harness.toml"
@@ -2788,6 +3487,7 @@ def reload_rules(root) -> None:
     except (OSError, tomllib.TOMLDecodeError):
         return
     apply_loop_cfg(cfg)
+    from_roadmap(root, cfg)
     try:
         TRAIN[0] = train.load(tomllib.loads(f.read_text()))
     except (ValueError, tomllib.TOMLDecodeError) as e:  # the running loop keeps the last good [train] and says so
@@ -2832,6 +3532,7 @@ def publish_all(root, out=print) -> None:
 def apply_loop_cfg(cfg: dict) -> None:
     global ROUNDS
     ROUNDS = int(cfg.get("rounds", ROUNDS))
+    MAX_ROUNDS[0] = int(cfg.get("max_rounds", MAX_ROUNDS[0]))
     ONLY[0] = tuple(cfg.get("only", ()))
     DISPATCH[0] = tuple(cfg.get("dispatch", ()))
     BLOCKED_H[0] = float(cfg.get("blocked_hours", BLOCKED_H[0]))
@@ -2841,6 +3542,9 @@ def apply_loop_cfg(cfg: dict) -> None:
     STALE_H[0] = {**stale.HOURS, **{str(k): float(v) for k, v in dict(cfg.get("stale_hours", {})).items()}}
     APPROVED_PINNED[0] = {str(k): str(v) for k, v in dict(cfg.get("approved_pinned", {})).items()}
     MAX_IN_FLIGHT[0] = int(cfg.get("max_in_flight", 0))
+    DONE_STALE_H[0] = float(cfg.get("done_stale_hours", 6))
+    LANES_MAX[0] = int(cfg.get("lanes_max", 0))
+    LANES_MIN[0] = int(cfg.get("lanes_min", 1))
     STACK_DEPTH[0] = min(1, int(cfg.get("stack_depth", 0)))  # one step stacks on one
 
 
@@ -2851,7 +3555,18 @@ def restart_due(mark: tuple, root, chains, builds=(), followed: bool = False) ->
     read the landed rules with older code (2026-11-25 21:2x-21:39, alerts 1938-1948: every check refused "unknown rules" while
     nine busy lanes kept the quiet tick from coming)."""
     chain_runs = not followed and any(not f.done() for k, f in (chains or {}).items() if k != "pool")
-    return code_mark(root) != mark and not chain_runs and not any(t.is_alive() for t in builds)
+    return code_mark(root) != mark and not chain_runs and not any(t.is_alive() for t in builds) and not train_running()
+
+
+def train_running() -> bool:
+    """A merge train's thread (or its second) is alive in this process: a re-exec now would lose it (2026-11-27 11:51 and 12:14:55,
+    trains 115103 and 120535 lost to a follow of a landed config-only commit)."""
+    return bool((TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive()) or (SECOND.get("thread") and SECOND["thread"].is_alive()))
+
+
+def follow_due() -> bool:
+    """Time to compare the loop's checkout with the landed tip: every FOLLOW_S, and only with no train running (after its result)."""
+    return time.time() - FOLLOWED_AT[0] >= FOLLOW_S and not train_running()
 
 
 def reexec() -> None:  # the tests replace this
@@ -2871,9 +3586,19 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
             sys.stdout.reconfigure(line_buffering=True)  # #6466: under launchd a block-buffered loop.log is hours behind
         journal.STATE.mkdir(parents=True, exist_ok=True)
         (journal.STATE / "loop.pid").write_text(f"{os.getpid()}\n")  # the watchdog's restart kills this pid; an exec keeps it
+        requeue_lost_trains()
+        if getattr(procs, "root", ""):  # the scratch sweep at the start, then daily in the tick (scratch.daily)
+            from fichero_builder import scratch
+            scratch.daily(procs.root, force=True)
         from fichero_builder import check_tool
         for w in check_tool.rules_warnings(getattr(procs, "root", "") or "."):
             journal.append("rules", state="warning", detail=w)
+        if getattr(procs, "root", ""):  # a role model with no price would only die 'gone': refused here, one alert per key
+            from fichero_builder import watcher
+            with contextlib.suppress(OSError, ValueError, KeyError, tomllib.TOMLDecodeError):
+                for model, msg in watcher.price_problems(procs.root):
+                    journal.append("rules", state="refused", detail=msg)
+                    price_alert(model)
         if getattr(procs, "root", ""):
             from fichero_builder import land_tool
             with contextlib.suppress(OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError):
@@ -2889,7 +3614,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
     while True:
         if root:
             reload_rules(root)  # #6589
-            count_slots(root)
+            follow_capacity(root, workers_n, count_slots(root))
             publish_all(root, out)  # #6851
         if heartbeat:  # after a reboot the lanes' sessions come back in new panes (run.loop-launchd)
             for m in repane():
@@ -2910,7 +3635,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
             journal.append("loop", state="tick", lanes=[f"{x['id']} {x['cursor']}/{len(x['steps'])}" for x in load()], busy=busy)
         if once or not (busy or forever):
             return 0
-        if heartbeat and root and time.time() - FOLLOWED_AT[0] >= FOLLOW_S:  # a landing (or a hand push) of builder code: the loop follows it
+        if heartbeat and root and follow_due():  # a landing (or a hand push) of builder code: the loop follows it, never mid-train
             FOLLOWED_AT[0] = time.time()
             try:
                 FOLLOWED[0] = FOLLOWED[0] or follow_landed(root, out).startswith("followed")
@@ -2951,9 +3676,29 @@ def follow_landed(root, out=print) -> str:
     except (OSError, ValueError, KeyError):
         return ""
     tip, head = land_tool.resolve_branch(repo, branch), git("rev-parse", "HEAD").stdout.strip()
-    if not tip or not head or tip == head or (journal.STATE / "follow.tip").is_file() and (journal.STATE / "follow.tip").read_text().strip() == tip:
+    if not tip or not head or (journal.STATE / "follow.tip").is_file() and (journal.STATE / "follow.tip").read_text().strip() == tip:
         return ""
-    paths = [client.package_dir(root), "harness.toml"]
+    # manager 2026-11-27 (four follows in 24 min, each re-exec reset every check queue): at most one follow per [loop].follow_min_s from
+    # the last one; `touch <state>/follow.now` forces the next. The tip is not marked, so a held follow happens once the time is up.
+    now_file, at = journal.STATE / "follow.now", journal.STATE / "follow.at"
+    if now_file.exists():
+        now_file.unlink(missing_ok=True)
+    elif at.exists() and time.time() - at.stat().st_mtime < float(rules.get("loop", {}).get("follow_min_s", FOLLOW_MIN_S)):
+        return ""
+    origin_tip = subprocess.run(["git", "-c", "safe.directory=*", "-C", repo, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branch}^{{commit}}"],
+                                capture_output=True, text=True).stdout.strip()
+    if head in (tip, origin_tip):  # the engine repo's own branch may lag origin's (2026-11-27, cb39c90)
+        # 2026-11-27 16:51-18:00: a person moved the checkout to the landed tip by hand (a re-pin). Nothing set `followed`, so the
+        # re-exec waited for a tick with no chain running; with steps always in their checks it never came, and the drain held every
+        # new chain for over an hour on the old code. A checkout at the landed tip is followed code: it re-execs as a follow does
+        # (restart_due still needs the code on disk to differ from the running code's mark).
+        (journal.STATE / "follow.tip").write_text(tip + "\n")  # ponytail: keyed on the local tip; a later origin-only move rows again, once
+        at.touch()
+        journal.append("loop", state="followed", detail=f"the loop's checkout is already at the landed {head[:9]} (moved by hand): it re-execs onto it, a running dev build first")
+        return f"followed {head[:9]} (already there)"
+    # the builder's code only: a landing of harness.toml or docs alone changes nothing this process runs (the checkout keeps its
+    # own harness.toml), so it is never followed (2026-11-27: a config-only commit restarted the loop and cost a train)
+    paths = [client.package_dir(root)]
     changed = subprocess.run(["git", "-c", "safe.directory=*", "-C", repo, "diff", "--name-only", head, tip, "--", *paths],
                              capture_output=True, text=True)
     behind = subprocess.run(["git", "-c", "safe.directory=*", "-C", repo, "merge-base", "--is-ancestor", head, tip], capture_output=True).returncode == 0
@@ -2984,7 +3729,24 @@ def follow_landed(root, out=print) -> str:
         return say(f"the update to {tip[:9]} failed: {(r.stderr or r.stdout).strip()[-200:]}")
     journal.append("loop", state="followed", detail=f"the loop's checkout went from {head[:9]} to the landed {tip[:9]} ({len(changed.stdout.split())} builder file(s)); it re-execs now, a running dev build first")
     out(f"loop: followed the landed code to {tip[:9]}")
+    at.touch()
     return f"followed {tip[:9]}"
+
+
+CAP_PARK = re.compile(r"park: today's spend ([\d.]+) USD reached the cap ([\d.]+)")
+
+
+def day_cap_park_cleared(rows: list[dict], lane_id: str, day_usd: float, today: str = "") -> bool:
+    """The lane's last park was the day cap, and it no longer holds: another day, or today's cost rows are under the cap now."""
+    from fichero_builder import watcher
+    today = today or time.strftime("%Y-%m-%d")
+    last = next((r for r in reversed(rows) if r.get("event") == "watch" and r.get("task") == lane_id and str(r.get("what", "")).startswith("park")), None)
+    if last is None or not CAP_PARK.match(str(last.get("what", ""))):
+        return False  # a provider refusal, a generation cap, a week cap: still a person's call
+    return not str(last.get("ts", "")).startswith(today) or watcher.spent_today(rows, today) < day_usd
+
+
+FOLLOW_MIN_S = 1800.0  # [loop].follow_min_s
 
 
 RULES_NEWER = re.compile(r"unknown keys|unknown rules|rules file refused")  # "unknown rules": [check].auto (alerts 1938-1948)
@@ -3268,8 +4030,68 @@ def run_alive(j, feed: str) -> bool:
     """Is a `builder run` still watching this feed? (pgrep as the owner sees the jail user's processes.) The seam the tests replace."""
     if not feed:
         return False
-    r = subprocess.run(["pgrep", "-u", j.user, "-f", f"--feed {feed}"], capture_output=True, text=True)
+    # `--` ends pgrep's options: the pattern starts with `--feed`, which pgrep read as an option and refused ("illegal option -- -",
+    # exit 2), so this said no watcher for every lane; a restarted loop never adopted, and attached a second and third watcher to
+    # kg-readable-representation's one window (2026-11-27 18:14, 18:20)
+    r = subprocess.run(["pgrep", "-u", j.user, "-f", "--", f"--feed {feed}"], capture_output=True, text=True)
     return r.returncode == 0
+
+
+PRICE_ALERTED: set = set()  # the price keys already alerted on: ONE manager alert per missing key, however many lanes meet it
+NO_PRICE = re.compile(r"has no price for '([^']+)'")
+
+
+def price_alert(model: str) -> None:
+    from fichero_builder import watcher
+    if (key := watcher.price_key(model)) in PRICE_ALERTED:
+        return
+    PRICE_ALERTED.add(key)
+    alert("-", f"spend-prices-{slug(key)}", watcher.price_message(model), "harness.toml [spend].prices", ["retry"])
+
+
+REFUSES = re.compile(r"^(?:builder run|harness_start) refuses:?\s*(.+)$", re.M)
+
+
+def _refused_block(block, s, refused: str, tail: str):
+    """Block the step on its refusal; a missing price is one alert per key (price_alert), so each step blocks quietly."""
+    if m := NO_PRICE.search(refused):
+        price_alert(m.group(1))
+        return block(s, f"the session's start was refused: {refused}", evidence=tail, quiet=True)
+    return block(s, f"the session's start was refused: {refused}", evidence=tail)
+
+
+def _refusal(tail: str) -> str:
+    """The last `builder run refuses: ...` (or harness_start's) line of a session's output, or ''."""
+    hits = REFUSES.findall(tail or "")
+    return hits[-1].strip()[:300] if hits else ""
+
+
+START_MARK = "--- start "  # spawn's dated line in run-<lane>.log at each start
+
+
+def session_output(j, lane: dict, n: int = 20) -> str:
+    """The lane's pane (captured as the worker, while its window is there) and the last lines of `<workroot>/run-<lane>.log` (where a
+    start that fails writes), saved as `session-<lane>-<seq>.log` in the state dir; the last `n` lines of both are returned."""
+    parts = []
+    for wid in worker_windows(j, lane["id"]):
+        if pane := tmux_as_worker(j, "capture-pane", "-p", "-J", "-S", "-200", "-t", wid).rstrip():
+            parts.append(f"--- pane {wid} ---\n{pane}")
+    try:
+        lines = (Path(j.workroot) / f"run-{lane['id']}.log").read_text(errors="replace").splitlines()
+        # 2026-11-27: the log holds every run of the lane all day, undated; an 11:37 "cap 300.00" park read as a 17:26 one, and an
+        # old `refuses` line could block a new start. Only this start's lines, from its dated mark, count
+        starts = [i for i, ln in enumerate(lines) if ln.startswith(START_MARK)]
+        lines = lines[starts[-1]:] if starts else lines
+        noise = ("shell-init:", "job-working-directory:", "chdir:")  # the sudo'd shell starts in the owner's unreadable cwd
+        parts.append("--- run log ---\n" + "\n".join([ln for ln in lines if not ln.startswith(noise)][-60:]))
+    except OSError:
+        pass
+    text = "\n".join(parts)
+    try:
+        (journal.STATE / f"session-{lane['id']}-{lane.get('seq', 0)}.log").write_text(text + "\n")
+    except OSError:
+        pass
+    return "\n".join(text.splitlines()[-n:])
 
 
 def worker_windows(j, name: str, with_command: bool = False) -> list:
@@ -3330,6 +4152,9 @@ def attach_live(lane: dict, s: dict, procs, why: str):
     --attach` on the same feed, which reads a DONE already on screen. A handle, or None when there is no live window or no attach."""
     wins = procs.live_windows(lane)
     if not wins:
+        return None
+    if procs.watched(lane):  # a `builder run` already watches its feed: a second one would type each message twice (kg, 18:14 and 18:20)
+        journal.append("queue", lane=lane["id"], step=s["step"], state="attach-refused", detail=f"{why}: a watcher already runs on its feed; no second one")
         return None
     hh = procs.attach(lane, s, wins[0])
     if hh is not None:
@@ -3397,7 +4222,8 @@ def real_procs(root) -> Procs:
     mdl = models.load(root)
     load_cfg(root)
     TRAIN[0] = train.load(rules)  # a bad [train] refuses the start
-    builder, reviewer = models.for_role(mdl, "builder").model, models.for_role(mdl, "reviewer").model
+    models.for_role(mdl, "builder")  # a missing builder role still refuses the start; its model is read live at each start (model_for)
+    reviewer = models.for_role(mdl, "reviewer").model
     reviewer_fast = models.for_role(mdl, "reviewer_fast").model if "reviewer_fast" in mdl else reviewer
     opus_paths = tuple(mdl.get("reviewer_paths") or work.OPUS_PATHS)
     opus_lanes = set(mdl.get("opus_lanes") or ())  # owner 2026-11-06: a lane whose rounds cost more than its review minutes gets the full reviewer
@@ -3417,13 +4243,25 @@ def real_procs(root) -> Procs:
                                      train=TRAIN[0].enabled,  # a merge train runs the build and ui rungs once for many steps
                                      owe_whole=TRAIN[0].enabled and TRAIN[0].whole_tests,  # and, with [train].whole_tests, the whole-tests dirs
                                      owe_scans=TRAIN[0].enabled and TRAIN[0].security_perf,  # and, with [train].security_perf, the scanners and perf
-                                     stack_base=(step or {}).get("stack_base", "") if (step or {}).get("stacked_on") else "")
+                                     stack_base=(step or {}).get("stack_base", "") if (step or {}).get("stacked_on") else "",
+                                     hold_review=bool(PER_STAGE[0] and lane.get("kind") != "external" and not (step or {}).get("stacked_on") and not (step or {}).get("part2") and not TRAIN[0].enabled))
+
+    def model_for(lane) -> tuple[str, dict]:
+        """The lane's model from the live harness.toml [models], read at each start (2026-11-28 08:20: builder went to sonnet in the
+        live file, and the 08:23 starts still ran claude-fable-5-2[1m], read when the loop started); the start's [models] too."""
+        role = lane.get("role", "") or "builder"
+        try:
+            m = models.load(root)
+            return models.for_role(m, role).model, m
+        except (OSError, ValueError, KeyError, models.Question):  # a bad edit: the models the loop started with
+            return models.for_role(mdl, role).model, mdl
 
     def start(lane, step):
-        kind = worker_kind(mdl, lane.get("role", ""))  # a role on a Pi provider (openrouter) runs Pi under the same caps; refused before any tree is made
+        model, live = model_for(lane)
+        kind = worker_kind(live, lane.get("role", ""))  # a role on a Pi provider (openrouter) runs Pi under the same caps; refused before any tree is made
         a = ns(lane, step)
         a.pinned = work.ensure_pinned(str(root), step["brief"], land_tool.resolve_branch(repo, branch))  # #6466: the worker imports fichero_builder from here
-        step["pinned"] = a.pinned  # local.pin.prune-keeps-live-pins: a landing's prune keeps the copy this session runs from
+        step["pinned"] = lane["session_pin"] = a.pinned  # local.pin.prune-keeps-live-pins: a landing's prune keeps the copy this session runs from
         a.root = a.pinned  # #6466: the worker reads harness.toml from --root; the owner's checkout is unreadable to it, the pinned copy is not
         j = work._jail(a)
         for wid, cmd in worker_windows(j, lane["id"], with_command=True):  # #6496: a second session of one name is unreachable by name
@@ -3441,8 +4279,10 @@ def real_procs(root) -> Procs:
                 tmux_as_worker(j, "kill-window", "-t", wid)
                 journal.append("queue", lane=lane["id"], step=step["step"], state="window-closed",
                                detail=f"this step's own last session ({wid}, {cmd}) was closed: its fix round starts in a fresh one")
-            else:
-                raise RuntimeError(f"a tmux window named {lane['id']} holds a live session ({wid}, {cmd}): `builder queue stop {lane['id']}` ends it, then retry")
+            else:  # rule leftover-session: a window whose session's step has not landed is stale; closed, and the start goes on in a fresh one
+                tmux_as_worker(j, "kill-window", "-t", wid)
+                journal.append("queue", lane=lane["id"], step=step["step"], state="window-closed", rule="leftover-session",
+                               detail=f"a leftover session ({wid}, {cmd}) held the tmux window named {lane['id']}: closed by the rule, the start goes on")
         if lane.get("fresh") and not Path(a.worktree).exists() and step.get("head"):  # a retried batch: its head (in the engine repo) travels as a bundle
             bundle, ref = work.shared_state(a) / f"base-{lane['id']}.bundle", f"base-lane-{lane['id']}"  # the ref ensure_worktree fetches
             r = work._git(repo, "update-ref", f"refs/heads/{ref}", step["head"])
@@ -3467,12 +4307,14 @@ def real_procs(root) -> Procs:
         codemap.provide_all(root)
         role = lane.get("role", "")  # a lane's [models] role: its model and window; no role = [models].builder
         a.kind, pi = kind
-        cmd = work.run_cmd(a, models.for_role(mdl, role).model if role else builder, "--feed", feed, "--seq", lane["seq"], "--rules", feed / "rules.json",
+        cmd = work.run_cmd(a, model, "--feed", feed, "--seq", lane["seq"], "--rules", feed / "rules.json",
                            *(("--role", role) if role else ()), *pi)
         return spawn(j, lane, cmd)
 
     def spawn(j, lane, cmd):
         log = open(Path(j.workroot) / f"run-{lane['id']}.log", "ab")  # #6466: a start that fails is read here, not lost to /dev/null (the workroot is where the owner may write)
+        log.write(f"{START_MARK}{time.strftime('%Y-%m-%d %H:%M:%S')} {lane['id']} message {lane.get('seq', 0)} ---\n".encode())  # session_output reads from here
+        log.flush()
         # #6589: its own session, so launchd's kill of the loop job (kickstart -k) never reaches the worker's tmux server
         # #6869: the worker starts in a directory it made (the workroot is world-writable), and its TMPDIR and pytest's basetemp are inside it
         own = shlex.quote(str(Path(j.workroot) / f"work-{lane['id']}"))
@@ -3492,11 +4334,22 @@ def real_procs(root) -> Procs:
         a = ns(lane, step)
         a.pinned = step.get("pinned") or work.ensure_pinned(str(root), step["brief"], land_tool.resolve_branch(repo, branch))
         a.root, a.brief = a.pinned, str(feed / "brief.txt")
+        lane["session_pin"] = a.pinned
         role = lane.get("role", "")
-        cmd = work.run_cmd(a, models.for_role(mdl, role).model if role else builder, "--feed", feed, "--seq", lane["seq"], "--rules", feed / "rules.json",
+        cmd = work.run_cmd(a, model_for(lane)[0], "--feed", feed, "--seq", lane["seq"], "--rules", feed / "rules.json",
                            "--attach", pane, "--base", lane.get("session_head") or "", *(("--role", role) if role else ()),
                            *(() if step["state"] == "sent" else ("--idle",)))
         return spawn(j, lane, cmd)
+
+    def builder_moved(lane):
+        """Why the lane's session runs builder code the land branch has moved past ('' = the same): its pin's fichero-builder/
+        against the land branch's tip. Only the builder's own code counts, so an engine landing keeps the session."""
+        pin = Path(lane.get("session_pin") or "").name.removeprefix("pinned-")
+        if not pin:
+            return ""
+        tip = land_tool.resolve_branch(repo, branch)
+        r = work._git(repo, "diff", "--quiet", pin, tip, "--", "fichero-builder/")
+        return f"the builder code moved: the session runs pinned-{pin}, the land branch is at {tip[:9]}" if r.returncode == 1 else ""
 
     def send(lane, text):
         p = Path(lane["feed"]) / f"msg-{lane['seq']}.txt"
@@ -3512,9 +4365,21 @@ def real_procs(root) -> Procs:
         a = ns(lane, step)
         a.pinned = work.ensure_pinned(str(root), step["brief"], land_tool.resolve_branch(repo, branch))
         a.repin = lambda: work.ensure_pinned(str(root), step["brief"], land_tool.resolve_branch(repo, branch))
+        a.foreign_heads = other_heads(lane["id"])  # local.check.no-foreign-commits: another lane's unlanded steps
         if TRAIN[0].enabled and step.get("premerged") is None:  # local.check.conflict-told-at-done for a worker lane: once its head is here
             a.after_fetch = lambda head: mark_conflicts(lane, step, head, premerge(lane, head))
         return work.after_run(a, repo, branch, reviewer, stage=stage)
+
+    def stage_review(lane, held):
+        a = ns(lane, held[-1])
+        a.pinned = work.ensure_pinned(str(root), held[-1]["brief"], land_tool.resolve_branch(repo, branch))
+        return work.stage_review(a, repo, branch, [x["head"] for x in held], reviewer)
+
+    def step_files(lane, step):
+        """The files one step's own commits touch: from the step before it (its head), or the land branch."""
+        i = lane["steps"].index(step)
+        prev = next((x["head"] for x in reversed(lane["steps"][:i]) if x.get("head")), "") or land_tool.resolve_branch(repo, branch)
+        return work.lane_diff(repo, prev, step["head"], "--name-only").split()
 
     def landed(lane, head, push):
         r = subprocess.run(landed_argv(root, lane["id"], head, push), cwd=str(pkg), capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(pkg)})
@@ -3534,6 +4399,13 @@ def real_procs(root) -> Procs:
             return r.returncode, (r.stdout + r.stderr)[-500:]
         log = subprocess.run([*g, "log", "--format=%h %s", f"origin/{branch}..refs/heads/{part2}"], capture_output=True, text=True)
         return 0, log.stdout.strip()
+
+    def park_cleared(lane):
+        try:  # read now: the cap is raised in the live file without a restart (08:20)
+            cap = float(tomllib.loads((root / "harness.toml").read_text()).get("spend", {}).get("day_usd", 0) or 0)
+        except (OSError, ValueError):
+            return False
+        return day_cap_park_cleared(work._shared_rows(ns(lane)), lane["id"], cap)
 
     def end_of(lane):
         return next((r["end"] for r in reversed(work._shared_rows(ns(lane))) if r.get("event") == "cost" and r.get("task") == lane["id"]
@@ -3620,13 +4492,23 @@ def real_procs(root) -> Procs:
         r = subprocess.run([j.sudo, "-n", "-H", "-u", j.user, "sh", "-c", script], capture_output=True, text=True)
         return r.returncode, (r.stdout + r.stderr)[-500:]
 
+    def end_start(h):
+        """The start's process group (sudo leads it, so the jail user kills what it owns there: check_tool._kill_group)."""
+        if h is None or not hasattr(h, "pid") or h.poll() is not None:
+            return
+        try:
+            check_tool._kill_group(h, jail.load(root))
+            h.wait(timeout=10)
+        except (OSError, subprocess.SubprocessError) as e:
+            journal.append("queue", lane="-", step="-", state="warning", detail=f"a given-up start's process group {h.pid} was not ended: {e}"[:300])
+
     def drop_index(tree):  # the worker's jcodemunch index of a removed tree: ~/.code-index/local-<tree name>-<8 hex> and its .db
         base = shlex.quote(f"local-{Path(tree).name}-") + "????????"
         rc, out = as_worker(f'rm -rf "$HOME"/.code-index/{base} "$HOME"/.code-index/{base}.db')
         journal.append("cleanup", lane="-", step="", path=tree, state="index-dropped" if rc == 0 else "index-kept", detail=out.strip()[-200:] or f"index of {tree} dropped")
 
     def model_of(lane):
-        return models.for_role(mdl, lane["role"]).model if lane.get("role") else builder
+        return model_for(lane)[0]
 
     def premerge(lane, head):
         if subprocess.run([land_tool.GIT, "-C", str(repo), "cat-file", "-e", f"{head}^{{commit}}"], capture_output=True).returncode:
@@ -3661,8 +4543,9 @@ def real_procs(root) -> Procs:
         finally:  # the candidate refs are only kept while the train runs: a ref pins its commits against gc
             train.drop_refs(repo, tid)
 
-    return Procs(start=start, alive=lambda h: h.poll() is None, send=send, model_of=model_of, thin=thin_snapshots, autofix=lambda lane, step, findings, skip: work.autofix(ns(lane), step["step"], findings, Path(step["brief"]).read_text(), skip), free_gb=lambda: shutil.disk_usage(rules.get("jail", {}).get("workroot") or str(root)).free / 1e9,
-                 drop_index=drop_index, premerge=premerge, deps=deps_job(root), deps_cfg=deps_cfg(root), gh_watch=gh_watch_job(root)[0], gh_watch_s=gh_watch_job(root)[1], uv_prune=(lambda: as_worker("uv cache prune")) if rules.get("jail", {}).get("user") else None, rebase=lambda lane: work.do_rebase(ns(lane), branch), row=row, chain=chain,
+    return Procs(start=start, alive=lambda h: h.poll() is None, send=send, model_of=model_of, builder_moved=builder_moved,
+                 park_cleared=park_cleared, watched=lambda lane: run_alive(jail.load(root), lane.get("feed", "")), thin=thin_snapshots, autofix=lambda lane, step, findings, skip: work.autofix(ns(lane), step["step"], findings, Path(step["brief"]).read_text(), skip), free_gb=lambda: shutil.disk_usage(rules.get("jail", {}).get("workroot") or str(root)).free / 1e9,
+                 drop_index=drop_index, premerge=premerge, deps=deps_job(root), deps_cfg=deps_cfg(root), gh_watch=gh_watch_job(root)[0], gh_watch_s=gh_watch_job(root)[1], uv_prune=(lambda: as_worker("uv cache prune")) if rules.get("jail", {}).get("user") else None, worker_cli=worker_cli_job(root, rules, mdl), rebase=lambda lane: work.do_rebase(ns(lane), branch), row=row, chain=chain,
                  stack_hold=lambda lane, step, under: work.stack_hold(ns(lane), step["step"], under),
                  build_free=lambda: check_tool.build_lock_free(check_tool.load(root)),
                  stack_resume=lambda lane, step, under: work.stack_resume(ns(lane), step["step"], under),
@@ -3670,11 +4553,11 @@ def real_procs(root) -> Procs:
                  head_of=lambda lane: lane_head(lane["worktree"]),
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
                  live_windows=lambda lane: live_windows(jail.load(root), lane), session_live=lambda lane: session_live(jail.load(root), lane),
-                 landed=landed, land_cleared=land_cleared, train_run=train_run, push_part2=push_part2, end_of=end_of, stop=stop, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
+                 landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",
                  workroot=str(rules.get("jail", {}).get("workroot", "")), blob=blob, root=str(root), jail_gh=bool(rules.get("jail", {}).get("gh")),
-                 inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)))
+                 inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)), stage_review=stage_review, step_files=step_files)
 
 
 PRESUBMIT_TIMEOUT_S = 1200
@@ -3744,6 +4627,16 @@ def presubmit(lane_id: str, sha: str, pinned=None) -> tuple[bool, str]:
     return ok, said
 
 
+def changed_files(worktree, head: str, cfg) -> tuple[str, str, list[str]]:
+    """(the commit `head` names, its merge base with the pinned [check].base_ref, the added or modified paths between them); "" and [] when unknown.
+    The one place the ladder's cheap rungs and the worker's own prediction (run.predict_red) work this out."""
+    g = ["git", "-c", "safe.directory=*", "-C", str(worktree)]
+    want = subprocess.run(g + ["rev-parse", "--verify", "-q", f"{head}^{{commit}}"], capture_output=True, text=True).stdout.strip()
+    base = subprocess.run(g + ["merge-base", want, cfg.base_ref or "origin/integration"], capture_output=True, text=True).stdout.strip() if want else ""
+    names = subprocess.run(g + ["diff", "-z", "--name-only", "--diff-filter=AM", base, want], capture_output=True, text=True).stdout.split("\0") if want and base else []
+    return want, base, [n for n in names if n]
+
+
 def precheck(root, worktree: str, head: str = "HEAD", pinned: str = "") -> tuple[int, str]:
     """`builder precheck <worktree>` (2026-11-14: the manager's hand-run guards passed and the ladder bounced the batch twice: the scripts
     find the repo from their own `__file__`, so a pinned script run from its own dir judges the PINNED tree, and the batch's own copy
@@ -3762,16 +4655,16 @@ def precheck(root, worktree: str, head: str = "HEAD", pinned: str = "") -> tuple
         pinned = work.ensure_pinned(str(root), "", base_sha)
     cfg = check_tool.load(pinned)
     g = ["git", "-c", "safe.directory=*", "-C", str(worktree)]
-    want = subprocess.run(g + ["rev-parse", "--verify", "-q", f"{head}^{{commit}}"], capture_output=True, text=True).stdout.strip()
-    base = subprocess.run(g + ["merge-base", want, cfg.base_ref or "origin/integration"], capture_output=True, text=True).stdout.strip() if want else ""
+    want, base, names = changed_files(worktree, head, cfg)
     if not want or not base:
         return 2, f"REFUSED: {head} or its merge base with {cfg.base_ref or 'origin/integration'} is not in {worktree}"
-    names = subprocess.run(g + ["diff", "--name-only", "--diff-filter=AM", base, want], capture_output=True, text=True).stdout.split()
     stricter = check_tool.stricter_files(worktree, base, want, cfg, pinned)
     tree = check_tool._scratch_tree(worktree, want, pinned, cfg, stricter_from_head=stricter)
     try:
-        rungs = [("guards", check_tool.guards(tree, cfg)), ("contract-current", check_tool.contract_current(tree, names, cfg)),
+        diff = subprocess.run(g + ["diff", "-z", "--name-only", "--no-renames", base, want], capture_output=True, text=True).stdout.split("\0")
+        rungs = [("guards", check_tool.guards(tree, cfg, [n for n in diff if n] if cfg.guards_by_diff else None)), ("contract-current", check_tool.contract_current(tree, names, cfg)),
                  ("since-guards", check_tool.since_guards(tree, base, names, cfg))]
+        rdy = check_tool.ready(tree, cfg)  # the ladder's first rung, over the same scratch tree (local.speed.worker-predicts-red-before-done)
     finally:
         check_tool.drop_tree(worktree, tree)
     glob_dir = str(Path(cfg.guard_glob).parent) if cfg.guard_glob else "scripts"
@@ -3782,9 +4675,11 @@ def precheck(root, worktree: str, head: str = "HEAD", pinned: str = "") -> tuple
     from fichero_builder import autofix
     fixes = autofix.fix_hints(text, lambda f: subprocess.run(g + ["show", f"{want}:{f}"], capture_output=True, text=True).stdout,
                               work.regen_shown(cfg), tuple(cfg.contract_guards), cfg.rebake_issue)
-    ok = not red and not reasons
-    journal.append("precheck", worktree=str(worktree), head=want, pinned=str(pinned), ok=ok, red=[x["name"] for _, x in red], fixes=fixes)
-    said = [f"precheck {want[:12]} with {pinned}: {ran} guard runs, " + ("all green" if ok else f"{len(red)} red"),
+    if not rdy.get("ok"):
+        text = "\n".join(x for x in [text, f"FAIL: ready\n{(rdy.get('stdout_tail') or '').rstrip()}\n{(rdy.get('stderr_tail') or '').rstrip()}".rstrip()] if x)
+    ok = not red and not reasons and bool(rdy.get("ok"))
+    journal.append("precheck", worktree=str(worktree), head=want, pinned=str(pinned), ok=ok, red=[x["name"] for _, x in red] + ([] if rdy.get("ok") else ["ready"]), fixes=fixes)
+    said = [f"precheck {want[:12]} with {pinned}: {ran} guard runs, " + ("all green" if ok else f"{len(red) + (not rdy.get('ok'))} red"),
             *([f"skipped (the ladder skips them too): {', '.join(sorted(cfg.guard_skip))}"] if cfg.guard_skip else []),
             *reasons, *([text] if text else []), *(f"Fix: {f}" for f in fixes)]
     return (0 if ok else 1), "\n".join(said)
@@ -3850,6 +4745,8 @@ def next_in_order(root, taken: set, gh: str = "gh") -> tuple | None:
     rules = tomllib.loads((root / "harness.toml").read_text())
     for title, spec in triage.build_order(root)[0]:
         lane = slug(title)
+        if PHASE.get("id") and title not in PHASE.get("milestones", ()):  # local.loop.feed-by-phase: only the current phase's milestones
+            continue
         if lane in taken or lane in _SKIPPED or not spec:
             continue
         if owner := external_owner(spec, title):  # a session of its own works this spec: a lane here would duplicate it
@@ -3861,6 +4758,7 @@ def next_in_order(root, taken: set, gh: str = "gh") -> tuple | None:
             continue
         spec_path = root / triage.SPECS / spec
         planned = milestone.plan(issues, milestone.build_order(spec_path, root=root), milestone.spec_slug(spec_path))
+        planned = {**planned, "clusters": milestone.split_big(planned["clusters"])}  # local.speed.big-steps-are-split-before-they-are-sent
         for q in planned["questions"]:
             journal.append("queue", lane=lane, step="-", state="question", detail=q[-300:])
         if planned["questions"]:  # the owner places them: ONE alert for the milestone listing every question (not 25)
@@ -3952,6 +4850,10 @@ def main(a) -> int:
             p = Path(lane["feed"]) / f"msg-{lane['seq']}.txt"
             p.write_text(text.rstrip("\n") + "\n")
             p.chmod(0o644)
+            cur = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else None
+            for f in filter(None, (cur["brief"], cur.get("resume_brief"))) if cur else ():  # #7166: a restarted session reads only its brief; the brief first, so the retry brief stays the newer file
+                with Path(f).open("a", encoding="utf-8") as fh:
+                    fh.write(f"\n\nTold to the running session ({p.name}):\n{text.rstrip(chr(10))}\n")
             save(lanes)
         journal.append("queue", lane=a.lane, step="-", state="told", detail=text[:300])
         return 0
@@ -3991,8 +4893,8 @@ def main(a) -> int:
         print(f"REFUSED: {why}" if why else f"recorded the move of {a.worktree}")
         return 1 if why else 0
     if a.action in ("move", "park", "unpark", "drop"):  # #6467 (run.loop-plan): the console's Plan clicks, under the queue lock
-        why = reorder(a.lane, a.step, a.action, a.to, a.text or "")
-        print(f"REFUSED: {why}" if why else f"{a.lane} {a.step}: {a.action}")
+        why = move_lane(a.lane, a.to) if a.action == "move" and not a.step else reorder(a.lane, a.step, a.action, a.to, a.text or "")
+        print(f"REFUSED: {why}" if why else f"{a.lane} {a.step or '(the lane)'}: {a.action}")
         return 1 if why else 0
     if a.action in ("pause", "resume"):
         with journal.Lock("queue"):
@@ -4007,6 +4909,8 @@ def main(a) -> int:
                 for s in lane["steps"]:
                     if s["state"] == "blocked":
                         s.update(state="queued", rounds=0, restarts=0, why="")
+                        if s.get("fix_rounds", 0) >= MAX_ROUNDS[0]:
+                            s.pop("fix_rounds"), s.pop("fix_findings", None)
                         unasked += s["issues"]
             save(lanes)
         journal.append("queue", lane=a.lane, step="-", state=a.action, detail="")
@@ -4021,7 +4925,7 @@ def main(a) -> int:
             print(f"REFUSED: the rules file cannot run the queue: {e}")
             return 1
         lanes_n = max(1, a.lanes)
-        return run(procs, workers_n=max(workers(a.root), lanes_n), push=a.push, lanes_n=lanes_n, tick_s=a.tick, once=a.once, forever=not a.once,
+        return run(procs, workers_n=worker_slots(a.root, lanes_n), push=a.push, lanes_n=lanes_n, tick_s=a.tick, once=a.once, forever=not a.once,
                    heartbeat=getattr(a, "heartbeat", False))
     for row in table():
         print("\t".join(row))

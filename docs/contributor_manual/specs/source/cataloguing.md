@@ -6,7 +6,7 @@
 > confirmed, how a catalogue entry is made from them, and how it is exported to standard schemas.
 >
 > Design-led (Testing Constitution). **Status: DRAFT** (2026-10-03). Item 2 and 3 of
-> `../SPEC-PLAN.md`. Builds on the prototypes that already exist (`models/node_prototypes.py`,
+> the spec plan (`../../roadmap/master-plan-2026-11-28.md`, section 16). Builds on the prototypes that already exist (`models/node_prototypes.py`,
 > #2591), the job registry (`describe-for-the-catalogue`, `extract-to-a-table` in
 > `models-chains-and-projects.md`), and the cascade (`languages-scripts-signs.md`).
 
@@ -46,6 +46,14 @@ writes the entry.
   still a model's prose.
 - **Document metadata** is a free dictionary per document; there are no declared fields, types or
   vocabularies.
+
+## Where imports from research land
+
+An import a research agent stages and a person accepts (`research.result.import-is-staged`, `ui/research-agent.md`)
+arrives in its research folder with what the source's own record stated: the holding institution, the shelfmark, the
+record's address, the licence as a URI and the date it was fetched. These are the first values of the item's fields
+on its prototype (institution, reference code, conditions of access), recorded as stated by the source and so not a
+model's proposal, and its citation is made from them. No behaviour of this spec changes.
 
 ## The design
 
@@ -144,6 +152,7 @@ row per item, one column per field), and into IIIF manifests' `metadata`.
   Scope and content) starts its field after any space, and any label after a closing bracket or quote, so a name list is never the Condition. In a Spanish
   description the English `[uncertain]` marker is `[incierto]` in the attribute (the description's own text still carries it until a new prompt version).
   *Tests:* `::test_access_points_after_a_closing_bracket_are_not_the_condition`, `::test_the_english_uncertain_marker_is_spanish_in_a_spanish_attribute`.
+- `catalogue.description-marker-is-in-its-own-language` — **[GAP]** (#6277) engine. A folder description a model writes carries the uncertainty and illegible markers of the language it is written in (`[incierto]` and `[ilegible]` in Spanish), in the description's own text as well as in the attribute. Today `folder_description_v1` to `v3` tell the model to keep the markers as written, so a Spanish description holds the English `[uncertain]`. A new prompt version names the markers of the description language; the shipped versions are not edited. *Test:* `test_folder_description_marker_language.py` (to write): the newest folder description prompt for `es` names `[incierto]` and never `[uncertain]`, and a Spanish description holding `[uncertain]` fails the prompt lint.
 - `catalogue.a-rerun-is-the-next-version` — **[OK]** (#6267) a folder described again saves its `catalogue.narrative` as version n+1 citing the earlier as
   `source_artifact_id`; the latest (version, then time) is what promote reads and what the Excel export prints. *Test:* `::test_a_rerun_is_version_two_and_promote_reads_the_latest`.
 - `catalogue.excel-claims-and-entities-reach-their-pages` — **[OK]** (#6267) in the Excel export a claim with no page label shows its page's name in

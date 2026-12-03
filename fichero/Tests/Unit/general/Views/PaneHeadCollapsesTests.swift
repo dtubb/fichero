@@ -16,7 +16,7 @@ final class PaneHeadCollapsesTests: XCTestCase {
         var frames: [String: CGRect] = [:]
     }
 
-    private func host(width: CGFloat, probe: Probe) -> NSHostingView<some View> {
+    private func host(width: CGFloat, probe: Probe, showsControls: Bool = true) -> NSHostingView<some View> {
         let head = PaneHead<EmptyView, AnyView, EmptyView>(
             crumbs: [
                 PaneCrumb(id: "a", title: "Acceptance 2026-09-27b", icon: "books.vertical.fill"),
@@ -33,7 +33,8 @@ final class PaneHeadCollapsesTests: XCTestCase {
                     Button("Renditions") {}.accessibilityIdentifier("renditionsControl")
                 })
             },
-            tools: { EmptyView() }
+            tools: { EmptyView() },
+            showsControls: showsControls
         )
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: 60),
                               styleMask: [.borderless], backing: .buffered, defer: false)
@@ -63,9 +64,9 @@ final class PaneHeadCollapsesTests: XCTestCase {
         XCTAssertNil(overflow, "and nothing is folded away")
     }
 
-    /// `panes.head.one-menu-button` (#6741): a pane's own tools (the Source pane's zoom) sit in an island of their
-    /// own beside the pane menu's island, not inside the menu's glass. What breaks without this: the tools and the
-    /// menu share one capsule again, so the menu's island holds the tools' frame.
+    /// `panes.head.one-menu-button` (#6741, #7103): the pane menu's island is the head's far left, and a pane's own
+    /// tools (the Source pane's zoom) sit in an island of their own at the right, not inside the menu's glass. What
+    /// breaks without this: the menu leaves the far left, or the tools and the menu share one capsule again.
     func testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland() async throws {
         let probe = Probe()
         let wide = host(width: 900, probe: probe)
@@ -75,8 +76,45 @@ final class PaneHeadCollapsesTests: XCTestCase {
         let tools = try XCTUnwrap(toolsFrame)
         let menuFrame = try await frame(PaneHeadMetrics.menuIslandIdentifier, in: probe, under: wide)
         let menuIsland = try XCTUnwrap(menuFrame, "the pane menu has an island")
-        XCTAssertLessThanOrEqual(tools.maxX + PaneHeadMetrics.capsuleSpacing, menuIsland.minX + 0.5,
-                                 "the tools sit left of the menu's island, outside its glass")
+        XCTAssertLessThanOrEqual(menuIsland.minX, PaneHeadMetrics.inset + 0.5, "the pane menu is the head's far left")
+        XCTAssertLessThanOrEqual(menuIsland.maxX + PaneHeadMetrics.capsuleSpacing, tools.minX + 0.5,
+                                 "the tools sit right of the menu's island, outside its glass")
+    }
+
+    /// The owner, 2026-11-28: the head's buttons were not all one height, some a little taller; all one, and shorter.
+    func testEveryCapsuleIsTheOneShortHeight() async throws {
+        let probe = Probe()
+        let wide = host(width: 900, probe: probe)
+        defer { wide.window?.contentView = nil }
+        let menuFrame = try await frame(PaneHeadMetrics.menuIslandIdentifier, in: probe, under: wide)
+        let menuIsland = try XCTUnwrap(menuFrame)
+        XCTAssertEqual(menuIsland.height, PaneHeadMetrics.capsuleHeight, accuracy: 0.5)
+        XCTAssertLessThanOrEqual(PaneHeadMetrics.capsuleHeight, 22, "shorter again: room above the buttons (owner 2026-11-28)")
+        // The row sits below the head's top edge with space above it, inside the head's one fixed height.
+        XCTAssertGreaterThanOrEqual(PaneHeadMetrics.rowTopInset, 6)
+        XCTAssertLessThanOrEqual(PaneHeadMetrics.rowTopInset + PaneHeadMetrics.capsuleHeight, PaneHeadMetrics.barHeight)
+    }
+
+    /// The owner, 2026-11-28: the view's tools sit at the head's far right, not inset from it (#6741). What breaks
+    /// without this: the extra trailing pad comes back and the tools float 20pt in from the edge.
+    func testTheLastToolSitsAtTheHeadsRightEdgeWithOnlyTheStandardInset() async throws {
+        let probe = Probe()
+        let wide = host(width: 900, probe: probe)
+        defer { wide.window?.contentView = nil }
+        let toolsFrame = try await frame(PaneHeadMetrics.controlsIdentifier, in: probe, under: wide)
+        let tools = try XCTUnwrap(toolsFrame)
+        XCTAssertEqual(900 - tools.maxX, PaneHeadMetrics.inset, accuracy: 0.5,
+                       "the tools' trailing inset is the standard inset, no extra pad")
+    }
+
+    /// The owner, 2026-11-28: the Segments head showed an empty island when it had no counts to show.
+    func testAHeadWithNothingToShowDrawsNoToolsIsland() async throws {
+        let probe = Probe()
+        let wide = host(width: 900, probe: probe, showsControls: false)
+        defer { wide.window?.contentView = nil }
+        _ = try await frame(PaneHeadMetrics.menuIslandIdentifier, in: probe, under: wide)
+        let tools = try await frame(PaneHeadMetrics.controlsIdentifier, in: probe, under: wide, waiting: false)
+        XCTAssertNil(tools, "no island for controls that show nothing")
     }
 
     /// The frame the head reported for this part (in the hosting view's space); waits for SwiftUI's layout

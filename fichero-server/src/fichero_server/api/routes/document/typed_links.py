@@ -21,7 +21,7 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
 from fichero_server.api.auth import action_context
@@ -32,7 +32,9 @@ from fichero_server.db import Database
 from fichero_server.models import Segment
 from fichero_server.models.segments import assert_not_provisional
 from fichero_server.models.typed_links import (
+    ARCHIVAL_END_RULES,
     LibraryLinkType,
+    LinkEvidence,
     LinkEndKind,
     LinkNeedsTwoEnds,
     TypedLink,
@@ -45,7 +47,7 @@ router = APIRouter(prefix="/links")
 #: Relations where "from" and "to" carry no meaning. Stored `directed=False` so a
 #: reader is never shown a direction that says nothing — "A is the same as B" has
 #: no other end to read it from.
-SYMMETRIC_LINK_TYPES: frozenset[str] = frozenset({"same_as", "different_from", "free", "related_to"})
+SYMMETRIC_LINK_TYPES: frozenset[str] = frozenset({"same_as", "different_from", "free", "related_to", "joins"})
 
 
 def _as_http_error(exc: Exception) -> HTTPException:
@@ -83,6 +85,55 @@ def assert_known_link_type(db: Database, link_type: str) -> str:
     return resolved
 
 
+#: Document types a link end may be (`canvas-organize.link.document-ends`); a chunk is a region, a segment.
+_DOCUMENT_END_TYPES = ("page", "file", "group", "folder")
+
+
+def end_class(db: Database, kind: str, end_id: str) -> str | None:
+    """What a `document` or `canvas_item` end IS, for the type-fit rule: `page`, `file`, `group`, `folder`,
+    `set`, or `canvas_item` for any other card. Refuses an id that names none (404) or a document of no end type
+    (422). Any other end kind returns None: its own checks are elsewhere."""
+    if kind == LinkEndKind.document.value:
+        from fichero_server.models import Document
+
+        doc = db.get(Document, end_id)
+        if doc is None:
+            raise HTTPException(status_code=404, detail=f"Document not found: {end_id}")
+        doc_type = getattr(doc.doc_type, "value", doc.doc_type)
+        if doc_type not in _DOCUMENT_END_TYPES:
+            raise HTTPException(
+                status_code=422,
+                detail=f"{end_id} is a {doc_type}, not one of {', '.join(_DOCUMENT_END_TYPES)}; link its segment instead",
+            )
+        return doc_type
+    if kind == LinkEndKind.canvas_item.value:
+        from fichero_server.models.canvas import CanvasItem
+
+        item = db.get(CanvasItem, end_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail=f"Canvas item not found: {end_id}")
+        return "set" if getattr(item.kind, "value", item.kind) == "set" else "canvas_item"
+    return None
+
+
+def assert_type_fits_ends(link_type: str, from_class: str | None, to_class: str | None) -> None:
+    """Refuse an archival type whose ends are not what it joins (a `joins` between a folder and a page)."""
+    rule = ARCHIVAL_END_RULES.get(link_type)
+    if rule is None:
+        return
+    allowed_from, allowed_to = rule
+    for end, found, allowed in (("from", from_class, allowed_from), ("to", to_class, allowed_to)):
+        if found not in allowed:
+            raise HTTPException(
+                status_code=422,
+                detail=f"{link_type!r} cannot have a {found or 'non-document'} as its {end} end; it takes "
+                + ", ".join(sorted(allowed)),
+            )
+
+
+_EVIDENCE_SOURCE = {"human": "person", "agent": "model", "workflow": "recognizer"}
+
+
 class TypedLinkCreateParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -94,7 +145,9 @@ class TypedLinkCreateParams(BaseModel):
     certainty: Optional[float] = None
     #: Capped: it goes into the audit chain, which nothing can purge. A short
     #: reason for the link, never a quotation from the source.
-    note: Optional[str] = None
+    note: Optional[str] = Field(default=None, max_length=500)
+    #: Who or what says so. Left out, the engine writes one row naming whoever made the call.
+    evidence: Optional[list[LinkEvidence]] = Field(default=None, max_length=50)
 
 
 def _invert_link_create(before, after, ctx: ActionContext):
@@ -145,6 +198,16 @@ def _action_link_create(db: Database, params: TypedLinkCreateParams, ctx: Action
         resolved = assert_known_link_type(db, params.link_type)
     except ValueError as refusal:
         raise _as_http_error(refusal) from refusal
+    from_class = end_class(db, params.from_kind, params.from_id)
+    to_class = end_class(db, params.to_kind, params.to_id)
+    assert_type_fits_ends(resolved, from_class, to_class)
+    provenance = provenance_kind_from_ctx(ctx)
+    # The engine always records the real caller first; a supplied row never names another person.
+    evidence = [LinkEvidence(source_kind=_EVIDENCE_SOURCE.get(provenance.value, "unknown"), source=ctx.actor or "")]
+    for row in params.evidence or []:
+        if row.source_kind == "person":
+            row = row.model_copy(update={"source": ctx.actor or ""})
+        evidence.append(row)
 
     link = TypedLink(
         from_kind=params.from_kind,
@@ -153,10 +216,11 @@ def _action_link_create(db: Database, params: TypedLinkCreateParams, ctx: Action
         to_id=params.to_id,
         link_type=resolved,
         directed=resolved not in SYMMETRIC_LINK_TYPES,
-        provenance_kind=provenance_kind_from_ctx(ctx),
+        provenance_kind=provenance,
         created_by=ctx.actor or None,
         certainty=params.certainty,
         note=params.note,
+        evidence=evidence,
     )
     db.save(link)
 
@@ -261,6 +325,7 @@ class LinkRead(BaseModel):
     inbound: bool
     certainty: float | None = None
     note: str | None = None
+    evidence: list[LinkEvidence] = []
 
 
 class LinkListResponse(BaseModel):
@@ -330,7 +395,7 @@ async def links_of(
             LinkRead(
                 id=row.id, link_type=row.link_type, label=label, directed=row.directed,
                 other_kind=row.to_kind, other_id=row.to_id, inbound=False,
-                certainty=row.certainty, note=row.note,
+                certainty=row.certainty, note=row.note, evidence=row.evidence,
             )
         )
     for row in db.query(TypedLink, to_id=end_id):
@@ -345,7 +410,7 @@ async def links_of(
                 label=label if not row.directed else inverse,
                 directed=row.directed,
                 other_kind=row.from_kind, other_id=row.from_id, inbound=True,
-                certainty=row.certainty, note=row.note,
+                certainty=row.certainty, note=row.note, evidence=row.evidence,
             )
         )
     links.sort(key=lambda row: (row.link_type, row.other_id, row.id))
@@ -392,7 +457,8 @@ class TypedLinkWrite(BaseModel):
     from_kind: str = LinkEndKind.segment.value
     to_kind: str = LinkEndKind.segment.value
     certainty: Optional[float] = None
-    note: Optional[str] = None
+    note: Optional[str] = Field(default=None, max_length=500)
+    evidence: Optional[list[LinkEvidence]] = Field(default=None, max_length=50)
 
 
 @router.post("", response_model=dict)

@@ -28,6 +28,8 @@ class FolderAccessManager {
     private let logger = Logger(subsystem: "app.fichero.fichero", category: "FolderAccess")
     private let bookmarksKey = "FolderAccessBookmarks"
     private(set) var accessedFolders: [URL] = []
+    /// `accessedFolders` with symlinks resolved once, when each enters the list, so `hasAccess` resolves only its target.
+    @ObservationIgnored private var grantRoots: [String] = []
 
     /// Route to the RUNNING engine for handing over a freshly-minted bookmark (#3773).
     ///
@@ -55,10 +57,7 @@ class FolderAccessManager {
         }
 
         // Check if under an accessed folder
-        for folder in accessedFolders where url.path.hasPrefix(folder.path) {
-            return true
-        }
-        return false
+        return Self.coveringGrant(for: url.path, in: grantRoots) != nil
     }
 
     /// Source roots already asked about this run — one panel per folder, never
@@ -92,7 +91,9 @@ class FolderAccessManager {
             return
         }
         promptedSourceRoots.insert(root)
-        requestFolderAccess(suggestedPath: path, completion: completion)
+        requestFolderAccess(
+            request: LibraryAccessGrant.Request(sourceFolder: URL(fileURLWithPath: root)), completion: completion
+        )
     }
 
     /// After a LINK-mode import: make sure access to the source folder will
@@ -105,10 +106,10 @@ class FolderAccessManager {
     /// it to work if you drag and drop or add things").
     func ensurePersistedGrant(for url: URL) {
         guard !isTransientPath(url) else { return }
-        let covered = accessedFolders.contains { url.path.hasPrefix($0.path) }
+        let covered = Self.coveringGrant(for: url.path, in: grantRoots) != nil
         guard !covered, !promptedSourceRoots.contains(url.path) else { return }
         promptedSourceRoots.insert(url.path)
-        requestFolderAccess(suggestedPath: url.appendingPathComponent("x").path) { granted in
+        requestFolderAccess(request: LibraryAccessGrant.Request(sourceFolder: url)) { granted in
             self.logger.info(
                 "Persist-grant prompt for imported folder \(url.path): \(granted ? "granted" : "declined")"
             )
@@ -117,10 +118,17 @@ class FolderAccessManager {
 
     /// Request access to a folder (shows NSOpenPanel)
     func requestFolderAccess(suggestedPath: String? = nil, completion: @escaping (Bool) -> Void) {
+        requestFolderAccess(
+            request: suggestedPath.map { LibraryAccessGrant.Request(libraryURL: URL(fileURLWithPath: $0)) }
+                ?? LibraryAccessGrant.Request(libraryURL: FileManager.default.homeDirectoryForCurrentUser),
+            completion: completion
+        )
+    }
+
+    /// The panel for one named request.
+    func requestFolderAccess(request: LibraryAccessGrant.Request, completion: @escaping (Bool) -> Void) {
         Task { @MainActor in
             // The ONE access panel (`chooseForAccess`), shared with Grant Access… (#5198).
-            let request = suggestedPath.map { LibraryAccessGrant.Request(libraryURL: URL(fileURLWithPath: $0)) }
-                ?? LibraryAccessGrant.Request(libraryURL: FileManager.default.homeDirectoryForCurrentUser)
             guard let chosen = await self.chooseForAccess(request) else {
                 completion(false)
                 return
@@ -265,6 +273,7 @@ class FolderAccessManager {
                 // Add to accessed folders
                 if !accessedFolders.contains(url) {
                     accessedFolders.append(url)
+                    grantRoots.append(Self.resolvedPath(url.path))
                 }
                 logger.info("Saved bookmark for: \(url.path)")
             }
@@ -374,7 +383,7 @@ class FolderAccessManager {
             // Loud AND fatal to the caller's engine work: the engine cannot read
             // this folder, so ingesting/opening it would fail later with an
             // inscrutable DuckDB permission error. Surface it and stop the read.
-            logger.error("Engine refused folder access for \(path): \(error.localizedDescription)")
+            logger.error("Engine refused folder access for \(path, privacy: .public): \(error.localizedDescription, privacy: .public)")
             engineAccessFailure = error.localizedDescription
             throw error
         }
@@ -386,30 +395,53 @@ class FolderAccessManager {
     /// at add-time so later reads do not re-prompt.
     ///
     /// THROWS if a live engine grant is denied — the caller must not proceed to
-    /// read a path the engine can't open.
-    func saveBookmarkIfDirectory(_ url: URL) async throws {
+    /// read a path the engine can't open. A mint the sandbox refuses is logged and the caller carries on (library
+    /// open, import, Add Folder: #7101), except for the folder picked in Locate Originals, which stops with the
+    /// reason (#7076).
+    func saveBookmarkIfDirectory(_ url: URL, pickedInLocateOriginals: Bool = false) async throws {
+        try await saveBookmarkIfDirectory(
+            url,
+            refusedMintThrows: Self.refusedMintThrows(
+                sandboxed: SandboxEnvironment.isSandboxed, transient: isTransientPath(url),
+                pickedInLocateOriginals: pickedInLocateOriginals
+            ),
+            mint: mintBookmarkOrThrow(for:)
+        )
+    }
+
+    /// Whether a refused bookmark mint stops the caller: only Locate Originals' picked folder, on a sandboxed Mac.
+    nonisolated static func refusedMintThrows(sandboxed: Bool, transient: Bool, pickedInLocateOriginals: Bool) -> Bool {
+        sandboxed && !transient && pickedInLocateOriginals
+    }
+
+    /// The grant with its mint handed in, so a test refuses the mint.
+    func saveBookmarkIfDirectory(_ url: URL, refusedMintThrows: Bool, mint: (URL) throws -> Data) async throws {
         var isDirectory: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
         guard exists, isDirectory.boolValue else {
             return
         }
+        // Hold the panel URL's access open for the whole grant (#7076) and balance it, so the engine's
+        // grant request never runs after the access ended. `mintBookmark` keeps its own start for the session.
+        let didStart = url.startAccessingSecurityScopedResource()
+        defer { if didStart { url.stopAccessingSecurityScopedResource() } }
         // Mint + grant even for transient paths (live grant only, no persist)
         // so the engine can read a `fichero-drop-UUID` folder for the one ingest
         // in flight (#4068). Returns nil when minting isn't possible — the
         // engine either inherits same-sandbox access or the grant is a no-op.
         let bookmarkData: Data
         do {
-            bookmarkData = try mintBookmarkOrThrow(for: url)
+            bookmarkData = try mint(url)
         } catch {
             // LOUD, not silent (2026-08-26: 92 link-imports 403'd and a
             // folder-of-folders was refused with "outside every allowed
             // root" — a mint that quietly no-ops leaves the engine blind and
-            // the user with an unexplained 403). A sandboxed Mac stops here with the reason (#7076).
+            // the user with an unexplained 403).
             logger.error("""
                 Could not mint a security-scoped bookmark for \(url.path, privacy: .public): \
                 \(error.localizedDescription, privacy: .public)
                 """)
-            if SandboxEnvironment.isSandboxed, !isTransientPath(url) { throw error }
+            if refusedMintThrows { throw error }
             return
         }
         try await grantEngineAccess(path: url.path, bookmark: bookmarkData)
@@ -478,67 +510,39 @@ class FolderAccessManager {
 @MainActor extension FolderAccessManager {
     /// Restore bookmarks on app launch
     private func restoreBookmarks() {
-        guard var bookmarks = UserDefaults.standard.dictionary(forKey: bookmarksKey) as? [String: Data] else {
+        guard let stored = UserDefaults.standard.dictionary(forKey: bookmarksKey) as? [String: Data] else {
             return
         }
-
-        var changed = false
-        for (path, bookmarkData) in bookmarks {
-            // Prune any transient paths that slipped in from prior versions.
-            if path.contains("/fichero-drop-") || path.hasPrefix("/var/folders/")
-                || path.hasPrefix("/tmp/")
-                || path.hasPrefix(FileManager.default.temporaryDirectory.path) {
-                logger.debug("Removing stale transient bookmark: \(path)")
-                bookmarks.removeValue(forKey: path)
-                changed = true
-                continue
-            }
-            do {
+        // Transient paths that slipped in from prior versions are pruned.
+        let kept = stored.filter { path, _ in
+            let transient = path.contains("/fichero-drop-") || path.hasPrefix("/var/folders/")
+                || path.hasPrefix("/tmp/") || path.hasPrefix(FileManager.default.temporaryDirectory.path)
+            if transient { logger.debug("Removing stale transient bookmark: \(path)") }
+            return !transient
+        }
+        let result = Self.restoredBookmarks(
+            kept,
+            resolve: { data in
                 var isStale = false
                 let url = try URL(
-                    resolvingBookmarkData: bookmarkData,
-                    options: .withSecurityScope,
-                    relativeTo: nil,
+                    resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil,
                     bookmarkDataIsStale: &isStale
                 )
-
-                // Start accessing the resource
+                // The access stays open for the session.
                 let didStart = url.startAccessingSecurityScopedResource()
-
-                if isStale {
-                    // NEVER follow a library into the Trash (log audit
-                    // 2026-08-19): a stale bookmark resolved to
-                    // …/.Trash/…/Marshall Diaries.fichero and was SAVED as the
-                    // new location — emptying the Trash would then destroy the
-                    // only reference. A trashed resolution means the bookmark
-                    // is broken, not moved.
-                    if url.pathComponents.contains(".Trash") {
-                        logger.error(
-                            "Bookmark for \(path) resolved into the Trash (\(url.path)) — dropping it, not following"
-                        )
-                        if didStart { url.stopAccessingSecurityScopedResource() }
-                        bookmarks.removeValue(forKey: path)
-                        changed = true
-                        continue
-                    }
-                    // Bookmark is stale, try to refresh it
-                    logger.info("Stale bookmark for: \(path), refreshing...")
-                    saveBookmark(for: url)
-                } else if didStart {
-                    accessedFolders.append(url)
-                    logger.info("Restored access to: \(url.path)")
-                }
-            } catch {
-                logger.error("Failed to restore bookmark for \(path): \(error.localizedDescription)")
-                // Remove the unresolvable bookmark so it doesn't log on every launch.
-                bookmarks.removeValue(forKey: path)
-                changed = true
+                return ResolvedBookmark(url: url, isStale: isStale, didStart: didStart)
+            },
+            refresh: { url in
+                try url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
             }
+        )
+        accessedFolders.append(contentsOf: result.folders)
+        grantRoots.append(contentsOf: result.folders.map { Self.resolvedPath($0.path) })
+        if result.bookmarks != stored {
+            UserDefaults.standard.set(result.bookmarks, forKey: bookmarksKey)
         }
-
-        if changed {
-            UserDefaults.standard.set(bookmarks, forKey: bookmarksKey)
-        }
+        for url in result.folders { logger.info("Restored access to: \(url.path)") }
+        for note in result.dropped { logger.error("Bookmark not restored, \(note, privacy: .public)") }
     }
 
     /// Clear all bookmarks
@@ -548,6 +552,7 @@ class FolderAccessManager {
             url.stopAccessingSecurityScopedResource()
         }
         accessedFolders.removeAll()
+        grantRoots.removeAll()
         UserDefaults.standard.removeObject(forKey: bookmarksKey)
     }
 }
@@ -581,7 +586,7 @@ class FolderAccessManager {
         logger.debug("Bookmark persistence is macOS-only; ignoring on iOS for: \(url.path)")
     }
 
-    func saveBookmarkIfDirectory(_ url: URL) async throws {
+    func saveBookmarkIfDirectory(_ url: URL, pickedInLocateOriginals: Bool = false) async throws {
         // iOS: importing through document picker already grants access.
     }
 

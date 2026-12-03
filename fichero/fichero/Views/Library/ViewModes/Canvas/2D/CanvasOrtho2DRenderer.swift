@@ -470,6 +470,7 @@ final class CanvasOrtho2DRenderer: CanvasSceneRenderer {
         case .workNote: .systemBlue
         case .text: .systemGray
         case .link: .systemGray
+        case .set: .systemTeal
         }
     }
 }

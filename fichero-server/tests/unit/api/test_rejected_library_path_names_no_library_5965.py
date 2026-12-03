@@ -17,3 +17,15 @@ def test_a_path_that_is_not_a_package_keeps_its_own_sentence():
     payload = api_main._rejected_library_path_payload("/var/mobile/X/notes.txt")
     assert payload["detail"] == api_main._rejected_library_path_detail("/var/mobile/X/notes.txt")
     assert payload["code"] == api_main.LIBRARY_NOT_A_PACKAGE
+
+
+def test_a_dev_engine_refusing_a_real_library_folder_says_so_with_its_own_code(tmp_path, monkeypatch):
+    """`engine.dev-local-starts-its-engine` (#7104): the refusal a folder grant cannot lift is said in its own words and
+    code, so the app offers to allow the folder instead of a Grant Access… that can never succeed."""
+    monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
+    monkeypatch.setenv("FICHERO_BASE_PATH", str(tmp_path / "Fichero Dev Test" / "state"))
+    monkeypatch.setenv("FICHERO_LIBRARY_ALLOWED_ROOTS", str(tmp_path / "Fichero Dev Test"))
+    payload = api_main._rejected_library_path_payload(str(tmp_path / "Fichero" / "Library One.fichero"))
+    assert payload["code"] == api_main.LIBRARY_OUTSIDE_DEV_ROOTS
+    assert "FICHERO_LIBRARY_ALLOWED_ROOTS" in payload["detail"]
+    assert str(tmp_path / "Fichero") in payload["detail"]

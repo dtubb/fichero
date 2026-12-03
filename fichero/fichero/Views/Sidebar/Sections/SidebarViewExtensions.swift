@@ -313,7 +313,7 @@ private struct SidebarNewFolderDialogModifier: ViewModifier {
                         guard !folderName.isEmpty else { return }
                         Task {
                             await createFolder(folderName)
-                            sidebarState.resetFolderCreationState()
+                            sidebarState.finishFolderCreationAttempt()
                         }
                     }
                     .keyboardShortcut(.defaultAction)

@@ -26,7 +26,7 @@ def _run(tmp_path: Path, *extra: str) -> list[str]:
     bin_dir.mkdir()
     seen = tmp_path / "argv.json"
     fake = bin_dir / "ketos"
-    fake.write_text(f"#!{sys.executable}\nimport json, sys\njson.dump(sys.argv[1:], open({str(seen)!r}, 'w'))\n")
+    fake.write_text(f"#!/bin/sh\n'''exec' \"{sys.executable}\" \"$0\" \"$@\"\n' '''\nimport json, sys\njson.dump(sys.argv[1:], open({str(seen)!r}, 'w'))\n")
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
     subprocess.run([sys.executable, str(TRAINER), "--data", str(data), "--out", str(tmp_path / "out"),

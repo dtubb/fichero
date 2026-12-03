@@ -131,7 +131,8 @@ def _plan(db: Any) -> dict[str, Any]:
 def enqueue(db: Any, plan: dict[str, Any], *, documents: list[str] | None, started_by: str,
             redo: list[str] | None = None, folder_id: str | None = None, first_pages: int | None = None, plan_reads: dict | None = None,
             run_cap_usd: float | None = None, allow_cloud_once: bool = False, over_cap_once: bool = False,
-            segments: list[str] | None = None, reread_of: dict[str, str] | None = None) -> str:
+            segments: list[str] | None = None, reread_of: dict[str, str] | None = None,
+            input_reading: str | None = None, skipped_segments: list[str] | None = None, model: str | None = None) -> str:
     """Queue one run of the plan; `documents` None is all the project's material, or with `folder_id` that
     folder's (`source.recipe.folder-scoped-start`); `redo` names the steps to run again on pages that already have
     their output (`source.recipe.done-is-not-redone`). The downloads the plan found under way are kept on the run,
@@ -139,9 +140,17 @@ def enqueue(db: Any, plan: dict[str, Any], *, documents: list[str] | None, start
     awaited = [{"steps": d["steps"], "job_id": d["job_id"], "name": d.get("name") or d["model"]}
                for d in plan.get("downloads") or [] if d.get("downloading")]
     # A run on segments: each step's run is scoped to them (`segment-actions.run-step-on-selection`).
-    runs = [{**card, "segment_ids": list(segments)} for card in plan["runs"]] if segments else plan["runs"]
+    runs = [{**card, "segment_ids": list(segments), **({"input_reading": input_reading} if input_reading else {})}
+            for card in plan["runs"]] if segments else plan["runs"]
+    if model:  # the run sheet's model (#7112): provider/model for every workflow step, the project's pin left as it is
+        from fichero_server.llm.mlx_model_store import run_model_choice
+
+        provider, _, name = model.partition("/")
+        provider, name = run_model_choice(provider, name)
+        runs = [{**card, "provider_override": provider, "model_override": name} for card in runs]
     detail = {"runs": runs, "skipped": plan["skipped"], "documents": documents, "redo": list(redo or []),
               "folder_id": folder_id, "awaited": awaited,
+              **({"skipped_segments": list(skipped_segments)} if skipped_segments else {}),
               # An edited line read again by itself (`segment-actions.automatic-rerun-after-an-edit`): its id and name.
               **({"reread_of": reread_of["segment_id"], "reread_label": reread_of["label"]} if reread_of else {}),
               # Its name and page count in Activity (#5615), as they were when it was queued.
@@ -369,7 +378,8 @@ def _run_workflow(db: Any, card: dict[str, Any], documents: list[str], parent: s
     once = run_overrides.for_run(parent)  # the recipe's own "once" answers, given to this step's run
     segment_ids = card.get("segment_ids")
     request = ExecuteWorkflowRequest(workflow_id=workflow.id, inputs={"selected_doc_ids": documents},
-                                     **({"selection": WorkflowSelection(kind=SelectionKind.segments, ids=segment_ids)}
+                                     **({"selection": WorkflowSelection(kind=SelectionKind.segments, ids=segment_ids,
+                                                                        input_reading=card.get("input_reading"))}
                                         if segment_ids else {}),
                                      thread_id=thread_id, provider_override=card["provider_override"],
                                      model_override=card["model_override"], skip_cache=True,
@@ -452,6 +462,14 @@ def _adopt_step_run(thread_id: str, parent: str) -> tuple[str, str, str | None]:
         time.sleep(_CHECK_POLL_SECONDS)
     status, error = _settled_outcome(thread_id, parent)
     return thread_id, ("done" if status == "completed" else "failed"), (None if status == "completed" else outcome_why(status, error))
+
+
+def _hold_if_step_run_is_gone(db: Any, thread_id: str) -> None:
+    """The run this recipe parked on has no job row and no state of its own (it was deleted): the recipe is held, paused, for
+    the person's Continue, which runs that step again (`pause_recipe`). Read as a failed step, the recipe went on to its next
+    steps by itself (`activity.run.failed-is-never-requeued-by-itself`, #6584). A run whose row alone was cleared is adopted."""
+    if jobs.step_run_is_gone(db, thread_id):
+        raise jobs.JobPaused(jobs.STEP_RUN_GONE)
 
 
 def _park(db: Any, job_id: str, detail: dict[str, Any], card: dict[str, Any], thread_id: str) -> None:
@@ -1034,7 +1052,8 @@ logger = logging.getLogger(__name__)
 
 
 #: What the queue raises through a step on purpose (stop, come back later, out of reach, a pause): never swallowed as an error.
-_RUN_CONTROL = (jobs.JobCancelled, jobs.JobDeferred, jobs.JobOutOfReach, ParkedOnStepRun, WorkflowPaused, WorkflowCancelled)
+_RUN_CONTROL = (jobs.JobCancelled, jobs.JobDeferred, jobs.JobPaused, jobs.JobOutOfReach, ParkedOnStepRun, WorkflowPaused,
+                WorkflowCancelled)
 
 
 def _title_of(card: dict[str, Any]) -> str:
@@ -1390,9 +1409,14 @@ def _run(db: Any, job_id: str) -> dict[str, Any]:
         _hold_the_run_cap(db, job_id)
         return _run_the_plan(db, job_id)
     except (RunEnded, *_RUN_CONTROL) as exc:
-        deferred = isinstance(exc, (jobs.JobDeferred, ParkedOnStepRun, WorkflowPaused))  # it comes back: its run cap stays
+        # it comes back: its run cap stays
+        deferred = isinstance(exc, (jobs.JobDeferred, jobs.JobPaused, ParkedOnStepRun, WorkflowPaused))
         raise
     except Exception as exc:  # noqa: BLE001 -- a slip in the run's own plan ends it in plain words, its work kept (#6298)
+        from fichero_server.llm import failure
+
+        if failure.kind_of(exc)[0] == "library-closed":  # its project closed under it: the job's end pauses it in those words (#7088)
+            raise
         logger.exception("run %s: stopped on an error", job_id)
         raise RuntimeError("The run stopped on an error in Fichero. What it finished is kept, and Start carries on from there; "
                            "the log has the detail.") from exc
@@ -1923,13 +1947,15 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
             continue
         if early is None:  # a step already running beside the one before it is not held back: it is running
             _wait_out_a_pause(db, job_id)  # Pause between steps holds the next step until Resume or Stop (#5933)
+        waiting_on = detail.get("awaiting") or {}
+        adopt = waiting_on.get("child") if waiting_on.get("card") == card.get("id") else None
+        if adopt:
+            _hold_if_step_run_is_gone(db, adopt)
         # Running on this batch: its state is its own until this batch's job ends, not an earlier batch's job's.
         before, before_child = step["state"], step.get("child_id")
         step.update(state="running", child_id=None)
         jobs.save_detail(db, job_id, json.dumps(detail), reason=jobs.STOPPING if _stop_asked(job_id) else
                          f"Running step {named}: {_folders_words(detail)}")
-        waiting_on = detail.get("awaiting") or {}
-        adopt = waiting_on.get("child") if waiting_on.get("card") == card.get("id") else None
         done_notes.pop(job_id, None)
         if card.get("job") in PAGE_NOTED_JOBS:
             # Each page the step finishes is noted on the run's detail as it finishes (`done.page_finished`), saved at once.

@@ -10,7 +10,9 @@ the loop uses."""
 from __future__ import annotations
 
 import math
+import os
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -61,9 +63,15 @@ def next_size(size: int, result: str, cfg: Cfg) -> int:
     return min(cfg.max_steps, size * 2) if result in ("green", "conflict") else max(1, size // 2)
 
 
-def due(since: list[float], now: float, cfg: Cfg) -> bool:
-    """`since`: when each waiting step began to wait. A train starts at min_steps, or when the oldest has waited max_wait_min."""
-    return bool(since) and (len(since) >= cfg.min_steps or now - min(since) >= cfg.max_wait_min * 60)
+def due(since: list[float], now: float, cfg: Cfg, recent=()) -> bool:
+    """`since`: when each waiting step began to wait. A train starts at min_steps, or when the oldest has waited max_wait_min.
+    Speed idea 12 (#6589): with `recent` (the last train results), both scale by 2**(1 - 2g), g their green share: all green halves
+    them, half green keeps them, all red doubles them; min_steps stays within [1, max_steps]."""
+    steps, wait = cfg.min_steps, cfg.max_wait_min
+    if recent:
+        f = 2 ** (1 - 2 * sum(1 for r in recent if r in ("green", "conflict")) / len(recent))
+        steps, wait = min(cfg.max_steps, max(1, round(cfg.min_steps * f))), cfg.max_wait_min * f
+    return bool(since) and (len(since) >= steps or now - min(since) >= wait * 60)
 
 
 @dataclass
@@ -100,19 +108,28 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
               on_candidate: Callable[[str], None] | None = None, touches: Callable[[str, str, frozenset], bool] | None = None,
               side_by_side: bool = False) -> Result:
     """`steps`: [{key, head}] in queue order. `merge(heads) -> (candidate sha, {head: conflict text})`; `rung(name, candidate) ->
-    (ok, output)` (`rung(name, candidate, only=cases)` for a targeted Swift run); `rungs_for(heads) -> [rung names]`, in RUNG_ORDER.
+    (ok, output)`, ok None = held: no runner (`rung(name, candidate, only=cases)` for a targeted Swift run); `rungs_for(heads) -> [rung names]`, in RUNG_ORDER.
     `deadline` (a clock value): no run starts past it, and the train ends `timeout` with every step waiting again. `touches_swift(head)`:
     a swift-tests red that names new cases looks for its step among the Swift steps only, newest first, never by prefixes.
     `on_candidate(sha)` hears the candidate before any rung runs (local.ci.train-candidate-on-a-branch pushes it). `touches(rung, head,
     names)`: a whole-tests or guards red naming cases or guards is searched among the steps whose diff touches them (red-goes-to-its-step)."""
+    t0 = time.time()
     try:
-        return _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side)
-    except OutOfTime as e:
-        res = e.args[0]
-        res.again, res.result = [s["key"] for s in steps if s["key"] not in res.back], "timeout" if len(e.args) < 3 else "cancelled"
-        res.bisect.append(f"stopped: past the train's time limit ({'%.0f' % (clock() - e.args[1])} s in)" if len(e.args) < 3
-                          else f"cancelled {'%.0f' % (clock() - e.args[1])} s in: {e.args[2]}")
+        res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side)
+        if any(r.get("name") == "swift-tests" and r.get("phase") == "train" for r in res.rungs):
+            flaky_passed(t0)
         return res
+    except OutOfTime as e:
+        return _stopped(e, steps, clock)
+
+
+def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
+    """The train's end on OutOfTime: `timeout` past the deadline, `cancelled` with a reason; every step not sent back waits again."""
+    res = e.args[0]
+    res.again, res.result = [s["key"] for s in steps if s["key"] not in res.back], "timeout" if len(e.args) < 3 else "cancelled"
+    res.bisect.append(f"stopped: past the train's time limit ({'%.0f' % (clock() - e.args[1])} s in)" if len(e.args) < 3
+                      else f"cancelled {'%.0f' % (clock() - e.args[1])} s in: {e.args[2]}")
+    return res
 
 
 def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate=None, touches=None, side_by_side=False) -> Result:
@@ -137,6 +154,8 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
             t0 = clock()
             ok, out = rung(name, on)
             res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), phase, on))
+            if ok is None:  # held: every build runner is down; the signal is the rung's own result, never the shared `rung.last`
+                raise OutOfTime(res, t_start, out)
             if not ok:
                 return name, out
         return None
@@ -252,10 +271,27 @@ def _swift_search(res, keep, new, tail, rest_names, merge, rung, tid, clock, dea
         t0 = clock()
         ok, out = rung(name, c, only=sorted(new))
         res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), "search", c))
+        if ok is None:  # held: no runner, never a red
+            raise OutOfTime(res, t_start, out)
         res.bisect.append(f"{s['key']} alone, {f'the {len(new)} new case(s)' if new else 'the suites its diff affects'}: {'green' if ok else 'red'}")
         if not ok:
             culprit = s
             break
+    if culprit is None and name == "swift-tests" and new and res.candidate:
+        # local.train.flaky-cases: every step alone is green on the new cases (train-20261127-082731: 25 minutes, nothing landed, the
+        # same flake next train). Once more on the full candidate: green there means they are flaky; the train lands
+        _stop(res, t_start, deadline, clock)
+        res.extra_runs += 1
+        t0 = clock()
+        ok, out = rung(name, res.candidate, only=sorted(new))
+        res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), "flaky", res.candidate))
+        if ok is None:
+            raise OutOfTime(res, t_start, out)
+        res.bisect.append(f"the {len(new)} new case(s) again on the full candidate: {'green: flaky' if ok else 'red'}")
+        if ok:
+            flaky_add(sorted(new), tid)
+            res.landed, res.result = [s["key"] for s in keep], "green"
+            return res
     if culprit is None and (name == "swift-tests" or not touching):
         res.bisect.append(f"no {'Swift ' if name == 'swift-tests' else ''}step alone fails the new {'cases' if name != 'guards' else 'guard reds'}: "
                           "they come from the steps together; none is sent back")
@@ -298,11 +334,16 @@ def search(res: Result, steps: list[dict], new: list[str], merge: Callable, rung
             t0 = clock()
             ok, out = rung(name, on)
             res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), phase, on))
+            if ok is None:
+                raise OutOfTime(res, t_start, out)
             if not ok:
                 return name, out
         return None
-    return _swift_search(res, keep, frozenset(new), "hosted CI: " + ", ".join(new), ["whole-tests"], merge, rung, res.id, clock, deadline, t_start,
-                         lambda h: touches("whole-tests", h, frozenset(new)), run, name="whole-tests")
+    try:
+        return _swift_search(res, keep, frozenset(new), "hosted CI: " + ", ".join(new), ["whole-tests"], merge, rung, res.id, clock, deadline, t_start,
+                             lambda h: touches("whole-tests", h, frozenset(new)), run, name="whole-tests")
+    except OutOfTime as e:
+        return _stopped(e, steps, clock)
 
 
 def _named_heads(out: str) -> set:
@@ -322,9 +363,14 @@ def cases(out: str) -> frozenset:
 def _row(rung, name: str, ok, out: str, seconds: float, phase: str, on: str) -> dict:
     """One rung row of the train: what the rung said about itself (`rung.last`: the Swift selection, the base run's seconds), and a
     red's last lines, so a slow or red train can be read from the journal alone (2026-11-26: a 1651 s swift-tests row said nothing)."""
-    row = {"name": name, "ok": bool(ok), "seconds": seconds, "phase": phase, "on": on, **(getattr(rung, "last", None) or {})}
-    if hasattr(rung, "last"):
-        rung.last = {}
+    # a rung's facts are per thread: the Swift chain and the other rungs run at once, and a shared `rung.last` let the Swift selection
+    # overwrite the whole-tests dirs, so every owed step was held back as not run (train-20261201-214411: 6 green steps)
+    holder = getattr(rung, "facts", rung)
+    row = {"name": name, "ok": bool(ok), "seconds": seconds, "phase": phase, "on": on, **(getattr(holder, "last", None) or {})}
+    if ok is None:
+        row["held"] = True
+    if hasattr(holder, "last"):
+        holder.last = {}
     if not ok:
         row["tail"] = (out or "")[-800:]
     return row
@@ -342,6 +388,129 @@ def suites_of(failing: list[str], target: str) -> list[str] | None:
             return None
         out.add(f"{target}/{m.group(1) if f.startswith('-[') else m.group(2)}")
     return sorted(out)
+
+
+BASE_REDS = "base-reds.json"  # {case: {"first_seen": t, "line": last failure line, "base": sha}}; "_alerted": [cases alerted on]
+BASE_RED_ALERT_S = 2 * 3600
+REPO = [""]  # the engine repo, set by real_runners: where a base red's test file is looked up
+
+
+def _suite_name(case: str) -> str:
+    c = case.removesuffix("()")
+    if c.startswith("-["):
+        return re.sub(r"^-\[(?:\w+\.)?(\w+) .*$", r"\1", c)
+    parts = re.split(r"[/.]", c)
+    return parts[-2] if len(parts) >= 2 else c
+
+
+def _failure_line(case: str, out: str) -> str:
+    test = case.removesuffix("()").replace("/", ".").split(".")[-1]
+    lines = [ln.strip() for ln in out.splitlines() if test in ln]
+    hits = [ln for ln in lines if re.search(r"error:|XCTAssert|Issue recorded|Expectation failed", ln)] or [ln for ln in lines if "fail" in ln.lower()]
+    return hits[-1][:300] if hits else ""  # the assertion's own line first, `Test Case ... failed` only when there is none
+
+
+def _test_file(suite: str) -> str:
+    if not REPO[0]:
+        return ""
+    r = subprocess.run(["git", "-C", REPO[0], "grep", "-l", "-w", "-E", rf"(class|struct|extension) +{suite}", "HEAD", "--", "*.swift"],
+                       capture_output=True, text=True)
+    return r.stdout.splitlines()[0].removeprefix("HEAD:") if r.returncode == 0 and r.stdout else ""
+
+
+def base_reds_seen(known: list[str], only, out: str, base: str, now: float | None = None) -> None:
+    """local.train.base-reds-named: the land branch's own failing Swift cases, kept with their first-seen time in base-reds.json. A case
+    passes on a base whose run covered its suite (`only` names it, or ran everything) and was not failing: it leaves the file. One
+    alert, with a ready fix brief (base-reds-brief.md), for the cases red on the base for more than BASE_RED_ALERT_S not alerted yet."""
+    import json
+
+    from fichero_builder import journal
+    now = time.time() if now is None else now
+    f = journal.STATE / BASE_REDS
+    try:
+        d = json.loads(f.read_text())
+    except (OSError, ValueError):
+        d = {}
+    alerted = set(d.pop("_alerted", []))
+    ran = {s.split("/")[-1] for s in only} if only else None
+    for c in list(d):
+        if c not in known and (ran is None or _suite_name(c) in ran):
+            del d[c]
+            alerted.discard(c)
+    for c in known:
+        d.setdefault(c, {"first_seen": now, "line": _failure_line(c, out), "base": base})
+        if not d[c].get("line"):
+            d[c]["line"] = _failure_line(c, out)
+    due = sorted(c for c, v in d.items() if now - v["first_seen"] > BASE_RED_ALERT_S and c not in alerted)
+    if due:
+        brief = journal.STATE / "base-reds-brief.md"
+        rows = [f"- `{c}` in `{_test_file(_suite_name(c)) or '(file not found)'}`: {d[c].get('line') or '(no failure line read)'}" for c in sorted(d)]
+        brief.write_text(f"Fix the Swift tests that fail on the land branch itself (base {base[:9]}); every train has had to leave them out.\n"
+                         f"Make each pass, or fix the code it tests; never skip or delete a test.\n\n" + "\n".join(rows) + "\n")
+        from fichero_builder import queue
+        queue.alert("-", "base-reds", f"{len(d)} Swift case(s) red on the land branch for over {BASE_RED_ALERT_S // 3600} h: {', '.join(sorted(d))}"[:500],
+                    str(brief), ["retry"])
+        alerted |= set(due)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({**d, "_alerted": sorted(alerted & set(d))}, indent=1))
+
+
+FLAKY = "flaky.json"  # {case: {"passes": trains in a row it did not fail, "failed_at": time it last failed}}
+FLAKY_CLEAR = 3
+
+
+def _flaky_file():
+    from fichero_builder import journal
+    return journal.STATE / FLAKY
+
+
+def _flaky() -> dict:
+    import json
+    try:
+        return json.loads(_flaky_file().read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _flaky_save(d: dict) -> None:
+    import json
+    _flaky_file().parent.mkdir(parents=True, exist_ok=True)
+    _flaky_file().write_text(json.dumps(d, indent=1))
+
+
+def flaky_add(cases: list[str], tid: str) -> None:
+    """local.train.flaky-cases: red on the candidate, green alone and green again on it: one `flaky` row, the cases listed."""
+    from fichero_builder import journal
+    d = _flaky()
+    for c in cases:
+        d[c] = {"passes": 0, "failed_at": time.time()}
+    _flaky_save(d)
+    journal.append("flaky", train=tid, cases=cases, detail=f"{len(cases)} case(s) red on {tid}'s candidate, green alone and on a rerun: "
+                   f"counted as base reds until they pass {FLAKY_CLEAR} trains in a row: {', '.join(cases)}"[:600])
+
+
+def flaky_seen(failing) -> set:
+    """The listed flaky cases; those failing now start their streak again."""
+    d = _flaky()
+    hit = [c for c in failing if c in d]
+    for c in hit:
+        d[c] = {"passes": 0, "failed_at": time.time()}
+    if hit:
+        _flaky_save(d)
+    return set(d)
+
+
+def flaky_passed(since: float) -> None:
+    """After a train that ran swift-tests: each listed case that did not fail since `since` passed one more train; FLAKY_CLEAR leaves the list."""
+    d = _flaky()
+    if not d:
+        return
+    for c in list(d):
+        if d[c].get("failed_at", 0) < since:
+            d[c]["passes"] = d[c].get("passes", 0) + 1
+            if d[c]["passes"] >= FLAKY_CLEAR:
+                del d[c]
+    _flaky_save(d)
 
 
 def swift_judge(r: dict, out: str, base: str, target: str, run_base: Callable[[list[str]], dict]) -> tuple[bool, str, dict]:
@@ -377,6 +546,7 @@ def against_base(failing: list[str], out: str, base: str, run_base: Callable[[],
     import hashlib
     sel = hashlib.sha256("\n".join(sorted(only)).encode()).hexdigest()[:12] if only else "all"  # the base runs the same selection
     f = journal.STATE / f"{'swift' if label == 'swift-tests' else label}-base-{base}-{sel}.json"
+    flaky = flaky_seen(failing)  # local.train.flaky-cases: counted like the base's own reds
     try:
         known = json.loads(f.read_text())["failing"]
     except (OSError, ValueError, KeyError):
@@ -386,9 +556,14 @@ def against_base(failing: list[str], out: str, base: str, run_base: Callable[[],
         known = [] if b.get("ok") else b["failing"]
         journal.STATE.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps({"failing": known}))
+    if label == "swift-tests":
+        base_reds_seen(known, only, out, base)
+    on_base = sorted(set(failing) & set(known))
+    known = sorted(set(known) | flaky)
     new = sorted(set(failing) - set(known))
     if not new:
-        journal.append("train", state="base-reds", base=base, detail=f"{len(failing)} failing case(s), every one failing on the base too")
+        journal.append("train", state="base-reds", base=base, cases=on_base,
+                       detail=f"{len(failing)} failing case(s), every one failing on the base too: {', '.join(on_base)}"[:600])
         return True, f"{label}: green against the base {base[:9]}: its {len(failing)} failing case(s) fail on the base too (known reds)"
     head = (f"RED: {len(new)} case(s) fail on the candidate and pass on the base {base[:9]} ({len(set(failing) & set(known))} known base reds left out)\n"
             f"failing: {', '.join(new)}\n")
@@ -433,9 +608,11 @@ def _git(repo, *args, cwd=None) -> subprocess.CompletedProcess:
     return subprocess.run([land_tool.GIT, "-C", str(cwd or repo), "-c", "user.name=builder", "-c", "user.email=builder@localhost", *args], capture_output=True, text=True)
 
 
-def git_merge(repo, base: str, heads: list[str], ref: str) -> tuple[str, dict]:
+def git_merge(repo, base: str, heads: list[str], ref: str, generated: tuple = (), rebake: Callable | None = None, tid: str = "") -> tuple[str, dict]:
     """Merge `heads` one by one onto `base` in a throwaway worktree of `repo`; a head that conflicts is aborted and named with its files.
-    Returns the candidate sha (kept at `ref`) and {head: conflict text}."""
+    Returns the candidate sha (kept at `ref`) and {head: conflict text}. A conflict in only `generated` files (the contract identity)
+    takes the train side, and `rebake(merge sha) -> {path: text} | None` re-bakes them into the merge commit; one `rebake` row
+    (2026-11-26/27: kg-store 3.1, kg-readable 2.3, files-batch were each sent back for the identity files alone)."""
     wt = tempfile.mkdtemp(prefix="train-")
     conflicts: dict = {}
     try:
@@ -446,7 +623,12 @@ def git_merge(repo, base: str, heads: list[str], ref: str) -> tuple[str, dict]:
             m = _git(repo, "merge", "--no-ff", "--no-edit", "-m", f"train: merge {h[:9]}", h, cwd=wt)
             if m.returncode:
                 files = _git(repo, "diff", "--name-only", "--diff-filter=U", cwd=wt).stdout.split()
-                conflicts[h] = f"merging {h[:9]} onto the train's earlier steps conflicts in: {', '.join(files) or '(unknown)'}\n{(m.stdout + m.stderr).strip()[-600:]}"
+                if files and rebake is not None and set(files) <= set(generated) and _rebaked(repo, wt, h, files, rebake, tid):
+                    continue
+                conflicts[h] = (f"merging {h[:9]} onto the train's earlier steps conflicts in: {', '.join(files) or '(unknown)'}\n"
+                                "Those steps have not landed: never merge, pull or cherry-pick another lane's branch to resolve this. Keep "
+                                "only this step's own commits on origin's land branch; once they land, rebase onto it and resolve there.\n"
+                                f"{(m.stdout + m.stderr).strip()[-600:]}")
                 _git(repo, "merge", "--abort", cwd=wt)
         cand = _git(repo, "rev-parse", "HEAD", cwd=wt).stdout.strip()
         _git(repo, "update-ref", ref, cand)
@@ -457,10 +639,48 @@ def git_merge(repo, base: str, heads: list[str], ref: str) -> tuple[str, dict]:
         _git(repo, "worktree", "prune")
 
 
+def _rebaked(repo, wt: str, h: str, files: list[str], rebake: Callable, tid: str) -> bool:
+    """The train side of each conflicted generated file, the merge committed, then re-baked from the merged sources and amended in.
+    False (the merge undone, the conflict stands) when the re-bake could not run."""
+    from fichero_builder import journal
+    _git(repo, "checkout", "--ours", "--", *files, cwd=wt)
+    _git(repo, "add", "--", *files, cwd=wt)
+    if _git(repo, "commit", "-q", "--no-edit", "-m", f"train: merge {h[:9]}", cwd=wt).returncode:
+        _git(repo, "merge", "--abort", cwd=wt)
+        return False
+    merged = _git(repo, "rev-parse", "HEAD", cwd=wt).stdout.strip()
+    try:
+        baked = rebake(merged)
+    except Exception as e:  # noqa: BLE001 - a re-bake that cannot run is the conflict as before, never a lost train
+        baked, why = None, f"{type(e).__name__}: {e}"
+    else:
+        why = getattr(rebake, "why", "") or "the re-bake did not run"
+    if not baked:
+        _git(repo, "reset", "-q", "--hard", "HEAD^1", cwd=wt)
+        journal.append("rebake", train=tid, head=h, files=files, ok=False, detail=f"{why}: the conflict stands"[:300])
+        return False
+    for f, text in baked.items():
+        Path(wt, f).write_text(text)
+    _git(repo, "add", "--", *baked, cwd=wt)
+    _git(repo, "commit", "-q", "--amend", "--no-edit", cwd=wt)
+    journal.append("rebake", train=tid, head=h, files=files, ok=True, detail="the train's generated files taken and re-baked into the merge")
+    return True
+
+
 def drop_refs(repo, tid: str) -> None:
     """Delete the `refs/train/<tid>-*` refs git_merge wrote: a ref pins its commits against gc, and nothing reads one after the train."""
     for ref in _git(repo, "for-each-ref", "--format=%(refname)", f"refs/train/{tid}-*").stdout.split():
         _git(repo, "update-ref", "-d", ref)
+
+
+def _writable(tree) -> None:
+    """Every directory and file of a scratch tree writable by the jailed worker (the `.git` link file is left alone)."""
+    for d, dirs, files in os.walk(tree):
+        os.chmod(d, os.stat(d).st_mode | 0o777)
+        for f in files:
+            p = os.path.join(d, f)
+            if not os.path.islink(p) and f != ".git":
+                os.chmod(p, os.stat(p).st_mode | 0o666)
 
 
 def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | None = None, base: str = "", scans: bool = False):
@@ -468,15 +688,46 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     `touches_swift(head)` for the Swift search; a swift-tests run is cut at `deadline`."""
     from fichero_builder import check_tool, jail, journal, land_tool
     cfg = check_tool.load(pinned)
+    REPO[0] = str(repo)
     base = base or land_tool.resolve_branch(repo, branch)  # a second train's base is the first one's candidate
     n = [0]
 
     def merge(heads):
         n[0] += 1
-        cand, bad = git_merge(repo, base, heads, f"refs/train/{tid}-{n[0]}")
+        cand, bad = git_merge(repo, base, heads, f"refs/train/{tid}-{n[0]}", tuple(cfg.generated), rebake if cfg.rebake else None, tid)
         if cand:
             CAND.setdefault(tid, cand)
         return cand, bad
+
+    def rebake(merged: str) -> dict | None:
+        """[check].rebake and [check].regen over the merge, jailed in a scratch tree as the rungs run; the generated files it left."""
+        j = jail.load(pinned)
+        if j is not None:
+            j.require()
+        check_tool._jail_enter(j)
+        check_tool._KEY[0] = f"train {tid} rebake"
+        tree = None
+        try:
+            tree = check_tool._scratch_tree(repo, merged, pinned, cfg, overlay=False)
+            # 2026-11-27 10:46: the tree is the owner's checkout, read-only to the jailed worker; sync_openapi_schema.sh could not write
+            # tests/contracts/openapi.json, so the re-bake "did not run" and the conflict stood. This throwaway tree is the worker's to write
+            # ponytail: world-writable for the run's minutes; the files it yields are only generated ones, checked again by the train's rungs
+            _writable(tree)
+            py = cfg.python or "python3"
+            lines = [" ".join(shlex.quote(py if x == "{python}" else x) for x in cfg.rebake),
+                     *(x.replace("{python}", shlex.quote(py)) for x in cfg.regen)]
+            for i, line in enumerate(lines):
+                r = check_tool._run(f"rebake-{i}", ["bash", "-c", line], tree, 600, cfg, {"FICHERO_PYTHON_BIN": py})
+                if not r.get("ok"):
+                    rebake.why = (f"the re-bake's command {i + 1} failed (exit {r.get('exit_code')}): {line[:160]}: "
+                                  f"{(r.get('stderr_tail') or r.get('stdout_tail') or '').strip()[-400:]}")
+                    return None
+            rebake.why = ""
+            return {f: Path(tree, f).read_text() for f in cfg.generated if Path(tree, f).is_file()}
+        finally:
+            check_tool._jail_exit()
+            if tree:
+                check_tool.drop_tree(repo, tree)
 
     def files_over(cand: str) -> list[str]:
         return _git(repo, "diff", "--name-only", f"{base}...{cand}").stdout.split()
@@ -484,8 +735,10 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     def left() -> float | None:
         return None if deadline is None else max(60.0, deadline - time.time())
 
+    facts = threading.local()
+
     def rung(name, cand, only=()):
-        rung.last = {}
+        facts.last = {}
         j = jail.load(pinned)
         if j is not None:
             j.require()
@@ -493,7 +746,11 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         check_tool._KEY[0] = f"train {tid} {name}"
         files, tree = files_over(cand), None
         try:
-            tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=(name not in ("unit", "whole-tests")))
+            # a check-path file the candidate only made stricter (allowlist or guard-baseline entries removed) is the candidate's copy,
+            # as in the step's own ladder; a grown one stays pinned (2026-11-27 train 192930: seg-finish's shrunk baseline was replaced
+            # by the pinned copy and its stale entries failed check_spec_app_evidence)
+            stricter = check_tool.stricter_files(repo, base, cand, cfg, pinned) if name == "guards" else ()
+            tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=(name not in ("unit", "whole-tests")), stricter_from_head=stricter)
             if name == "whole-tests" and only:  # the step search: only those cases, on one step alone
                 r = check_tool.green_runs(tree, list(only), (), cfg, 1800)
                 return bool(r.get("ok")), "\n".join((x.get("stdout_tail") or "") for x in r.get("runs") or [r])[-3000:]
@@ -510,33 +767,38 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             types = check_tool.contract_types(repo, base, cand, files) if name == "swift-tests" else None
             sel = list(only) or (check_tool.swift_affected(tree, files, cfg, types) if name == "swift-tests" else None)
             if name == "swift-tests":
-                rung.last = {"selection": f"{len(sel)} suite(s)" if sel else f"whole: {check_tool.swift_whole_why(files, cfg, types is not None) or f'more than {check_tool.SWIFT_SELECT_MAX} suites'}"}
+                facts.last = {"selection": f"{len(sel)} suite(s)" if sel else f"whole: {check_tool.swift_whole_why(files, cfg, types is not None) or f'more than {check_tool.SWIFT_SELECT_MAX} suites'}"}
             if sel == []:
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
-            r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, cfg, sel or (), left()) if name == "swift-tests"
+            scfg = check_tool.routed(cfg, cfg.swift_tests, name) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7)
+            r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
                  else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.unit(tree, files, cfg, everything=True))
             if name == "swift-tests" and r.get("not_run") and "could not run the tests" in (r.get("stdout_tail") or ""):
-                other = check_tool.other_runner(cfg)  # train-20261126-192626: one NOT RUN in the search ended the train; once more elsewhere
+                other = check_tool.other_runner(scfg)  # train-20261126-192626: one NOT RUN in the search ended the train; once more elsewhere
                 journal.append("train", id=tid, state="swift-not-run-retry", runner=other, detail=(r.get("stdout_tail") or "")[:200])
-                r = check_tool.swift_tests(tree, replace(cfg, build_remote=other), sel or (), left())
+                r = check_tool.swift_tests(tree, replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=()), sel or (), left())
         finally:
             check_tool._jail_exit()
             if tree:
                 check_tool.drop_tree(repo, tree)
+        if r.get("runner_down"):  # every build runner is unreachable: the train is held, never red (`ok` None says so)
+            return None, r.get("held") or "no build runner reachable"
         row = (r.get("results") or [{}])[0]
         out = (r.get("stdout_tail") or row.get("errors") or row.get("stdout_tail") or "")[-3000:]
         if name == "swift-tests" and not r.get("ok") and not r.get("not_run"):
-            ok, said, facts = swift_judge(r, out, base, cfg.swift_test_target, lambda suites: swift_on(base, suites))
-            rung.last = {**rung.last, **facts}
+            ok, said, said_facts = swift_judge(r, out, base, cfg.swift_test_target, lambda suites: swift_on(base, suites))
+            facts.last = {**getattr(facts, "last", {}), **said_facts}
             return ok, said
         return bool(r.get("ok")), out
+
+    rung.facts = facts
 
     def whole_on(tree, cand: str, files: list[str]) -> tuple[bool, str]:
         """local.train.whole-tests-against-base: every [check.whole_tests] dir the combined diff owes, once on the candidate; a red is
         judged on the train's base, kept per base sha and selection: red only for cases that fail here and pass there."""
         from fichero_builder import ci
         dirs = check_tool._whole_tests(files, cfg)
-        rung.last = {"dirs": list(dirs)}
+        facts.last = {"dirs": list(dirs)}
         r = check_tool.green_runs(tree, [], dirs, cfg, 1800)
         out = "\n".join((x.get("stdout_tail") or "") + (x.get("stderr_tail") or "") for x in r.get("runs") or [r])[-3000:]
         if r.get("ok"):
@@ -563,7 +825,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         if name == "perf":
             r = check_tool.perf(tree, base, files, cfg)
             touching = [h for h in heads_now if any(f.startswith(perf_rung.ENGINE_PATHS + perf_rung.APP_PATHS) for f in _git(repo, "diff", "--name-only", f"{base}...{h}").stdout.split())]
-            rung.last = {"steps": touching}
+            facts.last = {"steps": touching}
             return True, f"perf (report-only) for train {tid}; steps touching what it measured: {', '.join(h[:9] for h in touching) or 'none'}\n{r.get('stdout_tail') or ''}"[-3000:]
         r = check_tool.security(tree, base, cand, files, cfg)
         out = r.get("stdout_tail") or ""

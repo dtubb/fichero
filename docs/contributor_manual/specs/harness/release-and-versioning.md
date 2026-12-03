@@ -116,7 +116,14 @@ The logic lives in `scripts/release_guard.py` (one subcommand per point) so it i
   preflight builds the iOS scheme for `generic/platform=iOS` with signing off, and refuses with
   the compiler's `error:` lines if it fails, before the engine or any DMG is built. *Test:* `fichero-server/tests/unit/scripts/test_release_guard.py`.
 - `release.lane.upload-watchdog-continues` — **[OK]** each TestFlight export/upload runs under a
-  watchdog: no output for `FICHERO_UPLOAD_IDLE_MINUTES` (default 30) kills it. A failed or
+  watchdog: no output for `FICHERO_UPLOAD_IDLE_MINUTES` (default 30), with no busy child (productbuild, altool,
+  iTMSTransporter, xcodebuild and the like in its process group: 2026-11-27, a silent ~36-minute productbuild was killed),
+  kills it; `FICHERO_UPLOAD_HARD_MINUTES` (default 120) ends it whatever it does (Test:
+  `fichero-server/tests/unit/scripts/test_release_guard.py::test_watchdog_counts_a_silent_busy_child_as_activity_until_the_hard_ceiling`).
+  While an export runs it prints one progress line a minute to its log and the console (owner 2026-11-27), naming the busy
+  child, the minutes and the size of the newest package written under the export dir or its temp, e.g. `mac-export 14m:
+  productbuild running, Fichero.pkg 640 MB so far`; a line counts as activity only when it shows a busy child or a growing
+  package (Test: `fichero-server/tests/unit/scripts/test_release_guard.py::test_watchdog_prints_a_progress_line_a_minute_naming_the_busy_child_and_the_package_size`). A failed or
   killed TestFlight part is marked FAILED and the run goes on to the remaining parts (the other
   TestFlight, then the publish if requested); the run still exits non-zero. *Test:* `fichero-server/tests/unit/scripts/test_release_guard.py`.
 - `release.lane.asc-key-materialised` — **[OK]** the preflight refuses an App Store Connect
@@ -165,6 +172,51 @@ The logic lives in `scripts/release_guard.py` (one subcommand per point) so it i
   is reused when the lock file and engine sources are unchanged since the last good build; Xcode builds incrementally in a kept
   DerivedData on the build Mac; one notarization covers the DMG with the app inside. Also open: the main branch's pull
   request and merge scripted. Test owed per stage.
+
+### The nightly dev release is one command (owner 2026-11-22, #6665)
+
+The 2026.11.22 nightly took about four hours of manager hand work; a manual fix done twice is script behaviour.
+`scripts/nightly-release.sh` runs it on the Pro (the only Mac with a Developer ID). It is one `builder release` call on
+`integration`; the rules are stages in `fichero-builder/fichero_builder/release_run.py` and are tested in
+`fichero-builder/tests/test_release_run.py`.
+
+- `release.nightly.one-command` — **[PARTIAL]** (#6665) stages in order: pause, sweep, freeze, guard, verify, build (the Mac DMG, notarize, and
+  the iOS build), publish, merge, restore, text. The candidate is the `origin/integration` head, journalled by the `freeze` stage. A failed
+  stage stops the run, and the next run resumes at that stage, not at the top; a build that failed on disk frees from the
+  list and goes on with `release-all.sh --skip-app-build` once the app is staged. The owner is texted when a stage is red or the run ends. Not yet run end to end on the Pro. *Test:* `fichero-builder/tests/test_release_run.py` (stage order, resume, build
+  arguments); `fichero-server/tests/unit/scripts/test_release_scripts.py` (the script is one `builder release` call, no push of main).
+- `release.nightly.lanes-paused` — **[OK]** every lane with unfinished work is paused with `builder queue pause`
+  (a lane already paused stays paused when the run ends); the run resumes only the lanes it paused, in `restore` after `merge`: a run that stays red leaves its lanes paused until someone resumes them. `[queue].workers = 0`
+  starts no session (it was `max(workers, lanes)`, so it did not). *Test:* `fichero-builder/tests/test_release_run.py`
+  (`lanes_to_pause`), `fichero-builder/tests/test_queue_verb.py` (`worker_slots`).
+- `release.nightly.disk-from-a-fixed-list` — **[OK]** (harness-only, builder tooling) the run measures free space and frees only: Time Machine local
+  snapshots, `*/fichero-api-client/.build`, jcodemunch indexes of removed or paused worktrees, the worker pip cache,
+  Sparkle's downloaded installers (`FICHERO_NIGHTLY_SPARKLE_CACHE`), and the release tree's Xcode Intermediates once the
+  release is staged. Each is logged with its size, in that order, until enough is free. A path off the list, or under `venv-*`,
+  `.venv` or a `DerivedData`, is refused before anything is removed. Under about 10 GB after the whole list it refuses and
+  says how much is missing. *Test:* `fichero-builder/tests/test_release_run.py`.
+- `release.nightly.version-always-stamped` — **[OK]** `FICHERO_RELEASE_VERSION=<ver>` calls
+  `set-release-version.sh <ver>` in `release-all.sh` and `build-release-dmg.sh` instead of skipping the stamp (the
+  "operator controls the version" path is gone); the stamp takes a full `YYYY.MM.DD[.N][-beta]`; a bare date takes the next free same-day number (`release.nightly.same-day-number`). After it,
+  `release_guard.py check-stamp` refuses unless `MARKETING_VERSION` and the engine version equal the version that was requested, not the one
+  that got stamped, so a bare date that restamps as `.N` after its tag was pushed is refused. *Test:*
+  `fichero-server/tests/unit/scripts/test_release_guard.py`, `fichero-server/tests/unit/scripts/test_set_release_version_xcconfig.py`.
+- `release.nightly.publish-guards` — **[OK]** before publishing, the run refuses when `v<version>` exists on another
+  commit than the candidate, or when the version is not newer than the live appcast's newest (an unreadable or empty feed
+  refuses too). *Test:* `fichero-builder/tests/test_release_run.py`.
+- `release.nightly.verify-gates-the-build` — **[PARTIAL]** (#6665; Spec-change: the `verify` stage is its own group before `mac-dmg` and `ios`, so a red verify stops the run before any build, ruled by the manager) the
+  `verify` stage runs `builder verify-all --full` on the check runner at the frozen sha (over ssh as the login user when the runner is remote),
+  and a red result is a red stage: the manager is asked once, and the run resumes at `verify` or stops with one text. Not covered by a test of the real command (it needs the check runner).
+- `release.nightly.merge-by-pr` — **[PARTIAL]** (#6665) after publishing, a PR `integration` to `main` is opened if none is open and merged (`--merge`) at the
+  frozen sha; `main` is never pushed. Not covered by a test (it needs GitHub).
+- `release.nightly.testflight-where-signed` — **[PARTIAL]** (#6665; Spec-change: `release_run` has no Apple Distribution identity check, ruled by the manager) the iOS build is the `ios` stage:
+  `release-all.sh --dev --ios-only --skip-dmg` on the iOS machine, or Xcode Cloud when `[ci].testflight` says so. A machine without the identity
+  fails that stage red and the text names it; it is not skipped. Not covered by a test of the real command.
+- `release.nightly.resume-from-stage` — **[OK]** (harness-only, release tooling) the release script's resume flag (the skip-build one) is handed to the
+  DMG stage and keeps the staged build number. *Test:* `fichero-server/tests/unit/scripts/test_set_release_version_xcconfig.py`.
+- `release.nightly.same-day-number` — **[OK]** `set-release-version.sh <ver>` pins the same-day number only when the
+  argument carries `.N` or `-beta`; a bare date takes the next free same-day number (`FICHERO_RELEASE_SEQ` honoured), so a
+  second run on one day does not restamp the first release's version. *Test:* `fichero-server/tests/unit/scripts/test_set_release_version_xcconfig.py`.
 
 ## Release notes — two artifacts, different owners
 
@@ -377,6 +429,9 @@ while any box is open.
 - `release.queue.two-workers` — **[OK]** `harness.toml` `[queue] workers = 2`. *Test:* `fichero-server/tests/unit/scripts/test_release_guard.py`.
 - `release.lane.site-deploy-triggers-netlify` — **[OK]** `deploy-site.sh` posts to the Netlify build hook in `FICHERO_NETLIFY_BUILD_HOOK` after the push (unset: it says so and relies on the push). *Test:* `fichero-server/tests/unit/scripts/test_release_guard.py`.
 - `release.lane.live-appcast-verified` — **[OK]** the run texts success for the publish only after `release_guard.py verify-appcast` finds the new build in the live appcast (retried for `FICHERO_APPCAST_WAIT_MINUTES`, default 10); if it never appears, Publish is FAILED. *Test:* `fichero-server/tests/unit/scripts/test_release_guard.py`.
+- `release.lane.appcast-deployed-by-cli` — **[OK]** (2026-11-27: the dev publish committed appcast.xml into the tubb.ca repo, Netlify ignores git pushes on this account, and verify-appcast failed after 10 minutes) the publish part deploys the appcast itself, on every channel: right after `create-github-release.sh` writes it (and after the docs site, when that runs), `scripts/deploy-appcast.sh` builds the site repo with `npx @11ty/eleventy` and runs `netlify deploy --prod --dir _site`, then verify-appcast waits for the live feed. `FICHERO_SKIP_SITE` skips only the docs site; the appcast deploy always runs, one Netlify deploy per release. *Test:* `fichero-server/tests/unit/scripts/test_release_scripts.py::test_publish_deploys_the_appcast_with_the_netlify_cli_after_writing_it_and_before_verifying`.
+- `release.lane.site-on-every-release` — **[OK]** Every release, the dev channel too, rebuilds the Fichero page on tubb.ca from the release tree, so the page names the newest release. Every GitHub release is a pre-release (owner 2026-11-27: every release is a dev release). Test: `fichero-server/tests/unit/scripts/test_release_scripts.py::test_publish_deploys_the_appcast_with_the_netlify_cli_after_writing_it_and_before_verifying`.
+- `release.lane.release-updates-main` — **[OK]** (owner 2026-11-16; done by hand on 2026-11-27 as #7099) once Publish is OK, `scripts/update-main.sh` updates main at the released sha: it pushes `release/<version>` at that sha, opens the PR into main (or reuses the open one), merges it with `--merge` and checks `git merge-base --is-ancestor <sha> origin/main`. main is protected, so nothing pushes to main and no `v*` tag is touched. A `release/<version>` already at another sha (a second release that day) is left alone, and `release/<version>-<build>` (CURRENT_PROJECT_VERSION) carries this one. A sha already in main is SKIPPED with nothing done. The run writes one "Main updated" row (OK, SKIPPED, or FAILED with the reason, texted); a FAILED one never fails the release. *Test:* `fichero-server/tests/unit/scripts/test_release_scripts.py::test_a_release_updates_main_by_a_release_branch_and_a_merged_pr_never_a_push_to_main`.
 - `release.lane.notarize-poll-failed-call-not-in-progress` — **[OK]** in `notarize.sh` a `notarytool info` call that fails or returns no status is never read as "In Progress": the poll switches to the App Store Connect API key, and gives up after 5 failed calls in a row. Test: `fichero-server/tests/unit/scripts/test_notarize_poll.py`.
 
 ### Builds and disk (owner, 2026-11-19 and 2026-11-20, #6589)

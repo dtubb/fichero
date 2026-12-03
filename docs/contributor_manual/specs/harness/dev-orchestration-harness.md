@@ -113,6 +113,20 @@ it token-efficiently with fabel/opus?
   — filed so it has a real owner. *Test:* the guardrail itself.
 - `orch.swiftlint-item-adds-no-warnings` — **[OK]** (#5995) `check_swiftlint_warning_ratchet.py --since <base>` fails an item whose changed Swift files gain warnings of any rule or inline `swiftlint:disable` comments, judged under the merge-base's configs, while the total is over its best; `gate part` and `verify_all.sh --fast` run it against `origin/integration`. Counted per rule across the changed files, so a move passes and removals can net off an addition. It reads a timeout or a tool failure as BLIND, never as fired. *Test:* `test_check_swiftlint_warning_ratchet.py`.
 
+- `runner-failover.runners-in-order` — **[OK]** the Swift tests and the build rung try `[check].build_remotes` in order (`host:dir`, or `local`
+  for this Mac, which runs only with `[check].local_fallback`, under the build lock and a disk floor); the first runner that answers
+  builds and runs the tests. *Test:* `fichero-builder/tests/test_runner_failover_swift.py`.
+- `runner-failover.down-host-is-skipped` — **[OK]** a host that fails to connect is marked down on disk and skipped for ten minutes.
+  *Test:* `fichero-builder/tests/test_runner_failover.py`.
+- `runner-failover.all-down-holds-the-train` — **[OK]** with every runner unreachable the Swift rung is a not-run row, one alert (not one per
+  tick), and the train ends cancelled with every step waiting again, never red. *Test:* `fichero-builder/tests/test_runner_failover_swift.py`.
+- `runner-failover.night-order` — **[OK]** between `[check].night_hours` the runners are `[check].night_build_remotes`. A busy runner is not
+  detected. *Test:* `fichero-builder/tests/test_runner_failover_swift.py`.
+- `runner-failover.smoke-falls-back` — **[OK]** a down `[nightly].smoke_machine` falls to the first reachable of `[nightly].smoke_fallbacks`,
+  else `local`, and the preflight names no problem for it; with no list nothing moves. *Test:* `fichero-builder/tests/test_runner_failover_swift.py`.
+- `runner-failover.stale-done-holds-no-slot` — **[OK]** a step done or said-done for over `[loop].done_stale_hours` (default 6) is not counted
+  against `[loop].max_in_flight`; one alert names such steps. *Test:* `fichero-builder/tests/test_loop_lane_set.py`.
+
 ## Rulings
 
 - **Ruled 2026-10-04 (design lead, applying the spec's own lean):** area leads are on demand, an

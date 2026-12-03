@@ -88,11 +88,13 @@ enum SegmentsPane {
 
     /// The rows under `top` (the level the list shows, in its order), each holding its children as written,
     /// to any depth. An id not on the page is a row with no children.
-    static func outline(_ segments: [Segment], top: [String]) -> [OutlineRow] {
+    /// `order`: the order's whole sequence (`ReadingOrderStore.sequence`), so a level BELOW the top follows the order too,
+    /// not only the segments' own order; empty keeps the order of `top`.
+    static func outline(_ segments: [Segment], top: [String], order: [String] = []) -> [OutlineRow] {
         let byId = Dictionary(segments.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let byParent = Dictionary(grouping: segments.filter { $0.parentSegmentId != nil }, by: { $0.parentSegmentId ?? "" })
         // Children follow the order's own sequence where it lists them, then the segments' own order (#6425).
-        let place = Dictionary(top.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        let place = Dictionary((order.isEmpty ? top : order).enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         func row(_ id: String, depth: Int) -> OutlineRow {
             let kids = (byParent[id] ?? []).enumerated().sorted {
                 (place[$0.element.id] ?? Int.max, $0.offset) < (place[$1.element.id] ?? Int.max, $1.offset)
@@ -168,12 +170,14 @@ enum SegmentsPane {
 
     static func rowLabel(_ segment: Segment?, at index: Int, direction: String? = nil, numbered: Bool = true) -> String {
         let kind = segment.map(InspectorPath.name(of:)) ?? "Segment"
-        let named = segment?.cell != nil ? kind : "\(kind) \(index + 1)"
+        // A segment given a name reads as it, in place of its kind and number (`source.editor.rename-in-place`).
+        let name = OrderRename.name(of: segment)
+        let named = name ?? (segment?.cell != nil ? kind : "\(kind) \(index + 1)")
         guard let text = segment?.text?.trimmingCharacters(in: .whitespaces), !text.isEmpty else {
             return segment.map(lacksReading) == true ? named + " · No reading" : named
         }
         let horizontal = direction == "ttb" || direction == "btt" ? nil : direction
-        return "\(numbered ? named : kind) · \(SegmentLabel.layout(text, direction: horizontal).text)"
+        return "\(numbered ? named : name ?? kind) · \(SegmentLabel.layout(text, direction: horizontal).text)"
     }
 
     /// The segment with the words its row shows (#6492): the counting reading's when the page's compare answer has one,

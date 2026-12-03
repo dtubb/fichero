@@ -94,3 +94,32 @@ def test_the_words_name_the_provider_and_the_fix_without_a_code():
     assert "limiting how fast" in failure.words and "429" not in failure.words
     assert "continue" in failure.fix.lower()
     assert "resume" in [a.kind for a in failure.actions]
+
+
+def test_a_backing_off_provider_has_its_whole_cap_held_so_no_other_call_starts(monkeypatch):
+    """While one call waits out a 429's Retry-After, no other call to that provider is sent (the cap is held, not let go)."""
+    sends: list[tuple[str, float]] = []
+    answered = {"first": False}
+
+    async def first():
+        sends.append(("first", time.monotonic()))
+        if not answered["first"]:
+            answered["first"] = True
+            raise _TooMany(0.4)
+        return "ok"
+
+    async def second():
+        sends.append(("second", time.monotonic()))
+        return "ok"
+
+    async def go():
+        breaker = cb.ProviderCircuitBreaker()
+        t1 = asyncio.create_task(cb.call_with_breaker(first, provider="stubprov", breaker=breaker))
+        await asyncio.sleep(0.1)  # the first call has been refused and is backing off
+        t2 = asyncio.create_task(cb.call_with_breaker(second, provider="stubprov", breaker=breaker))
+        await asyncio.gather(t1, t2)
+
+    asyncio.run(go())
+    first_refused = [t for name, t in sends if name == "first"][0]
+    second_sent = [t for name, t in sends if name == "second"][0]
+    assert second_sent - first_refused >= 0.39, "another call to the provider started during its back-off"

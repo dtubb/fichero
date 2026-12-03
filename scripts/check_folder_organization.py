@@ -64,7 +64,6 @@ KNOWN_VIOLATIONS: dict[str, tuple[int, str]] = {
     'Services': (220, '#1944 — 60 Swift files directly in Services'),
     'Views/Auth': (1, 'baseline 2026-11-15'),
     'Views/Components': (28, '#1944 sibling — 19 files; grew by DragPreviewLabel (2026-08-09)'),
-    'Views/Inspector/Model': (1, 'baseline 2026-11-15'),
     'Views/Inspector/Source/Bulk': (1, 'baseline 2026-11-15'),
     'Views/Inspector/Source/Tries': (1, 'baseline 2026-11-15'),
     'Views/Library': (49, '#1944 — 42 Swift files directly; mixed Library concerns'),

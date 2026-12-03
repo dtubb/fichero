@@ -26,8 +26,6 @@ KNOWN = {
     ("harness/surfaces-from-openapi.md", "openapi.mcp.attaches-never-starts"),
     ("harness/surfaces-from-openapi.md", "openapi.mcp.live-round-trip"),
     ("source/models-chains-and-projects.md", "source.onboard.nothing-fits-names-nearest"),
-    ("source/sharing-two-macs.md", "sharing.multiuser-404-is-a-409-in-the-engine"),
-    ("transport/library-sharing.md", "sharing.share-sheet-chooses-what"),
     ("ui/panes-workspaces.md", "panes.split.focused-only"),
     ("ui/panes-workspaces.md", "panes.close.this-pane-only"),
 }

@@ -14,6 +14,9 @@ final class OriginalsStore {
 
     /// The missing originals, or nil when none are (or before they are read).
     private(set) var missing: Components.Schemas.MissingOriginals?
+    /// The last answer for the whole project; a folder's read never writes it. The at-open relink and the alert
+    /// read this one, so a folder's answer arriving in between does not decide them (#7077).
+    private(set) var projectMissing: Components.Schemas.MissingOriginals?
     /// What relinking to the chosen folder would do, before it is done.
     private(set) var plan: Components.Schemas.RelinkPlan?
     /// The folder chosen, for the plan and the relink.
@@ -24,7 +27,9 @@ final class OriginalsStore {
     private(set) var refusal: String?
     /// How the engine is given access to the chosen folder before it looks (a security-scoped grant); a test's
     /// stand-in replaces it.
-    var grant: (URL) async throws -> Void = { try await FolderAccessManager.shared.saveBookmarkIfDirectory($0) }
+    var grant: (URL) async throws -> Void = {
+        try await FolderAccessManager.shared.saveBookmarkIfDirectory($0, pickedInLocateOriginals: true)
+    }
     /// Locate Originals is open (File › Locate Originals…, an item's menu, the Items pane's notice).
     var isChoosing = false
     /// The last relink in one sentence, "Relinked 214. Still missing: 2." (#5535, #6733).
@@ -37,6 +42,10 @@ final class OriginalsStore {
     @ObservationIgnored lazy var recallRoot: () -> URL? = { [client] in
         RememberedOriginalsRoot.recall(project: client.currentLibraryPath)
     }
+    /// The alert offering Locate… / Not Now is showing (#7077).
+    var isOffering = false
+    /// That alert has been shown for this open of the project (this store lives as long as the open project).
+    private var offered = false
     /// A missing original has asked for the project's originals this run; the remembered folder has been tried.
     private var askedThisRun = false
     private var triedRememberedRoot = false
@@ -46,6 +55,23 @@ final class OriginalsStore {
         cancel()
         self.folderId = folderId
         isChoosing = true
+    }
+
+    /// At open, once: when originals are missing, offer Locate… in an alert. Nothing missing, or Locate Originals
+    /// already open, offers nothing and is not counted as this open's offer. Returns whether it offered.
+    @discardableResult
+    func offerOnce() -> Bool {
+        guard !offered, !isChoosing, (projectMissing?.pages ?? 0) > 0 else { return false }
+        offered = true
+        isOffering = true
+        return true
+    }
+
+    func declineOffer() { isOffering = false }
+
+    func locateFromOffer() {
+        isOffering = false
+        begin()
     }
 
     init(client: FicheroClient) {
@@ -61,7 +87,9 @@ final class OriginalsStore {
             if case .ok(let success) = try await client.api.missingOriginalsApiDocumentsMissingOriginalsGet(
                 query: .init(folderId: folderId)
             ) {
-                missing = try success.body.json
+                let answer = try success.body.json
+                missing = answer
+                if folderId == nil { projectMissing = answer }
             }
         } catch {
             if error.isCancellationError { return }
@@ -153,7 +181,7 @@ final class OriginalsStore {
     /// it relinked.
     @discardableResult
     func relinkFromRememberedRoot(actionsService: ActionsService, steps: WindowSteps?) async -> Bool {
-        guard !triedRememberedRoot, (missing?.pages ?? 0) > 0 else { return false }
+        guard !triedRememberedRoot, (projectMissing?.pages ?? 0) > 0 else { return false }
         triedRememberedRoot = true
         guard let root = recallRoot() else { return false }
         await choose(root)

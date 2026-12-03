@@ -69,6 +69,19 @@ class _FakeDatabase:
         key = getattr(model, "__name__", str(model))
         return list(self._query_payloads.get(key, []))
 
+    def query_fields(self, model: Any, fields: Any, **_filters: Any) -> list[Any]:
+        """The column records `Database.query_fields` returns, made from the payloads."""
+        from types import SimpleNamespace
+
+        if getattr(model, "__name__", "") == "KnowledgeClaim":
+            self.queries += 1  # a build reads the names and the statements: one build, one count
+        defaults = {"curation_state": "unreviewed", "source_document_ids": [], "source_ids": []}
+        key = getattr(model, "__name__", str(model))
+        return [
+            SimpleNamespace(**{f: getattr(row, f, defaults.get(f)) for f in fields})
+            for row in self._query_payloads.get(key, [])
+        ]
+
     def get(self, model: Any, row_id: str) -> Any:
         return self._claim_payloads.get(row_id)
 
@@ -151,7 +164,7 @@ def test_graph_cache_build_full_graph_and_invalidate():
 
     assert isinstance(first, nx.MultiDiGraph)
     assert second is first
-    assert db.queries == 2
+    assert db.queries == 1
     assert first.number_of_nodes() == 4
     assert first.number_of_edges() == 3
 
@@ -162,7 +175,7 @@ def test_graph_cache_build_full_graph_and_invalidate():
     invalidate_graph_cache(db)
     third = build_full_graph(db)
     assert third is not first
-    assert db.queries == 6
+    assert db.queries == 3
 
 
 def test_contradiction_subgraph_only_includes_contradictions():

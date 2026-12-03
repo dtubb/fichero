@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import time
+from pathlib import Path
 
 import pytest
 
@@ -93,6 +95,24 @@ def test_tell_puts_a_finding_into_the_live_session_and_refuses_with_a_row_when_t
     assert cli.main(["queue", "tell", "--lane", "m1", "--text", "x", "--state", str(state / "s")]) == 1
     assert "no live session" in capsys.readouterr().out
     assert [r["state"] for r in journal.read() if r["event"] == "queue" and r.get("state") in ("told", "tell-refused")] == ["told", "tell-refused"]
+
+
+def test_a_told_text_is_in_the_brief_and_the_retry_brief_a_restarted_session_reads(state):
+    """#7166: a ruling sent by `queue tell` reached only the live session; the restart read the brief and asked again."""
+    lane(state)
+    feed = state / "feed"
+    feed.mkdir()
+    retry = state / "retry-1.1.txt"
+    retry.write_text("brief 1.1\n\nretry note\n")
+    lanes = queue.load()
+    lanes[0].update(feed=str(feed), seq=0)
+    lanes[0]["steps"][0]["resume_brief"] = str(retry)
+    queue.save(lanes)
+    assert cli.main(["queue", "tell", "--lane", "m1", "--text", "RULING: use the 1.2 format", "--state", str(state / "s")]) == 0
+    assert "RULING: use the 1.2 format" in (state / "b1.1").read_text()
+    assert "RULING: use the 1.2 format" in retry.read_text()
+    assert "RULING: use the 1.2 format" in Path(queue.brief_of(queue.load()[0]["steps"][0])).read_text()
+    assert "RULING" not in (state / "b1.2").read_text(), "only the step in hand"
 
 
 def _alerts():
@@ -416,6 +436,15 @@ def test_a_red_on_base_refusal_is_an_alert_and_approve_reruns_with_approve_red(s
     assert cli.main(["alert", a["id"], "approve", "--state", str(state / "s")]) == 0
     queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
     assert seen[:2] == [False, True] and steps()["1.1"]["state"] == "landed"
+
+
+def test_a_pinned_check_approval_alert_names_what_changed(state):
+    lane(state)
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "red-on-base", "why": "red-on-base at abc: NOT RED ON BASE\n" + "ladder output line\n" * 40, "evidence": "/s/ladder.json",
+                                 "findings": "tests/test_x.py: weakened"}]})
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    (a,) = _alerts()
+    assert a["what"].startswith("[changed: tests/test_x.py] ") and len(a["what"]) <= 300
 
 
 def test_the_loop_re_execs_itself_between_ticks_when_its_code_changes_and_nothing_is_in_flight(state, monkeypatch):
@@ -1543,6 +1572,25 @@ def test_a_retry_keeps_the_steps_head_and_reruns_the_check_from_the_failed_rung_
     assert next(x for x in queue.load() if x["id"] == "m2")["steps"][0]["state"] == "queued", "no check behind it: re-queued as before"
 
 
+def test_a_retry_note_quoting_the_preflight_refusal_is_not_refused_again_but_the_managers_new_text_is_scanned(state):
+    """gains-auto item 15 (masterplan-1, alerts 2878/2879, a loop): the retry note quotes the refusal `gh (gh issue list) ...` and
+    the preflight refused the retry on that quote. It scans the owner's brief and the manager's `Note:`, never the quoted lines."""
+    (state / "b").write_text("Run gh issue list for the milestone.\n")
+    queue.add("m1", "/w/m1", "1.1", str(state / "b"), [7])
+    fake = Fake()
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    a = [r for r in journal.read() if r["event"] == "alert"]
+    assert fake.starts == [] and len(a) == 1 and "gh issue list" in a[0]["what"]
+    (state / "b").write_text("The milestone's issues: #7 the import, #8 the export.\n")  # the owner pasted the issue text in
+    assert queue.answer(a[0]["id"], "retry", text="the issue text is pasted in")[0] == 0
+    assert "gh issue list" in Path(steps()["1.1"]["resume_brief"]).read_text(), "the note quotes the refusal"
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    assert len(fake.starts) == 1, "the quoted refusal is not refused again"
+    t = f"brief\n\n{queue.RETRY_NOTE} the brief asks for what a managed worker cannot do; gh (gh issue list): paste\nNote: run gh pr list\n"
+    assert any("gh pr list" in x for x in queue.brief_preflight(t, "m1")), "the manager's new text is scanned"
+    assert not any("gh issue list" in x for x in queue.brief_preflight(t, "m1"))
+
+
 def test_a_brief_written_before_dispatch_is_made_worker_safe_before_the_preflight_so_an_owner_file_no_longer_blocks(state, tmp_path):
     """Alert 544: lane-ie's brief was written for the owner's session before the lane was dispatched. Before the preflight the brief is
     rewritten in place for the worker (the owner file inlined, the lane's done line cut): one `brief-inlined` row, the session starts."""
@@ -1925,6 +1973,17 @@ def test_a_step_red_only_on_the_file_bound_gets_a_split_brief_and_its_rest_is_a_
     assert "Step 1.1-part2" in fake.sent[1] and "brief 1.2" in fake.sent[2], "the rest is the next step of the lane, before 1.2"
 
 
+def test_a_step_red_only_on_the_line_bound_gets_the_split_brief_in_lines(state):
+    """#6589 idea 7: the line bound splits like the file bound, and the brief counts lines."""
+    lane(state)
+    over = {"ok": False, "kind": "red", "why": "red", "findings": "failed rung: diff-bound\ndiff bound: 3000 lines, over 2500"}
+    fake = Fake(chains={"1.1": [over]})
+    fake.procs.push_part2 = lambda the_lane, branch: (0, "abc1234 the rest")
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    split = fake.sent[0]
+    assert "3000 lines" in split and "at most 2500 lines" in split and "m1-part2" in split
+
+
 def test_a_split_whose_part2_cannot_be_pushed_blocks_the_step_before_it_lands(state):
     lane(state)
     over = {"ok": False, "kind": "red", "why": "red", "findings": "failed rung: diff-bound\ndiff bound: 40 files, over 25"}
@@ -2212,19 +2271,36 @@ def test_a_fix_round_and_a_send_back_name_the_interpreter_that_has_pytest(state,
     assert "Run tests with" not in queue.fix_text("1.1", "red", "x"), "no [check].python: nothing is said"
 
 
-def _quiet_sent(state, session_live):
-    """A lane whose step is `sent`, whose watcher lives and which has no row yet; `session_live` is the window check."""
+def _quiet_sent(state, session_live, monkeypatch=None):
+    """A lane whose step is `sent`, whose watcher lives and which has no row yet; `session_live` is the window check. With
+    `monkeypatch` the clock then stands past the start-up grace (queue.START_GRACE_S), so a missing window counts."""
     queue.add("m1", "/w/m1", "1.1", str(state / "b1.1"), [7])
     fake = Fake()
     fake.procs.session_live = session_live
     handles = {}
     queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)  # sent
     fake.seqs.clear()  # the worker has said nothing
+    if monkeypatch is not None:
+        later = queue._now() + queue.START_GRACE_S + 1
+        monkeypatch.setattr(queue, "_now", lambda: later)
     return fake, handles
 
 
-def test_a_sent_step_whose_window_runs_a_shell_is_queued_again_after_two_ticks_with_one_row(state):
+def test_a_young_sent_step_whose_run_is_still_opening_its_window_is_never_stopped(state, monkeypatch):
+    """2026-11-27 spec-retag: the run opened its window ~2 min after the send; two misses had already stopped it, six times."""
     fake, handles = _quiet_sent(state, lambda lane: False)
+    for _ in range(4):
+        queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    assert steps()["1.1"]["state"] == "sent" and not fake.stops and not [r for r in journal.read() if r.get("state") == "sent-no-session"]
+    later = queue._now() + queue.START_GRACE_S + 1
+    monkeypatch.setattr(queue, "_now", lambda: later)
+    for _ in range(2):
+        queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    assert steps()["1.1"]["state"] == "queued" and "m1" in fake.stops, "past the grace a window that never came is no session"
+
+
+def test_a_sent_step_whose_window_runs_a_shell_is_queued_again_after_two_ticks_with_one_row(state, monkeypatch):
+    fake, handles = _quiet_sent(state, lambda lane: False, monkeypatch)
     tick = lambda: queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)  # noqa: E731
     tick()
     assert steps()["1.1"]["state"] == "sent", "one failed check is not enough"
@@ -2245,8 +2321,8 @@ def test_a_sent_step_with_a_live_session_is_never_queued_again_and_a_check_that_
     assert steps()["1.1"]["state"] == "sent" and not [r for r in journal.read() if r.get("state") == "sent-no-session"]
 
 
-def test_a_failed_check_of_one_step_is_not_carried_to_the_next_time_a_step_is_sent(state):
-    fake, handles = _quiet_sent(state, lambda lane: False)
+def test_a_failed_check_of_one_step_is_not_carried_to_the_next_time_a_step_is_sent(state, monkeypatch):
+    fake, handles = _quiet_sent(state, lambda lane: False, monkeypatch)
     tick = lambda: queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)  # noqa: E731
     tick()
     (lane,) = queue.load()
@@ -2424,3 +2500,515 @@ def test_a_retry_takes_the_worktrees_head_now_never_the_stale_stored_sha(state, 
     queue.save(lanes)
     journal.append("alert", id="m1-1.1-x", lane="m1", step="1.1", what="x", actions=["retry"])
     assert queue.answer("m1-1.1-x", "retry")[0] == 0 and steps()["1.1"].get("retry_rungs") is True, "an unmoved tree: from the failed rung, as before"
+
+
+def test_a_session_whose_start_was_refused_blocks_at_once_with_its_output_and_every_lost_session_row_carries_the_last_lines(state, tmp_path, monkeypatch):
+    """2026-11-27 09:20-09:49: code-audit, perf-optimize and spec-windows (role maintainer-fable) went sent, 'no session', 'gone',
+    three times each, then blocked, with nothing said. Their run logs held the cause: `builder run refuses: harness.toml
+    [spend].prices has no price for 'claude-fable-5-2[1m]'`. The refusal now blocks at once, naming it; rows carry the tail."""
+    out = "--- run log ---\nm1: step 3 sent\nbuilder run refuses: harness.toml [spend].prices has no price for 'claude-fable-5-2[1m]': unknown price, no start"
+    fake, handles = _quiet_sent(state, lambda lane: False, monkeypatch)
+    fake.procs.last_output = lambda lane: out
+    tick = lambda: queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)  # noqa: E731
+    tick()
+    tick()
+    s = steps()["1.1"]
+    assert s["state"] == "blocked" and s["restarts"] == 0 and "claude-fable-5-2[1m]" in s["why"] and "start was refused" in s["why"]
+    row = next(r for r in journal.read() if r.get("state") == "sent-no-session")
+    assert row["tail"] == out
+    import types
+    j = types.SimpleNamespace(workroot=str(tmp_path))
+    (tmp_path / "run-m1.log").write_text("shell-init: error retrieving current directory\n" + "\n".join(f"line {i}" for i in range(30)) + "\n")
+    monkeypatch.setattr(queue, "worker_windows", lambda j, name: ["@1"])
+    monkeypatch.setattr(queue, "tmux_as_worker", lambda j, *a: "pane text\n")
+    tail = queue.session_output(j, {"id": "m1", "seq": 4})
+    assert tail.splitlines()[-1] == "line 29" and len(tail.splitlines()) == 20 and "shell-init" not in tail
+    saved = (journal.STATE / "session-m1-4.log").read_text()
+    assert "--- pane @1 ---\npane text" in saved and "line 0" in saved
+
+
+def test_a_context_suffixed_model_takes_its_base_models_price():
+    import types
+
+    from fichero_builder import watcher
+    s = types.SimpleNamespace(prices={"claude-fable-5-2": [15, 75], "claude-fable-5-1": [10, 50]})
+    assert watcher.price_for("claude-fable-5-2[1m]", s) == [15, 75] and watcher.price_for("claude-fable-5-3[1m]", s) is None
+
+
+def test_a_missing_price_is_one_alert_per_key_at_the_start_and_when_lanes_meet_it(state, tmp_path, monkeypatch):
+    from fichero_builder import watcher
+    (tmp_path / "harness.toml").write_text('[spend]\nday_usd = 10\nprices = { sonnet = [3, 15] }\n[models]\nproviders = ["claude-code"]\n'
+                                           'builder = { provider = "claude-code", model = "sonnet" }\n'
+                                           'maintainer-fable = { provider = "claude-code", model = "claude-fable-5-2[1m]" }\n')
+    probs = watcher.price_problems(tmp_path)
+    assert [m for m, _ in probs] == ["claude-fable-5-2[1m]"] and "add `claude-fable-5-2 = [<in>, <out>]`" in probs[0][1]
+    monkeypatch.setattr(queue, "PRICE_ALERTED", set())
+    out = "builder run refuses: harness.toml [spend].prices has no price for 'claude-fable-5-2[1m]': unknown price, no start"
+    for name in ("m1", "m2"):
+        queue.add(name, f"/w/{name}", "1.1", str(state / "b1.1"), [7])
+    fake = Fake()
+    fake.procs.session_live = lambda lane: False
+    fake.procs.last_output = lambda lane: out
+    handles = {}
+    queue.tick(fake.procs, handles, workers_n=2, push=False, out=lambda s: None)  # both sent
+    fake.seqs.clear()  # neither session says a word: their starts were refused
+    for _ in range(2):
+        queue.tick(fake.procs, handles, workers_n=2, push=False, out=lambda s: None)
+    assert {x["id"]: x["steps"][0]["state"] for x in queue.load()} == {"m1": "blocked", "m2": "blocked"}
+    alerts = [r for r in journal.read() if r.get("event") == "alert"]
+    assert len(alerts) == 1 and "claude-fable-5-2 = [<in>, <out>]" in __import__("json").dumps(alerts[0])
+    queue.price_alert("claude-fable-5-2")
+    assert len([r for r in journal.read() if r.get("event") == "alert"]) == 1, "the same key: no second alert"
+
+
+def test_the_session_output_reads_only_this_starts_lines_so_an_old_park_or_refusal_never_counts(state, tmp_path, monkeypatch):
+    """2026-11-27: run-app-bugs.log held every run of the day, undated; its 11:37 "reached the cap 300.00" park sat in the 17:26 session
+    log and read as a 300 cap that no longer existed. spawn dates each start; session_output reads from the last mark."""
+    import types
+    j = types.SimpleNamespace(workroot=str(tmp_path))
+    old = ("app-bugs: park: today's spend 300.47 USD reached the cap 300.00\n"
+           "builder run refuses: harness.toml [spend].prices has no price for 'claude-fable-5-2[1m]': unknown price, no start\n")
+    (tmp_path / "run-m1.log").write_text(f"{queue.START_MARK}2026-11-27 11:30:00 m1 message 3 ---\n{old}"
+                                         f"{queue.START_MARK}2026-11-27 17:26:00 m1 message 4 ---\nm1: step 4 sent\n")
+    monkeypatch.setattr(queue, "worker_windows", lambda j, name: [])
+    tail = queue.session_output(j, {"id": "m1", "seq": 4})
+    assert "17:26:00" in tail and "300.47" not in tail and queue._refusal(tail) == ""
+    (tmp_path / "run-m1.log").write_text(old)  # a log from before the marks: read whole, as before
+    assert "300.47" in queue.session_output(j, {"id": "m1", "seq": 5})
+
+
+def test_the_lane_that_waited_longest_for_a_chain_worker_takes_the_next_free_one(state, monkeypatch):
+    """2026-11-27: canvas-organize, code-audit, console and perf-optimize waited 1-2 h for a chain worker while lanes ready later took
+    each freed one; and after the re-execs no row said they waited (the old head's row was kept in the queue file)."""
+    import threading
+    for name, sha in (("early", "a" * 40), ("late", "b" * 40)):
+        queue.add(name, f"/w/{name}", "1.1", str(state / "b1.1"), [7], kind="external")
+    assert cli.main(["done", "early", "a" * 40, "--state", str(journal.STATE)]) == 0
+    fake = Fake()
+    release = threading.Event()
+    fake.procs.chain = lambda lane_, step, stage: release.wait(5) and {"ok": True, "head": step["head"], "why": "", "findings": ""}
+    pool = queue.ThreadPoolExecutor(max_workers=1)
+    blocker = pool.submit(release.wait, 5)
+    chains = {"pool": pool, "other": blocker}
+    try:
+        queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None, chains=chains)  # early waits
+        assert [r["lane"] for r in journal.read() if r.get("state") == "waiting-for-worker"] == ["early"]
+        assert cli.main(["done", "late", "b" * 40, "--state", str(journal.STATE)]) == 0
+        monkeypatch.setattr(queue, "_green_first", lambda ln: (0 if ln["id"] == "late" else 1, ln["id"]))  # late sorts first in the tick
+        del chains["other"]  # the worker is free now
+        release.set()
+        blocker.result()
+        release.clear()
+        queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None, chains=chains)
+        assert "early" in chains and "late" not in chains, "the lane that waited longest went first, whatever the tick's order"
+        late = next(r for r in journal.read() if r.get("state") == "waiting-for-worker" and r["lane"] == "late")
+        assert "1 waited longer: early" in late["detail"] or "running: early" in late["detail"]
+        queue.WAIT_TOLD.clear()  # a restarted loop: the wait is said again
+        queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None, chains=chains)
+        assert len([r for r in journal.read() if r.get("state") == "waiting-for-worker" and r["lane"] == "late"]) == 2
+    finally:
+        release.set()
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
+def test_a_ready_chain_takes_no_worker_while_another_chain_waits_for_a_ladder_slot(state, monkeypatch):
+    """Owner 2026-11-27 (lanes stay 9): 9 chain workers sat on 4 ladder slots, up to 5 of them pinned in the slot wait. A ready check
+    now waits in the queue (waiting_since order) while any chain already waits for a slot, and starts once none does."""
+    from fichero_builder import work
+    queue.add("ext", "/w/ext", "1.1", str(state / "b1.1"), [7], kind="external")
+    assert cli.main(["done", "ext", "a" * 40, "--state", str(journal.STATE)]) == 0
+    fake = Fake()
+    fake.procs.chain = lambda lane_, step, stage: {"ok": True, "head": step["head"], "why": "", "findings": ""}
+    pool = queue.ThreadPoolExecutor(max_workers=9)
+    chains = {"pool": pool}
+    monkeypatch.setattr(work, "SLOT_WAITING", ["seg-tools"])
+    try:
+        queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None, chains=chains)
+        assert "ext" not in chains, "eight workers free, but a chain already waits for a slot: held"
+        (row,) = [r for r in journal.read() if r.get("state") == "waiting-for-worker"]
+        assert "seg-tools already waits for a ladder slot" in row["detail"]
+        work.SLOT_WAITING.clear()
+        queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None, chains=chains)
+        assert "ext" in chains, "no chain waits for a slot: it takes a worker"
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
+def test_ladder_slot_lists_a_chain_while_it_waits_and_drops_it_once_it_holds_a_slot(tmp_path, monkeypatch):
+    import threading
+
+    from fichero_builder import work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    monkeypatch.setattr(work, "SLOTS", [0])
+    monkeypatch.setattr(work, "SLOT_WAITING", [])
+    seen = []
+    with work.ladder_slot("a", ["x.py"], 1, by_file=False):
+        assert work.SLOT_WAITING == [], "holding a slot is not waiting"
+
+        def second():
+            with work.ladder_slot("b", ["y.py"], 1, sleep=lambda s: seen.append(list(work.SLOT_WAITING)) or __import__("time").sleep(0.05), by_file=False):
+                pass
+        t = threading.Thread(target=second)
+        t.start()
+        while not seen:
+            __import__("time").sleep(0.01)
+        assert seen[0] == ["b"], "b waits for the one slot: listed"
+    t.join(5)
+    assert work.SLOT_WAITING == []
+
+
+def test_a_session_parked_at_a_day_cap_that_no_longer_holds_never_blocks_its_step(state):
+    """2026-11-28 08:29: canvas-organize's session parked at the 300 cap at 07:53; after the cap went to 800 its step blocked as
+    parked when its train sent it back. A cleared cap park is a `park-cleared` row, and the step goes on to a fresh session."""
+    lane(state)
+    fake = Fake()
+    fake.end = "parked"
+    queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    fake.alive_now = False
+    fake.procs.park_cleared = lambda ln: True
+    queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
+    assert [r["state"] for r in journal.read() if r.get("state") in ("park-cleared", "blocked")] == ["park-cleared"]
+    assert not [r for r in _alerts() if r["step"] == "cap-park"]
+
+
+def test_a_session_that_ends_gone_starts_again_after_a_backoff_that_doubles_with_each_restart(state, monkeypatch):
+    """#6589 gains-auto: a worker start that fails (tmux, session gone) is retried with backoff, 60 s then 120 s, one `recover` row
+    (rule start-backoff) each; past RESTARTS the step blocks as before."""
+    lane(state)
+    clock = [1_000_000.0]
+    monkeypatch.setattr(queue, "_now", lambda: clock[0])
+    fake = Fake()
+    queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    for wait in (60, 120):
+        starts = len(fake.starts)
+        fake.alive_now = False
+        queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
+        assert steps()["1.1"]["state"] == "queued"
+        clock[0] += wait - 1
+        queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+        assert len(fake.starts) == starts, f"no start before {wait} s"
+        clock[0] += 1
+        queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+        assert len(fake.starts) == starts + 1, f"started again at {wait} s"
+    rows = [r for r in journal.read() if r.get("event") == "recover" and r.get("rule") == "start-backoff"]
+    assert [r["wait_s"] for r in rows] == [60, 120]
+
+
+def test_a_retry_with_text_puts_the_text_in_the_next_brief_and_a_retry_without_text_leaves_the_brief_alone(state):
+    """2026-11-27 23:03: `builder alert <id> retry --text "..."` dropped the text; activity's next message repeated its brief unchanged."""
+    _waiting(state)
+    (a,) = _alerts()
+    assert queue.answer(a["id"], "retry", text="use the 800 cap; skip the Fable probe")[0] == 0
+    brief = open(queue.brief_of(steps()["1.1"])).read()
+    assert brief.startswith("brief 1.1") and "Retried by the manager:" in brief and "Note: use the 800 cap; skip the Fable probe" in brief
+    assert [r.get("text") for r in journal.read() if r.get("event") == "alert-answer" and r["id"] == a["id"]] == ["use the 800 cap; skip the Fable probe"]
+    b = queue.alert("m1", "1.1", "another red", "ev", ["retry"])
+    before = steps()["1.1"].get("resume_brief")
+    assert queue.answer(b, "retry")[0] == 0 and steps()["1.1"].get("resume_brief") == before, "no text: the brief is not touched"
+
+
+def test_a_sent_step_whose_start_is_still_building_its_index_is_never_stopped_until_the_slow_cap(state, monkeypatch):
+    """2026-11-28 spec-view-choosers: the start runs the code index before `builder run`, which took over 8 min at load 120. The
+    300 s grace stopped it as "no session" three times, and each restart added another indexer. While the start's own process
+    lives, no window yet is a slow start, up to START_SLOW_S; then a missing window is no session again."""
+    fake, handles = _quiet_sent(state, lambda lane: False, monkeypatch)
+    alive = [None]
+    handles["m1"] = type("P", (), {"poll": lambda self: alive[0]})()
+    for _ in range(4):
+        queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    assert steps()["1.1"]["state"] == "sent" and not fake.stops, "past the 300 s grace, but its start still runs"
+    later = queue._now() + queue.START_SLOW_S
+    monkeypatch.setattr(queue, "_now", lambda: later)
+    for _ in range(2):
+        queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    assert steps()["1.1"]["state"] == "queued" and "m1" in fake.stops, "past the slow cap a window that never came is no session"
+
+
+def test_a_given_up_start_has_its_own_process_group_ended(state, monkeypatch):
+    """2026-11-28: seven given-up starts' index builds ran on at load 120; a start the loop gives up now has its group ended."""
+    fake, handles = _quiet_sent(state, lambda lane: False, monkeypatch)
+    ended = []
+    fake.procs.end_start = ended.append
+    h = type("P", (), {"poll": lambda self: 0})()  # its start process ended: no slow start, so the misses count
+    handles["m1"] = h
+    for _ in range(2):
+        queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    assert steps()["1.1"]["state"] == "queued" and ended == [h] and "m1" not in handles
+
+
+def test_ending_a_start_kills_every_process_in_its_group():
+    import subprocess
+    import time
+
+    from fichero_builder import check_tool
+    p = subprocess.Popen(["sh", "-c", "sleep 60 & sleep 60; wait"], start_new_session=True)
+    time.sleep(0.3)
+    check_tool._kill_group(p, None)
+    p.wait(timeout=10)
+    time.sleep(0.2)
+    assert subprocess.run(["pgrep", "-g", str(p.pid)], capture_output=True).returncode == 1, "nothing of the group is left"
+
+
+def test_a_step_red_over_two_sessions_is_sent_max_rounds_times_then_parked_with_every_finding_in_one_alert(state, monkeypatch):
+    """local.speed.rounds-are-capped-per-step: the round count is the step's, kept across a manager's retry; the fourth send never happens."""
+    lane(state)
+    monkeypatch.setattr(queue, "ROUNDS", 2)  # per send, as the default
+    assert queue.MAX_ROUNDS[0] == 3, "[loop].max_rounds defaults to 3"
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "red", "why": f"red {n}", "findings": f"finding-{n} failed", "evidence": "/x/ladder.log"} for n in range(1, 8)]})
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    assert len(fake.sent) == 2 and steps()["1.1"]["state"] == "blocked", "two rounds in the first session, the per-send limit"
+    (a,) = _open_alerts()
+    assert cli.main(["alert", a["id"], "retry", "--state", str(state / "s")]) == 0
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    fixes = [t for t in fake.sent if "finding-" in t]
+    assert len(fixes) + len([s for s in fake.starts if s[1] == "1.1"]) >= 3
+    s = steps()["1.1"]
+    assert s["state"] == "blocked" and s["fix_rounds"] == 3, "the third round counted on the step, then no fourth"
+    (b,) = _open_alerts()
+    assert b["evidence"].endswith("question-m1-1.1.txt"), "the question file, not the last ladder log, is the alert's evidence"
+    text = open(b["evidence"]).read()
+    assert "/x/ladder.log" in text
+    assert "fix rounds spent (3" in b["what"] and [f"finding-{n}" in text for n in (1, 2, 4, 5)] == [True] * 4, "one alert that carries the findings of the three rounds and the last red"
+    assert len([r for r in journal.read() if r.get("state") == "sent" and "fix brief" in r.get("detail", "")]) + len(
+        [r for r in journal.read() if r.get("state") == "queued" and "fix brief" in r.get("detail", "")]) == 3, "three fix briefs in all"
+
+
+def test_a_repeat_waiting_naming_the_same_blocker_is_parked_with_the_first_alert_and_no_retry_session_starts(state, monkeypatch):
+    """local.speed.repeat-waiting-is-not-retried: the blocked-hours retry meets the same wall; its second WAITING adds its text to the first
+    alert's evidence and parks the step, with no second alert."""
+    lane(state)
+    clock = [1_000_000.0]
+    monkeypatch.setattr(queue, "_now", lambda: clock[0])
+    monkeypatch.setattr(queue, "BLOCKED_H", [4.0])
+    fake = Fake()
+    asked = ["the base step 1.0 is not landed: commit abc1234 is not on origin (#7000)", "commit abc1234 is still not on origin; #7000 stays open"]
+    ask = lambda ln: {"moved": False, "waiting": asked[0 if len(_alerts()) == 0 else 1]} if steps()["1.1"]["state"] != "parked" else {"moved": True}  # noqa: E731
+    fake.procs.row = lambda ln: ask(ln) if ln["seq"] in fake.seqs else None
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    (a,) = _alerts()
+    assert steps()["1.1"]["state"] == "blocked" and "abc1234" in a["what"]
+    clock[0] += 5 * 3600
+    starts = len(fake.starts)
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)  # the retry's fresh session asks the same thing
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    assert steps()["1.1"]["state"] == "parked" and len(_alerts()) == 1, "parked, and no second alert"
+    assert "still not on origin" in open(a["evidence"]).read() and "is not landed" in open(a["evidence"]).read(), "the repeat's text is added to the first alert's file"
+    assert len(fake.starts) == starts + 1, "the one retry session is all there is"
+    assert [r["step"] for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "waiting-repeat-parks"] == ["1.1"], "#6589: one auto row names the rule"
+    clock[0] += 9 * 3600
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    assert len(fake.starts) == starts + 1 and len(_alerts()) == 1, "a parked step is not retried"
+
+
+def test_a_waiting_that_names_another_blocker_is_not_a_repeat():
+    assert queue.same_blocker("base #7000 is not landed", "the design call for #7001") is False
+    assert queue.same_blocker("base #7000 is not landed", "still waiting on #7000") is True
+    assert queue.same_blocker("pinned scripts/release-all.sh needs approval", "scripts/release-all.sh again") is True
+    assert queue.same_blocker("local.speed.cap-parks-at-a-step-boundary is unclear", "what does local.speed.cap-parks-at-a-step-boundary mean?") is True
+    assert queue.same_blocker("use and/or here", "and/or there") is False and queue.same_blocker("it defaced the page", "defaced again") is False
+    assert queue.same_blocker("edit docs/a/spec.md first", "docs/a/spec.md still wrong") is True
+    assert queue.same_blocker("which cap?", "which cap?") is False, "no number, commit, file or behaviour id: not named"
+
+
+from test_dry_run import HEALTHY, TOML, _ended_run  # noqa: E402  (the run's fakes: a worker turn that ends with no DONE)
+
+
+@pytest.fixture
+def dry_root(tmp_path, monkeypatch):
+    (tmp_path / "harness.toml").write_text(TOML)
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    monkeypatch.setenv("FICHERO_HARNESS_REG", str(tmp_path / "reg"))
+    return tmp_path
+
+
+def test_a_turn_that_ends_on_a_command_still_running_is_nudged_once_with_no_alert_and_a_second_such_turn_is_an_alert(dry_root):
+    """local.speed.waiting-on-a-running-command-is-nudged: the first such end is one message to run it in the foreground and finish; no alert."""
+    from fichero_builder import run
+    wait = {**HEALTHY, "idle": True, "turns": 2, "last_text": "I started the generator and the full test run; the tests are still running, so I am waiting for them."}
+    told, steps_, watch = _ended_run(dry_root, [HEALTHY, wait, wait, wait, wait, wait])
+    assert told == [run.RUNNING_NUDGE.format(sha="aaaa111")] and "foreground" in told[0]
+    assert steps_ == [] and watch == [], "no alert and no turn-ended row for the first one"
+    assert [r["rule"] for r in journal.read() if r.get("event") == "auto"] == ["waiting-still-running-nudged"], "#6589: one auto row names the rule"
+
+
+def test_a_second_turn_that_ends_on_a_command_still_running_is_the_alert_of_today(dry_root):
+    from fichero_builder import run
+    wait = {**HEALTHY, "idle": True, "turns": 2, "last_text": "I started the generator and the full test run; the tests are still running, so I am waiting for them."}
+    again = {**HEALTHY, "idle": True, "turns": 3, "last_text": "The generator is still running in the background; nothing else yet."}
+    told, steps_, watch = _ended_run(dry_root, [HEALTHY, wait, HEALTHY, again, again, again, again])
+    assert len(told) == 2 and told[0] == run.RUNNING_NUDGE.format(sha="aaaa111") and told[1].startswith("Your turn ended without the DONE line")
+    assert len(steps_) == 1 and "no DONE" in steps_[0]["waiting"] and len(watch) == 1, "the second such turn is the alert of today"
+
+
+# local.speed.one-review-per-stage (#7175)
+class StageFake(Fake):
+    """A chain that holds a step green on the cheap rungs when [review].per_stage is on, and a recorder for the one stage review."""
+
+    def __init__(self, verdicts=(), **k):
+        super().__init__(**k)
+        self.stage_calls, self.verdicts = [], list(verdicts)
+        self.files = {}
+        self.procs.stage_review = self.stage_review
+        self.procs.step_files = lambda lane, step: self.files.get(step["step"], [])
+
+    def chain(self, lane, step, stage):
+        r = super().chain(lane, step, stage)
+        return {**r, "held": True} if queue.PER_STAGE[0] else r
+
+    def stage_review(self, lane, held):
+        self.stage_calls.append([s["step"] for s in held])
+        return self.verdicts.pop(0) if self.verdicts else {"ok": True, "text": "READY"}
+
+
+def stage_lane(state, per_stage):
+    (state / "b1.3").write_text("brief 1.3")
+    (state / "harness.toml").write_text(state.joinpath("harness.toml").read_text() + f"[review]\nper_stage = {str(per_stage).lower()}\n")
+    queue.load_cfg(state)
+    for n in ("1.1", "1.2", "1.3"):
+        queue.add("m1", "/w/m1", n, str(state / f"b{n}"), [7])
+
+
+def test_a_stage_of_three_steps_has_one_review_and_lands_in_order(state):
+    stage_lane(state, True)
+    fake = StageFake()
+    assert queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None) == 0
+    assert fake.stage_calls == [["1.1", "1.2", "1.3"]], "one review for the three steps"
+    assert fake.landed_calls == [("h1.1", False), ("h1.2", False), ("h1.3", False)]
+    assert {s["state"] for s in queue.load()[0]["steps"]} == {"landed"}
+
+
+def test_a_not_ready_stage_review_sends_only_the_step_that_owns_the_named_file(state):
+    stage_lane(state, True)
+    fake = StageFake(verdicts=[{"ok": False, "text": "src/b.py: a bug in the second step"}])
+    fake.files = {"1.1": ["src/a.py"], "1.2": ["src/b.py"], "1.3": ["src/c.py"]}
+    assert queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None) == 0
+    fixes = [t for t in fake.sent if "stage review" in t]
+    assert len(fixes) == 1 and "src/b.py" in fixes[0] and "Step 1.2" in fixes[0]
+    assert fake.stage_calls == [["1.1", "1.2", "1.3"], ["1.1", "1.2", "1.3"]], "the stage is reviewed again after the fix"
+    assert [h for h, _ in fake.landed_calls] == ["h1.1", "h1.2"], "the fix round's head (h1.2) carries step 1.3, so it lands once"
+    assert {s["state"] for s in queue.load()[0]["steps"]} == {"landed"}
+
+
+def test_a_split_step_is_not_held_and_lands_with_its_part2_pushed_and_queued(state):
+    """#6849: the rest of a split goes to origin and becomes the next step; a held landing would skip both."""
+    stage_lane(state, True)
+    lanes = queue.load()
+    lanes[0]["steps"][1]["part2"] = "m1-part2"
+    lanes[0]["steps"][0]["issues"] = [7001]
+    queue.save(lanes)
+    fake = StageFake()
+    reconciled = []
+    fake.procs.reconcile = lambda lane, step, head: (reconciled.append((step["step"], step["issues"], head)) or [])
+    pushed = []
+    fake.procs.push_part2 = lambda lane, branch: (pushed.append(branch) or 0, "abc1234 the rest")
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    assert pushed == ["m1-part2"]
+    assert "1.2-part2" in [s["step"] for s in queue.load()[0]["steps"]]
+    steps_ = queue.load()[0]["steps"]
+    assert {s["state"] for s in steps_ if s["step"] in ("1.1", "1.2")} == {"landed"}, "the held sibling lands with the split step"
+    assert [h for h, _ in fake.landed_calls if h == "h1.1"] == [], "h1.1 is never landed after h1.2 carried it"
+    assert ("1.1", [7001], "h1.2") in reconciled, "the held sibling's issues are reconciled when it lands with the split step"
+
+
+def test_a_split_step_lands_only_the_held_steps_of_its_own_stage(state):
+    """local.speed.one-review-per-stage: 2.1 is held (its stage waits for 2.2) while 1.2 splits; 1.2's head carries 1.1 only."""
+    (state / "b1.3").write_text("brief 1.3")
+    (state / "harness.toml").write_text(state.joinpath("harness.toml").read_text() + "[review]\nper_stage = true\n")
+    queue.load_cfg(state)
+    for n in ("2.1", "1.1", "1.2", "2.2"):
+        (state / f"b{n}").write_text(f"brief {n}")
+        queue.add("m1", "/w/m1", n, str(state / f"b{n}"), [7])
+    lanes = queue.load()
+    lanes[0]["steps"][2]["part2"] = "m1-part2"
+    queue.save(lanes)
+    fake = StageFake()
+    reconciled = []
+    fake.procs.reconcile = lambda lane, step, head: (reconciled.append((step["step"], head)) or [])
+    fake.procs.push_part2 = lambda lane, branch: (0, "abc1234 the rest")
+    def stuck(*_):
+        raise AssertionError("the loop did not settle")
+
+    signal.signal(signal.SIGALRM, stuck)  # a wrong landing must fail, not spin
+    signal.alarm(20)
+    try:
+        queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    finally:
+        signal.alarm(0)
+    assert ("1.1", "h1.2") in reconciled, "the split step lands its own stage's held step"
+    assert ("2.1", "h1.2") not in reconciled, "a held step of another stage is not landed with the split step"
+    assert fake.stage_calls[0] == ["2.1", "2.2"], "stage 2 is reviewed once, after its own last step"
+
+
+def test_per_stage_off_reviews_no_stage_and_lands_each_step(state):
+    stage_lane(state, False)
+    fake = StageFake()
+    assert queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None) == 0
+    assert fake.stage_calls == []
+    assert fake.landed_calls == [("h1.1", False), ("h1.2", False), ("h1.3", False)]
+
+
+def _mid_step_lane(state, verdict):
+    """Stage 1 (1.1-1.3) held, the lane's session writing 2.1 (`sent`, the cursor on it), the stage's review done with `verdict`."""
+    from concurrent.futures import Future
+    stage_lane(state, True)
+    queue.add("m1", "/w/m1", "2.1", str(state / "b1.1"), [7])
+    lanes = queue.load()
+    lane_ = lanes[0]
+    for s in lane_["steps"]:
+        s["head"] = "h" + s["step"]
+        s["state"] = "held" if s["step"] != "2.1" else "sent"
+    lane_["cursor"] = 3
+    fut = Future()
+    fut.set_result(verdict)
+    fut.heads = ("h1.1", "h1.2", "h1.3")
+    fake = StageFake()
+    fake.files = {"1.1": ["src/a.py"], "1.2": ["src/b.py"], "1.3": ["src/c.py"]}
+    return lane_, fake, {"m1#stage": fut, "pool": None}, {"m1": "live"}
+
+
+def _tick(lane_, fake, chains, handles):
+    def move(s, st, d="", only_head=None):
+        s["state"] = st
+    return queue._stage_tick(lane_, fake.procs, handles, chains, False, move, lambda s, why, red=False: s.update(state="blocked"))
+
+
+def test_a_ready_stage_review_lands_the_stage_and_leaves_the_session_writing_the_next_stage(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": True, "text": "READY"})
+    fake.procs.reconcile = None
+    assert _tick(lane_, fake, chains, handles)
+    assert [s["state"] for s in lane_["steps"]] == ["landed", "landed", "landed", "sent"]
+    assert fake.stops == [] and handles == {"m1": "live"} and lane_["cursor"] == 3, "the session writing 2.1 is not stopped"
+
+
+def test_a_not_ready_stage_review_waits_while_the_session_writes_the_next_stage(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": False, "text": "src/b.py: a bug"})
+    assert not _tick(lane_, fake, chains, handles)
+    assert fake.sent == [] and lane_["cursor"] == 3 and lane_["steps"][3]["state"] == "sent" and "m1#stage" in chains
+    lane_["steps"][3]["state"] = "queued"  # the lane is quiet: the verdict is routed to the one step that owns src/b.py
+    assert _tick(lane_, fake, chains, handles)
+    assert len(fake.sent) == 1 and "src/b.py" in fake.sent[0] and lane_["cursor"] == 1 and lane_["steps"][1]["state"] == "sent"
+
+
+def test_a_refused_landing_after_a_ready_stage_review_leaves_the_cursor_on_the_step_being_written(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": True, "text": "READY"})
+    fake.procs.reconcile = None
+    fake.landed_rc = 1
+    assert _tick(lane_, fake, chains, handles)
+    assert lane_["steps"][0]["state"] == "blocked" and lane_["cursor"] == 3 and lane_["steps"][3]["state"] == "sent"
+
+
+def test_a_not_ready_stage_review_blocks_while_a_later_stage_is_held(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": False, "text": "src/b.py: a bug"})
+    lane_["steps"][3]["state"] = "held"  # 2.1 finished too: its commits sit on top of stage 1's
+    lane_["cursor"] = 4 if len(lane_["steps"]) > 4 else 3
+    assert _tick(lane_, fake, chains, handles)
+    assert fake.sent == [] and lane_["steps"][2]["state"] == "blocked", "no fix brief that would put its commits under 2.1's head"
+
+
+def test_a_fix_rounds_head_is_carried_only_to_held_steps_of_its_own_stage(state):
+    lane_, fake, chains, handles = _mid_step_lane(state, {"ok": True, "text": "READY"})
+    s = lane_["steps"]
+    s[1]["head"], s[2]["state"], s[3]["state"] = "fixed", "held", "held"  # 1.2 was fixed; 1.3 (its stage) and 2.1 (the next) are held
+    queue.carry_head(lane_["steps"], 1)
+    assert s[2]["head"] == "fixed" and s[3]["head"] == "h2.1"

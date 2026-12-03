@@ -1,6 +1,9 @@
 """dev-workflows.rollout.dry-run: the loop runs against fakes; a cap parks and stops the worker, a gone worker ends with a cost row."""
 from __future__ import annotations
 
+import json
+import os
+import sys
 import types
 
 from pathlib import Path
@@ -162,7 +165,7 @@ def test_the_cli_refuses_without_a_cap_and_points_the_journal_at_the_state_dir(t
     from fichero_builder import __main__ as cli
 
     (tmp_path / "harness.toml").write_text("[check]\n")
-    monkeypatch.setattr(run, "real_procs", lambda home, wt: run.Procs(start=lambda *a: "%1", alive=lambda p: True, stop=lambda p: None, read=lambda: None))
+    monkeypatch.setattr(run, "real_procs", lambda home, wt, root=None, pinned=None: run.Procs(start=lambda *a: "%1", alive=lambda p: True, stop=lambda p: None, read=lambda: None))
     rc = cli.main(["run", "--worktree", str(tmp_path / "wt"), "--brief", str(tmp_path / "b.txt"), "--root", str(tmp_path),
                    "--state", str(tmp_path / "state"), "--model", "sonnet"])  # no [models] here: the model is named
     assert rc == 1 and "no cap, no start" in capsys.readouterr().out
@@ -653,3 +656,160 @@ def test_a_feed_run_registers_its_feed_for_the_stop_hook(root):
     run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None, feed=root / "inbox")
     reg = json.loads((root / "reg" / "w.json").read_text())
     assert reg["feed"] == str(root / "inbox") and reg["turn_file"] == str(root / "reg" / "w.turn.json"), "the hook writes where the worker can: the registry folder, not the owner's feed"
+
+
+def _effort_rules(root, effort, provider="claude-code"):
+    row = {"provider": provider, "model": "sonnet", **({"effort": effort} if effort else {})}
+    f = root / "effort-rules.json"
+    f.write_text(json.dumps({"spend": {"session_usd": 1, "day_usd": 5, "window": 1000, "prices": {"sonnet": [3, 15]}},
+                             "models": {"providers": ["claude-code", "pi"], "builder": row}}))
+    return f
+
+
+def test_a_role_rows_effort_reaches_every_start_and_the_worker_row_and_no_effort_adds_nothing(root):
+    (root / "wt").mkdir()
+    ready = {**HEALTHY, "idle": True, "context": 900, "tokens": 900, "fresh": 900, "last_text": "HANDOFF READY"}
+    for effort in ("low", None):
+        journal.read()
+        fake = Fake([HEALTHY, ready, HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
+        calls = []
+        real_start = fake.start
+        fake.procs.start = lambda *a, **k: calls.append(k) or real_start(*a)
+        run.run(root, root / "wt", root / "b.txt", name=f"w-{effort}", procs=fake.procs, out=lambda s: None, role="builder", rules=_effort_rules(root, effort))
+        assert calls == ([{"effort": "low"}] * 2 if effort else [{}, {}])  # the first start and the handoff successor
+        workers = [e for e in journal.read() if e["event"] == "worker" and e["task"] == f"w-{effort}"]
+        assert [e.get("effort") for e in workers] == ([effort] * 2 if effort else [None, None])
+
+
+def test_a_non_claude_session_with_an_effort_row_refuses_the_start(root):
+    fake = Fake([HEALTHY])
+    said = []
+    assert run.run(root, root / "wt", root / "b.txt", name="w", kind="pi", procs=fake.procs, out=said.append, role="builder", provider="pi",
+                   rules=_effort_rules(root, "low", "pi")) == "refused"
+    assert any("effort 'low'" in s for s in said) and not hasattr(fake, "started")
+
+
+def test_a_feed_stopped_before_the_session_starts_opens_no_session(root):
+    """2026-11-27 spec-retag: the loop had stopped the feed while its run was still getting ready (~2 min); the run then opened a
+    window and ended it at the first tick as lane-done, six times. A stopped feed now ends the run before any start."""
+    feed = root / "inbox"
+    feed.mkdir()
+    (feed / "stop").write_text("")
+    fake = Fake([HEALTHY])
+    starts = []
+    fake.procs.start = lambda *a, **k: starts.append(a) or "%9"
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None, feed=feed) == "lane-done"
+    assert starts == []
+
+
+def test_a_worktrees_own_harness_toml_never_sets_the_runs_caps(root):
+    """Manager 2026-11-27: a worker could raise its own cap by editing its tree. The run's [spend] is the pinned --root's, or the
+    owner's published rules.json, never `<worktree>/harness.toml`: a tree saying day_usd = 999999 still parks at the pinned 5."""
+    import json
+    wt = root / "wt"
+    wt.mkdir()
+    (wt / "harness.toml").write_text('[spend]\nsession_usd = 999999\nday_usd = 999999\nwindow = 1000\nprices = { sonnet = [0, 0] }\n')
+    journal.append("cost", task="other", usd=10.0)  # today's spend is over the pinned cap of 5
+    for rules in (None, root / "rules.json"):
+        if rules:
+            rules.write_text(json.dumps({"spend": {"session_usd": 1, "day_usd": 5, "window": 1000, "prices": {"sonnet": [3, 15]}}, "models": {}}))
+        fake = Fake([HEALTHY])
+        starts = []
+        fake.procs.start = lambda *a, **k: starts.append(a) or "%9"
+        assert run.run(root, wt, root / "b.txt", name="w", procs=fake.procs, out=lambda s: None, rules=rules) == "parked"
+        assert starts == [], "parked before any session, at the pinned cap"
+
+
+def test_each_run_start_journals_the_rules_it_started_on(root):
+    """Owner 2026-11-27: perf-optimize's [1m]-price refusals could not be traced; the feed's rules.json is rewritten every tick."""
+    import json
+    rules = root / "rules.json"
+    rules.write_text(json.dumps({"spend": {"session_usd": 1, "day_usd": 5, "window": 1000, "prices": {"sonnet": [3, 15]}}, "models": {}}))
+    run.run(root, root / "wt", root / "b.txt", name="w", procs=Fake([HEALTHY]).procs, out=lambda s: None, rules=rules)
+    (row,) = [r for r in journal.read() if r["event"] == "worker"]
+    assert row["rules"] == str(rules) and row["day_usd"] == 5 and len(row["prices"]) == 12
+    said = []
+    assert run.run(root, root / "wt", root / "b.txt", name="w", model="gpt-9", procs=Fake([HEALTHY]).procs, out=said.append, rules=rules) == "refused"
+    assert f"rules {rules}, day_usd 5" in said[0] and "['sonnet']" in said[0], "a refusal names the rules and the priced keys it read"
+
+
+def test_a_done_that_the_cheap_rungs_find_red_goes_back_to_the_session_twice_then_the_ladder_judges(root):
+    """local.speed.worker-predicts-red-before-done: a red prediction is told to the worker and the run goes on; after two it ends as today."""
+    done = {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}
+    fake = Fake([HEALTHY, done, {**done, "turns": 2, "last_text": "fixed\nDONE bbbb222"}, {**done, "turns": 3, "last_text": "again\nDONE bbbb222"},
+                 {**done, "turns": 4, "last_text": "still\nDONE bbbb222"}, HEALTHY])
+    told, asked = [], []
+    fake.procs.tell = lambda pane, words: told.append(words)
+    fake.procs.predict = lambda head: asked.append(head) or "FAIL: scripts/check_x.py"
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
+    assert len(asked) == 2 and len(told) == 2 and "FAIL: scripts/check_x.py" in told[0] and "red" in told[0]
+
+
+def test_a_green_prediction_ends_the_run_at_the_first_done(root):
+    fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}, HEALTHY])
+    told = []
+    fake.procs.tell = lambda pane, words: told.append(words)
+    fake.procs.predict = lambda head: ""
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done" and told == []
+
+
+def test_a_prediction_that_raises_does_not_kill_the_watcher_the_ladder_judges(root):
+    fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}, HEALTHY])
+    def boom(head):
+        raise FileNotFoundError("ruff")
+    fake.procs.predict = boom
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
+
+
+def test_a_prediction_that_hits_a_runtime_error_does_not_kill_the_watcher(root):
+    fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}, HEALTHY])
+    def boom(head):
+        raise RuntimeError("git worktree add failed")
+    fake.procs.predict = boom
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
+
+
+def test_the_prediction_judges_with_the_runs_pinned_copy_and_never_makes_one(root, monkeypatch):
+    from fichero_builder import check_tool, queue
+    seen = {}
+    monkeypatch.setattr(run, "merge_refusal", lambda w, p, h: "")
+    monkeypatch.setattr(queue, "precheck", lambda r, w, h, pinned="": seen.update(pinned=pinned) or (0, "ok"))
+    monkeypatch.setattr(check_tool, "load", lambda p: object())
+    monkeypatch.setattr(queue, "changed_files", lambda w, h, cfg: ("a", "b", []))
+    assert run.predict_red(root, root / "wt", "abc", root / "pin") == "" and seen["pinned"] == str(root / "pin")
+
+
+def test_a_refused_precheck_is_not_a_red_to_fix(root, monkeypatch):
+    from fichero_builder import queue
+    monkeypatch.setattr(run, "merge_refusal", lambda w, p, h: "")
+    monkeypatch.setattr(queue, "precheck", lambda *a, **k: (2, "REFUSED: no merge base"))
+    assert run.predict_red(root, root / "wt", "abc", root / "pin") == ""
+
+
+def _predict_with(monkeypatch, root, names, pytest_result):
+    from fichero_builder import check_tool, queue
+    ran = []
+    monkeypatch.setattr(run, "merge_refusal", lambda w, p, h: "")
+    monkeypatch.setenv("PATH", str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"])  # the venv's ruff
+    for n in names:  # ruff lints what the diff names, so the files exist and are clean
+        (root / "wt" / n).parent.mkdir(parents=True, exist_ok=True)
+        (root / "wt" / n).write_text("X = 1\n" if n.endswith(".py") else "")
+    monkeypatch.setattr(queue, "precheck", lambda *a, **k: (0, "ok"))
+    monkeypatch.setattr(check_tool, "load", lambda p: check_tool.Config())
+    monkeypatch.setattr(queue, "changed_files", lambda w, h, cfg: ("a", "b", names))
+    monkeypatch.setattr(check_tool, "pytest_rung", lambda r, files, cfg=None, timeout_s=0: ran.append(list(files)) or pytest_result)
+    return ran
+
+
+def test_the_prediction_runs_the_changed_test_files_and_a_red_one_is_told(root, monkeypatch):
+    """local.speed.worker-predicts-red-before-done: the step's own changed tests are a cheap rung the worker can fix."""
+    ran = _predict_with(monkeypatch, root, ["pkg/mod.py", "pkg/tests/test_mod.py", "README.md"], {"ok": False, "timed_out": False, "stdout_tail": "1 failed: test_x", "stderr_tail": ""})
+    said = run.predict_red(root, root / "wt", "abc", root / "pin")
+    assert ran == [["pkg/tests/test_mod.py"]] and "1 failed: test_x" in said and "pkg/tests/test_mod.py" in said
+
+
+def test_a_green_or_timed_out_test_run_is_not_a_red_to_fix(root, monkeypatch):
+    _predict_with(monkeypatch, root, ["pkg/tests/test_mod.py"], {"ok": True, "timed_out": False, "stdout_tail": "1 passed", "stderr_tail": ""})
+    assert run.predict_red(root, root / "wt", "abc", root / "pin") == ""
+    _predict_with(monkeypatch, root, ["pkg/tests/test_mod.py"], {"ok": False, "timed_out": True, "stdout_tail": "", "stderr_tail": ""})
+    assert run.predict_red(root, root / "wt", "abc", root / "pin") == "", "the ladder judges a run that did not finish"

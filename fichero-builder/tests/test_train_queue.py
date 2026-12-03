@@ -26,6 +26,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "TRAIN_SIZE", [0])
     monkeypatch.setattr(queue, "RECENT", [])
     monkeypatch.setattr(queue, "MEMORY_READ", [False])
+    monkeypatch.setattr(queue, "CYCLES_SEEN", set())
     return tmp_path, clock
 
 
@@ -307,6 +308,22 @@ def test_when_the_first_train_sends_a_step_back_the_second_is_cancelled_and_its_
     assert st["l3"]["state"] == "train" and not st["l3"].get("train_id") and "train_back" not in st["l3"], "waits again, sent back to no worker"
 
 
+def test_a_second_train_cancelled_by_its_base_counts_no_result_and_its_steps_board_the_next_train_at_once(world, monkeypatch):
+    """local.train.speculative-cancel-is-no-result (speed idea 4): the first train is red, so the second is cancelled. The cancel adds
+    nothing to the last five results; its steps start the next train at once, below min_steps and before
+    max_wait_min (B starts alone)."""
+    calls = _two_trains(world, monkeypatch, first_back=True)
+    assert queue.RECENT[-5:] == ["green"] * 4 + ["red"], "the first train's red is counted once; the cancel is not a result"
+    queue.TRAIN[0] = train.Cfg(min_steps=6, max_wait_min=45)
+    later = []
+    fake = Fake()
+    fake.procs.train_run = lambda spec, tid, base="": (later.append([x["key"] for x in spec]),
+                                                        train.Result(id=tid, steps=[x["key"] for x in spec], result="green"))[1]
+    queue.train_when_due(fake.procs, None)
+    assert later == [["l3/3", "l4/4"]], f"its steps start the next train at once ({calls})"
+    assert not any(s.get("train_due") for x in queue.load() for s in x["steps"]), "the mark is spent once they board"
+
+
 def test_no_second_train_starts_unless_four_of_the_last_five_were_green(world, monkeypatch):
     calls = _two_trains(world, monkeypatch, greens=3)
     assert len(calls) == 1
@@ -339,10 +356,16 @@ def test_a_stacked_step_never_enters_a_train_ahead_of_the_step_under_it(world):
     queue.save(lanes)
     queue.TRAIN_SIZE[0] = 2
     queue.train_when_due(fake.procs, None)
-    assert taken[-1] == ["lb/3", "la/1"], "a size cut between the two takes the step under it, never the one on top"
+    assert taken[-1] == ["la/1", "la/2"], "lb/3 rode once already: la/1 (no ride) first, and la/2 only behind it, never alone"
     queue.TRAIN_SIZE[0] = 3
     queue.train_when_due(fake.procs, None)
-    assert taken[-1] == ["lb/3", "la/1", "la/2"], "behind the step under it, whatever its own wait"
+    queue.TRAIN_SIZE[0] = 1
+    queue.train_when_due(fake.procs, None)
+    assert taken[-1] == ["lb/3"], "a cut of one never takes la/2 alone: lb/3 has the fewest rides now"
+    queue.TRAIN_SIZE[0] = 3
+    queue.train_when_due(fake.procs, None)
+    assert taken[-1] in (["la/1", "la/2", "lb/3"], ["lb/3", "la/1", "la/2"]) and taken[-1].index("la/2") == taken[-1].index("la/1") + 1, \
+        "behind the step under it, whatever its own wait"
 
 
 def test_a_step_never_lands_from_a_train_that_did_not_run_its_owed_dirs(world):
@@ -414,3 +437,174 @@ def test_train_cleared_steps_land_the_trains_merge_with_no_new_ladder_or_review_
     s = states()
     assert s["l2"] == "landed" and s["l3"] == "landed", "the first one's conflict never holds the other two"
     assert s["l1"] != "landed" and any("merging h1 conflicts" in m for m in t.fake.sent), "the conflicting step goes back to its worker"
+
+
+def test_two_steps_that_conflict_both_ways_never_wait_on_each_other_and_the_older_rides_the_next_train(world):
+    """2026-11-26/27, 9 h: seg-tools/seg-batch-6 rode after seg-draw/seg-select-1 and seg-select-1 after seg-batch-6 (both touch
+    segment-editor.md and RegionInteractionLayer.swift); neither joined a train since 17:32 and 18:02."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=1))
+    lanes = queue.load()  # the deadlock as the queue held it: each waiting, each after the other
+    for i, x in enumerate(lanes):
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=100 + i,
+                             train_after=[f"{lanes[1 - i]['id']}/{lanes[1 - i]['steps'][0]['step']}"])
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1"]], "the older one rides first; the newer waits for the next train"
+    rows = [r for r in journal.read() if r.get("state") == "train-after-cycle"]
+    assert len(rows) == 1 and rows[0]["lane"] == "l1"
+    # at the mark: the newer step meets the older one that already waits on it, and the older stops waiting
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", train_after=["l2/2"], train_since=100)
+    lanes[1]["steps"][0].update(state="done", train_since=None)
+    lanes[1]["steps"][0].pop("train_after", None)
+    queue.save(lanes)
+    l2 = queue.load()[1]
+    queue.mark_conflicts(l2, l2["steps"][0], "h2", [("l1/1", ["segment-editor.md"])])
+    s1, s2 = (x["steps"][0] for x in queue.load())
+    assert "train_after" not in s1 and s2["train_after"] == ["l1/1"], "only the newer waits"
+
+
+def test_a_step_that_conflicts_only_with_another_step_of_its_train_rides_the_next_train_with_no_worker_round(world):
+    """The second of two steps that conflict with each other (not with origin) is held after the first: no fix round, rebased onto
+    origin by its own chain once the first has landed, then on the next train. A conflict that stays alone is still the worker's."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=2))
+    t.merge = lambda heads: ("+".join(h for h in heads if not (h == "h2" and "h1" in heads)), {"h2": "conflict in a.py"} if {"h1", "h2"} <= set(heads) else {})
+    chains = []
+    orig = t.fake.procs.chain
+    t.fake.procs.chain = t.fake.chain = lambda lane, step, stage: chains.append(step["step"]) or orig(lane, step, stage)
+    queue.TRAIN[0] = train.Cfg(min_steps=2)
+    hs: dict = {}
+    for _ in range(3):
+        queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    for _ in range(8):
+        queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    assert t.trains[:2] == [["l1/1", "l2/2"], ["l2/2"]], "the second rides the next train"
+    assert set(states().values()) == {"landed"}
+    assert not any("conflict" in m for m in t.fake.sent) and len(t.fake.starts) == 2, "no worker round"
+    held = [r for r in journal.read() if r.get("state") == "train-conflict-held"]
+    assert len(held) == 1 and held[0]["lane"] == "l2" and held[0]["other"] == "l1/1"
+    assert chains.count("2") == 2, "its chain ran again after l1 landed: the loop's rebase onto origin"
+
+
+def test_trains_of_one_take_each_waiting_step_in_turn_never_the_same_front_step_again(world):
+    """2026-11-27 07:05-10:15: after five non-green trains the size was 1, and waiting[:1] in queue order took bug-7077 or nav-3 every
+    time (unresolved again) while five other steps waited 3-5 hours. The fewest rides go first, then the longest wait."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=3))
+
+    def run_train(spec, tid):
+        t.trains.append([x["key"] for x in spec])
+        keys = [x["key"] for x in spec]
+        return train.Result(id=tid, candidate="c", steps=keys, again=keys, result="unresolved")
+    t.fake.procs.train_run = run_train
+    hs: dict = {}
+    for _ in range(3):
+        queue.tick(t.fake.procs, hs, workers_n=3, push=True, out=lambda s: None)
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.TRAIN_SIZE[0] = 1
+    for _ in range(6):
+        queue.TRAIN_SIZE[0] = 1
+        queue.tick(t.fake.procs, hs, workers_n=3, push=True, out=lambda s: None)
+    firsts = [tr for tr in t.trains if len(tr) == 1][:3]
+    assert sorted(k for tr in firsts for k in tr) == ["l1/1", "l2/2", "l3/3"], f"each step boards in turn: {t.trains}"
+
+
+def test_a_restart_mid_train_frees_its_steps_with_one_row_and_a_lane_with_no_paused_key_never_crashes_a_tick(world):
+    """2026-11-27 10:58: a kickstart mid-train left seg-batch-6, 0.3 and 1b holding train-20261127-104519 with no train running; and
+    two lanes with no `paused` key crashed every tick in idle_alert, before train_when_due could free them."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=9))
+    hs: dict = {}
+    for _ in range(3):
+        queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    lanes = queue.load()
+    for x in lanes:
+        x["steps"][0].update(train_id="train-20261127-104519", train_pos=0)
+        x.pop("paused", None)
+    since = {x["id"]: x["steps"][0]["train_since"] for x in lanes}
+    queue.save(lanes)
+    assert queue.requeue_lost_trains() == ["train-20261127-104519"]
+    rows = [r for r in journal.read() if r.get("state") == "train-lost"]
+    assert len(rows) == 1 and rows[0]["steps"] == ["l1/1", "l2/2"] and "lost to a restart" in rows[0]["detail"]
+    after = queue.load()
+    assert all("train_id" not in x["steps"][0] and x["steps"][0]["train_since"] == since[x["id"]] for x in after)
+    assert all(x["paused"] is False for x in after)
+    queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    assert not [r for r in journal.read() if r.get("state") == "lane-error"]
+
+
+def test_a_train_that_cannot_run_records_its_error_with_the_path_and_the_traceback(world):
+    """2026-11-28 11:13: train-20261128-102821 ended with only "PermissionError: [Errno 1] Operation not permitted": no path, no
+    traceback. Its row now has both."""
+    tmp, _clock = world
+    for lid, n in (("la", "1"),):
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(lid, f"/w/{lid}", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=1.0)
+    queue.save(lanes)
+    fake = Fake()
+
+    def boom(spec, tid, **k):
+        raise PermissionError(1, "Operation not permitted", "/Users/Shared/fichero-pinned/pinned-abc/x")
+    fake.procs.train_run = boom
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(fake.procs, None)
+    for t in list(queue.BUILDS):
+        t.join(5)
+    (row,) = [r for r in journal.read() if r.get("event") == "train" and r.get("result") == "error"]
+    assert row["path"] == "/Users/Shared/fichero-pinned/pinned-abc/x"
+    assert "Traceback (most recent call last)" in row["traceback"] and "boom" in row["traceback"]
+
+
+def _held_train(tmp):
+    (tmp / "b1").write_text("brief")
+    queue.add("la", "/w/la", "1", str(tmp / "b1"), [1])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=1.0)
+    queue.save(lanes)
+
+
+def test_a_train_whose_rules_do_not_load_follows_the_landed_code_at_once_and_starts_once_more_then_one_alert(world, monkeypatch):
+    """local.speed.train-follows-code-on-a-rules-error: an unknown [check] key: one follow, one more start, then one alert and the step waits."""
+    tmp, _clock = world
+    _held_train(tmp)
+    fake, starts, follows = Fake(), [], []
+    fake.procs.root = str(tmp)
+    monkeypatch.setattr(queue, "follow_landed", lambda root, out=print: follows.append(root) or "followed abc123456")
+    monkeypatch.setattr(queue, "FOLLOWED", [False])
+
+    def refuse(spec, tid, **k):
+        starts.append(tid)
+        raise ValueError("harness.toml [check]: unknown keys ['guards_from_actions']")
+    fake.procs.train_run = refuse
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(fake.procs, None)
+    for t in list(queue.BUILDS):
+        t.join(5)
+    assert follows == [str(tmp)] and len(starts) == 2 and starts[0] == starts[1], "one follow, one more start"
+    assert queue.FOLLOWED[0] is True, "the loop re-execs onto the followed code at once"
+    alerts = [r for r in journal.read() if r["event"] == "alert"]
+    assert len(alerts) == 1 and "could not run" in alerts[0]["what"], "the second failure is one alert"
+    s = queue.load()[0]["steps"][0]
+    assert s["state"] == "train" and not s.get("train_id"), "the step waits for the next train: not landed, not sent back"
+
+
+def test_a_rules_error_the_followed_code_clears_raises_no_alert(world, monkeypatch):
+    tmp, _clock = world
+    _held_train(tmp)
+    fake, starts = Fake(), []
+    fake.procs.root = str(tmp)
+    monkeypatch.setattr(queue, "follow_landed", lambda root, out=print: "followed abc123456")
+    monkeypatch.setattr(queue, "FOLLOWED", [False])
+
+    def once_then_green(spec, tid, **k):
+        starts.append(tid)
+        if len(starts) == 1:
+            raise ValueError("harness.toml [check].parallel: must be a positive integer")  # a bad value, not only an unknown key
+        return train.Result(id=tid, steps=[x["key"] for x in spec], landed=[x["key"] for x in spec], result="green")
+    fake.procs.train_run = once_then_green
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(fake.procs, None)
+    for t in list(queue.BUILDS):
+        t.join(5)
+    assert len(starts) == 2 and not [r for r in journal.read() if r["event"] == "alert"]

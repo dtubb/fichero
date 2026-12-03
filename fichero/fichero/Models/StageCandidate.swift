@@ -44,11 +44,6 @@ struct StageCandidate: Decodable, Equatable, Identifiable {
         let page: String?
         let step: String?
         let waitingFor: String?
-
-        enum CodingKeys: String, CodingKey {
-            case state, done, total, page, step
-            case waitingFor = "waiting_for"
-        }
     }
 
     var id: String { card }
@@ -136,6 +131,13 @@ struct StageCandidate: Decodable, Equatable, Identifiable {
     /// The columns to show: the engine's candidates, at most three; one column when there is one.
     static func columns(_ candidates: [StageCandidate]?) -> [StageCandidate] {
         Array((candidates ?? []).prefix(3))
+    }
+}
+
+extension StageCandidate.Progress {
+    enum CodingKeys: String, CodingKey {
+        case state, done, total, page, step
+        case waitingFor = "waiting_for"
     }
 }
 

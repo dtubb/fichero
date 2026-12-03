@@ -55,6 +55,8 @@ enum SegmentEdit {
         case translate(SegmentTranslateRequest)
         /// A cut mark moved (`segment.move_cut`).
         case moveCut(SegmentMoveCutRequest)
+        /// The owner batch's verbs (#7111, `SegmentBatchParams`).
+        case batch(SegmentBatchParams)
 
         func encode(to encoder: any Encoder) throws {
             try payload.encode(to: encoder)
@@ -85,6 +87,8 @@ enum SegmentEdit {
         case type(String)
         /// A region's line progression (ltr, rtl, ttb, btt).
         case lineProgression(String)
+        /// The degrees clockwise a line's or region's text is turned from upright (`source.segment.text-orientation`).
+        case orientation(Double)
     }
 
     /// The directions the engine accepts (`language_policy.DIRECTIONS`), in the menu's order.
@@ -114,6 +118,8 @@ enum SegmentEdit {
         case noBaseline
         /// The page has no `as-written` order for the Order tool to set (`segment-editor.order-by-clicking`).
         case noOrder
+        /// A line made a word has no line to go under.
+        case noParentLine
     }
 
     /// MOVE: the box goes to `rect`, and its outline and every extra shape move by the same offset, so
@@ -152,15 +158,7 @@ enum SegmentEdit {
         for segment in segments {
             guard let version = segment.version else { return .failure(.versionUnknown) }
             var update = SegmentAttributeUpdateParams(segmentId: segment.id, expectedVersion: version)
-            switch attribute {
-            case .kind(let kind): update.kind = kind
-            case .furniture(let isFurniture): update.isFurniture = isFurniture
-            case .direction(let direction): update.direction = direction
-            case .language(let language): update.language = language
-            case .script(let script): update.script = script
-            case .type(let type): update.kindRaw = type
-            case .lineProgression(let progression): update.lineProgression = progression
-            }
+            update.apply(attribute)
             updates.append(update)
         }
         return .success(Call(
@@ -355,11 +353,13 @@ struct SegmentAttributeUpdateParams: Encodable, Equatable {
     var kindRaw: String?
     /// A region's line progression (ltr, rtl, ttb, btt).
     var lineProgression: String?
+    /// Degrees clockwise the text is turned from upright; the engine takes it modulo 360.
+    var orientation: Double?
 
     enum CodingKeys: String, CodingKey {
         case segmentId = "segment_id", expectedVersion = "expected_version", kind
         case isFurniture = "is_furniture", direction, language, script, lineProgression = "line_progression"
-        case kindRaw = "kind_raw"
+        case orientation, kindRaw = "kind_raw"
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -369,10 +369,27 @@ struct SegmentAttributeUpdateParams: Encodable, Equatable {
         try container.encodeIfPresent(kind, forKey: .kind)
         try container.encodeIfPresent(kindRaw, forKey: .kindRaw)
         try container.encodeIfPresent(lineProgression, forKey: .lineProgression)
+        try container.encodeIfPresent(orientation, forKey: .orientation)
         try container.encodeIfPresent(isFurniture, forKey: .isFurniture)
         try container.encodeIfPresent(direction, forKey: .direction)
         try container.encodeIfPresent(language, forKey: .language)
         try container.encodeIfPresent(script, forKey: .script)
+    }
+}
+
+extension SegmentAttributeUpdateParams {
+    /// Sets the one fact `attribute` names.
+    mutating func apply(_ attribute: SegmentEdit.Attribute) {
+        switch attribute {
+        case .kind(let kind): self.kind = kind
+        case .furniture(let isFurniture): self.isFurniture = isFurniture
+        case .direction(let direction): self.direction = direction
+        case .language(let language): self.language = language
+        case .script(let script): self.script = script
+        case .type(let type): kindRaw = type
+        case .lineProgression(let progression): lineProgression = progression
+        case .orientation(let degrees): orientation = degrees
+        }
     }
 }
 

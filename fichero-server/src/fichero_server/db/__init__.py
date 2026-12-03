@@ -201,6 +201,18 @@ def _vector_compaction_interval() -> int:
         return 200
 
 
+def _subtree_cte(name: str, param: str, docs: str = "documents") -> str:
+    """``WITH RECURSIVE <name>(id)``: the document bound at ``param`` and every document filed under it.
+
+    ``UNION`` (not ``UNION ALL``) drops rows already seen, so a ``parent_id`` loop still ends. ``name``,
+    ``param`` and ``docs`` are constants or a table name from ``Database._sql_table_name``, never caller values.
+    """
+    return (
+        f"WITH RECURSIVE {name}(id) AS (SELECT id FROM {docs} WHERE id = {param} "
+        f"UNION SELECT d.id FROM {docs} d JOIN {name} s ON d.parent_id = s.id)"
+    )
+
+
 def _collect_folder_descendants_helper(conn: duckdb.DuckDBPyConnection, folder_id: str) -> set[str]:
     """BFS over parent_id to gather every doc under the given folder.
 
@@ -1097,6 +1109,8 @@ class Database(DatabaseEmbeddingMixin):
         self._embedder = None  # Lazy init
         self._embedding_model_name = None
         self._tables_created: set[str] = set()
+        #: (table, column) for each column this instance added to a table that already existed.
+        self._columns_added: set[tuple[str, str]] = set()
         self._lock = threading.RLock()
         self._transaction_gate = threading.RLock()
         self._tx_state = threading.local()
@@ -1181,6 +1195,7 @@ class Database(DatabaseEmbeddingMixin):
         # (`_save_workflow_document`), so a library with no default workflows has no empty node.
         self._timed_open_steps((
             self._materialize_schema,
+            self._backfill_claim_object_ids,
             self._seed_builtin_document_prototypes,
             self._seed_builtin_node_classes,
             self._seed_builtin_reading_kinds,
@@ -2002,20 +2017,12 @@ class Database(DatabaseEmbeddingMixin):
         """Execute + ``fetchone`` atomically under the lock (#2508); ``committed`` as `execute_fetchall`."""
         return self._execute(sql, params, fetch="one", committed=committed)
 
-    # Restricts a dedup query to the destination subtree (2026-08-11): the
+    # Restricts a dedup query to the destination subtree (``_subtree_cte``, 2026-08-11): the
     # skip-set used to be library-GLOBAL, so importing a folder that already
     # existed elsewhere — or re-importing after an interrupted import — skipped
     # every file that existed ANYWHERE, leaving the new tree Swiss-cheese.
     # Scoped to the import root, a same-destination re-import stays idempotent
     # (and REPAIRS a partial import), while a new destination gets a full copy.
-    _SUBTREE_CTE = """
-        WITH RECURSIVE subtree(id) AS (
-            SELECT id FROM documents WHERE id = ?
-            UNION ALL
-            SELECT d.id FROM documents d JOIN subtree s ON d.parent_id = s.id
-        )
-    """
-
     def ingest_dedup_source_sizes(self, root_id: str | None = None) -> dict[str, int]:
         """source_path → stored file_size for every non-failed document.
 
@@ -2039,7 +2046,7 @@ class Database(DatabaseEmbeddingMixin):
             rows = self.execute_fetchall(body)
         else:
             rows = self.execute_fetchall(
-                self._SUBTREE_CTE + body + " AND id IN (SELECT id FROM subtree)",
+                _subtree_cte("subtree", "?") + body + " AND id IN (SELECT id FROM subtree)",
                 [root_id],
             )
         return {row[0]: int(row[1]) for row in rows if row[0] and row[1] is not None}
@@ -2062,7 +2069,7 @@ class Database(DatabaseEmbeddingMixin):
             rows = self.execute_fetchall(body)
         else:
             rows = self.execute_fetchall(
-                self._SUBTREE_CTE + body + " AND id IN (SELECT id FROM subtree)",
+                _subtree_cte("subtree", "?") + body + " AND id IN (SELECT id FROM subtree)",
                 [root_id],
             )
         return {(row[0], int(row[1]), row[2]) for row in rows if row[0] and row[1] is not None and row[2]}
@@ -2091,7 +2098,7 @@ class Database(DatabaseEmbeddingMixin):
             rows = self.execute_fetchall(body)
         else:
             rows = self.execute_fetchall(
-                self._SUBTREE_CTE + body + " AND id IN (SELECT id FROM subtree)",
+                _subtree_cte("subtree", "?") + body + " AND id IN (SELECT id FROM subtree)",
                 [root_id],
             )
         return {
@@ -2675,16 +2682,17 @@ class Database(DatabaseEmbeddingMixin):
 
     @staticmethod
     def _kg_mention_rows(claim: Any) -> list[tuple[str, str, str | None, str]]:
-        """The rows one statement owes: its subject id as `subject`, every other id in `entity_ids` as `named`.
-
-        ponytail: `object` rows wait for the object's id on the statement (#6756).
-        """
+        """The rows one statement owes: its subject id as `subject`, its object id as `object`, every other id in `entity_ids` as `named`."""
         subject = getattr(claim, "subject_entity_id", None)
+        obj = getattr(claim, "object_entity_id", None)
         ids = dict.fromkeys(str(e) for e in (claim.entity_ids or []))
-        if subject:
-            ids.setdefault(str(subject))
+        for end in (subject, obj):
+            if end:
+                ids.setdefault(str(end))
         page = getattr(claim, "source_page_label", None)
-        return [(e, claim.id, page, "subject" if e == subject else "named") for e in ids]
+        return [
+            (e, claim.id, page, "subject" if e == subject else "object" if e == obj else "named") for e in ids
+        ]
 
     def _write_kg_mentions(self, claims: Sequence[Any]) -> None:
         """Replace the rows of these statements; the caller holds the statements' transaction."""
@@ -2764,6 +2772,21 @@ class Database(DatabaseEmbeddingMixin):
                     out[name] = entity_id
         return out
 
+    def entity_ids_by_canonical_name(self, names: Sequence[str]) -> dict[str, list[str]]:
+        """Canonical name -> every entity id holding exactly that name, in row order; a name no entity holds is absent."""
+        wanted = sorted({n for n in names if n})
+        out: dict[str, list[str]] = {}
+        with self._lock:
+            for start in range(0, len(wanted), 500):
+                chunk = wanted[start : start + 500]
+                marks = ", ".join("?" for _ in chunk)
+                for name, entity_id in self.conn.execute(
+                    f"SELECT canonical_name, id FROM knowledgeentitys WHERE canonical_name IN ({marks}) ORDER BY rowid",
+                    chunk,
+                ).fetchall():
+                    out.setdefault(name, []).append(entity_id)
+        return out
+
     def entity_mention_counts(self, entity_ids: Sequence[str], *, outside_documents: Sequence[str] = ()) -> dict[str, int]:
         """Statements per name from `kg_mentions` for these names, leaving out statements whose source page is in `outside_documents`."""
         self._ensure_kg_mentions()
@@ -2797,12 +2820,14 @@ class Database(DatabaseEmbeddingMixin):
                     """
                     INSERT INTO kg_mentions
                     SELECT e.entity_id, c.id, c.source_page_label,
-                           CASE WHEN e.entity_id = c.subject_entity_id THEN 'subject' ELSE 'named' END
+                           CASE WHEN e.entity_id = c.subject_entity_id THEN 'subject'
+                                WHEN e.entity_id = c.object_entity_id THEN 'object' ELSE 'named' END
                     FROM (
                         SELECT id, subject_entity_id,
                                unnest(list_distinct(list_concat(
                                    COALESCE(CAST(json(entity_ids) AS VARCHAR[]), []),
-                                   CASE WHEN subject_entity_id IS NULL THEN [] ELSE [subject_entity_id] END
+                                   CASE WHEN subject_entity_id IS NULL THEN [] ELSE [subject_entity_id] END,
+                                   CASE WHEN object_entity_id IS NULL THEN [] ELSE [object_entity_id] END
                                ))) AS entity_id
                         FROM knowledgeclaims
                     ) e
@@ -2810,6 +2835,42 @@ class Database(DatabaseEmbeddingMixin):
                     """
                 )
                 return self.conn.execute("SELECT count(*) FROM kg_mentions").fetchone()[0]
+
+    def _backfill_claim_object_ids(self) -> None:
+        """On the open that adds `object_entity_id` to an existing statements table (#6756), set it on each
+        statement whose object text `entity_ids_by_lowered_name` resolves (the lookup `save_claim` does at
+        write), then remake the link table. Any other open returns at the first line."""
+        # ponytail: the trigger is the column being added on this open; an open that stops between the
+        # ALTER and this step leaves the ids unset. A `LibrarySetting` marker is the upgrade path.
+        if ("knowledgeclaims", "object_entity_id") not in self._columns_added:
+            return
+        text = (
+            "COALESCE(NULLIF(svo_object, ''), NULLIF(object_phrase, ''), "
+            "NULLIF(json_extract_string(metadata, '$.object'), ''))"
+        )
+        with self._lock:
+            texts = [
+                row[0]
+                for row in self.conn.execute(
+                    f"SELECT DISTINCT {text} FROM knowledgeclaims WHERE {text} IS NOT NULL"
+                ).fetchall()
+            ]
+        ids = self.entity_ids_by_lowered_name([t.strip().lower() for t in texts])
+        pairs = [(t, ids[t.strip().lower()]) for t in texts if t.strip().lower() in ids]
+        if not pairs:
+            return
+        with self.transaction():
+            self._ensure_transaction_started()
+            with self._transaction_gate, self._lock:
+                for start in range(0, len(pairs), 500):
+                    batch = pairs[start : start + 500]
+                    values = ", ".join("(?, ?)" for _ in batch)
+                    self.conn.execute(
+                        f"UPDATE knowledgeclaims SET object_entity_id = m.entity_id "
+                        f"FROM (VALUES {values}) AS m(object_text, entity_id) WHERE {text} = m.object_text",
+                        [v for pair in batch for v in pair],
+                    )
+        self.rebuild_kg_mentions()
 
     def _legacy_all_saved_search_rows(self) -> list[BaseModel]:
         """Read SavedSearch rows from the legacy table without node folding."""
@@ -3985,6 +4046,130 @@ class Database(DatabaseEmbeddingMixin):
             if (hydrated := self._hydrate_row(model, columns, row)) is not None
         ]
 
+    def scope_link_rows(self, folder_id: str, *, limit: int, offset: int, ids_cap: int) -> tuple[list[tuple], int]:
+        """A folder scope's links rolled up and paged in ONE statement: ``(rows, total)``.
+
+        The scope is the folder and everything filed under it; a link counts when either end is a scope
+        document, a canvas item filed in the scope, or a live segment of a scope page. A segment end is
+        reported against its page. A row is ``(from_kind, from_id, to_kind, to_id, link_type, count,
+        rolled_up, link_ids)``, ``link_ids`` the first ``ids_cap`` by id. Only the page of rows is read.
+        """
+        from fichero_server.models import Document, Segment
+        from fichero_server.models.canvas import CanvasItem
+        from fichero_server.models.typed_links import TypedLink
+
+        docs, segs, items, links = (
+            self._sql_table_name(m) for m in (Document, Segment, CanvasItem, TypedLink))
+        for model in (Document, Segment, CanvasItem, TypedLink):
+            self._ensure_table(model)
+
+        def end(side: str) -> str:
+            return (
+                f"CASE WHEN l.{side}_kind = 'segment' AND {side[0]}s.document_id IS NOT NULL THEN 'document' "
+                f"ELSE l.{side}_kind END AS {side[0]}k, "
+                f"CASE WHEN l.{side}_kind = 'segment' AND {side[0]}s.document_id IS NOT NULL "
+                f"THEN {side[0]}s.document_id ELSE l.{side}_id END AS {side[0]}id, "
+                f"(l.{side}_kind = 'segment' AND {side[0]}s.document_id IS NOT NULL) AS {side[0]}r"
+            )
+
+        sql = f"""
+        {_subtree_cte("scope", "$folder", docs)},
+        ends(id) AS (
+            SELECT id FROM scope
+            UNION SELECT id FROM {items} WHERE folder_id IN (SELECT id FROM scope)
+            UNION SELECT id FROM {segs} WHERE document_id IN (SELECT id FROM scope) AND deleted_at IS NULL
+        ),
+        rl AS (
+            SELECT l.id, l.link_type, {end("from")}, {end("to")}
+            FROM {links} l
+            LEFT JOIN {segs} fs ON l.from_kind = 'segment' AND fs.id = l.from_id
+            LEFT JOIN {segs} ts ON l.to_kind = 'segment' AND ts.id = l.to_id
+            WHERE l.deleted_at IS NULL
+              AND (l.from_id IN (SELECT id FROM ends) OR l.to_id IN (SELECT id FROM ends))
+        ),
+        g AS (
+            SELECT fk, fid, tk, tid, link_type, count(*) AS n, bool_or(fr OR tr) AS rolled,
+                   list(id ORDER BY id)[1:$cap] AS ids
+            FROM rl GROUP BY fk, fid, tk, tid, link_type
+        )
+        SELECT t.total, p.* FROM (SELECT count(*) AS total FROM g) t
+        LEFT JOIN (SELECT * FROM g ORDER BY link_type, fid, tid, fk, tk LIMIT $limit OFFSET $offset) p ON TRUE
+        ORDER BY p.link_type, p.fid, p.tid, p.fk, p.tk
+        """
+        got = self.execute_fetchall(
+            sql, {"folder": folder_id, "cap": ids_cap, "limit": limit, "offset": offset})
+        total = got[0][0]
+        return [
+            (fk, fid, tk, tid, link_type, n, rolled, list(ids))
+            for _, fk, fid, tk, tid, link_type, n, rolled, ids in got if fk is not None
+        ], total
+
+    def scope_set_rows(
+        self, folder_id: str, *, limit: int, offset: int, ids_cap: int,
+    ) -> tuple[list[tuple[SimpleNamespace, int, list[str]]], int]:
+        """A folder scope's sets, paged by id in ONE statement: ``(rows, total)``.
+
+        A row is ``(item, member_count, member_ids)``: ``item`` has ``id``, ``text``, ``payload`` and
+        ``folder_id``; ``member_ids`` is the first ``ids_cap`` live ``member_of`` sources by id.
+        """
+        from fichero_server.models import Document
+        from fichero_server.models.canvas import CanvasItem, CanvasItemKind
+        from fichero_server.models.typed_links import TypedLink
+
+        docs, items, links = (self._sql_table_name(m) for m in (Document, CanvasItem, TypedLink))
+        for model in (Document, CanvasItem, TypedLink):
+            self._ensure_table(model)
+        sql = f"""
+        {_subtree_cte("scope", "$folder", docs)},
+        s AS (SELECT id, text, payload, folder_id FROM {items}
+              WHERE kind = $kind AND folder_id IN (SELECT id FROM scope)),
+        m AS (SELECT to_id, count(*) AS n, list(from_id ORDER BY from_id)[1:$cap] AS ids FROM {links}
+              WHERE link_type = 'member_of' AND deleted_at IS NULL AND to_id IN (SELECT id FROM s)
+              GROUP BY to_id)
+        SELECT t.total, p.id, p.text, p.payload, p.folder_id, coalesce(m.n, 0) AS n, m.ids
+        FROM (SELECT count(*) AS total FROM s) t
+        LEFT JOIN (SELECT * FROM s ORDER BY id LIMIT $limit OFFSET $offset) p ON TRUE
+        LEFT JOIN m ON m.to_id = p.id
+        ORDER BY p.id
+        """
+        got = self.execute_fetchall(sql, {
+            "folder": folder_id, "kind": CanvasItemKind.set.value, "cap": ids_cap,
+            "limit": limit, "offset": offset})
+        fields = ("id", "text", "payload", "folder_id")
+        rows = []
+        for row in got:
+            if row[1] is None:
+                continue  # the total's row when the page is empty
+            (item,) = self._field_records(CanvasItem, fields, [row[1:5]], fields)
+            rows.append((item, row[5], list(row[6] or [])))
+        return rows, got[0][0]
+
+    def scope_order_rows(self, folder_id: str, *, limit: int, offset: int) -> tuple[list[tuple], int]:
+        """A folder scope's live item orders, paged by id in ONE statement: ``(rows, total)``.
+
+        A row is ``(id, name, kind, owner_kind, owner_id, entry_count)``.
+        """
+        from fichero_server.models import Document
+        from fichero_server.models.reading_orders import ReadingOrder, ReadingOrderEntry
+
+        docs, orders, entries = (
+            self._sql_table_name(m) for m in (Document, ReadingOrder, ReadingOrderEntry))
+        for model in (Document, ReadingOrder, ReadingOrderEntry):
+            self._ensure_table(model)
+        sql = f"""
+        {_subtree_cte("scope", "$folder", docs)},
+        o AS (SELECT id, name, kind, owner_kind, owner_id FROM {orders}
+              WHERE owner_kind IS NOT NULL AND deleted_at IS NULL AND document_id IN (SELECT id FROM scope)),
+        c AS (SELECT order_id, count(*) AS n FROM {entries} WHERE order_id IN (SELECT id FROM o) GROUP BY order_id)
+        SELECT t.total, p.id, p.name, p.kind, p.owner_kind, p.owner_id, coalesce(c.n, 0)
+        FROM (SELECT count(*) AS total FROM o) t
+        LEFT JOIN (SELECT * FROM o ORDER BY id LIMIT $limit OFFSET $offset) p ON TRUE
+        LEFT JOIN c ON c.order_id = p.id
+        ORDER BY p.id
+        """
+        got = self.execute_fetchall(sql, {"folder": folder_id, "limit": limit, "offset": offset})
+        return [tuple(row[1:]) for row in got if row[1] is not None], got[0][0]
+
     def query_in(self, model: Type[T], column: str, values) -> list[T]:
         """Query rows where `column` matches any of `values` (SQL ``IN``).
 
@@ -4091,15 +4276,18 @@ class Database(DatabaseEmbeddingMixin):
                 )
         return workflows
 
-    def query_page(self, model: Type[T], *, limit: int, offset: int = 0) -> list[T]:
-        """Return a stable, bounded page without hydrating the whole table."""
+    def query_page(self, model: Type[T], *, limit: int, offset: int = 0, order_by: str = "id") -> list[T]:
+        """Return a stable, bounded page without hydrating the whole table. `order_by` is one column (`rowid` is table
+        order, the order `all()` returns)."""
         if limit < 1 or offset < 0:
             raise ValueError("limit must be positive and offset must not be negative")
+        if not _VALID_IDENTIFIER.match(order_by):
+            raise ValueError(f"Invalid column name: {order_by}")
 
         sql_table = self._sql_table_name(model)
         self._ensure_table(model)
         rows, columns = self._execute_fetch_with_columns(
-            f"SELECT * FROM {sql_table} ORDER BY id LIMIT $limit OFFSET $offset",
+            f"SELECT * FROM {sql_table} ORDER BY {order_by} LIMIT $limit OFFSET $offset",
             {"limit": limit, "offset": offset},
         )
         return [
@@ -4407,6 +4595,11 @@ class Database(DatabaseEmbeddingMixin):
             {"id": entity_id}, fetch="one"
         )
         return row[0] if row and row[0] else None
+
+    def person_entity_names(self) -> list[str]:
+        """The canonical names of this project's knowledge-graph entities of kind person."""
+        rows = self._execute("SELECT canonical_name FROM knowledgeentitys WHERE entity_type = 'person'", {}, fetch="all")
+        return [r[0] for r in rows or [] if r[0]]
 
     def knowledge_entity_ids_scoped_to_documents(self, doc_ids: set[str]) -> set[str]:
         """Entity ids whose ``source_document_ids`` JSON list intersects doc ids."""
@@ -8478,6 +8671,16 @@ class Database(DatabaseEmbeddingMixin):
             return "segment_passes"
         return name.lower() + "s"
 
+    def document_ids_mentioning_package_folder(self) -> list[str]:
+        """Ids of documents whose path is absolute through a `.fichero/` folder, or whose metadata mentions one (#7093)."""
+        from fichero_server.models import Document
+
+        table = self._sql_table_name(Document)
+        self._ensure_table(Document)
+        rows, _ = self._execute_fetch_with_columns(
+            f"SELECT id FROM {table} WHERE path LIKE '/%.fichero/%' OR CAST(metadata AS VARCHAR) LIKE '%.fichero/%'")
+        return [r[0] for r in rows]
+
     def _sql_table_name(self, obj_or_model) -> str:
         """Quote a table name for DuckDB SQL."""
         return f'"{self._table_name(obj_or_model)}"'
@@ -8579,6 +8782,7 @@ class Database(DatabaseEmbeddingMixin):
                     continue
                 col_type = self._python_to_duckdb_type(field_info.annotation)
                 _execute_locked(f"ALTER TABLE {sql_table} ADD COLUMN {name} {col_type}")
+                self._columns_added.add((table, name))
                 added = True
 
             # WIDEN INT32 COLUMNS TO INT64 (#5059). Changing the type map above

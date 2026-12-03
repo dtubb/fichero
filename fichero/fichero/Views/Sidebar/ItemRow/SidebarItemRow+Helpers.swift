@@ -36,15 +36,16 @@ enum SidebarMovePolicy {
 /// expects.
 ///
 /// - Returns: everything after the first `:` if present; the unchanged input
-///   otherwise (so bare UUIDs from cross-view drags pass through).
+///   otherwise (so bare UUIDs from cross-view drags pass through). A prefix
+///   with nothing after it (`doc:`, `doc::`, `:`) gives the empty string:
+///   the input can be text dropped from another app.
 ///
 /// Free function rather than a method so tests can call the real logic
 /// directly — see `IDPrefixStrippingTests` in `DragDropTests.swift`.
 func extractActualId(from prefixedId: String) -> String {
-    if prefixedId.contains(":") {
-        return String(prefixedId.split(separator: ":")[1])
-    }
-    return prefixedId
+    guard prefixedId.contains(":") else { return prefixedId }
+    let parts = prefixedId.split(separator: ":")
+    return parts.count > 1 ? String(parts[1]) : ""
 }
 
 /// Classify a drag-source ID by its type prefix so the drop handler can
@@ -343,24 +344,6 @@ extension SidebarItemRow {
         } catch {
             sidebarRowLogger.error("Move failed: \(error.localizedDescription)")
             sidebarState.dropErrorMessage = error.localizedDescription
-        }
-    }
-
-    /// Legacy single-target mover retained so existing call sites keep
-    /// compiling while we migrate them to `routeMove`. Documents-only.
-    func moveItemToFolder(itemId: String, targetFolderId: String) async {
-        sidebarRowLogger.debug(" moveItemToFolder: \(itemId) → \(targetFolderId)")
-
-        guard let documentStore = documentStore else { return }
-
-        let actualItemId = extractActualId(from: itemId)
-        let actualTargetId = extractActualId(from: targetFolderId)
-
-        do {
-            _ = try await documentStore.moveDocument(actualItemId, toParent: actualTargetId)
-            sidebarRowLogger.debug(" Move successful - UI updates automatically via @Published")
-        } catch {
-            sidebarRowLogger.debug(" Move failed: \(error.localizedDescription)")
         }
     }
 }

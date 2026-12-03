@@ -297,3 +297,104 @@ def test_when_step_one_is_cleared_it_lands_alone_and_step_two_goes_on_from_its_l
     tick()
     lane, st = _st()
     assert fake.starts[-1][1] == "2" and "Continue from the tree" in open(st["2"]["resume_brief"]).read(), "a new session goes on from the tree"
+
+
+def test_a_head_holding_another_lanes_unlanded_commits_is_refused_before_its_check(tmp_path, monkeypatch):
+    """2026-11-27 05:14: told of a train conflict, kg-readable 2.3's worker merged the training lane's branch; the rebase after it
+    flattened ~25 training commits into the step. Commits whose patch-id is one of another lane's unlanded step's are found."""
+    import subprocess as sp
+
+    from fichero_builder import journal, queue, work
+    r = tmp_path / "r"
+    r.mkdir()
+    g = lambda *a: sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    (r / "base.txt").write_text("0\n")
+    g("init", "-q", "-b", "integration"), g("add", "."), g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    g("checkout", "-qb", "training", base)
+    for n in ("cycle", "start_sheet"):
+        (r / f"{n}.py").write_text(n), g("add", "."), g("commit", "-qm", f"feat(training): {n}")
+    training = g("rev-parse", "HEAD")
+    g("checkout", "-qb", "kg", base)
+    (r / "kg.py").write_text("kg"), g("add", "."), g("commit", "-qm", "feat(kg): place")
+    clean = g("rev-parse", "HEAD")
+    g("merge", "-q", "--no-edit", "training")
+    g("rebase", "-q", "integration")  # the flattening: the training commits are now the step's own, new shas, same patches
+    flat = g("rev-parse", "HEAD")
+    others = [("training/1b", training)]
+    assert work.foreign_commits(str(r), base, clean, others) == []
+    hits = work.foreign_commits(str(r), base, flat, others)
+    assert sorted(c.split(" ", 1)[1] for _k, c in hits) == ["feat(training): cycle", "feat(training): start_sheet"] and {k for k, _c in hits} == {"training/1b"}
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    (tmp_path / "b").write_text("b")
+    queue.add("kg", "/w/kg", "2.3", str(tmp_path / "b"), [1])
+    queue.add("training", "/w/t", "1b", str(tmp_path / "b"), [2])
+    lanes = queue.load()
+    lanes[1]["steps"][0].update(state="train", head=training)
+    queue.save(lanes)
+    assert queue.other_heads("kg") == [("training/1b", training)] and queue.other_heads("training") == []
+
+
+@pytest.mark.parametrize("merged", [True, False])
+def test_a_lane_branch_left_from_an_old_batch_is_deleted_and_the_tree_made_when_it_is_merged_else_the_add_fails_as_before(tmp_path, monkeypatch, merged):
+    """2026-11-27 11:17: runner-reliability's new tree could not be made: "a branch named 'lane-runner-reliability' already exists",
+    a branch from 11-16 that origin/integration held in full; the manager deleted it by hand."""
+    import types
+
+    from fichero_builder import journal, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "pin").mkdir()
+    (tmp_path / "pin" / "harness.toml").write_text('[land]\nbranch = "integration"\n')
+    monkeypatch.setattr(work, "_jail", lambda a: types.SimpleNamespace(workroot=str(tmp_path / "wr")))
+    monkeypatch.setattr(work, "jail_git", lambda: "git")
+    adds, ran = [0], []
+
+    def as_worker(a, script):
+        ran.append(script)
+        if "worktree add" in script:
+            adds[0] += 1
+            if adds[0] == 1:
+                return types.SimpleNamespace(returncode=128, stdout="", stderr="fatal: a branch named 'lane-rr' already exists")
+            return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+        if "merge-base --is-ancestor" in script:
+            return types.SimpleNamespace(returncode=0 if merged else 1, stdout="", stderr="")
+        return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+    monkeypatch.setattr(work, "as_worker", as_worker)
+    a = types.SimpleNamespace(worktree=str(tmp_path / "wt-rr"), pinned=str(tmp_path / "pin"), name="rr")
+    why = work.ensure_worktree(a, "lane-rr")
+    if merged:
+        assert why == "" and adds[0] == 2 and any("branch -D lane-rr" in s for s in ran)
+        assert [r["state"] for r in journal.read() if r.get("event") == "cleanup"] == ["merged-branch-deleted"]
+    else:
+        assert "already exists" in why and adds[0] == 1 and not any("branch -D" in s for s in ran)
+
+
+def test_the_check_range_starts_at_origins_tip_when_the_local_land_branch_is_behind_and_the_head_holds_it(tmp_path):
+    """2026-11-27 17:23, 17:39: seg-tools and console were rebased onto b6b0fb447b; the engine repo's integration was still cb39c90,
+    so b6b0fb447b's own test file sat in the step's range and red-on-base raised "NOT RED ON BASE" for a test the step never touched."""
+    import subprocess
+    import types
+
+    from fichero_builder import work
+    r = tmp_path / "r"
+    g = lambda *a: subprocess.run(["git", "-C", str(r), *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    subprocess.run(["git", "init", "-q", "-b", "integration", str(r)], check=True)
+    for k, v in (("user.name", "t"), ("user.email", "t@t")):
+        g("config", k, v)
+    g("commit", "-q", "--allow-empty", "-m", "old")
+    old = g("rev-parse", "HEAD")
+    g("commit", "-q", "--allow-empty", "-m", "landed since")
+    newer = g("rev-parse", "HEAD")
+    g("update-ref", "refs/remotes/origin/integration", newer)
+    g("commit", "-q", "--allow-empty", "-m", "the step")
+    head = g("rev-parse", "HEAD")
+    g("update-ref", "refs/heads/integration", old)  # the engine repo's local branch lags origin
+    a = types.SimpleNamespace()
+    assert work.check_since(a, str(r), "integration", head) == newer
+    assert work.check_since(a, str(r), "integration") == old, "no head: the local branch, as before"
+    g("update-ref", "refs/remotes/origin/integration", head + "~0")
+    g("checkout", "-q", "-b", "other", old)
+    g("commit", "-q", "--allow-empty", "-m", "not on the head")
+    g("update-ref", "refs/remotes/origin/integration", g("rev-parse", "HEAD"))
+    assert work.check_since(a, str(r), "integration", head) == old, "an origin tip the head does not hold is not the base"

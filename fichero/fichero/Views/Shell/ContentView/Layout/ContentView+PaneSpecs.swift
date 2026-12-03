@@ -205,8 +205,10 @@ extension ContentView {
                     // `PaneList.splittingLeaf` the Workspaces menu already uses —
                     // instead of duplicating this leaf's own rendered content.
                     splitLeaf: { id, axis, kind in
+                        let before = kind.map { activePaneList.leafIDs(of: $0) } ?? []
                         activePaneList = activePaneList.splittingLeaf(id, axis: axis, adding: kind)
                         paneListDidChange()
+                        showSplitView(of: kind, before: before)
                     }
                 ),
                 // ONE CODE PATH (2026-09-20 ruling, slice B): the pane's OWN id — a leaf's or a
@@ -330,6 +332,10 @@ extension ContentView {
                 let switcher = PaneKindSwitcher(
                     slotId: "pane-\(keyPath)-\(kind.rawValue)",
                     switchKind: { specKind in changeKind(id, paneKind(specKind)) },
+                    switchView: { specKind, view in
+                        changeKind(id, paneKind(specKind))
+                        showPaneView(view, of: specKind, in: id)
+                    },
                     currentKind: paneSpecKind(kind)
                 )
                 leaf = AnyView(leaf.environment(\.paneKindSwitcher, switcher))

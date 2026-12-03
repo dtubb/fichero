@@ -354,10 +354,8 @@ def merge_entities_impl(
     `_repoint_claim_entity_references`, so the two repointing sites can't
     drift on which fields exist). Without this, a claim keeps naming a
     now-soft-deleted entity in one of these fields after the merge, even
-    though `entity_ids` was corrected. There is no `object_entity_id` field
-    to repoint (the object is free-text `object_phrase`/`svo_object`, never
-    a resolved entity id) — nothing invented here that the model doesn't
-    already declare.
+    though `entity_ids` was corrected. `object_entity_id` is in
+    ``CLAIM_ENTITY_ID_FIELDS`` and is repointed with the others (#6756).
 
     Deliberately UNCHANGED by a merge (creative-director ruling, #4859): a
     claim's ``subject_canonical`` and ``text``. A merge says two records are

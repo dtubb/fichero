@@ -69,6 +69,8 @@ def _installed(monkeypatch: pytest.MonkeyPatch):
     """Most tests here exercise the geometry/dispatch shape, not the honest-
     absence path (that gets its own tests below) — default to "installed"."""
     monkeypatch.setattr(kraken_runtime, "is_installed", lambda: True)
+    # The cross shim imports kraken, which a test machine need not have; the seam tests are about threads and locks.
+    monkeypatch.setattr(kraken_runtime, "_shim_cross_for_2d", lambda: None)
 
 
 # --- the shape itself: no venv, no pip, no subprocess, no fork -------------
@@ -181,6 +183,7 @@ def test_the_throttle_never_leaks_onto_the_callers_thread(monkeypatch: pytest.Mo
 
     monkeypatch.setattr(kraken_runtime, "is_installed", lambda: True)
     monkeypatch.setattr(kraken_runtime, "assert_memory_available_for_kraken", lambda: None)
+    monkeypatch.setattr(kraken_runtime, "_shim_cross_for_2d", lambda: None)  # the seam under test needs no kraken package
     seen: dict[str, object] = {}
 
     def op() -> str:
@@ -207,6 +210,7 @@ def test_the_throttle_never_leaks_onto_the_callers_thread(monkeypatch: pytest.Mo
 
 def test_an_error_inside_the_seam_reaches_the_caller(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(kraken_runtime, "is_installed", lambda: True)
+    monkeypatch.setattr(kraken_runtime, "_shim_cross_for_2d", lambda: None)  # the seam under test needs no kraken package
     monkeypatch.setattr(kraken_runtime, "assert_memory_available_for_kraken", lambda: None)
 
     def op() -> None:
@@ -220,6 +224,7 @@ def test_the_seam_serializes_concurrent_calls(monkeypatch: pytest.MonkeyPatch) -
     """One Kraken call runs at a time — two pages must never double the
     memory (the maintainer's "never peg the machine" rule)."""
     monkeypatch.setattr(kraken_runtime, "assert_memory_available_for_kraken", lambda: None)
+    monkeypatch.setattr(kraken_runtime, "_shim_cross_for_2d", lambda: None)  # the seam under test needs no kraken package
     order: list[tuple[str, str, float]] = []
 
     def make_op(tag: str):
@@ -299,6 +304,7 @@ def test_memory_guard_refuses_before_any_kraken_or_torch_import(
     """A refused call must cost nothing: no kraken/torch import may happen
     on the way to the refusal (#4987)."""
     monkeypatch.setattr(kraken_runtime, "is_installed", lambda: True)
+    monkeypatch.setattr(kraken_runtime, "_shim_cross_for_2d", lambda: None)  # the seam under test needs no kraken package
     monkeypatch.delitem(sys.modules, "torch", raising=False)
     monkeypatch.delitem(sys.modules, "kraken", raising=False)
 

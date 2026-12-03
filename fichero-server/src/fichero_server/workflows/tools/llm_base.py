@@ -690,6 +690,9 @@ def _write_segment_reading(
         db, document_id=document_id, readings=[(segment_target["segment_id"], cleaned)],
         artifact_id=artifact_id, run_id=task_id, kind=kind,
         level=tool_config.reading_level if tool_config.reading_kind else None, library_path=library_path,
+        # A step that reads text names the reading it read; a picture reader (no reading kind) read no reading (#7112).
+        derived_from=({segment_target["segment_id"]: segment_target["input_reading_id"]}
+                      if tool_config.reading_kind and segment_target.get("input_reading_id") else None),
     )
 
 

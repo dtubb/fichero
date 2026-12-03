@@ -12,11 +12,16 @@ on:
 
 jobs:
   claude:
+    # Owner 2026-11-30: only the owner's own text starts Claude. A comment, review or issue by anyone else never runs it
+    # (a public repo: anyone can write @claude, and the run uses the owner's token on text they wrote).
     if: |
+      (github.event.comment.user.login == 'dtubb' || github.event.review.user.login == 'dtubb' || (github.event_name == 'issues' && github.event.issue.user.login == 'dtubb')) &&
+      (
       (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
       (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
       (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
       (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: read

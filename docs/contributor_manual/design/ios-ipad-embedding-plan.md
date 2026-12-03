@@ -2,6 +2,10 @@
 
 # iOS / iPad Engine Embedding Feasibility Plan
 
+> **Historical (marked 2026-12-01).** A research note of 2026-07-06 (#105, #2096). The iPhone and iPad app is owned by
+> `../specs/ui/iphone-ipad.md`, which does not yet say whether an iPad embeds any of the engine; the master plan
+> (`../roadmap/master-plan-2026-11-28.md`, section 1) keeps iPhone and iPad after 1.0.
+
 Status: research only for #105 / #2096. This is a grounded survey of the current backend and packaging surface, not an implementation commitment.
 
 Date: 2026-07-06

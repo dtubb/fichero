@@ -153,3 +153,60 @@ def test_a_live_check_key_that_differs_from_the_pinned_copy_is_named(tmp_path):
     assert w.startswith("[check].swift_test_target differs from the pinned pinned-abcdef1") and '"FicheroTests"' in w and "pinned null" in w
     (pins / "harness.toml").write_text('[check]\nswift_test_target = "FicheroTests"\nparallel = 2\n')
     assert check_tool.live_vs_pinned(tmp_path, "abcdef1234") == [] and check_tool.live_vs_pinned(tmp_path, "0000000") == []
+
+
+def test_a_landing_of_rules_or_docs_alone_is_never_followed(repos):
+    """2026-11-27 12:14:55: a config-only commit landed, the loop followed it and re-execed, and train 120535 was lost."""
+    eng, live, rules = repos
+    (live / "harness.toml").write_text(rules + "[loop]\nfollow_landed = true\n")
+    assert queue.follow_landed(live, out=lambda s: None).startswith("followed")
+    (eng / "harness.toml").write_text(rules + "# a config-only change\n")
+    (eng / "docs.md").write_text("words\n")
+    g(eng, "add", "."), g(eng, "commit", "-qm", "config and docs only")
+    assert queue.follow_landed(live, out=lambda s: None) == "" and g(live, "rev-parse", "HEAD") != g(eng, "rev-parse", "integration")
+
+
+def test_the_loop_neither_follows_nor_re_execs_while_a_train_runs(monkeypatch):
+    import threading
+    stop = threading.Event()
+    t = threading.Thread(target=stop.wait, daemon=True)
+    t.start()
+    monkeypatch.setattr(queue, "TRAIN_THREAD", [t])
+    monkeypatch.setattr(queue, "FOLLOWED_AT", [0.0])
+    monkeypatch.setattr(queue, "code_mark", lambda root: ("new",))
+    assert queue.train_running() and not queue.follow_due()
+    assert not queue.restart_due(("old",), "/r", {}, (), followed=True), "after the train's result, not during it"
+    stop.set()
+    t.join()
+    assert queue.follow_due() and queue.restart_due(("old",), "/r", {}, (), followed=True)
+
+
+def test_a_checkout_moved_by_hand_to_the_landed_tip_counts_as_followed_so_running_chains_never_hold_the_re_exec(repos):
+    """2026-11-27 16:51-18:00: the manager moved builder-live to the landed tip by hand. No `followed` was set, so the re-exec waited
+    for a tick with no chain running; with steps always in their checks it never came, and the drain held new chains for an hour."""
+    eng, live, rules = repos
+    g(live, "fetch", "-q", "origin"), g(live, "checkout", "-q", "--detach", "origin/integration")  # the hand move
+    assert queue.follow_landed(live, out=lambda s: None).startswith("followed")
+    assert [r["state"] for r in journal.read() if r["event"] == "loop"] == ["followed"]
+    assert queue.follow_landed(live, out=lambda s: None) == "", "once per tip"
+    busy = {"c": types.SimpleNamespace(done=lambda: False)}  # a chain in its check
+    assert queue.restart_due(("old",), live, busy, followed=True), "followed: a running chain does not hold the re-exec"
+
+
+def test_a_follow_within_follow_min_s_of_the_last_waits_for_its_time_and_follow_now_forces_it(repos):
+    """Manager 2026-11-27: four follows in 24 min each reset every check queue. One follow per [loop].follow_min_s from the last; a
+    held tip is followed once the time is up; `follow.now` forces it."""
+    import os
+    eng, live, rules = repos
+    (live / "harness.toml").write_text(rules + "[loop]\nfollow_landed = true\nfollow_min_s = 1800\n")
+    (journal.STATE / "follow.at").touch()  # a follow ten seconds ago
+    assert queue.follow_landed(live, out=lambda s: None) == "", "too soon: held"
+    assert g(live, "rev-parse", "HEAD") != g(eng, "rev-parse", "integration") and not (journal.STATE / "follow.tip").exists()
+    old = (journal.STATE / "follow.at").stat().st_mtime - 1801
+    os.utime(journal.STATE / "follow.at", (old, old))
+    assert queue.follow_landed(live, out=lambda s: None).startswith("followed"), "the time is up: the held tip is followed"
+    (eng / "fichero-builder" / "fichero_builder" / "x.py").write_text("newer = 3\n")
+    g(eng, "commit", "-qam", "c")
+    assert queue.follow_landed(live, out=lambda s: None) == "", "the follow just now holds the next landing"
+    (journal.STATE / "follow.now").touch()
+    assert queue.follow_landed(live, out=lambda s: None).startswith("followed") and not (journal.STATE / "follow.now").exists(), "forced, once"

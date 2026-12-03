@@ -16,7 +16,8 @@ import shlex
 
 ALLOWLIST_NAME = re.compile(r"KNOWN|ALLOW|EXEMPT", re.I)  # ponytail: by name; a REQUIRED_* list or a ratchet BASELINE never matches
 # a JSON allowlist by its kind of file, never a name pattern (review: a release_size_baseline.json key removed reads as a first run, looser)
-ALLOWLIST_JSON = re.compile(r"(_known_gaps|_allowlist)\.json$")
+ALLOWLIST_JSON = re.compile(r"(_known_gaps|_allowlist|(^|/)check_\w+_baseline)\.json$")  # a guard's baseline (check_<x>_baseline.json) too:
+# fewer entries accepted is stricter (2026-11-27, seg-finish #7077: its shrunk check_spec_app_evidence_baseline.json was thrown away)
 
 
 def _literal_items(node) -> list[tuple[str, str]] | None:
@@ -50,9 +51,21 @@ def _py_only_removed(before: str, after: str) -> bool:
         if not ax or not ay or ax[:2] != ay[:2] or not ALLOWLIST_NAME.search(ax[0]) or type(ax[2]) is not type(ay[2]):
             return False
         old, new = _literal_items(ax[2]), _literal_items(ay[2])
-        if old is None or new is None or len(new) >= len(old) or any(e not in old for e in new):
+        if old is None or new is None or len(new) > len(old) or len({k for k, _ in new}) != len(new):  # a repeated key: the later one wins, whatever the first says
+            return False
+        cut = _cut_counts(ax[2], ay[2])  # #7166: a ratchet count cut to a smaller int is stricter too
+        if any(e not in old and e not in cut for e in new) or (len(new) == len(old) and not cut):
             return False
     return True
+
+
+def _cut_counts(old, new) -> set[tuple[str, str]]:
+    """(key dump, value dump) of the new dict literal's entries that kept their key and went from one int to a smaller non-negative int."""
+    if not (isinstance(old, ast.Dict) and isinstance(new, ast.Dict)) or None in old.keys or None in new.keys:
+        return set()
+    was = {ast.dump(k): v.value for k, v in zip(old.keys, old.values, strict=True) if isinstance(v, ast.Constant) and type(v.value) is int}
+    return {(ast.dump(k), ast.dump(v)) for k, v in zip(new.keys, new.values, strict=True)
+            if isinstance(v, ast.Constant) and type(v.value) is int and 0 <= v.value < was.get(ast.dump(k), -1)}
 
 
 def _json_subset(new, old) -> bool:
@@ -67,7 +80,7 @@ def _json_subset(new, old) -> bool:
 def allowlist_only_removed(path: str, before: str, after: str) -> bool:
     """`allowlist-entries-only-removed`: the file's only change is entries removed from an allowlist (a Python guard: top-level
     literals assigned to a KNOWN/ALLOW/EXEMPT name; a `*_known_gaps.json` or `*_allowlist.json`), none added, every other statement
-    and every kept entry identical. Comments are free (the AST ignores them). `before` is the PINNED copy, never the lane's merge base."""
+    and every kept entry identical; in a Python dict literal an entry may instead keep its key and have its int count cut (#7166). Comments are free (the AST ignores them). `before` is the PINNED copy, never the lane's merge base."""
     if path.endswith(".py"):
         return _py_only_removed(before, after)
     if path.endswith(".json") and ALLOWLIST_JSON.search(path):

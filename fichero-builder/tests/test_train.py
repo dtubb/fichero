@@ -91,6 +91,21 @@ def test_the_cfg_and_when_a_train_is_due():
         train.load({"train": {"min_steps": 0}})
 
 
+def test_when_a_train_is_due_follows_the_green_share_of_the_recent_trains():
+    """Speed idea 12 (#6589): min_steps and max_wait_min are scaled by 2**(1 - 2 * green share of the last results): all green
+    starts a train at half of each, all red waits for twice (min_steps never past max_steps, never under 1)."""
+    cfg = train.load({})  # min_steps 4, max_steps 6, max_wait_min 45
+    assert train.due([0, 1], 10, cfg, recent=["green", "conflict"]), "all green: two of four"
+    assert not train.due([0], 10, cfg, recent=["green"])
+    assert train.due([0], 23 * 60, cfg, recent=["green"]), "all green: half of 45 min"
+    assert not train.due(list(range(5)), 10, cfg, recent=["red", "timeout"]), "all red: eight, capped at six"
+    assert train.due(list(range(6)), 10, cfg, recent=["red", "error"])
+    assert not train.due([0], 89 * 60, cfg, recent=["red"]), "all red: up to twice 45 min"
+    assert train.due([0, 1, 2, 3], 10, cfg, recent=["green", "red"]), "half green: as set"
+    assert not train.due([0, 1, 2], 10, cfg, recent=["green", "red"])
+    assert train.due([0], 10, train.load({"train": {"min_steps": 1}}), recent=["green"]), "never under one"
+
+
 def test_the_rungs_follow_what_the_steps_changed():
     def ui(files):
         return any("Segment" in f for f in files)
@@ -499,3 +514,190 @@ def test_a_swift_run_the_runner_could_not_run_is_tried_once_on_another_runner():
     from fichero_builder import check_tool
     assert check_tool.other_runner(check_tool.Config(build_remote="imac:/g1", remotes=("imac:/g1", "air:/g"))) == "air:/g"
     assert check_tool.other_runner(check_tool.Config(build_remote="imac:/g1")) == "imac:/g1", "no other: the same one, once more"
+
+
+def test_two_steps_that_both_regenerate_the_identity_ride_one_train_with_the_identity_re_baked_and_no_send_back(tmp_path, monkeypatch):
+    """2026-11-26/27 (kg-store 3.1, kg-readable 2.3, files-batch): each was sent back for a conflict in only the generated contract
+    identity, a worker round and a whole new train each. The train side is taken and re-baked into the merge, one `rebake` row."""
+    import subprocess as sp
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r = tmp_path / "r"
+    r.mkdir()
+    g = lambda *a: sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    gen = "fichero-server/src/fichero_server/api/contract_identity_generated.py"
+    (r / gen).parent.mkdir(parents=True)
+    (r / gen).write_text("ID = 'base'\n")
+    (r / "a.txt").write_text("a\n"), (r / "b.txt").write_text("b\n")
+    g("init", "-q", "-b", "integration"), g("add", "."), g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+
+    def step(name, src):
+        g("checkout", "-qb", name, base)
+        (r / src).write_text(f"{name} changed\n")
+        (r / gen).write_text(f"ID = '{name}'\n")
+        g("commit", "-qam", name)
+        return g("rev-parse", "HEAD")
+    ha, hb = step("sa", "a.txt"), step("sb", "b.txt")
+    g("checkout", "-q", "integration")
+    baked = []
+
+    def rebake(merged):
+        baked.append(merged)
+        return {gen: "ID = 'sa+sb'\n"}
+    cand, bad = train.git_merge(str(r), base, [ha, hb], "refs/train/t-1", (gen,), rebake, "t")
+    assert bad == {} and len(baked) == 1, "no send-back"
+    assert g("show", f"{cand}:{gen}") == "ID = 'sa+sb'" and g("show", f"{cand}:a.txt") == "sa changed" and g("show", f"{cand}:b.txt") == "sb changed"
+    rows = [x for x in journal.read() if x.get("event") == "rebake"]
+    assert len(rows) == 1 and rows[0]["ok"] and rows[0]["files"] == [gen]
+    # any other conflicted path still sends the step back; so does a re-bake that cannot run
+    g("checkout", "-qb", "sc", base)
+    (r / "a.txt").write_text("sc too\n"), (r / gen).write_text("ID = 'sc'\n")
+    g("commit", "-qam", "sc")
+    hc = g("rev-parse", "HEAD")
+    g("checkout", "-q", "integration")
+    assert hc in train.git_merge(str(r), base, [ha, hc], "refs/train/t-2", (gen,), rebake, "t")[1]
+    assert hb in train.git_merge(str(r), base, [ha, hb], "refs/train/t-3", (gen,), lambda m: None, "t")[1]
+
+
+def test_a_single_step_train_red_on_new_cases_that_pass_alone_and_on_a_rerun_lands_with_one_flaky_row(tmp_path, monkeypatch):
+    """train-20261127-082731: ios-nav/nav-3 alone was green on the 8 new cases and the train ended 'unresolved', 25 minutes for
+    nothing, and the same flake next train. Green again on the full candidate: flaky; the train lands, one `flaky` row."""
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    calls = []
+
+    def rung(name, cand, only=()):
+        calls.append((name, cand, tuple(only)))
+        if name == "swift-tests" and not only and len([c for c in calls if c[0] == "swift-tests"]) == 1:
+            return False, "RED: 1 case(s) fail on the candidate and pass on the base b1\nfailing: NavTests.testBack()\n"
+        return True, "ok"
+    r = train.run_train([{"key": "ios-nav/nav-3", "head": "n3"}], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                        rungs_for=lambda hs: ["build", "swift-tests"], tid="t1", touches_swift=lambda h: True)
+    assert r.result == "green" and r.landed == ["ios-nav/nav-3"] and not r.back
+    assert [c for c in calls if c[2]] == [("swift-tests", "n3", ("NavTests.testBack()",))] * 2, "alone, then once more on the candidate"
+    rows = [x for x in journal.read() if x.get("event") == "flaky"]
+    assert len(rows) == 1 and rows[0]["cases"] == ["NavTests.testBack()"] and rows[0]["train"] == "t1"
+    assert "NavTests.testBack()" in train.flaky_seen([]), "listed: counted like a base red in later trains"
+    for t in range(3):
+        train.flaky_passed(float("inf"))
+    assert train.flaky_seen([]) == set(), "three trains in a row without it failing: off the list"
+
+
+def test_new_cases_red_alone_green_but_red_again_on_the_candidate_stay_unresolved(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+
+    def rung(name, cand, only=()):
+        bad = name == "swift-tests" and "+" in cand  # only the two together fail
+        return (not bad), ("RED: 1 case(s)\nfailing: NavTests.testBack()\n" if bad else "ok")
+    r = train.run_train([{"key": "l/a", "head": "a"}, {"key": "l/b", "head": "b"}], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                        rungs_for=lambda hs: ["swift-tests"], tid="t2", touches_swift=lambda h: True)
+    assert r.result == "unresolved" and not r.landed and not [x for x in journal.read() if x.get("event") == "flaky"]
+
+
+def test_base_reds_are_named_kept_with_their_first_seen_time_alerted_once_after_two_hours_and_cleared_when_they_pass(tmp_path, monkeypatch):
+    """2026-11-27: "7 failing case(s), every one failing on the base too" named none, so integration's own reds since 09:27 were unseen."""
+    import json as _json
+    import subprocess as sp
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    repo = tmp_path / "e"
+    (repo / "fichero/FicheroTests").mkdir(parents=True)
+    (repo / "fichero/FicheroTests/NavTests.swift").write_text("final class NavTests: XCTestCase {}\n")
+    g = lambda *a: sp.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True)  # noqa: E731
+    g("init", "-q"), g("add", "."), g("commit", "-qm", "x")
+    monkeypatch.setattr(train, "REPO", [str(repo)])
+    out = ("/x/NavTests.swift:12: error: -[FicheroTests.NavTests testBack] : XCTAssertEqual failed: (\"1\") is not equal to (\"2\")\n"
+           "Test Case '-[FicheroTests.NavTests testBack]' failed (0.1 seconds).\n")
+    cases = ["NavTests.testBack()", "PaneTests.testClose()"]
+    clock = [1000.0]
+    monkeypatch.setattr(train.time, "time", lambda: clock[0])
+    ok, said = train.against_base(cases, out, "b1", lambda: {"ok": False, "failing": cases}, ["FicheroTests/NavTests", "FicheroTests/PaneTests"])
+    assert ok
+    row = next(r for r in journal.read() if r.get("state") == "base-reds")
+    assert row["cases"] == cases and "NavTests.testBack()" in row["detail"]
+    d = _json.loads((journal.STATE / "base-reds.json").read_text())
+    assert d["NavTests.testBack()"]["first_seen"] == 1000.0 and "XCTAssertEqual failed" in d["NavTests.testBack()"]["line"]
+    assert not [r for r in journal.read() if r.get("event") == "alert"], "not two hours yet"
+    clock[0] += 2 * 3600 + 1
+    for _ in range(2):
+        train.against_base(cases, out, "b2", lambda: {"ok": False, "failing": cases}, ["FicheroTests/NavTests", "FicheroTests/PaneTests"])
+    alerts = [r for r in journal.read() if r.get("event") == "alert"]
+    assert len(alerts) == 1 and "NavTests.testBack()" in _json.dumps(alerts[0]), "ONE alert"
+    brief = (journal.STATE / "base-reds-brief.md").read_text()
+    assert "`NavTests.testBack()` in `fichero/FicheroTests/NavTests.swift`: " in brief and "XCTAssertEqual failed" in brief
+    train.against_base(["PaneTests.testClose()"], out, "b3", lambda: {"ok": False, "failing": ["PaneTests.testClose()"]}, ["FicheroTests/NavTests", "FicheroTests/PaneTests"])
+    assert set(_json.loads((journal.STATE / "base-reds.json").read_text())) == {"PaneTests.testClose()", "_alerted"}, "NavTests passed on b3: cleared"
+    train.against_base(["X.y()"], out, "b4", lambda: {"ok": False, "failing": ["X.y()"]}, ["FicheroTests/X"])
+    assert "PaneTests.testClose()" in _json.loads((journal.STATE / "base-reds.json").read_text()), "a base that did not run its suite clears nothing"
+
+
+def test_the_rebake_tree_is_writable_by_the_generators_and_a_failed_rebake_row_names_its_command(tmp_path, monkeypatch):
+    """2026-11-27 10:46 (train-20261127-104519, head 0529f382): `the re-bake did not run`. The scratch tree is the owner's checkout,
+    read-only to the jailed worker, so sync_openapi_schema.sh could not write tests/contracts/openapi.json; the row said nothing more."""
+    import os
+    import subprocess as sp
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    tree = tmp_path / "tree"
+    (tree / "fichero-server/tests/contracts").mkdir(parents=True)
+    spec = tree / "fichero-server/tests/contracts/openapi.json"
+    spec.write_text("{}")
+    for d, _dirs, files in os.walk(tree):  # what the jailed worker meets: nothing of it is its own to write
+        for f in files:
+            os.chmod(os.path.join(d, f), 0o444)
+    for d, _dirs, _files in sorted(os.walk(tree), reverse=True):
+        os.chmod(d, 0o555)
+    with pytest.raises(PermissionError):
+        spec.write_text('{"x": 1}')
+    train._writable(str(tree))
+    spec.write_text('{"x": 1}')
+    (spec.parent / "new.json").write_text("{}")
+    assert spec.read_text() == '{"x": 1}'
+    # a re-bake whose command fails says which and why in the row; the conflict stands
+    r = tmp_path / "r"
+    r.mkdir()
+    g = lambda *a: sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    gen = "gen.py"
+    (r / gen).write_text("ID = 'base'\n")
+    g("init", "-q", "-b", "integration"), g("add", "."), g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    heads = []
+    for name in ("sa", "sb"):
+        g("checkout", "-qb", name, base)
+        (r / gen).write_text(f"ID = '{name}'\n")
+        g("commit", "-qam", name)
+        heads.append(g("rev-parse", "HEAD"))
+    g("checkout", "-q", "integration")
+
+    def rebake(merged):
+        rebake.why = "the re-bake's command 2 failed (exit 1): bash sync_openapi_schema.sh: PermissionError: openapi.json"
+        return None
+    _cand, bad = train.git_merge(str(r), base, heads, "refs/train/t-9", (gen,), rebake, "t")
+    assert heads[1] in bad
+    row = [x for x in journal.read() if x.get("event") == "rebake"][-1]
+    assert not row["ok"] and "command 2 failed" in row["detail"] and "PermissionError" in row["detail"]
+
+
+def test_a_rungs_facts_are_its_own_thread_s_so_the_swift_selection_never_replaces_the_whole_tests_dirs():
+    """train-20261201-214411: the Swift chain and whole-tests ran at once over one shared `rung.last`; the Swift selection replaced
+    the whole-tests dirs, so the row named no dirs and all 6 green steps that owed them were held back as not run."""
+    import threading
+    facts = threading.local()
+
+    def rung():
+        pass
+    rung.facts = facts
+    rows, gate = {}, threading.Barrier(2)
+
+    def go(name, said):
+        facts.last = said
+        gate.wait()  # both have set their facts before either reads
+        rows[name] = train._row(rung, name, True, "", 1.0, "train", "c")
+    ts = [threading.Thread(target=go, args=("whole-tests", {"dirs": ["fichero-builder/tests"]})),
+          threading.Thread(target=go, args=("swift-tests", {"selection": "whole: more than 150 suites"}))]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert rows["whole-tests"]["dirs"] == ["fichero-builder/tests"] and "selection" not in rows["whole-tests"]
+    assert rows["swift-tests"]["selection"] == "whole: more than 150 suites" and "dirs" not in rows["swift-tests"]

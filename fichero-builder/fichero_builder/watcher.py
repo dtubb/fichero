@@ -4,6 +4,8 @@ decide handoff, park, alert or nothing. Plain functions, no process control here
 Caps come from `harness.toml [spend]`; a missing cap or an unknown price REFUSES to start (audit 2026-11-01 H6)."""
 from __future__ import annotations
 
+import re
+
 import json
 import tomllib
 from dataclasses import dataclass, field
@@ -86,6 +88,9 @@ def price_for(model: str, spend: Spend):
     """[in, out] for the model: an exact key, else the longest key the model name contains; None if unknown."""
     if model in spend.prices:
         return spend.prices[model]
+    model = re.sub(r"\[[^\]]*\]$", "", model)  # 2026-11-27: `claude-fable-5-2[1m]` is claude-fable-5-2 with a 1M context: its rates
+    if model in spend.prices:
+        return spend.prices[model]
     hits = sorted((k for k in spend.prices if k and k in model), key=len)
     return spend.prices[hits[-1]] if hits else None
 
@@ -109,6 +114,27 @@ def spent_week(rows: list[dict], provider: str, now_ts: str) -> float:
     wk = week_of(now_ts)
     return sum(float(r.get("usd", 0)) for r in rows
                if r.get("event") == "cost" and r.get("provider") == provider and week_of(r.get("ts", "")) == wk)
+
+
+def price_key(model: str) -> str:
+    return re.sub(r"\[[^\]]*\]$", "", model)
+
+
+def price_message(model: str) -> str:
+    return (f"harness.toml [spend].prices has no price for {model!r}: add `{price_key(model)} = [<in>, <out>]` (USD per million "
+            "tokens); no session on it starts")
+
+
+def price_problems(root) -> list[tuple[str, str]]:
+    """[(model, message)] for each Claude Code model a [models] role names that [spend].prices cannot price (2026-11-27: the role
+    maintainer-fable moved to claude-fable-5-2[1m] with no price, and three lanes died 'gone' three times each)."""
+    from fichero_builder import models
+    spend, mdl = load(root), models.load(root)
+    out = {}
+    for role, row in mdl.items():
+        if isinstance(row, dict) and row.get("provider") == "claude-code" and row.get("model") and price_for(row["model"], spend) is None:
+            out[row["model"]] = price_message(row["model"])
+    return sorted(out.items())
 
 
 def refusals(spend: Spend, kind: str, model: str, provider: str = "") -> list[str]:

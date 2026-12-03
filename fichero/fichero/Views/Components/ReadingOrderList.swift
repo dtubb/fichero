@@ -31,6 +31,8 @@ struct ReadingOrderList: View {
     var rowAccessory: ((String) -> AnyView)?
     /// What a row shows under its words: the Segments pane's other readings (#6492); nil shows nothing more.
     var rowFooter: ((String) -> AnyView)?
+    /// The order menu's state, shared with the pane head's Pane Options ▸ Order ▸ (#6741); nil: the picker's own.
+    var orderMenu: ReadingOrderPickerModel?
 
     @Environment(ReadingOrderService.self) var service: ReadingOrderService?
     @Environment(SegmentService.self) var segmentService: SegmentService?
@@ -45,7 +47,7 @@ struct ReadingOrderList: View {
         store: ReadingOrderStore? = nil, onOpen: ((String) -> Void)? = nil, opens: ((String) -> Bool)? = nil,
         rowLabel: ((String, Int) -> String)? = nil, onSelected: (([String]) -> Void)? = nil, nests: Bool = false,
         filter: SegmentsFilter.Result? = nil, rowAccessory: ((String) -> AnyView)? = nil,
-        rowFooter: ((String) -> AnyView)? = nil
+        rowFooter: ((String) -> AnyView)? = nil, orderMenu: ReadingOrderPickerModel? = nil
     ) {
         self.documentId = documentId
         self.parentSegmentId = parentSegmentId
@@ -58,6 +60,7 @@ struct ReadingOrderList: View {
         self.filter = filter
         self.rowAccessory = rowAccessory
         self.rowFooter = rowFooter
+        self.orderMenu = orderMenu
         // A store handed in (a preview's) is used as is; otherwise the library's service makes one.
         _store = State(initialValue: store)
     }
@@ -73,19 +76,23 @@ struct ReadingOrderList: View {
     /// Whether the list itself has keyboard focus: its ⌥⌘ keys exist only then, so with the Reader
     /// focused the same keys reach the Reader's caret line (`ReaderLineMove`), not this list.
     @FocusState var listFocused: Bool
-    /// The line being renamed in place (Return, Finder style; Step 1.25) and the words typed so far.
+    /// The row being renamed in place (Return or a slow click, Finder style; Step 1.25) and the words typed so far.
     @State var renaming: String?
     @State var draft = ""
     @FocusState var renameFocused: Bool
     /// The region a drag is over (a drop target) and the row a drop would land above (an insertion line).
-    @State var dropTarget: String?
-    @State var insertBefore: String?
+    @State var indicator = OrderDrop.Indicator()
+    /// The row a drag started on.
+    @State var dragging: String?
+    var dropTarget: String? { indicator.onto }
+    var insertBefore: String? { indicator.before }
 
     var body: some View {
         VStack(spacing: 0) {
             if let store, !store.orders.isEmpty, !(hidesWhenEmpty && store.shown.isEmpty) {
                 // Which order, new orders and flows, Previous / Next (#5160).
-                ReadingOrderPicker(documentId: documentId, store: store, selection: Binding(get: { selection }, set: { selection = $0 }))
+                ReadingOrderPicker(documentId: documentId, store: store, selection: Binding(get: { selection }, set: { selection = $0 }),
+                                   model: orderMenu)
                 Divider()
             }
             if let store, !store.shown.isEmpty {
@@ -106,12 +113,13 @@ struct ReadingOrderList: View {
                 // Shift+Up/Down add the next row to the shared selection (#6457); plain arrows stay the list's own.
                 .onKeyPress(.upArrow, phases: .down) { press in optionMove(.upward, press) ?? extend(-1, press, store: documentStore) }
                 .onKeyPress(.downArrow, phases: .down) { press in optionMove(.downward, press) ?? extend(1, press, store: documentStore) }
-                // Return renames the one selected line in place; a double-click reveals (Step 1.25).
+                // Return renames the one selected row in place; a double-click reveals (Step 1.25).
+                // ⌥⌘⇞ / ⌥⌘⇟: to the start / end of the level (the keys of the buttons that were here).
+                .onKeyPress(.pageUp, phases: .down) { press in optionMove(.toStart, press) ?? .ignored }
+                .onKeyPress(.pageDown, phases: .down) { press in optionMove(.toEnd, press) ?? .ignored }
                 .onKeyPress(.return, phases: .down) { _ in beginRename(selection) }
                 // Tab and Shift-Tab indent and outdent the selected rows in the nested list (#6476).
                 .onKeyPress(keys: [.tab, KeyEquivalent("\u{19}")], phases: .down) { press in indent(press) }
-                Divider()
-                keyRow(store)
                 if let refusal = store.lastRefusal {
                     Text(refusal).font(.caption).foregroundStyle(.secondary).padding(4)
                 }
@@ -247,7 +255,8 @@ extension ReadingOrderList {
     /// ⌥↑ / ⌥↓ move the selected line one place, the same call as the Move buttons (Finder keeps plain arrows for the
     /// selection). Nil for any other chord, so the arrows keep their meaning.
     func optionMove(_ step: ReadingOrderMove.Step, _ press: KeyPress) -> KeyPress.Result? {
-        guard press.modifiers == .option, let store, let segmentId = selection else { return nil }
+        guard [.option, .command, [.command, .option]].contains(press.modifiers), let store, let segmentId = selection
+        else { return nil }
         Task { await record(store.move(segmentId, step: step), in: store) }
         return .handled
     }
@@ -260,7 +269,7 @@ extension ReadingOrderList {
         return .handled
     }
 
-    /// Return on the one selected line: edit its words in place (`OrderRename.begins`).
+    /// Return, or a slow click on its name, on the one selected row: edit its words or its name in place (`OrderRename.begins`).
     func beginRename(_ id: String? = nil) -> KeyPress.Result {
         guard renaming == nil, let id = id ?? selection,
               let words = OrderRename.begins(on: [segment(id)].compactMap { $0 }) else { return .ignored }
@@ -271,16 +280,16 @@ extension ReadingOrderList {
         return .handled
     }
 
-    /// Return (or a click away) in the field: record the words as the person's reading, through the one correction path.
+    /// Return (or a click away) in the field: a line's words are recorded as the person's reading, through the one
+    /// correction path; any other row's name is kept by `segment.rename` (`OrderRename.send`).
     func commitRename() {
         guard let id = renaming else { return }
         renaming = nil
-        guard let line = segment(id), let words = OrderRename.commit(draft, on: line), let segmentService else { return }
+        guard let row = segment(id), let segmentService else { return }
+        let typed = draft, actions = actionStore?.actionsService, steps = windowSteps
         Task {
-            do {
-                try await CorrectLine.send(line, words: words, segmentService: segmentService)
-            } catch {
-                createNote = "The line was not corrected: \(error.localizedDescription)"
+            if let note = await OrderRename.send(typed, on: row, segmentService: segmentService, actions: actions, steps: steps) {
+                createNote = note
             }
         }
     }
@@ -329,40 +338,9 @@ extension ReadingOrderList {
     }
 }
 
-// MARK: - Key rows and the step control
+// MARK: - Moves
 
 extension ReadingOrderList {
-    /// The keys, as buttons so they are discoverable and so the shortcuts have a home.
-    func keyRow(_ store: ReadingOrderStore) -> some View {
-        HStack(spacing: 8) {
-            stepButton("arrow.up.to.line", "Move to Start", .toStart, key: .pageUp, store)
-            stepButton("arrow.up", "Move Up", .upward, key: .upArrow, store)
-            stepButton("arrow.down", "Move Down", .downward, key: .downArrow, store)
-            stepButton("arrow.down.to.line", "Move to End", .toEnd, key: .pageDown, store)
-            Spacer()
-        }
-        .buttonStyle(.borderless)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .disabled(selection == nil)
-    }
-
-    func stepButton(
-        _ icon: String, _ title: String, _ step: ReadingOrderMove.Step,
-        key: KeyEquivalent, _ store: ReadingOrderStore
-    ) -> some View {
-        Button {
-            guard let segmentId = selection else { return }
-            Task { await record(store.move(segmentId, step: step), in: store) }
-        } label: {
-            Label(title, systemImage: icon).labelStyle(.iconOnly)
-        }
-        .accessibilityLabel(title)
-        .keyboardShortcut(ReadingOrderListKeys.shortcut(key, listFocused: listFocused))
-        .help("\(title) (⌥⌘\(Self.keyName(key)))")
-        .accessibilityIdentifier("readingOrder.\(title)")
-    }
-
     /// ⌘Z for the move just made.
     func record(_ auditId: String?, in store: ReadingOrderStore) {
         store.registerUndo(auditId: auditId, steps: windowSteps, actionsService: actionStore?.actionsService)
@@ -380,15 +358,6 @@ extension ReadingOrderList {
 
     func segment(_ segmentId: String) -> Segment? {
         segmentService.flatMap { SegmentStore.shared(for: $0).segments(documentId: documentId).first { $0.id == segmentId } }
-    }
-
-    static func keyName(_ key: KeyEquivalent) -> String {
-        switch key {
-        case .upArrow: "↑"
-        case .downArrow: "↓"
-        case .pageUp: "⇞"
-        default: "⇟"
-        }
     }
 }
 

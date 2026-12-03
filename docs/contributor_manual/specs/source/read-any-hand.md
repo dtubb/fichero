@@ -170,7 +170,7 @@ After Stage 0 the lane stands: the benchmark reruns on every adopted reader and 
   repository, and a guard refuses a commit that names one. A changed page list is a new version; figures of two
   versions are never shown in one column. *Test (to write):* test_blind_hands_manifest.py (a manuscript on both sides
   refuses; a missing licence refuses; a private id in the committed file refuses).
-- `hands.bench.learning-curve-at-five-points` — **[GAP]** (#5441 → #6967) per hand and configuration the round
+- `hands.bench.learning-curve-at-five-points` — **[PARTIAL]** (#5441 → #6967) per hand and configuration the round
   measures the page error with 0, 50, 100, 200 and 400 corrected lines from the adaptation pool. The subsets are
   nested (the 50 are among the 100, and so on) and drawn by a seed kept in the report, so two configurations learn
   from the same lines. A hand whose pool holds fewer lines than a point reports that point as "not measured: N lines
@@ -183,10 +183,13 @@ After Stage 0 the lane stands: the benchmark reruns on every adopted reader and 
   error, seconds a page, peak memory, the reference kind and the manifest version, with the commit and the seed. It
   holds no page text and no line picture of a hand that may not leave this Mac. *Test (to write):*
   test_blind_hands_report.py (the table's columns; a private hand's row carries figures and no text).
-- `hands.bench.blind-round-is-scored-once` — **[GAP]** (#5441 → #6968) each quarter a hand is added whose held-out
+- `hands.bench.blind-round-is-scored-once` — **[PARTIAL]** (#5441 → #6968) each quarter a hand is added whose held-out
   pages no configuration has been run on. Its first scoring is stamped blind with the commit it ran at; any later
-  scoring of that hand is stamped "not blind", and only blind rows count in a published comparison. *Test (to
-  write):* test_blind_round_once.py (a second scoring of the same hand and version is stamped not blind).
+  scoring of that hand is stamped "not blind", and only blind rows count in a published comparison. *Test:*
+  `fichero-server/tests/unit/scripts/test_blind_round_once.py` (a second scoring of the same hand and version is stamped not blind). **Built:**
+  `scripts/blind_hands/blind_round.py` keeps a ledger of scoring rows, stamps each by hand and manifest version, and
+  `published` keeps the blind rows. **Not built:** a round writing its rows to the ledger (it waits on the round
+  runner, `hands.bench.runs-as-a-standing-job`).
 - `hands.bench.runs-as-a-standing-job` — **[GAP]** (#5441 → #6968) after Stage 0 a round is a job in the one job model
   (`ui/activity-pane.md`), started on purpose or when a reader is adopted or a base is added, resumable, with its
   report kept on the model's node beside its evaluations (`distill.eval.stored-on-the-model-node`). It never runs in a
@@ -208,25 +211,27 @@ After Stage 0 the lane stands: the benchmark reruns on every adopted reader and 
 
 ### C. The held-out split in a working project
 
-- `hands.heldout.one-in-ten-silently` — **[GAP]** (#5441 → #6969) one in ten of a person's decisions is held out as
+- `hands.heldout.one-in-ten-silently` — **[PARTIAL]** (#5441 → #6969) one in ten of a person's decisions is held out as
   they work (owner 2026-11-21: one in ten is chosen per page for readings, so a page's lines are never in both
   training and test; per decision for names, pairs and claims). For readings the unit is the page: the first time a correction lands on a page the engine draws from a
   hash of the page id and a per-project salt, and a page drawn held-out has every line held out, then and later.
   Nothing in the app marks it, asks about it or changes what the person can do with it. A page a person names as
   held out (`distill.eval.held-out-checked-pages`) stays so; a page any adopted model was already trained on is never
   drawn. This is the automatic picker `training.set.held-out-picked-across-folder` asks for, with the share ruled.
-  *Test (to write):* test_held_out_one_in_ten.py (1,000 pages give 100 within the binomial band; the same page draws
-  the same way twice; a trained-on page is never drawn; no response of a correction route says which way it fell).
+  *Test:* `fichero-server/tests/unit/training/test_held_out_one_in_ten.py` (1,000 pages give 100 within the binomial band; the same page draws
+  the same way twice; a trained-on page is never drawn; no response of a correction route says which way it fell). **Built:** the draw on a person's first reading of a page (`training/held_out.py`), covered by that test file. Not built: the app-side acceptance.
 - `hands.heldout.fit-half-and-report-half` — **[GAP]** (#5441 → #6969) held-out pages are cut in two by the same
   hash. Calibration, thresholds and the noise band are fitted on the fit half only; every figure shown or published
   comes from the report half only. With fewer than two pages in either half the figure is "too few to say".
   *Test (to write):* test_held_out_two_halves.py (a fit never reads a report-half page; a figure never reads a
   fit-half page). **Not built:** the owner's answer (2026-11-22) replaces the threshold above: with fewer than 5 pages in either half the figure is "not enough checked yet", with no number.
-- `hands.heldout.every-builder-refuses` — **[GAP]** (#5441 → #6969) every builder of something a model learns from
+- `hands.heldout.every-builder-refuses` — **[PARTIAL]** (#5441 → #6969) every builder of something a model learns from
   refuses a held-out page: the Kraken and vision training sets (built, `training.set.held-out-never-trained`), the
   YOLO set, the rescoring tables of section F, prompt examples, and a set packed for another place. One function
-  answers "is this page held out" and a guard finds no builder that does not call it. *Test (to write):*
-  test_every_set_builder_refuses_held_out.py.
+  answers "is this page held out" and a guard finds no builder that does not call it. *Test:*
+  `fichero-server/tests/unit/training/test_every_set_builder_refuses_held_out.py`. **Built:** `training/held_out.py` `is_held_out`, asked by the Kraken
+  and vision sets, the YOLO set and the reasons job, with a guard over `training/`. **Not built:** the rescoring tables
+  of section F, prompt examples (no builder in the engine), and a set packed for another place.
 
 ### D. The two figures
 
@@ -259,29 +264,61 @@ error by `readers.bakeoff.time-and-memory-beside-error`. Those lines are theirs 
   probability beside the raw figure, and a refit never rewrites a reading: it is a new mapping with its date. This is
   the fit `distill.cascade.calibrated` routes on. *Test (to write):* test_calibration_fit.py (an over-confident fake
   reader is brought within 0.03; the fit never reads the report half).
+  **Built:** `training/calibration.py` pools a Kraken reader's character confidences (word: mean log-probability of
+  its characters; line: mean of its words), fits temperature scaling below 500 fit lines and isotonic from 500 on the
+  fit half's lines, and measures the error and ten-bin table on the report half's; below 20 fit lines no fit is made and
+  the row says how many more lines are needed, and from 20 to 99 it is marked a small sample with its fitted range. The
+  evaluation job writes the row on the reader's evaluation entry. The halves are `held_out.half_of`, a bit of the draw's
+  hash. *Test:* test_calibration_fit.py; test_evaluation_job.py (the row on the card). **Not built:** a reading carrying
+  the probability beside the raw figure (Step 1.3), the card showing the row, the vision readers' confidences, and the
+  report-half-only rule for every other published figure (`hands.heldout.fit-half-and-report-half`).
 - `hands.calib.four-bands-in-the-reader` — **[GAP]** (#5338 → #6972) the Reader tints each word by one of four bands
   of calibrated probability (trusted, likely, unsure, not read), with the bands' bounds and this hand's calibration
   error in the legend; one key moves to the next unsure word and one to the previous; the tint is a layer that can be
   turned off and is never the only signal (a mark as well as a colour). A reader with no fit shows no bands and says
   why. *Test (to write):* ReaderConfidenceBandsTests.swift (band from probability; no fit, no tint; the next-unsure
   command's order).
+  **Built:** `GET /api/segments/{id}/readings` gives a reading with character confidences `bands`: each word with its
+  raw figure, its probability through the newest fitted word mapping on the reader's card and its band (trusted from
+  0.95, likely from 0.80, else unsure; one table in `training/calibration.py`), with the fit's date, its error and the
+  bounds; no fit gives `calibrated: false` and "not calibrated yet". The Reader's Lines mode tints each word, marks it
+  with an underline, shows the legend, and View > Show Word Confidence turns the layer off. *Test:*
+  test_reading_carries_its_probability.py; ReaderConfidenceBandsTests.swift (written, not compiled or run).
+  **Not built:** the next-unsure and previous-unsure keys, the tint on the Reader's page text, and the card showing
+  the fit row.
+  **What the person sees.** *Opener:* the legend appears with the first calibrated reading the person opens in the
+  Reader, under that line; until then there is none. *Empty:* no calibrated reading (the reader has no fit): no tint,
+  and the line says "not calibrated yet". *Loading:* the words show untinted until the bands arrive with the
+  readings. *Error:* the bands cannot be fetched: the words show as plain text and one line says the confidence
+  could not be loaded. *Acceptance:* a calibrated reading shows every word in one of the four bands with its mark
+  and the legend (bounds, the fit's date and error); an uncalibrated one shows no tint and says why; a failed fetch
+  shows plain words and one line saying so, never a tint from an earlier reading. *Not built:* the error line (a
+  failed fetch shows the words untinted with no line).
 - `hands.calib.agreement-of-two-readers` — **[GAP]** (#5894 → #6973) where a line reader and a page-level vision
   model both read a page, their agreement per line (aligned by the one scorer) is stored as a second signal and
   fitted as the first is; the two are combined only by a fit on the fit half, never by a constant. A reading for the
   same page, model and prompt is reused, never run again. *Test (to write):* test_two_reader_agreement.py.
+  **Not built:** the agreement is computed on request by `GET /api/documents/{page_id}/disagreement` and not stored; no
+  fit takes it as a signal, none combines it with the first signal, and no reading is reused by page, model and prompt.
 
 ### F. The reader that learns a hand
 
-- `hands.adapter.per-hand-on-the-measured-base` — **[GAP]** (#5337 → #6974) a hand gets an adapter: the
+- `hands.adapter.per-hand-on-the-measured-base` — **[PARTIAL]** (#5337 → #6974) a hand gets an adapter: the
   measured-best base for its script fine-tuned on the hand's corrected lines, trained on this Mac or another place
   (`compute.job.*`), measured on the report half and adopted only past the noise band
   (`source.train.adopt-only-past-the-noise-band`). Its card carries the base, the line count, the curve point it
-  stands at and the calibration fit. *Test (to write):* test_hand_adapter_card.py.
+  stands at and the calibration fit. *Test (to write):* test_hand_adapter_card.py. **Built:** the adoption rule
+  only: `adopt_trained` sets a trained reader on the read step when its CER on the held-out pages beats the
+  downloadable reader's by more than the project's noise band
+  (`fichero-server/tests/unit/training/test_adopt_past_the_noise_band_5700.py`). **Not built:** the adapter card
+  (base, line count, curve point, calibration fit), choosing the measured-best base for a hand's script, and a
+  per-hand adapter; the trained reader is per project.
 - `hands.index.nearest-hand-starts-the-new-one` — **[GAP]** (#5341 → #6975) line pictures are embedded and a new
   hand starts from the adapter of the nearest known hand in the project (and, where shared, beyond it), not from its
   script label; the choice and its distance are on the reading's maker. The same vectors are
   `xcorpus.link.same-hand`'s. *Test (to write):* test_hand_index_start.py (two fake hands; a page nearer the second
-  starts from the second's adapter).
+  starts from the second's adapter). **Not built:** line-picture embeddings, a per-project
+  hand index, the nearest-hand choice and its distance on the reading's maker; a new hand is chosen by its script label.
 - `hands.context.the-corpus-rescoring` — **[GAP]** (#5337 → #6975) a line reader's candidate readings are rescored
   with the project's own formulae and name list (`kg/project-gazetteer-and-names.md`), built only from text a person
   accepted and never from a held-out page; the rescored reading names the table's version, and the raw reading is
@@ -291,6 +328,12 @@ error by `readers.bakeoff.time-and-memory-beside-error`. Those lines are theirs 
   model with a low-rank adapter) is trained on a large-memory Mac from a frontier teacher's readings that a person
   or a check passed (`distill.licence.teacher-terms`), asked by the page, and measured on the benchmark as any
   configuration is. *Test (to write):* test_vision_student_on_the_benchmark.py.
+  **Built:** a vision-language LoRA student (Qwen3-VL 8B by default) trained on Hugging Face Jobs from line pairs
+  and landed as an MLX model (`training/hf_vision_lora_train.py`, `training/mlx_landing.py`, covered by
+  test_vision_lora_trainer.py and test_vision_student_lands.py); its pairs are one line picture and the line
+  reader's instruction. **Not built:** pairs of a whole page and its reading, training on a large-memory Mac, a check
+  that the teacher's terms allow the readings as training data, and a benchmark run of the student;
+  test_vision_student_on_the_benchmark.py does not exist.
 
 ### G. In the app
 
@@ -298,6 +341,10 @@ error by `readers.bakeoff.time-and-memory-beside-error`. Those lines are theirs 
   on its curve and what more lines should buy, from this hand's measured points or, before it has any, the nearest
   hand's: the count of corrected lines, the page error now, and the expected error after a named number more. An
   estimate is labelled as one. *Test (to write):* test_train_offer_curve.py.
+  **Built:** a Train offer says how many more corrected lines or pages it needs before it is offered
+  (`recipes/train_offers.py`, covered by test_train_offers_5660.py). **Not built:** the offer's page error now, the
+  expected error after a named number more lines, the nearest hand's points before a hand has its own, and the
+  "estimate" label; no code reads a measured curve into the offer, and test_train_offer_curve.py does not exist.
 - `hands.app.folder-says-its-trusted-share` — **[GAP]** (#5338 → #6977) a folder's Inspector says what share of its
   lines are in the trusted band at 2%, by reader; search matches an unsure word through its stored alternatives and
   marks the hit as resting on an unsure reading. *Test (to write):* test_trusted_share_of_a_folder.py.

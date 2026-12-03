@@ -536,6 +536,20 @@ every kept export. The Word transcript streams one folder at a time into the zip
   one batch of rows in memory at a time; the transcript zip holds one folder at a time. Test:
   fichero-server/tests/unit/export/test_catalogue_sheet_streaming.py (counts queries on a fake
   database of 2,000 folders).
+- `catalogue.export.entries-and-card-sheets` — **[GAP]** (#6282, #5636 → #NEW-10) (owner 2026-11-30) when the scope
+  holds entry rows, the workbook gains, after the catalogue sheets and from the same builder (`catalogue_sheet.py`):
+  one **entries** sheet per kind of entry, a row per entry in page and line order with the kind's columns under its
+  headings; one sheet per **kind of card** present (things, books, people, places), a row per entity with the
+  kind's columns and the count of rows that name it; a **categories** sheet, the tree of kinds with the counts of
+  `explore.count.by-category-rolls-up`. An amount is three cells (as written, the value in the smallest unit, the
+  unit system); "the page does not say" is written as such and an unanswered field is empty, never the same cell.
+  Each cell's source (page, line, the cited words, who or what set it, its state) goes to the Notas sheet as one
+  row per (entry or entity, column), and beside each field as a source column when the export asks for it
+  (`structured.export.csv-source-per-field`). XLSX and the CSV zip carry the same sheets; one switch exports
+  accepted values only; every value has a state column (accepted, a person's, proposed, the page does not say).
+  A row about a person held in slavery uses the person-first headers of
+  `kg.card.person-first-wording-in-every-view-and-export` and is on the people sheet, never a things sheet. Built in
+  `structured-data.md`, Step 3.2. *Test (to write):* test_workbook_entries_and_cards.py.
 
 ## Build order
 
@@ -634,5 +648,10 @@ workbook is never a fixture.
 
 ## Open questions for the owner
 
-None open here. Mixed kinds in one scope is decided in `attributes-and-prototypes.md` (ruling 7);
+Ruled by the owner, 2026-11-30, for the entries and card sheets: every value is exported with a state column, and
+one switch gives accepted values only; each cell's source goes on the Notas sheet, with inline source columns an
+option (`catalogue.export.entries-and-card-sheets`). The catalogue sheets' own rule (confirmed names only) is
+unchanged.
+
+None open on the catalogue sheets. Mixed kinds in one scope is decided in `attributes-and-prototypes.md` (ruling 7);
 which names count in a working catalogue is the KG spec's question 2.

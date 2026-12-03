@@ -95,7 +95,7 @@ def run_cmd(a, model: str, *extra) -> str:
     pkg = pinned_package(a.pinned)
     return codemap.index_prefix(a.pinned, a.worktree) + " ".join(["PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin", "PYTHONPATH=" + shlex.quote(str(pkg)), shlex.quote(py), "-m fichero_builder run",
                      *(f"{k} {shlex.quote(str(v))}" for k, v in (
-                         ("--worktree", a.worktree), ("--brief", a.brief), ("--root", a.root), ("--name", a.name), ("--model", model),
+                         ("--worktree", a.worktree), ("--brief", a.brief), ("--root", a.root), ("--pinned", a.pinned), ("--name", a.name), ("--model", model),
                          ("--kind", a.kind), ("--session", a.session), ("--tick", a.tick), ("--state", shared_state(a)))),
                      *(shlex.quote(str(x)) for x in extra)])
 
@@ -111,7 +111,16 @@ def ensure_worktree(a, new_branch: str) -> str:
     if bundle := getattr(a, "base_bundle", ""):  # #6466: a head the worker's origin lacks, fetched from the owner's bundle
         base = f"base-{new_branch}"
         pre = f"{g} -C {root} fetch -q --no-tags -- {q(bundle)} +refs/heads/{q(base)}:refs/heads/{q(base)} && "  # the bundle carries that one ref
-    r = as_worker(a, f"{g} -C {root} fetch -q origin {q(branch)} && {pre}{g} -C {root} worktree add -q -b {q(new_branch)} {q(str(a.worktree))} {q(base)}")
+    add = f"{g} -C {root} worktree add -q -b {q(new_branch)} {q(str(a.worktree))} {q(base)}"
+    r = as_worker(a, f"{g} -C {root} fetch -q origin {q(branch)} && {pre}{add}")
+    if r.returncode and f"a branch named '{new_branch}' already exists" in (r.stderr + r.stdout):
+        # 2026-11-27 11:17: runner-reliability's lane-runner-reliability from 11-16, fully merged, stopped the lane's new tree. A branch
+        # origin already holds is deleted (as the worker) and the add tried once more; an unmerged one is the alert as before
+        merged = as_worker(a, f"{g} -C {root} merge-base --is-ancestor {q(new_branch)} {q('origin/' + branch)}")
+        if merged.returncode == 0 and as_worker(a, f"{g} -C {root} branch -D {q(new_branch)}").returncode == 0:
+            journal.append("cleanup", lane=a.name, step="", state="merged-branch-deleted",
+                           detail=f"{new_branch} was fully merged into origin/{branch}: deleted so the lane's tree can be made")
+            r = as_worker(a, f"{pre}{add}")
     return "" if r.returncode == 0 else f"the worktree could not be made: {(r.stderr or r.stdout).strip()[-300:]}"
 
 
@@ -168,6 +177,38 @@ NETWORK_BLIP = re.compile(r"unable to access|Could not resolve host|Failed to co
 NETWORK_RETRY_S = 20
 REF_LOCK_RACE = re.compile(r"cannot lock ref '[^']+': is at [0-9a-f]+ but expected [0-9a-f]+")
 REF_LOCK_TRIES, REF_LOCK_RETRY_S = 3, 2
+
+
+def _patch_ids(repo, since: str, head: str) -> dict:
+    """{patch-id: "<short sha> <subject>"} of the non-merge commits of since..head (git patch-id --stable)."""
+    log = _git(repo, "log", "--no-merges", "--format=%H %s", f"{since}..{head}").stdout.splitlines()
+    out = {}
+    for line in log:
+        sha, _, subject = line.partition(" ")
+        diff = _git(repo, "show", "--no-color", "--format=", sha).stdout
+        pid = subprocess.run([land_tool.GIT, "patch-id", "--stable"], input=diff, capture_output=True, text=True).stdout.split()
+        if pid:
+            out[pid[0]] = f"{sha[:9]} {subject}"
+    return out
+
+
+def foreign_commits(repo, since: str, head: str, others) -> list[tuple[str, str]]:
+    """[(other lane/step, "<sha> <subject>")] of the commits of since..head whose patch-id is one of another lane's unlanded step's
+    commits (its own range over the same base). [] when none, or when nothing can be read."""
+    if not since or not others:
+        return []
+    try:
+        since = since if re.fullmatch(r"[0-9a-f]{40}", since) else r_since(repo, since)  # a branch name: its sha in the engine repo
+        mine = _patch_ids(repo, since, head)
+        hits = []
+        for key, other in others:
+            if not other or _git(repo, "cat-file", "-e", f"{other}^{{commit}}").returncode:
+                continue
+            theirs = _patch_ids(repo, since, other)
+            hits += [(key, mine[p]) for p in set(mine) & set(theirs)]
+        return hits
+    except (OSError, ValueError, RuntimeError):
+        return []
 
 
 def do_rebase(a, branch: str) -> str:
@@ -283,9 +324,19 @@ def stack_resume(a, step: str, under: str) -> str:
     return ""
 
 
-def check_since(a, repo: str, branch: str) -> str:
-    """The sha a ladder starts from: the land branch's, or for a step stacked on another the head under it (local.step.stacks-on-a-waiting-step)."""
-    return getattr(a, "stack_base", "") or land_tool.resolve_branch(repo, branch)
+def check_since(a, repo: str, branch: str, head: str = "") -> str:
+    """The sha a ladder starts from: the land branch's, or for a step stacked on another the head under it (local.step.stacks-on-a-waiting-step).
+    With `head`: origin's tip of the land branch (do_fetch refreshes it) when the local branch is behind it and the head holds it.
+    2026-11-27: the lane had rebased onto b6b0fb447b while the engine repo's refs/heads/integration was still cb39c90; the range
+    took b6b0fb447b's own test file as the step's, and red-on-base said "NOT RED ON BASE" for it on seg-tools and console."""
+    if base := getattr(a, "stack_base", ""):
+        return base
+    tip = land_tool.resolve_branch(repo, branch)
+    if head and tip:
+        o = _git(repo, "rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}^{{commit}}").stdout.strip()
+        if o and o != tip and all(_git(repo, "merge-base", "--is-ancestor", x, y).returncode == 0 for x, y in ((tip, o), (o, head))):
+            return o
+    return tip
 
 
 def regen(a, branch: str, before: str) -> str:
@@ -451,7 +502,7 @@ def green_before_approve(ladder: str, since: str, head: str, pinned) -> dict:
     return green
 
 
-SECURITY_INPUTS = ("osv-scanner.toml", ".gitleaks.toml", "scripts/bandit_baseline.json", "scripts/gitleaks_baseline.json",
+SECURITY_INPUTS = ("osv-scanner.toml", "scripts/gitleaks.toml", "scripts/bandit_baseline.json", "scripts/gitleaks_baseline.json",
                    "scripts/security_scan_run.py", "scripts/install_security_tools.sh")
 
 
@@ -507,7 +558,7 @@ def do_check(a, repo: str, branch: str, head: str, ladder: str, partial: tuple |
     """The ladder over <branch>..head; the range is the same refusal `builder check` has, `since` is a sha, not a name.
     `partial` = (rows that stand, rungs to run again, the kept row's words): a kept rebase; the rest of the ladder is reused, red-on-base
     runs its head-green half only, never the base run."""
-    since = check_since(a, repo, branch)
+    since = check_since(a, repo, branch, head)
     if not since:
         raise RuntimeError(f"{branch!r} is not a branch in {repo}")
     maintainer = bool(getattr(a, "maintainer", False))  # the manager approved a pinned-file change (dev-workflows.run.loop-needs-maintainer)
@@ -529,7 +580,7 @@ def do_check(a, repo: str, branch: str, head: str, ladder: str, partial: tuple |
     check_tool.OWE_WHOLE[0] = bool(getattr(a, "owe_whole", False))  # [train].whole_tests: so are the whole-tests dirs (local.check.red-on-base-changed-tests-only)
     try:
         r = check_tool.ladder_over(repo, since, head, a.pinned, getattr(a, "ids", []), maintainer=maintainer, approve_weakened=approve, approve_red=red_ok,
-                                   approve_pinned_new=pin_new, guard_data=guard_data)
+                                   approve_pinned_new=pin_new, guard_data=guard_data, lane=a.name)
     finally:
         check_tool.REUSE[0] = None
         check_tool.HEAD_GREEN_ONLY[0] = False
@@ -661,7 +712,7 @@ MOVES = 6  # ponytail: a busier landing branch than six moves in one chain is a 
 
 # What a base delta can change, by where it lands: the rungs that must run again for it (manager 2026-11-24 throughput review).
 # A path in none of these classes has no cheap answer, so the whole ladder runs.
-_RERUN = (("guards",), ("build",), ("red-on-base", "guards"))
+_RERUN = (("guards",), ("build",), ("red-on-base", "guards", "unit"))
 
 
 def _delta_class(path: str) -> int:
@@ -743,49 +794,61 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
     `by_file=False` (local.check.no-same-file-wait: the train is on, and its candidate merge and rungs judge two steps that share a
     file together): any free slot is taken, whatever files the running ladders hold."""
     t0, said, clashed, state = time.time(), False, False, Path(journal.STATE)
-    while True:
-        with journal.Lock("ladder-pick"):  # pick and claim as one step: two chains never both see the other's slot empty
-            free, clash, shared = None, "", set()
-            for slot in journal.ladder_slots(SLOTS[0] or n):
-                lk = journal.Lock(slot, wait=False, what=f"the check of {name}")
-                try:
-                    lk.__enter__()
-                except BlockingIOError:
-                    other = state / f"{slot}.files"
+    SLOT_WAITING.append(name)  # the queue starts no other chain while one waits here (a waiting chain pins a chain worker)
+    try:
+        while True:
+            with journal.Lock("ladder-pick"):  # pick and claim as one step: two chains never both see the other's slot empty
+                free, clash, shared, busy = None, "", set(), []
+                for slot in journal.ladder_slots(SLOTS[0] or n):
+                    lk = journal.Lock(slot, wait=False, what=f"the check of {name}")
                     try:
-                        o = json.loads(other.read_text())
-                    except (OSError, ValueError):
-                        o = {"name": "?", "files": []}
-                    if by_file and (not files or not o["files"] or (both := (set(files) & set(o["files"])) - GENERATED_CLASH_FREE)):
-                        clash, shared = o["name"], (both if files and o["files"] else {"(an unknown file list)"})
-                    continue
-                if free is None:
-                    free = (slot, lk)
-                else:
-                    lk.__exit__()
-            if free and clash:
-                free[1].__exit__()
-                free = None
-                if not clashed:  # a slot was free and the batch still waited: one row, so the cost of the rule can be measured
-                    clashed = True
-                    journal.append("lock", state="clash", name="ladder", holder=clash, what=f"the check of {name}", pid=os.getpid(),
-                                   detail=f"a ladder slot is free, but its batch shares {', '.join(sorted(shared))} with the check of {clash}")
+                        lk.__enter__()
+                    except BlockingIOError:
+                        busy.append(slot)
+                        other = state / f"{slot}.files"
+                        try:
+                            o = json.loads(other.read_text())
+                        except (OSError, ValueError):
+                            o = {"name": "?", "files": []}
+                        if by_file and (not files or not o["files"] or (both := (set(files) & set(o["files"])) - GENERATED_CLASH_FREE)):
+                            clash, shared = o["name"], (both if files and o["files"] else {"(an unknown file list)"})
+                        continue
+                    if free is None:
+                        free = (slot, lk)
+                    else:
+                        lk.__exit__()
+                if free and clash:
+                    free[1].__exit__()
+                    free = None
+                    if not clashed:  # a slot was free and the batch still waited: one row, so the cost of the rule can be measured
+                        clashed = True
+                        journal.append("lock", state="clash", name="ladder", holder=clash, what=f"the check of {name}", pid=os.getpid(),
+                                       detail=f"a ladder slot is free, but its batch shares {', '.join(sorted(shared))} with the check of {clash}")
+                if free:
+                    (state / f"{free[0]}.files").write_text(json.dumps({"name": name, "files": files}))
             if free:
-                (state / f"{free[0]}.files").write_text(json.dumps({"name": name, "files": files}))
-        if free:
-            break
-        if not said and time.time() - t0 > journal.Lock.WARN_S:
-            why = f"its batch shares files with the check of {clash}" if clash else f"all {n} ladder slot(s) are busy"
-            journal.append("lock", state="waiting", name="ladder", holder=clash or "?", what=f"the check of {name}", pid=os.getpid(), detail=why)
-            said = True
-        sleep(1)
+                break
+            if not said and time.time() - t0 > journal.Lock.WARN_S:
+                why = f"its batch shares files with the check of {clash}" if clash else f"all {n} ladder slot(s) are busy"
+                journal.append("lock", state="waiting", name="ladder", holder=clash or journal.holders(busy) or "?", what=f"the check of {name}", pid=os.getpid(), detail=why)  # the busy slots' lock files say who (owner 2026-11-27: "held by ?")
+                said = True
+            sleep(1)
+    finally:
+        SLOT_WAITING.remove(name)
     if said:
         journal.append("lock", state="acquired", name="ladder", what=f"the check of {name}", pid=os.getpid(), seconds=int(time.time() - t0))
+    prev, check_tool.SLOT[0] = check_tool.SLOT[0], journal.ladder_slots(max(n, SLOTS[0] or n)).index(free[0])  # the slot's own runner first
+    check_tool.HELD.add(check_tool.SLOT[0])
     try:
         yield free[0]
     finally:
+        check_tool.HELD.discard(check_tool.SLOT[0])
+        check_tool.SLOT[0] = prev
         (state / f"{free[0]}.files").unlink(missing_ok=True)
         free[1].__exit__()
+
+
+SLOT_WAITING: list = []  # the chains waiting for a ladder slot now (2026-11-27: 9 chain workers on 4 slots, up to 5 pinned waiting)
 
 
 _EARLY = __import__("concurrent.futures").futures.ThreadPoolExecutor(max_workers=2)  # early reviews (speed 2)
@@ -862,6 +925,16 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
         head = do_fetch(a, repo, branch)
         if not step("fetch", bool(head), head or f"could not fetch the worktree branch into {repo}"):
             return no("error", f"could not fetch the worktree's branch into {repo}")
+        if (others := getattr(a, "foreign_heads", ())) and (foreign := foreign_commits(repo, branch, head, others)):
+            # 2026-11-27 05:14: told of a train conflict, kg-readable 2.3's worker MERGED the training lane's branch; the rebase after it
+            # flattened ~25 training commits into the step. A step never carries another lane's unlanded commits into a check
+            step("foreign", False, f"{len(foreign)} commit(s) of another lane's unlanded step")
+            text = (f"Your branch holds commits of another lane's step that has not landed ({', '.join(sorted({k for k, _c in foreign}))}):\n"
+                    + "\n".join(f"- {c}" for _k, c in foreign[:30])
+                    + f"\nRebuild the branch from origin/{branch} with only this step's own commits (`git rebase -i origin/{branch}` dropping "
+                    "those, or a new branch and `git cherry-pick` of yours). Never merge, pull or cherry-pick another lane's branch: a "
+                    "conflict with a step that has not landed waits for it to land, then you rebase onto origin.")
+            return no("refused", f"the head {head[:9]} holds {len(foreign)} commit(s) of another lane's unlanded step", findings=text)
         if getattr(a, "after_fetch", None):  # the queue's premerge against the steps waiting for the train (local.check.conflict-told-at-done)
             a.after_fetch(head)
         try:
@@ -886,7 +959,7 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
             def on_rung(name, ok, rungs):
                 # after the last rung before the build (manager 2026-11-04: reviews 199, 207, 263, 275 started after red-on-base, read a
                 # ladder with no guard results, and answered 'no guards ran'): the reviewer sees every guard's result; only the build runs beside it
-                if name == trigger and ok and all(x["ok"] for x in rungs) and "fut" not in early and land_tool.unreviewed(repo, branch, head, verdicts):
+                if name == trigger and ok and not getattr(a, "hold_review", False) and all(x["ok"] for x in rungs) and "fut" not in early and land_tool.unreviewed(repo, branch, head, verdicts):
                     partial = f"{ladder}.partial"
                     # the rungs still to come are named, so the reviewer never reads them as missing (reviews 199 and 207, 2026-11-03)
                     pending = [n for n in check_tool.RUNGS if n not in {x["name"] for x in rungs}]
@@ -973,6 +1046,12 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
                 carry = (since_now, files, head)
                 step("rebase", True, f"origin/{branch} moved under {head[:9]} before its review: rebasing first ({moved}/{MOVES})")
                 continue
+            if getattr(a, "hold_review", False) and not stacked:  # local.speed.one-review-per-stage: the stage's one review (`stage_review`) reads this range with its siblings
+                if since_now:
+                    green.write_text(json.dumps({"base": since_now, "files": files, "head": head}))
+                if Path(ladder).is_file():  # the lane's next step overwrites `ladder`: the stage review reads this head's copy
+                    shutil.copyfile(ladder, held_ladder(a.name, head))
+                return {"ok": True, "head": head, "held": True, "out": "held for the stage review", "owed": list(r.get("owed") or [])}
             stage("reviewing")
             if early.get("fut"):  # started beside the ladder: its result
                 ok, text = early["fut"].result()
@@ -1007,6 +1086,46 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
         if since_now and not stacked:
             green.write_text(json.dumps({"base": since_now, "files": files, "head": head}))
         return {"ok": True, "head": head, "out": out, "owed": list(r.get("owed") or [])}
+
+
+def held_ladder(name: str, head: str) -> str:
+    """The copy of a held step's ladder file that the stage review reads (the lane's own `ladder-<name>.json` is the next step's)."""
+    return str(Path(journal.STATE) / f"ladder-{name}-{head[:12]}.json")
+
+
+def stage_review(a, repo: str, branch: str, heads: list[str], reviewer: str) -> dict:
+    """local.speed.one-review-per-stage: ONE review of the range from the branch to the stage's last head, then a READY verdict for each
+    distinct head's own range, in order, so each step lands by the usual gate. {ok, text}. ponytail: a merge train and a base that moves
+    between this review and the landing are not handled; a land refusal then comes back as the step's own block."""
+    state = Path(journal.STATE)
+    verdicts, ladder = str(state / f"verdicts-{a.name}.json"), held_ladder(a.name, heads[-1])
+    def drop_copies() -> None:  # the copies were written for this review only; a fix round writes new ones for its own head
+        for h in dict.fromkeys(heads):
+            Path(held_ladder(a.name, h)).unlink(missing_ok=True)
+    if not land_tool.unreviewed(repo, branch, heads[-1], verdicts):  # a queue restarted after the verdict: same input, same model
+        drop_copies()
+        return {"ok": True, "text": "READY (the verdict this range already has; no second model pass)"}
+    model = pick_reviewer(a, repo, branch, heads[-1], reviewer)
+    ok, text = do_review(a, repo, heads[-1], ladder, verdicts, model)
+    for wait in REVIEW_RETRY_WAITS_S:  # 2026-11-07: an SSL error after wake spent a batch's send-backs on no review at all
+        if ok or not unreachable(text):
+            break
+        journal.append("work", name=a.name, step="review", ok=False, worktree=str(a.worktree),
+                       detail=f"the reviewer could not reach its API: {text.strip().splitlines()[-1][:160]}; again in {wait} s")
+        time.sleep(wait)
+        ok, text = do_review(a, repo, heads[-1], ladder, verdicts, model)
+    if not ok and unreachable(text):  # no review happened: keep the copies for the retry, and never send findings to the lane
+        return {"ok": False, "error": True, "text": text}
+    drop_copies()
+    if not ok:
+        return {"ok": False, "text": text}
+    prev = land_tool.resolve_branch(repo, branch)
+    keys = land_tool.commit_keys(repo, prev, heads[-1])
+    shadow = json.loads(land_tool.safe_read(verdicts)).get(land_tool.range_key(keys, prev), {}).get("allow_shadow", [])
+    for h in dict.fromkeys(heads):  # a fix round's head covers the steps after it: one verdict
+        land_tool.write_verdict(verdicts, repo, prev, h, shadow)
+        prev = h
+    return {"ok": True, "text": text}
 
 
 def main(a) -> int:

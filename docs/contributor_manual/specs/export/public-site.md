@@ -4,7 +4,7 @@
 > Manual: TBD — a section, "Publishing an archive for the public", explaining what goes on the site,
 > what is withheld and why, how people search it, and how it is updated as the work goes on.
 >
-> Design-led (Testing Constitution). **Status: DRAFT** (2026-10-03). Item 7 of `../SPEC-PLAN.md`.
+> Design-led (Testing Constitution). **Status: DRAFT** (2026-10-03). Item 7 of the spec plan, `../../roadmap/master-plan-2026-11-28.md` section 16.
 > Builds on the Eleventy static-site export (`exporter.md`, `export.eleventy-site-is-buildable-and-portable`
 > [OK]), IIIF published folders (`../source/iiif.md`), the gazetteer and name list
 > (`../kg/project-gazetteer-and-names.md`), cataloguing (`../source/cataloguing.md`), and rights

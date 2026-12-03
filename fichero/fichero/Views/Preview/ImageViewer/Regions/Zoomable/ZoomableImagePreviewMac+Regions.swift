@@ -18,9 +18,12 @@ extension ZoomableImagePreview {
     var displayedGeometryBoxes: [(index: Int, box: OCRGeometryBox)] {
         guard let drawn = drawnGeometry else { return [] }
         // Each level by its own switch: Show Regions, Show Lines, Show Word Bounding Boxes (owner 2026-11-17).
+        // Then the bar's filter (#7102): the full-list indices are kept, so a click still names its own box.
+        let filterShown = sourceFilterResult?.shown
         return drawn.displayIndexedBoxes.filter {
             SegmentOnRendition.isDrawn($0.box) && SegmentHierarchy.shows(SegmentHierarchy.Level(kind: $0.box.level),
                                    regions: regionsEnabled, lines: linesEnabled, words: ocrBoxesEnabled)
+                && SegmentsFilter.draws(segmentId: $0.box.segmentId, shown: filterShown)
         }
     }
 
@@ -260,15 +263,24 @@ extension ZoomableImagePreview {
                 if let documentId, let level = SegmentShapes.addLevel(for: selectedSegments(documentId)) {
                     Button(level == .word ? "Add Word" : "Add Line") { addDrawnInSelection() }
                 }
-                Menu("Change Kind") {
-                    Button("Region") { convertSelected(to: "region") }
-                    Button("Line") { convertSelected(to: "line") }
+                if let documentId, SegmentShapes.offersChangeKind(selectedSegments(documentId)) {
+                    Menu("Change Kind") {
+                        ForEach(SegmentShapes.changeKinds(for: selectedSegments(documentId)), id: \.self) { kind in
+                            Button(SegmentShapes.kindTitle(kind)) { convertSelected(to: kind) }
+                        }
+                    }
                 }
                 Button("Convert to Box") { convertSelectedToBox() }
                 Button("Convert to Line") { convertSelected(to: "line") }
                 Button("Convert to Region") { convertSelected(to: "region") }
                 if selection.count >= 2 {
                     Button("Make Region from Lines") { makeRegionFromSelectedLines() }
+                }
+                if let documentId {
+                    let picked = selectedSegments(documentId)
+                    ForEach(SegmentCutter.Level.allCases.filter { SegmentCutter.isOffered($0, for: picked) }, id: \.self) { level in
+                        Button(level.title) { cutSelection(into: level) }
+                    }
                 }
                 Button("Join Lines in the Same Row") { joinLinesInTheSameRow() }
                 if selection.count >= 2 {

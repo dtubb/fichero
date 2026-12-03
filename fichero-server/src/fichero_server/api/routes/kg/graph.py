@@ -260,65 +260,77 @@ def traverse(
         )
     ]
     edges: list[TraverseEdge] = []
-    queue: list[tuple[str, int]] = [(entity_id, 0)]
+    # Breadth first, one depth at a time: the links of a whole depth's nodes and the statements they point at are read in two
+    # queries, and only a NAME is asked for the statements mentioning it (a statement's id is never a name's, so asking for
+    # each statement was an empty query a node: 1,841 queries for a busy name at depth 2, perf-optimize 2026-11-27).
+    frontier: list[str] = [entity_id]  # only the root, at depth 0, is a name
 
     cut = False
-    while queue and not cut:
-        current_id, current_depth = queue.pop(0)
-        if current_depth >= max_depth:
-            continue
-
-        if include_claims:
-            room = max(TRAVERSE_NODE_LIMIT - len(nodes), 0)
-            claim_ids = db.claim_ids_mentioning([current_id], room + 1)
-            if len(claim_ids) > room:
-                cut = True
-                claim_ids = claim_ids[:room]
-            position = {cid: i for i, cid in enumerate(claim_ids)}
-            for claim in sorted(db.query_in(KnowledgeClaim, "id", claim_ids), key=lambda c: position[c.id]):
-                if claim.id not in visited:
-                    visited.add(claim.id)
-                    nodes.append(TraverseNode(
-                        id=claim.id, type="claim", label=claim.text[:120],
-                        depth=current_depth + 1,
-                        metadata={
-                            "epistemic_status": (
-                                claim.epistemic_status.value
-                                if claim.epistemic_status
-                                else None
-                            ),
-                        },
-                    ))
-                    queue.append((claim.id, current_depth + 1))
-                edges.append(TraverseEdge(
-                    source=current_id, target=claim.id,
-                    type="mentioned_in", depth=current_depth + 1,
-                ))
-
-        # Walk claim-to-claim links one hop further.
-        for link in db.query_in(KnowledgeClaimLink, "claim_id", [current_id]):
-            if link.related_claim_id in visited:
-                continue
-            if len(nodes) >= TRAVERSE_NODE_LIMIT:
-                cut = True
+    for current_depth in range(max_depth):
+        if not frontier or cut:
+            break
+        links_of: dict[str, list[KnowledgeClaimLink]] = {}
+        for link in db.query_in(KnowledgeClaimLink, "claim_id", frontier):
+            links_of.setdefault(link.claim_id, []).append(link)
+        targets = {
+            c.id: c for c in db.query_in(KnowledgeClaim, "id", [link.related_claim_id for links in links_of.values() for link in links])
+        }
+        next_frontier: list[str] = []
+        for current_id in frontier:
+            if cut:
                 break
-            target = db.get(KnowledgeClaim, link.related_claim_id)
-            if target is None:
-                continue
-            visited.add(target.id)
-            nodes.append(TraverseNode(
-                id=target.id, type="claim", label=target.text[:120],
-                depth=current_depth + 1,
-                metadata={
-                    "relation": link.relation_type.value,
-                },
-            ))
-            queue.append((target.id, current_depth + 1))
-            edges.append(TraverseEdge(
-                source=current_id, target=target.id,
-                type=link.relation_type.value,
-                depth=current_depth + 1,
-            ))
+            if include_claims and current_depth == 0:
+                room = max(TRAVERSE_NODE_LIMIT - len(nodes), 0)
+                claim_ids = db.claim_ids_mentioning([current_id], room + 1)
+                if len(claim_ids) > room:
+                    cut = True
+                    claim_ids = claim_ids[:room]
+                position = {cid: i for i, cid in enumerate(claim_ids)}
+                for claim in sorted(db.query_in(KnowledgeClaim, "id", claim_ids), key=lambda c: position[c.id]):
+                    if claim.id not in visited:
+                        visited.add(claim.id)
+                        nodes.append(TraverseNode(
+                            id=claim.id, type="claim", label=claim.text[:120],
+                            depth=current_depth + 1,
+                            metadata={
+                                "epistemic_status": (
+                                    claim.epistemic_status.value
+                                    if claim.epistemic_status
+                                    else None
+                                ),
+                            },
+                        ))
+                        next_frontier.append(claim.id)
+                    edges.append(TraverseEdge(
+                        source=current_id, target=claim.id,
+                        type="mentioned_in", depth=current_depth + 1,
+                    ))
+
+            # Walk claim-to-claim links one hop further.
+            for link in links_of.get(current_id, []):
+                if link.related_claim_id in visited:
+                    continue
+                if len(nodes) >= TRAVERSE_NODE_LIMIT:
+                    cut = True
+                    break
+                target = targets.get(link.related_claim_id)
+                if target is None:
+                    continue
+                visited.add(target.id)
+                nodes.append(TraverseNode(
+                    id=target.id, type="claim", label=target.text[:120],
+                    depth=current_depth + 1,
+                    metadata={
+                        "relation": link.relation_type.value,
+                    },
+                ))
+                next_frontier.append(target.id)
+                edges.append(TraverseEdge(
+                    source=current_id, target=target.id,
+                    type=link.relation_type.value,
+                    depth=current_depth + 1,
+                ))
+        frontier = next_frontier
 
     return TraverseResponse(
         entity_id=entity_id, nodes=nodes, edges=edges, max_depth=max_depth, truncated=cut,
@@ -469,10 +481,10 @@ def neighborhood_impl(
         hop_claims = visible_claims(db, hop_claims, trashed)
         if may_read is not None:  # a claim on a page the caller may not read draws no edge (#6320)
             hop_claims = [c for c in hop_claims if not c.source_document_id or may_read(c.source_document_id)]
-        texts = {((c.metadata or {}).get("object") or "").strip().lower() for c in hop_claims}
-        texts |= {(c.claim_location or "").strip().lower() for c in hop_claims}
+        texts = {(c.claim_location or "").strip().lower() for c in hop_claims}
         name_to_id.update(db.entity_ids_by_lowered_name(sorted(t for t in texts if t)))
         wanted = {eid for c in hop_claims for eid in (c.entity_ids or [])} | set(name_to_id.values())
+        wanted |= {c.object_entity_id for c in hop_claims if c.object_entity_id}
         for ent in db.query_in(KnowledgeEntity, "id", sorted(wanted - by_id.keys())):
             by_id[ent.id] = ent
         for claim in hop_claims:
@@ -482,7 +494,7 @@ def neighborhood_impl(
             meta = claim.metadata or {}
             verb = (meta.get("verb") or "").strip() or "mentions"
             obj_text = (meta.get("object") or "").strip()
-            object_entity_id = name_to_id.get(obj_text.lower()) if obj_text else None
+            object_entity_id = claim.object_entity_id if claim.object_entity_id in by_id else None
 
             for source_id in cl_entities:
                 if source_id not in frontier:

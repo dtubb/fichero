@@ -124,18 +124,8 @@ struct ModelChipToolbarItem: View {
     @State private var modelPricing: [String: SharedModelPricing] = [:]
 
     private func loadPricing() async {
-        let providers = Set(pickableModels.map(\.provider))
-        for providerType in providers {
-            guard let catalog = try? await appState.providerService
-                .listAvailableModels(providerType: providerType) else { continue }
-            for entry in catalog where entry.inputCostPerMillion > 0
-                || entry.outputCostPerMillion > 0 {
-                modelPricing["\(providerType)/\(entry.modelId)"] = SharedModelPricing(
-                    inputPerMillion: entry.inputCostPerMillion,
-                    outputPerMillion: entry.outputCostPerMillion
-                )
-            }
-        }
+        let catalog = await SharedModelPricing.catalog(of: Set(pickableModels.map(\.provider)), from: appState.providerService)
+        modelPricing = catalog.compactMapValues(SharedModelPricing.init)
     }
 
     private var currentModel: String {
@@ -180,7 +170,7 @@ struct ModelChipToolbarItem: View {
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             modelPicker
         }
-        .task {
+        .task(id: appState.isBackendRunning) {
             await reload()
             // Warm the shared cache from the CHIP's lifecycle too, not only
             // the popover's: the chip is on every window while the workflow
@@ -253,7 +243,7 @@ struct ModelChipToolbarItem: View {
             #endif
         }
         .frame(minWidth: 230)
-        .task {
+        .task(id: appState.isBackendRunning) {
             await WorkflowRunProviderCache.shared.ensureLoaded(chatService: chatService)
             await reload()
             await loadPricing()
@@ -293,6 +283,8 @@ struct ModelChipToolbarItem: View {
         // retry itself is indistinguishable from a real absence.
         //
         // Bounded, because "not set" IS a legitimate answer and must not spin.
+        // The tasks that call this are keyed on readiness, so it runs again when the engine is up.
+        guard appState.isBackendRunning else { return }
         for attempt in 0..<6 {
             do {
                 defaults = try await appState.fetchAIDefaults()

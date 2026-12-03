@@ -682,6 +682,36 @@ def _trial_candidates(models: list[dict[str, Any]], tried: list[EvaluationCandid
             for g in granularities_to_try(c) if g != c.granularity]
 
 
+def _confidence_pairs(reference: list[str], reads: list[Any]) -> list[dict[str, Any]]:
+    """The calibration pairs of the lines a reader gave character confidences for (`calibration.pairs_of_line`)."""
+    from fichero_server.training.calibration import pairs_of_line
+
+    made = [pairs_of_line(str(read), cc, ref) for ref, read in zip(reference, reads)
+            if (cc := getattr(read, "char_confidences", None))]
+    return [m for m in made if m]
+
+
+def _calibration_row(db: Any, per_page: list[dict[str, Any]], fitted_at: str) -> dict[str, Any] | None:
+    """The fit of one reader's confidences on this evaluation's pages, split into the fit and the report half by
+    `held_out.half_of`. None when the reader gave no character confidences."""
+    from fichero_server.training import calibration, held_out
+
+    if not any(p.get("calibration_pairs") for p in per_page):
+        return None
+    salt = held_out.salt(db)
+    if salt is None:
+        return {"fitted": False, "fitted_at": fitted_at, "why": "no page of this project has been drawn held out yet"}
+    halves: dict[str, list[dict[str, Any]]] = {"fit": [], "report": []}
+    pages = {"fit": 0, "report": 0}
+    for p in per_page:
+        if p.get("calibration_pairs"):
+            half = held_out.half_of(p["document_id"], salt)
+            halves[half] += p["calibration_pairs"]
+            pages[half] += 1
+    return {**calibration.fit_row(halves["fit"], halves["report"]), "fitted_at": fitted_at,
+            "fit_pages": pages["fit"], "report_pages": pages["report"]}
+
+
 def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[str, Any],
              *, progress: Any = None) -> dict[str, Any]:
     from fichero_server.workflows.transcription_accuracy import CER_DEFINITION, DEFAULT_POLICY_NAME
@@ -718,10 +748,14 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
             except Exception as exc:  # recorded on the page as why it was not read (#5531), never 100% CER
                 reads, why = [], f"failed: {exc}"
             seconds += time.monotonic() - began
-            per_page.append(judge_page({"document_id": page["document_id"], "name": page["name"],
-                                        "trust": page["trust"], "lines": len(reference),
-                                        "scores": score_page(reference, reads),
-                                        "words": word_errors(reference, reads)}, why))
+            judged_page = judge_page({"document_id": page["document_id"], "name": page["name"],
+                                      "trust": page["trust"], "lines": len(reference),
+                                      "scores": score_page(reference, reads),
+                                      "words": word_errors(reference, reads)}, why)
+            pairs = _confidence_pairs(reference, reads)
+            if pairs and judged_page.get("read"):
+                judged_page["calibration_pairs"] = pairs  # kept in the job for a resume; not written on the card
+            per_page.append(judged_page)
             _keep_measured(db, job_id, key, per_page, seconds)
         models.append({"model": c.model, "reader": c.reader, "granularity": asked,
                        "lines_per_request": c.lines_per_request,
@@ -742,7 +776,10 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
     verdicts = gate_trained(models, Path(db.path).parent)
     measured_at = datetime.now(timezone.utc).isoformat()
     for m in models:
+        fit = _calibration_row(db, m["per_page"], measured_at)
+        m["per_page"] = [{k: v for k, v in p.items() if k != "calibration_pairs"} for p in m["per_page"]]
         record_on_card(m["model"], m["reader"], {
+            **({"calibration": fit} if fit else {}),
             "job_id": job_id, "measured_at": measured_at, "checked": request.checked, "trust": trust,
             "definition": CER_DEFINITION, "pages": [p["document_id"] for p in pages], "role": m["role"],
             "scores": m["scores"], "per_page": m["per_page"], "speed": m["speed"], "measured": m["measured"],
@@ -846,31 +883,30 @@ def adopt_trained(db: Any, result: dict[str, Any]) -> dict[str, Any] | None:
             f"({policy}, {trained['pages_read']} held-out pages)")
     from fichero_server.training import gate
 
-    if gate.verdict(cer, base["scores"][policy]["cer"], band=band, pages=trained["pages_read"])["verdict"] != gate.BETTER:
+    verdict = gate.verdict(cer, base["scores"][policy]["cer"], band=band, pages=trained["pages_read"])
+    if verdict["verdict"] != gate.BETTER:
         return {"adopted": None, "gain": round(gain, 6), "noise_band": band,
                 "why": (f"{said}: not adopted, the gain {gain:+.4f} is within the project's noise band ({band})"
                         if gain > 0 else f"{said}: not adopted, {base['model']} reads these pages as well or better")}
     if step is None:
         return {"adopted": None, "gain": round(gain, 6), "noise_band": band,
                 "why": f"{said}: beyond the noise band, but this project's recipe has no read-a-line step"}
+    from fichero_server.training import cycle
+
     if chosen is not None:
+        cycle.write_offer(library, step_id=step["id"], trained={"model": trained["model"], "cer": cer},
+                          current={"model": base["model"], "cer": base["scores"][policy]["cer"]},
+                          pages=trained["pages_read"], band=band, policy=policy, words=verdict["words"])
         return {"adopted": None, "offered": trained["model"], "step": step["id"], "gain": round(gain, 6),
                 "noise_band": band,
                 "why": (f"{said}: beyond the project's noise band ({band}), offered; the reader you chose stays "
                         "until you choose this one")}
-    from fichero_server.actions.registry import ActionContext, registry
+    from fichero_server.actions.registry import ActionContext
 
     because = f"trained on your corrections: {said}, beyond the project's noise band ({band})"
-    recipe["overrides"] = [o for o in recipe.get("overrides") or []
-                           if (o.get("step"), o.get("scope"), o.get("folder_id")) != (step["id"], "project", None)]
-    recipe["overrides"].append({"step": step["id"], "scope": "project", "folder_id": None,
-                                "model": {"trained": trained["model"]}, "card": trained["model"],
-                                "runs_on": "this-mac", "cer": cer, "policy": policy, "because": because,
-                                "by": ADOPTED_BY,
-                                "at": datetime.now(timezone.utc).isoformat()})
-    step["model"] = {"trained": trained["model"]}
-    ctx = ActionContext(actor="evaluation", library_path=str(library), is_bootstrap=True)
-    registry.invoke(db, "project.save_setup", {"recipe": recipe}, ctx)
+    cycle.set_trained_on_step(db, recipe, step, trained["model"], cer=cer, policy=policy, because=because,
+                              by=ADOPTED_BY,
+                              ctx=ActionContext(actor="evaluation", library_path=str(library), is_bootstrap=True))
     return {"adopted": trained["model"], "step": step["id"], "gain": round(gain, 6), "noise_band": band,
             "why": because}
 

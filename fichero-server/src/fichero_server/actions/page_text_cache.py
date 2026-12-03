@@ -51,10 +51,12 @@ _ORDER_ACTIONS = frozenset({
 _MEMBERSHIP_ACTIONS = frozenset({
     "segment.create", "segment.create_many", "segment.delete", "segment.undelete",
     "segment.merge", "segment.unmerge", "segment.split", "segment.unsplit", "segment.unsplit_many",
-    "segment.cut_words", "segment.uncut_words", "segment.convert_level",
+    "segment.cut_words", "segment.cut_into", "segment.uncut_words", "segment.convert_level",
     "segment.uncombine", "segment.restore_version", "segment.restore_versions",
     # A re-parent moves the lines' order entries among their new region's (`segment-editor.reassign-by-drag`).
     "segment.reparent",
+    # A copy with its text (`source.editor.duplicate`, `source.editor.copy-cut-paste-segments`).
+    "segment.duplicate", "segment.paste",
     "segment.pass_create", "segment.pass_delete", "segment.pass_restore",
 })
 
@@ -423,7 +425,7 @@ def queue_reembed(db: Any, document_ids: list[str]) -> None:
     after = utc_now() + timedelta(seconds=QUIET_SECONDS)
     for document_id in document_ids:
         jobs.enqueue(db, REEMBED_KIND, document_id, started_by="correction", run_after=after)
-    queue_reread_names(db, document_ids)
+    queue_reread_names(db, document_ids, after)
 
 
 #: The re-read of a corrected page's names and claims: a job of its own (#5361), so it shows in
@@ -431,11 +433,12 @@ def queue_reembed(db: Any, document_ids: list[str]) -> None:
 REREAD_NAMES_KIND = "read-names-again"
 
 
-def queue_reread_names(db: Any, document_ids: list[str]) -> None:
+def queue_reread_names(db: Any, document_ids: list[str], run_after: Any) -> None:
     """Queue, in the change's own transaction, one re-read of each corrected page's names
     (`activity.auto.reextract-on-change`). Only where the library reads names automatically:
     nothing is queued that the library did not ask for. The job reads the page's current text
-    when it runs, so a run of corrections to one page makes one job."""
+    when it runs, so a run of corrections to one page makes one job. It waits until `run_after`, the
+    re-embed's quiet period, and each new correction pushes it later (`activity.derived.coalesced`, #5360)."""
     if not document_ids:
         return
     from fichero_server.importers.nlp_draft import auto_nlp_enabled
@@ -445,7 +448,7 @@ def queue_reread_names(db: Any, document_ids: list[str]) -> None:
     from fichero_server.execution import jobs
 
     for document_id in document_ids:
-        jobs.enqueue(db, REREAD_NAMES_KIND, document_id, started_by="correction")
+        jobs.enqueue(db, REREAD_NAMES_KIND, document_id, started_by="correction", run_after=run_after)
 
 
 #: The subject of a batch job: `batch:<id>`; its pages are the job's detail (`{"documents": [...]}`).

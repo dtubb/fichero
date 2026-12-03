@@ -1,5 +1,7 @@
 # Cloud permission and spend (cluster A)
 
+> Milestone: cloud-permission-and-spend
+>
 > Status: approved 2026-11-04 (manager, delegated by the owner; owner's request of 2026-11-03, for this release). Extends
 > `ai/where-models-run.md` §D–E (`ai.where.one-egress-gate`, `ai.where.cloud-spend-cap`,
 > `ai.where.run-cap-beside-the-project-cap`) and `source/recipe-designer.md` §11b (`designer.budget.*`). Iterate on

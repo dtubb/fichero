@@ -189,6 +189,8 @@ extension ActivityPaneView {
             controls: { EmptyView() },
             tools: { EmptyView() }
         )
+        // Pane ▸ Activity ▸ Files, Split ▸ Activity ▸ … (owner 2026-11-28): the tab asked of this pane.
+        .takesRequestedPaneView { raw in if let tab = ActivityPane.Tab(rawValue: raw) { show(tab) } }
     }
 
     /// The window's history, read now and once a minute while the window shows (`GET /api/activity/history`).

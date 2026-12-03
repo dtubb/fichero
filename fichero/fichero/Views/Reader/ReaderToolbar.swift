@@ -149,6 +149,15 @@ struct ReaderToolbar: View {
     /// The page's region hues, in region reading order: the menu's legend, each region's swatch with its
     /// gradient (`source.editor.hierarchy.legend`, #5426). Empty: no legend.
     var regionLegend: [Int] = []
+    /// The page's segment filter (#7102): the Segments pane's bar, the app's one filter field, in this bar. nil
+    /// where the canvas has no segments to filter; then the bar has no field.
+    var segmentsFilter: Binding<SegmentsFilter>?
+    var segmentsFilterOptions = SegmentsFilter.Options()
+    var segmentsFilterCount: (matched: Int, total: Int)?
+
+    /// The quiet bar's Filter text (`panes.chrome.one-filter-pattern`): what to find on the page image; its matches are
+    /// highlighted there (`PageFind`). Nil where the surface has nothing to find in, and the field is then inert.
+    var filterText: Binding<String>?
 
     // ─── Loupe (image + PDF; nil ⇒ greyed) ───
     var loupeEnabled: Binding<Bool>?
@@ -206,118 +215,47 @@ struct ReaderToolbar: View {
     private var quietBody: some View {
         MiniToolbar(content: {
             chromeSection
+            if let segmentsFilter {
+                SegmentsFilterBar(filter: segmentsFilter, options: segmentsFilterOptions, count: segmentsFilterCount)
+                    .frame(maxWidth: 360)
+            }
             Spacer(minLength: 0)
             pageLayoutSection
             Spacer()
         }, trailing: {
             pinButton
-            // The library-bottom grammar, right to left (Daniel, 2026-08-31):
-            // Filter at the FAR right, the metadata glyph immediately left of
-            // it — both plain bar buttons, outside any pill.
+            // Metadata · Filter at the far right, the shared controls of every bar (`panes.chrome.one-filter-pattern`,
+            // owner 2026-11-27). The Filter is the segments bar in the middle when the page has segments (#7102); the
+            // find-on-page field stands in where it has none.
             whatToShowMenu
-            filterMenu
+            if segmentsFilter == nil { filterField }
         })
     }
 
-    /// What-to-show (Daniel, 2026-08-31): the library bottom bar's METADATA
-    /// glyph — `switch.2`, the same one `LibraryRowAttributesButton` uses —
-    /// not an eye, so "choose what this surface displays" reads the same in
-    /// both windows. Four display switches, nothing else: the ⓘ entry went
-    /// because the inspector has its own affordances.
-    /// Whether the What to show menu has anything to switch: false on the placeholder bar of a page still loading (or whose
-    /// original failed to load), which holds the bar's geometry with the glyph in place, greyed
-    /// (`source.preview.what-to-show-always-there`, #6010).
-    nonisolated static func whatToShowHasSwitches(hasTextBoxes: Bool, hasAnnotations: Bool, hasImage: Bool) -> Bool {
-        hasTextBoxes || hasAnnotations || hasImage
-    }
-
-    private var whatToShowHasSwitches: Bool {
-        Self.whatToShowHasSwitches(hasTextBoxes: textBoxesEnabled != nil, hasAnnotations: annotationsEnabled != nil,
-                                   hasImage: imageEnabled != nil)
-    }
-
+    /// The bar's Metadata (`panes.chrome.one-filter-pattern`): what this page shows, the image and the overlays over it
+    /// (owner 2026-11-28: "Metadata is where you choose what to show"; `SourceShowMenuContent`, the switches' one owner).
     private var whatToShowMenu: some View {
-        Menu {
-            if !whatToShowHasSwitches { Text("Nothing to display yet") }
-            if let imageEnabled {
-                Toggle("Show Image", isOn: imageEnabled)
-                    .help("Off, only the overlays are drawn -- boxes, lines and marks on a blank page")
-                    .accessibilityIdentifier("previewShowImage")
-                Divider()
-            }
-            if let annotationsEnabled {
-                Toggle("Show Annotations", isOn: annotationsEnabled)
-            }
-            if let textBoxesEnabled {
-                Toggle("Show Word Bounding Boxes", isOn: textBoxesEnabled)
-            }
-            if let regionsEnabled {
-                Toggle("Show Regions", isOn: regionsEnabled)
-            }
-            if let linesEnabled {
-                Toggle("Show Lines", isOn: linesEnabled)
-                    .accessibilityIdentifier("previewShowLines")
-            }
-            if let inlineTextEnabled {
-                Toggle("Show Text Inline", isOn: inlineTextEnabled)
-            }
-            if let boundingBoxesEnabled {
-                Toggle("Show Bounding Box", isOn: boundingBoxesEnabled)
-                    .accessibilityIdentifier("previewShowBoundingBoxes")
-            }
-            if textBoxesEnabled != nil || regionsEnabled != nil { TextReadoutToggles() }
-            if let orderNumbersEnabled {
-                Toggle("Show Order Numbers", isOn: orderNumbersEnabled)
-                    .accessibilityIdentifier("previewShowOrderNumbers")
-            }
-            if !regionLegend.isEmpty {
-                Divider()
-                // The legend (#5426): each region's hue, its gradient from first line to last.
-                Section("Region Colours") {
-                    ForEach(Array(regionLegend.enumerated()), id: \.offset) { position, hue in
-                        Label {
-                            Text("Region \(position + 1)")
-                        } icon: {
-                            SelectionStyle.regionLegendSwatch(hue: hue)
-                        }
-                    }
-                    if let shadeByOrderEnabled {
-                        Toggle("Shade by Reading Order", isOn: shadeByOrderEnabled)
-                            .accessibilityIdentifier("previewShadeByOrder")
-                    }
-                }
-            }
-        } label: {
-            Image(systemName: "switch.2")
-                .foregroundStyle(.secondary)
-                .readerIconTarget()
+        let switches = SourceShowSwitches(
+            image: imageEnabled, annotations: annotationsEnabled, wordBoxes: textBoxesEnabled, regions: regionsEnabled,
+            lines: linesEnabled, inlineText: inlineTextEnabled, orderNumbers: orderNumbersEnabled,
+            boundingBoxes: boundingBoxesEnabled, shadeByOrder: shadeByOrderEnabled, regionLegend: regionLegend
+        )
+        return PaneMetadataButton(help: "What this page shows: the image, annotations, word boxes, regions, lines, inline text") {
+            SourceShowMenuContent(switches: switches)
         }
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Choose what this page displays — the image, annotations, word boxes, regions, inline text")
-        .accessibilityLabel("What to show")
-        .accessibilityIdentifier("previewWhatToShow")
-        .disabled(!whatToShowHasSwitches)
+            .accessibilityIdentifier("previewWhatToShow")
+            .disabled(!switches.hasSwitches)
     }
 
-    /// Filter, placeholder (2026-08-31): the glyph and the far-right seat are
-    /// the ruling; WHAT it filters is the next lane's. An empty menu with a
-    /// disabled row is the honest shape — a control that silently does
-    /// nothing would be worse than one that says so.
-    private var filterMenu: some View {
-        Menu {
-            Button("No filters yet") {}
-                .disabled(true)
-        } label: {
-            Image(systemName: ToolbarSymbols.filter)
-                .foregroundStyle(.secondary)
-                .readerIconTarget()
+    /// Filter: what to find on the page; the lines that hold it are highlighted on the image (`PageFind`, owner
+    /// 2026-11-27: "the filter is the find in document"). Inert where the surface gives no text to bind.
+    private var filterField: some View {
+        PaneFilterField(text: filterText ?? .constant(""), accessibilityID: "previewFilterField") {
+            Text(filterText == nil ? "Nothing to filter yet" : "The lines that match are highlighted on the page")
         }
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Filter what this page displays")
-        .accessibilityLabel("Filter")
-        .accessibilityIdentifier("previewFilterMenu")
+        .frame(minWidth: 90, maxWidth: 200)
+        .disabled(filterText == nil)
+        .help("Find on this page: the matching lines are highlighted")
     }
 
     @ViewBuilder

@@ -145,15 +145,17 @@ def _fakes(log):
 
 def test_pick_rungs_default_is_every_rung_in_order(tmp_path):
     log = []
-    picked = check_tool.pick_rungs(_fakes(log), check_tool.load(tmp_path), tmp_path)
+    picked = check_tool.pick_rungs(_fakes(log), check_tool.load(tmp_path), lambda: tmp_path)
     assert [n for n, _ in picked] == list(check_tool.RUNGS)
 
 
 def test_pick_rungs_selects_reorders_and_adds_a_custom_argv(tmp_path):
     log = []
     cfg = check_tool.load(rules(tmp_path, '[check]\nrungs = ["guards", "prose", "ready"]\n[[check.rung]]\nname = "prose"\nargv = ["true"]\n'))
-    picked = check_tool.pick_rungs(_fakes(log), cfg, tmp_path)
+    tree = [tmp_path / "gone"]
+    picked = check_tool.pick_rungs(_fakes(log), cfg, lambda: tree[0])
     assert [n for n, _ in picked] == ["guards", "prose", "ready"]
+    tree[0] = tmp_path  # a rebuilt check tree (#6589 check-tree-rebuilt): the custom rung runs in the tree of the moment it runs
     assert picked[1][1]()["ok"] is True
     assert picked[2][1]()["ok"] and log == ["ready"]
 
@@ -161,7 +163,7 @@ def test_pick_rungs_selects_reorders_and_adds_a_custom_argv(tmp_path):
 def test_pick_rungs_refuses_an_unknown_name(tmp_path):
     cfg = check_tool.load(rules(tmp_path, '[check]\nrungs = ["nope"]\n'))
     with pytest.raises(ValueError, match="nope"):
-        check_tool.pick_rungs(_fakes([]), cfg, tmp_path)
+        check_tool.pick_rungs(_fakes([]), cfg, lambda: tmp_path)
 
 
 def test_measure_python_default_and_set(tmp_path):

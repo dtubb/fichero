@@ -103,6 +103,39 @@ The ground
   with control points can be laid under the marks, with its transparency adjustable against the
   modern ground; places labelled on it lead to their place entities.
 
+Historical maps the project holds (ruled by the owner, 2026-11-30)
+
+A project may hold scanned historical maps: a plan of the city, a map of the district's estates. The owner's
+ruling: historical maps are laid over contemporary maps (georeferenced with control points), and items and entities
+are linked to locations on either. The map surface that does it is specified and built in
+`../source/maps-and-georeference.md` ("The map surface" and its Build order, Stage 5), which is the one owner of
+every map step; the three lines below say what the place map draws on it. A place the sources
+name is placeable on such a map as well as on a modern one, with control points or without. The pieces exist
+in the source-model set and are drawn here: a map page is a page; a control point is a segment
+(`source.geo.gcp-is-a-segment`); a segment that names a place is tied to its entity
+(`source.geo.place-segment-names-entity`); on a georeferenced map any segment has a world shape
+(`source.geo.world-shape`). The engine has the routes (`api/routes/document/georeference.py`: the transformation,
+`/transform`, a segment's world shape, a page's GeoJSON); the app lists a page's georeferencing passes
+(`Models/InspectorMaking.swift`) and draws no map image under or over anything.
+
+- `explore.place.placed-by-hand-on-a-historical-map` — **[GAP]** (#5032, #4933 → #NEW-14) with a map page open and a
+  place entity, or any item or entity that is to be linked to a location, chosen, a person puts a point, a line or
+  an area on the map image; it is a place segment on that page
+  tied to the entity, made by one audited action with undo, labelled as placed by a person, with the map page as
+  its evidence; when the map is georeferenced the mark's world shape is worked out through the map's transformation
+  and offered to the entity as one more evidential place with its basis ("placed on <map>") and the map's residual
+  as its uncertainty, as evidence and never written as the coordinate, nor over a coordinate a person set; when the map is not georeferenced the mark stays
+  a place on that image and gives the entity no coordinates. *Test (to write):* test_place_on_a_map_image.py.
+- `explore.place.unreferenced-map-is-a-ground-of-its-own` — **[GAP]** (#5032, #1755 → #NEW-14) a map page with no
+  control points can still be chosen as the ground of a place map: the marks drawn are the entities that have a
+  place segment on that page, at the segment's position on the image; entities placed nowhere on it are counted
+  beside it (`explore.place.unplaced-is-counted`); nothing is drawn by guessing where a coordinate would fall, and
+  the view says the map is not tied to the earth. *Test (to write):* HistoricalGroundTests.swift.
+- `explore.place.two-grounds-one-selection` — **[GAP]** (#5032 → #NEW-14) a historical ground and the modern ground
+  can be shown side by side or one over the other (`explore.place.historical-map-as-ground`), sharing the selection,
+  the "as of" window and the filters; a mark chosen on one is chosen on the other; a place that is on only one of
+  them is counted on the other. *Test (to write):* HistoricalGroundTests.swift.
+
 Out
 - `explore.place.geojson-out` — **[GAP]** (#5034) the places of any set leave as GeoJSON (and,
   where places change over time, Linked Places format), each feature carrying its dates, basis,
@@ -131,3 +164,15 @@ view shows the entry); load (a project's places gather without a cap).
 
 Still open, not blocking: the ground a place map stands on, and that Apple's map tiles come from
 Apple; places that change, and a gazetteer (now or later?).
+
+Ruled by the owner, 2026-11-30, for historical maps (the four questions asked that day are removed):
+- The maps spec is to be done: historical maps overlaid on contemporary maps by control points, and items and
+  entities linked to locations on either. It is built in `../source/maps-and-georeference.md`, Stage 5; no new
+  map-view spec is written.
+- A map with no control points is a ground for placing by hand and gives no coordinates
+  (`explore.place.unreferenced-map-is-a-ground-of-its-own`).
+- A position worked out through a georeferenced map is evidence, one more evidential place with the map as its
+  basis, never written as the coordinate (`explore.place.placed-by-hand-on-a-historical-map`).
+- The default ground is the project's historical map when a map page is marked as such, else the plain ground that
+  needs no network (`explore.place.basemap-is-a-choice`). This answers the default in the standing question above;
+  Apple's tiles remain a choice a person makes.

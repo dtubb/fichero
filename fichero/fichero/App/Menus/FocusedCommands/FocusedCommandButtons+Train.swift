@@ -5,7 +5,8 @@ import SwiftUI
 // Train a Model… opens the project's Set Up on Ready (training is not a step, #5804; the Start plan's train offers,
 // `RecipeTrainOffersFields`); no new flow. A trained model's verb, Make Available in Every Project, is ONE item that
 // Project › Train, the Models node's row menu and the model's Inspector all render, on the one target `make(…)`
-// builds over `TrainedModelsStore.makeAvailableEverywhere`.
+// builds over `TrainedModelsStore.makeAvailableEverywhere`. Fine-tune… (`FineTuneModelMenuItem`, #5440) is the same
+// target's second verb: it opens the start sheet for the selected model.
 
 /// One trained model, as its verbs see it: Equatable on what they show, never on the closure.
 struct TrainedModelMenuTarget: Equatable {
@@ -16,10 +17,15 @@ struct TrainedModelMenuTarget: Equatable {
     /// Make Available in Every Project is under way for it.
     let isMakingGlobal: Bool
     let makeGlobal: @MainActor () -> Void
+    /// Its card names the base it was trained from, so it can be trained again (Fine-tune…).
+    var hasBase = true
+    /// Fine-tune…: open the start sheet for this model in its project's window.
+    var openStartSheet: @MainActor () -> Void = {}
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.modelId == rhs.modelId && lhs.modelName == rhs.modelName
             && lhs.livesOnlyHere == rhs.livesOnlyHere && lhs.isMakingGlobal == rhs.isMakingGlobal
+            && lhs.hasBase == rhs.hasBase
     }
 
     /// The one way a model's target is made; nil when the store does not list it.
@@ -29,7 +35,9 @@ struct TrainedModelMenuTarget: Equatable {
             modelId: modelId, modelName: model.name,
             livesOnlyHere: store.livesOnlyHere(modelId),
             isMakingGlobal: store.makingGlobal.contains(modelId),
-            makeGlobal: { Task { await store.makeAvailableEverywhere(modelId) } }
+            makeGlobal: { Task { await store.makeAvailableEverywhere(modelId) } },
+            hasBase: model.base != nil,
+            openStartSheet: { store.startSheetModelId = modelId }
         )
     }
 }
@@ -87,6 +95,11 @@ struct FocusedTrainButtons: View {
         MakeModelGlobalMenuItem(target: target?.trainedModel)
         // With no project, the one reason under Train a Model… says so for both.
         if target != nil, let reason = Self.makeGlobalDisabledReason(target?.trainedModel) {
+            Text(reason)
+        }
+        FineTuneModelMenuItem(target: target?.trainedModel)
+        // With no model selected, the reason under Make Available… says so for both.
+        if target?.trainedModel != nil, let reason = FineTuneModelMenuItem.disabledReason(target?.trainedModel) {
             Text(reason)
         }
     }

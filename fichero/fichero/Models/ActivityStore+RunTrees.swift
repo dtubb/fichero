@@ -206,6 +206,7 @@ extension ActivityStore {
     /// the person closed its summary. Read once from the project's recipe runs
     /// (newest first); from then on the jobs poll follows it as any other.
     func restoreProjectRun() async {
+        await refreshItemStates()
         guard projectRunId == nil else { return }
         let runs: [Components.Schemas.RecipeRunStatus]
         do {
@@ -381,6 +382,7 @@ extension ActivityStore {
             scheduleTreeRead(threadId: job.id)
         }
         rereadRecipeRuns(holdingStagesChangedFrom: before, to: after)
+        Task { await self.refreshItemStates() }
         // One that left the list has ended (done is not listed): its tree is read once more,
         // so its details say how it ended (a recipe run's summary, #5577).
         let listed = Set(after.map(\.id))

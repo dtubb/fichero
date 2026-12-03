@@ -70,18 +70,20 @@ struct DocumentInspectorAnnotationsTab: View {
     }
 
     private var annotationFilterBar: some View {
+        // Metadata · Filter on the right, as every bar (`panes.chrome.one-filter-pattern`, owner 2026-11-27).
         PaneFilterBar {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-            TextField("Search notes, tags, claim id…", text: $searchText)
-                .textFieldStyle(.plain)
-                .accessibilityIdentifier("annotationSearchField")
             if let claimId = activeClaimId {
                 Text("Linked claim: \(claimId)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
+            Spacer(minLength: 0)
+            PaneMetadataButton { Text("Nothing to choose yet") }
+            PaneFilterField(text: $searchText, prompt: "Filter notes, tags, claim id", accessibilityID: "annotationSearchField") {
+                Text("Nothing to filter yet")
+            }
+            .frame(minWidth: 90, maxWidth: 220)
         }
     }
 

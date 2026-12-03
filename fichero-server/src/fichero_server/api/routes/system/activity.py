@@ -50,7 +50,7 @@ from fichero_server.workflows.activity import (
     get_activity_tracker,
 )
 from fichero_server.models import ActivityListResponse
-from fichero_server.api.routes.system.bug_report import BugReport
+from fichero_server.api.routes.system.bug_report import BugReport, BugReportRequest
 from fichero_server.llm.failure import RunFailure
 from fichero_server.workflows.run_account import RunAccount
 from fichero_server.recipes.run_view import RecipeRunStep, RecipeRunSummary, StepTiming
@@ -419,6 +419,9 @@ class LiveBlock(BaseModel):
         "outside a recipe"))
     seconds_left: Optional[float] = Field(None, description="the running stage's time left; null until it has done a page (#5960)")
     eta_basis: Optional[str] = Field(None, description="what `seconds_left` rests on: \"this run's pace\" (`activity.summary.eta-basis`)")
+    failure: Optional[RunFailure] = Field(None, description=(
+        "a recipe run parked on a step whose run paused for a cause (no credit, a refused key, a rate limit, memory): that "
+        "run's failure, named for the stage, with what to do and the buttons; null for any other block"))
     cost_usd: Optional[float] = Field(None, description=(
         "the run's cloud calls in dollars so far, from its stages' usage; null when unpriced (`activity.summary.cost-so-far`)"))
 
@@ -521,7 +524,8 @@ def recipe_block(job: "BackgroundJob", status: dict[str, Any], workflow_name: Op
         id=job.id, recipe=job.name, stage=(running or {}).get("doing"), workflow=workflow_name, state=job.state,
         reason=waiting, done=account.pages_done if account else 0, failed=account.pages_failed if account else 0,
         left=account.pages_left if account else 0, total=account.pages_total if account else 0,
-        folders_done=status.get("folders_done"), folders_total=status.get("folders_total"), model=model, where=where)
+        folders_done=status.get("folders_done"), folders_total=status.get("folders_total"), model=model, where=where,
+        failure=status.get("paused_failure"))
 
 
 #: The model and place of a stage run, kept a few seconds: the summary is polled every second or two and each read is the
@@ -534,8 +538,8 @@ async def _stage_where_and_model(db: Database, run_id: str) -> tuple[Optional[st
     """The model and the place of one stage run, from its job rows (`activity.summary.where-and-model`, #5960); nothing
     known when the rows cannot be read, so the block stands without them. Read at most once in ten seconds for a run.
 
-    ponytail: a time window, not a narrower query: the answer (which model, which place) moves slowly, the tree is the
-    only place the places are rolled up."""
+    ponytail: a time window over the narrow read (`jobs.model_and_places`): the answer (which model, which place) moves
+    slowly; a count kept on the run's row as its calls are recorded would need no read of the pages' rows at all."""
     import time
 
     from fichero_server.api.routes.system.activity_pages import where_and_model
@@ -546,7 +550,8 @@ async def _stage_where_and_model(db: Database, run_id: str) -> tuple[Optional[st
     if held is not None and now - held[0] < _WHERE_AND_MODEL_SECONDS:
         return held[1]
     try:
-        found = await asyncio.to_thread(job_queue.tree, db, run_id)
+        # The narrow read, not the run's tree: the tree of a run of many pages does not fit DuckDB's memory floor (#7088).
+        found = await asyncio.to_thread(job_queue.model_and_places, db, run_id)
         answer = where_and_model(found) if found else (None, None)
     except Exception as exc:  # noqa: BLE001 -- said in the log
         logger.warning("activity summary: no job rows for %s: %s", run_id, exc)
@@ -704,6 +709,21 @@ class TreeReader(BaseModel):
     state: Optional[str] = None
 
 
+class TreeTool(BaseModel):
+    """One Tool a page ran (`activity.run.tree-steps-pages-tools`, #7118): a model call, as its record says it."""
+
+    tool: Optional[str] = Field(None, description="the tool's name in its step (\"Read Lines\"); null when the call did not record one")
+    model: Optional[str] = None
+    model_origin: Optional[Literal["teacher", "distilled", "fine-tuned", "shipped"]] = Field(
+        None, description="what kind of model ran; null when the call did not record it")
+    error_rate: Optional[float] = Field(None, description="the model's measured error (CER, or the job's measure); null when it has none")
+    error_measure: Optional[str] = Field(None, description="what `error_rate` measures (\"CER\")")
+    seconds: Optional[float] = None
+    tokens: int = 0
+    cost_usd: Optional[float] = Field(None, description="null unless the call is priced")
+    place: Optional[str] = None
+
+
 class JobTree(BaseModel):
     """A job and everything under it: a run, its steps, their pages (`activity.jobs-are-a-tree`)."""
 
@@ -715,6 +735,10 @@ class JobTree(BaseModel):
     # its id; null for a run or a step, and for work on no file.
     document_id: Optional[str] = None
     display_name: Optional[str] = None
+    # The multi-page file a page is a page of, and its name (#6441): the pane lists that file once, its pages under it;
+    # null for a run, a step, and a page whose document is a file of its own.
+    file_id: Optional[str] = None
+    file_name: Optional[str] = None
     model: Optional[str] = None
     state: str
     reason: Optional[str] = None
@@ -757,6 +781,8 @@ class JobTree(BaseModel):
     summary_unavailable: Optional[str] = Field(None, description=(
         "why `summary` is null for a recipe run that has ended: the summary could not be built just now (the rest of the tree "
         "is whole, and a later read tries again); null when the summary is there or the run has not ended"))
+    tools: list[TreeTool] = Field(default_factory=list, description=(
+        "a page's Tools, the model calls it ran, in order (`activity.run.tree-steps-pages-tools`, #7118); empty on a run and a step"))
     children: list["JobTree"] = Field(default_factory=list)
     children_omitted: int = Field(0, description=(
         "children left out because the tree was asked for to a `depth`; this row's counts still include them"))
@@ -930,6 +956,24 @@ def _reads_committed(route):
             return await route(*args, **kwargs)
 
     return answer
+
+
+class ItemStates(BaseModel):
+    """Which documents have work running or failed now (`activity.indicators.one-source`, #7119)."""
+
+    items: dict[str, Literal["running", "failed"]] = Field(
+        description="document id → `running` (the engine has work running on it, or on something under it) or `failed`; "
+        "a document not listed has nothing running or failed")
+
+
+@router.get("/item-states", response_model=ItemStates)
+@single_flight
+@_reads_committed
+async def get_item_states(db: Database = Depends(get_library_database)) -> ItemStates:
+    """The one source every "working" indicator reads (#7119): the job tree's page rows, a folder rolling up its contents."""
+    from fichero_server.execution import jobs as job_queue
+
+    return ItemStates(items=await asyncio.to_thread(job_queue.item_states, db))
 
 
 @router.get("/jobs", response_model=BackgroundJobsResponse)
@@ -1316,7 +1360,8 @@ def _run_ids_under(tree: Optional[dict[str, Any]]) -> set[str]:
 async def _recipe_state(db: Database, job_id: str) -> tuple[str, Optional[str], dict[str, Any]]:
     """A recipe run's state and reason, THE one derivation its row in the list and its tree both show (#5606):
     the row's own (`jobs.state_and_reason`: a waiting run says what it waits for as every waiting row does),
-    and, while it runs, what its running stage waits for. Also its status with the stages' accounts."""
+    and, while it runs, what its running stage waits for. Also its status with the stages' accounts, and under `paused_failure` the failure of the step run it is parked on
+    when that run paused for a cause (`run_view.parked_failure`), which its reason then names."""
     from fichero_server.execution import jobs as job_queue
     from fichero_server.recipes import run_view, runner
 
@@ -1326,6 +1371,12 @@ async def _recipe_state(db: Database, job_id: str) -> tuple[str, Optional[str], 
     if state == "running":
         # What it waits for, else the stage in words with its pages (#6125), not the stored "Running step 2 of 5".
         reason = status["waiting_for"] or status["reason"] or reason
+    status["paused_failure"] = None
+    if reason == job_queue.PAUSED_WITH_RUN:
+        # Parked on a step whose run paused for a cause: the run says the cause, as that step's own row does (#6354).
+        status["paused_failure"] = parked = await run_view.parked_failure(db, job_id, status)
+        if parked and parked.get("row_words"):
+            reason = f"Paused: {parked['row_words']}"
     return state, reason, status
 
 
@@ -1609,7 +1660,9 @@ async def get_job_log(
                 # A node with no row of its own (the builder's routing) is the run's line.
                 job_id=row if (row := job_queue.step_id(thread, event.node_id or "")) in rows else thread))
 
-    for row, entry in job_queue.logged_lines(db, list(rows)):  # what a row's work kept (a server's output)
+    # What a row's work kept (a server's output) and, for a paused row, the raw text behind its words (decision 27): a
+    # database read, off the loop.
+    for row, entry in await asyncio.to_thread(job_queue.logged_lines, db, list(rows)):
         lines.append(JobLogLine(timestamp=entry.get("at"), level=str(entry.get("level") or "info"),
                                 message=str(entry["message"]), job_id=row, detail="developer"))
 
@@ -1628,11 +1681,12 @@ async def get_job_log(
 
 
 @router.post("/jobs/{job_id}/bug-report", response_model=BugReport)
-async def post_job_bug_report(job_id: str, db: Database = Depends(get_library_database)) -> BugReport:
+async def post_job_bug_report(job_id: str, request: Optional[BugReportRequest] = None,
+                              db: Database = Depends(get_library_database)) -> BugReport:
     """The bug report for a failed workflow run (`run.fail.bug-report-route`, #6354): a title, a plain-text body and two attachments
     (`run.json`, `log.txt`), built here so the app, the CLI and an agent send the same one, with what is private taken out
-    (`llm/failure.redact`). Builds and answers; sends nothing. 404 when the project has no such run, 409 (in words) when the run
-    did not fail."""
+    (`llm/failure.redact`). Builds and answers; sends nothing. The body is optional: the app names its version and build there, and
+    the report carries them. 404 when the project has no such run, 409 (in words) when the run did not fail."""
     from fichero_server.api.routes.system import bug_report
     from fichero_server.core import engine_log
 
@@ -1646,8 +1700,11 @@ async def post_job_bug_report(job_id: str, db: Database = Depends(get_library_da
     trace = None
     if run.failure.get("kind") == "unexpected" and path:
         trace = await asyncio.to_thread(engine_log.traceback_for_run, Path(path), job_id)
-    return bug_report.build_report(run, [f"{x.timestamp} {x.level} {x.message}" for x in problems.lines], traceback=trace,
-                                   env=await asyncio.to_thread(bug_report.environment))
+    _model, where = await _stage_where_and_model(db, job_id)
+    return await asyncio.to_thread(
+        bug_report.build_report, run, [f"{x.timestamp} {x.level} {x.message}" for x in problems.lines], traceback=trace,
+        env=await asyncio.to_thread(bug_report.environment), where=where, app=request,
+        names=await asyncio.to_thread(bug_report.private_names, db))
 
 
 @router.put("/jobs/paused", response_model=BackgroundPauseResponse)
@@ -2267,6 +2324,7 @@ class StoppedAtQuitItem(BaseModel):
     name: str
     subject: Optional[str] = None
     started_at: Optional[datetime] = None
+    folder: Optional[str] = Field(default=None, description="a held synced folder read: the folder's name, never its path")
 
 
 class StoppedAtQuitResponse(BaseModel):
@@ -2282,9 +2340,18 @@ async def list_stopped_at_quit(db: Database = Depends(get_library_database)) -> 
     `POST /api/activity/stopped-at-quit/continue`."""
     from fichero_server.execution import jobs as job_queue
     from fichero_server.execution.runner import QUIT_PAUSED_ERROR
+    from fichero_server import sync_folder
     from fichero_server.workflows.run_account import held_at_open
 
-    items = [StoppedAtQuitItem(**row) for row in await asyncio.to_thread(job_queue.stopped_at_quit, db)]
+    def held_rows() -> list[dict[str, Any]]:
+        rows = job_queue.stopped_at_quit(db)
+        held = [row for row in rows if row["kind"] == sync_folder.READ_KIND and row["subject"]]
+        names = sync_folder.folder_names(db) if held else {}
+        for row in held:
+            row["folder"] = names.get(row["subject"])
+        return rows
+
+    items = [StoppedAtQuitItem(**row) for row in await asyncio.to_thread(held_rows)]
     store = get_activity_tracker(str(db.path)).store
     listed = {i.id for i in items}
     for run in await store.list_workflow_runs(statuses=["paused"], limit=500):

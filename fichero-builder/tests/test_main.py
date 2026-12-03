@@ -68,7 +68,7 @@ def test_check_uses_the_pinned_rules_engine_repo_when_no_repo_is_given(tmp_path,
 
 
 def test_run_exits_zero_on_a_clean_done_and_one_on_a_refusal(tmp_path, monkeypatch):
-    monkeypatch.setattr(cli.run_mod, "real_procs", lambda home, wt: object())
+    monkeypatch.setattr(cli.run_mod, "real_procs", lambda home, wt, root=None, pinned=None: object())
     for end, code in (("done", 0), ("done-unsaid", 0), ("gone", 0), ("parked", 0), ("refused", 1)):
         monkeypatch.setattr(cli.run_mod, "run", lambda *a, **k: end)
         assert cli.main(["run", "--worktree", str(tmp_path), "--brief", str(tmp_path / "b"), "--root", str(tmp_path), "--state", str(tmp_path / "s"),
@@ -77,7 +77,7 @@ def test_run_exits_zero_on_a_clean_done_and_one_on_a_refusal(tmp_path, monkeypat
 
 def test_run_with_no_model_and_no_builder_role_refuses_as_a_question(tmp_path, monkeypatch, capsys):
     """dev-workflows.run.loop-roles: no model name is written in code; with no --model and no [models].builder, run refuses."""
-    monkeypatch.setattr(cli.run_mod, "real_procs", lambda home, wt: object())
+    monkeypatch.setattr(cli.run_mod, "real_procs", lambda home, wt, root=None, pinned=None: object())
     monkeypatch.setattr(cli.run_mod, "run", lambda *a, **k: "done")
     assert cli.main(["run", "--worktree", str(tmp_path), "--brief", str(tmp_path / "b"), "--root", str(tmp_path), "--state", str(tmp_path / "s")]) == 1
     assert "[models].builder" in capsys.readouterr().err

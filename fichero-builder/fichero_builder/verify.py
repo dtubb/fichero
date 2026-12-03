@@ -15,6 +15,23 @@ from pathlib import Path
 from fichero_builder import check_tool, jail, journal
 
 
+NIGHTLY_GUARD_TIMEOUT_S = 600
+
+
+def red_output(r: dict) -> str:
+    """Everything a red part's result carries: each failed command's name, exit code, timeout and its stdout and stderr tails,
+    then the part's own reason. The part's `detail` is only its last 300 characters (#7178: the nightly log had four lines)."""
+    out = []
+    for x in r.get("results") or r.get("runs") or []:
+        if x.get("ok"):
+            continue
+        name = x.get("name") or " ".join(x.get("argv") or ["?"])
+        out.append(f"--- {name}: exit {x.get('exit_code')}{', TIMED OUT after ' + str(x.get('seconds')) + ' s' if x.get('timed_out') else ''}")
+        out += [t for t in (x.get("stdout_tail"), x.get("stderr_tail")) if t]
+    out += [t for t in (r.get("reason"), r.get("stdout_tail"), r.get("stderr_tail")) if t and t not in out]
+    return "\n".join(out)
+
+
 def _suite_dirs(root: Path, cfg) -> tuple[list[str], tuple]:
     """(the engine packages' tests dirs, the whole-tests dirs): every `<package>/tests` there is, a whole-tests one on its own."""
     # a whole_tests value may be a list of single test files (2026-11-08): those sit inside a package's tests dir, which verify runs
@@ -24,14 +41,16 @@ def _suite_dirs(root: Path, cfg) -> tuple[list[str], tuple]:
     return dirs, whole
 
 
-def verify(root, cfg=None, *, jail_required: bool = True, full: bool = False) -> dict:
+def verify(root, cfg=None, *, jail_required: bool = True, full: bool = False, as_self: bool = False) -> dict:
     """{ok, sha, parts: {name: {ok, seconds, detail}}}: the three parts over HEAD; the first red does not stop the others."""
     root = Path(root)
     cfg = cfg or check_tool.load(root)
     if full:  # the nightly: the guards the per-batch ladder leaves to it (`[check].guard_skip`) run too
-        cfg = dataclasses.replace(cfg, guard_skip=frozenset())
-    j = jail.load(root)
-    if j is None and jail_required:
+        # the nightly runs beside the DMG build at high load: a whole-tree guard that takes 10-30 s alone passes the per-batch
+        # 60 s only on an idle machine, so the full tier gives each guard NIGHTLY_GUARD_TIMEOUT_S (#7178)
+        cfg = dataclasses.replace(cfg, guard_skip=frozenset(), guard_timeout_s=max(cfg.guard_timeout_s, NIGHTLY_GUARD_TIMEOUT_S))
+    j = None if as_self else jail.load(root)  # as_self: the nightly's remote check, run as the ssh login user (no jail user there)
+    if j is None and jail_required and not as_self:
         raise jail.JailMissing("no [jail] in the rules file: the verification will not run as the owner")
     if j is not None:
         j.require()
@@ -46,6 +65,7 @@ def verify(root, cfg=None, *, jail_required: bool = True, full: bool = False) ->
     def part(name: str, fn) -> None:
         journal.append("activity", kind="verify", key=key, state="rung-start", rung=name, load=check_tool._load())
         t = time.time()
+        r = None
         try:
             r = fn()
             ok, detail = bool(r.get("ok")), (r.get("stderr_tail") or r.get("reason") or "")[-300:] or "green"
@@ -59,6 +79,8 @@ def verify(root, cfg=None, *, jail_required: bool = True, full: bool = False) ->
         except (RuntimeError, OSError, ValueError) as e:
             ok, detail = False, str(e)[-300:]
         parts[name] = {"ok": ok, "seconds": int(time.time() - t), "detail": detail}
+        if not ok:
+            parts[name]["output"] = red_output(r) if r else detail
         journal.append("activity", kind="verify", key=key, state="rung", rung=name, ok=ok, seconds=parts[name]["seconds"],
                        wall_s=round(time.time() - t, 1), load=check_tool._load())
 
@@ -87,16 +109,19 @@ def verify(root, cfg=None, *, jail_required: bool = True, full: bool = False) ->
             check_tool._drop_remote(cfg)
     ok = all(p["ok"] for p in parts.values())
     journal.append("activity", kind="verify", key=key, state="end", ok=ok)
-    journal.append("verify", sha=sha, root=str(root), ok=ok, parts=parts, remote=cfg.remote or "here")
+    journal.append("verify", sha=sha, root=str(root), ok=ok, parts={n: {k: v for k, v in p.items() if k != "output"} for n, p in parts.items()}, remote=cfg.remote or "here")
     return {"ok": ok, "sha": sha, "parts": parts}
 
 
 def main(a) -> int:
     from fichero_builder import build
 
-    r = verify(a.root, full=getattr(a, "full", False))
+    r = verify(a.root, full=getattr(a, "full", False), as_self=getattr(a, "no_jail", False))
     for name, p in r["parts"].items():
         print(f"{'GREEN' if p['ok'] else 'RED  '} {name}: {p['seconds']} s: {p['detail'].splitlines()[-1] if p['detail'] else ''}")
+    for name, p in r["parts"].items():
+        if not p["ok"]:
+            print(f"\n===== {name}: the whole failure output =====\n{p.get('output') or p['detail']}")
     print(f"{'VERIFIED' if r['ok'] else 'NOT VERIFIED'} {r['sha'][:9]}")
     if not r["ok"] or not a.build:
         return 0 if r["ok"] else 1

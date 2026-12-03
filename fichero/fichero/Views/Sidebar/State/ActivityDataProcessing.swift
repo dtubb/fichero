@@ -299,20 +299,3 @@ func activityHumanizeMessage(_ message: String) -> String {
     }
     return result
 }
-
-func activityRunDisplayName(for run: ActivityRun) -> String {
-    guard let timestamp = run.timestamp else {
-        return ActivityTimeText.unknown + (run.fileCount > 0 ? " (\(run.fileCount) files)" : "")
-    }
-    let formatter = DateFormatter()
-    let daysSince = Calendar.current.dateComponents([.day], from: timestamp, to: Date()).day ?? 0
-    switch daysSince {
-    case 0: formatter.dateFormat = "'Today' h:mm a"
-    case 1: formatter.dateFormat = "'Yesterday' h:mm a"
-    case 2..<7: formatter.dateFormat = "EEE MMM d, h:mm a"
-    default: formatter.dateFormat = "MMM d, h:mm a"
-    }
-    var name = formatter.string(from: timestamp)
-    if run.fileCount > 0 { name += " (\(run.fileCount) files)" }
-    return name
-}

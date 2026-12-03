@@ -14,51 +14,28 @@ struct ReadingOrderPicker: View {
     @Environment(ActionStore.self) private var actionStore: ActionStore?
     @Environment(WindowState.self) private var windowState: WindowState?
     @Environment(WindowSteps.self) private var windowSteps: WindowSteps?
-    @State private var naming: ReadingOrderChoice.NewKind?
-    @State private var name = ""
+    /// The menu's state, when a pane shares it with its head's Pane Options ▸ Order ▸ (#6741); else the picker's own.
+    var model: ReadingOrderPickerModel?
+    @State private var ownModel = ReadingOrderPickerModel()
     /// Why the last step or create did nothing, or what a continuation did; cleared by the next.
     @State var note: String?
-    /// Flows from earlier pages (or the project) this page could continue (#5160 residue).
-    @State var flowsOnto = ReadingOrderChoice.FlowsOnto()
-    /// The pass a "Delete This Order…" asks to delete, while its confirmation shows.
-    @State private var confirmingPassDelete: String?
 
+    var menu: ReadingOrderPickerModel { model ?? ownModel }
     private var shown: ReadingOrderSummary? { store.orders.first { $0.id == store.orderId } }
-
-    /// The working pass's orders, then the other passes', each titled with its pass (#6421).
-    private var sections: ReadingOrderChoice.PickerSections {
-        ReadingOrderChoice.sections(
-            store.orders, workingPassId: store.workingPassId,
-            passes: segmentService.map { SegmentStore.shared(for: $0).passes(documentId: documentId) } ?? []
-        )
-    }
+    private var items: ReadingOrderMenuContent { ReadingOrderMenuContent(documentId: documentId, store: store, model: menu) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 // The order's name is a plain heading with its glyph, not a small subtitle menu (#6482).
                 Image(systemName: "list.number").foregroundStyle(.secondary).accessibilityHidden(true)
-                let sections = sections
-                Menu {
-                    ForEach(sections.thisPass) { orderButton($0) }
-                    if !sections.otherPasses.isEmpty {
-                        Section("From other passes") {
-                            ForEach(sections.otherPasses) { orderButton($0) }
-                        }
-                    }
-                    Divider()
-                    Button("New Order…") { name = ""; naming = .named }
-                    Button("New Flow…") { name = ""; naming = .flow }
-                    continueFlowMenu
-                    if let passId = ReadingOrderChoice.deletablePass(shown) {
-                        Divider()
-                        Button("Delete This Order…", role: .destructive) { confirmingPassDelete = passId }
-                    }
-                } label: {
-                    Text(sections.title(of: store.orderId) ?? shown.map(ReadingOrderChoice.title) ?? "Order").font(.headline)
-                }
-                .fixedSize()
-                .help(ReadingOrderChoice.help(shown))
+                let title = Text(items.sections.title(of: store.orderId) ?? shown.map(ReadingOrderChoice.title) ?? "Order")
+                    .font(.headline)
+                // The order is chosen here, at the list's head, and from the pane menu's Order ▸ too, one state (owner
+                // 2026-11-28: the list had lost its way to change the order).
+                Menu { items } label: { title }
+                    .fixedSize()
+                    .help(ReadingOrderChoice.help(shown))
                 Spacer(minLength: 4)
                 Button { Task { await step(forward: false) } } label: {
                     Label("Previous in Order", systemImage: "chevron.up")
@@ -76,36 +53,32 @@ struct ReadingOrderPicker: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .task(id: documentId) { await loadFlowsOnto() }
+        .onChange(of: menu.continuing) { _, candidate in
+            guard let candidate else { return }
+            menu.continuing = nil
+            Task { await continueFlow(candidate) }
+        }
         .confirmationDialog("Delete this order and the pass it comes from?",
-                            isPresented: Binding(get: { confirmingPassDelete != nil }, set: { if !$0 { confirmingPassDelete = nil } })) {
+                            isPresented: Binding(get: { menu.confirmingPassDelete != nil },
+                                                 set: { if !$0 { menu.confirmingPassDelete = nil } })) {
             Button("Delete", role: .destructive) {
-                if let passId = confirmingPassDelete { Task { await deletePass(passId) } }
-                confirmingPassDelete = nil
+                if let passId = menu.confirmingPassDelete { Task { await deletePass(passId) } }
+                menu.confirmingPassDelete = nil
             }
         } message: {
             Text("The page's boxes and lines in this pass go with it. Edit ▸ Undo brings them back.")
         }
-        .alert(naming?.title ?? "", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
-            TextField("Name", text: $name)
+        .alert(menu.naming?.title ?? "", isPresented: Binding(get: { menu.naming != nil }, set: { if !$0 { menu.naming = nil } })) {
+            TextField("Name", text: Binding(get: { menu.name }, set: { menu.name = $0 }))
             Button("Create") {
-                if let kind = naming { Task { await create(kind) } }
-                naming = nil
+                if let kind = menu.naming { Task { await create(kind) } }
+                menu.naming = nil
             }
-            Button("Cancel", role: .cancel) { naming = nil }
+            Button("Cancel", role: .cancel) { menu.naming = nil }
         } message: {
-            Text(naming == .flow
+            Text(menu.naming == .flow
                  ? "A flow starts with this page's segments and can continue onto other pages."
                  : "A new order starts as a copy of this page's order, to rearrange.")
-        }
-    }
-
-    private func orderButton(_ item: ReadingOrderChoice.PickerItem) -> some View {
-        Button { Task { try? await store.choose(item.id) } } label: {
-            if item.id == store.orderId {
-                Label(item.title, systemImage: "checkmark")
-            } else {
-                Text(item.title)
-            }
         }
     }
 
@@ -125,13 +98,13 @@ struct ReadingOrderPicker: View {
     /// New Order / New Flow: the audited create, then show what it made.
     private func create(_ kind: ReadingOrderChoice.NewKind) async {
         guard let actionsService = actionStore?.actionsService,
-              let params = ReadingOrderChoice.create(kind, name: name, documentId: documentId, from: shown) else {
+              let params = ReadingOrderChoice.create(kind, name: menu.name, documentId: documentId, from: shown) else {
             note = "Give the order a name."
             return
         }
         let before = store.orders
         let store = store
-        let name = name
+        let name = menu.name
         do {
             try await AuditedAction.run(
                 "reading_order.create", params: params, actionName: kind.title, actionsService: actionsService,
@@ -176,29 +149,13 @@ struct ReadingOrderPicker: View {
     }
 }
 
-/// Continue a Flow Here (#5160 residue, `source.segment.flow`): a flow ending on an earlier page of this
-/// source -- or on a source sharing a project -- takes this page's segments at its end, in the page's
-/// order, one `reading_order.place` each, grouped as ONE ⌘Z.
+/// Continue a Flow Here (#5160 residue, `source.segment.flow`; its menu is `ReadingOrderMenuContent`): a flow ending on
+/// an earlier page of this source -- or on a source sharing a project -- takes this page's segments at its end, in the
+/// page's order, one `reading_order.place` each, grouped as ONE ⌘Z.
 extension ReadingOrderPicker {
-    @ViewBuilder
-    var continueFlowMenu: some View {
-        Divider()
-        Menu("Continue a Flow Here") {
-            if flowsOnto.flows.isEmpty {
-                Text("No flow ends before this page").foregroundStyle(.secondary)
-            }
-            ForEach(flowsOnto.flows) { candidate in
-                Button(candidate.title) { Task { await continueFlow(candidate) } }
-            }
-            if let withheld = SegmentsGathered.withheldNote(flowsOnto.withheld) {
-                Text(withheld).foregroundStyle(.secondary)
-            }
-        }
-    }
-
     func loadFlowsOnto() async {
         guard let service else { return }
-        flowsOnto = (try? await service.flowsOnto(documentId: documentId)) ?? ReadingOrderChoice.FlowsOnto()
+        menu.flowsOnto = (try? await service.flowsOnto(documentId: documentId)) ?? ReadingOrderChoice.FlowsOnto()
     }
 
     private func continueFlow(_ candidate: ReadingOrderChoice.ContinuableFlow) async {

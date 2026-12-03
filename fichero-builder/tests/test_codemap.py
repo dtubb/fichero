@@ -100,7 +100,7 @@ def test_the_worker_side_command_indexes_the_worktree_with_both_servers_first_an
     write_rules(tmp_path)
     a = types.SimpleNamespace(pinned=str(tmp_path), worktree="/wr/wt", brief="/b", root=str(tmp_path), name="n", kind="claude", session="s", tick=30.0)
     cmd = work.run_cmd(a, "sonnet")
-    code, doc, run = (cmd.index(x) for x in ("jcodemunch-mcp index /wr/wt --no-ai-summaries >/dev/null 2>&1 || {", "jdocmunch-mcp index-local /wr/wt >/dev/null 2>&1 || {",
+    code, doc, run = (cmd.index(x) for x in ("jcodemunch-mcp index /wr/wt --no-ai-summaries >/dev/null 2>&1 && echo", "jdocmunch-mcp index-local /wr/wt >/dev/null 2>&1 && echo",
                                              "-m fichero_builder run"))
     assert code < doc < run and cmd.count(f"exit {codemap.INDEX_FAILED}") == 2
 
@@ -165,3 +165,90 @@ def test_two_starts_at_once_set_each_worktrees_identity_and_leave_the_global_con
         got = subprocess.run(["git", "-C", str(wt), "config", "user.name"], capture_output=True, text=True).stdout.strip()
         assert got == "Claude"
     assert 'GIT_CONFIG_KEY_0=safe.directory' in start_tool._READ_PROMPT
+
+
+MCP_SERVER = """#!/usr/bin/env python3
+import json, sys
+for line in sys.stdin:
+    m = json.loads(line)
+    if m.get("method") == "initialize":
+        print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": {}}), flush=True)
+    elif m.get("method") == "tools/list":
+        print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": {"tools": [{"name": "TOOL"}]}}), flush=True)
+"""
+
+
+def _wrapper(world, body):
+    codemap.provide(world.root)
+    w = world.wr / "bin" / "jcodemunch-mcp"
+    w.write_text(body)
+    w.chmod(0o755)
+
+
+def test_the_index_answers_when_its_server_lists_search_symbols(world):
+    _wrapper(world, MCP_SERVER.replace("TOOL", "search_symbols"))
+    assert codemap.answers(world.root, timeout_s=10) is True
+
+
+def test_the_index_does_not_answer_when_the_server_is_silent_exits_or_lacks_the_tool(world):
+    _wrapper(world, "#!/bin/sh\nsleep 30\n")
+    assert codemap.answers(world.root, timeout_s=1) is False
+    _wrapper(world, "#!/bin/sh\nexit 1\n")
+    assert codemap.answers(world.root, timeout_s=10) is False
+    _wrapper(world, MCP_SERVER.replace("TOOL", "other"))
+    assert codemap.answers(world.root, timeout_s=10) is False
+
+
+def test_no_provided_index_is_not_an_answer(tmp_path):
+    (tmp_path / "harness.toml").write_text("[check]\nengine_repo = '/e'\n")
+    assert codemap.answers(tmp_path) is False
+
+
+HEALTHY = {"started": True, "idle": False, "context": 1, "tokens": 10, "cost_usd": 0.0, "turns": 1, "rate_limited": False, "error": "", "transient": False}
+
+
+def _run(tmp_path, monkeypatch, ready, states, heads=("a1", "b2")):
+    from pathlib import Path
+
+    from fichero_builder import journal, run
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    monkeypatch.setenv("FICHERO_HARNESS_REG", str(tmp_path / "reg"))
+    (tmp_path / "harness.toml").write_text('[spend]\nsession_usd = 1\nday_usd = 5\nwindow = 1000\nprices = { sonnet = [3, 15] }\n')
+    brief = tmp_path / "b.txt"
+    brief.write_text("step\n- Find code with the jcodemunch tools (search_symbols); Read only a file you edit.\nend\n")
+    wt = tmp_path / "wt"
+    wt.mkdir()
+    sent, hs, ss = [], list(heads), list(states)
+    t = [0.0]
+
+    def read():
+        t[0] += 30
+        if not ss:
+            return None
+        s = ss.pop(0)
+        if s.get("moved") and len(hs) > 1:
+            hs.pop(0)
+        return s
+    procs = run.Procs(start=lambda root, w, b, *a, **k: sent.append(Path(b).read_text()) or "%1", alive=lambda p: bool(ss), stop=lambda p: None, read=read,
+                      head=lambda: hs[0], sleep=lambda s: None, now=lambda: t[0], index_ready=lambda root: ready)
+    run.run(tmp_path, wt, brief, name="w", procs=procs, out=lambda s: None)
+    return sent, journal.read()
+
+
+def test_the_brief_goes_out_as_written_when_the_index_answers(tmp_path, monkeypatch):
+    sent, _ = _run(tmp_path, monkeypatch, True, [HEALTHY])
+    assert "- Find code with the jcodemunch tools" in sent[0] and "git grep" not in sent[0]
+
+
+def test_the_brief_says_to_grep_when_the_index_does_not_answer(tmp_path, monkeypatch):
+    sent, rows = _run(tmp_path, monkeypatch, False, [HEALTHY])
+    assert "jcodemunch" not in sent[0] and "find code with git grep -n" in sent[0] and "step" in sent[0] and "end" in sent[0]
+    assert any(r["event"] == "watch" and "code index did not answer" in r["what"] for r in rows)
+
+
+def test_the_reading_row_counts_index_calls_before_the_first_commit(tmp_path, monkeypatch):
+    from collections import Counter
+    calls = Counter({"mcp__jcodemunch__search_symbols": 2, "mcp__jcodemunch__get_file_outline": 1, "Bash": 7})
+    _, rows = _run(tmp_path, monkeypatch, True, [{**HEALTHY, "turns": 4, "tokens": 90, "tool_calls": calls, "moved": True}, HEALTHY])
+    reading = [r for r in rows if r["event"] == "reading"]
+    assert [(r["tokens_before_first_commit"], r["index_calls_before_first_commit"]) for r in reading] == [(90, 3)]

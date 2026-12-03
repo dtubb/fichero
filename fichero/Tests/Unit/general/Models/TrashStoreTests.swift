@@ -231,6 +231,13 @@ struct TrashStoreTests {
         #expect(SidebarTrashRow.systemImage(isEmpty: false) == "trash.fill")
     }
 
+    @Test("VoiceOver reads the Trash row's count in the singular for one item")
+    func trashRowCountIsSingularForOne() {
+        #expect(SidebarTrashRow.accessibilityValue(count: 0) == "Empty")
+        #expect(SidebarTrashRow.accessibilityValue(count: 1) == "1 item")
+        #expect(SidebarTrashRow.accessibilityValue(count: 2) == "2 items")
+    }
+
     @Test("the Trash row ends every project's section, the always-there project's too")
     func trashRowEndsEveryProjectSection() {
         // WHY: ruled 2026-10-10: the Trash is the last row of each project's section and of the top section.

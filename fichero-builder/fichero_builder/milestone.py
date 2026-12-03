@@ -71,6 +71,33 @@ def list_issues(milestone: str, *, gh: str = "gh", cwd=None) -> list[dict]:
     return json.loads(r.stdout)
 
 
+MAX_ISSUES = 5  # ponytail: a step names at most this many issues (the owner's bundles run 3-5); a constant until a run shows another figure
+
+
+MAX_BODY_BYTES = 30000  # ponytail: issue text that long needs about a diff of [check].max_lines; a constant until a run shows the ratio
+
+
+def split_big(clusters: list[dict]) -> list[dict]:
+    """local.speed.big-steps-are-split-before-they-are-sent: a cluster of more than MAX_ISSUES issues, or of two or more whose text passes MAX_BODY_BYTES, becomes parts `<step>.p1`, `.p2`, ... of
+    near-equal size, in issue order; part k waits for part k-1, the first part for what the step waited for, and a cluster that waited for
+    the step waits for its last part."""
+    out, last = [], {}
+    for c in clusters:
+        n = len(c["issues"])
+        body = sum(len(i.get("body") or "") for i in c["issues"])
+        if n <= MAX_ISSUES and (n < 2 or body <= MAX_BODY_BYTES):
+            out.append({**c, "waits": [last.get(w, w) for w in c["waits"]]})
+            continue
+        k = min(n, max(-(-n // MAX_ISSUES), -(-body // MAX_BODY_BYTES)))  # parts, rounded up: by the issue count and by the issue text
+        size = -(-n // k)
+        for j in range(k):
+            step = f"{c['step']}.p{j + 1}"
+            out.append({**c, "step": step, "title": f"{c['title']} (part {j + 1} of {k})", "issues": c["issues"][j * size:(j + 1) * size], "of": c["step"],
+                        "waits": [last.get(w, w) for w in c["waits"]] if j == 0 else [f"{c['step']}.p{j}"]})
+        last[c["step"]] = f"{c['step']}.p{k}"
+    return out
+
+
 def plan(issues: list[dict], steps: list[dict], slug: str) -> dict:
     """{'clusters': [{'step', 'title', 'issues', 'waits'}] in build order (waits = the steps with open issues it depends on),
     'questions': [str]} (an issue under no step, a step the spec lacks, and ONE line for all the waits)."""
@@ -175,7 +202,7 @@ def write_briefs(planned: dict, *, out, repo_dir, base: str, rules: str, fetch, 
     written = []
     for c in planned["clusters"]:
         issues = [fetch(i["number"]) for i in c["issues"]]
-        where = where_map(spec_path, c["step"], str(repo_dir), binary, issues) if spec_path else []
+        where = where_map(spec_path, c.get("of", c["step"]), str(repo_dir), binary, issues) if spec_path else []
         text = cluster(issues, repo=str(repo_dir), branch=f"lane-{lane}" if lane else f"step-{c['step']}", base="the lane's head" if lane else base, rules=rules, where=where)
         if lane:  # a managed worker's brief: owner paths rewritten (an issue's text never inlines a file: SECURITY), its own done line cut (alert 544)
             from fichero_builder import brief_tool

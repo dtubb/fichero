@@ -129,10 +129,10 @@ def _page_context_uri(page: Image.Image) -> str:
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-def _crop_data_uri(page: Image.Image, polygon_px: list) -> str:
+def _crop_data_uri(page: Image.Image, polygon_px: list, orientation: float | None = None) -> str:
     """`crop_line` as a JPEG data URI."""
     buf = io.BytesIO()
-    crop_line(page, polygon_px).save(buf, format="JPEG", quality=90)
+    crop_line(page, polygon_px, orientation).save(buf, format="JPEG", quality=90)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 

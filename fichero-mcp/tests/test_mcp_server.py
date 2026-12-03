@@ -26,6 +26,7 @@ HAND_WRITTEN_TOOLS = {
     "fichero_docs_list",
     "fichero_workflow_list",
     "fichero_page_import",
+    "fichero_workflow_run",  # #6354: the generated execute tool, plus `wait` over the status route
 }
 
 

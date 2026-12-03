@@ -205,17 +205,30 @@ the Mail default. The Mail layout is just one composition the reliable system ca
 Findings from the creative director running the chat-in-sidebar build. Chat-in-sidebar
 itself works (committed c4a22c2b5). The rest are the workspace/pane defects to pin+fix.
 
-- `panes.chat.toggle-in-sidebar-top` — **[GAP]** (#4970) (→ #4705 increment 6; the side is superseded by
+- `panes.chat.toggle-in-sidebar-top` — **[OK]** (#4970) (→ #4705 increment 6; the side is superseded by
   #5292, `panes.sidebar.title-bar-holds-sidebar-chat-and-add`: Chat sits to the RIGHT) the chat show/hide toggle
   should sit at the TOP of the sidebar, beside the sidebar (panel) button — not the
   sparkles button in the main toolbar.
-- `panes.sidebar-button.in-sidebar-section` — **[GAP]** (#4735) the sidebar toggle button belongs IN
+  *Built under `shell.toolbar.ipad-matches-the-mac` and `panes.toolbar.sidebar-pair-once`:* the Chat button is one of
+  the Sidebar/Chat pair, drawn in the sidebar column's own bar while the column is up (`SidebarPairHome`,
+  `ContentView+SidebarButtons.swift`); the window toolbar has no Chat button except on an iPhone. *Test:*
+  `fichero/Tests/Unit/general/Models/SidebarColumnStateTests.swift::pairInSidebarWhileShown`,
+  `::macDeclaresPairOnlyInItsHome`.
+- `panes.sidebar-button.in-sidebar-section` — **[OK]** (#4735) the sidebar toggle button belongs IN
   the sidebar's own top-left section (Xcode-style), not floating in the main window toolbar's
   left group.
-- `panes.split.asymmetric` — **[GAP/BROKEN]** (#4669, #4737) splitting a preview vertically then horizontally
+  *Built under `panes.toolbar.sidebar-pair-once`:* the sidebar button is declared in the sidebar column's own toolbar
+  section while the column is up (`SidebarPairHome.declaredInColumn`, `ContentView.sidebarToolbarContent`). *Test:*
+  `fichero/Tests/Unit/general/Models/SidebarColumnStateTests.swift::macDeclaresPairOnlyInItsHome`,
+  `::pairInSidebarWhileShown`.
+- `panes.split.asymmetric` — **[OK]** (#4669, #4737) splitting a preview vertically then horizontally
   makes a **2×2 grid of 4**; the CD wants asymmetric nesting ("2 over 1" — two panes on top,
   one below). The current split caps at a symmetric 2×2 (`SplittablePane.swift:156-166`) and
   every sub-pane renders the same content. Needs nested/asymmetric split (part of F7).
+  *Built since:* a split made from the menus is stored in the pane list (`PaneList.splittingLeaf`), which nests a
+  split inside one half of a split in either direction and leaves the other half as it was, so two panes over one is a
+  list the model holds. *Test:*
+  `fichero/Tests/Unit/general/Models/PaneListIdentityTests.swift::splittingAnAlreadySplitPairLeavesTheOtherHalfUntouched`.
 - `panes.minimap-secondary-pane` — **[GAP]** (#1932) a secondary split pane can act as a MINIMAP
   of the primary — a zoomed-out overview, especially for the WebKit/KG view. The split/side-by-
   side half of this request is substantially covered already (`panes.split.asymmetric`,
@@ -245,7 +258,7 @@ itself works (committed c4a22c2b5). The rest are the workspace/pane defects to p
   `CustomizableToolbarContent` on macOS. *Test:*
   `fichero/Tests/Unit/general/Views/Shell/CustomizableToolbarTests.swift::aliasIsCustomizableOnMac`.
   No test proves that the sites use `toolbar(id:)`.
-- `shell.search.always-visible-with-scope` — **[PARTIAL]** (#6729; owner 2026-11-19) search is one field
+- `shell.search.always-visible-with-scope` — **[OK]** (#6729; owner 2026-11-19) search is one field
   in the toolbar; its magnifier menu has a **Search Scope** section with a check on the current scope,
   and the placeholder names it ("Search this page", "Search this document", "Search this folder", "Search this
   project", "Search everywhere"). **Built (manager ruling 2026-11-20):** the menu offers This Page, This Document,
@@ -257,7 +270,11 @@ itself works (committed c4a22c2b5). The rest are the workspace/pane defects to p
   `fichero/Tests/Unit/general/Views/Shell/OneToolbarSearchItemTests.swift::menuHoldsWhatTheSecondButtonOffered`.
   The right inspector's minimum width keeps the field whole (f0d4698eb8). *Test:*
   `InspectorPaneWidthTests.swift::testTheInspectorMinimumKeepsTheSearchFieldWhole`.
-  **Not built:** a UI test that the field stays visible and focusable (⌘F) with the inspector narrow or closed.
+  *Left, now `shell.search.field-stays-visible-ui-test`:* a UI test that the field stays visible and focusable (⌘F) with the inspector narrow or closed.
+- `shell.search.field-stays-visible-ui-test` — **[GAP]** (#6729; app) split from
+  `shell.search.always-visible-with-scope` (manager 2026-11-27 retag); what that line left: a UI test that the field
+  stays visible and focusable (⌘F) with the inspector narrow or closed; Everywhere searching across libraries (it
+  sends the same call as This Project today). Not built.
 - `panes.claim.source-is-document` — **[OK]** (fixed b7be99143) the Claims Source column shows
   the document NAME (resolved over ALL loaded docs, not just the folder scope — the id-fallback
   bug), is **draggable** (shared `LibraryItemDrag` payload), and **clicks through** to the source
@@ -353,12 +370,16 @@ starting a new one.
   toolbar; "open in a new window" should be one general capability reachable for any node
   (doc/page/artifact/attribute), consistent with the reader/inspector mini-toolbars. Not
   verified as built.
-- `panes.chrome.shared-surfacechrome-component` — **[GAP]** (#3530) the Reader/Inspector tab
+- `panes.chrome.shared-surfacechrome-component` — **[OK]** (#3530) the Reader/Inspector tab
   bar + bottom mini-toolbar + sub-tab pattern should be extracted into one reusable
   `SurfaceChrome` component set so Workflow/Chat/Agent/Research/Search can adopt the same
   chrome without re-deriving it. Verified at HEAD: no `SurfaceChrome`-named type exists
   anywhere under `fichero/fichero/` — `MiniToolbar`/`PaneFilterBar` are shared, but the tab-bar
   half of the pattern is not yet extracted.
+  *Built since that check:* the tab-bar half is `SurfaceTab` and `SurfaceTabBar` (`Views/Shell/SurfaceTabBar.swift`),
+  mounted by the Reader, the Inspector, the Workflow inspector, the batch run view and the research chat. *Test:*
+  `fichero/Tests/Unit/general/Views/Inspector/InspectorLayoutTests.swift` (`SurfaceChromeTests`:
+  `defaultAccessibilityID`, `readerTabConformsToSurfaceTab`).
 - `panes.toolbar.sidebar-pair-once` — **[PARTIAL]** (owner 2026-11-13, a screenshot of two pairs) the Sidebar/Chat
   pair (☰ ✦) is in the window toolbar ONCE: while the sidebar is up, in the sidebar column's own toolbar section
   beside the window controls; while it is hidden, as its own island beside Back/Forward. Seen 2026-11-13: with the
@@ -366,23 +387,27 @@ starting a new one.
   when the column collapses, next to the island. *Built:* `ContentView.sidebarToolbarContent` offers its item only
   while the sidebar is shown (`SidebarPairHome.declaredInColumn`, #6558). *Not built:* a look on screen. *Tests:*
   `Models/SidebarColumnStateTests.swift`.
-- `panes.chrome.bars-do-not-name-the-selection` — **[PARTIAL]** (#4880) (owner 2026-11-13, a screenshot) a pane's bottom bar never
+- `panes.chrome.bars-do-not-name-the-selection` — **[OK]** (#4880) (owner 2026-11-13, a screenshot) a pane's bottom bar never
   repeats what is selected: the Inspector's Content, Info, Outline and Order bars carried the selected item's name
   (a test page) as their status line, which the pane head and the toolbar already say. The bar stays
   (every inspector sub-pane has one, the 2026-08-23 rule), with its controls and no name; a pane whose bar counts
   something (notes, citations, entities) keeps its count. *Built:* `DocumentInspector.withInspectorBar` passes no
-  status, `InspectorBottomMiniToolbar` draws none when it is empty. *Not built:* a look on screen. *Tests:*
+  status, `InspectorBottomMiniToolbar` draws none when it is empty. *Not checked:* a look on screen. *Tests:*
   `Views/Inspector/InspectorBottomBarStatusTests.swift`.
-- `panes.chrome.command-scroll-zooms` — **[PARTIAL]** (owner 2026-11-13; #6672) ⌘ + the scroll wheel, or a Magic Mouse's swipe,
+  *Test:* `fichero/Tests/Unit/general/Views/Inspector/InspectorBottomBarStatusTests.swift::emptyStatusIsNotDrawn`.
+- `panes.chrome.command-scroll-zooms` — **[OK]** (owner 2026-11-13; #6672) ⌘ + the scroll wheel, or a Magic Mouse's swipe,
   zooms the view under the pointer wherever the view zooms by pinch: the Canvas already did (`CanvasScrollPan`, into the
   cursor), and now the Items' Icon grid (one 0.1 step per scroll, in the pinch's range) and, owner 2026-11-17 ("not just
   in canvas, but also in source reader/image/preview, icons"), the Source's page image, a PDF page and the Reader, by
   5% per scroll event in each one's own zoom range (`CommandScrollZoom.scaled`; small, because a Magic Mouse sends many
   events for one swipe). *Correction 2026-11-17:* this bullet said the page image already zoomed (`ScrollWheelZoom`);
   that view was never mounted, and the image did not zoom. Without ⌘ a scroll is a scroll. One modifier,
-  `View.commandScrollZoom` (`CommandScrollZoom`), for any view that joins. *Not built:* List and Table row size, the Source pane's folder views' zoom button (#26), the pinch lag
-  the owner saw on the Canvas. *Tests:* `Views/Components/CommandScrollZoomTests.swift`.
-- `panes.chrome.one-filter-pattern` — **[GAP]** (#4374) (owner 2026-11-13, screenshots of every bar; supersedes the toolbar
+  `View.commandScrollZoom` (`CommandScrollZoom`), for any view that joins. *Left, now `panes.chrome.command-scroll-zooms-rows-and-folder-views`:* List and Table row size, the Source pane's folder views' zoom button (#26), the pinch lag
+  the owner saw on the Canvas. *Tests:* `fichero/Tests/Unit/general/Views/Components/CommandScrollZoomTests.swift`.
+- `panes.chrome.command-scroll-zooms-rows-and-folder-views` — **[GAP]** (#6672; app) split from
+  `panes.chrome.command-scroll-zooms` (manager 2026-11-27 retag); what that line left: List and Table row size on a ⌘
+  scroll, the Source pane's folder views' zoom button (#26), the pinch lag the owner saw on the Canvas. Not built.
+- `panes.chrome.one-filter-pattern` — **[PARTIAL]** (#4374) (owner 2026-11-13, screenshots of every bar; supersedes the toolbar
   prompt's items 13 and 14) every list of items has ONE bottom bar, the same five controls in the same order:
   **+ · 🗑 · Metadata · Sort · Filter**. That is the sidebar, the Items pane in every view (List, Table, Icons,
   Columns, Canvas, Space, Sheet, Cards, Timeline, Calendar, Map) and the Source pane's folder views.
@@ -404,39 +429,59 @@ starting a new one.
   window it opened (neither worked: the header's search did not), and any second filter row ("☰ Filter … ⚙").
   Reader, Segments and the Inspector take the same Filter field and Metadata button where they list things. One
   component for the field and its menu (`PaneFilterField`), one for the Metadata button, so a bar cannot drift.
+  Both are the Items bar's small size in every bar, whatever the host sets (owner 2026-11-27: the sidebar's field read
+  larger than the Items'), and Metadata · Filter always end the bar on the right, Metadata first.
   *Built (Items and the sidebar, 2026-11-13):* `PaneFilterField` / `PaneMetadataButton` (Views/Components); the Items
   bar's + is a menu (New Folder, Import Files…), − is 🗑, the Show kinds and List's entity filter are the Filter's menu,
   Claims/Entities filter through the same field, ⌘F focuses the inline field (the second row is gone), Sort is left
   out on the Map; Export BibTeX (File › Export), the ⚡ bar button and the KG popover are gone from the bar. Sort on the
   Canvas and the Space (2026-11-14, #6575) applies the order, then saves every top-level card at its As Filed slot in
   that order (`CanvasArrangement.rowsBySort`) as ONE `canvas.layout.save` through the actions door (`AuditedAction`, one
-  ⌘Z step, "Arrange by Sort"), whatever Arrange by holds. *Not built:*
+  ⌘Z step, "Arrange by Sort"), whatever Arrange by holds. *Built (Reader, Segments, Inspector, 2026-11-27):* the
+  Reader's find bar, the Segments bar (its facets in the Filter's menu, the old `slider.horizontal.3` button gone) and
+  the Inspector's Notes bar are `PaneMetadataButton` · `PaneFilterField` on the right (Metadata's menu "Nothing to
+  choose yet" there); the Items bar's Metadata button wears the sidebar's style; the Inspector's what-to-show choosers
+  (Info's Choose Attributes, the display-attributes strip, the knowledge graph's Row Detail) wear the Metadata icon,
+  and the knowledge graph's bar puts Row Detail before its Filter. *Built (Source view and the Inspector's Source
+  section, 2026-11-28):* the Source view's bar is `PaneMetadataButton` (What to show) · `PaneFilterField`, the old
+  bigger glyph menus gone; its Filter is the find on the page: the lines whose recognised text holds the typed text,
+  case and accents folded (its words on a page with no lines, never a region), are washed over the image whatever
+  the box toggles show (`PageFind`, `PageFindHighlight`). The Inspector's Source section (Content · Info · Outline ·
+  Order) draws one bar under each mode: Metadata (but in Content, whose chooser is its Attributes row) · Filter, which
+  narrows the Order list by the Segments pane's own `SegmentsFilter` and is inert ("Nothing to filter yet") in
+  Content, Info and Outline. *Built (Segments, #6741, 2026-11-28):* what a Segments row shows (Show in Rows, Other
+  Readings) is the bottom bar's Metadata, gone from the head's view menu (`SegmentsPaneView.headSelector`,
+  `SegmentsFilterBar.metadata`). *Not built:*
   the Run Workflow picker sheet itself (still opened by the toolbar and menu; its search is the owner's complaint),
-  Reader, Segments and Inspector fields, a look on screen. `LibraryFilterToggleModel`
+  a text field in the Inspector's entity-kind filters (they stay icon menus), the Filter in the Inspector's Content,
+  Info and Outline modes, a look on screen. `LibraryFilterToggleModel`
   is unused by the app now (its tests remain). *Tests:* `Views/Library/ItemsBottomBarPatternTests.swift`,
-  `Views/Sidebar/SidebarBottomBarPatternTests.swift`, and the updated `LibraryMiniToolbarTests`,
+  `Views/Sidebar/SidebarBottomBarPatternTests.swift`, `Views/Preview/PageFindTests.swift`, `Views/Segments/SegmentsRowChoicesTests.swift`, and the updated `LibraryMiniToolbarTests`,
   `LibraryPaneSurfaceGuardTests`, `ToolbarGroupingTests`, `IconGridNarrowPaneTests`; Sort arranging:
   `Views/Library/CanvasSortArrangeTests.swift`.
+  *Correction* (read on disk 2026-11-28; owner 2026-11-28): built for Items and the sidebar, as the note above says, so the tag is in part. *Superseded (#6741, 2026-11-29):* the Segments bar (`fichero/fichero/Views/Segments/SegmentsFilterBar.swift`) and the Source bar (`fichero/fichero/Views/Reader/ReaderToolbar.swift`) now use the shared `PaneMetadataButton` and `PaneFilterField`; the Source bar's Metadata holds what the page shows (`SourceShowMenuContent`), the Segments bar's holds its row choices or says "Nothing to choose yet". The move is specified in `../source/segment-metadata.md`.
 - `panes.chrome.items-head-has-no-kind-menu` — **[PARTIAL]** (#4880) (owner 2026-11-13, a screenshot) the Items pane head has no
   Documents / Claims / Entities menu: what the Items list shows is not a top-level choice of its head. Claims and
   Entities are reached through their own rows in the sidebar (the project's Entities and Claims,
   `SidebarDestination.knowledgeCollection`); a narrowing that makes sense in a list becomes a Filter option
   (`panes.chrome.one-filter-pattern`). *Built:* the control (`LibraryContentKindControl`) is removed from
   `LibraryView.libraryPaneHead`, and its file deleted. *Not built:* a look on screen.
-- `panes.chrome.bar-buttons-accessory-style` — **[PARTIAL]** (#4880) (owner 2026-11-13, Xcode 26 as the reference) on macOS
+- `panes.chrome.bar-buttons-accessory-style` — **[OK]** (#4880) (owner 2026-11-13, Xcode 26 as the reference) on macOS
   every button and menu in a pane head or a bottom bar wears the accessory-bar style, a bezel on hover and a fill
   while pressed, as Xcode's navigator filter bar and jump bar do; iPad and iPhone keep today's borderless look. One
   choice for all of them, `View.paneBarButtonStyle()` / `paneBarMenuStyle()` (`PaneBarStyle.swift`), used by the
   sidebar bottom bar, the Library bottom bar, `PaneHead`, `PaneChromeMenu` and the Preview head's controls.
-  *Built:* the two modifiers and their call sites. *Not built:* a look on screen (hover the sidebar + and −, the
+  *Built:* the two modifiers and their call sites. *Not checked:* a look on screen (hover the sidebar + and −, the
   Library + and import, a pane head ✕ and +). *Tests:* `Views/Shell/PaneHead/PaneBarStyleTests.swift`.
-- `panes.chrome.bars-flush-on-mac` — **[PARTIAL]** (#4880) (owner 2026-11-13) on macOS the bottom bars and the inspector strip
+  *Test:* `fichero/Tests/Unit/general/Views/Shell/PaneHead/PaneBarStyleTests.swift::onePlatformChoice`.
+- `panes.chrome.bars-flush-on-mac` — **[OK]** (#4880) (owner 2026-11-13) on macOS the bottom bars and the inspector strip
   are flat and opaque, in the pane's own background: no Liquid Glass island, no corner radius and nothing
   translucent, so rows scrolling beneath never show through the controls (owner 2026-11-13, a screenshot of the
   Items bar with its rows showing through) and the sidebar, Library and inspector bars read as one flat strip
   each, as Xcode's do; iPad and iPhone keep the floating glass. One rule,
   `PaneBarStyle.barIsFlush`, read by `PaneFilterBar`, `MiniToolbar`, the Library bottom bar and `SurfaceTabBar`.
-  *Built:* the rule and its four readers. *Not built:* a look on screen. *Tests:* `PaneBarStyleTests.swift`.
+  *Built:* the rule and its four readers. *Not checked:* a look on screen. *Tests:* `PaneBarStyleTests.swift`.
+  *Test:* `fichero/Tests/Unit/general/Views/Shell/PaneHead/PaneBarStyleTests.swift::barsFlushOnlyOnMac`.
 - `panes.chrome.bar-hairline-rule` — **[PARTIAL]** (#4880) (owner 2026-11-13) on macOS every bottom bar draws exactly one
   hairline above it and every top strip one below it, always: `PaneFilterBar` draws its own by default on the Mac
   (`PaneBarStyle.barsDrawHairline`), the sidebar's bottom bar one above it, the Library's bottom bar keeps its one
@@ -467,10 +512,13 @@ Two more issues, redirected from the legacy "Library View" milestone while foldi
 behavior this spec already owns):
 
 - `ui.window.resizes-smoothly` — **[GAP]** (#6548; owner 2026-11-11) a live window resize keeps up with the pointer: every frame under 16 ms. Measured 2026-11-11 (`⏱ window live resize`): 62 frames averaging 87.6 ms, slowest 1554.9 ms; another drag averaging 371.2 ms, slowest 1893.0 ms.
-- `panes.double-click-focuses-current-window` — **[GAP]** (#3364) double-clicking a
+- `panes.double-click-focuses-current-window` — **[OK]** (#3364) double-clicking a
   sidebar/library item should focus/navigate in the CURRENT window by default; opening in a
   new window or tab stays reachable only from an explicit contextual command. Not verified
   as built.
+  *Built (checked 2026-11-27):* a double-click in the Items list opens the document in the current window
+  (`LibraryView.handleDoubleClick` calls `openDocument`, never `openDocumentInNewWindow`). *Test:*
+  `fichero/Tests/Unit/general/Views/Shell/SidebarSelectionTests.swift::libraryDoubleClickOpensInCurrentWindow`.
 - `panes.split.each-pane-its-own-document` — **[GAP]** (#4565, #2422) a split reader pane should be
   independently targetable to a different document (drag a doc into a pane, or a per-pane
   picker), with a clear control choosing "different doc per split" versus the existing
@@ -706,31 +754,66 @@ the browse→read flow down the centre.
   split collapses by one before the leaf is removed. Pinned:
   `Tests/Unit/general/Models/PaneListTests.swift` ("closing a pane removes ONLY that pane…",
   "…collapses to the survivor — the row does not disappear") + `PaneInstanceIndependenceTests`.
-- `panes.head.one-menu-button` — **[PARTIAL]** (#6741; app; owner 2026-11-19, refined the same day; spec-change: owner) every pane's
-  head has, on its right, one button whose icon is the pane's kind (a photograph for Source, a list for Items, a book for
-  Reader, a numbered list for Layout Order, and so on), and its menu is the same in every pane and in this order: Pane ▸ (the
+- `panes.head.one-menu-button` — **[PARTIAL]** (#6741, #7103; app; owner 2026-11-19, refined the same day, and 2026-11-27; spec-change: owner) every pane's
+  head has, at its far left, one button showing the pane's kind icon (a photograph for Source, a list for Items, a book for
+  Reader, a numbered list for Layout Order, and so on), its name and a chevron, and its menu is the same in every pane and in this order: Pane ▸ (the
   kinds with their icons, a check on the current one); View As ▸ (the kind's own views: Items has Icon, List, Table, Columns,
   Sheet, Cards, Timeline, Calendar, Map, Canvas and Space; Source has Read, List, Table, Icons and Canvas), which replaces the
-  separate Read menu and the view lists inside the kind menu; Pane options ▸ (only what this kind has: Font ▸ for Reader,
-  the overlays under Show ▸ for Source, Order ▸ for Layout Order); Split Right ▸ and Split Below ▸, each a submenu of kinds, so
-  splitting adds that pane beside or below in one step; Focus on Pane; Pin Pane, checked while on; Close Pane. The left side
-  has no close X and no kind menu: only the pane's working tools (back and forward, the order picker and the like), each in its
-  own island. The rule behind it: a pane's tools (zoom, navigation, order picker) live in islands of their own, and the
-  kind-icon menu holds only pane management. The Source pane's zoom keeps its own small island beside the menu button, and
+  separate Read menu and the view lists inside the kind menu; Split Right ▸ and Split Below ▸, each a submenu of kinds, so
+  splitting adds that pane beside or below in one step; Focus on Pane; Pin Pane, with a pin icon that is filled while on; Close
+  Pane, with its icon. There is no Pane Options ▸ (owner 2026-11-27): the Reader's and Source's Font ▸ stays reachable from
+  their bottom bars' options menus until its home is ruled. The left side
+  has no close X, no kind menu and no separate view switcher: the menu button, then only the pane's working tools (back and
+  forward, the order picker and the like), each in its own island. The head's right holds the pane's own controls and its
+  Focus (full-screen) button (`panes.focus.any-pane-fills-the-screen`): the full-screen button lives in the pane, never in the
+  main window's toolbar. The rule behind it: a pane's tools (zoom, navigation, order picker) live in islands of their own, and the
+  kind-icon menu holds only pane management. The Source pane's zoom keeps its own small island at the head's right, and
   Pin moves into the menu. Keyboard shortcuts stay; the kind still shows quietly in the menu's Pane ▸ check, the window title
   and the tooltip. Tests: one menu per pane, same order everywhere; each item acts on its own pane; Split ▸ a kind adds that
   pane; closing, splitting and pinning from the menu match today's buttons; the head has no X and no kind menu; the Pane ▸
   check follows the kind. Related: `menus.toolbar.panes-shown-from-the-menus`.
-  *Built (#6741):* Pin Pane is a checked toggle in the menu and the head's pin button is gone; Split Right ▸ and Split Below ▸
+  *Built (#6741):* Pin Pane is a plain entry with an icon in the menu and the head's pin button is gone; Split Right ▸ and Split Below ▸
   are submenus of kinds that add the chosen kind in one step; View As ▸ lists the pane's views after Pane ▸; Pane Options ▸
-  holds the Reader's Font; a pane's own controls (the Source pane's zoom, full screen, renditions, Pass) sit in an island of
-  their own beside the menu's island. *Not built:* Show ▸ (Source's overlays, still Preview's What to show) and Order ▸ (Layout Order)
-  under Pane Options; removing the head's left view chooser, which today also names what is shown (#6458). *Tests:*
+  holds Font ▸ and Order ▸ only; a pane's own controls (the Source pane's zoom, full screen, renditions, Pass) sit in an island of
+  their own beside the menu's island. *Built 2026-11-27:* (#7103) the button at the far left with icon, name and chevron; the
+  left view chooser removed (what is shown, #6458, is the button's tooltip and VoiceOver value); Pin Pane and Close Pane with
+  icons; a Focus button on every head (`PaneFocusButton`). #7103 also took Pane Options ▸ out and put Font ▸ in the bars;
+  the owner's later ruling (2026-11-28) keeps Pane Options ▸, holding Font ▸ (`TranscriptionFontMenu`) and Order ▸ only:
+  what a page shows is Metadata, so Source's overlays are the bottom bar's Metadata (`SourceShowMenuContent` there, with its
+  own tooltip). *Built (#6741, 2026-11-28):* Pane Options ▸ Order ▸ holds the
+  Layout Order (Segments) pane's order picker: its orders, New Order…, New Flow…, Continue a Flow Here ▸, Delete This
+  Order… (`ReadingOrderMenuContent`), sharing one state with the list's picker (`ReadingOrderPickerModel`), which keeps the
+  dialogs and Previous / Next; the Inspector's Order list keeps its own menu. *Owner ruling 2026-11-28, later:* the layout order is chosen at the list's own head as well, its name the menu as before; both menus are the one list, one state.
+  Not seen in the running app. *Not built:* a visible name of what is shown on the head
+  (#6458). *Tests:*
+  `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`,
+  `fichero/Tests/Unit/general/Views/Shell/PaneFocusButtonTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift::viewAsInTheMenu`,
   `fichero/Tests/Unit/general/Models/PaneSplitAddsKindTests.swift::splitAddsTheChosenKind`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuEntriesShapeTests.swift::testNoPinButtonNoSecondPinTitleNoOneStepSplit`,
-  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`.
-  No test proves the menu's order, Pin Pane being a toggle, or Font sitting under Pane Options.
+  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`,
+  `fichero/Tests/Unit/general/Views/Shell/PaneOptionsTests.swift`,
+  `fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift` (the menu's order the same in every pane, Pin Pane a
+  plain entry with an icon, Font under Pane Options, Focus acting on its own pane).
+  *Owner ruling 2026-11-28:* every pane with a parent in its path has ↑ to it, not only Source, except that the
+  always-there project's root is never a ↑ target, because selecting it routes back to Sources (`PaneHeadUp`, beside the
+  pane menu in the head's far left; the Source head's own ↑ stays beside its page arrows). *Test:*
+  `PaneMenuTests::upToTheParentInEveryPane`. The ruling's other parts (a word for the view on the menu button, Focus
+  in the menu only) give way to #7103's far-left button with the pane's name and the per-head Focus button (manager
+  ruling 2026-11-29).
+  *Owner ruling 2026-11-28, later:* the menu has Focus on Pane (the pane alone in the window), Full Screen (a Source page
+  full screen as ⌃⌘R does; another pane focused and the window full screen), Pin Pane and Close Pane; Link… is Follow
+  Focus ▸, a submenu saying what it will do, not built yet. *Built:* all of it (`PaneMenuItem`). *Tests:*
+  `PaneMenuOrderTests`.
+  *Owner ruling 2026-11-28, later:* under Pane ▸, each kind is a submenu of its views, so a pane becomes Items as a List,
+  or Source in Segments, in one choice. *Built:* Items (its selectable views, saved on the pane) and Source (Read,
+  Segments, Image) (`PaneSpec.Kind.viewChoices`, `PaneKindSwitcher.switchView`); then (the owner's screenshot, the same
+  day) every kind with views: the Reader's lenses, Segments' List/Strip/Grid, Activity's tabs, Chat's, each asked of
+  the pane and taken once by it through its own chooser (`WindowState.paneViewRequests`, `PaneViewRequest`).
+  Split Right ▸ and Split Below ▸ list the same kinds with their views, so a split adds that pane already in that view
+  (the view goes to the leaf the split added, `PaneViewRequest.newLeaf`). *Tests:* `PaneKindViewsTests`.
+  *Not built 2026-11-28 (view choosers review):* no pane head holds an order picker: it is at the top of the order list in the Segments pane and in two Inspector sections (`ReadingOrderPicker`, mounted by `ReadingOrderList`), each with its own shown order. Section I proposes the bottom bar for it (`panes.choosers.chips-in-the-bottom-bar`), and this entry stands as written until question 10 of the review is answered.
+  `PaneMenuOrderTests` prove the menu's order.
 - `panes.head.kind-switcher-everywhere` — **[PARTIAL]** (#4706; Reader fixed d8621ecc3, pinned by
   `PaneHeadKindSwitcherParityTests`; Chat follows → #4705 increment 6) every pane head
   that renders a leaf kind mounts the kind selector, so ANY pane can become a Library, Source or
@@ -741,10 +824,15 @@ the browse→read flow down the centre.
   (`.inspector`, `.chat`) stay out of the list until they are real leaves (#4705, increments 6–7);
   the chat head gains the selector when chat becomes a pane. *Test:* a source guardrail that every
   pane head mounts `PaneKindSelector`, plus a pure test of `selectableKinds`.
-- `panes.split.independent-mode-per-pane` — **[BROKEN]** (#4720) each pane holds its own view mode;
+- `panes.split.independent-mode-per-pane` — **[OK]** (#4720) each pane holds its own view mode;
   changing one pane to Entities or Claims does not clear or convert the others. Today
   switching a pane's node-type to entity/claim in the entities view removes them from the
   other panes.
+  *Built under `kg.tables.pane-kind-mismatch` (`../kg/kg-tables.md`):* a pane's own kind, kept in its `PaneConfig`,
+  wins over the window's sidebar collection (`LibraryView.effectiveKind`), so one pane set to Entities or Claims
+  leaves the others as they are. *Test:*
+  `fichero/Tests/Unit/general/Views/Library/LibraryEffectiveContentKindTests.swift::explicitPaneKindWinsOverWindow`,
+  `::paneKindTakesPrecedenceOverLocalOverride`.
 - `panes.open-view-arbitrarily` — **[GAP]** (#4722) any pane can be set to any view mode (source /
   words / entities / claims / graph / inspector) directly, without routing through a
   document selection. Today there is no way to open an entity or claim view arbitrarily in
@@ -845,7 +933,7 @@ the browse→read flow down the centre.
   `NavigatorMiniMap.swift` (`Views/Preview/ImageViewer/`), which is an image-viewer zoom
   navigator inside a single pane (`preview-magnifier.md`'s territory) — not a second PANE
   showing an overview of a first one. Not built.
-- `panes.options-per-pane` — **[PARTIAL]** (#5233, #4689) (→ #5280, ruled 2026-10-01) each pane remembers its
+- `panes.options-per-pane` — **[OK]** (#5233, #4689) (→ #5280, ruled 2026-10-01) each pane remembers its
   own filter and metadata settings: two panes of one kind set different values and neither
   overwrites the other, and both survive a relaunch. A new pane starts from the last choice made
   anywhere, as a new Finder window does (`PaneStorage`: a pane-id → value map beside the shared
@@ -854,9 +942,13 @@ the browse→read flow down the centre.
   the Library's column visibility, sort by folder, dates lozenge and entity-kind filter (pinned by
   `fichero/Tests/Unit/general/Views/Library/LibraryOptionsPerPaneTests.swift`, which drives the real
   wrapper in two hosted panes and reads it back as a relaunch; the kind filter answers the hidden-kinds question above: per pane, and the Inspector
-  follows the last change made). Still per window: the table's column order and widths
+  follows the last change made). *Test:* `fichero/Tests/Unit/general/Views/Library/LibraryOptionsPerPaneTests.swift::testTwoPanesKeepTheirOwnValueAndBothSurviveARelaunch`, `::testANewPaneStartsFromTheLastChoiceMadeAnywhere`. *Left, now `panes.options-per-pane-still-shared`:* still per window: the table's column order and widths
   (`TableColumnCustomization`); still app-wide: icon scale, canvas colour-by and arrangement, the
   magnifier and loupe, and the Reader and Inspector toggles.
+- `panes.options-per-pane-still-shared` — **[GAP]** (#5233, #4689; app) split from `panes.options-per-pane` (manager
+  2026-11-27 retag); what that line left: per pane, the table's column order and widths (`TableColumnCustomization`,
+  per window today), and icon scale, canvas colour-by and arrangement and the Reader and Inspector toggles (app-wide
+  today). Not built.
 
 ### B. Cross-pane zoom & magnifier state
 
@@ -866,9 +958,13 @@ the browse→read flow down the centre.
 > MORE THAN ONE pane: whether each pane holds its own, and whether they sync. This spec owns the
 > plumbing; the preview spec owns the instrument.
 
-- `panes.magnifier.per-pane-open-state` — **[GAP]** (#5015, #4725) each pane's magnifier opens and closes
+- `panes.magnifier.per-pane-open-state` — **[OK]** (#5015, #4725) each pane's magnifier opens and closes
   independently — one pane magnified while another is not. (Pane-scoped state; the magnifier's
   own behavior is `preview-magnifier`.)
+  *Built under `magnifier.per-pane-switches` (`preview-magnifier.md`):* the magnifier's and the loupe's switches are
+  kept per pane (`@PaneOnlyStorage`), and the menu acts on the focused pane. *Test:*
+  `fichero/Tests/Unit/general/Views/PreviewMagnifierPerPaneShapeTests.swift::testThePreviewKeepsItsSwitchesPerPane`,
+  `::testTheMenuActsOnTheFocusedPaneNotASharedFlag`.
 - `panes.zoom.sync-across-panes` — **[GAP]** (#4726) when synchronization is on, zoom/magnification
   in one pane drives the corresponding region in the others (original ↔ words), so the loupe
   is shared; sync is toggleable, off by default. This is the ONE genuinely cross-pane magnifier
@@ -996,8 +1092,11 @@ the browse→read flow down the centre.
   `@SceneStorage` — the same capability #4732 already tracks here, not a second one.
 - `panes.reader.one-or-two-below-browser` — **[GAP]** (#4733) below the browser strip sit one or two
   readers (transcription / summary / metadata), driven by the browser selection.
-- `panes.source.full-height-right` — **[GAP]** (#4734) the source image occupies the full-height
+- `panes.source.full-height-right` — **[OK]** (#4734) the source image occupies the full-height
   right column by default.
+  *Built under `panes.layout.mail-default`:* the default workspace, Read, is the Items list over the Reader beside the
+  Source at the row's full height. *Test:*
+  `fichero/Tests/Unit/general/Views/Shell/BuiltInWorkspaceLayoutTests.swift::readIsLibraryOverReaderBesidePreview`.
 
 ### F. Maintainer test, 2026-09-19 morning
 
@@ -1006,12 +1105,19 @@ paired with the `panes.strip.fixed-extent-is-content-not-whole-pane` /
 `panes.split.peers-open-even` retags below, since both are the same "tested against sizing
 math, not a mounted pane" lesson.
 
-- `panes.visibility.hide-show-round-trip` — **[PARTIAL]** (#5027) hiding a kind keeps the
+- `panes.visibility.hide-show-round-trip` — **[OK]** (#5027) hiding a kind keeps the
   hidden leaves in `PaneList.hiddenPanes` (outside `nodes`, so counts and the renderer ignore
   them); showing the kind puts the SAME pane back (id, size, kind, style) at its old top-level
   index. A pane that sat inside a split returns at the end of the row, same id and config.
   Pinned by `PaneHideShowRoundTripTests`. Left: restoring into the original split; any other
   edit of the list (close, split) drops the stash.
+  *Test:* `fichero/Tests/Unit/general/Models/PaneHideShowRoundTripTests.swift::testHideThenShowReturnsTheSameList`,
+  `::testAMiddlePaneComesBackInTheMiddle`, `::testAPaneHiddenFromASplitReturnsWithItsIdAtTheEnd`. What is left is now
+  `panes.visibility.hidden-pane-returns-into-its-split`.
+- `panes.visibility.hidden-pane-returns-into-its-split` — **[GAP]** (#5027; app) split from
+  `panes.visibility.hide-show-round-trip` (manager 2026-11-27 retag); what that line left: a pane hidden from inside a
+  split returning into that split; the hidden panes surviving another edit of the list (a close or a split drops them
+  today). Not built.
 
 - `panes.model.per-pane-scope-and-kind-unread` — **[BROKEN]** (#4887) the pane MODEL already
   carries per-pane fields — `PaneScope` (`libraryId`, `documentId`, `folderId`) and
@@ -1039,9 +1145,12 @@ math, not a mounted pane" lesson.
   `panes.library.explicit-link-to-one-preview` / `panes.library.drag-to-connect` depend on —
   panes cannot be linked or unlinked while their live state is one window-wide value with no
   per-instance seam wired to the model field that already exists for it. Not built.
-- `panes.transcribe.strip-has-no-drag-bar` — **[GAP]** (#4876) the Transcribe workspace has no
+- `panes.transcribe.strip-has-no-drag-bar` — **[OK]** (#4876) the Transcribe workspace has no
   draggable divider between the bottom film strip and the panes stacked above it — every other
-  split in the pane system is a real `ResizableDivider`; this boundary is not. Not built.
+  split in the pane system is a real `ResizableDivider`; this boundary is not. *Built since (2026-09-20):* a strip's extent is a default, not a pin: a `.fixed` child takes a stored drag (`WorkspaceSplitStack`).
+  *Test:*
+  `fichero/Tests/Unit/general/Models/WorkspaceSplitStackIdentityTests.swift::everyPaneExtentLeafResolvesToFixedSizing`,
+  `::resolvedExtentsHonoursAStoredOverrideForAFixedChild`. The tests read the sizing, not a drawn divider.
 - `panes.transcribe.horizontal-two-rows-vertical-strip-left` — **[GAP, RULED]** (#4877) the
   workspace currently named "Transcribe · Tall" is wrong; the maintainer's ruling renames and
   reshapes it to **"Transcribe Horizontal"**: TWO ROWS, with a VERTICAL film strip on the
@@ -1057,16 +1166,25 @@ math, not a mounted pane" lesson.
   reading ] beside preview(image)`, §"The built-in workspaces" table above) is right as built;
   the maintainer confirmed it on screen and ruled it should not be touched. Pinned:
   `BuiltInWorkspaceLayoutTests` (Read composes exactly ONE library leaf, per the table above).
-- `panes.split.changing-one-leaf-kind-changes-whole-column` — **[BROKEN]** (#4878) splitting a
+- `panes.split.changing-one-leaf-kind-changes-whole-column` — **[OK]** (#4878) splitting a
   Preview pane into two and changing the BOTTOM pane's kind to Library changes the ENTIRE
   column, not only the bottom pane, and the pane footers stack (screenshot 8.30.25). Seen on
   screen this morning; expected is that changing one split half's kind changes only that pane.
   Prerequisite: `panes.model.per-pane-scope-and-kind-unread` above — a pane's kind/content
   cannot be independent of its siblings while the live state one window-wide value drives is
   the thing changing.
-- `panes.library.narrow-pushes-content-off-edge` — **[BROKEN]** (#4966, #4879) narrowing the left
+  *Built since (2026-09-20):* `PaneList.changingLeafKind` changes the one leaf it is given, in a split of a split too.
+  *Test:*
+  `fichero/Tests/Unit/general/Models/PaneListIdentityTests.swift::changingTheDuplicatesKindAfterASecondSplitIsIsolated`,
+  `fichero/Tests/Unit/general/Views/Shell/BuiltInWorkspaceLayoutTests.swift::changingLeafKindIsPerPane`. The tests
+  read the pane list, not a rendered column; the stacked footers are not tested.
+- `panes.library.narrow-pushes-content-off-edge` — **[OK]** (#4966, #4879) narrowing the left
   Library pane pushes its content off the left edge of the window instead of reflowing/
   shrinking it to the new width (screenshot 9.11.46). Seen on screen this morning.
+  *Built since:* the Icon grid's slot is clamped to the pane's width
+  (`LibraryView.iconGridItemBounds(scale:paneWidth:)`, `iconColumnCount`). *Test:*
+  `fichero/Tests/Unit/general/Views/Library/IconGridNarrowPaneTests.swift::testANarrowPaneShrinksTheSlotRatherThanOverflowing`,
+  `::testClampedBoundsNeverExceedThePaneWidth`.
 - `panes.chrome.head-and-footer-not-shared` — **[BROKEN]** (#4880) pane head bars and pane
   footer bars do not share one component: the Library's head/footer are slightly taller than
   Preview's and Reader's, and the Library's kind chooser has no down arrow while Preview's and
@@ -1196,16 +1314,16 @@ the path (`PaneHead.swift:213-243`); only the Reader head has a whole-head conte
 breadcrumb was retired; the code has one again in every head, and the window title and subtitle
 also show the path (`ContentView+RootLayout.swift:311-317`).
 
-- `panes.chrome.one-pane-menu` — **[PARTIAL]** (#5435; ruled by the owner 2026-11-13) every pane head has ONE pane menu,
-  at its right end (as Xcode's Editor Options sits at the right of its jump bar), and right-clicking anywhere on the
-  head opens the same menu. Its button is the pane's current view's icon (⊞ for Icon, ☰ for List, …) with a menu
-  chevron, never a + (owner 2026-11-13), so the head still says how the pane is shown. Its entries, in order: **Show as ▸** (the kind's views, each with its icon,
+- `panes.chrome.one-pane-menu` — **[PARTIAL]** (#5435, #7103; ruled by the owner 2026-11-13, placement and button ruled 2026-11-27) every pane head has ONE pane menu,
+  at its far left (owner 2026-11-27; it sat at the right end), and right-clicking anywhere on the
+  head opens the same menu. Its button is the pane's icon, its name and a menu
+  chevron, never a + (owner 2026-11-13), so the head says what the pane is. Its entries, in order: **Show as ▸** (the kind's views, each with its icon,
   the current one ticked: Icon, List, Table, Columns; Sheet, Cards, Timeline, Calendar, Map; Canvas, Space; for
   Source its lenses Read, Segments, Image and "Show folder as"); **Pane ▸** (the kinds: Items, Source, Reader, …,
   each with its icon, the current one ticked); What to Show ▸ (the layers, `layers-on-the-source.md`); **Split Pane ▸**
   (Right, Below); **Focus on Pane** (⌃⌘R: this pane alone, full screen, `panes.focus-mode`; a page also keeps its
-  one-click viewfinder in the head's centre, being where it is used most); **Pin Pane** (ticked while pinned); Link… /
-  Unlink; **Close Pane**. A kind that lacks an entry
+  one-click viewfinder in the head's centre, being where it is used most); **Pin Pane** (with a pin icon, filled while pinned); Link… /
+  Unlink; **Close Pane** (with its icon). A kind that lacks an entry
   shows it disabled, never a different menu. It replaces, in every head, the ✕ at the left, the kind picker, the
   view picker, the pin button and the bare +. Today the + offers split only (`PaneChromeMenu.swift`), the ✕, kind
   and view pickers sit at the head's left (`PaneHead`, `PaneKindSelector`) and What to show sits in Preview's footer.
@@ -1214,10 +1332,18 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   Focus), Pin, Close (`PaneMenuEntries`). *Built (#6741):* the head's ✕ and kind picker are gone (`PaneHead.identityCapsule` holds the view
   chooser only); Pane ▸ and Close Pane in the menu replace them, and the two UI tests that clicked the ✕ open the
   menu. *Built (#6741):* Show as ▸ (as View As ▸), Split Right ▸ / Below ▸ as submenus of kinds, and Pin in the menu
-  with the head's pin button removed (`panes.head.one-menu-button`). *Not built:* What to Show ▸ in the menu, removing the
-  view chooser at the left, Link…, and a Preview showing a page
-  focused from the menu opening the page reader as ⌃⌘R does (it shows the pane alone). *Tests:*
-  `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`.
+  with the head's pin button removed (`panes.head.one-menu-button`). *Built 2026-11-27:* (#7103) the menu button is the head's far left, with the pane's
+  icon, name and chevron (`PaneKindSelector` draws `PaneChromeMenu`; `PaneMenuContext`); the view chooser at the left is
+  removed, its views being View As ▸; Pin Pane and Close Pane are plain labelled entries with icons. *Built (#6741, 2026-11-28):*
+  What a page shows is the bottom bar's Metadata (owner ruling 2026-11-28). *Built (#6741, 2026-11-28):* every pane's menu lists every entry in
+  one order, Pane ▸, View As ▸, Pane Options ▸, Split Right ▸, Split Below ▸, Focus on Pane, Full Screen, Pin Pane,
+  Follow Focus ▸, Close Pane (`PaneMenuItem`, `PaneMenuEntries.rows`, `PaneMenuOrderTests.oneOrder`); one a kind lacks is
+  shown disabled; Follow Focus ▸ stands where Link… was and is disabled until `panes.link.from-the-pane-menu` is built.
+  Full Screen is built: a Source page full screen as ⌃⌘R does, another pane focused with the window full screen. Not seen in
+  the running app. *Not built:* Follow Focus ▸ and Unlink acting, and a Preview showing a page focused from the menu opening
+  the page reader as ⌃⌘R does (it shows the pane alone). *Spec-change:* manager (the menu as built). *Tests:*
+  `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`, `fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift`,
+  `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`.
 - `panes.chrome.head-keeps-only-what-moves` — **[GAP]** (#5435; ruled by the owner 2026-11-13) with the pane menu on
   the right, the head's LEFT is for moving through what the pane shows and nothing else: ‹ › previous and next,
   ↑ up to the parent, the path, and the content's own controls where it has them (a page's rendition choice and page
@@ -1231,6 +1357,20 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   since less chrome leaves one component to tune. The path itself stays as `panes.chrome.breadcrumb-only-when-pinned`
   says (owner 2026-11-13): on the Mac only a pinned pane shows it, the window toolbar shows the rest; every pane keeps
   ‹ › ↑.
+  *Owner ruling 2026-11-28:* no ▲▼ rendition steppers in the head; the renditions menu is always there, naming the
+  rendition shown ("Original" when the page has no other), with a tooltip saying what a rendition is
+  (`PreviewHeadLensControls.renditionTitle`; test `PreviewSelectionDefaultsTests::renditionAlwaysNamed`).
+  *Owner ruling 2026-11-28:* every head capsule is one height, a little shorter (22pt, `PaneHeadMetrics.capsuleHeight`),
+  with 6pt clear above the row (`rowTopInset`), small controls inside it. *Owner ruling 2026-11-28, later:* the view's tools
+  sit at the head's far right, not inset from it; the pane menu at the left (`PaneHeadCollapsesTests::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`; the trailing edge, `PaneHeadCollapsesTests::testTheLastToolSitsAtTheHeadsRightEdgeWithOnlyTheStandardInset`;
+  the one-height rule: `PaneHeadCollapsesTests::testEveryCapsuleIsTheOneShortHeight`). A head whose controls show nothing draws no island
+  for them (`PaneHead.showsControls`; the Segments head with no counts).
+  *Not built:* the Canvas's and the 3D Space's tools in the head's centre (still in the bottom bar and over the view);
+  the segment level at the left; retiring the "…" overflow, which today is how a narrow head fits its pane
+  (`PaneHeadCollapsesTests`, #5213), so retiring it waits on where a narrow head's tools go; the PDF footer's
+  repeated close, title and pin. *Tests:*
+  `fichero/Tests/Unit/general/Views/PaneHeadCollapsesTests.swift::testAWideHeadPutsItsToolsInAnIslandBesideTheMenusIsland`.
+  *Not built 2026-11-28 (view choosers review):* the Renditions menu and the Pass menu sit on the head's RIGHT, in the controls island beside the pane menu (`PreviewHeadLensControls`), not on its left, and the Reader's head carries the Pass menu too. Whether a page's rendition choice stays in the head or moves to the bottom bar is question 1 of `docs/contributor_manual/reviews/2026-11-28-view-choosers.md` (`panes.choosers.chips-in-the-bottom-bar`); this entry stands as written until its question 10 is answered.
 - `panes.chrome.breadcrumb-only-when-pinned` — **[OK]** (#5437, macOS; iOS keeps the crumb, it has no toolbar path; pinned by `BreadcrumbOnlyWhenPinnedShapeTests`) the breadcrumb shows only on a
   pinned pane; on an unpinned pane it repeats the window toolbar and is hidden.
 - `panes.chrome.breadcrumb-opens-like-the-sidebar` — **[PARTIAL]** (#5633; implemented with unit
@@ -1354,8 +1494,8 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
 - `panes.chrome.bar-buttons-hover-bezel` — **[GAP]** (#5435; owner 2026-11-13) app, macOS. A button on a pane head or a bottom bar is an accessory-bar button: a small plain glyph (the `.small` control size) with no border at rest, a light bezel on hover and a pressed look on click, as Xcode's jump-bar and filter-bar buttons; a menu button adds its chevron the same way. ONE button style for every bar (`PaneBarButtonStyle`), so no bar draws its own. *Tests:* `PaneBarButtonStyleTests` (to write: the one style on every bar button; rest, hover and pressed as a pure table).
 - `panes.chrome.library-and-reader-head-is-28pt` — **[GAP]** (#4974; owner 2026-11-13; narrows `panes.chrome.head-floats-or-is-a-row`) app, macOS. The thin row above the Items (Library) pane and the Reader is 28 pt tall, the height of Xcode's jump bar, with small controls; the Preview and canvas heads keep floating and fading. *Tests:* `PaneBarMetricsTests` (to write: 28 for Items and Reader on the Mac).
 - `panes.chrome.ipad-keeps-floating-glass` — **[GAP]** (#5435; owner 2026-11-13) app, iPadOS and iOS. On the iPad and the iPhone the heads and bars stay floating glass, as iPadOS's own toolbars are; the Xcode bars are the Mac's alone, chosen by the one metrics table, never by a platform check inside a view. *Tests:* `PaneBarMetricsTests` (to write: the same table answers glass for the iPad).
-- `panes.bar.one-filter-and-options-component` — **[GAP]** (#4856, #4966; owner 2026-11-13) app. Items, Source, Reader and Segments share ONE bottom-bar shape and ONE filter/metadata/options component (`PaneFilterBar`, extended): on the left the view's own verbs (Items: +; the others none), in the centre the Filter field (`panes.bar.filter-field-like-xcode`) whose menu lists that view's filters as check-marked toggles, on the right the Options menu listing what the view's rows show, and ⋯ only when the bar overflows. A word means one thing: a **Filter** narrows the rows, an **Option** changes what a row shows, and a toggle with one name does the same thing in every view that has it. So Items' "Filter Entities" (today a KG popover plus an entity menu, `LibraryView+BottomActionBar.swift`) becomes the filter **Has Entities**, and the Reader's empty Filter menu ("No filters yet", `ReaderToolbar.swift`) and its Display menu become the Reader's filters and options of the table below; the Segments pane's own bar (`SegmentsFilterBar`, `source.editor.segments-list-has-a-filter-bar`) is this component, not a second one; the Source pane gains the bar. The table is the inventory; each view's own spec owns what an entry means. *Tests:* `PaneFilterBarInventoryTests` (to write: the four views mount the one component; a name is in at most one of Filter and Options per view; the Mac and the iPad render the same inventory).
-- `panes.bar.filter-field-like-xcode` — **[GAP]** (#4061; owner 2026-11-13; the sidebar's is `sidebar.bar.filter-field-like-xcode`) app. The Filter field is Xcode's: a rounded field; inside it on the left a line-in-circle filter glyph (`line.3.horizontal.decrease.circle`) with a small menu chevron that opens the view's filter toggles; the typed text filters by name as it does today; a clear button on the right only while there is text. One component serves the sidebar, Items, Reader, Segments and Source. *Tests:* `PaneFilterFieldTests` (to write: the glyph, the chevron's menu, the clear button's presence as a pure function of the text).
+- `panes.bar.one-filter-and-options-component` — **[PARTIAL]** (#4856, #4966, #7102; owner 2026-11-13) app. Items, Source, Reader and Segments share ONE bottom-bar shape and ONE filter/metadata/options component (`PaneFilterBar`, extended): on the left the view's own verbs (Items: +; the others none), in the centre the Filter field (`panes.bar.filter-field-like-xcode`) whose menu lists that view's filters as check-marked toggles, on the right the Options menu listing what the view's rows show, and ⋯ only when the bar overflows. A word means one thing: a **Filter** narrows the rows, an **Option** changes what a row shows, and a toggle with one name does the same thing in every view that has it. So Items' "Filter Entities" (today a KG popover plus an entity menu, `LibraryView+BottomActionBar.swift`) becomes the filter **Has Entities**, and the Reader's Display menu becomes the Reader's filters and options of the table below; the Segments pane's own bar (`source.editor.segments-list-has-a-filter-bar`) is this component, not a second one; the Source pane gains the bar. The table is the inventory; each view's own spec owns what an entry means. *Built 2026-11-27:* the Filter field only (`panes.bar.filter-field-like-xcode`): the Reader's placeholder Filter menu is removed (#7101); the Source bar on a Mac image page mounts the Segments bar, and under its filter the page draws only the boxes of the segments the filter leaves, a match and its ancestors (`SegmentsFilter.draws`). *Not built:* the one bar shape (verbs left, field centre, Options right) and the Options menus; Items' Has Entities; the Reader's filters beyond find in page; the Source filter on a PDF page and on the iPad. *Not built 2026-11-28 (view choosers review):* only Items has the Metadata, Sort, Filter trio. Section I proposes the bar's left side, which this entry leaves empty for Source, Reader and Segments, for the view choosers (`panes.choosers.chips-in-the-bottom-bar`). *Tests:* `fichero/Tests/Unit/general/Views/OneFilterFieldEverywhereTests.swift`; `PaneFilterBarInventoryTests` (to write: the four views mount the one component; a name is in at most one of Filter and Options per view; the Mac and the iPad render the same inventory).
+- `panes.bar.filter-field-like-xcode` — **[PARTIAL]** (#4061, #7102; owner 2026-11-13, 2026-11-27; the sidebar's is `sidebar.bar.filter-field-like-xcode`) app. The Filter field is Xcode's: a rounded field; inside it on the left a line-in-circle filter glyph (`line.3.horizontal.decrease.circle`) with a small menu chevron that opens the view's filter toggles (a view with no filter toggles shows the glyph alone, with no chevron and no empty menu); the typed text filters by name as it does today; a clear button on the right only while there is text. One component serves the sidebar, Items, Reader, Segments and Source, with the same glyph and the same font size in every bar: the field sets its font itself, and no pane keeps a field of its own. *Built 2026-11-27:* `PaneFilterField` sets its font (`PaneFilterField.font`) and shows the glyph alone without menu content (`PaneFilterField.hasMenu`); the Reader's find field, the Segments bar (`SegmentsFilterBar`, its facets now the field's menu) and the Source bar mount it, beside the sidebar, Items, Activity and Models that already did. *Not built:* the field in the centre of every bar (each bar keeps the place it had); not seen in the running app. *Tests:* `fichero/Tests/Unit/general/Views/OneFilterFieldEverywhereTests.swift`; `PaneFilterFieldTests` (to write: the clear button's presence as a pure function of the text).
 
 | View | Filter (narrows the rows; the field's menu) | Options (what a row shows; the Options menu) |
 |---|---|---|
@@ -1364,7 +1504,7 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
 | Reader | typed text (find in page); Kind; Has a Reading; Flagged; Low Confidence | Neighbouring Pages, Segments, Notes, Readings (`reader.content.options-in-the-bottom-bar`); Names, Statements, Translation (`layers.toggle.one-menu-per-surface`); Reading Order (`reader.order.switchable`) |
 | Segments | the facets of `source.editor.segments-list-has-a-filter-bar` | List, Strip, Grid; Pictures; Other Readings; Reading Order (the same picker) |
 
-- `panes.focus.any-pane-fills-the-screen` — **[PARTIAL]** (#6575; owner 2026-11-13) app, macOS. Every pane (Source, Reader, Segments, Preview, and the canvas and Chat kinds) can go to the window's REAL macOS full screen on its own: a **Focus** button on the pane head (the viewfinder glyph the Preview head's View Full Screen uses today, `preview.full-screen-page`) and **View › Focus on Pane** (⌃⌘R, the chord that today opens the full-window reader; Focus on the Preview IS that reader, so the chord keeps its meaning and gains every other pane). In Focus the window enters full screen (its own Space, the menu bar hidden), the sidebar, the Inspector and every other pane are hidden, the focused pane fills the screen, and a page view (Preview, Source, the Reader's lines) draws on black. The pane keeps its own state: zoom, page, selection, filter. *Built (2026-11-14):* ⌃⌘R and View › Focus on Pane focus any pane kind (`FocusMode.step`): the window shows that pane alone (`PaneList.focusing`), the sidebar and the Inspector hidden, in its real full screen; on a Preview showing a page the chord stays the page reader (`ImmersiveReaderView`, which fills the window and now its full screen); the pane menu's Focus on Pane. *Not built:* a Focus button on every head, the black ground for a page view. *Tests:* `fichero/Tests/Unit/general/Models/PaneFocusTests.swift`, `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`.
+- `panes.focus.any-pane-fills-the-screen` — **[PARTIAL]** (#6575; owner 2026-11-13) app, macOS. Every pane (Source, Reader, Segments, Preview, and the canvas and Chat kinds) can go to the window's REAL macOS full screen on its own: a **Focus** button on the pane head (the viewfinder glyph the Preview head's View Full Screen uses today, `preview.full-screen-page`) and **View › Focus on Pane** (⌃⌘R, the chord that today opens the full-window reader; Focus on the Preview IS that reader, so the chord keeps its meaning and gains every other pane). In Focus the window enters full screen (its own Space, the menu bar hidden), the sidebar, the Inspector and every other pane are hidden, the focused pane fills the screen, and a page view (Preview, Source, the Reader's lines) draws on black. The pane keeps its own state: zoom, page, selection, filter. *Built (2026-11-14):* ⌃⌘R and View › Focus on Pane focus any pane kind (`FocusMode.step`): the window shows that pane alone (`PaneList.focusing`), the sidebar and the Inspector hidden, in its real full screen; on a Preview showing a page the chord stays the page reader (`ImmersiveReaderView`, which fills the window and now its full screen); the pane menu's Focus on Pane. *Built 2026-11-27:* (#7103) a Focus button on every pane head (`PaneFocusButton`; a Source head on a page keeps its one viewfinder, the page reader's). *Not built:* the black ground for a page view. *Tests:* `fichero/Tests/Unit/general/Models/PaneFocusTests.swift`, `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`, `fichero/Tests/Unit/general/Views/Shell/PaneFocusButtonTests.swift`.
 - `panes.focus.esc-restores-exactly` — **[PARTIAL]** (#6575; owner 2026-11-13) app, macOS. Esc, the head's ✕, or View › Focus on Pane again leaves Focus and restores the window exactly: the pane list, the sidebar and the Inspector, every pane's scroll and zoom, and the window's full-screen state as it was: a window that was already in full screen stays in full screen and only the hidden panes return; one that was not leaves full screen. Entering and leaving save nothing to the workspace. *Built (2026-11-14):* Esc, ⌃⌘R again or the menu's Leave Focus put the sidebar's column visibility back as it was (`WindowState.columnsBeforeFocus`), the Inspector back (Focus only masks `effectiveShowInspectorSidebar`), the stored pane list untouched (Focus is a view of it), and leave full screen only if Focus entered it. *Not built:* the head's ✕ in Focus; a check that every pane's scroll and zoom survive (they are the panes' own state, which Focus does not touch). *Tests:* `fichero/Tests/Unit/general/Models/PaneFocusTests.swift`, `fichero/Tests/Unit/general/Models/FocusModeTests.swift`.
 - `panes.sizes-settle` — **[PARTIAL]** (#7065, 2026-11-23, build 2026.11.23) app, macOS. Pane sizes settle: after any layout change (the window resized, a pane or the Inspector shown or hidden, entering or leaving full screen or Focus) every pane, the sidebar and the Inspector reach their widths in one pass and then hold still until the person changes something; no pane grows and shrinks by itself. Whether the Inspector or the sidebar is shown at a width is decided from the window's whole width, never from a width that showing or hiding that column changes. Entering full screen or Focus and leaving again gives each pane the width it had, restored once (`panes.focus.esc-restores-exactly`). Where the open panes cannot all fit (a screen narrower than their minimums, `m2p.window-minimum-ignores-measured-width`), a column is hidden once and stays hidden until the width or the person's choice changes. *Broken:* after View Full Screen in a Preview head with Source, Reader and Inspector open, the three panes kept changing width against each other without stopping: the Inspector's collapse threshold reads a measured width that excludes the Inspector (`ContentView.shellCollapsePolicy`, `handleWindowWidthChange`), so hiding it lifts the width back over the threshold. *Built:* the collapse rule is fed the whole window width (`ContentView.shellCollapseWidth`: the measured width plus the Inspector column's recorded frame width while it is shown), so its answer is the same whether the Inspector is shown or hidden; View Full Screen is not yet shown on the owner's Mac to stop it. *Not built:* `adaptiveWidescreenAvailableWidth` still subtracts the Inspector's minimum from a measured width that already leaves it out; the Focus-mode window and in-flight toggle checks. *Tests:* `ShellCollapseSettleTests.testInspectorCollapseSettlesAtEveryWidth`: for every window width, Inspector width, sidebar state and detail minimum, the Inspector's collapse answer is the same for the reading with the Inspector shown and the one with it hidden.
 - `panes.focus.preview-keeps-its-chrome-and-paging` — **[GAP]** (#6575, #6560; owner 2026-11-13) app, macOS. Focus on a Preview showing a page keeps `ImmersiveReaderView`'s fading chrome and its ← → paging (`preview.full-screen-page`); Focus on any other pane shows that pane's own head as a fading overlay holding only its navigation and Focus's ✕. *Tests:* `PreviewFullScreenTests` (extended, to write: the immersive route under Focus; the overlay head's contents per kind).
@@ -1390,6 +1530,28 @@ questions are closed and folded into the entries):**
 15. A pass that lands empty: **keep the older** lines drawn and listed, and say the new pass found none.
 16. Order titles keep the word **Layout Order**, with source and date.
 17. After a Combine the sources **fold** under the new order, hidden; one undo restores them beside it.
+
+### I. View choosers: what a pane shows of a page, chosen in one place (owner 2026-11-28; PROPOSED, the ten questions are open)
+
+> The owner (2026-11-28): "it's not really clear where they're chosen; they're all at the top; maybe the bottom makes more
+> sense". The choices are the page's **image** (rendition), **layout** (pass), **order** (with flows), **level**, **reading**
+> and **translation**. The review, with the inventory at `path:line`, three options with sketches, the ten questions and the
+> build plan, is `docs/contributor_manual/reviews/2026-11-28-view-choosers.md`. These entries are its recommended answers
+> (option A: chips in the bottom bar; one page view per window). **None is ruled.** The pane head is the owner's own work
+> (`roadmap/master-plan-2026-11-28.md`, section 3.8 item 15), so no step is filed from this section until the questions are
+> answered. Where an entry would move a control that `panes.chrome.head-keeps-only-what-moves` or
+> `panes.head.one-menu-button` places in the head, those two entries stand as written until question 10 is answered.
+
+- `panes.choosers.shown-is-not-what-counts` — **[GAP]** (#6741, #6458; proposed 2026-11-28, question 3) app. A pane's choosers change what is SHOWN and write nothing to the engine: no audit row, no ⌘Z entry, no change to what a step reads or an export writes. What COUNTS for a page (the image steps read, the working pass, the page order, the working text's level, the reading that counts for a line) is changed only by its audited action, from the Inspector, and each chooser's menu ends with **Make This the Default…** as a second door to that same action, absent where the action does not exist yet. Acceptance: choosing another layout, order, level or image in a pane and then exporting the page writes the same file as before; the audit log has no new row; Edit › Undo does not name the choice. *Not built (2026-11-28):* the Pass menu is this already (`PassPickerMenu`, `SegmentStore.pickPass`); the image choice also writes the global `preview.stickyRenditionRole`; the order lists' picker holds New Order…, New Flow… and Delete This Order…, which are audited edits inside a chooser. *Tests:* `PageViewWritesNothingTests` (to write: each chooser's choice calls no service method).
+- `panes.choosers.one-page-view-per-window` — **[GAP]** (#5436, #6429, #6576; proposed 2026-11-28, question 2) app. A window holds ONE page view: the shown level and translation for the window, and the shown layout and order or flow for each page it shows. Source, Reader and Segments all read it, so a choice made in one pane is drawn by every pane on that page in that window: the modernised level chosen in the Reader is also Source's inline text and the Segments rows; a layout chosen in Source is also the Reader's lines and the Segments list. The shown IMAGE is the exception and is held by each Source pane. The page view lasts while the window is open and is saved with a workspace; another window on the same page has its own. Which of its values carry from page to page is `panes.choosers.fresh-window-shows-what-counts-and-kinds-carry`. With pane link groups (`panes.link.colour-chip`) a group holds the page view in the window's place. Acceptance: with Source, Reader and Segments on one page, choosing a second layout in any of the three redraws all three from it, and the three chips read the same words; a second window on that page is unchanged. *Not built (2026-11-28):* the shown layout is one value per page for the whole library and is lost on quit (`SegmentStore.pickedPassByDocument`); each order list holds its own order and the last list to publish decides Source's shading (`SegmentStore.orderShownByDocument`); no level or translation state exists. *Tests:* `PageViewTests` (to write: one value per window and page; three panes read it; a second window differs).
+- `panes.choosers.show-separately` — **[GAP]** (#5436, #2093; proposed 2026-11-28, questions 2 and 4) app. **Show Separately**, the last entry of every chip's menu, takes that one pane out of the window's page view: it keeps the values it had and from then on changes them alone; **Follow the Window** puts it back and it takes the window's values. A pane shown separately carries a small unlinked mark on each chip and the tooltip "Shown separately in this pane". Two or three Readers shown separately give the levels side by side (working text, modernised, translation). A pane shown separately on ANOTHER LAYOUT than the window's does not light the window's segment selection, and says "Selection is on another layout" where its selection would show. Acceptance: two Readers on one page, the second shown separately at Modernised: the first reads as written and the second modernised; choosing Expanded in the first leaves the second unchanged; Follow the Window makes the second read Expanded. *Tests:* `PageViewTests` (to write: a pane out of the link keeps and changes its own values; the mark; the selection rule).
+- `panes.choosers.chips-in-the-bottom-bar` — **[GAP]** (#6741, #4880; proposed 2026-11-28, questions 1, 5, 6 and 10) app. Each choice is made in exactly ONE place per pane: a labelled chip with a menu, on the LEFT of the pane's bottom bar (the side `panes.bar.one-filter-and-options-component` leaves empty for Source, Reader and Segments), in this fixed order: **Image** (Source only), **Layout** (Source, Reader, Segments), **Order** (Reader and Segments; Source while Shade by Reading Order or Show Order Numbers is on; its menu lists the page's orders and then its flows), **Level** (Reader and Segments; Source while Show Text Inline is on), **Translation** (Reader; Source while Show Text Inline is on; labelled with its language). A chip is shown only when the page has more than one value to choose, except Level, which every pane that draws text always shows. There is no Reading chip: the reading shown for a line is the one that counts, labelled on the line (`source.editor.the-shown-reading-is-the-counting-one-and-says-so`). The head keeps movement only (‹ ›, the page count, zoom, full screen) and the pane menu. Acceptance: on a page with two renditions, two passes and a translation, Source's bar reads Image, Layout from the left and the Reader's reads Layout, Order, Level, Translation; neither head holds a Renditions, Pass or order menu; the Reader's lens menu has no Showing ▸ submenu. *Not built (2026-11-28):* the Renditions and Pass menus are in the Source head (`PreviewHeadLensControls`), the Pass menu is in the Reader head, the order picker is at the top of three order lists, and the Reader has no bottom bar. *Tests:* `ViewChooserPlacesTests` (to write: the table of chip by pane kind; each bar mounts the chips the table names, in order).
+- `panes.choosers.chip-says-its-value` — **[GAP]** (#6458, #6670; proposed 2026-11-28) app. A chip is never an icon alone and never a fixed word: its label is the current value in words ("Enhanced", "Kraken · Nov 7", "As Written", "Modernised", "English"), the same words its menu ticks. A chip whose value is the page's default is drawn plain; one whose value is NOT the default is drawn in the accent colour, and its menu's first entry is "Show the Default (<name>)". The menu marks the default row with the word "default". The chip's tooltip and accessibility value are the sentence "<Choice>: <value>", with ", not the default" when it is not. Where a line lacks the shown level or translation it shows the working text with a faint mark, never a blank. Acceptance: with a second layout shown, the Layout chip reads that layout's maker and date in the accent colour, VoiceOver reads "Layout: Kraken, Nov 7, not the default", and the first menu entry returns to the default. *Tests:* `ViewChooserChipTests` (to write: label, tint, first entry and accessibility value as a pure function of value and default).
+- `panes.choosers.chips-fold-never-vanish` — **[GAP]** (#4880, #6563; proposed 2026-11-28, question 9) app. When the bar is too narrow for every chip, they fold in three steps, the widest that fits, chosen as the crumbs are (`ViewThatFits`): (1) every chip with its label; (2) ONE summary chip joining the values with " · " ("Enhanced · Kraken · Modernised") whose menu holds each choice as a submenu; (3) one chip "Showing ▾" carrying a dot when any value is not the default. The iPad draws step 1 or 2 as the Mac does, in its floating bar; the iPhone always draws step 3 and its chip opens a sheet with one row per choice. No width hides the current values: the full sentence is the tooltip and the accessibility value at every step. Acceptance: narrowing a Reader from 600 pt to 200 pt goes from four chips to the summary chip to Showing ▾, and the tooltip is the same sentence at each width. *Tests:* `ViewChooserChipTests` (to write: the three forms; the dot; the iPhone's form).
+- `panes.choosers.fresh-window-shows-what-counts-and-kinds-carry` — **[GAP]** (#6420, #6421, #6429; proposed 2026-11-28, question 8) app. A page opened in a window where no choice has been made shows what counts, so the first thing seen is what a step would read: the image the steps read (`media/current_image.current_page_image`), the working pass, the page order (`source.editor.orders.the-page-order-is-chosen-and-badged`), no flow, the working text's level (as written until `source.editor.levels-section-and-working-text` lets a person change it), and no translation. Stepping ‹ › to another page CARRIES the choices that are kinds, valid on any page: the level, the translation's language and the image's kind (Original, Enhanced, …); it does NOT carry the layout or the order, which are one page's own, so each page opens on its working pass and page order. A page that lacks the carried kind shows its default, and the chip says both: "As Written (no Modernised)". Nothing carries to another window or to the next launch, except through a saved workspace. Acceptance: with Modernised chosen, stepping through three pages of which the second has no modernised reading shows modernised, then as written with the chip reading "As Written (no Modernised)", then modernised; a second layout chosen on page 1 is not shown on page 2; a new window on page 1 shows the working pass at the working text's level. *Not built (2026-11-28):* the image's kind carries through ONE key for every window and launch (`preview.stickyRenditionRole`), and a fresh page with no such kind opens on edited, background removed, enhanced, then the engine's first, which need not be the image the steps read; with no pass picked Source draws by its own ranking (`SegmentDisplay.drawingOrder`: a focused artifact's pass first) while Reader and Segments show the working pass. *Tests:* `PageViewDefaultsTests` (to write: the default of each choice from a page's lists; which choices carry; the fallback's label).
+- `panes.choosers.inspector-marks-shown-and-sets-default` — **[GAP]** (#6429, #6421, #7109; proposed 2026-11-28, question 3) app. The Inspector never chooses what a pane shows. In its lists of a page's images, passes, orders, levels and readings it marks TWO things on a row: **Shown** on the value the focused pane shows, and **Default** on the value that counts; and it holds the actions that change the default: Make Working (the pass), Use as the Page Order, Use as Working Text, Make This Count. Its order lists keep moving, naming and making orders and flows, and lose the menu that picks which order is shown: they list the order the focused pane shows. Acceptance: with the Reader showing a second order, the Inspector's Order tab lists that order with Shown on it and Default on the page order; no control in the Inspector changes what the Reader shows. *Not built (2026-11-28):* the Inspector's Order tab and its segment Order section each hold their own picker and their own shown order (`ReadingOrderList`, `ReadingOrderPicker`). *Tests:* `InspectorShownAndDefaultTests` (to write: the two marks from a page view and the page's defaults).
+- `panes.choosers.second-doors-read-one-state` — **[GAP]** (#6741, #5435; proposed 2026-11-28) app. The same choices are reachable from two more doors, each reading and writing the one page view and never a state of its own: the pane menu's Pane Options ▸ (one submenu per chip the pane has) and the menu bar's View › Page Shows ▸ for the focused pane (Image ▸, Layout ▸, Order ▸, Level ▸, Translation ▸, Show Separately), where ⌥⌘↑ and ⌥⌘↓ step the level if the menus' uniqueness test allows them. An entry the focused pane lacks is disabled, never hidden. Acceptance: choosing Modernised from View › Page Shows ▸ Level changes the Reader's Level chip, and the pane menu's Level ▸ ticks Modernised. *Not built (2026-11-28):* no menu-bar command chooses an image, layout, order, level or translation. *Tests:* `ViewChooserPlacesTests` (to write: the three doors bind one value).
+- `panes.choosers.one-place-guard` — **[GAP]** (#6741, #4880; proposed 2026-11-28) guard. Each choice is made in exactly one place per pane, held by construction and by a check. By construction: one table (`ViewChooser.places`: choice by pane kind) is the only thing the bottom bar, the pane menu and the View menu read to build their entries, so a chooser cannot be added to one door alone. By a check: a script to write beside the other guards, `check_view_choosers_one_place.py`, fails when a chooser's view type (the image, layout, order, level and translation menus) is constructed in a Swift file other than the one chip component; it is an absence scan with a shrink-only baseline listing today's mounts, so each move in the review's plan removes a baseline entry. Acceptance: adding a second Pass menu to a head fails the check with the file and line; removing the head's Renditions menu and leaving its baseline entry fails it too. *Tests:* `test_check_view_choosers_one_place.py` (to write: a planted second mount fails; a stale baseline entry fails).
 
 ## Build order (owner 2026-11-13, Mac first; each slice one reviewable commit with its tests)
 
@@ -2055,9 +2217,9 @@ is the source for the manuals' workspace screenshots. (As of 2026-09-16 the buil
 - `shell.accessibility-labels` — **[GAP]** (#3691) every control and custom view has a meaningful accessibilityLabel, correct traits and grouping; icon-only buttons are labelled.
 - `shell.dynamic-type` — **[GAP]** (#3694) text scales with the system Larger Text setting using semantic styles, composing with the reader font-size override, without breaking layouts.
 - `shell.system-accessibility-settings` — **[GAP]** (#3695) Reduce Motion and Increase Contrast are honoured (only ImmersiveReaderView and SkeletonPlaceholder read reduce-motion today).
-- `panes.empty-state.blank` — **[PARTIAL]** (#5273) *Built 2026-10-17 (app), not yet seen:* an empty pane draws nothing a person reads (ruled 2026-10-11: empty panes blank, no text, no icon). `PaneEmptyStateView` and `PaneEmptyState.view` are clear views whose accessibility label says which pane it is and what would fill it, so VoiceOver still knows. *Test:* `PaneEmptyStateTests` (neither view draws a `Text`, `Label` or `ContentUnavailableView`). Supersedes `panes.empty-state.names-itself-first`.
+- `panes.empty-state.blank` — **[OK]** (#5273) *Built 2026-10-17 (app), not yet seen:* an empty pane draws nothing a person reads (ruled 2026-10-11: empty panes blank, no text, no icon). `PaneEmptyStateView` and `PaneEmptyState.view` are clear views whose accessibility label says which pane it is and what would fill it, so VoiceOver still knows. *Test:* `PaneEmptyStateTests` (neither view draws a `Text`, `Label` or `ContentUnavailableView`). Supersedes `panes.empty-state.names-itself-first`. *Test:* `fichero/Tests/Unit/general/Views/Shell/PaneEmptyStateTests.swift::emptyPanesAreBlank`.
 - `panes.island.path-of-icons-last-is-the-proxy` — **[GAP]** (#5274) the document island is a path of icon-plus-name segments with chevrons that collapses to an ellipsis and expands like Xcode's jump bar, and its last icon is the selection's draggable proxy (a count badge for several).
-- `panes.split-stack-scene-key-changes-only-with-the-pane-list` — **[BROKEN]** (#4994) WorkspaceSplitStack's SceneStorage key changes only when the pane list changes, so SwiftUI's 'may not change its key' warning does not flood the console.
+- `panes.split-stack-scene-key-changes-only-with-the-pane-list` — **[OK]** (#4994) WorkspaceSplitStack's SceneStorage key changes only when the pane list changes, so SwiftUI's 'may not change its key' warning does not flood the console. *Built:* the key is the stack's position in the tree alone and the stored value is keyed by pane id (`WorkspaceSplitStack.storageKey`). *Test:* `fichero/Tests/Unit/general/Models/WorkspaceSplitStackSizingTests.swift::storageKeyIsThePositionAlone`, `::storageKeyStableForOneList`, `::storedSizeDoesNotLeakAcrossWorkspaces`.
 - `panes.no-multi-second-main-thread-stalls` — **[GAP]** (#4997) pane and workspace changes never stall the main thread for seconds in SwiftUI graph updates (ContentView.mainContent, ObservationCenter.invalidate), measured by the stall sampler.
 - `panes.library-strip-scrolls-along-its-shape-only` — **[GAP]** (#5000) a bottom Library film strip scrolls horizontally only and a narrow side Library strip vertically only, following the pane's shape.
 - `panes.split.halves-open-equal-inside-their-slot` **[BROKEN]** (#5011): splitting a pane opens two equal halves, at any depth of nesting, and no pane's head, body or footer ever draws outside the slot its parent gives it. (The gap half was fixed in fa4f49ef7.)
@@ -2065,10 +2227,14 @@ is the source for the manuals' workspace screenshots. (As of 2026-09-16 the buil
 - `panes.visibility.show-brings-back-the-same-pane` **[BROKEN]** (#5027): hiding a pane and showing it again brings back the same pane, in its old place, at its old size, with its own kind and view, not a new pane at the end of the row.
 - `panes.head.kind-name-comes-from-the-kind` **[GAP]** (#5062): a pane head's kind chooser always shows the name of the kind the pane really is, because the name comes from the kind and is never passed separately.
 - `panes.inspector.sidebar-material` **[GAP]** (#5226): the Inspector column (and its tab strip) sits on the same translucent system material as the sidebar, as Xcode's inspector and NetNewsWire do, so both side columns look like one family in light and dark mode with text contrast intact.
-- `shell.inspector.toggle-reachable-on-ipad` **[PARTIAL]** (#6561; owner, on an iPad mini, 2026-11-12): on the iPad the Show/Hide Inspector button is in the content's navigation bar, beside the pane toggles, so the docked Inspector can be closed and brought back, as the Mac's toolbar button does. It used to be an item of the Inspector column's own toolbar, the Mac's place for it, and the iPad's docked column has no bar to draw it in. The Mac is unchanged. *Built:* `InspectorToggleHome` (the Mac's docked column, else the content bar), read by both toolbars. *Test:* `InspectorToggleHomeTests`.
-- `shell.toolbar.ipad-matches-the-mac` **[PARTIAL]** (#6563; owner, on an iPad mini, 2026-11-12): the iPad's bars carry what the Mac's toolbar does. The top of the sidebar has the Mac's Sidebar/Chat pair in place of the system toggle, and the pair moves to the content bar while the sidebar is hidden (`SidebarPairHome`; an iPhone keeps the system's own). The content bar has Back/Forward at its leading edge and search at its far right, with the search options as a submenu of the bar's overflow menu rather than a second loupe. The pane group has no Chat toggle wherever the pair is drawn. On the iPad the pair sits at the leading edge of the sidebar's bar and, with the sidebar hidden, at the content bar's leading edge ahead of Back/Forward, in the bar's own capsule; each glyph fits inside its pill (`.body` in 32 × 28 on iOS, `.title3` in 28 × 24 on the Mac). On iOS Show/Hide Items, Source and Reader are the Workspaces menu's first section, not a group in the bar (`PaneToggleHome`), so the bar reads Workspaces, the Inspector toggle, then search at the far right, and search stays whether the Inspector is open or not (owner, 2026-11-13). With that room the centre island is drawn on an iPad mini with both side columns open. *Not met:* the owner wants search in a capsule apart from the Inspector toggle; iPadOS keeps the "…" overflow button with search and draws the item before them in the same capsule, and no spacer, placement or pin parted them. When the bar is tight the Inspector toggle, search and the centre island stay, and the model chip, the bars capsule and the Workspaces menu overflow first; on the iPad the island is the bar's only centre item and its neighbours are secondary actions (`ContentView.islandNeighbourPlacement`). *Seen on the iPad 2026-11-12:* the pair, Back/Forward, search far right and the options in the overflow. *Test:* `SidebarColumnStateTests` (the pair's home), `ToolbarGroupingTests.exactlyFourPrincipalItems`.
+- `shell.inspector.toggle-reachable-on-ipad` **[OK]** (#6561; owner, on an iPad mini, 2026-11-12): on the iPad the Show/Hide Inspector button is in the content's navigation bar, beside the pane toggles, so the docked Inspector can be closed and brought back, as the Mac's toolbar button does. It used to be an item of the Inspector column's own toolbar, the Mac's place for it, and the iPad's docked column has no bar to draw it in. The Mac is unchanged. *Built:* `InspectorToggleHome` (the Mac's docked column, else the content bar), read by both toolbars. *Test:* `InspectorToggleHomeTests`. *Test:* `fichero/Tests/Unit/general/Views/Inspector/InspectorToggleHomeTests.swift::anIPadDockedInspectorIsToggledFromTheContentBar`, `::theMacDockedInspectorCarriesItsOwnToggle`.
+- `shell.toolbar.ipad-matches-the-mac` **[OK]** (#6563; owner, on an iPad mini, 2026-11-12): the iPad's bars carry what the Mac's toolbar does. The top of the sidebar has the Mac's Sidebar/Chat pair in place of the system toggle, and the pair moves to the content bar while the sidebar is hidden (`SidebarPairHome`; an iPhone keeps the system's own). The content bar has Back/Forward at its leading edge and search at its far right, with the search options as a submenu of the bar's overflow menu rather than a second loupe. The pane group has no Chat toggle wherever the pair is drawn. On the iPad the pair sits at the leading edge of the sidebar's bar and, with the sidebar hidden, at the content bar's leading edge ahead of Back/Forward, in the bar's own capsule; each glyph fits inside its pill (`.body` in 32 × 28 on iOS, `.title3` in 28 × 24 on the Mac). On iOS Show/Hide Items, Source and Reader are the Workspaces menu's first section, not a group in the bar (`PaneToggleHome`), so the bar reads Workspaces, the Inspector toggle, then search at the far right, and search stays whether the Inspector is open or not (owner, 2026-11-13). With that room the centre island is drawn on an iPad mini with both side columns open. *Not met:* the owner wants search in a capsule apart from the Inspector toggle; iPadOS keeps the "…" overflow button with search and draws the item before them in the same capsule, and no spacer, placement or pin parted them. When the bar is tight the Inspector toggle, search and the centre island stay, and the model chip, the bars capsule and the Workspaces menu overflow first; on the iPad the island is the bar's only centre item and its neighbours are secondary actions (`ContentView.islandNeighbourPlacement`). *Seen on the iPad 2026-11-12:* the pair, Back/Forward, search far right and the options in the overflow. *Test:* `fichero/Tests/Unit/general/Models/SidebarColumnStateTests.swift` (the pair's home), `fichero/Tests/Unit/general/Views/Shell/ToolbarGroupingTests.swift::exactlyFourPrincipalItems`. The item under Not met is now `shell.toolbar.ipad-search-in-its-own-capsule`.
+- `shell.toolbar.ipad-search-in-its-own-capsule` — **[GAP]** (#6563; app, iPadOS) split from
+  `shell.toolbar.ipad-matches-the-mac` (manager 2026-11-27 retag); what that line left: on the iPad, search in a
+  capsule apart from the Inspector toggle (iPadOS draws the item before the overflow button in the same capsule, and
+  no spacer, placement or pin parted them). Not built.
 - `shell.panes.ipad-row-fits-its-column` **[PARTIAL]** (#6564; owner, on an iPad mini, 2026-11-12): on the iPad a workspace's panes fit the content column between the sidebar and the Inspector: no pane is drawn narrower than its own head and bottom bar need, the flexing pane keeps a usable width, and every pane keeps its content inside its own frame, never over the sidebar or a neighbour. The Mac is unchanged (its window minimum keeps panes usable). *Built:* `WorkspaceSplitStack.minPerPane(onIOS:)` (160 on iOS, 48 on the Mac) and `flexMinimum(onIOS:)` (220, 48), and each child clipped to its frame. *Seen on the iPad 2026-11-12:* Browse's icon strip went from about 80 to about 160 points. *Not met:* the strip's head row is still wider than 160 points and is clipped at both ends. *Test:* `WorkspaceSplitStackFlexMinimumTests`.
-- `shell.panes.ipad-bars-at-the-bottom-edge` **[PARTIAL]** (#6570; owner, on an iPad mini, 2026-11-13): on the iPad each column's bottom bar (the sidebar's, each pane's, the Inspector's) sits at the screen's bottom edge, as the Mac's do, not about 20 points above it for the home indicator; the iPhone keeps that margin. *Built:* `BottomSafeAreaPolicy`, applied at the root of each split-view column and the Inspector (the split view keeps a safe area per column, so a modifier outside them changed nothing). *Seen on the iPad 2026-11-13.* *Test:* `BottomSafeAreaPolicyTests`.
+- `shell.panes.ipad-bars-at-the-bottom-edge` **[OK]** (#6570; owner, on an iPad mini, 2026-11-13): on the iPad each column's bottom bar (the sidebar's, each pane's, the Inspector's) sits at the screen's bottom edge, as the Mac's do, not about 20 points above it for the home indicator; the iPhone keeps that margin. *Built:* `BottomSafeAreaPolicy`, applied at the root of each split-view column and the Inspector (the split view keeps a safe area per column, so a modifier outside them changed nothing). *Seen on the iPad 2026-11-13.* *Test:* `BottomSafeAreaPolicyTests`. *Test:* `fichero/Tests/Unit/general/Views/Shell/BottomSafeAreaPolicyTests.swift::theIPadRunsIntoTheBottomEdge`, `::theIPhoneKeepsItsBottomMargin`, `::theMacIsUnchanged`.
 - `panes.click-answers-in-its-own-frame` **[GAP]** (#5253): a click in the Reader, the Inspector, the Segments pane, a Preview page turn or a pane-kind switch changes the clicked thing in the same frame; whatever follows (another pane, an image, an engine call) comes after, with a visible loading state if it takes more than a moment. Each seam is timed in InteractionProfile. (The Library half landed in 12c9c23ef, 261485d4c.)
 - `panes.sidebar.title-bar-holds-sidebar-chat-and-add` **[GAP]** (#5292): the sidebar's title-bar area holds, left to right, Show/Hide Sidebar fixed at the far left, Show/Hide Chat beside it, and a large + pull-down carrying New Folder and Import ▸ Link, Copy, Move Files…; when the sidebar hides, Chat and + go with it and the sidebar button stays put. (Orders the chat button right of the sidebar button, unlike `panes.chat.toggle-in-sidebar-top`.)
 - `panes.head.kind-picker-matches-the-view-menu` **[GAP]** (#5297): the pane head's view picker lists Icons, List, Table and Columns as the View menu now does (ruled 2026-09-30 and built there in 1762871ce): each with its icon and a native checkmark, in shortcut order.

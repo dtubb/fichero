@@ -65,6 +65,23 @@ extension ZoomableImagePreview {
         runSegmentEdit(SegmentEdit.cutCharacters(selectedSegments(documentId)), documentId: documentId, name: "Cut Characters")
     }
 
+    /// CUT INTO WORDS / CHARACTERS (`source.editor.cut-into-words-or-characters`): the selected regions, lines or words
+    /// as one `segment.cut_into`, one ⌘Z; unread lines are said in an alert that offers to read them first.
+    func cutSelection(into level: SegmentCutter.Level) {
+        guard let documentId, let store = segmentEditStore else { return }
+        let ids = selectedSegments(documentId).map(\.id)
+        let page = SegmentCutter.Page(
+            documentId: documentId, store: store, actions: actionStore?.actionsService, steps: windowSteps
+        )
+        let readFirst = SegmentCutter.reader(for: documentStore, in: LibraryManager.shared)
+        Task {
+            let note = await SegmentCutter.run(
+                ids, into: level, on: page, readFirst: readFirst, afterChange: { await loadOCRGeometry() }
+            )
+            if let note { windowState?.segmentNotice = note }
+        }
+    }
+
     /// SIMPLIFY the selected segments' outlines and baselines (`segment-editor.vertices`, ⌥⌘S): one ⌘Z.
     func simplifySelectedSegments(tolerance: Double? = nil) {
         let tolerance = tolerance ?? SegmentEdit.menuSimplifyTolerance(imageWidth: Double(imageSize.width))
@@ -139,11 +156,18 @@ extension ZoomableImagePreview {
         runSegmentEdit(SegmentEdit.convertToBox(selectedSegments(documentId)), documentId: documentId, name: "Convert to Box")
     }
 
-    /// CONVERT TO LINE / CONVERT TO REGION (`segment-editor.convert-level`): the selected segments take the level; one ⌘Z.
+    /// CONVERT TO LINE / REGION / WORD (`segment-editor.convert-level`): the selected segments take the level; one ⌘Z.
+    /// A line made a word goes under the line holding the first of them.
     func convertSelected(to level: String) {
         guard let documentId else { return }
-        let name = level == "line" ? "Convert to Line" : "Convert to Region"
-        runSegmentEdit(SegmentEdit.convertLevel(selectedSegments(documentId), to: level), documentId: documentId, name: name)
+        let selected = selectedSegments(documentId)
+        let parent = level == "word"
+            ? SegmentShapes.wordParent(forSelection: selected, among: segmentEditStore?.segments(documentId: documentId) ?? []) : nil
+        runSegmentEdit(
+            SegmentEdit.convertLevel(selected, to: level, parent: parent),
+            documentId: documentId,
+            name: SegmentShapes.convertName(to: level)
+        )
     }
 
     /// JOIN LINES IN THE SAME ROW (`segment-editor.join-lines-in-the-same-row`): the selected lines, or every line of the
@@ -204,6 +228,18 @@ extension ZoomableImagePreview {
         runSegmentEdit(
             SegmentEdit.set(attribute, on: selectedSegments(documentId)), documentId: documentId, name: "Set Segment"
         )
+    }
+
+    /// Rotate 90° (`source.segment.text-orientation`): the selected lines' orientation plus 90, one audited edit.
+    func rotateSelectedLines() {
+        guard let documentId else { return }
+        let lines = selectedSegments(documentId).filter { $0.kind == "line" }
+        let byId = Dictionary(
+            (segmentEditStore?.segments(documentId: documentId) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }
+        )
+        var inherited: [String: Double] = [:]
+        for line in lines { inherited[line.id] = line.parentSegmentId.flatMap { byId[$0]?.orientation } }
+        runSegmentEdit(SegmentEdit.rotate(lines, inherited: inherited), documentId: documentId, name: "Rotate 90°")
     }
 
     /// After a move's re-read (the move, its undo, its redo) the moved segments stay selected: a box's identity key

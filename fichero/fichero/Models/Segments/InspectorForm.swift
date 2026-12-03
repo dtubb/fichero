@@ -126,6 +126,9 @@ struct InspectorForm: Equatable {
         case "script": return .script(value)
         case "direction": return .direction(value)
         case "line_progression": return .lineProgression(value)
+        case "orientation":
+            guard let degrees = Double(value), degrees.isFinite else { return nil }
+            return .orientation(degrees)
         default: return nil
         }
     }

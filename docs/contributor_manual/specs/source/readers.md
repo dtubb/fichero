@@ -260,13 +260,22 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
 
 ### The whole page
 
-- `readers.page.columns-are-read-one-after-the-other` — **[BROKEN]** (#6080 → #6823) a two-column page's transcript reads the
+- `readers.page.columns-are-read-one-after-the-other` — **[PARTIAL]** (#6080, #6823) a two-column page's transcript reads the
   first column to its foot, then the second (right to left: the right column first). Built: an XY-cut order
-  (`media/layout_order.py` `order_payload`, `tests/unit/media/test_layout_order.py`). Measured on nine two-column pages
-  of three sets: four came out across the columns (line by line, or half a column at a time), so the page text is
-  40 to 72% wrong while every line is read at 2 to 10%. The corpus measure the module's own note asks for now
-  exists: order by regions where the finder gives a region a column, and adopt a learned order (the 2026 segmentation
-  base carries one) where the cut finds no gutter.
+  (`media/layout_order.py` `order_payload`) that takes the columns first when every run cut off sideways spans at
+  least half the group's height, so a paragraph break level in both columns no longer wins over the gutter; lines
+  in no region go through the same cut. Tests: the three layouts measured on the corpus as boxes
+  (`fichero-server/tests/unit/media/test_layout_order.py::test_lines_level_across_the_gutter_are_read_one_column_then_the_other`,
+  `fichero-server/tests/unit/media/test_layout_order.py::test_blocks_broken_at_the_same_height_are_read_a_whole_column_at_a_time`,
+  `fichero-server/tests/unit/media/test_layout_order.py::test_right_to_left_columns_broken_at_the_same_height_take_the_right_column_whole_first`),
+  a payload of lines in no region
+  (`fichero-server/tests/unit/media/test_layout_order.py::test_a_payload_of_lines_in_no_region_comes_out_column_by_column`)
+  and a page number beside one column that stays where it sits
+  (`fichero-server/tests/unit/media/test_layout_order.py::test_a_short_line_beside_a_column_does_not_make_the_page_two_columns`).
+  Was (2026-11-20, before the rule above): on nine two-column pages of three sets four came out across the columns
+  (line by line, or half a column at a time), so the page text was 40 to 72% wrong while every line was read at 2 to
+  10%. Not built: the nine pages re-measured under the new rule; a learned order (the 2026 segmentation base carries
+  one) where the cut finds no gutter.
 - `readers.page.order-is-scored` — **[GAP]** (#6080 → #6823, #6865) the test corpus scores reading order as a figure (the share
   of ground-truth neighbours kept in order) per set, in the perf baseline, so a change to the order rule is measured.
 

@@ -320,3 +320,28 @@ extension ContentView {
         )
     }
 }
+
+extension ContentView {
+    /// Pane ▸ Items ▸ List (owner 2026-11-28): after the kind switch, the chosen view -- Items' layout saved on this
+    /// pane, Source's mode on the window, any other kind's asked of the pane, as their own choosers set them.
+    func showPaneView(_ view: String, of kind: PaneSpec.Kind, in id: UUID) {
+        if kind == .library {
+            activePaneList = activePaneList.changingLeafLibraryLayout(id, to: view)
+            paneListDidChange()
+        } else if kind == .preview, let mode = PreviewWorkMode(rawValue: view) {
+            windowState.previewMode = mode
+        } else {
+            // The Reader, Segments, Activity, Chat: the pane takes it through its own chooser (`PaneViewRequest`).
+            windowState.paneViewRequests.byLeaf[id] = view
+        }
+    }
+
+    /// Split Right ▸ Reader ▸ Lines (owner 2026-11-28): the view asked for goes to the pane the split just added.
+    func showSplitView(of kind: PaneKind?, before: [UUID]) {
+        guard let asked = windowState.paneViewRequests.split else { return }
+        windowState.paneViewRequests.split = nil
+        guard let kind, let added = PaneViewRequest.newLeaf(before: before, after: activePaneList.leafIDs(of: kind))
+        else { return }
+        showPaneView(asked.view, of: asked.kind, in: added)
+    }
+}

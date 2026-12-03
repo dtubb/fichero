@@ -13,13 +13,19 @@ struct StoppedAtQuitAlertModifier: ViewModifier {
     @Environment(\.openWindow) private var openWindow
     @Environment(WindowSteps.self) private var windowSteps: WindowSteps?
     let libraryManager: LibraryManager
+    /// The engine has passed its readiness probe: asking before it does is a connection error in the console
+    /// (`engine.launch.no-engine-call-before-ready`).
+    let engineReady: Bool
     @State private var alert = StoppedAtQuitAlert()
 
     private var libraries: [LibraryManager.LibraryReference] { libraryManager.openLibraries }
 
     func body(content: Content) -> some View {
         content
-            .task(id: libraries.map(\.id)) { await alert.check(libraries: libraries) }
+            .task(id: StoppedAtQuitAlert.checkKey(libraryIds: libraries.map(\.id), engineReady: engineReady)) {
+                guard engineReady else { return }
+                await alert.check(libraries: libraries)
+            }
             #if os(macOS)
             .onChange(of: alert.isPresented) { _, shown in
                 if shown { presentSheet() }

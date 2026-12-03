@@ -195,6 +195,21 @@ extension DocumentStore {
         return nil
     }
 
+    /// Take the engine's item states as the truth (#7119): every working indicator reads them, and the status overlay
+    /// follows, so a row whose work ended stops and a failed one shows its red mark. Overrides the engine put there
+    /// before and no longer reports are removed.
+    func applyEngineItemStates(_ states: [String: String], ticket: Int? = nil) {
+        // An answer older than the last request made is dropped, so a slow reply cannot undo a newer one.
+        if let ticket, ticket != itemStatesTicket { return }
+        // A poll that changed nothing writes nothing: each write fires the observers.
+        guard states != engineItemStates else { return }
+        var overrides = workflowStatusOverrides
+        for id in engineItemStates.keys where states[id] == nil { overrides.removeValue(forKey: id) }
+        for (id, state) in states { overrides[id] = state == "running" ? .processing : .failed }
+        if overrides != workflowStatusOverrides { workflowStatusOverrides = overrides }
+        engineItemStates = states
+    }
+
     func isDocumentBusy(_ documentId: String) -> Bool {
         // One set-membership test against the dirty-flagged processing index
         // (2026-08-09): the previous linear scans over currentDocuments +
@@ -267,14 +282,10 @@ extension DocumentStore {
         var statusById: [String: Bool] = [:]
 
         for doc in currentDocuments where doc.parentId == parentId {
-            statusById[doc.id] = doc.status == .processing
-                || workflowStatusOverrides[doc.id] == .processing
+            statusById[doc.id] = isDocumentBusy(doc.id)
         }
         for kid in childrenCache[parentId] ?? [] {
-            let busy = kid.status == .processing || workflowStatusOverrides[kid.id] == .processing
-            // A cached copy can be staler than the grid's; either saying busy
-            // is enough, which matches the tolerance #4295 established.
-            statusById[kid.id] = (statusById[kid.id] ?? false) || busy
+            statusById[kid.id] = isDocumentBusy(kid.id)
         }
 
         let counts = (busy: statusById.values.filter { $0 }.count, total: statusById.count)

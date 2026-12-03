@@ -131,6 +131,14 @@ struct GeneralSettingsView: View {
             }
             #endif
 
+            let info = Bundle.main.infoDictionary ?? [:]
+            let buildLines = AboutInfo.buildDetailLines(info: info, engineVersion: info["FicheroEmbeddedEngineVersion"] as? String)
+            if !buildLines.isEmpty {
+                Section("Build") {
+                    ForEach(buildLines, id: \.self) { Text($0).font(.callout.monospaced()).textSelection(.enabled) }
+                }
+            }
+
             Section("Notifications") {
                 Toggle("Notify when a workflow finishes", isOn: $notificationsEnabled)
                 Text("Shows a system notification when a workflow run completes or fails.")

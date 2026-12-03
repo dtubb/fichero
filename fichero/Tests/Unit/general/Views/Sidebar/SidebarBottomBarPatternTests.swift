@@ -36,4 +36,11 @@ struct SidebarBottomBarPatternTests {
         #expect(PaneFilterField<EmptyView>.symbol != "magnifyingglass")
         #expect(PaneMetadataButton<EmptyView>.symbol == "switch.2")
     }
+
+    /// The sidebar's field read larger than the Items bar's (owner 2026-11-27): the Items bar set `.controlSize(.small)`
+    /// on its host and the sidebar did not. The shared controls now carry the size themselves.
+    @Test("every bar's Filter and Metadata are the Items bar's small size")
+    func oneSize() {
+        #expect(PaneFilterField<EmptyView>.controlSize == .small)
+    }
 }

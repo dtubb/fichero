@@ -312,7 +312,8 @@ def test_the_tool_runs_in_a_throwaway_project_with_its_own_config(tmp_path):
     g("add", "."), g("commit", "-q", "-m", "change")
     r = ct.run_ladder(work, base, "HEAD", pinned, jail_required=False)
     assert r["ok"], r
-    assert [x["name"] for x in r["rungs"]] == ["pinned-checks", "ready", "diff-bound", "red-on-base", "guards", "security", "contract-current", "since-guards", "build", "perf"]
+    # the order is the tool's own RUNGS (a fixed list here went stale when `unit` and `ui` were added), after the pinned-copy check
+    assert [x["name"] for x in r["rungs"]] == ["pinned-checks", *ct.RUNGS]
 
 
 def test_an_approved_guard_data_file_is_head_s_copy_under_the_pinned_guard_and_nothing_else_is(tmp_path):
@@ -908,6 +909,9 @@ def test_scratch_dirs_are_removed_through_the_jail_when_one_is_set(tmp_path, mon
         def argv(self, argv, cwd=None, env=None):
             calls.append(list(argv))
             return argv
+
+        def is_self(self):
+            return False
     monkeypatch.setattr(ct, "_JAIL", FakeJail())
     d = tmp_path / "scratch"
     d.mkdir()
@@ -1289,6 +1293,11 @@ def test_a_remote_runner_runs_the_engine_pytest_there_and_an_unreachable_one_ale
     g, _ = _git_repo(tree)
     (tree / "test_where.py").write_text("import os\ndef test_where():\n    assert os.environ['FICHERO_FEATURE_TIER'] == 'dev'\n"
                                         f"    open({str(tmp_path / 'ran')!r}, 'a').write(os.path.dirname(__file__) + '\\n')\n")
+    g("add", "."), g("commit", "-q", "-m", "the test")  # a runner makes its tree from the commit
+    public = tmp_path / "public.git"  # an empty runner clone is seeded from the public remote's land branch (#7193)
+    subprocess.run(["git", "clone", "-q", "--bare", str(tree), str(public)], check=True)
+    subprocess.run(["git", "-C", str(public), "update-ref", "refs/heads/integration", "HEAD"], check=True)
+    g("remote", "add", "origin", str(public))
     (tmp_path / "gate").mkdir()
     cfg = ct.Config(test_env={"FICHERO_FEATURE_TIER": "dev"}, remote=f"imac:{tmp_path / 'gate'}", remote_python=sys.executable)
     r = ct.pytest_rung(tree, ["test_where.py"], cfg, timeout_s=120)
@@ -1297,7 +1306,7 @@ def test_a_remote_runner_runs_the_engine_pytest_there_and_an_unreachable_one_ale
     where = (tmp_path / "ran").read_text().split()
     assert len(where) == 2 and where[0] == where[1] and where[0].startswith(str(tmp_path / "gate" / "run-")), "one copy, shipped once"
     ct._drop_remote(cfg)
-    assert [x.name for x in (tmp_path / "gate").iterdir()] == ["heavy.lock"], "the copy is removed at the end; the machine's lock file stays"
+    assert sorted(x.name for x in (tmp_path / "gate").iterdir()) == ["heavy.lock", "repo"], "the copy is removed at the end; the machine's lock file and its clone stay"
     (tmp_path / "down").write_text("")
     r = ct.pytest_rung(tree, ["test_where.py"], cfg, timeout_s=120)
     assert r["ok"] and "remote" not in r, "unreachable: the same tests ran here"
@@ -1323,8 +1332,14 @@ def test_one_ladders_end_keeps_the_other_running_ladders_remote_copy(tmp_path, m
     for n in ("a", "b"):
         t = tmp_path / f"tree-{n}"
         t.mkdir()
-        _git_repo(t)
+        g, _ = _git_repo(t)
         (t / "test_x.py").write_text("def test_x():\n    assert 1\n")
+        g("add", "."), g("commit", "-q", "-m", "the test")
+        if not trees:  # an empty runner clone is seeded from the public remote's land branch (#7193)
+            public = tmp_path / "public.git"
+            subprocess.run(["git", "clone", "-q", "--bare", str(t), str(public)], check=True)
+            subprocess.run(["git", "-C", str(public), "update-ref", "refs/heads/integration", "HEAD"], check=True)
+        g("remote", "add", "origin", str(tmp_path / "public.git"))
         trees.append(t)
     b_shipped, a_dropped, seen = threading.Event(), threading.Event(), {}
 
@@ -1519,9 +1534,9 @@ def test_auto_remote_guards_go_in_one_batch_a_git_guard_stays_here_and_a_remote_
 
 
 @pytest.mark.macos_only(reason='the probe is BSD df -g, run on the Mac check runners')
-def test_the_remote_free_space_probe_takes_the_smaller_of_the_base_dir_and_tmp(tmp_path, monkeypatch):
+def test_the_remote_free_space_probe_measures_the_base_dir_and_tmp_apart(tmp_path, monkeypatch):
     """#6589 2026-11-20: only the runner's base dir (52 GiB) was measured while pytest wrote to its /tmp (0.2 GiB): a check died
-    'No space left on device'. The probe asks `df -g` for both and takes the smallest."""
+    'No space left on device'. Since #7193 the probe asks `df -g` for both and each has its own floor."""
     monkeypatch.setattr(ct, "_SHIPPED", {})
     scripts = []
 
@@ -1531,9 +1546,26 @@ def test_the_remote_free_space_probe_takes_the_smaller_of_the_base_dir_and_tmp(t
     monkeypatch.setattr(ct, "_ssh", ssh)
     with pytest.raises(OSError, match="0 GiB free"):
         ct._ship(tmp_path, ct.Config(remote="imac:/Volumes/Dev"))
-    assert "df -g /Volumes/Dev /tmp" in scripts[0] and "sort -n | head -1" in scripts[0]
-    out = subprocess.run(["/bin/sh", "-c", scripts[0].replace("/Volumes/Dev", "/")], capture_output=True, text=True).stdout.strip()
-    assert out.isdigit(), "the probe's own pipeline prints one number on this machine"
+    assert "df -g /Volumes/Dev |" in scripts[0] and "df -g /tmp |" in scripts[0], "the gate dir and /tmp are each measured"
+    out = subprocess.run(["/bin/sh", "-c", scripts[0].replace("/Volumes/Dev", "/")], capture_output=True, text=True).stdout.split()
+    assert len(out) == 2 and all(x.isdigit() for x in out), "the probe's own pipeline prints the gate dir's number, then /tmp's"
+
+
+@pytest.mark.macos_only(reason='the probe is BSD df -g, run on the Mac check runners')
+def test_a_small_runner_tmp_over_its_own_floor_and_a_big_gate_dir_is_not_refused_and_a_tiny_one_is(tmp_path, monkeypatch):
+    """#7193: the M4's /tmp (2 GiB, internal disk) is not held to the gate dir's floor; /tmp refuses only under 1 GiB."""
+    monkeypatch.setattr(ct, "_SHIPPED", {})
+    free = ["60\n2\n"]
+    monkeypatch.setattr(ct, "_ssh", lambda host, script, t, stdin=None: subprocess.CompletedProcess([], 0 if "df -g" in script else 1, free[0].encode(), b"stop here"))
+    monkeypatch.setattr(ct.runner_prep, "spec_of_checkout", lambda root: None)
+    with pytest.raises(OSError, match="stop here"):  # past both free-space checks
+        ct._ship(tmp_path, ct.Config(remote="m4:/gate"))
+    free[0] = "60\n0\n"
+    with pytest.raises(OSError, match="0 GiB free in /tmp, under 1"):
+        ct._ship(tmp_path, ct.Config(remote="m4:/gate"))
+    free[0] = "1\n60\n"
+    with pytest.raises(OSError, match="1 GiB free, under 5"):
+        ct._ship(tmp_path, ct.Config(remote="m4:/gate"))
 
 
 def test_the_remote_guard_batch_runs_every_guard_with_its_own_timeout_in_one_call_and_reports_each(tmp_path, monkeypatch):
@@ -1654,11 +1686,12 @@ def test_a_base_tree_that_cannot_be_made_is_an_infra_error_never_a_red_to_approv
     seen = []
 
     def git(root, *args, timeout_s=60):
-        seen.append((args[0], timeout_s))
-        if args[0] == "worktree":
+        seen.append(("worktree" if "worktree" in args else args[0], timeout_s))
+        if "worktree" in args:
             return {"ok": False, "stderr_tail": "", "timed_out": True, "exit_code": -9}
         return {"ok": True, "stdout_tail": "abc123\n", "stderr_tail": ""}
     monkeypatch.setattr(ct, "_git", git)
+    monkeypatch.setattr(ct, "data_only", lambda *a: False)  # a base run is needed: the base tree is made when something local runs on it
     with pytest.raises(RuntimeError) as e:
         ct.red_on_base(tmp_path, "base0", "HEAD", ["tests/test_x.py"], ct.Config())
     assert "could not make the base tree" in str(e.value) and "timed out" in str(e.value)

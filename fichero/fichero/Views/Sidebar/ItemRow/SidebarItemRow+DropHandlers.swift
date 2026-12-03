@@ -37,7 +37,7 @@ extension SidebarItemRow {
                     // URLs from loadFileRepresentation land in a fichero-drop-UUID temp dir
                     // that macOS cleans up after the drop; they must be COPY-ingested so the
                     // backend moves them to permanent library storage before the dir disappears.
-                    if url.path.contains("/fichero-drop-") {
+                    if isExternalDropStagedURL(url) {
                         tempURLs.append(url)
                     } else {
                         stableURLs.append(url)

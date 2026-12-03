@@ -1,8 +1,8 @@
 """`builder status`: the owner's console (dev-workflows.run.loop-status, Console). A stdlib server on 127.0.0.1:
 GET / (console.html), GET /api/status (journal + queue.json), GET /api/events (an SSE tail of the journal), POST /api/action
 (an allow-list onto the existing verbs, nothing else). Every action writes one `console` row: who, the verb, its exit.
-A POST needs the token the page was served with and a loopback Host, so another site in the browser cannot drive it.
-ponytail: a Tailscale bind comes later, behind the same token."""
+A POST needs the token the page was served with and a loopback Host, so another site in the browser cannot drive it; a
+[console].tailnet_hosts name counts too, for the [console].tailnet_owner login that `tailscale serve` names (owner 2026-11-28)."""
 from __future__ import annotations
 
 import calendar
@@ -20,13 +20,18 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import client, journal, queue, review_page
+from fichero_builder import client, fleet, journal, queue, review_page
 
 ROOT = Path.cwd()  # set by main: the checkout whose harness.toml the verbs read
 TOKEN = secrets.token_urlsafe(24)
 PAGE = Path(__file__).with_name("console.html")
 PKG = Path(__file__).resolve().parents[1]
 LOOPBACK = ("127.0.0.1", "localhost", "[::1]")
+# owner 2026-11-28 (testing builds on other devices): the console behind `tailscale serve` on these names ([console].tailnet_hosts),
+# for the one tailnet login [console].tailnet_owner. serve proxies from loopback and sets Tailscale-User-Login; the header from any
+# other peer is ignored. A POST still needs the token, which the page served to that login carries
+TAILNET_HOSTS: list = []
+TAILNET_OWNER: list = [""]
 
 WORKER_ROWS = ("worker", "cost", "reading")  # what `builder run` writes to the shared state; everything else there is the worker's word
 
@@ -35,18 +40,12 @@ def rows_of(root) -> list[dict]:
     """The owner's journal (checks, landings) and the worker's under the shared state (runs), by time. From the shared file, which
     the worker can write, only run rows are read, so a worker cannot put a check or a landing on the console; a line that does not
     parse is skipped. A page of one file alone shows half of this."""
-    rows = journal.read()
+    rows = journal.read_cached()  # only the new bytes are parsed (2026-11-28: 102 MB, 1.7 s a request)
     f = Path(root) / "harness.toml"
     workroot = tomllib.loads(f.read_text()).get("jail", {}).get("workroot") if f.is_file() else None
     shared = Path(workroot) / "state" / "journal.jsonl" if workroot else None
     if shared and shared.is_file() and shared.resolve() != journal.path().resolve():
-        for ln in shared.read_text(errors="replace").splitlines():
-            try:
-                r = json.loads(ln)
-            except ValueError:
-                continue
-            if isinstance(r, dict) and r.get("event") in WORKER_ROWS:
-                rows.append(r)
+        rows += journal.read_cached(shared, keep=lambda r: r.get("event") in WORKER_ROWS)
     return sorted(rows, key=lambda r: r.get("ts", ""))
 
 
@@ -64,11 +63,77 @@ def _resolved(rows: list[dict], today: str) -> list[dict]:
            for r in rows if r.get("event") == "alert" and r.get("id") in how and str(r.get("ts", ""))[:10] >= cut]
     return list(reversed(out))[:100]
 
+ALERT_FRESH_HOURS = 24  # an open alert older than this folds into the Alerts page's `older` list and leaves the badge
+MANAGER_ANSWERS = ("retry", "approve", "send-back")  # an alert that offers ask-owner and none of these is the owner's
+
+
+def _secs(ts) -> float:
+    return time.mktime(time.strptime(str(ts)[:19].replace(" ", "T"), "%Y-%m-%dT%H:%M:%S"))
+
+
+def alerts_view(rows: list[dict], now: float | None = None, st: dict | None = None) -> dict:
+    """builder-console.alerts.badge-and-page: the open alerts under ALERT_FRESH_HOURS grouped by kind (the text before the first `;`,
+    numbers masked), newest group first; the older ones grouped the same way apart; the badge's counts; each alert `owner` when it
+    offers ask-owner and no manager answer; and what the manager answered ask-owner in the last RESOLVED_DAYS days. `st` is a
+    status() of the same rows the caller already holds (api_status), so it is not computed twice."""
+    from fichero_builder.queue import _alert_kind
+    now = now or time.time()
+    st = st or status(rows, [], today=time.strftime("%Y-%m-%d", time.localtime(now)))
+    open_ = [{**a, "owner": "ask-owner" in (a["actions"] or []) and not set(a["actions"]) & set(MANAGER_ANSWERS)} for a in st["open_alerts"]]
+    fresh = [a for a in open_ if now - _secs(a["ts"]) <= ALERT_FRESH_HOURS * 3600]
+    older = [a for a in open_ if now - _secs(a["ts"]) > ALERT_FRESH_HOURS * 3600]
+
+    def groups(alerts: list[dict]) -> list[dict]:
+        by: dict = {}
+        for a in alerts:
+            by.setdefault(_alert_kind(a)[2], []).append(a)
+        return sorted(({"kind": k, "n": len(v), "newest": v[-1]["ts"], "owner": any(x["owner"] for x in v), "alerts": v[::-1]} for k, v in by.items()),
+                      key=lambda g: g["newest"], reverse=True)
+    return {"count": len(fresh), "owner_count": sum(a["owner"] for a in fresh), "older_count": len(older), "groups": groups(fresh), "older": groups(older),
+            "asked_owner": [a for a in st["resolved_alerts"] if a["answer"] == "ask-owner"], "resolved": st["resolved_alerts"]}
+
+
+def open_alerts(rows: list[dict]) -> list[dict]:
+    """The alerts with an id and no answer that took. #6589: a row with no id (the rung alerts before 2026-11-15) can take no answer."""
+    answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
+    return [{k: r.get(k) for k in ("id", "ts", "lane", "step", "what", "actions")} for r in rows
+            if r.get("event") == "alert" and r.get("id") and r.get("id") not in answered]
+
+
+def trains(rows: list[dict], n: int = 10) -> list[dict]:
+    """The last `n` `train` rows, each with its steps, candidate, result and the steps sent back."""
+    return [{**{k: r.get(k) for k in ("id", "ts", "steps", "candidate", "result", "landed", "again", "extra_runs")}, "back": sorted(r.get("back") or {})}
+            for r in rows if r.get("event") == "train"][-n:]
+
+
+def closed_issues(rows: list[dict], day: str) -> list[int]:
+    """The issues a landing closed on `day` (a `YYYY-MM-DD` prefix of the row's ts), sorted."""
+    return sorted({n for r in rows if r.get("event") == "landed" and r.get("step") == "done" and str(r.get("ts", "")).startswith(day)
+                   for n in r.get("issues", []) if n not in r.get("left_open", [])})
+
+
+def slot_states() -> list[dict]:
+    """Every ladder slot ever used here: {slot, held, holder, name}. Held: the lock file's pid runs and its `.files` stands."""
+    slots = []
+    for slot in journal.ladder_slots_known():
+        holder = journal.holders([slot])
+        try:
+            name = json.loads((journal.STATE / f"{slot}.files").read_text()).get("name", "")
+        except (OSError, ValueError):
+            name = None  # no files beside the lock: no ladder runs in it
+        held = name is not None and _alive(holder.split(" ")[0])
+        slots.append({"slot": slot, "held": held, "holder": holder if held else "", "name": name if held else ""})
+    return slots
+
+
+def held_slots() -> list[dict]:
+    return [s for s in slot_states() if s["held"]]
+
+
 def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dict:
     """dev-workflows.run.loop-status: what `builder status` and `/status.json` show, from journal rows and the queue only."""
     today = today or time.strftime("%Y-%m-%d")
     on = [r for r in rows if str(r.get("ts", "")).startswith(today)]
-    answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
     checks = [r for r in rows if r.get("event") == "check"]
     lands = [r for r in rows if r.get("event") == "landed" and r.get("step") == "done"]
     return {
@@ -77,20 +142,149 @@ def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dic
                   for x in lanes],
         "last_check": {k: checks[-1].get(k) for k in ("ts", "since", "head", "ok", "failed")} if checks else None,
         "last_land": {k: lands[-1].get(k) for k in ("ts", "sha", "branch", "pushed")} if lands else None,
-        "issues_closed_today": sorted({n for r in on if r.get("event") == "landed" and r.get("step") == "done"
-                                       for n in r.get("issues", []) if n not in r.get("left_open", [])}),
+        "issues_closed_today": closed_issues(on, today),
         "spend_today_usd": round(sum(float(r.get("usd") or 0) for r in on if r.get("event") == "cost"), 2),
-        "open_alerts": [{k: r.get(k) for k in ("id", "ts", "lane", "step", "what", "actions")}
-                        # #6589: a row with no id (the rung alerts before 2026-11-15) can take no answer, so it is never open
-                        for r in rows if r.get("event") == "alert" and r.get("id") and r.get("id") not in answered],
+        "open_alerts": open_alerts(rows),
         "resolved_alerts": _resolved(rows, today),
         # local.train.console: a train is one row with its steps; the steps waiting for the next one beside it
-        "trains": [{**{k: r.get(k) for k in ("id", "ts", "steps", "candidate", "result", "landed", "again", "extra_runs")}, "back": sorted(r.get("back") or {})}
-                   for r in rows if r.get("event") == "train"][-10:],
+        "trains": trains(rows),
         "waiting_for_train": [f"{x['id']}/{st['step']}" for x in lanes for st in queue.live_steps(x) if st["state"] == "train"],
         "open_questions": [{"lane": x["id"], "step": st["step"], "question": st["waiting"]}  # #6855: a worker asked and its step waits
                            for x in lanes for st in x["steps"] if st.get("waiting") and st["state"] == "blocked"],
     }
+
+
+def now_view(rows: list[dict], lanes: list[dict], now: float | None = None) -> dict:
+    """builder-console.control.lanes-and-steps: what is running, in order: the lanes in the queue's order, each step with its state and
+    its age (seconds since `entered_at`; None when the step has none); the last trains with their steps; every ladder slot ever used
+    here, held (its lock file's pid runs and its `.files` stands) or free, with the lock file's `<pid> <what>` and the check's name."""
+    now = now or time.time()
+    st = status(rows, lanes)
+    return {"lanes": [{"lane": x["id"], "kind": x.get("kind", "worker"), "paused": bool(x.get("paused")), "cursor": x["cursor"],
+                       "steps": [{"step": s["step"], "state": s["state"], "issues": s.get("issues", []),
+                                  "age_s": int(now - s["entered_at"]) if s.get("entered_at") else None} for s in x["steps"]]} for x in lanes],
+            "trains": st["trains"], "waiting_for_train": st["waiting_for_train"], "slots": slot_states()}
+
+
+PROGRESS_DAYS = 30
+OK_LINE = re.compile(r"(?m)^\s*- `[^`\n]+`.{0,12}\[OK\]")  # a behaviour bullet tagged [OK]: "- `id` [OK]" or "- `id` — **[OK]**"
+
+
+def _git_blobs(repo: str, names: list[str]) -> dict:
+    """{name: text} of each `<commit>:<path>` in `names`, from one `git cat-file --batch`; a path the commit lacks reads ""."""
+    r = subprocess.run(["git", "-c", "safe.directory=*", "-C", repo, "cat-file", "--batch"], input="".join(n + "\n" for n in names).encode(), capture_output=True, timeout=120)
+    if r.returncode:
+        raise OSError(f"git cat-file --batch in {repo}: {r.stderr.decode(errors='replace').strip()}")
+    out, i, res = r.stdout, 0, {}
+    for n in names:  # one answer per name, in order: "<sha> blob <size>\n<bytes>\n", or "<name> missing\n"
+        nl = out.index(b"\n", i)
+        head = out[i:nl].split()
+        if head[-1] == b"missing":
+            res[n], i = "", nl + 1
+        else:
+            size = int(head[-1])
+            res[n], i = out[nl + 1:nl + 1 + size].decode(errors="replace"), nl + size + 2
+    return res
+
+
+def spec_ok_series(root, specs: dict, branch: str, first_day: str, git=None, blobs=None) -> dict:
+    """{name: [{day, ok}], oldest first} for `specs` {name: path}: the count of behaviour lines tagged [OK] in the path at the last
+    commit of origin/<branch> before `first_day` (dated the day before it), then at the last commit of each day since on which one
+    touched the file. One `git log` per spec, and one process (`blobs`) reads every file at every commit."""
+    if not specs:
+        return {}
+    git, blobs = git or _git_text, blobs or _git_blobs
+    before = git(str(root), "rev-list", "-1", f"--before={first_day}T00:00:00", f"origin/{branch}").strip()
+    day0 = time.strftime("%Y-%m-%d", time.localtime(_secs(first_day + "T12:00:00") - 86400))
+    at: dict = {}  # name -> [(day, "<sha>:<path>")]
+    for name, path in specs.items():
+        last: dict = {}
+        for ln in git(str(root), "log", f"--since={first_day}T00:00:00", "--format=%H %cs", f"origin/{branch}", "--", path).splitlines():
+            sha, _, day = ln.partition(" ")
+            last.setdefault(day, sha)  # the log is newest first: the day's last commit
+        at[name] = [(d, f"{sha}:{path}") for d, sha in ([(day0, before)] if before else []) + sorted(last.items())]
+    names = [n for v in at.values() for _d, n in v]
+    text = blobs(str(root), names) if names else {}
+    return {name: [{"day": d, "ok": len(OK_LINE.findall(text[n]))} for d, n in v] for name, v in at.items()}
+
+
+def progress_view(rows: list[dict], root, specs: dict, branch: str = "integration", now: float | None = None, git=None, blobs=None) -> dict:
+    """builder-console.progress.page: the last PROGRESS_DAYS days (`days`, oldest first) and, per day: `landings` (the `landed` rows
+    of step `done`), `closed` (their issues less `left_open`), `trains` {result: counts}; `rounds` (one entry per `queue` row
+    `landed` in the window: the `red` rows of that lane and step since its last landing); `specs` {name: spec_ok_series}."""
+    now = now or time.time()
+    days = [time.strftime("%Y-%m-%d", time.localtime(now - k * 86400)) for k in range(PROGRESS_DAYS - 1, -1, -1)]
+    at = {d: i for i, d in enumerate(days)}
+    landings, closed, trains, rounds, reds = [0] * len(days), [0] * len(days), {}, [], {}
+    for r in rows:
+        i = at.get(str(r.get("ts", ""))[:10])
+        if r.get("event") == "queue" and r.get("state") in ("red", "landed"):
+            k = (r.get("lane"), r.get("step"))
+            if r["state"] == "red":
+                reds[k] = reds.get(k, 0) + 1
+            else:
+                n = reds.pop(k, 0)
+                if i is not None:
+                    rounds.append({"ts": r["ts"], "lane": k[0], "step": k[1], "rounds": n})
+        if i is None:
+            continue
+        if r.get("event") == "landed" and r.get("step") == "done":
+            landings[i] += 1
+            closed[i] += len([n for n in r.get("issues", []) if n not in r.get("left_open", [])])
+        elif r.get("event") == "train" and r.get("result"):
+            trains.setdefault(r["result"], [0] * len(days))[i] += 1
+    return {"days": days, "landings": landings, "closed": closed, "trains": trains, "rounds": rounds,
+            "specs": spec_ok_series(root, specs, branch, days[0], git, blobs)}
+
+
+_CHARTS: dict = {}  # {"at", "data"}: ten minutes' cache of /api/progress (a `git log` per spec and one `git cat-file --batch`)
+_CHARTS_LOCK = threading.Lock()
+
+
+def progress_cached() -> dict:
+    """Requests that overlap wait for the one compute in flight."""
+    with _CHARTS_LOCK:
+        if not _CHARTS or time.time() - _CHARTS["at"] > 600:
+            f = Path(ROOT) / "harness.toml"
+            doc = tomllib.loads(f.read_text()) if f.is_file() else {}
+            _CHARTS.update(at=time.time(), data=progress_view(rows_of(ROOT), ROOT, doc.get("console", {}).get("progress_specs", {}),
+                                                             doc.get("land", {}).get("branch", "integration")))
+        return _CHARTS["data"]
+
+
+def _manager(name: str) -> Path:
+    return journal.STATE / "manager" / name
+
+
+def message(text, who: str) -> dict:
+    """builder-console.manager.thread: the owner's message to the manager: one `{ts, text}` line appended to manager/inbox.jsonl under
+    the state dir and one `owner-message` row (who and the text's length, not the text). ValueError for a text that is not a
+    string or is blank."""
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("a message needs {text}: a string that is not blank")
+    line = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "text": text.strip()}
+    _manager("inbox.jsonl").parent.mkdir(parents=True, exist_ok=True)
+    with _manager("inbox.jsonl").open("a") as f:
+        f.write(json.dumps(line) + "\n")
+    journal.append("owner-message", who=who, chars=len(line["text"]))
+    return line
+
+
+def thread() -> list[dict]:
+    """The owner's messages (manager/inbox.jsonl) and the manager's replies (manager/outbox.jsonl) as one list by time, each
+    `{from, ts, text}`. A line that is not a `{ts, text}` object is shown as a message saying which line could not be read."""
+    out = []
+    for who, name in (("owner", "inbox.jsonl"), ("manager", "outbox.jsonl")):
+        lines = _manager(name).read_text(errors="replace").splitlines() if _manager(name).is_file() else []
+        for n, ln in enumerate(lines, 1):
+            if not ln.strip():
+                continue
+            try:
+                r = json.loads(ln)
+                out.append({"from": who, "ts": str(r["ts"]), "text": str(r["text"])})
+            except (ValueError, KeyError, TypeError):
+                out.append({"from": who, "ts": "", "text": f"unreadable line {n} of {name}"})
+    return sorted(out, key=lambda m: m["ts"])
 
 
 def _builder(*args: str) -> list[str]:
@@ -112,6 +306,7 @@ VERBS = {
     "stop": (("lane",), lambda a: _builder("queue", "stop", "--lane", a["lane"], *_st())),
     "start": (("lane",), lambda a: _builder("queue", "resume", "--lane", a["lane"], "--root", str(ROOT), *_st())),  # #6467: a blocked or parked lane goes again
     "queue-move": (("lane", "step", "to"), lambda a: _builder("queue", "move", "--lane", a["lane"], "--step", a["step"], "--to", a["to"], *_st())),
+    "lane-move": (("lane", "to"), lambda a: _builder("queue", "move", "--lane", a["lane"], "--to", a["to"], *_st())),  # no --step: the lane's place among the lanes
     "park": (("lane", "step"), lambda a: _builder("queue", "park", "--lane", a["lane"], "--step", a["step"], *_st())),
     "unpark": (("lane", "step"), lambda a: _builder("queue", "unpark", "--lane", a["lane"], "--step", a["step"], *_st())),
     "loop-start": ((), lambda a: ["launchctl", "bootstrap", f"gui/{os.getuid()}", _plist()]),
@@ -155,7 +350,7 @@ def dev_builds(rows: list[dict]) -> list[dict]:
 
 def _build_path(sha: str) -> str:
     """The DMG a dev build of `sha` left, from the journal only: never a path a request names."""
-    hit = next((b for b in dev_builds(journal.read()) if sha and b["sha"] == sha[:9]), None)
+    hit = next((b for b in dev_builds(journal.read_cached()) if sha and b["sha"] == sha[:9]), None)
     if hit is None:
         raise ValueError(f"no dev build of {sha!r} is on disk")
     return hit["path"]
@@ -196,12 +391,13 @@ def act(verb: str, args: dict, who: str) -> dict:
     except ValueError as e:
         journal.append("console", who=who, verb=verb, ok=False, state="refused", detail=str(e))
         return {"ok": False, "error": str(e)}
-    journal.append("console", who=who, verb=verb, state="started", args={k: v for k, v in args.items() if k in VERBS[verb][0]})
+    named = {k: v for k, v in args.items() if k in VERBS[verb][0]}
+    journal.append("console", who=who, verb=verb, state="started", args=named)
 
     def go():
         rc, out = run_verb(argv)
         _TREES.clear()  # a Clean up (or any action) shows at once
-        journal.append("console", who=who, verb=verb, state="ended", ok=rc == 0, rc=rc, detail=out[-500:])
+        journal.append("console", who=who, verb=verb, state="ended", ok=rc == 0, rc=rc, detail=out[-500:], args=named)  # args: the row finds its lane (last_action)
     t = threading.Thread(target=go, daemon=True)
     t.start()
     return {"ok": True, "started": verb, "thread": t}
@@ -356,6 +552,7 @@ def api_status(rows: list[dict], lanes: list[dict], now: float | None = None, co
     st["loop_on"] = bool(ticks) and now - time.mktime(time.strptime(ticks[-1]["ts"], "%Y-%m-%dT%H:%M:%S")) <= LOOP_STALE_S
     st["console"] = [r for r in rows if r.get("event") == "console" and not (r.get("who") == "auto" and r.get("verb") == "refresh")][-20:]  # #6504: the person's actions, not the timer's
     st["loop_lanes"] = LOOP_LANES
+    st["alerts"] = {k: v for k, v in alerts_view(rows, now, st).items() if k in ("count", "owner_count")}  # the toolbar's badge
     st["lane_usage"] = lane_usage(lanes, rows=rows)
     usage = {u["lane"]: u for u in st["lane_usage"]}
     # #6503: one spend number. External lanes (Max sessions) write no cost row: their transcripts say. Managed lanes' transcripts are
@@ -368,8 +565,11 @@ def api_status(rows: list[dict], lanes: list[dict], now: float | None = None, co
     acquired = {(r.get("pid"), r.get("name")) for r in rows if r.get("event") == "lock" and r.get("state") == "acquired"}
     # a waiter that died (tmux crash 2026-11-08) never wrote `acquired`: its row is not a wait. flock is released by the kernel when
     # its holder dies, so a dead holder never blocks anyone; only a live waiter's row shows
-    st["lock_waits"] = [r for r in rows if r.get("event") == "lock" and r.get("state") == "waiting" and (r.get("pid"), r.get("name")) not in acquired
+    st["lock_waits"] = [dict(r) for r in rows if r.get("event") == "lock" and r.get("state") == "waiting" and (r.get("pid"), r.get("name")) not in acquired
                         and _alive(r.get("pid"))][-5:]
+    for w in st["lock_waits"]:  # builder-console.lock.holder-named: a ladder row that says `?` reads the slots' lock files now
+        if w.get("holder") == "?" and w.get("name") == "ladder":
+            w["holder"] = journal.holders(journal.ladder_slots_known()) or "?"
     acts = activity(rows)["running"]
     running = {a["lane"]: a for a in acts if a.get("lane")}
     st["check_running"] = next(({"lane": a["lane"], "now": a["now"], "started": a["started"]} for a in acts if a["kind"] == "check"), None)
@@ -378,6 +578,8 @@ def api_status(rows: list[dict], lanes: list[dict], now: float | None = None, co
                     for r in rows if r.get("event") in ("queue", "alert", "alert-answer", "loop", "landed", "console")
                     and not (r.get("event") == "loop" and r.get("state") == "tick") and not (r.get("who") == "auto" and r.get("verb") == "refresh")][-15:]  # #6467, #6504: the last journal events, ticks and timer refreshes left out
     by_id = {x["id"]: x for x in lanes}
+    # one pass: each lane's newest console row (the later row wins). argv_for takes a list for any argument: such a row is no lane's
+    acted = {r["args"]["lane"]: r for r in rows if r.get("event") == "console" and isinstance((r.get("args") or {}).get("lane"), str)}
     live = live_lines(ROOT) if ROOT else {}
     for row in st["lanes"]:
         x = by_id[row["lane"]]
@@ -414,6 +616,9 @@ def api_status(rows: list[dict], lanes: list[dict], now: float | None = None, co
         shown = steps_on_origin(x, (st.get("last_land_git") or {}).get("sha", ""))
         if row["state"] == "done" and cur is None and shown and shown[-1]["state"] != "landed":  # a lane through its steps reads `done` (review 96)
             row["state"] = NOT_LANDED  # the lane is through its steps; the last one is not on origin/integration
+        did = acted.get(x["id"])
+        # builder-console.actions.beside-what-they-act-on: the lane's newest action and how it ended, shown beside its buttons
+        row["last_action"] = {**{k: did.get(k) for k in ("verb", "state", "ok", "rc", "ts")}, "detail": (str(did.get("detail") or "").strip().splitlines() or [""])[-1][:200]} if did else None
         row.update(  # #6467: why the lane waits, in a line, and the batches queued behind its cursor
             why=("paused" if x.get("paused") else "held" if x.get("hold") else "finished" if cur is None
                  else "done, waiting for the check" if cur["state"] == "done" and not cur.get("why", "").strip()  # #6504: mid-lane, never the finished-lane label
@@ -519,11 +724,24 @@ def _cited(log: str) -> list[tuple[str, str, int]]:
     return out
 
 
-def statuses(open_ns: set, closed_ns: set, branches: dict, landing_log: str, unreleased: set) -> dict:
+BUILT_IN = re.compile(r"^Built in ([0-9a-f]{7,40}) ", re.M)  # the first line of a reconcile's close comment (issue_reconcile.built_in)
+
+
+def statuses(open_ns: set, closed_ns: set, branches: dict, landing_log: str, unreleased: set, built_in: dict | None = None) -> dict:
     """{issue: (status, where)}. `branches`: {lane: its unlanded log text}; `landing_log`: the land branch's log;
-    `unreleased`: the land branch's shas not on main. A closed issue is landed only when its Fixes commit is in the land branch's log (else
-    "done, not landed yet"), released when that commit is on main."""
+    `unreleased`: the land branch's shas not on main. A closed issue is landed when its Fixes commit is in the land branch's log, released
+    when that commit is on main. With no Fixes commit, a lane's unlanded commit citing it keeps it "done, not landed yet"; else it is landed
+    at the land branch's latest commit citing it anyhow (a `(#N)` subject, a `Part of`), or at the commit its close comment names
+    (`built_in`: {issue: the sha of its `Built in <sha>` line}) when that commit is in the land branch's log (2026-11-27: the train work
+    landed citing the umbrella #6589, so its closed step issues read not landed forever). Nothing on the land branch: not landed."""
     landing = {n: sha for sha, kind, n in _cited(landing_log) if kind in ("fixes", "closes")}
+    mentioned: dict = {}
+    shas = []
+    for rec in landing_log.split("\x1e"):
+        sha, _, body = rec.partition("\x00")
+        shas.append(sha.strip())
+        for n in {int(x) for x in re.findall(r"#(\d+)\b", body)}:
+            mentioned.setdefault(n, sha.strip())  # the log is newest first: the latest mention
     built: dict = {}
     for lane, log in branches.items():
         for sha, kind, n in _cited(log):
@@ -535,7 +753,15 @@ def statuses(open_ns: set, closed_ns: set, branches: dict, landing_log: str, unr
         out[n] = built.get(n, ("open", ""))
     for n in closed_ns:
         sha = landing.get(n, "")
-        out[n] = (NOT_LANDED if not sha else "released" if sha not in unreleased else "landed", sha[:9])  # landed = its Fixes commit is in the land branch's log
+        if not sha and n in built:  # a lane still holds its commit: not on origin yet
+            out[n] = (NOT_LANDED, built[n][1])
+            continue
+        said = (built_in or {}).get(n, "")
+        sha = sha or mentioned.get(n, "") or next((s for s in shas if said and s.startswith(said)), "")
+        if not sha:
+            out[n] = (NOT_LANDED, "")  # owner 2026-11-03: landed means a commit on the land branch
+            continue
+        out[n] = ("released" if sha not in unreleased else "landed", sha[:9])
     return out
 
 
@@ -556,9 +782,46 @@ def on_origin(worktree: str, head: str, tip: str) -> bool:
     return _ON_ORIGIN[key]
 
 
-def step_state(finished: bool, live: str | None, is_next: bool, low: str) -> str:
+NO_ISSUE = "no issue"  # a build-order step no issue is placed on: nothing says whether it is built (2026-11-27: Builder 11.9 read done)
+
+
+FOREIGN_TITLE = re.compile(r"^\s*([\w.-]+) Step \d+\.\d+\b")
+SPEC_LINE = re.compile(r"^Spec:\s*(\S+?\.md)\b", re.M)
+
+
+def own_steps(issue: dict, slug: str, spec: str) -> dict:
+    """The issue as this milestone's plan should read it: a step another spec gave it (its title `<other> Step N.M`, or a `Spec:` line
+    naming another spec file) is dropped, its `step:` label and its `Step:` body line both, so it sits on no step of this spec rather than
+    on the one of the same number (2026-11-27: agent-profiles Step 1.5, #6626, sat on Builder's own Step 1.5)."""
+    t, sp = FOREIGN_TITLE.match(issue.get("title") or ""), SPEC_LINE.search(issue.get("body") or "")
+    if not ((t and t.group(1) != slug) or (sp and not sp.group(1).endswith(spec))):
+        return issue
+    return {**issue, "labels": [lb for lb in issue.get("labels") or [] if not str(lb.get("name", "") if isinstance(lb, dict) else lb).startswith("step:")],
+            "body": re.sub(r"^Step:?\s+\d+\.\d+.*$", "", issue.get("body") or "", flags=re.M)}
+
+
+PART_RANK = ("landed", "queued", "blocked")  # a split step's parts, least to most advanced; any other state (sent, running...) outranks them
+
+
+def live_by_step(steps: list[dict]) -> dict[str, str]:
+    """The queue's step states keyed by the spec's step number: the parts of a split step (`2.1.p1`, `2.1.p2`, queue.py split_big) fold into
+    `2.1`, which takes the most advanced part's state (a part still to do outranks the landed ones)."""
+    out: dict[str, str] = {}
+    for s in steps:
+        k, st = s["step"].rsplit(".p", 1)[0] if re.search(r"\.p\d+$", s["step"]) else s["step"], s["state"]
+        rank = lambda x: PART_RANK.index(x) if x in PART_RANK else len(PART_RANK)  # noqa: E731
+        if k not in out or rank(st) > rank(out[k]):
+            out[k] = st
+    return out
+
+
+def step_state(finished: bool, live: str | None, is_next: bool, low: str, has_issues: bool = True) -> str:
     """A milestone step's state on the console: `finished` = no open issue left in it; `live` = its queue step's state; `low` = the
-    lowest status of its issues. A finished step whose issues are not all landed is `done, not landed yet` (owner 2026-11-03)."""
+    lowest status of its issues. A finished step whose issues are not all landed is `done, not landed yet` (owner 2026-11-03); a step
+    with no issue at all, open or closed, is `no issue`, never `done`, unless its queue step is live."""
+    if not has_issues and live in (None, "queued", "landed"):
+        return NO_ISSUE
+    finished = finished and has_issues  # with no issue, a live queue step says what it is doing
     state = ("done" if finished else "running" if live not in (None, "queued", "landed", "blocked")
              else "question" if live == "blocked" else "next" if is_next else "waiting")
     if state == "done" and low and RANK.index(low) < RANK.index("landed"):
@@ -619,6 +882,7 @@ def milestones(root, gh: str = "gh", lanes: list[dict] | None = None, reads=None
     except (OSError, ValueError):
         branch = "integration"
     branches, landing, unreleased = reads(root, list(held.values()), branch) if reads else git_reads(root, list(held.values()), branch)
+    url = repo_url(root)  # builder-console.milestones.issue-links: "" with no origin remote, and then no link
     out = []
     for sec in SECTIONS:
         body = next((part.split("\n", 1)[1] for part in text.split("\n## ")[1:] if part.startswith(sec)), "")
@@ -633,6 +897,7 @@ def milestones(root, gh: str = "gh", lanes: list[dict] | None = None, reads=None
                     shut = closed(name) if closed else _closed_issues(name, gh, cwd=str(root))
                     sp = Path(root) / triage.SPECS / m["spec"]
                     order, slug = ms.build_order(sp), ms.spec_slug(sp)
+                    issues, shut = [own_steps(i, slug, m["spec"]) for i in issues], [own_steps(i, slug, m["spec"]) for i in shut]
                     planned = ms.plan(issues, order, slug)
                     every = ms.plan(issues + shut, order, slug)  # closed ones too: a step's status needs all its issues
                 except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as e:
@@ -640,21 +905,24 @@ def milestones(root, gh: str = "gh", lanes: list[dict] | None = None, reads=None
                     out.append(m)
                     continue
                 lane = held.get(m["lane"]) or {"steps": []}
-                live = {s["step"]: s["state"] for s in lane["steps"]}
+                live = live_by_step(lane["steps"])
                 open_steps = {c["step"]: c for c in planned["clusters"]}
                 nxt = next((c["step"] for c in planned["clusters"] if not c["waits"] and live.get(c["step"]) in (None, "queued")), None)
-                status = statuses({i["number"] for i in issues}, {i["number"] for i in shut}, branches, landing, unreleased)
+                said = {i["number"]: m_.group(1) for i in shut for c in i.get("comments") or []
+                        if (m_ := BUILT_IN.search(c.get("body", "") if isinstance(c, dict) else str(c)))}
+                status = statuses({i["number"] for i in issues}, {i["number"] for i in shut}, branches, landing, unreleased, said)
                 all_steps = {c["step"]: c for c in every["clusters"]}
                 for st in order:
                     c = open_steps.get(st["number"])
                     ns = [i["number"] for i in all_steps[st["number"]]["issues"]] if st["number"] in all_steps else []
                     low = min((status[n][0] for n in ns), key=RANK.index, default="")
-                    state = step_state(c is None, live.get(st["number"]), st["number"] == nxt, low)
+                    state = step_state(c is None, live.get(st["number"]), st["number"] == nxt, low, has_issues=bool(ns))
                     m["steps"].append({"step": st["number"], "title": st["title"], "state": state, "status": low,
                                        "issues": [i["number"] for i in c["issues"]] if c else []})
                 m["questions"] = planned["questions"]
                 m["issues"] = [{"number": i["number"], "title": i["title"], "labels": [lb.get("name", "") for lb in i.get("labels") or []],
-                                "step": ms.step_of(i, slug) or "", "status": status[i["number"]][0], "where": status[i["number"]][1]} for i in issues]
+                                "step": ms.step_of(i, slug) or "", "status": status[i["number"]][0], "where": status[i["number"]][1],
+                                "url": f"{url}/issues/{i['number']}" if url else ""} for i in issues]
                 m["counts"] = {k: sum(1 for v in status.values() if v[0] == k) for k in RANK}
                 if not m["lane"]:  # a lane named otherwise holds it when its commits cite the milestone's issues
                     m["lane"] = next((w.split()[0] for st_, w in status.values() if st_ in RANK[1:3] and w.split()[0] in held), "")
@@ -663,11 +931,11 @@ def milestones(root, gh: str = "gh", lanes: list[dict] | None = None, reads=None
             out.append(m)
     stems = {Path(m["spec"]).stem for m in out if m["spec"]}
     out = [m for m in out if not (m["open"] is None and m["name"] in stems)]  # the spec's empty twin of a GitHub milestone: one row
-    return {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "milestones": out, "gh_ok": r.returncode == 0}
+    return {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "milestones": out, "gh_ok": r.returncode == 0, "repo": url}
 
 
 def _closed_issues(name: str, gh: str, cwd=None) -> list[dict]:
-    r = subprocess.run([gh, "issue", "list", "--milestone", name, "--state", "closed", "--limit", "500", "--json", "number,title,body,labels"],
+    r = subprocess.run([gh, "issue", "list", "--milestone", name, "--state", "closed", "--limit", "500", "--json", "number,title,body,labels,comments"],
                        capture_output=True, text=True, timeout=120, cwd=cwd)
     return json.loads(r.stdout) if r.returncode == 0 else []
 
@@ -711,7 +979,37 @@ def worktrees(root, git=_git_text) -> dict:
     return {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "trees": out}
 
 
+_ROADMAP: dict = {}  # builder-console.roadmap.eta: the Roadmap page, worked out in the background at most hourly (gh takes ~40 s)
+_ROADMAP_BUSY = threading.Lock()
+ROADMAP_S = 3600
+
+
+def roadmap_refresh() -> None:
+    """One read of the issues and the page's data; the day's first one also writes an `eta` row (each group's 14-day median date),
+    so the page can show how the estimate moved."""
+    from fichero_builder import eta
+    try:
+        today = time.strftime("%Y-%m-%d")
+        rows = journal.read_cached()
+        try:  # builder-console.roadmap.eta: each phase too, once roadmap.yaml can be read
+            from fichero_builder import roadmap
+            groups = roadmap.groups(roadmap.load(ROOT))
+        except roadmap.Missing:
+            groups = {}
+        v = eta.view(eta.fetch(ROOT), today, rows, groups)
+        if not any(r.get("event") == "eta" and str(r.get("ts", ""))[:10] == today for r in rows):
+            p50 = {g: e["14"]["p50"] for g, e in v["estimates"].items()}
+            journal.append("eta", p50=p50, line=eta.line(v["estimates"]))
+            v["made"].append({"day": today, "p50": p50})
+        _ROADMAP.update(at=time.time(), data=v, error="")
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as e:
+        _ROADMAP.update(at=time.time(), error=str(e)[:300])
+    finally:
+        _ROADMAP_BUSY.release()
+
+
 _LANDING: dict = {}  # a minute's cache of view B
+_LANDING_BUSY = threading.Lock()  # one background landing read at a time
 _TREES: dict = {}  # {"at": time, "data": ...}: a minute's cache; a console action (a Clean up) clears it
 
 
@@ -771,12 +1069,19 @@ def landing(root, lanes: list[dict], branch: str = "integration") -> dict:
     stage_of = {"queued": "waiting", "sent": "building", "done": "waiting for the check", "checking": "checking", "reviewing": "reviewing",
                 "blocked": "question", "landed": "landed"}
     out = []
-    for name, wt, lane in srcs:
+
+    def reads(src):  # ponytail: 8 at once; a per-tree cache keyed on its HEAD is the next step if this is still slow
+        _n, wt, lane = src
         log = _git_text(wt, "log", "--format=%x1e%H%x00%B", *([] if lane else ["--since=7.days"]), f"origin/{branch}..HEAD")
+        return log, (_git_text(wt, "diff", "--name-only", f"origin/{branch}...HEAD") if log.strip() else "")
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        got = list(pool.map(reads, srcs))
+    for (name, wt, lane), (log, diff) in zip(srcs, got):
         if not log.strip():
             continue
         cited = _cited(log)
-        files = len([x for x in _git_text(wt, "diff", "--name-only", f"origin/{branch}...HEAD").splitlines() if x])
+        files = len([x for x in diff.splitlines() if x])
         cur = lane["steps"][min(lane["cursor"], len(lane["steps"]) - 1)] if lane and lane["steps"] else None
         out.append({"name": name, "worktree": wt, "head": log.split("\x1e")[1].split("\x00")[0][:9] if "\x1e" in log else "",
                     "commits": log.count("\x1e"), "files": files, "fixes": sorted({n for _s, k, n in cited if k in ("fixes", "closes")}),
@@ -867,7 +1172,7 @@ def release(root, branch: str = "integration", gh: str = "gh", pr=None, rows: li
                            capture_output=True, text=True, timeout=60, cwd=str(root))
         pr = json.loads(r.stdout or "[]") if r.returncode == 0 else []
     return {"ts": _ts(time.time()), "ahead": len(log), "commits": log[:40], "tag": tag, "prs": pr,
-            "since_build": since_build(root, journal.read() if rows is None else rows, branch, gh, issue)}
+            "since_build": since_build(root, journal.read_cached() if rows is None else rows, branch, gh, issue)}
 
 
 _TILES: dict = {}
@@ -890,13 +1195,39 @@ _STATUS_LOCK = threading.Lock()
 STATUS_TTL_S = 3.0
 
 
+def _status_recompute() -> dict:
+    data = api_status(rows_of(ROOT), queue.load())
+    _STATUS.update(data=data, at=time.time())
+    return data
+
+
+def _status_background() -> None:
+    try:  # the caller took _STATUS_LOCK without waiting; this thread gives it back
+        _status_recompute()
+    except Exception as e:  # noqa: BLE001 - a row, never a dead thread; the last answer keeps being served
+        journal.append("console", who="status", verb="recompute", state="ended", ok=False, rc=1, detail=str(e)[-500:])
+    finally:
+        _STATUS_LOCK.release()
+
+
 def status_cached() -> dict:
-    """#6498: /api/status took 3-10 s and the page asked on every journal row; one compute serves STATUS_TTL_S, and requests that
-    overlap wait for the one in flight instead of each running their own."""
-    with _STATUS_LOCK:
-        if _STATUS["data"] is None or time.time() - _STATUS["at"] > STATUS_TTL_S:
-            _STATUS.update(data=api_status(rows_of(ROOT), queue.load()), at=time.time())
-        return _STATUS["data"]
+    """#6498, #6589 (owner 2026-12-01: the page took 14 s to over 90 s at load 57): one compute serves STATUS_TTL_S. Once an answer exists a
+    request never waits for a recompute: past the TTL it gets the last answer with `status_age_s` and one background thread recomputes
+    (stale-while-revalidate). Only the first-ever request waits, and requests that overlap it wait for that one compute."""
+    d = _STATUS["data"]
+    if d is None:
+        with _STATUS_LOCK:
+            return _STATUS["data"] if _STATUS["data"] is not None else _status_recompute()
+    age = time.time() - _STATUS["at"]
+    if age <= STATUS_TTL_S:
+        return d
+    if _STATUS_LOCK.acquire(blocking=False):  # one recompute in flight; a request that finds the lock taken just serves the stale answer
+        try:
+            threading.Thread(target=_status_background, daemon=True).start()
+        except BaseException:  # a thread that never started never releases the lock
+            _STATUS_LOCK.release()
+            raise
+    return {**d, "status_age_s": round(age, 1)}
 
 
 def _cache() -> Path:
@@ -921,6 +1252,18 @@ def refresh(who: str) -> threading.Thread:
     return t
 
 
+def review_verdict(item_id: str, status, note, who: str) -> dict:
+    """One verdict on a review item, for the page's POST and the MCP tool: `review_page.set_item`, and one `console` row
+    `review <id> <status>`; a refused one is a row too, then the ValueError."""
+    try:
+        item = review_page.set_item(item_id, status, note)
+    except ValueError as e:
+        journal.append("console", who=who, verb=f"review {item_id} {status}", ok=False, state="refused", detail=str(e))
+        raise
+    journal.append("console", who=who, verb=f"review {item_id} {item['status']}", ok=True, state="ended", rc=0, detail=item.get("note", "")[-500:])
+    return item
+
+
 def _json(h, code: int, body) -> None:
     b = json.dumps(body, default=str).encode()
     h.send_response(code)
@@ -932,12 +1275,17 @@ def _json(h, code: int, body) -> None:
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def _host_ok(self) -> bool:
-        return (self.headers.get("Host") or "").rsplit(":", 1)[0] in LOOPBACK
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].lower()
+        if host in LOOPBACK:
+            return True
+        login = (self.headers.get("Tailscale-User-Login") or "").strip().lower()
+        return (host in TAILNET_HOSTS and self.client_address[0] in ("127.0.0.1", "::1")  # through serve, never a direct peer
+                and bool(TAILNET_OWNER[0]) and login == TAILNET_OWNER[0].lower())
 
     def do_GET(self):
         path = self.path.split("?")[0]
         if not self._host_ok():
-            return _json(self, 403, {"error": "a loopback Host only"})
+            return _json(self, 403, {"error": "a loopback Host, or a [console].tailnet_hosts name for the tailnet owner, only"})
         if path in ("/", "/review"):  # /review is the same page opened on its Review tab
             b = PAGE.read_text().replace("__TOKEN__", TOKEN).replace("__TAB__", "review" if path == "/review" else "lanes").encode()
             self.send_response(200)
@@ -952,8 +1300,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return _json(self, 200, json.loads(_cache().read_text()))
             except (OSError, ValueError):
                 return _json(self, 200, {"ts": None, "milestones": []})
+        if path == "/api/alerts":
+            return _json(self, 200, alerts_view(rows_of(ROOT)))
+        if path == "/api/progress":
+            return _json(self, 200, progress_cached())
+        if path == "/api/thread":
+            return _json(self, 200, {"messages": thread()})
+        if path == "/api/machines":
+            return _json(self, 200, fleet.machines_now(ROOT))
+        if path == "/api/now":
+            return _json(self, 200, now_view(rows_of(ROOT), queue.load()))
         if path == "/api/activity":
-            return _json(self, 200, activity(journal.read()))
+            return _json(self, 200, activity(journal.read_cached()))
         if path == "/api/hotspots":  # the Hotspots panel reads latest.json (perf-sweep.output.table)
             try:
                 return _json(self, 200, json.loads((journal.STATE / "perf" / "latest.json").read_text()))
@@ -963,11 +1321,30 @@ class Handler(http.server.BaseHTTPRequestHandler):
             from fichero_builder import perf_warnings
             return _json(self, 200, perf_warnings.latest(journal.STATE))
         if path == "/api/landing":
-            if not _LANDING or time.time() - _LANDING["at"] > 60:
-                _LANDING.update(at=time.time(), data=landing(ROOT, queue.load()))
-            return _json(self, 200, _LANDING["data"])
+            # 2026-11-28: 141 git calls, 21 s a request; worked out in the background, at most one at a time, every 60 s: a
+            # request gets the last answer at once (the first one, `computing`)
+            if (not _LANDING or time.time() - _LANDING["at"] > 60) and _LANDING_BUSY.acquire(blocking=False):
+                def refresh():
+                    try:
+                        _LANDING.update(at=time.time(), data=landing(ROOT, queue.load()))
+                    finally:
+                        _LANDING_BUSY.release()
+                threading.Thread(target=refresh, daemon=True).start()
+            return _json(self, 200, _LANDING.get("data") or {"ts": None, "branches": [], "computing": True})
+        if path == "/api/roadmap":  # builder-console.roadmap.eta
+            if (not _ROADMAP or time.time() - _ROADMAP["at"] > ROADMAP_S) and _ROADMAP_BUSY.acquire(blocking=False):
+                threading.Thread(target=roadmap_refresh, daemon=True).start()
+            return _json(self, 200, _ROADMAP.get("data") or {"computing": True, "error": _ROADMAP.get("error", "")})
+        if path == "/api/history":  # builder-console.history.all-time-index: the History page, from the index (?range=30|90|all)
+            from urllib.parse import parse_qs, urlparse
+            from fichero_builder import history
+            rng = (parse_qs(urlparse(self.path).query).get("range") or ["30"])[0]
+            try:
+                return _json(self, 200, history.views(rng if rng in history.RANGES else "30"))
+            except Exception as e:  # noqa: BLE001 - no duckdb, or no index yet
+                return _json(self, 503, {"error": f"the history index is not ready: {e}"[:300]})
         if path == "/api/issues":
-            return _json(self, 200, {"issues": issues_today(journal.read(), repo_url(ROOT))})
+            return _json(self, 200, {"issues": issues_today(journal.read_cached(), repo_url(ROOT))})
         if path == "/api/release":
             try:
                 return _json(self, 200, json.loads((journal.STATE / "console-release.json").read_text()))
@@ -981,7 +1358,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except ValueError as e:
                 return _json(self, 500, {"error": str(e)})
         if path == "/api/builds":
-            return _json(self, 200, {"builds": dev_builds(journal.read())})
+            return _json(self, 200, {"builds": dev_builds(journal.read_cached())})
         if path.startswith("/download/"):
             return self._download(path.rsplit("/", 1)[-1])
         if path == "/api/events":
@@ -1059,14 +1436,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     raise KeyError("status")
             except (ValueError, KeyError, TypeError):
                 return _json(self, 400, {"ok": False, "error": "review needs {id, status, note}"})
-            who = f"{getpass.getuser()}@console"
             try:
-                item = review_page.set_item(item_id, status, note)
+                item = review_verdict(item_id, status, note, f"{getpass.getuser()}@console")
             except ValueError as e:
-                journal.append("console", who=who, verb=f"review {item_id} {status}", ok=False, state="refused", detail=str(e))
                 return _json(self, 404 if str(e).startswith("no review item") else 400, {"ok": False, "error": str(e)})
-            journal.append("console", who=who, verb=f"review {item_id} {item['status']}", ok=True, state="ended", rc=0, detail=item.get("note", "")[-500:])
             return _json(self, 200, {"ok": True, "item": item})
+        if self.path.split("?")[0] == "/api/message":  # the owner's message to the manager
+            try:
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                line = message(body.get("text") if isinstance(body, dict) else None, f"{getpass.getuser()}@console")
+            except ValueError as e:
+                return _json(self, 400, {"ok": False, "error": str(e)})
+            return _json(self, 200, {"ok": True, "message": line})
         if self.path.split("?")[0] == "/api/refresh":
             refresh(f"{getpass.getuser()}@console")
             return _json(self, 200, {"ok": True, "started": "refresh"})
@@ -1096,7 +1477,7 @@ def _auto_refresh() -> None:
     while True:
         try:
             cache = json.loads(_cache().read_text()) if _cache().exists() else {}
-            land = next((r["ts"] for r in reversed(journal.read()) if r.get("event") == "landed" and r.get("step") == "done"), "")
+            land = next((r["ts"] for r in reversed(journal.read_cached()) if r.get("event") == "landed" and r.get("step") == "done"), "")
             old = not cache.get("ts") or time.time() - time.mktime(time.strptime(cache["ts"], "%Y-%m-%dT%H:%M:%S")) > 900
             if old or (land and land != seen and land > cache.get("ts", "")):
                 seen = land
@@ -1112,18 +1493,45 @@ def server(host: str, port: int) -> http.server.ThreadingHTTPServer:
     return s
 
 
-def main(a) -> int:
+def configure(root) -> None:
+    """The checkout the verbs act on, and what its harness.toml gives the views; for the console and for `builder mcp`."""
     global ROOT
     global LOOP_LANES
-    ROOT = Path(a.root)
+    ROOT = Path(root)
     try:
         doc = tomllib.loads((ROOT / "harness.toml").read_text())
         LOOP_LANES = int(doc.get("loop", {}).get("lanes", 1))
         MACHINES[:] = sorted(doc.get("machines", {}))
         PRICES.update(doc.get("spend", {}).get("prices", {}))
+        TAILNET_HOSTS[:] = [str(h).lower() for h in doc.get("console", {}).get("tailnet_hosts", [])]
+        TAILNET_OWNER[0] = str(doc.get("console", {}).get("tailnet_owner", ""))
     except (OSError, ValueError):
         pass
+
+
+HISTORY_S = 30  # the history index's incremental pass, this often
+
+
+def _history_loop() -> None:
+    """The history index kept current (owner 2026-11-28): this process is its one writer. A pass that fails is one row, then tried again."""
+    from fichero_builder import history
+    said = False
+    while True:
+        try:
+            history.update(ROOT)
+            said = False
+        except Exception as e:  # noqa: BLE001 - the console goes on without history
+            if not said:
+                journal.append("console", who="-", verb="history", ok=False, state="failed", detail=str(e)[-300:])
+                said = True
+        time.sleep(HISTORY_S)
+
+
+def main(a) -> int:
+    configure(a.root)
     threading.Thread(target=_auto_refresh, daemon=True).start()
+    threading.Thread(target=lambda: rows_of(ROOT), daemon=True).start()  # the journal parsed once now, so the first page is quick
+    threading.Thread(target=_history_loop, daemon=True).start()
     srv = server("127.0.0.1", a.port)
     print(f"the builder console at http://127.0.0.1:{srv.server_address[1]}/ (Ctrl-C stops)")
     try:

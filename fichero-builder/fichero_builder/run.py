@@ -5,6 +5,8 @@ and the start path refuses anyone else. Process control is a small `Procs` so a 
 from __future__ import annotations
 
 import dataclasses
+import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -15,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import client, journal, models, session, watcher
+from fichero_builder import client, codemap, journal, models, session, watcher
 
 HERE = Path(__file__).resolve().parent
 START = client.scripts_dir() / "harness_start.py"
@@ -45,13 +47,15 @@ class Procs:
     head: Callable[[], str] = lambda: ""      # the worktree's HEAD sha; a DONE line must name it and it must have moved
     tell: Callable[[str, str], None] = lambda pane, words: None  # a word to the worker (Pi: steer; Claude: the hook tells)
     redeliver: Callable[[str, str], None] | None = None  # a message that started no turn: Enter if its words sit in the input box, else typed again; None = tell
+    index_ready: Callable[[object], bool] = lambda root: True  # the code index answers with its tools listed (local.speed.worker-starts-with-the-code-index-loaded)
+    predict: Callable[[str], str] = lambda head: ""  # a DONE's head -> what the ladder's cheap rungs would find red there ("" = green); local.speed.worker-predicts-red-before-done
     sleep: Callable[[float], None] = time.sleep
     now: Callable[[], float] = time.time
 
 
-def _start(root, worktree, brief, name, model, tmux_session) -> str:
+def _start(root, worktree, brief, name, model, tmux_session, effort: str | None = None) -> str:
     r = subprocess.run([sys.executable, str(client.script(root, "harness_start.py", START)), "--root", str(root), "--worktree", str(worktree), "--brief", str(brief),
-                        "--name", name, "--model", model, "--session", tmux_session], capture_output=True, text=True)
+                        "--name", name, "--model", model, "--session", tmux_session, *(["--effort", effort] if effort else [])], capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(r.stderr.strip() or "harness_start failed")
     return r.stdout.strip()
@@ -108,14 +112,58 @@ def _head(worktree) -> str:
     return subprocess.run(["git", "-C", str(worktree), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
 
 
-def real_procs(home, worktree) -> Procs:
+PREDICT_TEST_S = 600  # the changed tests of a prediction get this long; a longer run is left to the ladder
+PREDICT_ROUNDS = 2 # a DONE sent back for a predicted red at most this many times in a step; the ladder judges the rest
+
+
+def merge_refusal(worktree, pinned, head: str = "HEAD") -> str:
+    """'' or why a branch holding a merge commit over origin/<land branch> may not say DONE (land takes linear history), with the fix."""
+    from fichero_builder.__main__ import tomllib_land_branch
+    from fichero_builder.land_tool import _git
+    up = f"origin/{tomllib_land_branch(pinned)}"
+    if not (merges := _git(worktree, "rev-list", "--merges", "--reverse", f"{up}..{head}").split()):
+        return ""
+    first = _git(worktree, "rev-parse", f"{merges[0]}^1").strip()
+    return (f"the branch holds a merge commit ({merges[0][:9]}) and land takes linear history only. Fix: `git reset --hard {first}` (the merge's "
+            f"first parent), `git fetch origin && git rebase {up}`, then re-apply what the merge resolved and the commits after it "
+            "(`git reflog` still has them).")
+
+
+def predict_red(root, worktree, head: str, pinned) -> str:
+    """The cheap rungs of the ladder over `head` from the run's pinned copy (queue.precheck: guards, contract-current, since-guards) and ruff
+    on the changed Python files; "" when green. The pinned copy is passed so this unjailed-looking call never makes one. Only a prediction:
+    the ladder still runs every rung. The precheck also runs `ready` and the since-guards (SwiftLint --since); with those green, the
+    changed test files run as the unit rung runs them."""
+    from fichero_builder import check_tool, queue
+    if merge := merge_refusal(worktree, pinned, head):
+        return merge
+    rc, said = queue.precheck(root, worktree, head, str(pinned))
+    if rc == 2:
+        return ""  # a setup problem (no merge base), not the worker's code: the ladder judges
+    cfg = check_tool.load(pinned)
+    _, _, names = queue.changed_files(worktree, head, cfg)
+    tests = [n for n in names if n.endswith(".py") and any(fnmatch.fnmatch(Path(n).name, g) for g in cfg.test_globs)]
+    names = [n for n in names if n.endswith(".py")]
+    lint = subprocess.run(["ruff", "check", "--", *names], cwd=worktree, capture_output=True, text=True) if names else None
+    parts = ([said] if rc == 1 else []) + ([lint.stdout.strip()] if lint and lint.returncode else [])
+    if not parts and tests:  # the step's own tests: the unit rung's changed files; a run that did not finish is the ladder's to judge
+        t = check_tool.pytest_rung(worktree, tests, cfg, PREDICT_TEST_S)
+        if not t.get("ok") and not t.get("timed_out"):
+            parts.append(f"FAIL: the changed tests {', '.join(tests)}\n{(t.get('stdout_tail') or '').rstrip()}\n{(t.get('stderr_tail') or '').rstrip()}".rstrip())
+    return "\n".join(parts)[-3000:]
+
+
+def real_procs(home, worktree, root=None, pinned=None) -> Procs:
     def read():
         f = newest_session(home, worktree)
         return session.parse_session(f) if f else None
-    return Procs(start=_start, alive=_alive, stop=_stop, read=read, head=lambda: _head(worktree), tell=_tell, redeliver=_redeliver)
+    return Procs(start=_start, alive=_alive, stop=_stop, read=read, head=lambda: _head(worktree), tell=_tell, redeliver=_redeliver, index_ready=codemap.answers,
+                 **({"predict": lambda head: predict_red(root, worktree, head, pinned)} if root and pinned else {}))
 
 
 WAITING = re.compile(r"^WAITING:[ \t]*(\S.*)$", re.M)  # #6855: a worker's end line when it needs an answer, not more work
+RUNNING = re.compile(r"\bstill (?:running|executing)\b|\bin the background\b", re.I)  # local.speed.waiting-on-a-running-command-is-nudged: a turn's last text saying a command has not finished
+RUNNING_NUDGE = "Your turn ended while a command was still running: run it in the foreground, wait for it, then end your turn with the exact line DONE {sha}"
 DONE = re.compile(r"^DONE ([0-9a-f]{7,40})\b", re.M)  # the brief's end line: DONE <short sha of the branch head>
 HANDOFF_READY = "HANDOFF READY"
 PART_LEFT = re.compile(r"(?m)^PART (\d+) left:[ \t]*(\S.*)$")  # a batch's end lines for parts the worker did not finish: PART 2 left: why
@@ -144,7 +192,19 @@ def hook_turn(name: str, since: float, reg_dir=None) -> str:
 
 
 def reading_of(first_commit: dict | None) -> dict:
-    return first_commit or {"turns_before_first_commit": None, "tokens_before_first_commit": None}
+    return first_commit or {"turns_before_first_commit": None, "tokens_before_first_commit": None, "index_calls_before_first_commit": None}
+
+
+INDEX_RULE = "- Find code with the jcodemunch tools"  # the start of the standing rule's line in a brief (harness.toml [brief].rules)
+GREP_RULE = "- The code index did not answer: find code with git grep -n and read only what you edit."
+
+
+def without_index_rule(brief, worktree, name: str) -> Path:
+    """The brief copied into the worktree as `.builder-brief-<name>-grep.txt` with its code-index rule line replaced by GREP_RULE."""
+    lines = Path(brief).read_text().split("\n")
+    copy = Path(worktree) / f".builder-brief-{name}-grep.txt"
+    copy.write_text("\n".join(GREP_RULE if ln.startswith(INDEX_RULE) else ln for ln in lines))
+    return copy
 
 
 DONE_INSTRUCTION = "When every item is committed, end your turn with the exact line DONE <short sha of the branch head>."
@@ -232,11 +292,20 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
     `base_sha`: the head the step was sent at, so its commits count as moved."""
     spend = rules_of(root, rules, role)
     provider = provider_of(root, rules, role, provider or ("claude-code" if kind == "claude" else ""))
-    label = {"role": role} if role else {}  # the journal rows of a role's worker say which role
+    effort = models.for_role(json.loads(Path(rules).read_text())["models"] if rules else models.load(root), role).effort if role else None
+    if effort and kind != "claude":  # the adapter cannot take a level: a question, never a silent drop
+        out(f"builder run refuses: [models].{role} asks for effort {effort!r}, which a {kind} session cannot take")
+        return "refused"
+    xs = {"effort": effort} if effort else {}  # passed and journalled only when a row sets it: no row, the call and the row are as before
+    label = {"role": role, **xs} if role else {}  # the journal rows of a role's worker say which role
+    # owner 2026-11-27: which rules this run started on, provably (the feed's rules.json is rewritten every tick): on the worker row,
+    # and on a refusal's line (the run log, which the session output keeps)
+    started_on = {"rules": str(rules or Path(root) / "harness.toml"), "day_usd": spend.day_usd,
+                  "prices": hashlib.sha1(json.dumps(spend.prices, sort_keys=True).encode()).hexdigest()[:12]}
     bad = watcher.refusals(spend, kind, model, provider)
     if bad:
         for b in bad:
-            out("builder run refuses: " + b)
+            out("builder run refuses: " + b + f" (rules {started_on['rules']}, day_usd {spend.day_usd:g}, prices {started_on['prices']}: {sorted(spend.prices)})")
         return "refused"
     if (spent := _spent_today(name)) >= spend.day_usd:
         journal.append("watch", task=name, what=f"park: today's spend {spent:.2f} USD reached the cap {spend.day_usd:.2f} before the start")
@@ -250,8 +319,17 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
     register(name, worktree, handoff, model, spend.window, tmux_session, handoff_tokens=watcher.threshold(spend), feed=feed)
     gen = 1
     base = base_sha or procs.head()
-    pane = attach or procs.start(root, worktree, with_done_line(brief, worktree, name), name, model, tmux_session)
-    journal.append("worker", task=name, pane=pane, model=model, kind=kind, worktree=str(worktree), generation=gen, **label, **({"attached": True} if attach else {}))
+    if feed is not None and (Path(feed) / "stop").exists():  # stopped while this run was getting ready: never open a session only to end it
+        journal.append("watch", task=name, what="lane-done: the feed was stopped before the session started")
+        out(f"{name}: lane-done before the start")
+        return "lane-done"
+    if not attach and not procs.index_ready(root):  # no answer from the index server in 60 s: the brief says to grep
+        out(f"{name}: the code index did not answer, the brief tells it to grep")
+        journal.append("watch", task=name, what="code index did not answer before the start; the brief's index rule is replaced by a grep line")
+        brief = without_index_rule(brief, worktree, name)
+    pane = attach or procs.start(root, worktree, with_done_line(brief, worktree, name), name, model, tmux_session, **xs)
+    journal.append("worker", task=name, pane=pane, model=model, kind=kind, worktree=str(worktree), generation=gen, **label, **({"attached": True} if attach else {}),
+                   **started_on)
     started = last_change = procs.now()
     seen = None
     told: set[str] = set()
@@ -259,6 +337,8 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
     base0, first_commit = base, None
     rules_bad = False  # the last read of the rules failed (one alert per spell)
     ended_ticks = 0  # ticks a delivered message's turn ended with no DONE, WAITING or handoff line (local.run.turn-ended-without-done-alerts)
+    predicts = 0  # DONEs sent back for a predicted red in this run
+    running_nudged = False  # the one "run it in the foreground" nudge of this step
     unsaid, nudged = 0, False  # ticks idle with the branch moved and no good DONE line (defect 2: a worker that commits and never says it)
     outstanding, sent_turn = (outstanding if attach else True), -1  # feed: a step is out; and the turn it went in at, so the last step's DONE text is not read as this one's
     # #6589 2026-11-20: a DONE counts only if printed after THIS message was delivered: a prompt arrived since it was sent (the session
@@ -266,11 +346,11 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
     sent = {"prompts": -1, "text": "", "at": started, "words": "", "again": 0}
 
     def step_done(sha: str, moved: bool, **more) -> None:
-        nonlocal outstanding, base, unsaid, nudged, ended_ticks
+        nonlocal outstanding, base, unsaid, nudged, ended_ticks, running_nudged
         journal.append("step", task=name, seq=seq, sha=sha, moved=moved, context=state.get("context", 0), window=spend.window, model=model,
                        **({"left": [{"part": int(n), "why": w[:300]} for n, w in PART_LEFT.findall(state.get("last_text", ""))]} if PART_LEFT.search(state.get("last_text", "")) else {}), **more)
         out(f"{name}: step {seq} {'done at ' + sha[:9] if moved else 'ended with no commit'}")
-        outstanding, base, unsaid, nudged, ended_ticks = False, sha, 0, False, 0
+        outstanding, base, unsaid, nudged, ended_ticks, running_nudged = False, sha, 0, False, 0, False
     while True:
         procs.sleep(tick_s)
         now = procs.now()
@@ -281,7 +361,8 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 seen, last_change = key, now
             state = st
         if first_commit is None and base0 and (now_head := procs.head()) and now_head != base0:  # the reading metric: what it took to get to a first commit
-            first_commit = {"turns_before_first_commit": state.get("turns", 0), "tokens_before_first_commit": state.get("tokens", 0)}
+            first_commit = {"turns_before_first_commit": state.get("turns", 0), "tokens_before_first_commit": state.get("tokens", 0),
+                           "index_calls_before_first_commit": sum(n for k, n in state.get("tool_calls", {}).items() if "jcodemunch" in k)}
             journal.append("reading", task=name, generation=gen, **first_commit)
         if not procs.alive(pane):
             end = "gone"
@@ -333,13 +414,35 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         m = done.search(state.get("last_text", "")) if idle else None
         head = procs.head() if idle else ""
         said = bool(m and head and head.startswith(m.group(1)))
+        red = ""
+        if said and predicts < PREDICT_ROUNDS:
+            try:
+                red = procs.predict(head)
+            except (OSError, KeyError, ValueError, RuntimeError, subprocess.SubprocessError) as e:  # ruff off the PATH, no harness.toml key, git: the ladder judges
+                journal.append("watch", task=name, what=f"predict failed: {type(e).__name__}: {e}"[:300])
+        if red:  # local.speed.worker-predicts-red-before-done: the session fixes it, the ladder is not spent
+            predicts += 1
+            words = f"Your DONE is red under the ladder's cheap rungs (merge commits, the pinned guards, ruff); fix it, commit, and end your turn with the DONE line again:\n{red}"
+            journal.append("watch", task=name, what=f"predicted red: {red[:200]}")
+            procs.tell(pane, words)
+            sent["at"], sent["text"] = now, state.get("last_text", "")
+            continue
         if idle and not m and feed is not None and (w := WAITING.search(state.get("last_text", ""))):
             step_done(head, head != base, waiting=w.group(1)[:500])  # #6855: the queue raises the ask alert from this row; the session stays
             continue
         ended = (hook_turn(name, sent["at"]) or (state.get("last_text", "") if idle else "")) if feed is not None and outstanding and delivered else ""
         if ended and not DONE.search(ended) and not WAITING.search(ended) and HANDOFF_READY not in ended:
             hd = procs.head()
-            tail, ended_ticks = ended.strip()[-300:], ended_ticks + 1
+            tail = ended.strip()[-300:]
+            if not running_nudged and RUNNING.search(tail) and not tail.endswith("?"):
+                running_nudged = True  # one nudge, no alert row; the next such turn takes the path below
+                words = RUNNING_NUDGE.format(sha=hd[:7])
+                journal.append("watch", task=name, what=f"nudge: {words}")
+                journal.append("auto", rule="waiting-still-running-nudged", task=name, detail=f"the turn ended on a running command: nudged, no alert: {tail[-200:]}")
+                procs.tell(pane, words)
+                sent["at"], sent["text"] = now, state.get("last_text", "")  # the hook's old file and this text say nothing about the reply
+                continue
+            ended_ticks += 1
             if ended_ticks == 1:
                 journal.append("watch", task=name, what=f"turn-ended-no-done: {tail}")
                 if tail.endswith("?"):  # a question: the same ask alert as WAITING, answered by send-back into this session
@@ -394,7 +497,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             gen += 1
             b = Path(worktree) / f".builder-brief-{name}-{gen}.txt"
             b.write_text(successor_brief(name, gen, worktree, handoff))
-            pane = procs.start(root, worktree, b, name, model, tmux_session)
+            pane = procs.start(root, worktree, b, name, model, tmux_session, **xs)
             journal.append("worker", task=name, pane=pane, model=model, kind=kind, worktree=str(worktree), generation=gen, **label)
             out(f"{name}: handoff, generation {gen} started")
             started = last_change = procs.now()

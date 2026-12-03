@@ -20,6 +20,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/__main__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/_pdfium_probe.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/__init__.py
+$(SRCROOT)/../fichero-server/src/fichero_server/actions/answered_rows.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/audit_chain.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/chat_tools.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/highlight_reanchor.py
@@ -82,14 +83,19 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/hands.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/inspector.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/letterforms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/notes.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/organize.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/page_export.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/reading_orders.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/renditions.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/rights.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_conversion.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_copy.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_cut_into.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_inspect_rows.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_pictures.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_readings.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_rename.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_representations.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segments.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/signs.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/source_settings.py
@@ -173,6 +179,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/migrations.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/prepare_images.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/projects.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/recipe_cloud_cap.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/recipe_start_models.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/recipes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/registries.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/settings.py
@@ -386,6 +393,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/llm/kraken_script_defaults.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/lang_detect.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/language_coverage.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/language_policy.py
+$(SRCROOT)/../fichero-server/src/fichero_server/llm/layout_defaults.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/layout_labels.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/line_cut.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/line_reader.py
@@ -439,6 +447,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/loaders/xmp_loader.py
 $(SRCROOT)/../fichero-server/src/fichero_server/maintenance/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/maintenance/conversion_on_open.py
 $(SRCROOT)/../fichero-server/src/fichero_server/maintenance/image_marker_repair.py
+$(SRCROOT)/../fichero-server/src/fichero_server/maintenance/package_paths.py
 $(SRCROOT)/../fichero-server/src/fichero_server/maintenance/page_text_repair.py
 $(SRCROOT)/../fichero-server/src/fichero_server/maintenance/project_conversion.py
 $(SRCROOT)/../fichero-server/src/fichero_server/maintenance/reanchor.py
@@ -755,8 +764,11 @@ $(SRCROOT)/../fichero-server/src/fichero_server/sync_folder.py
 $(SRCROOT)/../fichero-server/src/fichero_server/tool_context.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/bakeoff_lines.py
+$(SRCROOT)/../fichero-server/src/fichero_server/training/calibration.py
+$(SRCROOT)/../fichero-server/src/fichero_server/training/cycle.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/evaluation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/gate.py
+$(SRCROOT)/../fichero-server/src/fichero_server/training/held_out.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/hf_jobs.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/hf_kraken_train.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/hf_vision_lora_train.py
@@ -775,6 +787,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/training/reasons.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/reasons_ab.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/reasons_job.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/resumable.py
+$(SRCROOT)/../fichero-server/src/fichero_server/training/start_sheet.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/tune_places.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/vision_bases.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/yolo_local.py
@@ -809,6 +822,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/workflows/document_refs.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/executor.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/file_watcher.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/human_review.py
+$(SRCROOT)/../fichero-server/src/fichero_server/workflows/input_reading.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/jail.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/land_tool.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/library_sync.py

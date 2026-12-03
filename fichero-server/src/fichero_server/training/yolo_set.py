@@ -54,6 +54,7 @@ def yolo_line(class_number: int, segment: Any) -> str:
 
 def export_region_set(db: Any, *, scope_ids: list[str], held_out_ids: list[str], out_dir: str | Path) -> RegionSet:
     """Write `images/`, `labels/` and `data.yaml` under `out_dir`; refused when nothing is there to learn from."""
+    from fichero_server.training.held_out import is_held_out
     from fichero_server.training.kraken_set import pages_in_scope
     from fichero_server.workflows.tools.sources import _resolve_abs_path
 
@@ -62,7 +63,9 @@ def export_region_set(db: Any, *, scope_ids: list[str], held_out_ids: list[str],
     # Each page's image as every step finds it: a copied page's stored path is inside the package
     # (`source.pages.image-found-wherever-kept`, #5668).
     found = [(page, persons_regions(db, page.id), _resolve_abs_path(page, library))
-             for page in pages_in_scope(db, scope_ids)]
+             for page in pages_in_scope(db, scope_ids)
+             # A page drawn held out (`training.held_out`) is in neither split; a page the caller names is validation.
+             if not is_held_out(db, page.id)]
     found = [(page, regions, photo) for page, regions, photo in found if regions and photo and Path(photo).is_file()]
     if not found:
         raise EmptyRegionSet("no page in scope has regions a person drew or corrected")

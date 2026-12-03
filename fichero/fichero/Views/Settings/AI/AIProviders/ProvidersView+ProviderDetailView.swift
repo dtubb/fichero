@@ -230,90 +230,7 @@ struct ProviderDetailView: View {
                 }
 
                 if !isLocalProvider {
-                    Section("API Key") {
-                        if provider.hasApiKey {
-                            HStack {
-                                Image(systemName: "key.fill")
-                                    .foregroundColor(.green)
-                                Text("API key saved in Keychain")
-                                    .foregroundColor(.secondary)
-                                Spacer()
-                            }
-
-                            // #934 — SecureField in a macOS Form treats
-                            // its label parameter as a leading-label,
-                            // which rendered the masked dots floating to
-                            // the LEFT of the input box (the user: \"is not
-                            // showing the key properly, it's to the left
-                            // of the text box\"). Use an empty label +
-                            // `prompt:` so the dots appear INSIDE the
-                            // field as placeholder text — the intent.
-                            SecureField(
-                                "", text: $apiKey,
-                                prompt: Text(maskedKeyPlaceholder)
-                                    .foregroundStyle(.secondary)
-                            )
-                            .textFieldStyle(.roundedBorder)
-                            .labelsHidden()
-
-                            Text("Enter a new key to replace the saved one")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-
-                            HStack {
-                                Button("Replace Key") {
-                                    saveAPIKey()
-                                }
-                                .disabled(apiKey.isEmpty || isSaving)
-
-                                Button("Remove Key", role: .destructive) {
-                                    removeAPIKey()
-                                }
-                            }
-
-                            if let keyError {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "exclamationmark.triangle.fill")
-                                        .foregroundColor(.orange)
-                                    Text(keyError)
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                }
-                            }
-                        } else {
-                            Text("No API key configured")
-                                .foregroundColor(.orange)
-
-                            // Same labels-on-left issue as the saved-key
-                            // branch; same fix. (#934)
-                            SecureField(
-                                "", text: $apiKey,
-                                prompt: Text("Enter your API key")
-                                    .foregroundStyle(.secondary)
-                            )
-                            .textFieldStyle(.roundedBorder)
-                            .labelsHidden()
-
-                            Button("Save Key") {
-                                saveAPIKey()
-                            }
-                            .disabled(apiKey.isEmpty || isSaving)
-
-                            if let keyError {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "exclamationmark.triangle.fill")
-                                        .foregroundColor(.orange)
-                                    Text(keyError)
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                }
-                            }
-                        }
-
-                        Text("Keys are stored securely in macOS Keychain")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
+                    apiKeySection
                 }
 
                 if usesReferenceModels {
@@ -443,6 +360,94 @@ struct ProviderDetailView: View {
 // MARK: - Badges & actions
 
 extension ProviderDetailView {
+    @ViewBuilder
+    private var apiKeySection: some View {
+        Section("API Key") {
+            if provider.hasApiKey {
+                HStack {
+                    Image(systemName: "key.fill")
+                        .foregroundColor(.green)
+                    Text("API key saved in Keychain")
+                        .foregroundColor(.secondary)
+                    Spacer()
+                }
+
+                // #934 — SecureField in a macOS Form treats
+                // its label parameter as a leading-label,
+                // which rendered the masked dots floating to
+                // the LEFT of the input box (the user: \"is not
+                // showing the key properly, it's to the left
+                // of the text box\"). Use an empty label +
+                // `prompt:` so the dots appear INSIDE the
+                // field as placeholder text — the intent.
+                SecureField(
+                    "", text: $apiKey,
+                    prompt: Text(maskedKeyPlaceholder)
+                        .foregroundStyle(.secondary)
+                )
+                .textFieldStyle(.roundedBorder)
+                .labelsHidden()
+
+                Text("Enter a new key to replace the saved one")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                HStack {
+                    Button("Replace Key") {
+                        saveAPIKey()
+                    }
+                    .disabled(apiKey.isEmpty || isSaving)
+
+                    Button("Remove Key", role: .destructive) {
+                        removeAPIKey()
+                    }
+                }
+
+                if let keyError {
+                    HStack(spacing: 4) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundColor(.orange)
+                        Text(keyError)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+            } else {
+                Text("No API key configured")
+                    .foregroundColor(.orange)
+
+                // Same labels-on-left issue as the saved-key
+                // branch; same fix. (#934)
+                SecureField(
+                    "", text: $apiKey,
+                    prompt: Text("Enter your API key")
+                        .foregroundStyle(.secondary)
+                )
+                .textFieldStyle(.roundedBorder)
+                .labelsHidden()
+
+                Button("Save Key") {
+                    saveAPIKey()
+                }
+                .disabled(apiKey.isEmpty || isSaving)
+
+                if let keyError {
+                    HStack(spacing: 4) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundColor(.orange)
+                        Text(keyError)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+
+            Text("Keys are stored securely in macOS Keychain")
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
+    }
+
     @ViewBuilder
     private func capabilityBadge(_ capability: String) -> some View {
         let (icon, color): (String, Color) = {

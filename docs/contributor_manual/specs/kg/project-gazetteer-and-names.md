@@ -5,7 +5,7 @@
 > every way a place or person is written in the sources, the preferred form, the links to Wikidata
 > and gazetteers, what was fetched from them, and how to merge, split or correct.
 >
-> Design-led (Testing Constitution). **Status: DRAFT** (2026-10-03). Item 4 of `../SPEC-PLAN.md`.
+> Design-led (Testing Constitution). **Status: DRAFT** (2026-10-03). Item 4 of the spec plan, `../../roadmap/master-plan-2026-11-28.md` section 16.
 > Builds on `kg-enrichment.md` (authority links, geocoding, the imported-versus-extracted layers),
 > `kg-tables.md` (merge), `kg-readable-representation.md` (resolution that avoids bad merges),
 > `../source/maps-and-georeference.md`, and the code in `knowledge/places.py` (a place's geometries

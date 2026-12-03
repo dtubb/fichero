@@ -18,6 +18,20 @@
 > spec cross-references its `m2p.*` behaviors rather than restating the matrix.
 > Sidebar-node/pane mechanics generally are owned by `panes-workspaces.md`.
 
+## Ruled 2026-11-28 (owner; paraphrased): agentic research has its own window
+
+The entry spec for agentic research is now `ui/research-agent.md`; read it first. It replaces points 1 and 4 of the
+2026-11-21 ruling below, and nothing else of it:
+
+- **Agentic research is its own window, the Research window** (the plan, the brief, web research, the agent's runs,
+  the staged results; it is also the one Plan window of point 6).
+- **Research folders stay in the main window's sidebar** as the output of research, and **the chat is one thread
+  shown in both windows**.
+- Runs are still Activity jobs, models still come from Models and Compute, every import still waits for Accept.
+
+No line below is reworded. A line the ruling changes carries a note that says so, and `ui/research-agent.md`,
+section "Every earlier line, and where it stands", lists every id of this file with its standing.
+
 ## Ruled 2026-11-21 (owner; paraphrased): Research to the new UX
 
 Much of Research, chat and the agent is built; its chrome predates the new UX (one pane menu, tools in
@@ -64,8 +78,7 @@ imports), while a workspace is only a window's saved pane layout.
   "research folder".
 
 - **Chat placement is free-form, not fixed zones (creative director, 2026-09-18).** An
-  earlier ruling (2026-07-20, captured in
-  `agent-work/design/agentic-surface-consolidation-fabel-review.md`) described chat as
+  earlier ruling (2026-07-20, captured in a working note since deleted) described chat as
   confined to three fixed docking zones. That is **superseded**: chat is a movable pane
   like any other kind, and sitting below the sidebar is only its DEFAULT placement. The
   mechanics of making chat movable (lifting conversation state out of `ChatView`'s `@State`
@@ -77,8 +90,7 @@ imports), while a workspace is only a window's saved pane layout.
 There is **one** agentic surface in Fichero, named **Research** — the activity, not a
 persona. The AI is an instrument the user directs, not an interlocutor with a
 pretend-human name (`docs/contributor_manual/architecture/agent_chat_as_user.md`; the
-2026-07-19/20 creative-director rulings captured in
-`agent-work/design/agentic-surface-consolidation-fabel-review.md`). "Chat", "Researcher",
+2026-07-19/20 creative-director rulings, captured in a working note since deleted). "Chat", "Researcher",
 "Agent", and "Workspace" are not separate features — they are one continuum from a
 lightweight chat bubble to a full research workspace, and every mutation the agent makes
 flows through the same audited action layer a human user's clicks use
@@ -349,9 +361,11 @@ Inspector content, not as a rival top-level surface.
   or deny individual tools per model identity; role is the only boundary. Tracked by #2887
   (pluggable agent harness, scoped tools) — no issue found specifically for a per-model
   grant/deny UI — (#4721).
+  **Not built:** made concrete for research by the grant of `research.mcp.grant-per-folder` (`ui/research-agent.md`, owner 2026-11-28).
 - `research.browser-pane-trust-boundary` — **[PARTIAL]** (implemented, unpinned; #4798)
   `ResearchBrowserPane`'s only library crossing is the audited `browser-save` action; no
   library/KG read tool is exposed to the embedded WebView (`ResearchBrowserPane.swift:6-13`).
+  **Not built:** the boundary for an agent that drives the browser, which the owner's ruling of 2026-11-28 allows through five tools (`research.browser.agent-tools-over-mcp`, `research.risk.fetched-text-is-data`, `ui/research-agent.md`).
 - `research.embedded-browser-home-surface` — **[GAP]** (#4798) **ANSWERED (creative-director ruling,
   2026-09-18, third round, recorded in `modes-to-panes.md`'s Rulings): the embedded
   browser lives INSIDE the Source/Preview pane, no browser pane kind, no tab strip of its
@@ -367,6 +381,7 @@ Inspector content, not as a rival top-level surface.
   not decided; pages being scratch is not the same claim as logins being scratch. See
   `modes-to-panes.md`'s `m2p.scratch-browsing-persists-nothing` note and #4810 for the
   options.
+  **Not built:** the owner's ruling of 2026-11-28 adds a second home for finding sources, the Research window's Web pane, with tabs (`research.browser.tabs-in-the-web-pane`, `ui/research-agent.md`); a page that was saved still renders in the Source pane as above.
 - `research.compare-folds-into-chat` — **[GAP]** (#4798) **SUPERSEDED (creative-director ruling, 2026-09-18):**
   this behavior described chat's Compare tab reusing `ModelComparisonView()` as Comparison's
   home. That design is retired: Comparison is now panes + a diff lens (a "run with A and B"
@@ -412,7 +427,7 @@ Inspector content, not as a rival top-level surface.
 - `research.mcp-one-generated-server` — **[OK]** (#2896; `fichero-mcp/tests/test_mcp_generated.py` `test_only_one_server_module`) `server.py` is the one MCP server and its tools are generated from the contract (#5453, `openapi.mcp.*`). The hand-maintained `full.py`, `simple.py` (`fichero-mcp-simple`) and the tool lists behind them were retired 2026-10-18 with their five test files; the spatial and note tools they carried (`research.mcp-semantic-spatial-tools`, #270) are reached through the generated tools of the routes behind them.
 - `research.mcp-knowledge-endpoints-unwired` — **[OK]** (#1439; retired 2026-10-18, `fichero-server/tests/unit/api/test_no_duplicate_knowledge_routes.py`) the eight `/api/mcp/tools/knowledge/*` routes duplicate `/api/entities` and `/api/claims` and surface as a second MCP tool for one capability (toolset `mcp`). They are retired, not wired; `POST /api/mcp/tools/check/verdicts` stays (it carries `source.check.model-never-a-person`). The `/api/integrations/*` endpoints belong to the Integrations fold.
 - `mcp.client.tools-survive-a-restart` — **[OK]** (#5760; built 2026-10-18: `sync_mcp_tools_from_db` in `workflows/tools/mcp.py`, run by the engine after it is ready, and `_resync_registry` after every save, update and delete in `api/routes/mcp/servers.py`; tested in `fichero-server/tests/unit/mcp/test_mcp_tools_load_at_start.py`) an enabled server's tools are loaded into the workflow tool registry when the engine starts and whenever a server is saved or deleted, by the engine, with no button. The button route stays for the workflow inspector.
-- `mcp.client.tools-reach-a-workflow` — **[PARTIAL]** (#5760; flag alpha, `test_mcp_tools_are_in_the_palette.py` and `FeatureManagerTests`; a one-node workflow running a tool is pinned by `test_mcp_client_round_trip.py`, the palette not seen in the app) a loaded `mcp_*` tool is in the node palette with no feature flag, and a one-node workflow runs it. Today the palette hides them behind `workflowToolsMcp` (tier dev).
+- `mcp.client.tools-reach-a-workflow` — **[PARTIAL]** (#5760; flag alpha, `test_mcp_tools_are_in_the_palette.py` and `FeatureManagerTests`; a one-node workflow running a tool is pinned by `test_mcp_client_round_trip.py`, the palette not seen in the app) a loaded `mcp_*` tool is in the node palette with no flag of its own, and a one-node workflow runs it. The palette follows the MCP switch (`isWorkflowToolsMCPEnabled` reads `mcpEnabledInternal`, `workflowToolsMcp` stays tier alpha), so the tools show wherever MCP is on.
 - `mcp.client.round-trip-pinned` — **[OK]** (#5760; `fichero-server/tests/unit/mcp/test_mcp_client_round_trip.py`; it found that no external tool had ever loaded or run: the adapters' session was never initialized and tools were bound to a session already closed, fixed in `mcp/manager.py`) a test saves an in-process stdio MCP server (FastMCP, one `echo` tool, launched by `python`) through `/api/mcp-servers`, loads it, finds `mcp_echo` in `TOOL_DEFS` and runs it. 
 - `mcp.client.available-to-chat-is-off-by-default` — **[OK]** (#5761; ruled 2026-10-18) each external MCP server has an "available to chat" switch (`available_to_chat` on the server, set in Settings › MCP in the server's row, and by `PUT /api/mcp-servers/{id}`). A server is created with it off, and a server saved before the switch existed is off. Test: `fichero-server/tests/unit/mcp/test_mcp_tools_reach_the_chat_5761.py`, `test_mcp_call_tool_is_owner_only_5761.py`.
 - `mcp.client.tools-reach-the-agent` — **[OK]** (#5761; ruled 2026-10-18, replaces the open question about an external agent) a server that is enabled AND available to chat has its read-only tools bound to the in-app chat agent beside the action tools, **only for a chat whose actor is the owner** (an editor's, a paired device's or an unsigned client's chat is offered none); "read-only" is the server's own claim (`readOnlyHint`), which Fichero cannot verify, so the owner's switch is the trust decision. Each tool is named `mcp__<server>__<tool>`, so it never shadows a built-in tool and two servers with the same tool name do not collide (a name the model API would refuse is sanitised and keeps a short hash of the original, and one over 64 characters is cut with a hash); a server that is off, disabled or deleted contributes none, so the model never sees them. A server that will not start offers nothing, and the chat is told which one and the error type, so the turn goes on without guessing at its tools. A tool the server does not mark read-only is not bound; a call to one is refused and recorded like an off-allowlist mutation. Pinned by `fichero-server/tests/unit/mcp/test_mcp_tools_reach_the_chat_5761.py` (bound beside the action tools only for the owner's chat, `readOnlyHint` only, namespaced, never shadowing a built-in).
@@ -453,7 +468,7 @@ itself is the issue filer's own design and should stay legible as one program if
 
 ### F. Where Research lives (owner 2026-11-21)
 
-- `research.lives-in-the-main-window` — **[PARTIAL]** (#4705; → #6952) Research has no window and no mode of its own. The chat sits below the sidebar tree (or in any pane, `m2p.chat-single-mount`), and a research folder is a row of that tree. Selecting a research folder changes what the panes show and never what the Items pane is: Items lists the folder's children as it does for any folder, Source and Reader follow the selected child, the chat below the sidebar lists that folder's conversations and is grounded on the folder, the Inspector shows the chat's Scope while the chat has the focus, and a Plan pane that is open shows that folder's plan (`research.plan.is-a-pane-and-a-window`). Acceptance: with a research folder selected, the window's pane list is unchanged and the Items pane shows the folder's children; no selection or menu command replaces the content column with a Research screen; the View menu has no Research mode. *Built:* the chat below the sidebar with its divider (`Views/Shell/ContentView/Layout/ContentView+SidebarLayout.swift:53-78`); a folder marked as a workspace is selected as an ordinary folder (`m2p.research-workspaces-are-library-folders`). *Not built:* the `.research` sidebar mode still replaces the content column with a project list beside a three-pane view (`Views/Shell/ContentView/ContentView+Navigation.swift:239-283`: `ResearchProjectListView`, `ResearchWorkspaceView`), reached from View › Research ⌃⌘8 (`App/Menus/ViewMenuCommands.swift:211-224`) at the dev tier; the chat does not scope itself to a selected research folder. *Tests:* `fichero/Tests/Unit/general/Views/Shell/LibraryPaneNeverMountsModeSurfaceTests.swift` (the allowlist emptied of `ResearchWorkspaceView(`), `fichero/Tests/Unit/general/Views/Shell/ViewModeNormalizationTests.swift`, `ResearchFolderSelectionTests.swift` (to write: the pane list before and after the selection; the chat's folder).
+- `research.lives-in-the-main-window` — **[PARTIAL]** (#4705; → #6952) Research has no window and no mode of its own. The chat sits below the sidebar tree (or in any pane, `m2p.chat-single-mount`), and a research folder is a row of that tree. Selecting a research folder changes what the panes show and never what the Items pane is: Items lists the folder's children as it does for any folder, Source and Reader follow the selected child, the chat below the sidebar lists that folder's conversations and is grounded on the folder, the Inspector shows the chat's Scope while the chat has the focus, and a Plan pane that is open shows that folder's plan (`research.plan.is-a-pane-and-a-window`). Acceptance: with a research folder selected, the window's pane list is unchanged and the Items pane shows the folder's children; no selection or menu command replaces the content column with a Research screen; the View menu has no Research mode. *Built:* the chat below the sidebar with its divider (`Views/Shell/ContentView/Layout/ContentView+SidebarLayout.swift:53-78`); a folder marked as a workspace is selected as an ordinary folder (`m2p.research-workspaces-are-library-folders`). *Not built:* the `.research` sidebar mode still replaces the content column with a project list beside a three-pane view (`Views/Shell/ContentView/ContentView+Navigation.swift:239-283`: `ResearchProjectListView`, `ResearchWorkspaceView`), reached from View › Research ⌃⌘8 (`App/Menus/ViewMenuCommands.swift:211-224`) at the dev tier; the chat does not scope itself to a selected research folder. *Tests:* `fichero/Tests/Unit/general/Views/Shell/LibraryPaneNeverMountsModeSurfaceTests.swift` (the allowlist emptied of `ResearchWorkspaceView(`), `fichero/Tests/Unit/general/Views/Shell/ViewModeNormalizationTests.swift`, `ResearchFolderSelectionTests.swift` (to write: the pane list before and after the selection; the chat's folder). **Was** the 2026-11-21 ruling; the owner's ruling of 2026-11-28 replaces its first sentence: agentic research has a window of its own (`research.window.is-its-own-window`, `ui/research-agent.md`), research folders stay rows of this tree, and the chat stays below the sidebar as one of two views of one thread (`research.chat.one-thread-two-views`). The deletion of the mode, its list and its menu entry stands.
 - `research.runs-are-activity-jobs` — **[GAP]** (#2073; → #6953) anything the agent does that outlasts one chat reply (writing a plan, a search pass, an import pass, a read-and-tag pass) is a job in the one job model of `ui/activity-pane.md`: it has a row in Activity with its name, its research folder, its state, the model and the place it ran on and its cost; Pause, Continue and Stop are Activity's; it survives the pane, the window and the app closing as any job does; a spend cap that stops it says so in the row. Research draws no run list, no progress table and no log of its own: the lead or plan row that owns a run shows Activity's one state glyph and **Show in Activity**, and nothing more. Acceptance: starting a plan returns at once with a job id; the job is in `GET /api/activity` with its research folder; stopping it in Activity stops it; no view under `Views/Chat/` or `Views/Research/` declares a table of runs. *Today:* writing a plan is one blocking request behind a spinner in a sheet (`Models/ResearchStore.swift:83-102` `isGeneratingPlan`; `Views/Chat/Research/ResearchTasksPane+Views.swift:53-84`), and the chat's tool loop runs inside the chat request (`research.agent-audited-tools`); neither has an Activity row. *Tests:* `test_research_runs_are_activity_jobs.py` (to write: the job row, its folder, stop), `ResearchDrawsNoRunListTests.swift` (to write: a source check).
 - `research.models-come-from-the-models-system` — **[BROKEN]** (#6588; → #6954) neither chat nor Research has a model picker. The model that answers is the one the Models and Compute window gives the kind of work "Chat and research" (its **Use for…** verb; the default per kind of work, `models-and-compute-window.md` section E); the chat's bottom bar names it in quiet text, and clicking the name opens Models and Compute with that model selected. A model that cannot answer (not downloaded, no key, no credit) is said in the same words and with the same fix as there. Acceptance: no view under `Views/Chat/` constructs a model picker or loads the provider list; two chats in two windows name the same model; changing it in Models and Compute changes the name in both without a relaunch. *Today:* each `ChatView` keeps its own provider and model in view state and loads the providers itself (`Views/Chat/ChatView.swift:76-78`, `loadProviders`), and draws `ChatModelPicker` in its bottom bar (`Views/Chat/ChatView+PaneChrome.swift:110-117`, `Views/Chat/ChatViewToolbar.swift:155-271`). Until `models.window.is-activitys-shape` is built the name opens Settings › AI. *Tests:* `ChatHasNoModelPickerTests.swift` (to write: a source check; the name follows the one default).
 
@@ -461,9 +476,9 @@ itself is the issue filer's own design and should stay legible as one program if
 
 The Plan is the project-management side of one research folder: its **brief** (the question and its sub-questions, an ordinary note in the folder), its **leads** grouped by **milestone** (a lead is one thing to find or one search task; a milestone is an archive phase or a question), and the records the work leaves. It is built as Activity is: one pane, and a window that is that pane with a source list and the Inspector.
 
-- `research.plan.is-a-pane-and-a-window` — **[GAP]** (#2070; → #6955) the Plan is a pane kind of the main window (`PaneSpec.Kind.plan`: in every pane menu's Pane ▸ and Split ▸, in View ▸ Panes, in a saved workspace's layout) AND an optional window, **Plan** (Window › Plan, ⌃⌘8, the chord the retired Research mode held), which is the same pane with a source list on its left and the Inspector on its right, as `activity.window.is-the-pane-plus-inspector`. One view, two hosts; the window adds no table, verb or state the pane lacks. Acceptance: the kind is in `PaneSpec.Kind.selectableKinds`; the window scene mounts the pane's own view; every verb of the window is in the pane's menu or its rows' context menu. *Tests:* `PlanPaneKindTests.swift`, `PlanWindowIsAPaneTests.swift` (to write, after `ActivityWindowIsAPaneTests`).
+- `research.plan.is-a-pane-and-a-window` — **[GAP]** (#2070; → #6955) the Plan is a pane kind of the main window (`PaneSpec.Kind.plan`: in every pane menu's Pane ▸ and Split ▸, in View ▸ Panes, in a saved workspace's layout) AND an optional window, **Plan** (Window › Plan, ⌃⌘8, the chord the retired Research mode held), which is the same pane with a source list on its left and the Inspector on its right, as `activity.window.is-the-pane-plus-inspector`. One view, two hosts; the window adds no table, verb or state the pane lacks. Acceptance: the kind is in `PaneSpec.Kind.selectableKinds`; the window scene mounts the pane's own view; every verb of the window is in the pane's menu or its rows' context menu. *Tests:* `PlanPaneKindTests.swift`, `PlanWindowIsAPaneTests.swift` (to write, after `ActivityWindowIsAPaneTests`). **Was** the 2026-11-21 ruling; by the owner's ruling of 2026-11-28 the one Plan window is the Research window, which mounts this same pane view beside its Console, Web and Chat panes (`research.window.is-its-own-window`, `ui/research-agent.md`); whether the main window keeps the pane kind is that spec's question 1.
 - `research.plan.five-views-one-table` — **[GAP]** (#2070; → #6955) the pane is ONE table with five views, chosen in the pane menu's View As ▸ (in the window, in its source list under each research folder): **Leads** (grouped by milestone: the lead, its outcome, its state glyph, how many sources it has), **Searches** (`research.plan.search-log`), **Sources** (`research.plan.source-register`), **Staged** (`research.plan.staged-imports-wait-for-yes`) and **Changes** (`research.plan.changes-with-undo`). The head has no tab bar and no segmented control; the bottom bar is the app's (+ − on the left where the view has them, the Filter field, Options; `panes.bar.one-filter-and-options-component`); the Inspector shows the selected row. Staged and a lead that needs the person are counted in a badge on the research folder's sidebar row and on the view's name. Acceptance: one `Table` in the pane's view tree; the five views are a grouping and a column set over it; the view is remembered per pane. *Tests:* `PlanViewsTests.swift` (to write: each view's columns as a pure table; the badge count).
-- `research.plan.window-opens-closes-restores` — **[GAP]** (#2070; → #6955) the Plan window opens from Window › Plan, from **Open Plan in Window** in the Plan pane's menu and in a research folder's context menu, and by double-clicking a research folder's Plan row; asked for again it comes forward (one window, as Activity's). Its source list has the research folders of every open project, grouped by project. Closing it stops nothing and loses nothing: runs go on in Activity and the pane in the main window is unaffected. At the next launch it is open if it was open, on the screen and at the size it had, with the folder, the view, the selected row and the Inspector as they were; a folder that is gone falls back to the first one and says nothing. Closing a project removes its folders from the list. *Tests:* `PlanWindowRestoreTests.swift` (to write: the restored state as a pure function of what was stored and which folders exist).
+- `research.plan.window-opens-closes-restores` — **[GAP]** (#2070; → #6955) the Plan window opens from Window › Plan, from **Open Plan in Window** in the Plan pane's menu and in a research folder's context menu, and by double-clicking a research folder's Plan row; asked for again it comes forward (one window, as Activity's). Its source list has the research folders of every open project, grouped by project. Closing it stops nothing and loses nothing: runs go on in Activity and the pane in the main window is unaffected. At the next launch it is open if it was open, on the screen and at the size it had, with the folder, the view, the selected row and the Inspector as they were; a folder that is gone falls back to the first one and says nothing. Closing a project removes its folders from the list. *Tests:* `PlanWindowRestoreTests.swift` (to write: the restored state as a pure function of what was stored and which folders exist). **Was** written for a Plan window; since the owner's ruling of 2026-11-28 the window it describes is the Research window (`research.window.default-layout-and-restore`, `ui/research-agent.md`), opened by Window › Research with the same chord.
 - `research.plan.follows-the-selection-both-ways` — **[GAP]** (#2070; → #6956) the Plan and the library show the same thing. Selecting a row that stands for a document (a source that was imported, a staged item, the target of a change, a lead's document) selects that document in the main window, so Items, Source, Reader and the Inspector show it: in the pane always; from the window, in the front main window of that project without bringing it forward, so the window can sit on a second screen while the page changes on the first. **Reveal in Project** (double-click, ⌘R in the window) brings the main window forward. The other way: selecting a research folder in the sidebar turns the Plan to that folder, and selecting a document that has a row in the view on screen selects that row. A row with no document (a search, a source not yet imported) changes nothing in the library. The link can be turned off per pane with the pane menu's Link… / Unlink (`panes-workspaces.md` section G). Acceptance: a pure function from (row, link on) to the selection the main window is asked for; no second selection model. *Tests:* `PlanSelectionLinkTests.swift` (to write).
 
 ### H. What the Plan shows of the work (owner 2026-11-21, from the review of research on the builder)
@@ -507,7 +522,7 @@ The Plan is the project-management side of one research folder: its **brief** (t
 |-----|---------------|------|------|
 | Pure rule (Swift) | y | `ChatSurfaceTab` tab set + `researchProject`-present → `ResearchTasksPane` vs. invitation | proposed suite under `fichero/Tests/Unit/general/Views/Chat/` (no file yet) |
 | Availability (Swift) | y | `saveAsWorkspace()` reachable only once `backendConversationId` is non-nil | same suite |
-| Backend (pytest) | y | chat-tools loop default-on, read parity, write allowlist refuses everything else | `fichero-server/tests/unit/actions/test_chat_tools_loop.py` (exists — cited by `agent-chat-survey.md`) |
+| Backend (pytest) | y | chat-tools loop default-on, read parity, write allowlist refuses everything else | `fichero-server/tests/unit/actions/test_chat_tools_loop.py` (exists) |
 | Backend (pytest) | y | `DocumentStore.createWorkspace` → folder + `workspace_kind=agent` marker | `fichero-server/tests/**` workspace CRUD tests (not enumerated here — see `docs/reference_manual` endpoint reference) |
 | MCP | n | Research has no MCP-specific contract beyond the shared action registry | — |
 | CLI | n | no CLI surface for Research specifically | — |
@@ -573,21 +588,21 @@ This spec proposes (not yet added — **[PROPOSED]**, neither exists):
 
 ## Sources folded in
 
-Design content carried into this spec; files kept, listed here per program instruction
-(report only — not moved or deleted):
+Design content carried into this spec. The tracked working notes named here were read
+again and deleted in November 2026:
 
-- `agent-work/design/agentic-surface-consolidation-fabel-review.md` — origin of "one
-  surface, named Research", the node-kind-not-sidebar-mode ruling, and the trust-boundary
-  framing for the embedded browser. Superseded by this spec for the parts it decided that
-  are now ratified/grounded here; its migration-step sequencing (engine steps 1-3,
-  reorg-gated) remains the authoritative source for backend ordering not restated here.
-- `agent-work/status/agent-chat-survey.md` — corrected this spec's understanding that the
+- The agentic-surface consolidation review (July 2026; a working note, deleted in November
+  2026) — origin of "one surface, named Research", the node-kind-not-sidebar-mode ruling, and
+  the trust-boundary framing for the embedded browser. Superseded by this spec. Its
+  backend ordering no longer stands apart from this spec: the chat tool loop it sequenced
+  second is built (`research.agent-audited-tools`).
+- The agent-chat survey (a working note, since deleted) — corrected this spec's understanding that the
   chat-tools loop is wired and default-ON (not "planned", as the older
   `agent_chat_as_user.md` states) — verified directly against current
   `chat.py:561-588` rather than trusted as-is.
 - `agent-work/design/in-app-agent-parity-plan.md` — origin of the read-parity +
   allowlisted-write shape (`CHAT_WRITE_ALLOWLIST`) now folded into `research.agent-audited-tools`.
-- `agent-work/status/RESEARCH_STATUS.md` — status log for the Swift-parallel-safe subset
+- The Research lane's status log (a working note, since deleted) — status log for the Swift-parallel-safe subset
   (`ToolCall`/`ToolCallCard`, `SourceLedgerEntry`, the Plan tab) that is now simply "what
   exists today" above; folded in as historical provenance, not re-described as a plan.
 
@@ -625,6 +640,8 @@ are in Future.
 
 The `.research` arm of `contentView`, the mode, its menu entry and saved selection, the three old views and `ChatViewToolbar` deleted; the chat below the sidebar takes its folder from the selected research folder. `ResearchTasksPane` is kept, mounted nowhere but chat's Plan view until Step 2.1. About 14 files.
 
+Amended by the owner's ruling of 2026-11-28: the mode and the old surfaces go in `ui/research-agent.md` Step 2.1, which also mounts the Research window; this step's tests are that step's.
+
 #### Step 1.2 — The chat's chrome: two views, the one pane menu, the bar, one title
 - Behaviours: `research.ux.chat-has-two-views`, `research.ux.chat-head-and-bar`, `research.ux.one-title-per-screen`, `research.chat-scope-single-mount`, `research.sources-tab-is-chat-scope`
 - Tests: fichero/Tests/Unit/general/Views/Chat/ChatSurfaceTabTests.swift, ChatChromeShapeTests.swift, ResearchOneTitleTests.swift
@@ -657,6 +674,8 @@ The chat reads the one default for "Chat and research"; `ChatModelPicker` and th
 
 The embedded browser renders in the Source/Preview pane (`PaneSurface.webBrowser`) with the same one pane menu, bar and Finder-style selection as the chat; moved here from Step 4.2 (`modes-to-panes.md` increment 5c is built here, not later).
 
+Amended by the owner's ruling of 2026-11-28: built in the Research window's Web pane, `ui/research-agent.md` Step 4.1.
+
 ### Stage 2 — The Plan: a pane, then a window
 
 #### Step 2.1 — The Plan pane kind over the rows that exist, selected like Finder
@@ -682,6 +701,8 @@ Engine: the research row keyed to its folder, the one marked kind, the on-open c
 - Size: M
 
 The window scene as the pane plus a source list and the Inspector, after `ActivityMonitorWindow`; the link as a pure function, asked of the front main window of the project. About 15 files.
+
+Amended by the owner's ruling of 2026-11-28: the Plan window is the Research window, built in `ui/research-agent.md` Step 2.1; the selection link stays this step's.
 
 #### Step 2.4 — iPhone and iPad
 - Behaviours: `research.ios.drill-then-swipe`, `research.touch-first-context-actions`

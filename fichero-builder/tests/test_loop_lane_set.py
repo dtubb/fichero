@@ -90,3 +90,147 @@ def test_no_step_starts_past_max_in_flight_and_one_row_says_so(state, monkeypatc
         queue.tick(fake.procs, handles, workers_n=5, push=False, out=lambda s: None)
     assert not [s for s in fake.starts if s[0] == "q"]
     assert len([r for r in journal.read() if r.get("state") == "in-flight-cap"]) == 1
+
+
+def test_a_done_step_whose_check_never_starts_holds_no_in_flight_place(state, monkeypatch):
+    """Speed review 12 (2026-12-01: 16 such steps held [loop].max_in_flight 01:21-06:35): a `done` step on a paused lane, or one not at its
+    lane's cursor, is never checked, so it is counted out of the cap; a step its check will take still counts."""
+    monkeypatch.setattr(queue, "MAX_IN_FLIGHT", [2])
+    monkeypatch.setattr(queue, "IN_FLIGHT_SAID", [False])
+    handles = _waiting_lanes(state, ["done", "train"], queued=False)
+    lanes = queue.load()
+    next(x for x in lanes if x["id"] == "w0")["paused"] = True
+    queue.save(lanes)
+    queue.add("off", "/w/off", "1.1", str(state / "b"), [5])
+    queue.add("off", "/w/off", "1.2", str(state / "b"), [6])
+    lanes = queue.load()
+    off = next(x for x in lanes if x["id"] == "off")
+    off["steps"][0].update(state="done", head="hoff")
+    off["steps"][1].update(state="landed", head="hoff2")
+    off["cursor"] = 2
+    queue.save(lanes)
+    queue.add("q", "/w/q", "1.1", str(state / "b"), [99])
+    fake = Fake()
+    fake.procs.alive = lambda h: True
+    queue.tick(fake.procs, handles, workers_n=5, push=False, out=lambda s: None)
+    assert [s[0] for s in fake.starts if s[0] == "q"] == ["q"], "one train step counts, the paused and the off-cursor done steps do not"
+    assert not [r for r in journal.read() if r.get("state") == "in-flight-cap"]
+
+
+def test_a_paused_lanes_done_head_with_commits_not_on_integration_is_one_alert_a_day(state):
+    """Speed review 12: a paused lane's DONE head is never checked; while its commits are not on integration the manager hears of it
+    once a day, never once a tick, and a head already on integration raises none."""
+    queue.add("p", "/w/p", "1.1", str(state / "b"), [7])
+    lanes = queue.load()
+    lane = next(x for x in lanes if x["id"] == "p")
+    lane["paused"] = True
+    lane["steps"][0].update(state="done", head="hp")
+    queue.save(lanes)
+    fake = Fake()
+    ahead, calls = [False], []
+    fake.procs.ahead_of_origin = lambda lane: calls.append(1) or ahead[0]
+
+    def alerts():
+        return [r for r in journal.read() if r.get("event") == "alert" and r.get("lane") == "p"]
+
+    def set_lane(**kw):
+        lanes = queue.load()
+        lane = next(x for x in lanes if x["id"] == "p")
+        lane.update({k: v for k, v in kw.items() if k != "head"})
+        if "head" in kw:
+            lane["steps"][0]["head"] = kw["head"]
+        queue.save(lanes)
+
+    for _ in range(3):
+        queue.tick(fake.procs, {}, workers_n=2, push=False, out=lambda s: None)
+    assert alerts() == [], "its commits are on integration: nothing to say"
+    assert len(calls) == 1, "a paused tree cannot change: its head is looked up once a day, never once a tick"
+    ahead[0] = True
+    set_lane(head="hp2")  # a new DONE head: looked up again
+    for _ in range(3):
+        queue.tick(fake.procs, {}, workers_n=2, push=False, out=lambda s: None)
+    assert len(calls) == 2
+    assert len(alerts()) == 1 and "paused" in alerts()[0]["what"] and "resume" in alerts()[0]["actions"]
+    set_lane(paused_done_told="2000-01-01T00:00:00", paused_done_checked="2000-01-01 hp2")  # the next day
+    queue.tick(fake.procs, {}, workers_n=2, push=False, out=lambda s: None)
+    assert len(alerts()) == 2, "the next day: one more"
+    assert len(calls) == 3
+    assert next(x for x in queue.load() if x["id"] == "p")["steps"][0]["state"] == "done", "the alert never moves the step"
+
+
+def test_a_done_step_older_than_done_stale_hours_is_not_in_flight_and_one_alert_names_it(state, monkeypatch):
+    monkeypatch.setattr(queue, "MAX_IN_FLIGHT", [2])
+    monkeypatch.setattr(queue, "IN_FLIGHT_SAID", [False])
+    monkeypatch.setattr(queue, "STALE_DONE_SAID", [frozenset()])
+    monkeypatch.setattr(queue, "DONE_STALE_H", [6.0])
+    _waiting_lanes(state, ["done", "said-done"])
+    lanes = queue.load()
+    for x in lanes:
+        for st in x["steps"]:
+            st["entered_at"] = 0
+    queue.save(lanes)
+    q = next(x for x in lanes if x["id"] == "q")
+    assert [queue._in_flight_full(q, q["steps"][0], 5) for _ in range(2)] == [False, False], "two stale done steps hold no in-flight slot"
+    assert len([r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "in-flight"]) == 1
+    lanes = queue.load()
+    for x in lanes:
+        for st in x["steps"]:
+            st["entered_at"] = queue._now()
+    queue.save(lanes)
+    assert queue._in_flight_full(q, q["steps"][0], 5) is True, "fresh done steps count again"
+
+
+def test_writers_follow_the_checks_inside_lanes_max_and_the_day_cap_one_row_per_change(state, monkeypatch):
+    """local.flow.writers-follow-the-checks (#6589, owner 2026-12-01 "be more dynamic"): with [loop].lanes_max, each tick the writers
+    go up one while the steps waiting for a check are under the slots, the load per core under 1.5 and the day's spend under the cap;
+    down one when the waiting steps reach twice the slots; never past lanes_max nor under 1. Off (lanes_max 0) nothing moves."""
+    monkeypatch.setattr(queue, "LANES_MAX", [0])
+    monkeypatch.setattr(queue, "WRITERS", [0])
+    monkeypatch.setattr(queue.budget, "swap_mb", lambda: 0.0)
+    (state / "harness.toml").write_text("[spend]\nday_usd = 100\n")
+    assert queue.follow_capacity(state, 2, slots=4, per_core=0.1, spent=0) == 0, "off: workers_n as started"
+    queue.LANES_MAX[0] = 3
+    assert queue.follow_capacity(state, 2, slots=4, per_core=0.1, spent=0) == 3, "checks keep pace: up one"
+    assert queue.follow_capacity(state, 2, slots=4, per_core=0.1, spent=0) == 3, "never past lanes_max"
+    _waiting_lanes(state, ["said-done", "checking", "done"], queued=False)
+    assert queue.follow_capacity(state, 2, slots=1, per_core=0.1, spent=0) == 2, "three waiting on one slot: down one"
+    assert queue.follow_capacity(state, 2, slots=2, per_core=0.1, spent=0) == 2, "between the bounds: held"
+    assert queue.follow_capacity(state, 2, slots=4, per_core=2.0, spent=0) == 2, "a loaded machine: held"
+    assert queue.follow_capacity(state, 2, slots=4, per_core=0.1, spent=100) == 2, "the day cap reached: held"
+    rows = [r for r in journal.read() if r.get("event") == "capacity"]
+    assert [(r["was"], r["writers"]) for r in rows] == [(2, 3), (3, 2)], "one row per change"
+    assert rows[1]["waiting"] == 3 and rows[1]["slots"] == 1
+    fake = Fake()
+    queue.WRITERS[0] = 1
+    queue.add("a", "/w/a", "1.1", str(state / "b"), [50])
+    queue.add("c", "/w/c", "1.1", str(state / "b"), [51])
+    queue.tick(fake.procs, {}, workers_n=5, push=False, out=lambda s: None)
+    assert len(fake.starts) == 1, "the tick starts no more writers than WRITERS"
+
+
+def test_writers_go_down_on_swap_and_load_never_under_lanes_min_and_each_row_names_its_reason(state, monkeypatch):
+    """local.flow.writers-follow-the-checks (#6589, manager msg-4 2026-12-01): the loop also lowers the writers by one while the swap
+    in use is over SWAP_MB_MAX or the load per core reaches twice LOAD_PER_CORE_MAX, never raises them while the swap is over half
+    SWAP_MB_MAX, and never goes under [loop].lanes_min; each `capacity` row names its reason."""
+    monkeypatch.setattr(queue, "LANES_MAX", [0])
+    monkeypatch.setattr(queue, "LANES_MIN", [1])
+    monkeypatch.setattr(queue, "WRITERS", [0])
+    monkeypatch.setattr(queue, "SWAP_UNREAD", [False])
+    queue.apply_loop_cfg({"lanes_max": 4, "lanes_min": 2})
+    assert (queue.LANES_MAX[0], queue.LANES_MIN[0]) == (4, 2)
+    assert "lanes_min" in queue.PER_TICK_KEYS, "read at every tick, like lanes_max"
+    (state / "harness.toml").write_text("[spend]\nday_usd = 100\n")
+    swap = queue.budget.SWAP_MB_MAX
+    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=swap + 1) == 2, "swapping: down one"
+    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=swap + 1) == 2, "never under lanes_min"
+    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=swap * 0.75) == 2, "still some swap: never up"
+    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=0) == 3, "room: up one"
+    assert queue.follow_capacity(state, 3, slots=4, per_core=2 * queue.LOAD_PER_CORE_MAX, spent=0, swap_mb=0) == 2, "loaded: down"
+    rows = [r for r in journal.read() if r.get("event") == "capacity" and "writers" in r]
+    assert [(r["was"], r["writers"], r["reason"]) for r in rows] == [(3, 2, "swap"), (2, 3, "room"), (3, 2, "load")]
+    assert all(r["reason"] in r["detail"] for r in rows)
+    monkeypatch.setattr(queue.budget, "swap_mb", lambda: None)
+    for _ in range(2):
+        assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0) == 2, "swap unread: never up"
+    unread = [r for r in journal.read() if r.get("event") == "capacity" and r.get("state") == "swap-unread"]
+    assert len(unread) == 1, "one row a spell when the swap cannot be read"

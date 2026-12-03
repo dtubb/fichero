@@ -9,7 +9,7 @@ set -euo pipefail
 # Usage:
 #   scripts/release-all.sh [--skip-dmg] [--skip-notarize]
 #                          [--skip-testflight | --skip-mac-testflight | --skip-ios-testflight]
-#                          [--mac-only | --ios-only] [--github] [--draft]
+#                          [--skip-app-build] [--mac-only | --ios-only] [--github] [--draft]
 #                          [--dev | --public | --tier <release|beta|alpha|dev>]
 # Default (no flag) = --dev (owner 2026-11-17: "only push --dev by default"): one dev DMG
 # (ALL features), published as a GitHub PRE-RELEASE on the Sparkle dev channel, no site deploy.
@@ -172,6 +172,7 @@ preflight_codesign_access() {
 
 SKIP_DMG=false
 SKIP_NOTARIZE=false
+SKIP_APP_BUILD=false
 RUN_MAC_TESTFLIGHT=true
 RUN_IOS_TESTFLIGHT=true
 RUN_GITHUB=false
@@ -187,6 +188,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --skip-dmg) SKIP_DMG=true ;;
     --skip-notarize) SKIP_NOTARIZE=true ;;
+    --skip-app-build) SKIP_APP_BUILD=true ;;  # resume a run after the app is built and staged: the DMG stage packages it
     --skip-testflight)
       RUN_MAC_TESTFLIGHT=false
       RUN_IOS_TESTFLIGHT=false
@@ -284,7 +286,9 @@ echo "Sparkle feed: $SPARKLE_FEED_URL"
 # build number is one above BOTH the local stamp and every published build
 # (live appcast + release tags), pinned version or not. A TestFlight-only or
 # publish-only run keeps the build of the DMG it goes with.
-if [ "$SKIP_DMG" = false ]; then
+if [ "$SKIP_DMG" = false ] && [ "$SKIP_APP_BUILD" = true ]; then
+  export FICHERO_BUILD_NUMBER="${FICHERO_BUILD_NUMBER:-$(project_setting CURRENT_PROJECT_VERSION)}"  # the staged app keeps its build number
+elif [ "$SKIP_DMG" = false ]; then
   NEXT_BUILD="$(guard next-build)" || { echo "error: cannot choose a build number (see above)." >&2; exit 1; }
   export FICHERO_BUILD_NUMBER="${FICHERO_BUILD_NUMBER:-$NEXT_BUILD}"
 fi
@@ -300,31 +304,32 @@ echo
 echo "── Preflight: release notes for $NOTES_VERSION (auto-generated when none are hand-written) ──"
 guard auto-notes "$NOTES_VERSION"
 
-# ── Auto-stamp the dated release version (once, up front) ────────────────────
-# Stamp TODAY's date across frontend + backend before any build path runs, so
-# both the DMG and the TestFlight archive carry the same auto-incremented dated
-# version. Opt out by exporting FICHERO_RELEASE_VERSION (operator controls it);
-# channel defaults to the numeric release version. Set FICHERO_RELEASE_BETA=1
-# only for an explicitly requested prerelease suffix. We
-# export FICHERO_RELEASE_VERSION afterward so the nested build-release-dmg.sh
-# sees the version already set and does not re-stamp.
+# ── Stamp the release version (once, up front) ───────────────────────────────
+# Stamp across frontend + backend before any build path runs, so both the DMG and the
+# TestFlight archive carry the same version. FICHERO_RELEASE_VERSION=<ver> stamps <ver> (a bare date takes the next free same-day number) and check-stamp refuses a different stamp
+# (set-release-version.sh <ver>); without it, TODAY's dated version (channel defaults to the
+# numeric release version; FICHERO_RELEASE_BETA=1 only for an explicitly requested prerelease
+# suffix). After the stamp MARKETING_VERSION and the engine version must both equal it, else the
+# run refuses. FICHERO_RELEASE_VERSION is exported afterward so the nested build-release-dmg.sh
+# stamps the same version again (same build number).
+echo
+STAMP_ARGS=()
 if [ -n "${FICHERO_RELEASE_VERSION:-}" ]; then
-  echo
-  echo "── Version: FICHERO_RELEASE_VERSION=$FICHERO_RELEASE_VERSION set — not auto-stamping the date ──"
-  if [ -n "${FICHERO_BUILD_NUMBER:-}" ]; then
-    sed -i '' -E "s/^CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $FICHERO_BUILD_NUMBER/" \
-      "$ROOT_DIR/fichero/Configs/Version.xcconfig"
-    echo "  build number: $(project_setting CURRENT_PROJECT_VERSION)"
-  fi
+  echo "── Version: stamp FICHERO_RELEASE_VERSION=$FICHERO_RELEASE_VERSION ──"
+  STAMP_ARGS+=("$FICHERO_RELEASE_VERSION")
 else
-  echo
   echo "── Version: auto-stamp dated release ──"
-  STAMP_ARGS=()
   [ "${FICHERO_RELEASE_BETA:-0}" = "1" ] && STAMP_ARGS+=(--beta)
-  "$ROOT_DIR/scripts/set-release-version.sh" "${STAMP_ARGS[@]+"${STAMP_ARGS[@]}"}"
-  # Pin the just-stamped MARKETING_VERSION so downstream scripts don't re-stamp.
-  export FICHERO_RELEASE_VERSION="$(project_setting MARKETING_VERSION)"
 fi
+# A publish-only run keeps the build number of the DMG it goes with.
+if [ "$SKIP_DMG" = true ] && [ -z "${FICHERO_BUILD_NUMBER:-}" ]; then
+  export FICHERO_BUILD_NUMBER="$(project_setting CURRENT_PROJECT_VERSION)"
+fi
+WANT_VERSION="${FICHERO_RELEASE_VERSION:-}"
+"$ROOT_DIR/scripts/set-release-version.sh" "${STAMP_ARGS[@]+"${STAMP_ARGS[@]}"}"
+export FICHERO_RELEASE_VERSION="$(project_setting MARKETING_VERSION)"
+# A requested version is checked as asked, never as stamped: a bare date that restamps as .N refuses.
+guard check-stamp "${WANT_VERSION:-$FICHERO_RELEASE_VERSION}" || exit 1
 REL_LABEL="Fichero $FICHERO_RELEASE_VERSION ($(project_setting CURRENT_PROJECT_VERSION))"
 if [ "$SKIP_DMG" = false ]; then
   guard check-build "$(project_setting CURRENT_PROJECT_VERSION)" || exit 1
@@ -567,6 +572,7 @@ if [ "$SKIP_DMG" = false ]; then
     echo
     echo "── DMG [$DMG_TIER → $(basename "$TIER_DMG_PATH")]: build + Developer ID sign ──"
     DMG_ARGS=(--skip-backend)
+    if [ "$SKIP_APP_BUILD" = true ]; then DMG_ARGS+=(--skip-app-build); fi
     # `if`, not `[ … ] && …`. This script is `set -euo pipefail`, so a bare
     # test-and-append whose test fails IS a failing statement and would abort
     # the release the moment somebody passed --skip-notarize.
@@ -651,11 +657,12 @@ run_part() {
     mark "$name" FAILED "$(cat "$PART_REASON" 2>/dev/null || echo "exit $rc; see the log above")"
   fi
 }
-# upload_with_watchdog LOG CMD...: kill an export/upload whose output stops
+# upload_with_watchdog LOG LABEL DIR CMD...: kill an export/upload whose output stops; a progress line a minute names the
+# busy child and the package's size under DIR (owner 2026-11-27: the export should not sit silent)
 # (Apple's productutil sat at "Preparing to upload 0%" > 45 min, 2026-11-13/14).
 upload_with_watchdog() {
-  local log="$1" rc=0; shift
-  guard watchdog --log "$log" -- "$@" || rc=$?
+  local log="$1" label="$2" dir="$3" rc=0; shift 3
+  guard watchdog --log "$log" --label "$label" --watch "$dir" -- "$@" || rc=$?
   if [ "$rc" -eq 124 ]; then
     fail_part "export/upload stalled: no output for ${FICHERO_UPLOAD_IDLE_MINUTES:-30} min, killed (log: $log)"
   fi
@@ -779,6 +786,12 @@ mac_testflight() {
     fail_part "engine re-sign in the archive failed (#3952)"
   fi
 
+  # #7106: the App Store bundle has no Sparkle.framework, so the binary must not load it strongly.
+  if ! python3 "$ROOT_DIR/scripts/check_app_store_binary.py" --app "$MAC_ARCHIVE_PATH"; then
+    echo "error: the archived App Store app would crash at launch (dyld: Sparkle not loaded, #7106)" >&2
+    fail_part "App Store binary links Sparkle strongly or ships it (#7106)"
+  fi
+
   cat > "$MAC_EXPORT_OPTIONS" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -818,7 +831,7 @@ PLIST
 
   rm -rf "$MAC_EXPORT_DIR"
   need_disk "the Mac export" || fail_part "not enough disk for the Mac export"
-  if ! upload_with_watchdog "$RELEASE_DIR/mac-export.log" xcodebuild -exportArchive \
+  if ! upload_with_watchdog "$RELEASE_DIR/mac-export.log" mac-export "$MAC_EXPORT_DIR" xcodebuild -exportArchive \
     -archivePath "$MAC_ARCHIVE_PATH" \
     -exportPath "$MAC_EXPORT_DIR" \
     -exportOptionsPlist "$MAC_EXPORT_OPTIONS" \
@@ -867,13 +880,13 @@ publish_part() {
     fi
   done
   # Default: the dev DMG on the dev channel only (never the channel-less public item), a GitHub
-  # pre-release (never Latest), no site. --public: the same dev DMG as the public item, Latest, and the
+  # pre-release (never Latest), and the site (owner 2026-11-27: the Fichero page shows every release). --public: the same dev DMG as the public item, Latest, and the
   # site (FICHERO_RELEASE_PUBLIC tells create-github-release.sh to ignore the dev .tier file).
   if [ "${PUBLIC_RELEASE:-false}" = true ]; then
     export FICHERO_RELEASE_PUBLIC=1
     unset FICHERO_RELEASE_CHANNEL
   else
-    export FICHERO_RELEASE_CHANNEL=dev FICHERO_SKIP_SITE=1
+    export FICHERO_RELEASE_CHANNEL=dev
     case " ${GITHUB_ARGS[*]-} " in *" --prerelease "*) ;; *) GITHUB_ARGS+=("--prerelease") ;; esac
   fi
   "$ROOT_DIR/scripts/create-github-release.sh" "${GITHUB_ARGS[@]+"${GITHUB_ARGS[@]}"}" \
@@ -887,6 +900,11 @@ publish_part() {
     echo "── Website (docs site → tubb.ca) ──"
     "$ROOT_DIR/scripts/deploy-site.sh" || fail_part "deploy-site.sh failed"
   fi
+  # The appcast goes live by a Netlify CLI deploy, on every channel: Netlify ignores git pushes on this account,
+  # so the committed appcast.xml alone never reached tubb.ca (2026-11-27). FICHERO_SKIP_SITE skips only the docs site.
+  echo
+  echo "── Appcast (tubb.ca, Netlify CLI deploy) ──"
+  "$ROOT_DIR/scripts/deploy-appcast.sh" || fail_part "deploy-appcast.sh failed"
   # Success is texted only once the live appcast carries this build (release.lane.live-appcast-verified).
   guard verify-appcast "$(project_setting CURRENT_PROJECT_VERSION)" || fail_part "the live appcast does not carry this build"
 }
@@ -894,6 +912,23 @@ if [ "$RUN_GITHUB" = true ]; then
   echo
   echo "── GitHub/Sparkle release ──"
   run_part Publish publish_part "GitHub release, appcast$([ "${FICHERO_SKIP_SITE:-0}" = 1 ] || echo ' and site'), live appcast verified"
+fi
+
+# Every release updates main (owner 2026-11-16, release.lane.release-updates-main): once Publish is OK,
+# scripts/update-main.sh merges release/<version> at the released sha into main by a PR. Its own row;
+# a FAILED one is shown and texted but never fails the release (the end-of-run check skips it).
+if [ "$RUN_GITHUB" = true ] && grep -q "^Publish	OK	" "$FICHERO_RELEASE_SUMMARY"; then
+  RELEASED_SHA="${RELEASE_TARGET:-$(git -C "$ROOT_DIR" rev-parse HEAD)}"
+  set +e
+  MAIN_OUT="$("$ROOT_DIR/scripts/update-main.sh" "$RELEASED_SHA" "$(project_setting MARKETING_VERSION)" "$(project_setting CURRENT_PROJECT_VERSION)" 2>&1)"
+  MAIN_RC=$?
+  set -e
+  echo "$MAIN_OUT"
+  case "$MAIN_RC" in
+    0) mark "Main updated" OK "${RELEASED_SHA:0:10} in origin/main" ;;
+    3) mark "Main updated" SKIPPED "${RELEASED_SHA:0:10} already in main" ;;
+    *) mark "Main updated" FAILED "$(echo "$MAIN_OUT" | tail -1)" ;;
+  esac
 fi
 
 if [ "$RUN_MAC_TESTFLIGHT" = true ]; then run_part "Mac TestFlight" mac_testflight; fi
@@ -952,7 +987,7 @@ PLIST
 
   rm -rf "$IOS_EXPORT_DIR"
   need_disk "the iOS export" || fail_part "not enough disk for the iOS export"
-  if ! upload_with_watchdog "$RELEASE_DIR/ios-export.log" xcodebuild -exportArchive \
+  if ! upload_with_watchdog "$RELEASE_DIR/ios-export.log" ios-export "$IOS_EXPORT_DIR" xcodebuild -exportArchive \
     -archivePath "$IOS_ARCHIVE_PATH" \
     -exportPath "$IOS_EXPORT_DIR" \
     -exportOptionsPlist "$IOS_EXPORT_OPTIONS" \
@@ -1013,6 +1048,6 @@ if [ -e "$INTEGRATION_WT/.git" ]; then
 fi
 
 # Any FAILED part fails the run; the EXIT trap prints the summary table.
-if grep -q "	FAILED	" "$FICHERO_RELEASE_SUMMARY"; then
+if grep -v "^Main updated	" "$FICHERO_RELEASE_SUMMARY" | grep -q "	FAILED	"; then
   exit 1
 fi

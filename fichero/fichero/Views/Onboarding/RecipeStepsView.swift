@@ -57,10 +57,11 @@ struct RecipeStepsView: View {
                 // The second Review model's mode sits with its model picker (#6257).
                 if onFix != nil, step.id == RecipeSetupStore.secondReviewStepId { SecondReviewModePicker(store: store) }
                 if onFix != nil, finder != nil, store.offersFinder(step.job) {
-                    Button(store.readsMaterial(step.job) ? "Find a Reader…" : "Choose a Model…") {
+                    Button("Change…") {
                         findingFor = FinderStep(id: step.id, job: step.job)
                     }
                         .controlSize(.small)
+                        .accessibilityIdentifier("recipe.ready.change.\(step.job)")
                         .help(store.readsMaterial(step.job)
                               ? "The readers for this project's scripts and languages, and where to get them"
                               : "The models that can do this step, and where to get them")

@@ -610,9 +610,9 @@ def _early_chain(chain, monkeypatch, later_red: bool):
         chain.calls.append(("check", since, head))
         work.check_tool.ON_RUNG[0]("red-on-base", True, [{"name": "ready", "ok": True}, {"name": "red-on-base", "ok": True}])
         assert not (Path(ladder).parent / (Path(ladder).name + ".partial")).exists(), "not after red-on-base: no guard has run yet (reviews 199, 207, 263, 275)"
-        cheap = [{"name": n, "ok": True} for n in ("ready", "diff-bound", "red-on-base", "unit")] + [
+        cheap = [{"name": n, "ok": True} for n in ("ready", "diff-bound", "red-on-base")] + [
             {"name": "guards", "ok": True, "results": [{"name": "check_a", "ok": True}, {"name": "check_b", "ok": True}]},
-            {"name": "security", "ok": True}, {"name": "contract-current", "ok": True}, {"name": "since-guards", "ok": True}]
+            {"name": "unit", "ok": True}, {"name": "security", "ok": True}, {"name": "contract-current", "ok": True}, {"name": "since-guards", "ok": True}]
         work.check_tool.ON_RUNG[0]("since-guards", True, cheap)
         assert started.wait(5), "the review started beside the ladder, before the check ended"
         if not later_red:
@@ -739,8 +739,8 @@ def test_keep_green_for_a_base_delta_that_shares_no_file_test_check_file_or_guar
     assert words.startswith("kept across rebase onto") and "base delta disjoint (1 file(s))" in words and rungs == ("guards",)
     assert keep(move("pkg/NOTES.md"))[1] == ("guards",), "a delta in the batch's own top dir, outside its tests, is disjoint now"
     assert keep(move("fichero/F.swift"))[1] == ("build",)
-    assert keep(move("fichero-server/src/s.py"))[1] == ("red-on-base", "guards")
-    assert keep(move("docs/x.md", "fichero/F.swift", "fichero-server/src/s.py"))[1] == ("red-on-base", "guards", "build"), "a mixed delta runs the union, in ladder order"
+    assert keep(move("fichero-server/src/s.py"))[1] == ("red-on-base", "guards", "unit")
+    assert keep(move("docs/x.md", "fichero/F.swift", "fichero-server/src/s.py"))[1] == ("red-on-base", "guards", "unit", "build"), "a mixed delta runs the union, in ladder order"
     new = move("docs/x.md")
     assert work.keep_green(str(tmp_path), old, batch, new, batch, cfg) == ("", ()), "no heads: the patch cannot be compared"
     assert keep(new, ["pkg/a.py", "pkg/c.py"]) == ("", ()), "a different batch"
@@ -1160,3 +1160,59 @@ def test_a_head_that_merged_origin_and_resolved_the_conflict_is_taken_as_it_is_n
     assert work.do_rebase(scratch.a, "integration") == "", "no new conflict"
     assert _g(scratch.wt, "rev-parse", "HEAD") == head and (scratch.wt / "f").read_text() == "mine and theirs", "taken as it is"
     assert [r for r in journal.read() if r.get("state") == "already-on-base"]
+
+
+def test_a_held_review_step_stops_green_with_no_review_and_no_verdict(chain, monkeypatch):
+    """local.speed.one-review-per-stage: with hold_review the chain ends after the cheap rungs and the base check, starts no review
+    (early or final), runs no land gate, and returns held for the stage's one review."""
+    import types
+    _beside(chain, monkeypatch, red_at="", verdict="READY")
+    monkeypatch.setattr(work, "r_since", lambda repo, branch: (_ for _ in ()).throw(RuntimeError("no git here")))
+    a = types.SimpleNamespace(name="n1", issues=[7], worktree=str(chain.tmp / "wt"), pinned=str(chain.tmp), hold_review=True)
+    r = work.after_run(a, "repo", "integration", "opus")
+    assert r["ok"] and r["held"] and r["head"] == HEAD
+    assert [c[0] for c in chain.calls] == ["rebase", "export", "fetch", "check"], "no review, no land"
+    assert not (chain.tmp / "s" / "verdicts-n1.json").exists()
+
+
+def test_a_stage_review_removes_the_held_ladder_copies_it_read(chain, monkeypatch, tmp_path):
+    """The held copies of a stage's ladder are removed after its one review, ready or not (no unbounded disk use)."""
+    import types
+    a = types.SimpleNamespace(name="n1")
+    (tmp_path / "s").mkdir(exist_ok=True)
+    heads = ["a" * 40, "b" * 40]
+    for h in heads:
+        Path(work.held_ladder("n1", h)).write_text("{}")
+    monkeypatch.setattr(work, "pick_reviewer", lambda *x: "opus")
+    monkeypatch.setattr(work.land_tool, "unreviewed", lambda *x: True)
+    monkeypatch.setattr(work, "do_review", lambda *x: (False, "no"))
+    assert work.stage_review(a, "repo", "integration", heads, "opus") == {"ok": False, "text": "no"}
+    assert not [p for p in (tmp_path / "s").glob("ladder-n1-*")]
+
+
+def test_a_stage_review_with_an_unreachable_reviewer_is_an_error_and_keeps_the_copies(chain, monkeypatch, tmp_path):
+    """No review happened: retried, then an error (a block, never a fix round), and the ladder copies stay for the next try."""
+    import types
+    a = types.SimpleNamespace(name="n1", worktree="wt")
+    (tmp_path / "s").mkdir(exist_ok=True)
+    heads = ["a" * 40]
+    Path(work.held_ladder("n1", heads[0])).write_text("{}")
+    calls = []
+    monkeypatch.setattr(work, "pick_reviewer", lambda *x: "opus")
+    monkeypatch.setattr(work, "unreachable", lambda t: True)
+    monkeypatch.setattr(work, "REVIEW_RETRY_WAITS_S", (0,))
+    monkeypatch.setattr(work.land_tool, "unreviewed", lambda *x: True)
+    monkeypatch.setattr(work, "do_review", lambda *x: (calls.append(1), (False, "SSL error"))[1])
+    r = work.stage_review(a, "repo", "integration", heads, "opus")
+    assert r["ok"] is False and r["error"] is True and len(calls) == 2
+    assert Path(work.held_ladder("n1", heads[0])).exists()
+
+
+def test_a_stage_review_of_a_range_that_has_its_verdict_runs_no_model(chain, monkeypatch, tmp_path):
+    import types
+    a = types.SimpleNamespace(name="n1")
+    (tmp_path / "s").mkdir(exist_ok=True)
+    monkeypatch.setattr(work.land_tool, "unreviewed", lambda *x: False)
+    monkeypatch.setattr(work, "do_review", lambda *x: (_ for _ in ()).throw(AssertionError("model ran")))
+    r = work.stage_review(a, "repo", "integration", ["a" * 40], "opus")
+    assert r["ok"] and "no second model pass" in r["text"]

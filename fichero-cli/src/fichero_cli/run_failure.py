@@ -19,9 +19,11 @@ def of(payload: Any) -> dict[str, Any] | None:
     return failure if isinstance(failure, dict) and failure.get("kind") else None
 
 
-def _line(action: dict[str, Any], failure: dict[str, Any], run_id: str) -> str | None:
+def _line(action: dict[str, Any], failure: dict[str, Any], run_id: str, paused: bool = False) -> str | None:
     kind, control = action.get("kind"), action.get("control")
-    if kind in ("retry", "resume"):
+    if kind == "resume" or (paused and kind == "retry"):  # paused work is continued from the first item not done, never run again
+        return f"continue it: fichero activity-api set-job-paused {run_id} --no-paused"
+    if kind == "retry":
         wait = action.get("retry_after_seconds")
         after = f" (the provider asked for {wait:.0f} seconds first)" if wait else ""
         return f"run it again{after}: fichero activity-api retry-job {run_id}"
@@ -32,19 +34,20 @@ def _line(action: dict[str, Any], failure: dict[str, Any], run_id: str) -> str |
     if kind == "choose-model":
         return "run it with another model: fichero workflow run <workflow> <documents> --model <provider>/<model>"
     if kind == "report-bug":
-        return f"send a bug report: fichero activity-api post-job-bug-report {run_id}"
+        return f"save a bug report to send: fichero activity bug-report {run_id} --out <file>"
     if kind == "reconnect":
         return "reconnect the folder in the app, then run it again"
     return None
 
 
-def words(failure: dict[str, Any], run_id: str) -> str:
-    """The failure as text: what happened, `Fix: <fix>`, then each way on, the bug report first for a bug in Fichero."""
+def words(failure: dict[str, Any], run_id: str, paused: bool = False) -> str:
+    """The failure as text: what happened, `Fix: <fix>`, then each way on, the bug report first for a bug in Fichero. `paused`:
+    the work is paused for this cause, so its way on is Continue."""
     lines = [str(failure.get("words") or "The run stopped."), f"Fix: {failure.get('fix')}"]
     actions = list(failure.get("actions") or [])
     if failure.get("kind") == "unexpected":
         actions.sort(key=lambda a: a.get("kind") != "report-bug")  # a stable sort: the bug report first, the rest as served
-    ways = [line for action in actions if (line := _line(action, failure, run_id))]
+    ways = list(dict.fromkeys(line for action in actions if (line := _line(action, failure, run_id, paused))))
     if ways:
         lines.append("Ways on:")
         lines += [f"  - {line}" for line in ways]

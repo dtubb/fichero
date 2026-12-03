@@ -45,11 +45,11 @@ def test_a_region_has_the_region_rows_and_a_line_does_not_get_line_progression(d
 
     region_answer = _inspect(client, [region["id"]])
     assert region_answer["level"] == "region" and region_answer["count"] == 1
-    assert [r["key"] for r in region_answer["rows"]] == ["type", "furniture", "language", "script", "direction", "line_progression"]
+    assert [r["key"] for r in region_answer["rows"]] == ["type", "furniture", "language", "script", "direction", "line_progression", "orientation"]
 
     line_answer = _inspect(client, [line["id"]])
     assert line_answer["level"] == "line"
-    assert [r["key"] for r in line_answer["rows"]] == ["furniture", "language", "script", "direction"]
+    assert [r["key"] for r in line_answer["rows"]] == ["furniture", "language", "script", "direction", "orientation"]
 
 
 def test_a_word_has_the_three_facts_and_nothing_else(db, client):
@@ -66,7 +66,7 @@ def test_a_selection_of_two_levels_keeps_the_rows_both_have(db, client):
     line = _of_kind(client, doc_id, "line")[0]
     answer = _inspect(client, [region["id"], line["id"]])
     assert answer["level"] == "mixed" and answer["count"] == 2
-    assert [r["key"] for r in answer["rows"]] == ["furniture", "language", "script", "direction"]
+    assert [r["key"] for r in answer["rows"]] == ["furniture", "language", "script", "direction", "orientation"]
 
 
 def test_a_fact_set_on_the_segment_is_set_and_one_it_does_not_state_is_inherited(db, client):

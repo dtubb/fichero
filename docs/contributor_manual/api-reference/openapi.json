@@ -309,6 +309,29 @@
         }
       }
     },
+    "/api/activity/item-states": {
+      "get": {
+        "tags": [
+          "activity",
+          "activity"
+        ],
+        "summary": "Get Item States",
+        "description": "The one source every \"working\" indicator reads (#7119): the job tree's page rows, a folder rolling up its contents.",
+        "operationId": "get_item_states_api_activity_item_states_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemStates"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/activity/jobs": {
       "get": {
         "tags": [
@@ -721,7 +744,7 @@
           "activity"
         ],
         "summary": "Post Job Bug Report",
-        "description": "The bug report for a failed workflow run (`run.fail.bug-report-route`, #6354): a title, a plain-text body and two attachments\n(`run.json`, `log.txt`), built here so the app, the CLI and an agent send the same one, with what is private taken out\n(`llm/failure.redact`). Builds and answers; sends nothing. 404 when the project has no such run, 409 (in words) when the run\ndid not fail.",
+        "description": "The bug report for a failed workflow run (`run.fail.bug-report-route`, #6354): a title, a plain-text body and two attachments\n(`run.json`, `log.txt`), built here so the app, the CLI and an agent send the same one, with what is private taken out\n(`llm/failure.redact`). Builds and answers; sends nothing. The body is optional: the app names its version and build there, and\nthe report carries them. 404 when the project has no such run, 409 (in words) when the run did not fail.",
         "operationId": "post_job_bug_report_api_activity_jobs__job_id__bug_report_post",
         "parameters": [
           {
@@ -734,6 +757,17 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BugReportRequest",
+                "nullable": true,
+                "title": "Request"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -7104,7 +7138,7 @@
           "segments"
         ],
         "summary": "Get Segment",
-        "description": "The live row for `segment_id`, resolving through `resolve_segment`\nwhen it has been forwarded (and saying so) -- never a silent\nsubstitution.",
+        "description": "The live row for `segment_id`, resolving through `resolve_segment`\nwhen it has been forwarded (and saying so) -- never a silent\nsubstitution. With `representations`, the kinds named come back beside it\n(`segment.read.representations`).",
         "operationId": "get_segment_api_segments__segment_id__get",
         "parameters": [
           {
@@ -7115,6 +7149,18 @@
               "type": "string",
               "title": "Segment Id"
             }
+          },
+          {
+            "name": "representations",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "description": "The representations to return with the segment, separated by commas: image-crop, text, tokens, image-vector, text-vector. `image-crop` is the segment's picture, cut on asking; `text` is the transcription that counts. Only the kinds named are produced. Unset: none.",
+              "title": "Representations"
+            },
+            "description": "The representations to return with the segment, separated by commas: image-crop, text, tokens, image-vector, text-vector. `image-crop` is the segment's picture, cut on asking; `text` is the transcription that counts. Only the kinds named are produced. Unset: none."
           }
         ],
         "responses": {
@@ -8461,6 +8507,658 @@
         }
       }
     },
+    "/api/organize/folders/{folder_id}/relations": {
+      "get": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Folder Relations",
+        "description": "`GET /api/organize/folders/{id}/relations` \u2014 every link, set and order in a folder's scope, paged; what sits\non a page the caller may not read is left out and counted in `withheld`.",
+        "operationId": "folder_relations_api_organize_folders__folder_id__relations_get",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Folder Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopeRelationsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/folders/{folder_id}/filed-order": {
+      "get": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Folder Filed Order",
+        "description": "`GET /api/organize/folders/{id}/filed-order` \u2014 As Filed: the library's own order, never stored, paged; an\nitem the caller may not read is left out and counted in `withheld`.",
+        "operationId": "folder_filed_order_api_organize_folders__folder_id__filed_order_get",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Folder Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiledOrderResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/orders/{order_id}/entries": {
+      "get": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Item Order Entries",
+        "description": "`GET /api/organize/orders/{id}/entries` \u2014 an item order's entries in its own order, paged; an entry whose\nitem the caller may not read is left out and counted in `withheld`.",
+        "operationId": "item_order_entries_api_organize_orders__order_id__entries_get",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemEntryListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/sets": {
+      "post": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Create Set",
+        "operationId": "create_set_api_organize_sets_post",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCreateParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/sets/{set_id}": {
+      "patch": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Rename Set",
+        "operationId": "rename_set_api_organize_sets__set_id__patch",
+        "parameters": [
+          {
+            "name": "set_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Set Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRenameBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetRenamed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Delete Set",
+        "operationId": "delete_set_api_organize_sets__set_id__delete",
+        "parameters": [
+          {
+            "name": "set_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Set Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetDeleted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/orders": {
+      "post": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Create Item Order",
+        "operationId": "create_item_order_api_organize_orders_post",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemOrderCreateParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/orders/{order_id}/place": {
+      "post": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Place In Item Order",
+        "operationId": "place_in_item_order_api_organize_orders__order_id__place_post",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemOrderPlaceBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryPlaced"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/orders/entries/{entry_id}": {
+      "delete": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Remove From Item Order",
+        "operationId": "remove_from_item_order_api_organize_orders_entries__entry_id__delete",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entry Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryRemoved"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/orders/{order_id}": {
+      "delete": {
+        "tags": [
+          "organize"
+        ],
+        "summary": "Delete Item Order",
+        "operationId": "delete_item_order_api_organize_orders__order_id__delete",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDeleted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/formats": {
       "get": {
         "tags": [
@@ -9077,6 +9775,195 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TrainedModelInspector"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/training/start-sheet": {
+      "get": {
+        "tags": [
+          "training"
+        ],
+        "summary": "The start sheet: every place a training run could go",
+        "description": "This Mac, Hugging Face and the cluster, each with the time and cost of this project's newest finished training\nthere (null where it never trained there) and whether the app's places allow it, with the refusal in words when\nnot. Nothing is started.",
+        "operationId": "training_start_sheet_api_training_start_sheet_get",
+        "parameters": [
+          {
+            "name": "recipe",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Recipe"
+            }
+          },
+          {
+            "name": "base_model",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Base Model"
+            }
+          },
+          {
+            "name": "pages",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Pages"
+            }
+          },
+          {
+            "name": "lines",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Lines"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartSheet"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/training/cycle": {
+      "get": {
+        "tags": [
+          "training"
+        ],
+        "summary": "A trained model's cycle: teacher, set, place, cost, score and the switch",
+        "description": "`compute.tune.loop-is-one-visible-cycle`: the six facts from the model's node and the offer waiting for it. 404\nfor a model this project did not train.",
+        "operationId": "trained_model_cycle_api_training_cycle_get",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The model id: kraken-trained-<job> or fichero-trained/<name>.",
+              "title": "Model"
+            },
+            "description": "The model id: kraken-trained-<job> or fichero-trained/<name>."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainedModelCycle"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/training/offers/take": {
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "Take an offered model: the recipe step's card changes and its version goes up by one",
+        "description": "404 when no such offer is open (taken already, or its step left the recipe).",
+        "operationId": "take_trained_model_offer_api_training_offers_take_post",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeOfferParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferTaken"
                 }
               }
             }
@@ -18324,7 +19211,7 @@
           "recipes"
         ],
         "summary": "Model Candidates",
-        "description": "Every candidate for a step's job (a reader's by default; any job a card can name, #5619) for these scripts\nand languages (comma-separated codes or names), from the shipped cards, the models on this Mac (and the\nperson's own Ollama and LM Studio servers), Kraken's model repository and Hugging Face, each as a\ncard saying where it came from and why it is offered, ranked by the rules' fixed order (#5519,\n`source.find.by-need`). The network is never reached inside this call: with `online=true` the search is\nthe open project's Activity job (`search_job`, #5594), and this call answers at once with what the earlier\nsearches kept; a later call lists what the job found. Never searched when this engine works offline. The\nsearch is the step's own (#5668): readers for a reading job, and for another job Hugging Face by that job's\npipeline and Hub tags (`STEP_SEARCHES`); a job with no search of its own says so. With `step` (a step of the open project's recipe), the\nstep's reader now is marked `chosen` and listed first, the person's choice included when the finder would not\nlist it for these answers (#5660 item 8). Each candidate says plainly whether it ships with Fichero, is on this\nMac or can be downloaded, with its size (`availability`). With `period` (\"16th century\", \"1650\u20131700\"), a reader\nmade for it ranks first (#5683). For `read-a-line`, the page readers (Apple Vision, a vision model) are listed\ntoo, the person's to choose with no rule rank: a line step reads Kraken's lines with them, as the bake-off\ncounts them. Refused (422), in words, for an unknown script, language, material or job.",
+        "description": "Every candidate for a step's job (a reader's by default; any job a card can name, #5619) for these scripts\nand languages (comma-separated codes or names), from the shipped cards, the models on this Mac (and the\nperson's own Ollama and LM Studio servers), Kraken's model repository and Hugging Face, each as a\ncard saying where it came from and why it is offered, ranked by the rules' fixed order (#5519,\n`source.find.by-need`). The network is never reached inside this call: with `online=true` the search is\nthe open project's Activity job (`search_job`, #5594), and this call answers at once with what the earlier\nsearches kept; a later call lists what the job found. Never searched when this engine works offline. The\nsearch is the step's own (#5668): readers for a reading job, and for another job Hugging Face by that job's\npipeline and Hub tags (`STEP_SEARCHES`); a job with no search of its own says so. With `step` (a step of the open project's recipe), the\nstep's reader now is marked `chosen` and listed first, the person's choice included when the finder would not\nlist it for these answers (#5660 item 8). Each candidate says plainly whether it ships with Fichero, is on this\nMac or can be downloaded, with its size (`availability`). With `period` (\"16th century\", \"1650\u20131700\"), a reader\nmade for it ranks first (#5683). For `read-a-line`, the page readers (Apple Vision, a vision model) are listed\ntoo, the person's to choose with no rule rank: a line step reads Kraken's lines with them, as the bake-off\ncounts them. With none, `period` is the open project's saved one (#7085). A card whose script, language, material and\nperiod all fit the project is never cut by the per-tier cap of `worth_only`; `worth_only=false` is Show All Models, and\n`q` keeps the candidates whose name, id or short name contains it (any case). Refused (422), in words, for an unknown\nscript, language, material or job.",
         "operationId": "model_candidates_api_recipes_candidates_get",
         "parameters": [
           {
@@ -18424,6 +19311,16 @@
               "type": "boolean",
               "default": false,
               "title": "Worth Only"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "Q"
             }
           }
         ],
@@ -39973,10 +40870,19 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "The font file (font/otf) or its licence (text/plain).",
             "content": {
-              "application/json": {
-                "schema": {}
+              "font/otf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },
@@ -48020,6 +48926,29 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/actions/audit/verify": {
+      "get": {
+        "tags": [
+          "actions",
+          "actions"
+        ],
+        "summary": "Verify Audit Chains",
+        "description": "Walk the project's audit chain and the app's account-audit chain and report each.",
+        "operationId": "verify_audit_chains_api_actions_audit_verify_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditVerificationResponse"
                 }
               }
             }
@@ -56948,6 +57877,49 @@
         "title": "AttributionStep",
         "description": "One actor in a claim attribution chain."
       },
+      "AuditChainStatus": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "ok, ok_legacy, tampered, truncated or anchor_missing"
+          },
+          "checked": {
+            "type": "integer",
+            "title": "Checked",
+            "description": "Rows walked before the walk ended"
+          },
+          "broken_audit_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Broken Audit Id",
+            "description": "The first row that does not verify"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "title": "Reason"
+          },
+          "anchored": {
+            "type": "boolean",
+            "title": "Anchored",
+            "description": "Whether the chain's recorded head and length were compared"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "status",
+          "checked",
+          "anchored"
+        ],
+        "title": "AuditChainStatus",
+        "description": "One audit chain's verification: the walk of its rows, from `verify_audit_chain`."
+      },
       "AuditLogEntry": {
         "properties": {
           "id": {
@@ -57034,6 +58006,30 @@
           "count"
         ],
         "title": "AuditLogResponse"
+      },
+      "AuditVerificationResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "description": "Both chains verify"
+          },
+          "library": {
+            "$ref": "#/components/schemas/AuditChainStatus",
+            "description": "This project's action audit chain"
+          },
+          "app": {
+            "$ref": "#/components/schemas/AuditChainStatus",
+            "description": "The app's account, invite and session audit chain (#5792)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "library",
+          "app"
+        ],
+        "title": "AuditVerificationResponse"
       },
       "AuthIdentityClient": {
         "properties": {
@@ -59340,6 +60336,27 @@
         ],
         "title": "BugReportAttachment"
       },
+      "BugReportRequest": {
+        "properties": {
+          "app_version": {
+            "type": "string",
+            "maxLength": 40,
+            "nullable": true,
+            "title": "App Version",
+            "description": "the app's version, as its About box says it"
+          },
+          "app_build": {
+            "type": "string",
+            "maxLength": 40,
+            "nullable": true,
+            "title": "App Build",
+            "description": "the app's build number"
+          }
+        },
+        "type": "object",
+        "title": "BugReportRequest",
+        "description": "What only the caller knows about itself. The app names its version and build; a caller that is not the app names none."
+      },
       "BuiltInStep": {
         "properties": {
           "step": {
@@ -59898,7 +60915,8 @@
           "quote",
           "work_note",
           "link",
-          "text"
+          "text",
+          "set"
         ],
         "title": "CanvasItemKind",
         "description": "What a standalone (non-document) canvas item IS."
@@ -66641,6 +67659,117 @@
         "title": "CrossLanguageSearchResponse",
         "description": "Cross-language search results."
       },
+      "CycleFacts": {
+        "properties": {
+          "teacher": {
+            "type": "string",
+            "nullable": true,
+            "title": "Teacher"
+          },
+          "set": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Set",
+            "description": "The training set's counts, as the card wrote them."
+          },
+          "place": {
+            "type": "string",
+            "nullable": true,
+            "title": "Place"
+          },
+          "cost": {
+            "type": "number",
+            "nullable": true,
+            "title": "Cost"
+          },
+          "score": {
+            "$ref": "#/components/schemas/CycleScore",
+            "nullable": true
+          },
+          "switch": {
+            "type": "string",
+            "enum": [
+              "offered",
+              "not offered"
+            ],
+            "title": "Switch"
+          }
+        },
+        "type": "object",
+        "required": [
+          "switch"
+        ],
+        "title": "CycleFacts",
+        "description": "The cycle's six facts, in order. Null where the card holds no such fact."
+      },
+      "CycleScore": {
+        "properties": {
+          "policy": {
+            "type": "string",
+            "title": "Policy"
+          },
+          "reader": {
+            "type": "string",
+            "title": "Reader"
+          },
+          "error_per_step": {
+            "type": "number",
+            "title": "Error Per Step"
+          },
+          "range": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Range"
+          },
+          "base": {
+            "$ref": "#/components/schemas/CycleScoreOf"
+          }
+        },
+        "type": "object",
+        "required": [
+          "policy",
+          "reader",
+          "error_per_step",
+          "range",
+          "base"
+        ],
+        "title": "CycleScore",
+        "description": "The landed model's score beside its base's (`compute.tune.scored-against-your-own-pages`)."
+      },
+      "CycleScoreOf": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "error_per_step": {
+            "type": "number",
+            "title": "Error Per Step"
+          },
+          "range": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Range"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "error_per_step",
+          "range"
+        ],
+        "title": "CycleScoreOf",
+        "description": "One model's error per step on the project's held-out pages, with its range (the noise band either side)."
+      },
       "DataIntegrityCheckResponse": {
         "properties": {
           "entity_count": {
@@ -71941,6 +73070,47 @@
         "title": "EntityUpsertRequest",
         "description": "Request to create or update a knowledge entity."
       },
+      "EntryPlaced": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "title": "Entry Id"
+          },
+          "position": {
+            "type": "number",
+            "title": "Position"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "position",
+          "version"
+        ],
+        "title": "EntryPlaced"
+      },
+      "EntryRemoved": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "title": "Entry Id"
+          },
+          "removed": {
+            "type": "boolean",
+            "title": "Removed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "removed"
+        ],
+        "title": "EntryRemoved"
+      },
       "EphemeralCropRequest": {
         "properties": {
           "document_id": {
@@ -73128,6 +74298,37 @@
         ],
         "title": "FileType",
         "description": "Type of source file."
+      },
+      "FiledOrderResponse": {
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "title": "Folder Id"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ids"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "withheld": {
+            "type": "integer",
+            "title": "Withheld"
+          }
+        },
+        "type": "object",
+        "required": [
+          "folder_id",
+          "ids",
+          "total",
+          "withheld"
+        ],
+        "title": "FiledOrderResponse"
       },
       "FindDocumentsAcceptRequest": {
         "properties": {
@@ -77969,6 +79170,154 @@
         ],
         "title": "InvokeActionRequest"
       },
+      "ItemEntryListResponse": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ItemEntryRead"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "withheld": {
+            "type": "integer",
+            "title": "Withheld"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id",
+          "entries",
+          "total",
+          "withheld"
+        ],
+        "title": "ItemEntryListResponse"
+      },
+      "ItemEntryRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "position": {
+            "type": "number",
+            "title": "Position"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "item_id",
+          "position",
+          "version"
+        ],
+        "title": "ItemEntryRead"
+      },
+      "ItemOrderCreateParams": {
+        "properties": {
+          "owner_kind": {
+            "type": "string",
+            "enum": [
+              "set",
+              "group",
+              "folder"
+            ],
+            "title": "Owner Kind"
+          },
+          "owner_id": {
+            "type": "string",
+            "title": "Owner Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Kind",
+            "default": "as-read"
+          },
+          "certainty": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "nullable": true,
+            "title": "Certainty"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "owner_kind",
+          "owner_id",
+          "name"
+        ],
+        "title": "ItemOrderCreateParams"
+      },
+      "ItemOrderPlaceBody": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "after_entry_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "After Entry Id"
+          },
+          "at_end": {
+            "type": "boolean",
+            "title": "At End",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item_id"
+        ],
+        "title": "ItemOrderPlaceBody"
+      },
+      "ItemStates": {
+        "properties": {
+          "items": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "running",
+                "failed"
+              ]
+            },
+            "type": "object",
+            "title": "Items",
+            "description": "document id \u2192 `running` (the engine has work running on it, or on something under it) or `failed`; a document not listed has nothing running or failed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ItemStates",
+        "description": "Which documents have work running or failed now (`activity.indicators.one-source`, #7119)."
+      },
       "JobIdsParams": {
         "properties": {
           "ids": {
@@ -78240,6 +79589,16 @@
             "nullable": true,
             "title": "Display Name"
           },
+          "file_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "File Id"
+          },
+          "file_name": {
+            "type": "string",
+            "nullable": true,
+            "title": "File Name"
+          },
           "model": {
             "type": "string",
             "nullable": true,
@@ -78361,6 +79720,14 @@
             "nullable": true,
             "title": "Summary Unavailable",
             "description": "why `summary` is null for a recipe run that has ended: the summary could not be built just now (the rest of the tree is whole, and a later read tries again); null when the summary is there or the run has not ended"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/TreeTool"
+            },
+            "type": "array",
+            "title": "Tools",
+            "description": "a page's Tools, the model calls it ran, in order (`activity.run.tree-steps-pages-tools`, #7118); empty on a run and a step"
           },
           "children": {
             "items": {
@@ -79307,6 +80674,12 @@
             "nullable": true,
             "title": "Subject Entity Id",
             "description": "Resolved KnowledgeEntity.id when the subject canonical name matches a known entity. Lets the graph view do an O(1) lookup instead of name matching at render time."
+          },
+          "object_entity_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Object Entity Id",
+            "description": "KnowledgeEntity.id of the object, set when the statement is written and the object's text is a known name. Null when the object is a literal or no name matched."
           },
           "predicate_verb": {
             "type": "string",
@@ -81446,6 +82819,61 @@
         "title": "LineLeftOutResult",
         "description": "A line left out by a Reader edit: its version before and after, which undo restores."
       },
+      "LinkEvidence": {
+        "properties": {
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "recognizer",
+              "model",
+              "unknown"
+            ],
+            "title": "Source Kind",
+            "default": "person"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Source",
+            "default": ""
+          },
+          "method_version": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true,
+            "title": "Method Version"
+          },
+          "score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "nullable": true,
+            "title": "Score"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true,
+            "title": "Reason"
+          },
+          "from_segment_id": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true,
+            "title": "From Segment Id"
+          },
+          "to_segment_id": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true,
+            "title": "To Segment Id"
+          }
+        },
+        "type": "object",
+        "title": "LinkEvidence",
+        "description": "Who or what says a link is so (`canvas-organize.link.evidence`): one row of a link's evidence.\n\nStored inside the link's own row, so evidence cannot outlive or part from its link."
+      },
       "LinkListResponse": {
         "properties": {
           "end_id": {
@@ -81506,6 +82934,14 @@
             "type": "string",
             "nullable": true,
             "title": "Note"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/LinkEvidence"
+            },
+            "type": "array",
+            "title": "Evidence",
+            "default": []
           }
         },
         "type": "object",
@@ -81668,6 +83104,11 @@
             "nullable": true,
             "title": "Eta Basis",
             "description": "what `seconds_left` rests on: \"this run's pace\" (`activity.summary.eta-basis`)"
+          },
+          "failure": {
+            "$ref": "#/components/schemas/RunFailure",
+            "nullable": true,
+            "description": "a recipe run parked on a step whose run paused for a cause (no credit, a refused key, a rate limit, memory): that run's failure, named for the stage, with what to do and the buttons; null for any other block"
           },
           "cost_usd": {
             "type": "number",
@@ -84412,6 +85853,53 @@
         "title": "ModelMadeGlobal",
         "description": "A project's model copied into the engine's global store: every project can now use it."
       },
+      "ModelOffer": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words"
+          },
+          "noise_band": {
+            "type": "number",
+            "title": "Noise Band"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "policy": {
+            "type": "string",
+            "title": "Policy"
+          },
+          "table": {
+            "items": {
+              "$ref": "#/components/schemas/OfferedModelRow"
+            },
+            "type": "array",
+            "title": "Table"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "model",
+          "words",
+          "noise_band",
+          "pages",
+          "policy",
+          "table"
+        ],
+        "title": "ModelOffer",
+        "description": "A trained model that beat the step's reader past the noise band, offered with the A/B table."
+      },
       "ModelProfile": {
         "properties": {
           "id": {
@@ -86820,6 +88308,57 @@
         "title": "OCRGeometryResult",
         "description": "Normalized OCR/transcription text plus geometry records."
       },
+      "OfferTaken": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The recipe's version after the take."
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "model",
+          "version"
+        ],
+        "title": "OfferTaken"
+      },
+      "OfferedModelRow": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "current",
+              "trained"
+            ],
+            "title": "Role"
+          },
+          "error_per_step": {
+            "type": "number",
+            "title": "Error Per Step"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "role",
+          "error_per_step"
+        ],
+        "title": "OfferedModelRow"
+      },
       "OmittedSegment": {
         "properties": {
           "segment_id": {
@@ -86906,6 +88445,75 @@
         ],
         "title": "OpenLibraryHandlesResponse",
         "description": "Response from GET /api/registry/open \u2014 live backend library handles."
+      },
+      "OrderCreated": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id"
+        ],
+        "title": "OrderCreated"
+      },
+      "OrderDeleted": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id",
+          "deleted"
+        ],
+        "title": "OrderDeleted"
+      },
+      "OrderRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "owner_kind": {
+            "type": "string",
+            "title": "Owner Kind"
+          },
+          "owner_id": {
+            "type": "string",
+            "title": "Owner Id"
+          },
+          "entry_count": {
+            "type": "integer",
+            "title": "Entry Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "owner_kind",
+          "owner_id",
+          "entry_count"
+        ],
+        "title": "OrderRead"
       },
       "OrphanCleanupResponse": {
         "properties": {
@@ -91243,14 +92851,12 @@
             "title": "Sources"
           },
           "date": {
-            "type": "string",
-            "nullable": true,
-            "title": "Date"
+            "$ref": "#/components/schemas/ReadableDate",
+            "nullable": true
           },
           "place": {
-            "type": "string",
-            "nullable": true,
-            "title": "Place"
+            "$ref": "#/components/schemas/ReadablePlace",
+            "nullable": true
           }
         },
         "type": "object",
@@ -91266,6 +92872,64 @@
         ],
         "title": "ReadableClause",
         "description": "One unit of a sentence: the statements it says and where its text sits in the paragraph."
+      },
+      "ReadableDate": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "level": {
+            "type": "string",
+            "title": "Level"
+          },
+          "basis": {
+            "type": "string",
+            "nullable": true,
+            "title": "Basis"
+          },
+          "as_written": {
+            "type": "string",
+            "nullable": true,
+            "title": "As Written"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "level"
+        ],
+        "title": "ReadableDate",
+        "description": "A clause's date as said: its text, the level it is said at, the basis it was read on and the form written on the page."
+      },
+      "ReadablePlace": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "basis": {
+            "type": "string",
+            "nullable": true,
+            "title": "Basis"
+          },
+          "entity_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Entity Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "label"
+        ],
+        "title": "ReadablePlace",
+        "description": "A clause's place as said: its text, the name read, the basis it was read on and the entity that name opens, when known."
       },
       "ReadableSegment": {
         "properties": {
@@ -91392,6 +93056,84 @@
           "agreement"
         ],
         "title": "ReaderSimilarity"
+      },
+      "ReadingBandBound": {
+        "properties": {
+          "band": {
+            "type": "string",
+            "enum": [
+              "trusted",
+              "likely",
+              "unsure",
+              "not read"
+            ],
+            "title": "Band"
+          },
+          "lowest": {
+            "type": "number",
+            "title": "Lowest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "band",
+          "lowest"
+        ],
+        "title": "ReadingBandBound",
+        "description": "A band and the lowest probability in it."
+      },
+      "ReadingBands": {
+        "properties": {
+          "calibrated": {
+            "type": "boolean",
+            "title": "Calibrated"
+          },
+          "why": {
+            "type": "string",
+            "nullable": true,
+            "title": "Why"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingWordBand"
+            },
+            "type": "array",
+            "title": "Words"
+          },
+          "fitted_at": {
+            "type": "string",
+            "nullable": true,
+            "title": "Fitted At"
+          },
+          "ece": {
+            "type": "number",
+            "nullable": true,
+            "title": "Ece"
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "title": "Method"
+          },
+          "small_sample": {
+            "type": "boolean",
+            "title": "Small Sample",
+            "default": false
+          },
+          "bounds": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingBandBound"
+            },
+            "type": "array",
+            "title": "Bounds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calibrated"
+        ],
+        "title": "ReadingBands",
+        "description": "A reading's words with their calibrated probability and band (`hands.calib.four-bands-in-the-reader`), worked\nout at read time through the newest fit on the reader's card. The reading's own figures are not changed."
       },
       "ReadingCampaignsResponse": {
         "properties": {
@@ -91905,6 +93647,10 @@
             "nullable": true,
             "title": "Char Positions"
           },
+          "bands": {
+            "$ref": "#/components/schemas/ReadingBands",
+            "nullable": true
+          },
           "read_from_rendition_id": {
             "type": "string",
             "nullable": true,
@@ -92066,6 +93812,51 @@
           "flavor"
         ],
         "title": "ReadingStarted"
+      },
+      "ReadingWordBand": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "title": "End"
+          },
+          "raw": {
+            "type": "number",
+            "title": "Raw"
+          },
+          "probability": {
+            "type": "number",
+            "title": "Probability"
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "trusted",
+              "likely",
+              "unsure",
+              "not read"
+            ],
+            "title": "Band"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "start",
+          "end",
+          "raw",
+          "probability",
+          "band"
+        ],
+        "title": "ReadingWordBand",
+        "description": "One word of a reading: where it is in `content` (`start` to `end`), its raw figure, its probability and its band."
       },
       "ReasonsABRequest": {
         "properties": {
@@ -94111,6 +95902,58 @@
         ],
         "title": "RelatedDocumentsResponse",
         "description": "One row of GET /api/documents/{doc_id}/related \u2014 another document\nrelated via shared knowledge-graph entities and/or semantic\nsimilarity (#4120). Lives here (not route-local) so the envelope is\nfully typed in the OpenAPI spec and the generated Swift client."
+      },
+      "RelationRead": {
+        "properties": {
+          "from_kind": {
+            "type": "string",
+            "title": "From Kind"
+          },
+          "from_id": {
+            "type": "string",
+            "title": "From Id"
+          },
+          "to_kind": {
+            "type": "string",
+            "title": "To Kind"
+          },
+          "to_id": {
+            "type": "string",
+            "title": "To Id"
+          },
+          "link_type": {
+            "type": "string",
+            "title": "Link Type"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "rolled_up": {
+            "type": "boolean",
+            "title": "Rolled Up"
+          },
+          "link_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Link Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from_kind",
+          "from_id",
+          "to_kind",
+          "to_id",
+          "link_type",
+          "count",
+          "rolled_up",
+          "link_ids"
+        ],
+        "title": "RelationRead",
+        "description": "Links between two ends, a segment's rolled up to its page, with how many were folded in."
       },
       "RelativePlace": {
         "properties": {
@@ -97621,6 +99464,64 @@
         ],
         "title": "ScheduleRunResponseList"
       },
+      "ScopeRelationsResponse": {
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "title": "Folder Id"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/RelationRead"
+            },
+            "type": "array",
+            "title": "Links"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/SetRead"
+            },
+            "type": "array",
+            "title": "Sets"
+          },
+          "sets_total": {
+            "type": "integer",
+            "title": "Sets Total"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/OrderRead"
+            },
+            "type": "array",
+            "title": "Orders"
+          },
+          "orders_total": {
+            "type": "integer",
+            "title": "Orders Total"
+          },
+          "withheld": {
+            "type": "integer",
+            "title": "Withheld"
+          }
+        },
+        "type": "object",
+        "required": [
+          "folder_id",
+          "links",
+          "total",
+          "sets",
+          "sets_total",
+          "orders",
+          "orders_total",
+          "withheld"
+        ],
+        "title": "ScopeRelationsResponse",
+        "description": "One page of each list: `limit` and `offset` apply to links, sets and orders alike."
+      },
       "ScopeTemplate": {
         "properties": {
           "columns": {
@@ -97942,6 +99843,12 @@
             "nullable": true,
             "title": "Subject Entity Id",
             "description": "Resolved KnowledgeEntity.id when the subject canonical name matches a known entity. Lets the graph view do an O(1) lookup instead of name matching at render time."
+          },
+          "object_entity_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Object Entity Id",
+            "description": "KnowledgeEntity.id of the object, set when the statement is written and the object's text is a known name. Null when the object is a literal or no name matched."
           },
           "predicate_verb": {
             "type": "string",
@@ -99170,6 +101077,11 @@
             "type": "string",
             "nullable": true,
             "title": "Line Progression"
+          },
+          "orientation": {
+            "type": "number",
+            "nullable": true,
+            "title": "Orientation"
           }
         },
         "additionalProperties": false,
@@ -99409,6 +101321,14 @@
             },
             "type": "array",
             "title": "Merged From",
+            "default": []
+          },
+          "representations": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentRepresentation"
+            },
+            "type": "array",
+            "title": "Representations",
             "default": []
           }
         },
@@ -100096,6 +102016,11 @@
             "nullable": true,
             "title": "Line Progression"
           },
+          "orientation": {
+            "type": "number",
+            "nullable": true,
+            "title": "Orientation"
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -100243,6 +102168,85 @@
           "segments"
         ],
         "title": "SegmentReparentParams"
+      },
+      "SegmentRepresentation": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "title": "Reason"
+          },
+          "version": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Version"
+          },
+          "provenance_kind": {
+            "$ref": "#/components/schemas/ProvenanceKind",
+            "nullable": true
+          },
+          "produced_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Produced By"
+          },
+          "source_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Source Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "title": "Created At"
+          },
+          "text": {
+            "type": "string",
+            "nullable": true,
+            "title": "Text"
+          },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "title": "Language"
+          },
+          "script": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script"
+          },
+          "level": {
+            "type": "string",
+            "nullable": true,
+            "title": "Level"
+          },
+          "href": {
+            "type": "string",
+            "nullable": true,
+            "title": "Href"
+          },
+          "media_type": {
+            "type": "string",
+            "nullable": true,
+            "title": "Media Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "available"
+        ],
+        "title": "SegmentRepresentation",
+        "description": "One representation of a segment that the caller asked for, or the reason it cannot be given."
       },
       "SegmentRestoreVersionBody": {
         "properties": {
@@ -100750,6 +102754,11 @@
             "nullable": true,
             "title": "Line Progression"
           },
+          "orientation": {
+            "type": "number",
+            "nullable": true,
+            "title": "Orientation"
+          },
           "deleted": {
             "type": "boolean",
             "title": "Deleted",
@@ -100977,6 +102986,69 @@
         ],
         "title": "SetAttributesResponse"
       },
+      "SetCreateParams": {
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "title": "Folder Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Label"
+          },
+          "set_kind": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Set Kind"
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 32,
+            "nullable": true,
+            "title": "Color"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "folder_id",
+          "label",
+          "set_kind"
+        ],
+        "title": "SetCreateParams"
+      },
+      "SetCreated": {
+        "properties": {
+          "set_id": {
+            "type": "string",
+            "title": "Set Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "set_id"
+        ],
+        "title": "SetCreated"
+      },
+      "SetDeleted": {
+        "properties": {
+          "set_id": {
+            "type": "string",
+            "title": "Set Id"
+          },
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "set_id",
+          "deleted"
+        ],
+        "title": "SetDeleted"
+      },
       "SetDifferenceResponse": {
         "properties": {
           "field_name": {
@@ -101044,6 +103116,85 @@
         ],
         "title": "SetLibraryRoleRequest",
         "description": "Typed body for ``PUT /api/authz/members`` \u2014 assign/change a library role.\n\nA typed OpenAPI surface over the ``acl.set`` registry action so the Swift\nclient gets a generated method instead of hand-rolling ``/actions/invoke``."
+      },
+      "SetRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "set_kind": {
+            "type": "string",
+            "title": "Set Kind"
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "title": "Color"
+          },
+          "folder_id": {
+            "type": "string",
+            "title": "Folder Id"
+          },
+          "member_count": {
+            "type": "integer",
+            "title": "Member Count"
+          },
+          "member_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Member Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "set_kind",
+          "folder_id",
+          "member_count",
+          "member_ids"
+        ],
+        "title": "SetRead"
+      },
+      "SetRenameBody": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "title": "SetRenameBody"
+      },
+      "SetRenamed": {
+        "properties": {
+          "set_id": {
+            "type": "string",
+            "title": "Set Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "set_id",
+          "label"
+        ],
+        "title": "SetRenamed"
       },
       "SettingResolution": {
         "properties": {
@@ -104043,6 +106194,21 @@
             "title": "Segments",
             "description": "run `steps` on these segments alone (regions, lines, words), as the segment context menu's Run Step does (`segment-actions.run-step-on-selection`, #6069); a step that works on pages is refused in words; never with `folder_id`, `documents` or `first_pages`"
           },
+          "input_reading": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true,
+            "title": "Input Reading",
+            "description": "with `segments`: the reading their text is taken from, `current` (the default), a reading level (`modernised`) or a run or reading id; a segment without it is left out and counted, and a selection where none has it is refused (`segment-actions.input-reading-is-chosen-and-says-what-it-read`, #7112)"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "^[^/\\s]+/\\S+$",
+            "nullable": true,
+            "title": "Model",
+            "description": "`provider/model` the run's workflow steps use instead of the recipe's pin, as the run sheet chooses it (`segment-actions.run-sheet-from-the-outline`, #7112); a cloud model still follows the project's cloud rule and caps"
+          },
           "run_cap_usd": {
             "type": "number",
             "minimum": 0.0,
@@ -104238,6 +106404,104 @@
         ],
         "title": "StartRun",
         "description": "One card Start runs, in order: a shipped workflow, a check run, or the project's synced folder."
+      },
+      "StartSheet": {
+        "properties": {
+          "recipe": {
+            "type": "string",
+            "title": "Recipe"
+          },
+          "base_model": {
+            "type": "string",
+            "title": "Base Model"
+          },
+          "set": {
+            "$ref": "#/components/schemas/StartSheetSet"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/StartSheetPlace"
+            },
+            "type": "array",
+            "title": "Places"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipe",
+          "base_model",
+          "set",
+          "places"
+        ],
+        "title": "StartSheet",
+        "description": "`compute.tune.start-sheet`: the recipe, the base model, the set's size and every place the run could go."
+      },
+      "StartSheetPlace": {
+        "properties": {
+          "place": {
+            "type": "string",
+            "enum": [
+              "this-mac",
+              "huggingface",
+              "acenet"
+            ],
+            "title": "Place"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "The person's word for the place."
+          },
+          "cost_usd": {
+            "type": "number",
+            "nullable": true,
+            "title": "Cost Usd",
+            "description": "Measured: the running phase at the hardware's price. Null: never trained there, or no price by the hour."
+          },
+          "minutes": {
+            "type": "number",
+            "nullable": true,
+            "title": "Minutes",
+            "description": "Measured: from preparing the set to the model landed. Null: never trained there."
+          },
+          "allowed": {
+            "type": "boolean",
+            "title": "Allowed",
+            "description": "Whether the app's places allow pages to go there."
+          },
+          "refusal": {
+            "type": "string",
+            "nullable": true,
+            "title": "Refusal",
+            "description": "Why not, in words, when not allowed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "place",
+          "label",
+          "allowed"
+        ],
+        "title": "StartSheetPlace",
+        "description": "One place a training run could go, with what this project's newest finished training there took."
+      },
+      "StartSheetSet": {
+        "properties": {
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "lines": {
+            "type": "integer",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pages",
+          "lines"
+        ],
+        "title": "StartSheetSet"
       },
       "StartWorkflow": {
         "properties": {
@@ -104903,6 +107167,12 @@
             "format": "date-time",
             "nullable": true,
             "title": "Started At"
+          },
+          "folder": {
+            "type": "string",
+            "nullable": true,
+            "title": "Folder",
+            "description": "a held synced folder read: the folder's name, never its path"
           }
         },
         "type": "object",
@@ -105355,6 +107625,30 @@
         },
         "type": "object",
         "title": "TailnetOfferResponse"
+      },
+      "TakeOfferParams": {
+        "properties": {
+          "step_id": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Step Id",
+            "description": "The recipe step the model was offered for."
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "description": "The offered model's id."
+          }
+        },
+        "type": "object",
+        "required": [
+          "step_id",
+          "model"
+        ],
+        "title": "TakeOfferParams"
       },
       "TakenOutStep": {
         "properties": {
@@ -107186,6 +109480,27 @@
         "title": "TrainedModel",
         "description": "A model trained in this project, a row under This Mac \u203a Trained here (`models.trained.are-rows`)."
       },
+      "TrainedModelCycle": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/CycleFacts"
+          },
+          "offer": {
+            "$ref": "#/components/schemas/ModelOffer",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "facts"
+        ],
+        "title": "TrainedModelCycle"
+      },
       "TrainedModelInspector": {
         "properties": {
           "id": {
@@ -108568,6 +110883,69 @@
         "title": "TreeReader",
         "description": "One reader of a reading stage, as the Activity row names it (#6134): `sentence` is the text to show as it stands."
       },
+      "TreeTool": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "nullable": true,
+            "title": "Tool",
+            "description": "the tool's name in its step (\"Read Lines\"); null when the call did not record one"
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "title": "Model"
+          },
+          "model_origin": {
+            "type": "string",
+            "enum": [
+              "teacher",
+              "distilled",
+              "fine-tuned",
+              "shipped"
+            ],
+            "nullable": true,
+            "title": "Model Origin",
+            "description": "what kind of model ran; null when the call did not record it"
+          },
+          "error_rate": {
+            "type": "number",
+            "nullable": true,
+            "title": "Error Rate",
+            "description": "the model's measured error (CER, or the job's measure); null when it has none"
+          },
+          "error_measure": {
+            "type": "string",
+            "nullable": true,
+            "title": "Error Measure",
+            "description": "what `error_rate` measures (\"CER\")"
+          },
+          "seconds": {
+            "type": "number",
+            "nullable": true,
+            "title": "Seconds"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens",
+            "default": 0
+          },
+          "cost_usd": {
+            "type": "number",
+            "nullable": true,
+            "title": "Cost Usd",
+            "description": "null unless the call is priced"
+          },
+          "place": {
+            "type": "string",
+            "nullable": true,
+            "title": "Place"
+          }
+        },
+        "type": "object",
+        "title": "TreeTool",
+        "description": "One Tool a page ran (`activity.run.tree-steps-pages-tools`, #7118): a model call, as its record says it."
+      },
       "TriangleRow": {
         "properties": {
           "entity_id": {
@@ -109195,8 +111573,18 @@
           },
           "note": {
             "type": "string",
+            "maxLength": 500,
             "nullable": true,
             "title": "Note"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/LinkEvidence"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "nullable": true,
+            "title": "Evidence"
           }
         },
         "additionalProperties": false,
@@ -111895,6 +114283,12 @@
             },
             "type": "array",
             "title": "Ids"
+          },
+          "input_reading": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true,
+            "title": "Input Reading"
           }
         },
         "type": "object",

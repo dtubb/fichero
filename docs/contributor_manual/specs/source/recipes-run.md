@@ -47,7 +47,7 @@ It lives in the recipe runner (`fichero-server/src/fichero_server/recipes/runner
 `FIRST_REASON`, `READING_FIRST_REASON`, `release_idle_models`, `_wait_for_lane_blocking`), the throttle
 (`fichero-server/src/fichero_server/execution/throttle.py`: `memory_short`, `paging_now_on_this_mac`,
 `footprint_bytes`, `peak_rss_bytes`, `decide`), Kraken's page gate (`fichero-server/src/fichero_server/llm/kraken_runtime.py`:
-`pages_at_once`, `page_fan_out`, `PAGES_AT_ONCE_GATE_5929`, `IDLE_RELEASE_SECONDS`), the DuckDB budget
+`pages_at_once`, `page_fan_out`, `PAGES_AT_ONCE_GATE_5929`, `MODEL_IDLE_GRACE_SECONDS`), the DuckDB budget
 (`fichero-server/src/fichero_server/core/duckdb_session.py` `apply_memory_limit`), the derivative queue
 (`fichero-server/src/fichero_server/importers/derivatives.py` `EMBED_KIND`, `NLP_KIND`) and the run's
 account (`fichero-server/src/fichero_server/workflows/run_account.py` `engine_peak_memory_bytes`). The
@@ -687,6 +687,12 @@ The behaviours:
   its baseline with a box drawn round it, so it is still read; the count of such lines is kept on the page's
   run and shown in the summary ("3 lines had no outline; boxed from their baselines"). No line Kraken found
   is dropped without a word. Tests: `fichero-server/tests/unit/llm/test_kraken_line_without_outline_is_boxed_6673.py`. Built: the count is on the page's call log and the geometry's `lines_without_outline`.
+- `recipes-run.kraken.line-cap-said` — **[OK]** (#6752) Kraken's line finder drops skeletons past 400 endpoints, so a
+  dense page comes back with 181-202 lines whatever its height. A page that comes back with 180 or more lines says so on
+  its call log ("202 lines found; Kraken stops at about 200 per page, so a dense page may have lost lines"). Tests:
+  `fichero-server/tests/unit/llm/test_kraken_line_cap_is_said_6752.py`.
+- `recipes-run.kraken.dense-pages-cut-first` — **[GAP]** (#6752) a dense page is cut into regions or tiles before its
+  lines are found, so the cap is not reached; until then the note above is all there is.
 - `recipes-run.kraken.reliability-measured` — **[GAP]** (#6673) Kraken's own reliability is measured, not
   assumed: a trial of 100 pages (the test corpora) on the M4 overnight, Kraken steps only, records per page
   the time, lines found, lines without an outline and any failure; the numbers go in this section.
@@ -1107,6 +1113,12 @@ with a reader installed, Kraken segment on a real-size page on the 8 GB Mac, and
 
 The quiet re-measure is a manager step on a measuring Mac (the figures go into section 14's table); the reader list and
 the paused word are engine work. The word waits on the pause lane's proposal (`recipes-run.control.paused-reads-one-word`).
+
+#### Step 6.4 — owed behaviours no step listed: failure in words, one step on a folder or file, Kraken's measured reliability (#6212, #7036, #6673)
+- Behaviours: `recipes-run.engine.failure-in-words-no-raw-text`, `recipes-run.journey.run-one-step-on-a-folder-or-file`, `recipes-run.kraken.reliability-measured`
+- Tests: the Test line of each behaviour above
+- Depends on: 6.3
+- Size: M
 
 ## Test matrix
 

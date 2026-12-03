@@ -215,13 +215,19 @@ nonisolated enum ProviderKeyStore {
         }
     }
 
+    struct EngineSupplyKey {
+        let provider: String
+        let migration: MigrationOutcome
+        let key: String?
+    }
+
     /// Every candidate provider's key for the engine, a legacy engine-written item adopted first
     /// (#4534). Synchronous keychain calls, one pair per provider: call it OFF the main actor (#5265),
     /// or a slow or locked keychain freezes the app at every connect.
-    static func keysForEngineSupply() -> [(provider: String, migration: MigrationOutcome, key: String?)] {
+    static func keysForEngineSupply() -> [EngineSupplyKey] {
         candidateProviders.map { provider in
             let migration = migrateFromLegacyIfNeeded(provider: provider)
-            return (provider, migration, key(for: provider))
+            return EngineSupplyKey(provider: provider, migration: migration, key: key(for: provider))
         }
     }
 

@@ -35,7 +35,8 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
-from typing import Any, Optional
+from collections.abc import Mapping
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -99,6 +100,42 @@ from fichero_server.core.off_loop import off_loop
 router = APIRouter(prefix="/segments")
 
 
+BandName = Literal["trusted", "likely", "unsure", "not read"]
+
+
+class ReadingWordBand(BaseModel):
+    """One word of a reading: where it is in `content` (`start` to `end`), its raw figure, its probability and its band."""
+
+    text: str
+    start: int
+    end: int
+    raw: float
+    probability: float
+    band: BandName
+
+
+class ReadingBandBound(BaseModel):
+    """A band and the lowest probability in it."""
+
+    band: BandName
+    lowest: float
+
+
+class ReadingBands(BaseModel):
+    """A reading's words with their calibrated probability and band (`hands.calib.four-bands-in-the-reader`), worked
+    out at read time through the newest fit on the reader's card. The reading's own figures are not changed."""
+
+    calibrated: bool
+    #: When not calibrated, a reason code the app words: `not_calibrated` or `no_character_confidences`.
+    why: str | None = None
+    words: list[ReadingWordBand] = Field(default_factory=list)
+    fitted_at: str | None = None
+    ece: float | None = None
+    method: str | None = None
+    small_sample: bool = False
+    bounds: list[ReadingBandBound] = Field(default_factory=list)
+
+
 class ReadingRead(BaseModel):
     """One reading, read either from the representation table or from an
     artifact. The caller cannot tell which — `source.one-store`."""
@@ -126,6 +163,8 @@ class ReadingRead(BaseModel):
     machine_confidence: float | None = None
     char_confidences: list[float] | None = None
     char_positions: list[float] | None = None
+    #: Set only on the readings list, for a reading with character confidences.
+    bands: ReadingBands | None = None
     read_from_rendition_id: str | None = None
     guideline: str | None = None
     corrects_representation_id: str | None = None
@@ -435,11 +474,21 @@ def counting_texts(db: Database, rows: list[Segment], kind: str = "transcription
     return {segment_id: reading.content for segment_id, reading in counting_readings(db, rows, kind).items()}
 
 
+def _counting_at_level(level: str) -> Any:
+    """`counting_of_kind_filter`, narrowed to the answer at `level`."""
+    def answer(db: Database, segment_id: str, items: list[ReadingRead], kind: str, **kwargs: Any) -> CountingAnswer | None:
+        return counting_by_kind_and_level(db, segment_id, items, **kwargs).get((reading_kind_filter(kind)[0], counting_level(level)))
+    return answer
+
+
 def counting_answers(
-    db: Database, rows: list[Segment], kind: str = "transcription",
+    db: Database, rows: list[Segment], kind: str = "transcription", level: str | None = None,
 ) -> dict[str, tuple[ReadingRead, CountingAnswer | None]]:
     """Each row's COUNTING reading AND why it counts, for a row with any reading of `kind` (#6451). Where NONE counts the answer is
     None and the reading is the newest person's (else the newest), so a label can name it ("N readings, none chosen").
+
+    `level` asks for the reading that counts AT that level (`counting_by_kind_and_level`) instead of the kind's: a row with no
+    reading at the level has no answer (#7112).
 
     `counting_readings` is this, narrowed to the rows where one counts. By segment id, for a list of rows at once (#5139).
 
@@ -454,7 +503,9 @@ def counting_answers(
     if not ids:
         return {}
     by_segment: dict[str, list[ReadingRead]] = {}
+    rep_rows: dict[str, list[ContentRepresentation]] = {}
     for rep_row in db.query_in(ContentRepresentation, "segment_id", ids):
+        rep_rows.setdefault(rep_row.segment_id, []).append(rep_row)
         if matches_kind_filter(rep_row, kind):
             by_segment.setdefault(rep_row.segment_id, []).append(_reading_read_from_row(rep_row))
     if not by_segment:
@@ -464,14 +515,29 @@ def counting_answers(
     for choice in db.query_in(ReadingChoice, "segment_id", list(by_segment)):
         choices.setdefault(choice.segment_id, []).append(choice)
     texts: dict[str, tuple[ReadingRead, CountingAnswer | None]] = {}
-    retired_memo: dict[tuple[str, str], set[str]] = {}   # a line's words worked out once (#5190)
     pass_of = {row.id: row.pass_id for row in rows}
+    rows_by_id = {row.id: row for row in rows}   # the rows this list holds: never read again one by one
+    # Every line's retired words (#5190) worked out at once, before the loop: line by line it was four queries a line.
+    want_kind, _want_level = reading_kind_filter(kind)
+    parent_ids = {
+        row.parent_segment_id for segment_id in by_segment
+        if (row := rows_by_id.get(segment_id)) is not None and row.kind == "word" and row.parent_segment_id
+    }
+    parents = [rows_by_id[i] for i in parent_ids if i in rows_by_id]
+    if missing := [i for i in parent_ids if i not in rows_by_id]:
+        parents += db.query_in(Segment, "id", missing)
+    retired_memo: dict[tuple[str, str], set[str]] = {(row.id, want_kind): set() for row in parents if row.kind != "line"}
+    for line_id, by_word in retired_word_readings_of_lines(
+        db, [row for row in parents if row.kind == "line"], want_kind, rule, rep_rows=rep_rows,
+    ).items():
+        retired_memo[(line_id, want_kind)] = set().union(*by_word.values())
     marked = ground_truth_pass_ids(db, pass_of.values())
     measures = ReadingMeasures(db)
     for segment_id, items in by_segment.items():
-        counted = counting_of_kind_filter(
+        counted = (counting_of_kind_filter if level is None else _counting_at_level(level))(
             db, segment_id, items, kind, rule=rule, choices=choices.get(segment_id, []),
             retired_memo=retired_memo, on_ground_truth=pass_of.get(segment_id) in marked, measures=measures,
+            segment=rows_by_id[segment_id],
         )
         if counted is not None and counted.representation_id is not None:
             texts[segment_id] = (next(i for i in items if i.id == counted.representation_id), counted)
@@ -481,11 +547,26 @@ def counting_answers(
     return texts
 
 
-def counting_readings(db: Database, rows: list[Segment], kind: str = "transcription") -> dict[str, ReadingRead]:
-    """Each row's COUNTING reading of `kind` (see `counting_answers`); a row where none counts is absent."""
+def counting_readings(
+    db: Database, rows: list[Segment], kind: str = "transcription", level: str | None = None,
+) -> dict[str, ReadingRead]:
+    """Each row's COUNTING reading of `kind`, at `level` when given (see `counting_answers`); a row where none counts is absent."""
     return {
-        segment_id: reading for segment_id, (reading, answer) in counting_answers(db, rows, kind).items() if answer is not None
+        segment_id: reading
+        for segment_id, (reading, answer) in counting_answers(db, rows, kind, level).items() if answer is not None
     }
+
+
+def counting_readings_of_every_kind(db: Database, rows: list[Segment]) -> dict[str, dict[str, ReadingRead]]:
+    """Each row's counting reading of EVERY kind this library has, by segment id then kind: `counting_readings` once per kind,
+    so the queries are the kinds' and not the rows' (`segments._counting_readings` is the one-row form)."""
+    from fichero_server.models.readings import reading_kinds
+
+    by_segment: dict[str, dict[str, ReadingRead]] = {}
+    for kind in reading_kinds(db):
+        for segment_id, reading in counting_readings(db, rows, kind).items():
+            by_segment.setdefault(segment_id, {})[kind] = reading
+    return by_segment
 
 
 def _readings_for_live_rows(
@@ -659,17 +740,63 @@ def retired_word_readings(db: Database, line: Segment, kind: str, rule: Any) -> 
     afterwards counts). ⌘Z retracts the line reading, so this answers nothing retired and the words
     count again with nothing about them written.
     """
+    return retired_word_readings_of_lines(db, [line], kind, rule)[line.id]
+
+
+def retired_word_readings_of_lines(
+    db: Database, lines: list[Segment], kind: str, rule: Any, *,
+    rep_rows: Mapping[str, list[ContentRepresentation]] | None = None,
+) -> dict[str, dict[str, set[str]]]:
+    """`retired_word_readings` for every line of a page at once, by line id: the words, the readings, the choices and each
+    pass's as-written order are read once for all of them. Line by line it was four queries a line (484 of a 121-line page's
+    862 queries, perf-optimize 2026-11-27). `rep_rows` are the stored readings a caller already holds, by segment id; the
+    rows of any segment not in it are read here."""
+    if not lines:
+        return {}
+    words_by_line: dict[str, list[Segment]] = {}
+    for row in db.query_in(Segment, "parent_segment_id", [line.id for line in lines]):
+        if row.kind == "word" and row.deleted_at is None:
+            words_by_line.setdefault(row.parent_segment_id, []).append(row)
+    everything = [*lines, *(word for words in words_by_line.values() for word in words)]
+    held = dict(rep_rows or {})
+    if missing := [row.id for row in everything if row.id not in held]:
+        for rep_row in db.query_in(ContentRepresentation, "segment_id", missing):
+            held.setdefault(rep_row.segment_id, []).append(rep_row)
+    # `document_id` is not read when `readings=` is given, so one call serves every document's rows.
+    readings = _readings_for_live_rows(
+        db, everything, lines[0].document_id, {},
+        readings=[rep_row for row in everything for rep_row in held.get(row.id, [])],
+    )
+    choices: dict[str, list[ReadingChoice]] = {}
+    for choice in db.query_in(ReadingChoice, "segment_id", [row.id for row in everything]):
+        if choice.kind == kind:
+            choices.setdefault(choice.segment_id, []).append(choice)
+    sequences: dict[str, dict[str, int] | None] = {}
+    out: dict[str, dict[str, set[str]]] = {}
+    for line in lines:
+        if line.pass_id not in sequences:
+            sequences[line.pass_id] = _as_written_sequence(db, line.pass_id)
+        out[line.id] = _retired_by_word(
+            line, words_by_line.get(line.id, []), readings, choices, sequences[line.pass_id], kind, rule,
+        )
+    return out
+
+
+def _retired_by_word(
+    line: Segment, siblings: list[Segment], readings: Mapping[str, list[ReadingRead]],
+    choices: Mapping[str, list[ReadingChoice]], sequence: dict[str, int] | None, kind: str, rule: Any,
+) -> dict[str, set[str]]:
+    """`retired_word_readings` for one line, from readings and choices (of `kind`) already in hand, by segment id."""
     # The line AS WRITTEN (`source.reading.counts-per-level`): a person's expanded or regularised reading
     # of the line is not an edit of what it says, so it retires no word.
     line_items = [
-        i for i in readings_of_segment(db, line.id)
+        i for i in readings.get(line.id, [])
         if i.kind == kind and counting_level(i.level) == BASE_READING_LEVEL
     ]
     if not line_items:
         return {}
     by_id = {i.id: i for i in line_items}
-    line_choices = [c for c in db.query(ReadingChoice, segment_id=line.id) if c.kind == kind]
-    counted = by_id.get(resolve_counting(rule, line_choices, [_candidate(i) for i in line_items]).representation_id or "")
+    counted = by_id.get(resolve_counting(rule, choices.get(line.id, []), [_candidate(i) for i in line_items]).representation_id or "")
     if counted is None or counted.provenance_kind is not ProvenanceKind.human:
         return {}
     chain: list[str] = []
@@ -681,11 +808,7 @@ def retired_word_readings(db: Database, line: Segment, kind: str, rule: Any) -> 
     chain.reverse()
 
     # The words in the order the page reads them, each with what counted before the edit.
-    siblings = [
-        row for row in db.query(Segment, parent_segment_id=line.id)
-        if row.kind == "word" and row.deleted_at is None
-    ]
-    sequence = _as_written_sequence(db, line.pass_id)
+    siblings = list(siblings)
     if sequence is not None and all(row.id in sequence for row in siblings):
         siblings.sort(key=lambda row: (sequence[row.id], row.id))
     else:
@@ -694,15 +817,14 @@ def retired_word_readings(db: Database, line: Segment, kind: str, rule: Any) -> 
     older_by_word: dict[str, list[ReadingRead]] = {}
     for row in siblings:
         older = [
-            i for i in readings_of_segment(db, row.id)
+            i for i in readings.get(row.id, [])
             if i.kind == kind and counting_level(i.level) == BASE_READING_LEVEL
             and i.created_at < counted.created_at
         ]
         if not older:
             continue
         older_by_word[row.id] = older
-        word_choices = [c for c in db.query(ReadingChoice, segment_id=row.id) if c.kind == kind]
-        answer = resolve_counting(rule, word_choices, [_candidate(i) for i in older])
+        answer = resolve_counting(rule, choices.get(row.id, []), [_candidate(i) for i in older])
         text = next((i.content for i in older if i.id == answer.representation_id), None)
         if text:
             words.append((row.id, text))
@@ -917,6 +1039,21 @@ def _say_who_read(db: Database, items: list[ReadingRead]) -> None:
             item.producer_step = steps[run_id]
 
 
+def _put_bands(items: list[ReadingRead]) -> None:
+    """Each Kraken reading with character confidences gets its words' bands from its reader's newest fit. A reading by
+    another provider gets none: a card is looked up only for a Kraken reader's name."""
+    from fichero_server.training import calibration
+
+    fits: dict[str, dict[str, Any] | None] = {}
+    for item in items:
+        if not item.char_confidences or item.producer_provider != "kraken":
+            continue
+        model = item.producer_model or ""
+        if model not in fits:
+            fits[model] = calibration.latest_word_fit(model)
+        item.bands = ReadingBands(**calibration.word_bands(item.content, item.char_confidences, fits[model]))
+
+
 @router.get("/{segment_id}/readings", response_model=ReadingListResponse)
 async def list_segment_readings(
     segment_id: str,
@@ -934,6 +1071,7 @@ async def list_segment_readings(
     except Exception as exc:
         raise _as_http_error(exc) from exc
     _say_who_read(db, items)
+    await off_loop(_put_bands)(items)  # one card file read per reader
     counting = counting_by_kind(db, segment_id, items)
     if kind is not None:
         # An older kind (`normalized_text`) is answered as the kind at its level, keyed by the kind
@@ -1658,7 +1796,7 @@ def _why_omitted(
 #: 18: a person's check verdict on a machine reading outranks a model's whatever the order (#6327), and `checked`
 #:     (which ranks machine readings, 13) reads the standing verdict, so where a model's later verdict used to
 #:     decide `checked` the counted reading can differ; the bump re-derives every page once.
-DERIVATION_VERSION = 18
+DERIVATION_VERSION = 19
 #: sha256 of the derivation's source (`derivation_source_digest`), pinned beside the version so a
 #: change to the code without a bump fails `test_derivation_version.py`.
 #: Re-pinned without a bump for #5467: the working pass is read through `working_pass`; a page
@@ -1666,7 +1804,9 @@ DERIVATION_VERSION = 18
 #: unconverted result derives nothing the cache stores (`page_text_cache._derives_text`).
 #: Re-pinned without a bump for #5522: a pass whose result the read checker flagged waits to be
 #: chosen. No result carried a flag before #5522, so no cached page's text changes.
-DERIVATION_SOURCE_SHA256 = "642f7411a9a80925fa20a20a82135a3a4c9c737baab723dee0b6ca0297b791be"
+#: Bumped to 19 for #6665: a page read in a named order that nests its lines under a region's entry came back
+#: with empty text; `document_text` now walks the whole order, so those pages derive their text and are re-read once.
+DERIVATION_SOURCE_SHA256 = "828bae121d778ce274dfd1d9b61d7786c0d11ba37af82662c214eff27ae04fb5"
 
 
 def derivation_source_digest() -> str:

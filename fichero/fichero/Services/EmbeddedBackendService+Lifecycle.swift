@@ -28,24 +28,6 @@ extension EmbeddedBackendService {
         return true
     }
 
-    /// Whether a `connectBackend` trigger should ATTACH to the already-established
-    /// app-level connection instead of re-running the connect+auth sequence
-    /// (#3394/#3407). The main WindowGroup's `.task` fires once per window/tab, so
-    /// without this every new window would flip the shared status back to
-    /// `.starting` and re-probe/re-auth — the visible reconnect churn. True only
-    /// when the backend is already connected AND this isn't an explicit Retry
-    /// (`restart`), which must always re-run. Pure so window-lifecycle reuse is
-    /// unit-testable without a live engine.
-    static func shouldReuseExistingConnection(
-        restart: Bool,
-        status: BackendStatus,
-        isBackendReady: Bool
-    ) -> Bool {
-        guard !restart, isBackendReady else { return false }
-        if case .running = status { return true }
-        return false
-    }
-
     // MARK: - Lifecycle
 
     /// Start the embedded backend
@@ -132,10 +114,10 @@ extension EmbeddedBackendService {
 
     #if os(macOS)
     /// `debugExternal`: the engine is deliberately NOT bundled in Debug (the
-    /// embed phase is Release-only, #3042), so we NEVER spawn — adopt a
-    /// developer-run engine on :8765. If nothing is up, fail with the actionable
-    /// start_fichero_server.sh message; the window renders the diagnosis + Retry and the
-    /// app never terminates.
+    /// embed phase is Release-only, #3042). Adopt a developer-run engine; when
+    /// none answers on the socket, run the checkout's start_dev_local_engine.sh
+    /// first (#7104). If it still does not come up, fail with the diagnosis; the
+    /// window renders it + Retry and the app never terminates.
     private func adoptDebugExternalEngine() async throws {
         expectedLaunchNonce = nil
         // Log the ACTUAL transport the app will dial — a hardcoded ":8765" here
@@ -151,6 +133,7 @@ extension EmbeddedBackendService {
         logger.info(
             "DEBUG mode: adopting external engine over \(dialTarget, privacy: .public) (engine not bundled in Debug)"
         )
+        try await startDevLocalEngineIfNoneAnswers()  // #7104
         try requireServedSocket(transportMode: EngineConfig.transportMode)  // #4400
         do {
             try await waitForBackend(timeout: debugExternalReadinessTimeout)

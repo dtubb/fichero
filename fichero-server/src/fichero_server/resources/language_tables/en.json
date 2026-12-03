@@ -4,5 +4,31 @@
   "at": "at",
   "times": "times",
   "prepositions": ["to", "from", "in", "at", "on", "by", "with", "for", "of", "into", "before", "after"],
-  "contractions": {}
+  "contractions": {},
+  "places": {
+    "at": "in {place}",
+    "document": "(in a document drawn up in {place})",
+    "inferred": "in {place} (place inferred)",
+    "relative": "at {place}"
+  },
+  "doubt": {
+    "hedge": ", apparently,",
+    "one_source": "(one source only)",
+    "sources": "({count} sources)",
+    "numbers": ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"],
+    "according_one": "according to one source",
+    "according_other": "according to another"
+  },
+  "dates": {
+    "day": "on {day} {month} {year}",
+    "month": "in {month} {year}",
+    "year": "in {year}",
+    "span": "from {year} to {end_year}",
+    "about": "about {year}",
+    "after": "in or after {year}",
+    "before": "in or before {year}",
+    "inferred": "{date} (date inferred)",
+    "undated": "Undated:",
+    "months": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+  }
 }

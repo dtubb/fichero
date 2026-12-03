@@ -189,6 +189,8 @@ class SegmentRead(BaseModel):
     direction: str | None = None
     #: A region's lines-or-columns succession, as set on it (the Inspector's form reads and sets it).
     line_progression: str | None = None
+    #: Degrees clockwise the text is turned from upright, as set on this segment (`source.segment.text-orientation`).
+    orientation: float | None = None
     #: When the row last changed; None for a provisional segment, which has no row.
     updated_at: datetime | None = None
     source_artifact_id: str | None = None
@@ -766,6 +768,11 @@ class Segment(BaseModel):
     #: is `ttb` text whose columns progress `rtl`; a right-to-left line in a
     #: European book still progresses `ttb`. One field could not say both.
     line_progression: str | None = None
+    #: Degrees clockwise the text is turned from upright, on a line or a region
+    #: (`source.segment.text-orientation`, #7108); None = not stated, which a line
+    #: reads from its region (`effective_orientation`). Not `direction`: that says
+    #: which way the text runs in its own frame, this says how the frame is turned.
+    orientation: float | None = None
 
     is_furniture: bool = False
     #: One mark per segment (#4928): ticked | crossed | struck | none. Set only through `segment.update`.
@@ -977,6 +984,7 @@ def segment_read_from_row(
         script=row.script,
         direction=row.direction,
         line_progression=row.line_progression,
+        orientation=row.orientation,
         updated_at=row.updated_at,
         # The artifact this row's PASS was converted from, when the caller
         # knows it (#4924 review). A segment made from scratch has none and
@@ -1149,6 +1157,7 @@ class SegmentVersion(BaseModel):
     script_meta: dict[str, Any] | None = None
     direction_meta: dict[str, Any] | None = None
     line_progression: str | None = None
+    orientation: float | None = None
     #: True when this snapshot is the state a delete (or a merge's
     #: soft-delete of an absorbed segment) acted on -- "writes a deleted
     #: version" -- never on an ordinary update's snapshot.
@@ -1204,6 +1213,7 @@ class SegmentDeleted(ValueError):
 _VERSIONED_FIELDS = (
     "anchor", "baseline", "kind", "kind_raw", "parent_segment_id", "is_furniture", "mark_state",
     "language", "script", "direction", "language_meta", "script_meta", "direction_meta", "line_progression",
+    "orientation",
 )
 
 
@@ -1232,10 +1242,37 @@ def snapshot_segment_version(
         language=row.language, script=row.script, direction=row.direction,
         language_meta=row.language_meta, script_meta=row.script_meta,
         direction_meta=row.direction_meta, line_progression=row.line_progression,
+        orientation=row.orientation,
     )
     db.save(version)
     row.version += 1
     return version
+
+
+def segments_with_ancestors(db: Any, rows: "list[Segment]") -> "dict[str, Segment]":
+    """`{id: Segment}` for ROWS and every ancestor of them: one IN query per level of the tree,
+    never one per row. Pass the result to `effective_orientation`."""
+    by_id: dict[str, Segment] = {row.id: row for row in rows}
+    wanted = {r.parent_segment_id for r in rows if r.parent_segment_id} - by_id.keys()
+    while wanted:
+        found = db.query_in(Segment, "id", sorted(wanted))
+        by_id.update((row.id, row) for row in found)
+        wanted = {r.parent_segment_id for r in found if r.parent_segment_id} - by_id.keys() - wanted
+    return by_id
+
+
+def effective_orientation(row: "Segment", by_id: "dict[str, Segment]") -> float | None:
+    """The orientation a segment reads with: its own, else the nearest ancestor's that states one
+    (`source.segment.text-orientation`); None when none states one, which lays out as 0.
+    BY_ID is `segments_with_ancestors`'s map; an ancestor missing from it ends the walk."""
+    seen: set[str] = set()
+    current: Segment | None = row
+    while current is not None and current.id not in seen:
+        if current.orientation is not None:
+            return current.orientation
+        seen.add(current.id)
+        current = by_id.get(current.parent_segment_id) if current.parent_segment_id else None
+    return None
 
 
 #: Past this many hops, `resolve_segment` raises rather than keep walking

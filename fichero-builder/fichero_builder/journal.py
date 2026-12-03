@@ -7,9 +7,11 @@ import contextlib
 import fcntl
 import json
 import os
+import re
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from fichero_builder import client
@@ -42,6 +44,60 @@ def append(event: str, **fields) -> dict:
 def read() -> list[dict]:
     p = path()
     return [json.loads(line) for line in p.read_text().splitlines() if line.strip()] if p.exists() else []
+
+
+_CACHED: dict = {}  # path -> [inode, bytes read, rows, first bytes]
+_CACHED_LOCK = threading.Lock()
+
+
+def _lines(chunk: bytes, end: int, markers: tuple):
+    """The whole lines of chunk[:end]; with markers, only those holding one (found by one regex scan, not a test per line)."""
+    if not markers:
+        yield from chunk[:end].splitlines()
+        return
+    pat, pos = re.compile(b"|".join(re.escape(m) for m in markers)), 0
+    while pos < end and (m := pat.search(chunk, pos, end)):
+        a, b = chunk.rfind(b"\n", 0, m.start()) + 1, chunk.find(b"\n", m.end(), end)
+        b = end if b < 0 else b
+        yield chunk[a:b]
+        pos = b + 1
+
+
+def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = None, markers: tuple = ()) -> list[dict]:
+    """The journal's rows, parsing only the bytes appended since the last call (2026-11-28: the console parsed a 102 MB journal,
+    1.7 s, on every request, and its pages stayed on "loading"). A new file at the path (rotated, replaced) or a shorter one is read
+    again from the start; a line not yet ended is left for the next call; a line that does not parse is skipped. `keep` filters the
+    rows kept (one filter per path and `markers`). `markers`: byte strings; a line holding none of them is skipped before it is parsed
+    (the journal writes `"event": "alert"` with sorted keys), so a reader of a few events scans 120 MB without parsing it. A new list each
+    call; the rows are shared, not to be changed."""
+    p = Path(p or path())
+    ck = str(p) + "".join("|" + m.decode() for m in markers)
+    with _CACHED_LOCK:
+        try:
+            st = p.stat()
+        except OSError:
+            _CACHED.pop(ck, None)
+            return []
+        c = _CACHED.get(ck)
+        with p.open("rb") as f:
+            head = f.read(256)
+            if c is None or c[0] != st.st_ino or st.st_size < c[1] or not head.startswith(c[3][: len(head)]) or len(head) < len(c[3]):
+                c = _CACHED[ck] = [st.st_ino, 0, [], head]  # rewritten in place (a test's write_text) starts over too
+            if st.st_size > c[1]:
+                f.seek(c[1])
+                chunk = f.read(st.st_size - c[1])
+                end = chunk.rfind(b"\n") + 1  # whole lines only
+                for ln in _lines(chunk, end, markers):
+                    if ln.strip():
+                        try:
+                            r = json.loads(ln)
+                        except ValueError:
+                            continue
+                        if isinstance(r, dict) and (keep is None or keep(r)):
+                            c[2].append(r)
+                c[1] += end
+                c[3] = head
+        return list(c[2])
 
 
 def open_intents() -> list[dict]:
@@ -102,6 +158,19 @@ def ladder_slots(n: int) -> list[str]:
 def ladder_slots_known() -> list[str]:
     """Every ladder lock ever used here: a landing that must not pull a pinned copy from under a check probes them all."""
     return sorted({"ladder", *(p.name[:-5] for p in STATE.glob("ladder-*.lock") if p.name[7:-5].isdigit())})
+
+
+def holders(names) -> str:
+    """What holds these locks, from their lock files (`<pid> <what>`, written by the holder), joined by `; `; "" when none says."""
+    out = []
+    for n in names:
+        try:
+            text = (STATE / f"{n}.lock").read_text().strip()
+        except OSError:
+            continue
+        if text:
+            out.append(text)
+    return "; ".join(out)
 
 
 HEAVY_ENV = "FICHERO_HEAVY_HELD"  # set for what `builder heavy` runs: it already holds the lock
@@ -178,3 +247,8 @@ def heavy(what: str, yields: bool = False):
         yield
     finally:
         lk.__exit__(None, None, None)
+
+
+def auto_answer(alert_id: str, rule: str, action: str, detail: str) -> None:
+    """An alert answered by a rule, not a person: one `alert-answer` row naming the rule, so the console lists it as resolved."""
+    append("alert-answer", id=alert_id, action=action, ok=True, detail=f"rule {rule}: {detail}", rule=rule)

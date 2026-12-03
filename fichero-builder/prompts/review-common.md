@@ -1,10 +1,11 @@
 COMMON RULES for a review session (Fichero, a macOS/iOS archive app; Python engine fichero-server/, Swift app fichero/, specs docs/contributor_manual/specs/**):
-- Work ONLY in your own git worktree (named in the brief). Edit only docs/contributor_manual/specs/** (and mkdocs.yml nav if you add a page) and your report file. Do NOT change code. Commit spec changes on your branch; the harness lands them. You never push.
+- Work ONLY in your own git worktree (named in the brief). Edit only docs/contributor_manual/specs/** and your report file (a new spec page needs no mkdocs.yml nav line: the contributor manual is not built into the site). Do NOT change code. Commit spec changes on your branch; the harness lands them. You never push.
 - Commit trailers: exactly the ones the brief names. No Co-Authored-By.
 - Public repo: no secrets, no absolute home paths, no hostnames, no archive/collection/person names from the owner's sources, never quote the owner verbatim.
 - Spec style: read AGENTS.md and an existing spec; spec lines have ids and [OK]/[PARTIAL]/[GAP]/[BROKEN] tags; tag by CHECKING THE CODE (cite file/function); every [GAP]/[BROKEN] cites an issue #N. Reuse an existing issue (search the open issues) or tag the line `→ #NEW-n` (n = the number in your Issues list; a search spec may use `#NEW-Sn`). Never a bare `#NEW`. Do not create issues yourself: `builder review approve` files them.
 - The spec's `## Build order` is yours to write: one `#### Step N.M — title` per ranked fix, each with Behaviours, Tests and Size (see an existing spec). The harness adds the issue numbers to the headings.
 - TEST, don't just read: run the existing unit tests for your area, and where useful measure on a SCRATCH engine/library only: set FICHERO_BASE_PATH to a fresh dir under $TMPDIR and use a new scratch library there; NEVER open the owner's libraries or anything *.fichero you did not create. Use at most ~20 real page images, read-only, from the sources folder the brief names. Heavier runs only where the brief says; clean up after.
+- Build on what exists: extend the spec that owns a behaviour, never a new spec for something one covers; fold the agent-work/ plans it supersedes into it; a ranked fix that adds a second path (store, client, view, route, runner) instead of improving or merging the existing one is wrong, so name the existing one and rank the merge.
 - No paid API spend. Local models only.
 - Deliver: (1) the report `review-<area>.md` in the worktree root (it is excluded from commits), with these `##` headings, in this order:
   1. What exists

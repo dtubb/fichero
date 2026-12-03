@@ -226,7 +226,7 @@ struct SidebarView: View {
 // Creation handlers are in SidebarCreationHandlers.swift
 // Import/Delete/Rename actions are in SidebarActions.swift
 // Service observers and data loading are in SidebarObservers.swift
-// Helpers (allCachedItems, selectedItem, rebuildCaches, cachedItem) are in SidebarView+Helpers.swift
+// Helpers (selectedItem, rebuildCaches, cachedItem) are in SidebarView+Helpers.swift
 // View components (sidebarContent, modeContent) are in SidebarView+ViewComponents.swift
 // Selection handling (handleSelection) is in SidebarView+SelectionHandling.swift
 // Environment key (automationRefresh) is in SidebarView+Environment.swift

@@ -49,6 +49,20 @@ def test_the_real_path_with_a_space_survives_into_every_remote_command(tmp_path,
         assert part in inner, part
 
 
+def test_the_build_rung_compiles_ios_after_the_mac_and_not_after_a_red_mac(tmp_path, monkeypatch):
+    """#7183: build_ios runs in the same rung, after the Mac build, on its own derived data; a red Mac build stops before it."""
+    ios = ("xcodebuild", "-scheme", "I", "-derivedDataPath", "y", "build")
+    cfg = check_tool.Config(build=BUILD, build_ios=ios, build_paths=("fichero/",), build_remote=f"imac:{LOGICAL}")
+    fake = Fake(monkeypatch, tmp_path)
+    out = check_tool.build(tmp_path, ["fichero/a.swift"], cfg)
+    assert out["ok"] and len(out["results"]) == 2
+    assert [n for n, _ in fake.argvs if n.startswith("build")] == ["build-sync", "build", "build-sync", "build-ios"]
+    assert f"{REAL}/derived-build-ios" in shlex.split(shlex.split(dict(fake.argvs)["build-ios"][-1])[4])
+    red = Fake(monkeypatch, tmp_path, red="error: x.swift:1:1: boom")
+    check_tool.build(tmp_path, ["fichero/a.swift"], cfg)
+    assert not [n for n, _ in red.argvs if n == "build-ios"]
+
+
 def test_the_probe_quotes_the_configured_base_with_a_space(tmp_path, monkeypatch):
     fake = Fake(monkeypatch, tmp_path)
     cfg = check_tool.Config(build=BUILD, build_remote="imac:/Volumes/My Disk/gate")
@@ -100,3 +114,41 @@ def test_a_streak_already_longer_than_three_on_disk_alerts_once_and_not_again_in
     assert len([x for x in journal.read() if x.get("event") == "alert"]) == 1
     check_tool._remote_build_locked(tmp_path, _cfg(), "imac", REAL, (), "build", False)  # the 7th: still one alert for the streak
     assert len([x for x in journal.read() if x.get("event") == "alert"]) == 1
+
+
+DEFINED_IN_BOTH = ("error: Clang dependency scanning failure: module 'Darwin' is defined in both "
+                   "'/Volumes/Fichero Development/fichero-gate/derived-tests/ModuleCache.noindex/X/Darwin.pcm' and "
+                   "'/Users/dtubb/fichero-gate/derived-tests/ModuleCache.noindex/Y/Darwin.pcm'")
+
+
+def test_a_module_defined_in_both_gate_paths_is_a_stale_cache_and_the_verb_names_it():
+    """2026-11-28 09:34 and 09:58: the daily ios-sim and tests builds said "COULD NOT RUN" with a module cache that held PCMs from
+    the symlinked ~/fichero-gate beside the real /Volumes path. It is a stale cache (cleared, built once more), and the verb says
+    the remote's error, not that the remote is down."""
+    assert check_tool.STALE_CACHE.search(DEFINED_IN_BOTH)
+    why = check_tool.env_red_why({"stdout_tail": "** BUILD FAILED **\n" + DEFINED_IN_BOTH, "stderr_tail": ""})
+    assert why.startswith("error: Clang dependency scanning failure: module 'Darwin' is defined in both"), why
+    assert check_tool.env_red_why({"stderr_tail": "ssh: connect timed out\nbye"}) == "bye"
+
+
+def test_a_jailed_rung_past_its_deadline_is_stopped_by_the_jail_user_when_the_managers_killpg_is_refused(monkeypatch):
+    """2026-11-28 11:13: train-20261128-102821 ended "PermissionError: [Errno 1] Operation not permitted", with no path. A jailed
+    rung runs under root's sudo, which leads its process group, so the manager's killpg at the deadline was refused. Now the jailed
+    user kills the group's processes it owns; with no jail the refusal is raised, as before."""
+    import subprocess
+    import types
+    killed = []
+    jail = types.SimpleNamespace(sudo="sudo", user="fichero-worker", is_self=lambda: False)
+    monkeypatch.setattr(check_tool.os, "killpg", lambda pid, sig: (_ for _ in ()).throw(PermissionError(1, "Operation not permitted")))
+    monkeypatch.setattr(check_tool.subprocess, "run", lambda argv, **k: killed.append(argv) or subprocess.CompletedProcess(argv, 0, "", ""))
+    p = types.SimpleNamespace(pid=4321)
+    check_tool._kill_group(p, jail)
+    assert killed == [["sudo", "-n", "-u", "fichero-worker", "/bin/kill", "-KILL", "--", "-4321"]]
+    with __import__("pytest").raises(PermissionError):
+        check_tool._kill_group(p, None)
+
+
+def test_run_command_stops_a_group_past_its_deadline(tmp_path):
+    import sys
+    r = check_tool.run_command("sleepy", [sys.executable, "-c", "import time; time.sleep(30)"], tmp_path, 0.5, as_jail=False)
+    assert r["timed_out"] and not r["ok"] and r["seconds"] < 20

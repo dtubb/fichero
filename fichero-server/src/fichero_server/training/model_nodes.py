@@ -108,6 +108,7 @@ def _node(model_id: str, kind: str, card: dict[str, Any], *, size_bytes: int | N
         "job_id": card.get("job_id"), "trained_at": card.get("trained_at"), "trained_where": card.get("target"),
         "training_set": _set_counts(card),
         "scores": _latest_scores(evaluations), "evaluations": len(evaluations),
+        "score": card.get("score"), "cost_usd": card.get("cost_usd"),
         "size_bytes": size_bytes, "runs_on": runs_on,
         "licence": card.get("base_licence"), "licence_note": card.get("base_licence_note"),
         "may_publish": card.get("not_for_release") is False, "release_note": card.get("release_note"),

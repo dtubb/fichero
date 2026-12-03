@@ -295,7 +295,7 @@ final class AdaptiveShellPolicyTests: XCTestCase {
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+InspectorContainer.swift"),
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+SidebarLayout.swift"),
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+DetailLayout.swift"),
-            Self.appSource("Views/Shell/ContentView/Layout/ContentView+CompactReader.swift"),
+            Self.appSource("Views/Shell/ContentView/Layout/Compact/ContentView+CompactReader.swift"),
         ].joined(separator: "\n"))
         let workspaceRootSource = try Self.appSource("Views/Library/Workspace/LibraryWorkspaceRoot.swift")
 
@@ -371,11 +371,13 @@ final class AdaptiveShellPolicyTests: XCTestCase {
 
         XCTAssertFalse(sidebarComponentsSource.contains("sidebarFilterBar"),
                        "standalone sidebarFilterBar is gone — filter lives in the bottom toolbar (#4061)")
-        XCTAssertTrue(sidebarBottomToolbarSource.contains("TextField(\"Filter\", text: sidebarFilterText)"),
-                      "sidebar filter TextField lives in the shared bottom toolbar (#4061)")
+        XCTAssertTrue(
+            sidebarBottomToolbarSource.contains("PaneFilterField(text: sidebarFilterText, accessibilityID: \"sidebarFilterField\")"),
+            "the sidebar filter field lives in the shared bottom toolbar (#4061, panes.chrome.one-filter-pattern)")
         XCTAssertTrue(sidebarHelpersSource.contains("var filteredLibraryHeaders: [SidebarItem]"))
         XCTAssertTrue(annotationsSource.contains("annotationFilterBar"))
-        XCTAssertTrue(annotationsSource.contains("TextField(\"Search notes, tags, claim id…\", text: $searchText)"))
+        XCTAssertTrue(annotationsSource.contains("PaneFilterField(text: $searchText"),
+                      "the notes filter is the shared field (panes.chrome.one-filter-pattern)")
     }
 
     func testContentPaneControlsLiveInTopToolbar() throws {
@@ -386,7 +388,7 @@ final class AdaptiveShellPolicyTests: XCTestCase {
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+InspectorContainer.swift"),
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+SidebarLayout.swift"),
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+DetailLayout.swift"),
-            Self.appSource("Views/Shell/ContentView/Layout/ContentView+CompactReader.swift"),
+            Self.appSource("Views/Shell/ContentView/Layout/Compact/ContentView+CompactReader.swift"),
         ].joined(separator: "\n"))
 
         // `contentPaneToolbarContent` is declared in the toolbar file and
@@ -398,11 +400,13 @@ final class AdaptiveShellPolicyTests: XCTestCase {
         // The view-mode picker LEFT the toolbar (Daniel, 2026-08-23): it is
         // the library pane head's lens now.
         XCTAssertFalse(toolbarSource.contains("viewDisplayModeMenu"))
-        // #4360: these became native Toggles, so the call is a binding setter
-        // rather than an inverted-boolean button action. Same invariant: the
-        // pane controls live in the toolbar and drive the pane-visibility API.
-        XCTAssertTrue(toolbarSource.contains("setCanvasPaneVisible("))
-        XCTAssertTrue(toolbarSource.contains("setReadingPaneVisible("))
+        // #6730: Items, Source and Reader have no toolbar buttons; the Workspaces menu and View ▸ Panes carry the
+        // pane toggles, as native Toggles whose binding setter drives the pane-visibility API.
+        XCTAssertFalse(toolbarSource.contains("setCanvasPaneVisible("))
+        XCTAssertFalse(toolbarSource.contains("setReadingPaneVisible("))
+        let toggleMenuSource = try Self.appSource("Views/Shell/ContentView/ContentView+PaneToggleMenu.swift")
+        XCTAssertTrue(toggleMenuSource.contains("setCanvasPaneVisible("))
+        XCTAssertTrue(toggleMenuSource.contains("setReadingPaneVisible("))
         XCTAssertFalse(buildersSource.contains("viewSettings.previewMode = .none"))
     }
 
@@ -412,7 +416,7 @@ final class AdaptiveShellPolicyTests: XCTestCase {
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+InspectorContainer.swift"),
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+SidebarLayout.swift"),
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+DetailLayout.swift"),
-            Self.appSource("Views/Shell/ContentView/Layout/ContentView+CompactReader.swift"),
+            Self.appSource("Views/Shell/ContentView/Layout/Compact/ContentView+CompactReader.swift"),
         ].joined(separator: "\n"))
 
         XCTAssertTrue(buildersSource.contains("PDFReadingView("))
@@ -426,7 +430,7 @@ final class AdaptiveShellPolicyTests: XCTestCase {
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+InspectorContainer.swift"),
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+SidebarLayout.swift"),
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+DetailLayout.swift"),
-            Self.appSource("Views/Shell/ContentView/Layout/ContentView+CompactReader.swift"),
+            Self.appSource("Views/Shell/ContentView/Layout/Compact/ContentView+CompactReader.swift"),
             // The library pane construction moved into the PaneSpec table
             // (pane-system build) — same invariant, new home.
             Self.appSource("Views/Shell/ContentView/Layout/PaneSpec.swift"),
@@ -451,7 +455,7 @@ final class AdaptiveShellPolicyTests: XCTestCase {
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+InspectorContainer.swift"),
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+SidebarLayout.swift"),
             Self.appSource("Views/Shell/ContentView/Layout/ContentView+DetailLayout.swift"),
-            Self.appSource("Views/Shell/ContentView/Layout/ContentView+CompactReader.swift"),
+            Self.appSource("Views/Shell/ContentView/Layout/Compact/ContentView+CompactReader.swift"),
         ].joined(separator: "\n"))
 
         // The sidebar column carries NO background override (Daniel,

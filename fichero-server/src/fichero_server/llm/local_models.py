@@ -1044,8 +1044,10 @@ def _run_download(subject: str, db=None) -> None:
         detail["interrupted"] = rounds
         if rounds > COME_BACK_ROUNDS:
             jobs.save_detail(db, job_id, json.dumps(detail))
-            raise RuntimeError(f"The download of {person} could not finish; try it again when the connection is "
-                               "back.") from broken
+            from fichero_server.llm.failure import KindedFailure
+
+            raise KindedFailure(f"The download of {person} could not finish; try it again when the connection is back.",
+                                "network") from broken
         jobs.save_detail(db, job_id, json.dumps(detail), reason=str(broken))
         jobs.come_back_after(db, job_id, COME_BACK_AFTER_SECONDS)
         raise jobs.JobDeferred(str(broken)) from broken

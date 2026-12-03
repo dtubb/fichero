@@ -31,7 +31,10 @@ extension SidebarView {
                             SidebarBottomToolbar(
                                 itemRegistry: itemRegistry,
                                 deleteItem: handleDeleteSelection,
-                                hasSelection: selectedItem != nil,
+                                // Enabled for what Delete will take, as Edit > Delete is (#6235): a
+                                // project header or the row inherited after a delete is no target.
+                                hasSelection: !sidebarDeleteTargets(
+                                    selectedItems, inheritedSelectionId: deleteState.inheritedSelectionId).isEmpty,
                                 sidebarFilterText: $sidebarFilterText,
                                 knowledgeRowStores: libraryManager.openLibraries.map(\.knowledgeRowCountsStore)
                             )
@@ -144,7 +147,7 @@ extension SidebarView {
                 }
             }
             // No "Shared Libraries" section until a Mac is paired (`sharing.guest.no-section-until-paired`);
-            // File > Connect to Library… is the way in.
+            // File > Connect to Project… is the way in.
             // App-level destinations pinned once at the bottom, not repeated
             // under every library (#1456).
             pinnedGlobalNavigationRows()

@@ -22,6 +22,7 @@ from fichero_server.db.library_paths import nfc_path
 from fichero_server.models.canvas import CanvasItem, CanvasLayout
 from fichero_server.models.editorial import EditorialFact
 from fichero_server.models.hands import HandAttribution
+from fichero_server.models.kg_comments import KgComment
 from fichero_server.models.letterforms import LetterformDescription
 from fichero_server.models.campaigns import Campaign, CampaignMembership, ReadingCampaigns
 from fichero_server.models.hermeneutics import Interpretation
@@ -296,16 +297,22 @@ def require_app_owner(user: Any) -> ResolvedUser:
 
 
 def set_role(*, actor: Any, library: str | Path | None, user: str, role: str):
-    """Owner-only role grant/update helper used by the registry action."""
+    """Owner-only role grant/update helper used by the registry action.
+
+    An owner cannot lower their OWN role, for the reason `remove_role` gives:
+    the sole owner would leave the library with no owner. A second owner can.
+    """
     role = role.strip().lower()
     if role not in VALID_ROLES:
         raise ValueError(f"invalid library role: {role}")
 
-    require_owner(actor, library)
+    resolved_actor = require_owner(actor, library)
     library_path = normalize_library_path(library)
     target_user = resolve_user(user)
     if target_user is None or library_path is None:
         raise ValueError("unknown user or library")
+    if target_user.id == resolved_actor.id and role != ROLE_OWNER:
+        raise AuthorizationError("cannot lower your own library role", required="owner")
     return get_app_db().set_library_role(
         user_id=target_user.id,
         library_path=library_path,
@@ -711,6 +718,10 @@ _DOCUMENT_ID_RESOLVERS: tuple[tuple[type, Callable[[Any, Any], "str | None"]], .
         else _document_id_of_segment(db, row.target_id) if row.target_kind == "segment" else row.target_id),
     # Declared with #5178; including a document in the knowledge graph is a fact about that document.
     (KnowledgeGraphInclusion, lambda db, row: _owning_document(db, row.target_id) or NO_DOCUMENT),
+    # A comment (#4643) on a segment -> the segment's page; on a source -> that document; on a claim or an
+    # entity -> no document (library-level, like the node it is on).
+    (KgComment, lambda db, row: _document_id_of_segment(db, row.anchor_id) if row.anchor_kind == "segment"
+        else row.anchor_id if row.anchor_kind == "source" else NO_DOCUMENT),
 )
 
 #: A resolver's answer for a row that belongs to NO document (a library-level annotation or note,

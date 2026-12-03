@@ -130,6 +130,57 @@ class TestRegistryInvoke:
         # No library path -> nothing to broadcast to, but the audit still wrote.
         assert calls == []
 
+    def test_a_failed_audit_write_fails_the_action_and_keeps_the_change_out(self, db, monkeypatch):
+        """`audit.action-record-not-best-effort` (#4845): the audit row is part of the action's unit of work."""
+        from fichero_server.actions.registry import ActionRegistration
+
+        def _execute(db, params: _DummyParams, ctx: ActionContext):
+            db.save(KnowledgeEntity(id="audit-fail-entity", canonical_name="Written then rolled back"))
+            return {}, ChangeSpec(domains=["test"], target_ids=["audit-fail-entity"], emit_type="test.changed")
+
+        registry.register(ActionRegistration(
+            name="test.audit_fail", params_model=_DummyParams, execute=_execute, domains=["test"], undoable=False,
+        ))
+        emitted = []
+        monkeypatch.setattr("fichero_server.api.change_stream.emit_change", lambda *a, **k: emitted.append(k))
+
+        def _boom(db, audit):
+            raise RuntimeError("audit store down")
+
+        monkeypatch.setattr("fichero_server.actions.audit_chain.save_chained_audit", _boom)
+        try:
+            with pytest.raises(RuntimeError, match="audit store down"):
+                registry.invoke(db, "test.audit_fail", {"value": "x"},
+                                ActionContext(actor="ui", library_path="/lib/test.fichero"))
+        finally:
+            registry._actions.pop("test.audit_fail", None)
+        assert db.get(KnowledgeEntity, "audit-fail-entity") is None  # the mutation rolled back with the audit
+        assert emitted == []  # nothing is broadcast for an action that failed
+
+    @pytest.mark.parametrize("raiser", ["emit_change", "emit_fn"])
+    def test_a_failed_broadcast_does_not_fail_the_action(self, db, dummy_action, monkeypatch, raiser):
+        """`audit.action-record-not-best-effort` (#4845): the change-stream broadcast is best-effort."""
+        def _boom(*a, **k):
+            raise RuntimeError("broadcast down")
+
+        if raiser == "emit_change":
+            monkeypatch.setattr("fichero_server.api.change_stream.emit_change", _boom)
+        else:
+            reg = registry.get(dummy_action)
+            original = reg.execute
+
+            def _execute(db, params, ctx):
+                result, spec = original(db, params, ctx)
+                spec.emit_fn = _boom
+                return result, spec
+
+            monkeypatch.setattr(reg, "execute", _execute)
+
+        result = registry.invoke(db, dummy_action, {"value": "kept"},
+                                 ActionContext(actor="ui", library_path="/lib/test.fichero"))
+        assert result.ok is True
+        assert db.get(ActionAudit, result.audit_id).after == {"v": "kept"}  # the audit row is still there
+
 
 # ---------------------------------------------------------------------------
 # entity.merge pilot via the registry

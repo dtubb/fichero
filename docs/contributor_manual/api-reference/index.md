@@ -763,6 +763,7 @@ non-image batch ids return `404`.
 - `POST /api/workflow-execution/dry-run` — test a workflow before a real run (`workflows.canvas.dry-run`, #4370): the same request as `/execute`, answered `{ok, problems, steps, model_steps, scope, scope_sentence}`. `problems` is every reason `/execute` would refuse it, in words; `steps` are the steps it would take, each with `uses_model`. It starts no run, calls no model and writes nothing.
 - `POST /api/workflow-execution/threads/{thread_id}/read-again` — one new run of the same workflow and model over the pages a run did not do: the pages that failed, or after an interruption the pages not done (#5555).
 - `GET /api/activity/jobs/{job_id}/pages` — one entry per page of a run with its state in each stage, in reading order, paged (`stage` a Set Up stage id, omitted for every stage; `offset`, `limit` up to 2000; `total` is the pages in all): the page grid's read, instead of the thousands of step rows under `GET /api/activity/jobs/{job_id}` (`activity.run.page-states`, #5960).
+- `GET /api/activity/item-states` — which documents have work running or failed now: `items` maps a document id to `running` (the engine has work running on it, or on something under it; a folder rolls up its contents) or `failed`; a document not listed has neither. The one source for every working indicator (`activity.indicators.one-source`, #7119).
 - `GET /api/activity/jobs/{job_id}/log` — the log of one Activity row and the rows under it, newest last: a run's activity events, a step's node events, and each job's own lines (started, failed and why, waiting and for what); nothing from another row (#5561).
 
 ### The Trash and taking steps back (2026-10-10)
@@ -777,6 +778,7 @@ non-image batch ids return `404`.
 - While a page is in the Trash, statements resting only on trashed pages, and entities with no live source that no person verified, are left out of `GET /api/claims`, `GET /api/entities`, the graph's neighbourhood and `GET /api/kg/search`. Put Back brings them back; Empty Trash removes them.
 - `POST /api/actions/audit/{audit_id}/undo` — take back one step (a set of one). Refusals are declared: 404 and 409 with `{detail, reason, audit_id}`, `detail` a sentence and `reason` one of `changed` (a later step still in effect touched the same things; the step stays), `already-undone`, `gone`, `not-undoable`.
 - `POST /api/actions/audit/undo` — take back a set of steps (`{audit_ids}`), newest first, in one transaction, all or none; a refusal names the step that refused. The answer's `audit_ids` are the new rows: taking those back as a set is the redo.
+- `GET /api/actions/audit/verify` — walk the project's action audit chain and the app's account, invite and session audit chain, and report each: `{ok, library, app}`, where `ok` is true only when both verify and each chain gives `{ok, status, checked, broken_audit_id, reason, anchored}` (`status` one of `ok`, `ok_legacy`, `tampered`, `truncated`, `anchor_missing`; `broken_audit_id` the first row that does not verify).
 - `GET /api/actions/registry/{name}` — one registered action whole, with its parameter schema (an agent's lean answer for one action, beside the list); 404 for a name the registry does not have.
 
 ## Sandbox (Mac App Store)
@@ -798,7 +800,7 @@ Returns whether the grant was already held (so the bookmark was not resolved twi
 or a refusal from `startAccessingSecurityScopedResource()`, means the engine genuinely
 cannot read that library, and the app must say so rather than open it and fail later.
 
-See `agent-work/superpowers/specs/2026-07-13-mac-app-store-sandbox-research.md` (#3747).
+See the header comment of `fichero/fichero/FicheroEngineAppStore.entitlements` (#3747).
 
 <redoc spec-url="openapi.json" hide-download-button></redoc>
 <script src="https://cdn.redoc.ly/redoc/latest/bundles/redoc.standalone.js"></script>
@@ -1165,6 +1167,17 @@ scores and verdicts.
 
 `POST /api/training/jobs/{job_id}/cancel` stops it (`training.cancel`): a job not started ends at
 once; a running one is cancelled on Hugging Face at its next look and ends `cancelled`.
+
+`GET /api/training/start-sheet?recipe=…&base_model=…[&pages=…&lines=…]` (#5440,
+`compute.tune.start-sheet`) lists the places a training run could go (this Mac, Hugging Face, the cluster), each with
+the time and cost of this project's newest finished training there (null where it never trained there) and whether the
+app's places allow it, with the refusal in words when not. It starts nothing.
+
+`GET /api/training/cycle?model=…` (#5941, `compute.tune.loop-is-one-visible-cycle`) gives a trained model's cycle: the
+six facts from its node and the offer waiting for it; 404 for a model this project did not train.
+`POST /api/training/offers/take` (`step_id`, `model`) takes the offer: the recipe step's model is set to the trained
+one, with the project override that says the person chose it, and the recipe's version moves once; 404 when no such
+offer is open (taken already, or its step left the recipe).
 
 `GET /api/training/models` lists the models Fichero trained or fine-tuned on this engine, newest first,
 as the training node shows them (#5439, `source.model.node-in-sidebar`), each read from its card: `kind`
@@ -1592,6 +1605,72 @@ unknown page, or a stage with no Try, is 404. Read-only.
 - Two bounded lookups, not a walk of the order.
 - `422` when no order is named, because there is no default order to fall back
   to.
+
+### Organize: sets, item orders, the filed order
+
+`GET /api/organize/folders/{folder_id}/relations`
+
+- Every link, set and item order whose ends are in a folder's scope (the folder and everything filed under
+  it), in one paged call (`limit` up to 1000, `offset`). A link whose end is a segment is reported against
+  that segment's page, with `count` and `rolled_up`. `limit` and `offset` page links, sets and orders alike;
+  `total`, `sets_total` and `orders_total` count each. A set carries `member_count` and its first 20
+  `member_ids`. `404` for no such folder.
+- A link with an end on a page the caller may not read, a set or order filed on such a page, and a member
+  id on one are left out of the page and counted in `withheld` (#5135/#5180). That filter runs after
+  paging, so a page can come back short of `limit`; `total`, `sets_total`, `orders_total`, a set's
+  `member_count`, an order's `entry_count` and a rolled-up `count` are taken before it and still count what
+  is left out. A note end is withheld when its page or folder is denied, and a claim or entity end when it
+  rests only on denied pages (#6320).
+
+`GET /api/organize/folders/{folder_id}/filed-order`
+
+- As Filed: the ids filed directly in the folder, in the library's own order. Read, never stored. Paged
+  (`limit` up to 1000, `offset`): `{folder_id, ids, total, withheld}`. An item the caller may not read is
+  left out before paging and counted in `withheld`; `total` counts the readable items only.
+
+`POST /api/organize/sets`
+
+- Makes a set on a folder's board: a canvas item of kind `set` with a label and a set kind. Members are
+  `member_of` typed links; no document moves. `422` for an empty label or set kind, `404` for no such folder. The generic `/api/canvas/folders/{id}/canvas-items` routes refuse a set (`422`) to
+  make, re-kind or delete one; a set is made and deleted here.
+
+`PATCH /api/organize/sets/{set_id}`
+
+- Renames a set; the body is `{"label": ...}`, at most 200 characters.
+  `PATCH /api/canvas/folders/{id}/canvas-items/{item_id}` answers `422` for a set's text, payload or ends; rename it here.
+
+`DELETE /api/organize/sets/{set_id}`
+
+- Deletes a set and withdraws its `member_of` links. The members are untouched.
+
+`POST /api/organize/orders`
+
+- Makes a named order over pages and documents, owned by a set, group or folder. `422` for the name
+  "As Filed", which is the library's own order. A name is at most 200 characters, a kind 64, and a
+  certainty is between 0 and 1.
+  `422` for the kind `flow`: a flow orders lines of text, not items.
+
+`GET /api/organize/orders/{order_id}/entries`
+
+- An item order's entries (`id`, `item_id`, `position`, `version`) in its own order, paged (`limit` up to
+  1000, `offset`), with `total` and `withheld`. An entry whose item the caller may not read is left out before
+  paging and counted in `withheld`; `total` counts the readable entries only.
+  `GET /api/reading-orders/{order_id}/entries` answers `422` for an item order.
+  The segment and line actions on `/api/reading-orders` (place, remove, renumber excepted, sequence, move, neighbours,
+  text) answer `422` for an item order, and `reading_order.restore_place` answers `422` for an entry whose kind does not match its order.
+
+`POST /api/organize/orders/{order_id}/place`
+
+- Puts one item in the order, writing one row. The body is `{"item_id", "after_entry_id", "at_end"}`. `404` for an
+  unknown item, `422` for an item that is not a page, file or group.
+
+`DELETE /api/organize/orders/entries/{entry_id}`
+
+- Takes one item out of an order. The item is untouched.
+
+`DELETE /api/organize/orders/{order_id}`
+
+- Soft-deletes an item order; its entries stay.
 
 ### Typed links
 

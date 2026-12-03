@@ -47,6 +47,8 @@ from fichero_server.formats.harness import (
     maker_by,
     maker_from,
     maker_id,
+    orientation_from_file,
+    orientation_to_file,
     SourcePage,
     xml_id,
 )
@@ -255,6 +257,14 @@ def _read_page(root: Any, page_el: Any, unit: str) -> SourcePage:
             parent = parent.getparent()
         if parent is not None and not _is_implicit(parent):
             segment.parent_ref = parent.get("ID")
+
+        # ROTATION (`source.segment.text-orientation`) is on a block, and applies to the lines inside it; a
+        # line takes the invented block's, which the reader drops.
+        rotated = element if element.get("ROTATION") is not None else (
+            parent if parent is not None and _is_implicit(parent) and kind == "line" else None
+        )
+        if rotated is not None:
+            segment.orientation = orientation_from_file(rotated.get("ROTATION"))
 
         x = _float(element.get("HPOS"))
         y = _float(element.get("VPOS"))
@@ -525,7 +535,8 @@ def write(page: SourcePage, report: LossReport) -> bytes:
                 print_space
                 if segment.kind not in ("line", "word", "character")
                 else _implicit_parents(
-                    etree, print_space, segment.kind, ref, by_ref, report, width, height
+                    etree, print_space, segment.kind, ref, by_ref, report, width, height,
+                    rotation=segment.orientation if segment.kind == "line" else None,
                 )
             )
         attrs = {"ID": xml_id(ref)}
@@ -537,6 +548,17 @@ def write(page: SourcePage, report: LossReport) -> bytes:
                 WIDTH=str(int(round(rect[2] * width))),
                 HEIGHT=str(int(round(rect[3] * height))),
             )
+        if segment.orientation is not None and segment.kind == "region":
+            attrs["ROTATION"] = orientation_to_file(segment.orientation)
+        if segment.orientation is not None and segment.kind == "line" and segment.parent_ref in by_ref:
+            owner = next((s for s in page.segments if s.ref == segment.parent_ref), None)
+            if owner is not None and owner.orientation != segment.orientation:
+                report.note(
+                    "orientation",
+                    1,
+                    "ALTO's ROTATION is on a TextBlock and applies to every line in it, so a line "
+                    "whose text is turned differently from its block cannot say so",
+                )
         if segment.kind == "character":
             attrs["CONTENT"] = unicodedata.normalize("NFC", content)
             cut = segment.foreign.get("fichero:cut")
@@ -678,7 +700,7 @@ def write(page: SourcePage, report: LossReport) -> bytes:
 
 def _implicit_parents(
     etree: Any, print_space: Any, kind: str, ref: str, by_ref: dict,
-    report: LossReport, width: int, height: int,
+    report: LossReport, width: int, height: int, rotation: float | None = None,
 ) -> Any:
     """The elements a segment must sit inside, invented when the source had none (#5084).
 
@@ -705,6 +727,8 @@ def _implicit_parents(
             HPOS="0", VPOS="0", WIDTH=str(int(width)), HEIGHT=str(int(height)),
             # A String's CONTENT is required; an empty one reads back as no reading.
             **({"CONTENT": ""} if name == "String" else {}),
+            # The text turn of a line with no block of its own goes on the block invented around it.
+            **({"ROTATION": orientation_to_file(rotation)} if name == "TextBlock" and rotation is not None else {}),
         )
         by_ref[implicit_id] = parent_el
     report.note(

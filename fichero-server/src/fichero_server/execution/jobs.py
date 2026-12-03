@@ -99,6 +99,7 @@ _KIND_MODULES = (
     "fichero_server.training.evaluation",
     "fichero_server.kept_export",
     "fichero_server.image_op_job",
+    "fichero_server.api.routes.document.segment_cut_into",
     "fichero_server.recipes.discovery",
     "fichero_server.recipes.bakeoff",
     "fichero_server.api.routes.kg.review",
@@ -246,6 +247,11 @@ class JobBlocked(JobDeferred):
     def __init__(self, words: str, blocked_by: str) -> None:
         super().__init__(words)
         self.blocked_by = blocked_by
+
+
+class JobPaused(Exception):
+    """Raised by a job's run that must not go on until a person says so: the row ends `paused` with `str(exc)` as its
+    words, no lane picks it, and the row's Continue lets it go (`activity.run.failed-is-never-requeued-by-itself`)."""
 
 
 class JobOutOfReach(Exception):
@@ -599,25 +605,34 @@ def note_call_log(message: str, *, level: str = "info") -> None:
 def logged_lines(
     db: "Database", job_ids: list[str]
 ) -> list[tuple[str, dict[str, Any]]]:
-    """The lines `note_call_log` kept on these rows, as (row id, {"at", "level", "message"})."""
+    """A row's own log, as (row id, {"at", "level", "message"}): the lines `note_call_log` kept, then, for a paused row, the
+    raw text of what paused it ("<error type>: <error text>", what `_with_error_detail` kept) as a warning with no time
+    (`activity.log.raw-always-rendered`). A detail that is not a JSON object adds no line."""
     if not job_ids:
         return []
     _ensure(db)
     rows = db.execute_fetchall(
-        f"SELECT id, detail FROM jobs WHERE id IN ({', '.join('?' for _ in job_ids)}) AND detail LIKE ?",
-        [*job_ids, '%"log"%'],
+        f"SELECT id, state, detail FROM jobs WHERE id IN ({', '.join('?' for _ in job_ids)}) "
+        "AND (detail LIKE ? OR (state = 'paused' AND detail LIKE ?))",
+        [*job_ids, '%"log"%', '%"error"%'],
     )
-    out = []
-    for job_id, detail in rows:
+    out: list[tuple[str, dict[str, Any]]] = []
+    for job_id, state, detail in rows:
         try:
-            entries = json.loads(detail).get("log") or []
-        except (TypeError, ValueError, AttributeError):
+            kept = json.loads(detail)
+        except (TypeError, ValueError):
             continue
+        if not isinstance(kept, dict):
+            continue
+        entries = kept.get("log")
         out.extend(
             (job_id, entry)
-            for entry in entries
+            for entry in (entries if isinstance(entries, list) else [])
             if isinstance(entry, dict) and entry.get("message")
         )
+        if state == "paused" and kept.get("error"):
+            out.append((job_id, {"at": None, "level": "warning",
+                                 "message": f"{kept.get('error_type') or 'Error'}: {kept['error']}"}))
     return out
 
 
@@ -666,6 +681,21 @@ PAUSING = "Pausing at its next step"
 #: A recipe run off the lane while its pause holds (`recipes/runner.py`): parked on its paused step run, or between steps.
 PAUSED_WITH_RUN = "Paused with its run"
 PAUSED_BETWEEN_STEPS = "Paused between steps"
+#: A recipe parked on a step's run whose row is gone: held until the person's Continue, which runs that step again
+#: (`activity.run.failed-is-never-requeued-by-itself`).
+STEP_RUN_GONE = "Its step's run is gone. Continue to run that step again"
+
+
+def step_run_is_gone(db: "Database", run_id: str) -> bool:
+    """The run a recipe parked on has no job row and no state of its own: nothing is left to adopt. The open (`resume`) and
+    the lane's retake (`recipes.runner._hold_if_step_run_is_gone`) both ask here. A run whose row alone was cleared is not gone."""
+    from fichero_server.execution.runner import _get_workflow_state  # noqa: PLC0415
+
+    if db.execute_fetchone("SELECT 1 FROM jobs WHERE id = ?", [run_id]) is not None:
+        return False
+    return _get_workflow_state(run_id) is None
+
+
 #: What the open gives every row the quit (or a crash) left unfinished: paused, for the person to continue
 #: (`activity.launch.nothing-starts-one-alert`, owner 2026-11-13).
 QUIT_REASON = "Stopped when Fichero quit"
@@ -997,6 +1027,96 @@ def _current_step() -> str | None:
     )
 
 
+def model_and_places(db: "Database", job_id: str) -> dict[str, Any] | None:
+    """What the activity summary says of a run (`activity.summary.where-and-model`), read without its tree (#7088): the
+    `model` and `state` of a row under it that runs now, else of the newest row that names a model, and `places`, how
+    many of its model calls went to each place. None for a job that has no row.
+
+    No row's detail is held: the walk down the run carries each row's places alone (a join back to `jobs` by id put
+    every detail in the join's table, and `tree`'s `SELECT *` walk kept them all; both ran out of memory under the
+    256 MiB floor on a run of 20,000 pages), and the places are counted in the database."""
+    _ensure(db)
+    if db.execute_fetchone("SELECT 1 FROM jobs WHERE id = ?", [job_id], committed=True) is None:
+        return None
+    named = db.execute_fetchone(
+        "WITH RECURSIVE t(id) AS (SELECT id FROM jobs WHERE id = ? UNION ALL "
+        "SELECT j.id FROM jobs j JOIN t ON j.parent_id = t.id) "
+        "SELECT model, state FROM jobs WHERE id IN (SELECT id FROM t) AND model IS NOT NULL AND model <> '' "
+        "ORDER BY (state = 'running') DESC, created_at DESC LIMIT 1", [job_id], committed=True)
+    places = db.execute_fetchall(
+        "WITH RECURSIVE t(id, kind, places) AS ("
+        "SELECT id, kind, json_extract_string(detail, '$.usage[*].place') FROM jobs WHERE id = ? UNION ALL "
+        "SELECT j.id, j.kind, json_extract_string(j.detail, '$.usage[*].place') FROM jobs j JOIN t ON j.parent_id = t.id) "
+        f"SELECT place, count(*) FROM (SELECT unnest(places) AS place FROM t WHERE kind NOT IN ({', '.join('?' for _ in RUN_KINDS)})) "
+        "WHERE place IS NOT NULL AND place <> '' GROUP BY place",
+        [job_id, *RUN_KINDS], committed=True)
+    return {"model": named[0] if named else None, "state": named[1] if named else None, "places": dict(places)}
+
+
+def _tool_of(entry: dict[str, Any]) -> dict[str, Any]:
+    """One model call of a page as the tree's Tool row: only what the call's record says, never a guess (a model's origin
+    or measured error the call did not record is null)."""
+    from fichero_server.llm.usage import price_call
+
+    call = price_call(entry)
+    return {
+        "tool": entry.get("tool"),
+        "model": call.model or None,
+        "model_origin": entry.get("model_origin"),
+        "error_rate": entry.get("error_rate"),
+        "error_measure": entry.get("error_measure"),
+        "seconds": entry.get("seconds"),
+        "tokens": call.total_tokens,
+        "cost_usd": call.cost_usd if call.priced else None,
+        "place": call.place,
+    }
+
+
+def item_states(db: "Database") -> dict[str, str]:
+    """Which documents the engine has work running on, or failed, right now (#7119): the one source of every "working"
+    indicator (Items rows, sidebar, page strip, Source badge).
+
+    A page's state is its newest page row's (a retry that runs supersedes the old failure); `running` and `failed` are
+    listed, `waiting` and `done` are not. A folder takes `running` when anything under it runs, else `failed` when anything
+    under it failed."""
+    _ensure(db)
+    kinds = ", ".join("?" for _ in RUN_KINDS)
+    hidden = _hidden_filter(db)  # a cleared, archived or deleted row says nothing about its page
+    # Only subjects that have a running or failed row are ranked, so the scan does not grow with finished page rows.
+    rows = db.execute_fetchall(
+        "SELECT subject, state FROM (SELECT subject, state, row_number() OVER (PARTITION BY subject "
+        f"ORDER BY created_at DESC, id DESC) AS n FROM jobs WHERE kind NOT IN ({kinds}){hidden} AND subject IN "
+        f"(SELECT subject FROM jobs WHERE state IN ('running', 'failed') AND kind NOT IN ({kinds}){hidden} "
+        "AND subject IS NOT NULL)) WHERE n = 1 AND state IN ('running', 'failed')",
+        list(RUN_KINDS) * 2,
+        committed=True,
+    )
+    own = {subject: state for subject, state in rows}
+    if not own:
+        return {}
+    # Every ancestor of every listed document, in one query.
+    parents = dict(
+        db.execute_fetchall(
+            "WITH RECURSIVE up(id, parent_id) AS (SELECT id, parent_id FROM documents WHERE id IN "
+            f"({', '.join('?' for _ in own)}) UNION SELECT d.id, d.parent_id FROM documents d JOIN up ON d.id = up.parent_id) "
+            "SELECT id, parent_id FROM up",
+            list(own),
+            committed=True,
+        )
+    )
+    rank = {"running": 2, "failed": 1}
+    states = {doc: state for doc, state in own.items() if doc in parents}
+    for doc, state in list(states.items()):
+        seen = {doc}
+        parent = parents[doc]
+        while parent and parent not in seen:
+            seen.add(parent)
+            if rank[state] > rank.get(states.get(parent), 0):
+                states[parent] = state
+            parent = parents.get(parent)
+    return states
+
+
 def tree(db: "Database", job_id: str) -> dict[str, Any] | None:
     """A job and its descendants, each with the pages under it done and in all
     (`activity.jobs-are-a-tree`: "progress ... roll[s] up the tree")."""
@@ -1051,10 +1171,26 @@ def tree(db: "Database", job_id: str) -> dict[str, Any] | None:
         if leaf_subjects
         else {}
     )
+    # A page of a multi-page file names that file (`activity.pane.one-outline-table`, #6441): the pane lists a register as
+    # one file row over its pages, not a row per page. A document that is not a `page` is its own file: null.
+    files: dict[str, tuple[str, str]] = (
+        {
+            page: (file_id, file_name)
+            for page, file_id, file_name in db.execute_fetchall(
+                "SELECT p.id, f.id, f.name FROM documents p JOIN documents f ON f.id = p.parent_id "
+                f"WHERE p.doc_type = 'page' AND p.id IN ({', '.join('?' for _ in names)})",
+                list(names),
+                committed=True,
+            )
+        }
+        if names
+        else {}
+    )
     for node in nodes.values():
         subject = node["subject"] or ""
         is_page = node["kind"] not in RUN_KINDS
         node["document_id"] = subject if is_page and subject in names else None
+        node["file_id"], node["file_name"] = files.get(subject, (None, None)) if is_page else (None, None)
         node["display_name"] = (
             names.get(subject) or (Path(subject).name if "/" in subject else None)
             if is_page
@@ -1196,6 +1332,12 @@ def tree(db: "Database", job_id: str) -> dict[str, Any] | None:
             if entry.get("place"):
                 places[entry["place"]] = places.get(entry["place"], 0) + 1
         node["places"] = places
+        # A page's Tools (`activity.run.tree-steps-pages-tools`, #7118): each model call recorded on its row, as the entry says it.
+        node["tools"] = (
+            [_tool_of(entry) for entry in usage if isinstance(entry, dict)]
+            if not node["children"] and node["kind"] not in RUN_KINDS
+            else []
+        )
         return usage
 
     root = nodes[job_id]
@@ -2887,6 +3029,16 @@ def resume(db: "Database") -> None:
         f"WHERE state IN ('waiting', 'running') AND reason IN (?, ?, ?){not_live}",
         [PAUSING, PAUSED_REASON, PAUSING, PAUSED_WITH_RUN, PAUSED_BETWEEN_STEPS, *live],
     )
+    # A recipe parked on a step's run that is gone (deleted, or swept above) says so: Continue runs that step again. One
+    # read finds the parked rows whose run has no row; a detail that is not a JSON object names no run.
+    for job_id, child in db.execute_fetchall(
+        "SELECT p.id, p.child FROM (SELECT id, CASE WHEN json_valid(detail) THEN "
+        "json_extract_string(detail, '$.awaiting.child') END AS child FROM jobs WHERE state = 'paused' AND reason = ?) p "
+        "WHERE p.child IS NOT NULL AND NOT EXISTS (SELECT 1 FROM jobs c WHERE c.id = p.child)",
+        [PAUSED_WITH_RUN],
+    ):
+        if step_run_is_gone(db, child):
+            db.execute("UPDATE jobs SET reason = ? WHERE id = ?", [STEP_RUN_GONE, job_id])
     # Nothing starts by itself after a quit (owner 2026-11-13, `activity.launch.nothing-starts-one-alert`): every row the
     # quit or a crash left unfinished, running or still queued, is PAUSED and says so; the launch alert lists them
     # (`stopped_at_quit`) and only the person's Continue lets them go (`continue_after_quit`). A job on Hugging Face or a
@@ -4869,9 +5021,16 @@ def _loaded_work_queued(keys: list[str], lane: "_Lane") -> bool:
 
 
 def _kraken_pages_in_flight() -> bool:
-    """Whether a Kraken run has a page inside or waiting for its gate: part of what a claim's hold is worked out from."""
+    """Whether a Kraken run has a page inside or waiting for its gate, or a recipe run is going (running, not paused):
+    between two pages of a run Kraken's reader stays loaded and no embed takes its memory (#7187, owner ruling: no
+    embedding during a recipe run; the bulk embed follows the run). Part of what a claim's hold is worked out from."""
     vision = sys.modules.get("fichero_server.workflows.tools.vision_base")
-    return vision is not None and vision._KrakenPageGate.in_flight > 0
+    if vision is not None and vision._KrakenPageGate.in_flight > 0:
+        return True
+    runner = sys.modules.get("fichero_server.execution.runner")
+    return runner is not None and any(
+        state.get("status") in ("accepted", "running") for state in list(runner._running_workflows.values())
+    )
 
 
 def _heavy_switch(loaded: str | None, model: str | None) -> bool:
@@ -6032,6 +6191,8 @@ class _Scheduler:
         except JobDeferred as exc:
             state, reason, error = "waiting", str(exc), exc
             blocked_by = getattr(exc, "blocked_by", None)  # blocked on something: never picked until it ends
+        except JobPaused as exc:  # held for the person: paused, never failed, never back to waiting
+            state, reason, error = "paused", str(exc), None
         except JobOutOfReach as exc:
             state, reason, error = "running", str(exc), exc
         except Exception as exc:  # noqa: BLE001 -- recorded on the row, and handed to whoever waits

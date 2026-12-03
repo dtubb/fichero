@@ -226,6 +226,17 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("verify-audit-chains")
+    def actions_verify_audit_chains_get(
+        ctx: typer.Context,
+    ) -> None:
+        """Verify Audit Chains (GET /api/actions/audit/verify)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/actions/audit/verify"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("undo")
     def actions_undo_post(
         ctx: typer.Context,
@@ -672,6 +683,17 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("get-item-states")
+    def activity_get_item_states_get(
+        ctx: typer.Context,
+    ) -> None:
+        """Get Item States (GET /api/activity/item-states)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/activity/item-states"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("list-background-jobs")
     def activity_list_background_jobs_get(
         ctx: typer.Context,
@@ -847,12 +869,21 @@ def register_generated_openapi_commands(
     def activity_post_job_bug_report_post(
         ctx: typer.Context,
         job_id: str = typer.Argument(..., help='Job Id'),
+        app_build: Optional[str] = typer.Option(None, '--app-build', help="the app's build number."),
+        app_version: Optional[str] = typer.Option(None, '--app-version', help="the app's version, as its About box says it."),
     ) -> None:
         """Post Job Bug Report (POST /api/activity/jobs/{job_id}/bug-report)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/activity/jobs/{job_id}/bug-report"
             params = None
-            return client.request("POST", endpoint_path, params=params)
+            payload = _build_json_payload({
+                "app_build": app_build,
+                "app_version": app_version,
+            }, {
+                "app_build": {'type': 'string', 'maxLength': 40, 'nullable': True, 'title': 'App Build', 'description': "the app's build number", 'x-cli-required': False},
+                "app_version": {'type': 'string', 'maxLength': 40, 'nullable': True, 'title': 'App Version', 'description': "the app's version, as its About box says it", 'x-cli-required': False},
+            }, required=False)
+            return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
     @target_app.command("cancel-job")
@@ -2544,7 +2575,7 @@ def register_generated_openapi_commands(
             }, {
                 "items": {'items': {'additionalProperties': True, 'type': 'object'}, 'type': 'array', 'title': 'Items', 'description': 'List of input dictionaries, one per item', 'x-cli-required': True},
                 "max_concurrent": {'type': 'integer', 'maximum': 50.0, 'minimum': 1.0, 'title': 'Max Concurrent', 'description': 'Maximum concurrent executions', 'default': 5, 'x-cli-required': False},
-                "selection": {'properties': {'kind': {'$ref': '#/components/schemas/SelectionKind'}, 'ids': {'items': {'type': 'string'}, 'type': 'array', 'title': 'Ids'}}, 'type': 'object', 'required': ['kind'], 'title': 'WorkflowSelection', 'description': 'The declared scope of a run.\n\nValidation is the whole point: this is the first place in the system that\ncan say "that request does not describe a coherent selection" and refuse,\nrather than running and discovering the scope was wrong from its effects\non real archival data.', 'x-cli-required': False},
+                "selection": {'properties': {'kind': {'$ref': '#/components/schemas/SelectionKind'}, 'ids': {'items': {'type': 'string'}, 'type': 'array', 'title': 'Ids'}, 'input_reading': {'type': 'string', 'maxLength': 200, 'nullable': True, 'title': 'Input Reading'}}, 'type': 'object', 'required': ['kind'], 'title': 'WorkflowSelection', 'description': 'The declared scope of a run.\n\nValidation is the whole point: this is the first place in the system that\ncan say "that request does not describe a coherent selection" and refuse,\nrather than running and discovering the scope was wrong from its effects\non real archival data.', 'x-cli-required': False},
                 "workflow_id": {'type': 'string', 'title': 'Workflow Id', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
@@ -2967,7 +2998,7 @@ def register_generated_openapi_commands(
     def canvas_create_folder_item_post(
         ctx: typer.Context,
         folder_id: str = typer.Argument(..., help='Folder Id'),
-        kind: Optional[str] = typer.Option(None, '--kind', help='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text, set.'),
         payload_2: Optional[str] = typer.Option(None, '--payload', help='Payload. JSON.'),
         source_item_id: Optional[str] = typer.Option(None, '--source-item-id', help='Source Item Id.'),
         target_item_id: Optional[str] = typer.Option(None, '--target-item-id', help='Target Item Id.'),
@@ -2984,7 +3015,7 @@ def register_generated_openapi_commands(
                 "target_item_id": target_item_id,
                 "text": text,
             }, {
-                "kind": {'type': 'string', 'enum': ['note', 'quote', 'work_note', 'link', 'text'], 'title': 'CanvasItemKind', 'description': 'What a standalone (non-document) canvas item IS.', 'x-cli-required': False},
+                "kind": {'type': 'string', 'enum': ['note', 'quote', 'work_note', 'link', 'text', 'set'], 'title': 'CanvasItemKind', 'description': 'What a standalone (non-document) canvas item IS.', 'x-cli-required': False},
                 "payload": {'additionalProperties': True, 'type': 'object', 'title': 'Payload', 'x-cli-required': False},
                 "source_item_id": {'type': 'string', 'nullable': True, 'title': 'Source Item Id', 'x-cli-required': False},
                 "target_item_id": {'type': 'string', 'nullable': True, 'title': 'Target Item Id', 'x-cli-required': False},
@@ -3014,7 +3045,7 @@ def register_generated_openapi_commands(
         ctx: typer.Context,
         folder_id: str = typer.Argument(..., help='Folder Id'),
         item_id: str = typer.Argument(..., help='Item Id'),
-        kind: Optional[str] = typer.Option(None, '--kind', help='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text, set.'),
         payload_2: Optional[str] = typer.Option(None, '--payload', help='Payload. JSON.'),
         source_item_id: Optional[str] = typer.Option(None, '--source-item-id', help='Source Item Id.'),
         target_item_id: Optional[str] = typer.Option(None, '--target-item-id', help='Target Item Id.'),
@@ -3031,7 +3062,7 @@ def register_generated_openapi_commands(
                 "target_item_id": target_item_id,
                 "text": text,
             }, {
-                "kind": {'type': 'string', 'enum': ['note', 'quote', 'work_note', 'link', 'text'], 'title': 'CanvasItemKind', 'description': 'What a standalone (non-document) canvas item IS.', 'x-cli-required': False},
+                "kind": {'type': 'string', 'enum': ['note', 'quote', 'work_note', 'link', 'text', 'set'], 'title': 'CanvasItemKind', 'description': 'What a standalone (non-document) canvas item IS.', 'x-cli-required': False},
                 "payload": {'additionalProperties': True, 'type': 'object', 'nullable': True, 'title': 'Payload', 'x-cli-required': False},
                 "source_item_id": {'type': 'string', 'nullable': True, 'title': 'Source Item Id', 'x-cli-required': False},
                 "target_item_id": {'type': 'string', 'nullable': True, 'title': 'Target Item Id', 'x-cli-required': False},
@@ -11393,6 +11424,7 @@ def register_generated_openapi_commands(
     def links_create_post(
         ctx: typer.Context,
         certainty: Optional[float] = typer.Option(None, '--certainty', help='Certainty.'),
+        evidence: Optional[str] = typer.Option(None, '--evidence', help='Evidence. JSON.'),
         from_id: str = typer.Option(..., '--from-id', help='From Id.'),
         from_kind: Optional[str] = typer.Option(None, '--from-kind', help='From Kind. Default: "segment".'),
         link_type: str = typer.Option(..., '--link-type', help='Link Type.'),
@@ -11406,6 +11438,7 @@ def register_generated_openapi_commands(
             params = None
             payload = _build_json_payload({
                 "certainty": certainty,
+                "evidence": evidence,
                 "from_id": from_id,
                 "from_kind": from_kind,
                 "link_type": link_type,
@@ -11414,10 +11447,11 @@ def register_generated_openapi_commands(
                 "to_kind": to_kind,
             }, {
                 "certainty": {'type': 'number', 'nullable': True, 'title': 'Certainty', 'x-cli-required': False},
+                "evidence": {'items': {'$ref': '#/components/schemas/LinkEvidence'}, 'type': 'array', 'maxItems': 50, 'nullable': True, 'title': 'Evidence', 'x-cli-required': False},
                 "from_id": {'type': 'string', 'title': 'From Id', 'x-cli-required': True},
                 "from_kind": {'type': 'string', 'title': 'From Kind', 'default': 'segment', 'x-cli-required': False},
                 "link_type": {'type': 'string', 'title': 'Link Type', 'x-cli-required': True},
-                "note": {'type': 'string', 'nullable': True, 'title': 'Note', 'x-cli-required': False},
+                "note": {'type': 'string', 'maxLength': 500, 'nullable': True, 'title': 'Note', 'x-cli-required': False},
                 "to_id": {'type': 'string', 'title': 'To Id', 'x-cli-required': True},
                 "to_kind": {'type': 'string', 'title': 'To Kind', 'default': 'segment', 'x-cli-required': False},
             }, required=True)
@@ -12978,6 +13012,205 @@ def register_generated_openapi_commands(
             return client.request("DELETE", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    target_app = existing_apps.get('organize')
+    if target_app is None:
+        target_app = typer.Typer(help='Generated OpenAPI commands for organize endpoints.', no_args_is_help=True)
+        root_app.add_typer(target_app, name='organize')
+        existing_apps['organize'] = target_app
+
+    @target_app.command("folder-filed-order")
+    def organize_folder_filed_order_get(
+        ctx: typer.Context,
+        folder_id: str = typer.Argument(..., help='Folder Id'),
+        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
+    ) -> None:
+        """Folder Filed Order (GET /api/organize/folders/{folder_id}/filed-order)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/folders/{folder_id}/filed-order"
+            params = {
+                "limit": limit,
+                "offset": offset,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("folder-relations")
+    def organize_folder_relations_get(
+        ctx: typer.Context,
+        folder_id: str = typer.Argument(..., help='Folder Id'),
+        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
+    ) -> None:
+        """Folder Relations (GET /api/organize/folders/{folder_id}/relations)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/folders/{folder_id}/relations"
+            params = {
+                "limit": limit,
+                "offset": offset,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("create-item-order")
+    def organize_create_item_order_post(
+        ctx: typer.Context,
+        certainty: Optional[float] = typer.Option(None, '--certainty', help='Certainty.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='Kind. Default: "as-read".'),
+        name: str = typer.Option(..., '--name', help='Name.'),
+        owner_id: str = typer.Option(..., '--owner-id', help='Owner Id.'),
+        owner_kind: str = typer.Option(..., '--owner-kind', help='Owner Kind. One of: set, group, folder.'),
+    ) -> None:
+        """Create Item Order (POST /api/organize/orders)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/organize/orders"
+            params = None
+            payload = _build_json_payload({
+                "certainty": certainty,
+                "kind": kind,
+                "name": name,
+                "owner_id": owner_id,
+                "owner_kind": owner_kind,
+            }, {
+                "certainty": {'type': 'number', 'maximum': 1.0, 'minimum': 0.0, 'nullable': True, 'title': 'Certainty', 'x-cli-required': False},
+                "kind": {'type': 'string', 'maxLength': 64, 'title': 'Kind', 'default': 'as-read', 'x-cli-required': False},
+                "name": {'type': 'string', 'maxLength': 200, 'title': 'Name', 'x-cli-required': True},
+                "owner_id": {'type': 'string', 'title': 'Owner Id', 'x-cli-required': True},
+                "owner_kind": {'type': 'string', 'enum': ['set', 'group', 'folder'], 'title': 'Owner Kind', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("remove-from-item-order")
+    def organize_remove_from_item_order_delete(
+        ctx: typer.Context,
+        entry_id: str = typer.Argument(..., help='Entry Id'),
+        yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt."),
+    ) -> None:
+        """Remove From Item Order (DELETE /api/organize/orders/entries/{entry_id})."""
+        if not yes:
+            typer.confirm("Delete organize?", abort=True)
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/orders/entries/{entry_id}"
+            params = None
+            return client.request("DELETE", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("delete-item-order")
+    def organize_delete_item_order_delete(
+        ctx: typer.Context,
+        order_id: str = typer.Argument(..., help='Order Id'),
+        yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt."),
+    ) -> None:
+        """Delete Item Order (DELETE /api/organize/orders/{order_id})."""
+        if not yes:
+            typer.confirm("Delete organize?", abort=True)
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/orders/{order_id}"
+            params = None
+            return client.request("DELETE", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("item-order-entries")
+    def organize_item_order_entries_get(
+        ctx: typer.Context,
+        order_id: str = typer.Argument(..., help='Order Id'),
+        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
+    ) -> None:
+        """Item Order Entries (GET /api/organize/orders/{order_id}/entries)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/orders/{order_id}/entries"
+            params = {
+                "limit": limit,
+                "offset": offset,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("place-in-item-order")
+    def organize_place_in_item_order_post(
+        ctx: typer.Context,
+        order_id: str = typer.Argument(..., help='Order Id'),
+        after_entry_id: Optional[str] = typer.Option(None, '--after-entry-id', help='After Entry Id.'),
+        at_end: Optional[bool] = typer.Option(None, '--at-end/--no-at-end', help='At End. Default: false.'),
+        item_id: str = typer.Option(..., '--item-id', help='Item Id.'),
+    ) -> None:
+        """Place In Item Order (POST /api/organize/orders/{order_id}/place)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/orders/{order_id}/place"
+            params = None
+            payload = _build_json_payload({
+                "after_entry_id": after_entry_id,
+                "at_end": at_end,
+                "item_id": item_id,
+            }, {
+                "after_entry_id": {'type': 'string', 'nullable': True, 'title': 'After Entry Id', 'x-cli-required': False},
+                "at_end": {'type': 'boolean', 'title': 'At End', 'default': False, 'x-cli-required': False},
+                "item_id": {'type': 'string', 'title': 'Item Id', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("create-set")
+    def organize_create_set_post(
+        ctx: typer.Context,
+        color: Optional[str] = typer.Option(None, '--color', help='Color.'),
+        folder_id: str = typer.Option(..., '--folder-id', help='Folder Id.'),
+        label: str = typer.Option(..., '--label', help='Label.'),
+        set_kind: str = typer.Option(..., '--set-kind', help='Set Kind.'),
+    ) -> None:
+        """Create Set (POST /api/organize/sets)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/organize/sets"
+            params = None
+            payload = _build_json_payload({
+                "color": color,
+                "folder_id": folder_id,
+                "label": label,
+                "set_kind": set_kind,
+            }, {
+                "color": {'type': 'string', 'maxLength': 32, 'nullable': True, 'title': 'Color', 'x-cli-required': False},
+                "folder_id": {'type': 'string', 'title': 'Folder Id', 'x-cli-required': True},
+                "label": {'type': 'string', 'maxLength': 200, 'title': 'Label', 'x-cli-required': True},
+                "set_kind": {'type': 'string', 'maxLength': 64, 'title': 'Set Kind', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("delete-set")
+    def organize_delete_set_delete(
+        ctx: typer.Context,
+        set_id: str = typer.Argument(..., help='Set Id'),
+        yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt."),
+    ) -> None:
+        """Delete Set (DELETE /api/organize/sets/{set_id})."""
+        if not yes:
+            typer.confirm("Delete organize?", abort=True)
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/sets/{set_id}"
+            params = None
+            return client.request("DELETE", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("rename-set")
+    def organize_rename_set_patch(
+        ctx: typer.Context,
+        set_id: str = typer.Argument(..., help='Set Id'),
+        label: str = typer.Option(..., '--label', help='Label.'),
+    ) -> None:
+        """Rename Set (PATCH /api/organize/sets/{set_id})."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/organize/sets/{set_id}"
+            params = None
+            payload = _build_json_payload({
+                "label": label,
+            }, {
+                "label": {'type': 'string', 'maxLength': 200, 'title': 'Label', 'x-cli-required': True},
+            }, required=True)
+            return client.request("PATCH", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
     target_app = existing_apps.get('pages')
     if target_app is None:
         target_app = typer.Typer(help='Generated OpenAPI commands for pages endpoints.', no_args_is_help=True)
@@ -14251,6 +14484,7 @@ def register_generated_openapi_commands(
         material: Optional[str] = typer.Option(None, '--material', help='Material.'),
         online: Optional[bool] = typer.Option(None, '--online/--no-online', help='Online.'),
         period: Optional[str] = typer.Option(None, '--period', help='Period.'),
+        q: Optional[str] = typer.Option(None, '--q', help='Q.'),
         scripts: str = typer.Option(..., '--scripts', help='Scripts.'),
         step: Optional[str] = typer.Option(None, '--step', help='Step.'),
         worth_only: Optional[bool] = typer.Option(None, '--worth-only/--no-worth-only', help='Worth Only.'),
@@ -14266,6 +14500,7 @@ def register_generated_openapi_commands(
                 "material": material,
                 "online": online,
                 "period": period,
+                "q": q,
                 "scripts": scripts,
                 "step": step,
                 "worth_only": worth_only,
@@ -14831,6 +15066,8 @@ def register_generated_openapi_commands(
         documents: Optional[list[str]] = typer.Option(None, '--documents', help="run the recipe on these pages alone, as a finished run's `missed.documents` names them (source.recipe.run-again-on-what-was-missed, #6170); never with `folder_id`. A list: repeat the flag, or give the values comma-separated, or as JSON."),
         first_pages: Optional[int] = typer.Option(None, '--first-pages', help='run the recipe on the first N pages of the project in Finder order alone ("run fewer pages", #6295); never with `folder_id` or `documents`.'),
         folder_id: Optional[str] = typer.Option(None, '--folder-id', help='run the whole recipe on this folder alone: its live pages, its folders inside it included (source.recipe.folder-scoped-start); null: the whole project.'),
+        input_reading: Optional[str] = typer.Option(None, '--input-reading', help='with `segments`: the reading their text is taken from, `current` (the default), a reading level (`modernised`) or a run or reading id; a segment without it is left out and counted, and a selection where none has it is refused (`segment-actions.input-reading-is-chosen-and-says-what-it-read`, #7112)'),
+        model: Optional[str] = typer.Option(None, '--model', help="`provider/model` the run's workflow steps use instead of the recipe's pin, as the run sheet chooses it (`segment-actions.run-sheet-from-the-outline`, #7112); a cloud model still follows the project's cloud rule and caps."),
         over_cap_once: Optional[bool] = typer.Option(None, '--over-cap-once/--no-over-cap-once', help="let THIS run's calls go past a cloud spend cap; the spend is still booked (`ai.cloud.one-run-overrides`) Default: false."),
         redo: Optional[list[str]] = typer.Option(None, '--redo', help='step ids to run again on pages that already have their output; the others run only on pages that do not. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
         run_cap_usd: Optional[float] = typer.Option(None, '--run-cap-usd', help="the most this run's cloud calls may cost, held beside the project's caps, the lowest deciding (`designer.budget.run-cap`, #6295); kept on the run's row; null: the project's caps alone."),
@@ -14847,6 +15084,8 @@ def register_generated_openapi_commands(
                 "documents": documents,
                 "first_pages": first_pages,
                 "folder_id": folder_id,
+                "input_reading": input_reading,
+                "model": model,
                 "over_cap_once": over_cap_once,
                 "redo": redo,
                 "run_cap_usd": run_cap_usd,
@@ -14858,6 +15097,8 @@ def register_generated_openapi_commands(
                 "documents": {'items': {'type': 'string'}, 'type': 'array', 'nullable': True, 'title': 'Documents', 'description': "run the recipe on these pages alone, as a finished run's `missed.documents` names them (source.recipe.run-again-on-what-was-missed, #6170); never with `folder_id`", 'x-cli-required': False},
                 "first_pages": {'type': 'integer', 'minimum': 1.0, 'nullable': True, 'title': 'First Pages', 'description': 'run the recipe on the first N pages of the project in Finder order alone ("run fewer pages", #6295); never with `folder_id` or `documents`', 'x-cli-required': False},
                 "folder_id": {'type': 'string', 'nullable': True, 'title': 'Folder Id', 'description': 'run the whole recipe on this folder alone: its live pages, its folders inside it included (source.recipe.folder-scoped-start); null: the whole project', 'x-cli-required': False},
+                "input_reading": {'type': 'string', 'maxLength': 200, 'nullable': True, 'title': 'Input Reading', 'description': 'with `segments`: the reading their text is taken from, `current` (the default), a reading level (`modernised`) or a run or reading id; a segment without it is left out and counted, and a selection where none has it is refused (`segment-actions.input-reading-is-chosen-and-says-what-it-read`, #7112)', 'x-cli-required': False},
+                "model": {'type': 'string', 'maxLength': 300, 'pattern': '^[^/\\s]+/\\S+$', 'nullable': True, 'title': 'Model', 'description': "`provider/model` the run's workflow steps use instead of the recipe's pin, as the run sheet chooses it (`segment-actions.run-sheet-from-the-outline`, #7112); a cloud model still follows the project's cloud rule and caps", 'x-cli-required': False},
                 "over_cap_once": {'type': 'boolean', 'title': 'Over Cap Once', 'description': "let THIS run's calls go past a cloud spend cap; the spend is still booked (`ai.cloud.one-run-overrides`)", 'default': False, 'x-cli-required': False},
                 "redo": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Redo', 'description': 'step ids to run again on pages that already have their output; the others run only on pages that do not', 'x-cli-required': False},
                 "run_cap_usd": {'type': 'number', 'minimum': 0.0, 'nullable': True, 'title': 'Run Cap Usd', 'description': "the most this run's cloud calls may cost, held beside the project's caps, the lowest deciding (`designer.budget.run-cap`, #6295); kept on the run's row; null: the project's caps alone", 'x-cli-required': False},
@@ -17659,11 +17900,14 @@ def register_generated_openapi_commands(
     def segments_get_get(
         ctx: typer.Context,
         segment_id: str = typer.Argument(..., help='Segment Id'),
+        representations: Optional[str] = typer.Option(None, '--representations', help="The representations to return with the segment, separated by commas: image-crop, text, tokens, image-vector, text-vector. `image-crop` is the segment's picture, cut on asking; `text` is the transcription that counts. Only the kinds named are produced. Unset: none."),
     ) -> None:
         """Get Segment (GET /api/segments/{segment_id})."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/segments/{segment_id}"
-            params = None
+            params = {
+                "representations": representations,
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
@@ -19061,6 +19305,21 @@ def register_generated_openapi_commands(
         root_app.add_typer(target_app, name='training')
         existing_apps['training'] = target_app
 
+    @target_app.command("a-trained-model-s-cycle-teacher-set-place-cost-score-and-the-switch", hidden=True)
+    @target_app.command("trained-model-cycle")
+    def training_trained_model_cycle_get(
+        ctx: typer.Context,
+        model: str = typer.Option(..., '--model', help='The model id: kraken-trained-<job> or fichero-trained/<name>.'),
+    ) -> None:
+        """A trained model's cycle: teacher, set, place, cost, score and the switch (GET /api/training/cycle)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/training/cycle"
+            params = {
+                "model": model,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("a-job-s-phase-and-outcome", hidden=True)
     @target_app.command("job-status")
     def training_job_status_get(
@@ -19234,6 +19493,27 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("take-an-offered-model-the-recipe-step-s-card-changes-and-its-version-goes-up-by-one", hidden=True)
+    @target_app.command("take-trained-model-offer")
+    def training_take_trained_model_offer_post(
+        ctx: typer.Context,
+        model: str = typer.Option(..., '--model', help="The offered model's id."),
+        step_id: str = typer.Option(..., '--step-id', help='The recipe step the model was offered for.'),
+    ) -> None:
+        """Take an offered model: the recipe step's card changes and its version goes up by one (POST /api/training/offers/take)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/training/offers/take"
+            params = None
+            payload = _build_json_payload({
+                "model": model,
+                "step_id": step_id,
+            }, {
+                "model": {'type': 'string', 'maxLength': 200, 'minLength': 1, 'title': 'Model', 'description': "The offered model's id.", 'x-cli-required': True},
+                "step_id": {'type': 'string', 'maxLength': 200, 'minLength': 1, 'title': 'Step Id', 'description': 'The recipe step the model was offered for.', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
     @target_app.command("ask-a-palaeographer-for-its-reasons-or-review-on-each-checked-line", hidden=True)
     @target_app.command("start-gathering-reasons")
     def training_start_gathering_reasons_post(
@@ -19390,6 +19670,27 @@ def register_generated_openapi_commands(
                 "held_out_ids": _list_values(held_out_ids),
                 "scope_ids": _list_values(scope_ids),
                 "teacher": teacher,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("the-start-sheet-every-place-a-run-could-go", hidden=True)
+    @target_app.command("start-sheet")
+    def training_start_sheet_get(
+        ctx: typer.Context,
+        base_model: str = typer.Option(..., '--base-model', help='Base Model.'),
+        lines: Optional[int] = typer.Option(None, '--lines', help='Lines.'),
+        pages: Optional[int] = typer.Option(None, '--pages', help='Pages.'),
+        recipe: str = typer.Option(..., '--recipe', help='Recipe.'),
+    ) -> None:
+        """The start sheet: every place a training run could go (GET /api/training/start-sheet)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/training/start-sheet"
+            params = {
+                "base_model": base_model,
+                "lines": lines,
+                "pages": pages,
+                "recipe": recipe,
             }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
@@ -19926,7 +20227,7 @@ def register_generated_openapi_commands(
                 "model_override": {'type': 'string', 'nullable': True, 'title': 'Model Override', 'description': 'Run every step with this model.', 'x-cli-required': False},
                 "over_cap_once": {'type': 'boolean', 'title': 'Over Cap Once', 'description': "Let THIS run's calls go past a cloud spend cap; the spend is still booked, so the next refusal counts it; written to no setting, ended with the run (`ai.cloud.one-run-overrides`)", 'default': False, 'x-cli-required': False},
                 "provider_override": {'type': 'string', 'nullable': True, 'title': 'Provider Override', 'description': 'Run every step on this provider.', 'x-cli-required': False},
-                "selection": {'properties': {'kind': {'$ref': '#/components/schemas/SelectionKind'}, 'ids': {'items': {'type': 'string'}, 'type': 'array', 'title': 'Ids'}}, 'type': 'object', 'required': ['kind'], 'title': 'WorkflowSelection', 'description': 'The declared scope of a run.\n\nValidation is the whole point: this is the first place in the system that\ncan say "that request does not describe a coherent selection" and refuse,\nrather than running and discovering the scope was wrong from its effects\non real archival data.', 'x-cli-required': False},
+                "selection": {'properties': {'kind': {'$ref': '#/components/schemas/SelectionKind'}, 'ids': {'items': {'type': 'string'}, 'type': 'array', 'title': 'Ids'}, 'input_reading': {'type': 'string', 'maxLength': 200, 'nullable': True, 'title': 'Input Reading'}}, 'type': 'object', 'required': ['kind'], 'title': 'WorkflowSelection', 'description': 'The declared scope of a run.\n\nValidation is the whole point: this is the first place in the system that\ncan say "that request does not describe a coherent selection" and refuse,\nrather than running and discovering the scope was wrong from its effects\non real archival data.', 'x-cli-required': False},
                 "skip_cache": {'type': 'boolean', 'title': 'Skip Cache', 'default': False, 'x-cli-required': False},
                 "thread_id": {'type': 'string', 'nullable': True, 'title': 'Thread Id', 'description': "Continue this run's thread; made up when not given.", 'x-cli-required': False},
                 "workflow_id": {'type': 'string', 'title': 'Workflow Id', 'description': 'The workflow to run.', 'x-cli-required': True},
@@ -19982,7 +20283,7 @@ def register_generated_openapi_commands(
                 "model_override": {'type': 'string', 'nullable': True, 'title': 'Model Override', 'description': 'Run every step with this model.', 'x-cli-required': False},
                 "over_cap_once": {'type': 'boolean', 'title': 'Over Cap Once', 'description': "Let THIS run's calls go past a cloud spend cap; the spend is still booked, so the next refusal counts it; written to no setting, ended with the run (`ai.cloud.one-run-overrides`)", 'default': False, 'x-cli-required': False},
                 "provider_override": {'type': 'string', 'nullable': True, 'title': 'Provider Override', 'description': 'Run every step on this provider.', 'x-cli-required': False},
-                "selection": {'properties': {'kind': {'$ref': '#/components/schemas/SelectionKind'}, 'ids': {'items': {'type': 'string'}, 'type': 'array', 'title': 'Ids'}}, 'type': 'object', 'required': ['kind'], 'title': 'WorkflowSelection', 'description': 'The declared scope of a run.\n\nValidation is the whole point: this is the first place in the system that\ncan say "that request does not describe a coherent selection" and refuse,\nrather than running and discovering the scope was wrong from its effects\non real archival data.', 'x-cli-required': False},
+                "selection": {'properties': {'kind': {'$ref': '#/components/schemas/SelectionKind'}, 'ids': {'items': {'type': 'string'}, 'type': 'array', 'title': 'Ids'}, 'input_reading': {'type': 'string', 'maxLength': 200, 'nullable': True, 'title': 'Input Reading'}}, 'type': 'object', 'required': ['kind'], 'title': 'WorkflowSelection', 'description': 'The declared scope of a run.\n\nValidation is the whole point: this is the first place in the system that\ncan say "that request does not describe a coherent selection" and refuse,\nrather than running and discovering the scope was wrong from its effects\non real archival data.', 'x-cli-required': False},
                 "skip_cache": {'type': 'boolean', 'title': 'Skip Cache', 'default': False, 'x-cli-required': False},
                 "thread_id": {'type': 'string', 'nullable': True, 'title': 'Thread Id', 'description': "Continue this run's thread; made up when not given.", 'x-cli-required': False},
                 "workflow_id": {'type': 'string', 'title': 'Workflow Id', 'description': 'The workflow to run.', 'x-cli-required': True},

@@ -114,15 +114,16 @@ def test_without_a_merge_branch_the_plan_has_no_merge_stage():
 def test_the_real_stages_build_in_a_clean_clone_on_the_chosen_machine_never_the_loops_checkout(tmp_path, monkeypatch):
     import subprocess
     calls = []
-    monkeypatch.setattr(rr, "_sh", lambda script, machine, t: calls.append((machine, script)) or (0, "10" if script.startswith("df") else "ok"))
+    monkeypatch.setattr(rr, "_sh", lambda script, machine, t: calls.append((machine, script)) or (0, "10" if script.startswith("df") else "2026.12.01" if "--print-version" in script else "ok"))
     g = lambda *a: subprocess.run(["git", "-C", str(tmp_path / "root"), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
     (tmp_path / "root").mkdir()
     g("init", "-q", "-b", "main"), g("commit", "-q", "--allow-empty", "-m", "1")
     g("remote", "add", "origin", str(tmp_path / "root")), g("update-ref", "refs/remotes/origin/main", "HEAD")
     st = rr.real_stages(tmp_path / "root", tmp_path / "s", "r9", branch="main", mac="down,imac", ios="air", check_runner="local", floor_gb=5, text=print,
-                         tmp_root=tmp_path / "tmp", snapshot_cmd=("true",))
+                         tmp_root=tmp_path / "tmp", snapshot_cmd=("true",), free_gb=lambda: 99.0, items=lambda staged: [], feed=lambda root: "<sparkle:shortVersionString>2020.01.01</sparkle:shortVersionString>")
     monkeypatch.setattr(rr, "pick_runner", lambda c, probe, f: c[-1])
-    for name in ("sweep", "freeze"):
+    
+    for name in ("sweep", "freeze", "guard"):
         rc, out = st[name]()
         assert rc == 0, out
         journal.append("release", run="r9", stage=name, state="green", detail=out)
@@ -137,7 +138,7 @@ def test_sweep_removes_only_this_runs_clone_dir_never_the_nightly_builds_trees(t
     for part in ("release-mac", "release-ios", "check", "dmg"):
         (nightly / part).mkdir(parents=True)
     monkeypatch.setattr(rr, "pick_runner", lambda c, probe, f: c[0])
-    st = rr.real_stages(tmp_path, tmp_path / "s", "r10", branch="main", mac="local", ios="local", check_runner="local", floor_gb=1, text=print, tmp_root=tmp_path / "tmp", snapshot_cmd=("true",))
+    st = rr.real_stages(tmp_path, tmp_path / "s", "r10", branch="main", mac="local", ios="local", check_runner="local", floor_gb=1, text=print, tmp_root=tmp_path / "tmp", snapshot_cmd=("true",), free_gb=lambda: 99.0, items=lambda staged: [], feed=lambda root: "<sparkle:shortVersionString>2020.01.01</sparkle:shortVersionString>")
     assert st["sweep"]()[0] == 0 and not (nightly / "release-mac").exists() and not (nightly / "release-ios").exists() and (nightly / "check").exists() and (nightly / "dmg").exists()
 
 
@@ -157,14 +158,14 @@ def test_there_is_no_engine_stage_release_all_builds_the_engine_once():
 def test_the_mac_and_ios_chains_get_their_own_clone_when_both_land_on_one_machine(tmp_path, monkeypatch):
     import subprocess
     calls = []
-    monkeypatch.setattr(rr, "_sh", lambda script, machine, t: calls.append(script) or (0, "10" if script.startswith("df") else "ok"))
+    monkeypatch.setattr(rr, "_sh", lambda script, machine, t: calls.append(script) or (0, "10" if script.startswith("df") else "2026.12.01" if "--print-version" in script else "ok"))
     g = lambda *a: subprocess.run(["git", "-C", str(tmp_path / "root"), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
     (tmp_path / "root").mkdir()
     g("init", "-q", "-b", "main"), g("commit", "-q", "--allow-empty", "-m", "1")
     g("remote", "add", "origin", str(tmp_path / "root")), g("update-ref", "refs/remotes/origin/main", "HEAD")
     st = rr.real_stages(tmp_path / "root", tmp_path / "s", "r11", branch="main", mac="local", ios="local", check_runner="local", floor_gb=1, text=print,
-                        tmp_root=tmp_path / "tmp", snapshot_cmd=("true",))
-    for name in ("sweep", "freeze"):
+                        tmp_root=tmp_path / "tmp", snapshot_cmd=("true",), free_gb=lambda: 99.0, items=lambda staged: [], feed=lambda root: "<sparkle:shortVersionString>2020.01.01</sparkle:shortVersionString>")
+    for name in ("sweep", "freeze", "guard"):
         rc, out = st[name]()
         assert rc == 0, out
         journal.append("release", run="r11", stage=name, state="green", detail=out)
@@ -219,3 +220,135 @@ def test_a_failed_or_late_xcode_cloud_build_fails_the_ios_stage_with_its_error(t
     (rc, out), _calls, _h, clock = _xcode_stages(tmp_path, monkeypatch, {"frozen123": seq})
     assert rc == 1
     assert ("failed (Fichero TestFlight | Archive - iOS: failure)" in out) if end == "failed" else ("within [ci].testflight_wait_min = 60 min" in out)
+
+
+# --- the nightly's rules (#6665, release.nightly.*) ---------------------------------------------------------------------------
+
+SHA, OTHER = "a" * 40, "b" * 40
+FEED = "<sparkle:shortVersionString>{}</sparkle:shortVersionString>"
+SWEPT = '{"mac": "local", "ios": "local", "check": "local"}'
+
+
+def test_a_version_not_newer_than_the_live_appcast_is_refused_and_a_blind_feed_too():
+    assert rr.version_problem("2026.11.30", SHA, ["2026.11.22", "2026.11.29"], None) is None
+    assert "not newer" in rr.version_problem("2026.11.29", SHA, ["2026.11.22", "2026.11.29"], None)
+    assert "not newer" in rr.version_problem("2026.11.22.2", SHA, ["2026.11.29"], None)
+    assert rr.version_problem("2026.11.29.2", SHA, ["2026.11.29"], None) is None
+    assert "no version" in rr.version_problem("2026.11.30", SHA, [], None)
+    assert rr.appcast_versions(FEED.format("2026.11.22")) == ["2026.11.22"]
+
+
+def test_a_tag_on_another_commit_is_refused_before_the_feed_and_the_candidates_own_tag_is_not():
+    assert rr.version_problem("2026.11.30", SHA, ["2026.11.22"], SHA) is None
+    assert "exists on bbbbbbbbb" in rr.version_problem("2026.11.30", SHA, ["2026.11.22"], OTHER)
+
+
+def test_only_lanes_with_open_work_that_are_not_paused_get_paused():
+    lanes = [{"id": "a", "paused": False, "steps": [{"state": "queued"}]}, {"id": "b", "paused": True, "steps": [{"state": "queued"}]},
+             {"id": "c", "paused": False, "steps": [{"state": "landed"}]}]
+    assert rr.lanes_to_pause(lanes) == ["a"]
+
+
+def _items(tmp_path):
+    api, pip, idx = tmp_path / "w" / "wt-a" / "fichero-api-client" / ".build", tmp_path / "pip", tmp_path / "idx"
+    for d in (api, pip, idx / "wt-live", idx / "wt-gone"):
+        d.mkdir(parents=True)
+    return rr.free_list(api_client_roots=[api], jcm_indexes=idx, live_trees={"wt-live"}, pip_cache=pip, sparkle=None,
+                        release_tree=tmp_path / "rel", app_staged=False), api, pip, idx
+
+
+def test_the_free_list_has_only_the_named_regenerable_things(tmp_path):
+    items, api, pip, idx = _items(tmp_path)
+    assert [i.path for i in items] == [None, api, idx / "wt-gone", pip]
+    staged = rr.free_list(api_client_roots=[], jcm_indexes=None, live_trees=set(), pip_cache=pip, sparkle=None, release_tree=tmp_path / "rel", app_staged=True)
+    assert staged[-1].path == tmp_path / "rel" / "fichero" / "build" / "xcode" / "Build" / "Intermediates.noindex"
+
+
+def test_free_logs_each_with_its_size_and_stops_when_enough_and_says_what_is_left(tmp_path):
+    items, api, *_ = _items(tmp_path)
+    levels, removed, thinned, log = iter([5.0, 5.0, 12.0, 12.0]), [], [], []
+    ok, have = rr.free(items, 10, free_gb=lambda: next(levels), size=lambda p: 2.5, remove=removed.append, thin=lambda: thinned.append(1), log=log.append)
+    assert ok and have == 12.0 and thinned == [1] and removed == [api]
+    assert any("freeing SwiftPM cache wt-a (2.5 GB)" in line for line in log)
+    ok, have = rr.free(items, 10, free_gb=lambda: 4.0, size=lambda p: 1.0, remove=lambda p: None, thin=lambda: None, log=lambda s: None)
+    assert not ok and have == 4.0
+
+
+@pytest.mark.parametrize("bad", ["venv-integration", ".venv", "owner/Library/Developer/Xcode/DerivedData", "x/venv-a/lib"])
+def test_a_path_off_the_list_or_under_a_never_name_is_refused_before_anything_is_removed(tmp_path, bad):
+    items, *_ = _items(tmp_path)
+    rm, forbidden = [], rr.Item("x", tmp_path / bad)
+    with pytest.raises(ValueError, match="not on the free-list"):
+        rr.free([items[1], forbidden], 99, free_gb=lambda: 1.0, size=lambda p: 0, remove=rm.append, thin=lambda: None, log=lambda s: None, allowed=[*items, forbidden])
+    with pytest.raises(ValueError, match="not on the free-list"):
+        rr.free([forbidden], 99, free_gb=lambda: 1.0, size=lambda p: 0, remove=rm.append, thin=lambda: None, log=lambda s: None, allowed=items)
+    assert rm == []
+
+
+def test_the_sweep_refuses_under_the_need_and_says_how_much_is_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr(rr, "pick_runner", lambda c, probe, f: c[0])
+    st = rr.real_stages(tmp_path, tmp_path / "s", "r20", branch="main", mac="local", ios="local", check_runner="local", floor_gb=1, text=print,
+                        tmp_root=tmp_path / "tmp", snapshot_cmd=("true",), free_gb=lambda: 4.0, items=lambda staged: [])
+    rc, out = st["sweep"]()
+    assert rc == 1 and "6.0 GB are missing" in out
+
+
+def _stages(tmp_path, run_id, sh, monkeypatch, **kw):
+    monkeypatch.setattr(rr, "_sh", sh)
+    journal.append("release", run=run_id, stage="sweep", state="green", detail=SWEPT)
+    journal.append("release", run=run_id, stage="freeze", state="green", detail=SHA)
+    return rr.real_stages(tmp_path, tmp_path / "s", run_id, branch="main", mac="local", ios="local", check_runner="local", floor_gb=1, text=print, **kw)
+
+
+def test_the_guard_stage_refuses_an_existing_tag_on_another_commit_and_a_version_not_newer(tmp_path, monkeypatch):
+    sh = lambda tag: lambda script, machine, t: (0, "2026.12.01" if "--print-version" in script else tag)  # noqa: E731
+    st = _stages(tmp_path, "r21", sh(OTHER), monkeypatch, feed=lambda root: FEED.format("2026.11.22"))
+    rc, why = st["guard"]()
+    assert rc == 1 and "exists on bbbbbbbbb" in why
+    st = _stages(tmp_path, "r21", sh(""), monkeypatch, feed=lambda root: FEED.format("2026.12.01"))
+    rc, why = st["guard"]()
+    assert rc == 1 and "not newer" in why
+    st = _stages(tmp_path, "r21", sh(""), monkeypatch, feed=lambda root: FEED.format("2026.11.22"))
+    assert st["guard"]() == (0, "2026.12.01")
+
+
+def test_a_build_that_fails_on_disk_frees_from_the_list_and_resumes_the_same_stage_with_skip_app_build_once_staged(tmp_path, monkeypatch):
+    journal.append("release", run="r22", stage="guard", state="green", detail="2026.12.01")
+    calls, freed = [], []
+
+    def sh(script, machine, t):
+        calls.append(script)
+        if "release-all.sh" in script:
+            return (1, "No space left on device") if sum("release-all.sh" in c for c in calls) == 1 else (0, "built")
+        return 0, ""  # `test -d`: the app is staged
+    st = _stages(tmp_path, "r22", sh, monkeypatch, items=lambda staged: ["staged" if staged else "unstaged"])
+    monkeypatch.setattr(rr, "free", lambda items, need, **kw: freed.append(items) or (True, 20.0))
+    assert st["mac-dmg"]() == (0, "built")
+    builds = [c for c in calls if "release-all.sh" in c]
+    assert freed == [["staged"]] and "--skip-app-build" not in builds[0] and "--skip-app-build" in builds[1]
+    assert all("FICHERO_RELEASE_VERSION=2026.12.01" in b for b in builds)
+
+
+def test_the_plan_pauses_lanes_first_and_resumes_them_after_the_merge():
+    names = [s for g in rr.PLAN for c in g for s in c]
+    assert names[0] == "pause" and names.index("guard") < names.index("mac-dmg") and names.index("merge") < names.index("restore") < names.index("text")
+
+
+def test_the_merge_stage_opens_a_pr_when_none_is_open_and_merges_it_at_the_frozen_sha_never_pushing_main(tmp_path, monkeypatch):
+    calls = []
+    st = _stages(tmp_path, "r23", lambda script, machine, t: calls.append(script) or (0, ""), monkeypatch, merge_branch="integration")
+    assert st["merge"]() == (0, "")
+    assert "gh pr create --base main --head integration" in calls[0] and f"gh pr merge integration --merge --match-head-commit {SHA}" in calls[0]
+    assert "push" not in calls[0]
+
+
+def test_pause_pauses_only_lanes_with_open_work_and_restore_resumes_exactly_those(tmp_path, monkeypatch):
+    import subprocess
+    run = []
+    monkeypatch.setattr(rr.queue, "load", lambda: [{"id": "a", "paused": False, "steps": [{"state": "queued"}]}, {"id": "b", "paused": True, "steps": [{"state": "queued"}]}])
+    monkeypatch.setattr(rr.subprocess, "run", lambda argv, **kw: run.append(argv) or subprocess.CompletedProcess(argv, 0, "", ""))
+    st = _stages(tmp_path, "r24", lambda *a: (0, ""), monkeypatch)
+    rc, out = st["pause"]()
+    journal.append("release", run="r24", stage="pause", state="green", detail=out)
+    assert rc == 0 and out == '["a"]' and len(run) == 1 and run[0][run[0].index("queue") + 1:run[0].index("queue") + 4] == ["pause", "--lane", "a"]
+    assert st["restore"]() == (0, "resumed") and "resume" in run[1] and run[1][run[1].index("--lane") + 1] == "a"

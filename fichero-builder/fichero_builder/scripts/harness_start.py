@@ -25,6 +25,7 @@ ap.add_argument("--root", default=str(ROOT))
 ap.add_argument("--session", default="harness")
 ap.add_argument("--name", default=f"worker-{int(time.time())}")
 ap.add_argument("--model", default="sonnet")
+ap.add_argument("--effort", default=None, choices=["low", "medium", "high"])
 ap.add_argument("--print", dest="dry", action="store_true")
 a = ap.parse_args()
 
@@ -38,7 +39,9 @@ claude = S.find_claude(Path.home(), jail.workroot)
 if not claude:
     print("harness_start refuses: no `claude` on the worker user's PATH (install it for that user)", file=sys.stderr)
     sys.exit(1)
-tokfile = Path.home() / ".claude-token"  # the worker's own home, never the workroot; read by the pane's shell, not by us
+# owner 2026-11-27: a `claude setup-token` in <workroot>/.claude-token (mode 600, the worker's; `auth login` under sudo finds no
+# keychain), else the worker's own home. Read by the pane's shell as the worker, never by us: no token in argv, logs or our env
+tokfile = next((p for p in (S.token_file(jail.workroot), Path.home() / ".claude-token") if p and p.exists()), Path.home() / ".claude-token")
 tok = ""  # optional: without the file the worker's own /login session is used
 if tokfile.exists():
     st = tokfile.stat()
@@ -46,8 +49,11 @@ if tokfile.exists():
         print(f"harness_start refuses: {tokfile} is empty or not mode 600", file=sys.stderr)
         sys.exit(1)
     tok = f'export CLAUDE_CODE_OAUTH_TOKEN="$(cat {shlex.quote(str(tokfile))})" && '
-scratch = Path(jail.workroot or "/tmp") / a.name
-argv = S.prepare(a.root, a.worktree, S.brief_prompt(a.brief), scratch, model=a.model, claude_bin=claude)  # never the text on tmux's line
+if not jail.workroot:  # the settings (the policy hook) are never written under a shared temp directory, in a folder any user can make first
+    print("harness_start refuses: [jail] names no workroot for the worker's scratch folder", file=sys.stderr)
+    sys.exit(1)
+scratch = Path(jail.workroot) / a.name
+argv = S.prepare(a.root, a.worktree, S.brief_prompt(a.brief), scratch, model=a.model, claude_bin=claude, effort=a.effort)  # never the text on tmux's line
 if a.dry:
     print(json.dumps(argv))
     sys.exit(0)
@@ -56,8 +62,14 @@ env = f"FICHERO_HARNESS_LOG={shlex.quote(str(Path(jail.workroot) / 'log.jsonl'))
 env += "".join(f" {k}={shlex.quote(v)}" for k, v in S.AUTHOR.items())  # the worker's commits are Claude's, whatever the jail's git config says
 cmd = f"cd {shlex.quote(a.worktree)} && {tok}{env} {' '.join(shlex.quote(x) for x in argv)}"
 has = subprocess.run(["tmux", "has-session", "-t", a.session], capture_output=True).returncode == 0
-r = subprocess.run(["tmux", "new-window" if has else "new-session", "-d", "-P", "-F", "#{pane_id}", "-t" if has else "-s", a.session, "-n", a.name, cmd],
-                   capture_output=True, text=True)
+# "session:" = next free index; several lanes starting in one tick can still race for it, so retry (seen 2026-12-01 at 10 lanes)
+for _ in range(5):
+    r = subprocess.run(["tmux", "new-window" if has else "new-session", "-d", "-P", "-F", "#{pane_id}", "-t" if has else "-s",
+                        a.session + ":" if has else a.session, "-n", a.name, cmd], capture_output=True, text=True)
+    if "in use" not in r.stderr and "duplicate session" not in r.stderr:
+        break
+    has = True
+    time.sleep(0.5)
 if r.returncode:
     print(f"tmux failed: {r.stderr.strip()}", file=sys.stderr)
     sys.exit(1)

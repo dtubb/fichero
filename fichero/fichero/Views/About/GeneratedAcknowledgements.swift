@@ -32,11 +32,6 @@ enum GeneratedAcknowledgements {
         let layer: String
         /// "python" or "swift".
         let kind: String
-
-        enum CodingKeys: String, CodingKey {
-            case name, version, licence, layer, kind
-            case licenceText = "licence_text"
-        }
     }
 
     enum ReadError: LocalizedError, Equatable {
@@ -123,5 +118,12 @@ enum GeneratedAcknowledgements {
     static func merged(_ generated: [Acknowledgement], keeping curated: [Acknowledgement]) -> [Acknowledgement] {
         let have = Set(generated.map(\.versionKey))
         return generated + curated.filter { !have.contains($0.versionKey) }
+    }
+}
+
+extension GeneratedAcknowledgements.Component {
+    enum CodingKeys: String, CodingKey {
+        case name, version, licence, layer, kind
+        case licenceText = "licence_text"
     }
 }

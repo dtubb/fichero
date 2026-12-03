@@ -87,7 +87,7 @@ struct SegmentMappingTests {
         let accounted: Set<String> = [
             "id", "provisional", "document_id", "pass_id", "kind", "kind_raw", "parent_segment_id",
             "provenance_kind", "anchor", "baseline", "text", "confidence",
-            "language", "script", "direction",
+            "language", "script", "direction", "orientation",
             "source_artifact_id", "box_index", "page_index", "metadata", "version",
             // A table cell's place (#5168), mapped as the contract's own type.
             "cell"
