@@ -70,7 +70,8 @@ verdicts (`audit/issue-verdicts-<n>.jsonl`, applied by the manager); `Retired` i
 origin, not the live queue, which this audit cannot read; `no lane` means none. GAP and BROKEN are counted as the
 In order lines count them, on the spec named here.
 
-Audited so far: observable-data-layer and transport-http-uds (verdicts file 1), audited-action-layer (verdicts file 2). The rest are listed, not yet audited.
+Audited so far: observable-data-layer and transport-http-uds (verdicts file 1), audited-action-layer,
+engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). The rest are listed, not yet audited.
 
 | Milestone | Place | Spec | Builder format | GAP | BROKEN | Open | Closed | Retired | Finished | Lane |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -176,7 +177,7 @@ Audited so far: observable-data-layer and transport-http-uds (verdicts file 1), 
 | transport-http-uds | in order 2 | transport/transport-http-uds.md | converted | 9 | 0 | 9 | 2 | no | no | lane-burn-transport-http-uds |
 | ui-test-harness | in order 47 | testing/ui-test-harness.md | no | 8 | 1 | 16 | - | no | no | no lane |
 | ui-testing-strategy | in order 46 | testing/ui-testing-strategy.md | no | 9 | 0 | 22 | - | no | no | no lane |
-| undo-trash-rollback | in order 6 | safety/undo-trash-rollback.md | no | 114 | 0 | 14 | - | no | no | lane-burn-undo-trash-rollback |
+| undo-trash-rollback | in order 6 | safety/undo-trash-rollback.md | converted | 114 | 0 | 14 | 2 (1 placed here) | no | no | lane-burn-undo-trash-rollback |
 | UX - Library & Reading Surface | parked | - | no spec | - | - | 2 | - | no | no | no lane |
 | UX - Mac | parked | - | no spec | - | - | 7 | - | no | no | no lane |
 | version-and-contract-integrity | MISSING | harness/version-and-contract-integrity.md | no | 9 | 0 | 3 | - | no | no | no lane |
