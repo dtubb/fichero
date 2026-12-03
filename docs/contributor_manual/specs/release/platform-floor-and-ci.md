@@ -1,6 +1,6 @@
 # Platform floor and CI — Design Spec (#5730, #6600)
 
-> Milestone: platform-floor-and-ci
+> Milestone: release-and-versioning (folded in as an Also; no platform-floor-and-ci milestone exists)
 > Manual: TBD — "What Fichero runs on": the Macs and macOS versions of the full app, the client app for older and Intel
 > Macs, what the client cannot do without an engine of its own, and the iPhone and iPad versions.
 >
