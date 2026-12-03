@@ -92,7 +92,11 @@ Both issues are already on this milestone (#291); no new issues were needed.
   asserts `parent_id` actually changes and both parents' `child_count` events fire — but the
   client's drag-drop wiring (`SidebarItemRow+DropHandlers.swift`'s `processFolderDropItem` →
   the move dispatch) that triggers it from an actual sidebar drag has no test (zero sidebar
-  UI tests, #4697).
+  UI tests, #4697). Built (#6543): every dragged document goes through ONE audited `document.move` batch
+  (`moveLibraryItemsIntoFolder`, one undo step "Move N Items"), shared by the sidebar row drop, the Library
+  cell drop and the Move to Folder menu; rows re-parent in place (`DocumentStore.applyMoveLocally`). Pinned:
+  `LibraryMovePlanTests` (the owner's folder-and-PDF drop is one batch). Not pinned: the live drop, and the
+  Library pane drop to the root, which still moves one at a time without an undo step.
 - `move.onto-nonfolder-rejected` — **[OK]** `handleDropIntoFolder`
   (`SidebarItemRow+DropHandlers.swift:192-195`) guards `targetFolder.folderKind` and refuses
   (returns `false`, no-op) when the target isn't a folder; `folderKind` returns `nil` for a
@@ -113,19 +117,17 @@ Both issues are already on this milestone (#291); no new issues were needed.
   (`fichero-server/tests/unit/api/test_document_actions.py`).
 
 - `move.drop-on-a-project-moves` — **[GAP]** (#6547; owner 2026-11-11, needs a decision) a plain drop of a folder onto its own project's header moves it to the project's root; only ⌥ copies. One such drop ran `document.duplicate`, then the sidebar re-rendered for a long time (279 rows in one turn); whether ⌥ was held is the open question.
-- `move.self-drop-is-a-noop` — **[PARTIAL]** (#4980 stays open for the highlight half; refusal built in 13a34a779) dropping an item on itself is a drag that
-  slipped, not a request (Finder does the same): no move is attempted, no alert is raised, and one
-  log line (`DragDropLog.refused`) records it. `processFolderDropItem` refuses at validation with the
-  ONE shared check `sidebarDropIsSelfTarget`, which the Library cell drop uses too, and
-  `sidebarDropOutcomeMessage` never counts a self-drop as reportable, alone or among several dragged
-  items. Pinned: `SidebarDropFeedbackTests.selfTargetCheck`, `.selfDropAloneIsSilent`,
-  `.selfDropAmongMixedSelectionIsSilent`, `.selfDropNeverAppearsAlongsideARealRefusal`. Not pinned:
-  the log line itself, and `processFolderDropItem`'s guard (a row method with no seam).
+- `move.self-drop-is-a-noop` — **[PARTIAL]** (#4980 stays open for the highlight half; #6543) dropping an item on itself moves nothing
+  and says why: "N can't be moved into itself" in the drop summary (`sidebarDropOutcomeMessage`), alone or among several
+  dragged items; one log line (`DragDropLog.refused`) records it. `processFolderDropItem` and the Library cell drop (through
+  `libraryMovePlan`) refuse with the ONE shared check `sidebarDropIsSelfTarget`. Pinned: `SidebarDropFeedbackTests.selfTargetCheck`,
+  `.selfDropAloneIsReported`, `.selfDropAmongMixedSelectionIsReported`, `.selfDropAndCircularAreBothNamed`,
+  `LibraryMovePlanTests.selfDrop`. Not pinned: `processFolderDropItem`'s guard (a row method with no seam).
 - `move.into-own-descendant-explains` — **[PARTIAL]** (#4980) dropping a folder into its own
   descendant is refused with a one-line explanation ("N would nest a folder inside itself"),
   unlike a self-drop: it is a real refusal the user should hear about. The message is pinned by
-  `SidebarDropFeedbackTests.partialDropSummarises` and `.selfDropNeverAppearsAlongsideARealRefusal`;
-  the tree walk that decides "descendant" (`SidebarItemRow.isDescendant`) has no direct test.
+  `SidebarDropFeedbackTests.partialDropSummarises` and `.selfDropAndCircularAreBothNamed`; the Library cell
+  drop decides it in `libraryMovePlan` (`LibraryMovePlanTests.ownChild`); the sidebar's tree walk that decides "descendant" (`SidebarItemRow.isDescendant`) has no direct test.
 - `move.no-highlight-over-self` — **[GAP]** (#4980, kept open for this) a row must not light up as a
   drop target while the dragged item is over itself, so the drop is visibly not on offer. NOT built:
   SwiftUI drop validation cannot read the dragged item's identity synchronously and the app keeps
