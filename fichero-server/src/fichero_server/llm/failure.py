@@ -53,6 +53,17 @@ class ModelBrokenError(Exception):
         self.model = model
 
 
+class KindedFailure(RuntimeError):
+    """A failure whose caller already knows the table's kind (a far Job that ran out of GPU memory, a download that gave up on
+    the connection): `kind` is read by `typed_kind`; the message is for the log and the row."""
+
+    def __init__(self, message: str, kind: str | None = None) -> None:
+        super().__init__(message)
+        if kind is not None and kind not in KINDS:
+            raise ValueError(f"unknown failure kind {kind!r}")
+        self.kind = kind
+
+
 class FailureAction(BaseModel):
     kind: ActionKind
     control: Optional[str] = Field(default=None, description="`open-settings`: the control's id; `choose-folder`: the kept "
@@ -201,7 +212,13 @@ def typed_kind(exc: BaseException | None, text: str = "") -> tuple[str, CloudRef
     from fichero_server.llm.spend import CloudSpendRefusedError
     from fichero_server.workflows.circuit_breaker import ProviderRateLimitedError
 
+    from fichero_server.llm.model_downloads import DownloadInterrupted
+
     refusal = getattr(exc, "refusal", None)
+    if isinstance(exc, KindedFailure) and exc.kind:
+        return exc.kind, None
+    if isinstance(exc, DownloadInterrupted):
+        return "network", None
     if isinstance(exc, CloudSpendRefusedError):
         return "cap-refused", refusal
     if isinstance(exc, (EgressRefusedError, LocalOnlyViolationError)):

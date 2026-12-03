@@ -374,10 +374,13 @@ def run(db: Any, subject: str, *, target: Any | None = None, sleep: Callable[[fl
             _save(db, job_id, detail, phase="failed")
             tail = " | ".join(detail["last_lines"][-3:])
             why = f"{there}: {far.message or far.stage}" + (f"; last lines: {tail}" if tail else "")
-            if batch and ran_out_of_gpu_memory(detail["last_lines"]):  # #5527
+            memory = ran_out_of_gpu_memory(detail["last_lines"])
+            if batch and memory:  # #5527
                 gpu = f"this GPU ({flavor})" if flavor else "this GPU"
                 why = f"Too big for {gpu} at batch {batch}: try a smaller batch or a larger GPU. " + why
-            raise RuntimeError(why)
+            from fichero_server.llm.failure import KindedFailure
+
+            raise KindedFailure(why, "memory" if memory else None)
         break
 
     _save(db, job_id, detail, phase="fetching", reason="Bringing the trained model home")

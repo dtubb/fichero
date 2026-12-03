@@ -180,7 +180,10 @@ def test_only_the_failed_shards_are_resent_and_landing_twice_changes_nothing(db,
     first = read_job.run(db, subject, target=hub, sleep=lambda s: None)
     assert first["failed"] == 1 and first["landed"] == 3
     failed = read_job.status(db, job_id)["failed_shards"]
-    assert failed["1"]["why"] == "Hugging Face: CUDA error" and failed["1"]["last_lines"]
+    assert failed["1"]["last_lines"]
+    # `runner.kinds.one-table` (#6354): the far side's words go through `failure.classify`, never into the row as they came
+    assert failed["1"]["failure"]["kind"] == "unexpected" and failed["1"]["failure"]["detail"] == "CUDA error"
+    assert failed["1"]["why"] == failed["1"]["failure"]["words"] and "Hugging Face:" not in failed["1"]["why"]
     before = _passes(db, archive)
 
     db.execute("UPDATE jobs SET state = 'failed' WHERE id = ?", [job_id])  # as the scheduler ends it
