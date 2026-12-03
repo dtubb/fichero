@@ -35,7 +35,13 @@ So this spec is as much about *how a refusal must be answered* as about what is 
 
 ## Behaviours
 
-### `contract.version-tracks-code` — the contract never lags the code **[BROKEN]** (#5046)
+### The contract never lags the code
+
+- `contract.version-tracks-code` [OK] (#5046) — the committed contract's `info.version` equals `pyproject.toml`.
+  Built: `scripts/check_openapi_version_current.py` (exit 2 when an input cannot be read, `--self-test`), a guard in
+  `harness.toml`. Tests: `fichero-server/tests/unit/api/test_contract_identity.py::test_baked_version_tracks_pyproject`,
+  `fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py::test_the_version_guard_claims_only_what_it_checked`.
+  Retagged from [BROKEN] in the 2026-12-03 audit.
 
 The committed `openapi.json` `info.version` matches `pyproject.toml`. A release cannot ship
 with a stale contract.
@@ -47,7 +53,13 @@ never regresses, so it passes forever.
 The check must FAIL when it cannot read either input, never pass vacuously, and ship with a
 `--self-test` that synthesises a stale contract and asserts it is caught (AGENTS.md rule 0).
 
-### `contract.never-hand-edited` — a generated file is regenerated, never patched **[BROKEN]** (#5046)
+### A generated file is regenerated, never patched
+
+- `contract.never-hand-edited` [OK] (#5046) — a patched contract is caught: a one-byte change no longer matches the
+  baked digest (`scripts/check_contract_identity_current.py`), and the committed contract is compared with what the
+  engine serves, shapes included. Tests: `fichero-server/tests/unit/scripts/test_check_contract_identity_current.py::test_a_one_byte_change_is_caught`,
+  `fichero-server/tests/unit/api/test_openapi_export.py::test_committed_contract_matches_the_code`. Retagged from
+  [BROKEN] in the 2026-12-03 audit.
 
 AGENTS.md rule 3 already forbids editing generated files. The rule needed strengthening
 because the tempting violation is not rewriting the document — it is `sed`-ing a single field
@@ -61,7 +73,14 @@ rest while the shadow-type, typed-field and client-parity guardrails all still r
 editable-installed against the main checkout and drifts. Point the script at a venv holding a
 current install (`FICHERO_PYTHON_BIN=...`) rather than editing its output (#5043).
 
-### `contract.runtime-compatibility` — both ends verify they agree **[GAP]** (#5047)
+### Both ends verify they agree
+
+- `contract.runtime-compatibility` [OK] (#5047) — app and engine compare the contract identity on connect and after
+  pairing; a mismatch or a missing identity refuses, naming both sides. Built: `ContractCompatibility` in
+  `fichero/fichero-api-client`, read by `AppState+HealthCheck.swift`, `LivePairingHost.swift`,
+  `RemoteClientPairingFlow+Exchange.swift` and `EngineSocketConflict.swift`. Tests:
+  `fichero/Tests/Unit/general/Transport/ContractCompatibilityTests.swift`, `fichero-server/tests/unit/api/test_contract_identity.py::test_client_and_engine_bake_the_same_identity`.
+  Retagged from [GAP] in the 2026-12-03 audit.
 
 An app and an engine confirm at connect time that they share a contract, and say so plainly
 when they do not.
@@ -104,7 +123,13 @@ matches rule 0; warning is kinder during a staged rollout where a user cannot up
 machines at once. The embedded engine always matches its app, so this only bites remote
 connections — which is exactly where two builds from different days are normal.
 
-### `lane.preflight-deterministic` — a lane verifies its ground before working **[GAP]** (#5048)
+### A lane verifies its ground before working
+
+- `lane.preflight-deterministic` [PARTIAL] (#5048) — a lane checks its environment once, before work, and reports.
+  Built in pieces: `fichero-server/scripts/dev_venv_preflight.py` (the launcher's venv, `fichero-server/tests/unit/scripts/test_dev_venv_preflight.py`),
+  `builder nightly-preflight` (`local.nightly.preflight` in `harness/building-fichero-locally.md`) and
+  `builder machines scanners`. Not built: one per-lane preflight before a step starts that checks the branch, the
+  venv, the contract, the Swift test path, stale test-host registrations and stale spec tags, and only reports.
 
 A worker or manager lane confirms its environment before doing work, and refuses loudly rather
 than discovering the problem hours later through a confusing symptom.
@@ -168,14 +193,14 @@ Related ruling, `#5044`: `AgentNoteSourceAnchor` is **kept** and the spec correc
 document is deliberate. `SourceAnchor.document_id` stays required.
 
 ## Triaged from the backlog (2026-10-04)
-- `contract.no-interpolated-api-paths` — **[GAP]** (#1406, #4526) the ~60 interpolated "/api/..." strings sent through requestData in EntityService+* and ImageEditingService are replaced by generated typed operations.
+- `contract.no-interpolated-api-paths` — **[GAP]** (#4526) the ~60 interpolated "/api/..." strings sent through requestData in EntityService+* and ImageEditingService are replaced by generated typed operations. (2026-12-03: 88 `endpointData(path: "/api/…")` calls remain, most in `EntityService+KnowledgeGraph.swift` and `EntityService+Claims.swift`; #1406 asked the same and closes as its duplicate.)
 - `contract.endpoint-ownership-decided` — **[GAP]** (#3759) GET /api/registry/open, /api/storage/debug/{doc_id} and /api/workflow-execution/stream/{thread_id} each have a recorded owner: Swift-wired or engine/CLI-only.
-- `contract.every-route-in-the-api-reference` — **[GAP]** (#5095, #3638) every FastAPI route is documented in the API reference; 15 landed, residual coverage-check reds remain.
+- `contract.every-route-in-the-api-reference` — **[GAP]** (#5095) every FastAPI route is documented in the API reference; 15 landed, residual coverage-check reds remain. (2026-12-03: `api-reference/path_allowlist.json` excuses 582 paths, 536 with one pasted sentence; #3638 asked the same and closes as its duplicate.)
 - `contract.rest-convention-offenders-fixed` — **[GAP]** (#4266) POST /registry/update-access becomes PATCH/PUT and the get_tool_prompt operation (POST /workflows/tools/{tool_name}/prompt) becomes GET, then their KNOWN_VIOLATIONS entries in check_rest_conventions.py are removed.
-- `contract.coverage-matrix-known-gaps-clean` — **[GAP]** (#4212) check_endpoint_coverage_matrix.py KNOWN_GAPS has no stale entries (8 still reported clean, was 30).
-- `contract.coverage-matrix-checks-call-sites` — **[GAP]** (#4213) the endpoint coverage matrix verifies the generated operation call sites, not a path string in a doc comment.
+- `contract.coverage-matrix-known-gaps-clean` — **[PARTIAL]** (#4212) check_endpoint_coverage_matrix.py KNOWN_GAPS has no stale entries (8 still reported clean, was 30). (2026-12-03: one stale entry left, and a stale entry prints "clean them up when convenient" and passes; it should fail.)
+- `contract.coverage-matrix-checks-call-sites` — **[OK]** (#4213) the endpoint coverage matrix verifies the generated operation call sites, not a path string in a doc comment. Built in #5105/#5108: the store axis looks up the operation name from the operation id and strips comments. Tests: `fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py::test_the_operation_name_is_derived_from_the_operation_id`, `::test_a_doc_comment_naming_a_path_is_stripped`.
 - `contract.no-hand-maintained-mirror-models` — **[GAP]** (#4608) Swift uses generated OpenAPI types directly; ToolInfo (Models/WorkflowToolTypes.swift:18) and its convertToToolInfo mirror are retired.
-- `contract.version-has-one-source` — **[GAP]** (#5053) the OpenAPI sync and `check_openapi_version_current` read the same version source, so the sanctioned sync command always satisfies the guard.
+- `contract.version-has-one-source` — **[OK]** (#5053) the OpenAPI sync and `check_openapi_version_current` read the same version source, so the sanctioned sync command always satisfies the guard. Built: the export runs the engine from the source checkout, whose version is read from `pyproject.toml` (`_resolve_engine_version`, #5679), and the guard reads the same file. Test: `fichero-server/tests/unit/api/test_contract_identity.py::test_baked_version_tracks_pyproject`.
 - `contract.health-with-no-project` — **[OK]** (#5679) `GET /api/health` answers for the engine: with no
 - `contract.health-fast-under-load` — **[PARTIAL]** (#5843) `/api/health` answers from held state in under a second while a model loads and a page is read: it is served on the event loop, its provisioned-runtime versions are held for 30 s rather than read from disk each poll, and model loads and reads run in threads or the model server's own process. A loop held up for over a second (a blocking call in an `async def`, or a thread holding the GIL, like Kraken's first `import torch`) is logged with the loop thread's stack (`core/loop_lag.py`), so the log names the cause; the watcher also re-arms faulthandler's one process-wide dump timer each heartbeat, ONE-SHOT, so a loop held over 30 s gets one stack dump of every thread per stall (a repeating dump kept walking live frames at 99% CPU and spun the gate's api part; #6008, found in #6007; `fichero-server/tests/unit/core/test_no_test_arms_a_repeating_dump_6007.py::test_the_watchers_dump_is_one_shot_per_stall`), unless `FICHERO_LOOP_DUMP=0`, which the test suite sets so the engine never replaces the suite's own hang dump (#6007; `fichero-server/tests/unit/api/test_previous_stall_in_health_5843.py::test_the_loop_watcher_leaves_the_suites_hang_dump_alone_when_told_to`) and the lifespan runs its WHOLE shutdown in a `finally`, however the server ends (a body that raises, a cancelled lifespan at a forced shutdown): the watcher and its dump timer, live runs paused at a checkpoint, the event streams, then the projects and the app database checkpointed and closed (first, as a normal quit always did), then Bonjour, Tailscale and local models, each step guarded so one failure does not skip the rest and leave a WAL to replay (#6007, ## 990; `fichero-server/tests/unit/api/test_lifespan_stops_its_loop_watcher_6007.py`); the in-process Kraken import is the suspected one and moving it to a process is not done (open). Pinned by `test_health_while_the_loop_is_busy_5843.py`.
   project named it is healthy and says "No project is selected."; naming a project that is not on this Mac it
@@ -199,6 +224,51 @@ document is deliberate. `SourceAnchor.document_id` stays required.
   contract version, not the release one, to its stamps, and the pairing version-mismatch sentence
   (`sharing.version-mismatch-says-which-side`) keeps comparing contract versions on both Macs. Tests: `fichero-server/tests/unit/api/test_engine_reports_its_release_6723.py`
   (a stage stamped with 2026.11.18 build 29 resolves to `2026.11.18 (29)`), `fichero-server/tests/unit/scripts/test_release_guard.py`.
-- `contract.identity-guard-sees-code-drift` — **[GAP]** (#5080) the contract-identity guard fails when the committed contract no longer describes the code, not only when it differs from its own hash.
+- `contract.identity-guard-sees-code-drift` — **[OK]** (#5080) the contract-identity guard fails when the committed contract no longer describes the code, not only when it differs from its own hash. Built as a second check beside it (#4989): the committed contract is compared with the live export, paths and schemas, and `scripts/check_openapi_route_set_current.py` compares the route set. Tests: `fichero-server/tests/unit/api/test_openapi_export.py::test_committed_contract_matches_the_code`, `fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py::test_a_route_served_but_absent_from_the_contract_fails`.
+
+## Build order
+
+Cut in the 2026-12-03 milestone audit. Every behaviour above that is not [OK] is in one step.
+
+### Stage 1 — the guards fail on what they report
+
+#### Step 1.1 — a stale coverage-matrix entry fails, and the two REST offenders are fixed (#4212, #4266)
+- Behaviours: `contract.coverage-matrix-known-gaps-clean`, `contract.rest-convention-offenders-fixed`
+- Tests: fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py
+- Size: S
+
+#### Step 1.2 — each unowned endpoint has a recorded owner (#3759)
+- Behaviours: `contract.endpoint-ownership-decided`
+- Tests: fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py
+- Size: S
+
+#### Step 1.3 — the API reference documents routes, and the pasted allowlist reason is refused (#5095)
+- Behaviours: `contract.every-route-in-the-api-reference`
+- Tests: fichero-server/tests/contracts/test_docs_coverage.py
+- Size: M
+
+### Stage 2 — the app calls the generated client
+
+#### Step 2.1 — the hand-kept Swift mirror models are retired (#4608)
+- Behaviours: `contract.no-hand-maintained-mirror-models`
+- Tests: fichero/Tests/Unit/general/Contract
+- Size: M
+
+#### Step 2.2 — the interpolated `/api/` paths become generated operations (#4526)
+- Behaviours: `contract.no-interpolated-api-paths`
+- Tests: fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py, fichero/Tests/Unit/general/Contract
+- Size: L (split by service file when it is started: the knowledge graph and claims files hold most of the 88 calls)
+
+### Stage 3 — health and the lane
+
+#### Step 3.1 — health answers in under a second while a model loads (#5843)
+- Behaviours: `contract.health-fast-under-load`
+- Tests: fichero-server/tests/unit/api/test_health_while_the_loop_is_busy_5843.py, fichero-server/tests/unit/api/test_event_loop_not_held_5843.py
+- Size: M
+
+#### Step 3.2 — one lane preflight reports its ground before a step (#5048)
+- Behaviours: `lane.preflight-deterministic`
+- Tests: a lane-preflight test in fichero-builder/tests, to write
+- Size: M
 
 ## Future (ideas, not scheduled)
