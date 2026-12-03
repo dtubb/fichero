@@ -1,9 +1,9 @@
 """Tests for orchestration policy routes.
 
 Orchestration routes manage agent write policies (auto-approve, require
-approval, deny) and audit logs. The policy engine is an in-memory singleton;
-tests mock get_policy_engine() to avoid shared-state contamination between
-test runs. Routes use full /api/policies/... paths (mounted at root "").
+approval, deny) and audit logs. The policy engine is one per process, stored in
+the app database; these tests mock get_policy_engine() and check the routes'
+shapes only (the stored behaviour: test_agent_write_policy_is_durable.py). Routes use full /api/policies/... paths (mounted at root "").
 """
 
 from unittest.mock import MagicMock, patch
