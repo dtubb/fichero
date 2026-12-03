@@ -6,7 +6,6 @@
 #
 #   scripts/start_dev_local_engine.sh                 # restart on the current checkout's code
 #   scripts/start_dev_local_engine.sh --print-python  # print the Python it would use, start nothing
-#   scripts/start_dev_local_engine.sh --print-parent  # print FICHERO_PARENT_PID=<pid> if one was passed, start nothing
 #   scripts/start_dev_local_engine.sh --print-roots   # print the library roots it would allow, start nothing
 #   curl -s --unix-socket "$SOCK" http://localhost/api/health
 #
@@ -41,9 +40,6 @@ ROOTS="$ROOTS${FICHERO_LIBRARY_ALLOWED_ROOTS:+:$FICHERO_LIBRARY_ALLOWED_ROOTS}"
 ROOTS_FILE="$HOME/Fichero Dev Test/allowed_library_roots"
 [ -f "$ROOTS_FILE" ] && while IFS= read -r extra; do [ -n "$extra" ] && ROOTS="$ROOTS:$extra"; done < "$ROOTS_FILE"
 [ "${1:-}" = "--print-roots" ] && { print -r -- "$ROOTS"; exit 0; }
-# The app passes its pid so the engine exits with it (#7104); passed on explicitly, and absent when not given.
-PARENT=${FICHERO_PARENT_PID:+FICHERO_PARENT_PID=$FICHERO_PARENT_PID}
-[ "${1:-}" = "--print-parent" ] && { print -r -- "$PARENT"; exit 0; }
 old=$(pgrep -f "uvicorn fichero_server.api.uds_transport:app --uds $SOCK" | head -1)  # this socket only, not other lanes' engines
 if [ -n "$old" ]; then
   kill "$old"; for i in {1..15}; do kill -0 "$old" 2>/dev/null || break; sleep 1; done
@@ -52,7 +48,7 @@ fi
 rm -f "$SOCK"; mkdir -p "${SOCK:h}"  # the container tmp exists only once a sandboxed build has run on this Mac
 PYTHONPATH="$ROOT/fichero-server/src" "$PY" -m fichero_server.security.real_data_guard "$BASE" || exit 1  # never real data
 cd "$ROOT" && env OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES FICHERO_APP_BUNDLE_ID=app.fichero.fichero FICHERO_DEBUG_APP_BUNDLE_ID=app.fichero.fichero \
-  $PARENT FICHERO_FEATURE_TIER=dev FICHERO_MULTIUSER=0 FICHERO_PYTHON_BIN="$PY" \
+  FICHERO_FEATURE_TIER=dev FICHERO_MULTIUSER=0 FICHERO_PYTHON_BIN="$PY" \
   FICHERO_BASE_PATH="$BASE" FICHERO_UDS_PATH="$SOCK" \
   FICHERO_LIBRARY_ALLOWED_ROOTS="$ROOTS" \
   FICHERO_MODEL_STORE_ROOT="$HOME/Library/Application Support/Fichero" PYTHONPATH="$ROOT/fichero-server/src" \
