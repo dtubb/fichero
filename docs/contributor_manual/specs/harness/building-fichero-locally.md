@@ -4816,16 +4816,16 @@ scratch dirs in one morning. The journal is 46.6 MB and 83% of it is loop tick r
   `fichero-builder/tests/test_dry_run.py::test_a_tick_parks_when_the_others_live_cost_and_its_own_reach_the_cap_and_the_own_file_goes_at_the_end`,
   `fichero-builder/tests/test_dry_run.py::test_a_stale_live_file_does_not_hold_back_a_start`. (#6589) → #6871
 - `local.perf.expected-red-runs-once` [PARTIAL] — a red is run again on another runner only where the rung expects
-  green; the base run of red-on-base is never retried, and the first reachable runner counts as the first. **Built**
-  2026-12-03: `check_tool._run` never retries a red of the base run (one run, one runner). Not built: the first reachable
-  runner counting as the first, which contradicts
+  green; the base run of red-on-base is never retried, and the first reachable runner counts as the first. Today
+  `check_tool._run` retries any red whenever the first-listed runner did not run it. **Built** 2026-12-03: `check_tool._run`
+  never retries a red of the base run (one run, one runner). Not built: the first reachable runner counting as the first, which contradicts
   `fichero-builder/tests/test_remote_list.py::test_a_red_after_a_runner_change_is_retried_once_on_the_runner_that_is_back_and_a_green_there_counts`
   (the manager's 2026-11-03 rule); a ruling is owed. Tests
   `fichero-builder/tests/test_remote_list.py::test_an_expected_red_on_base_runs_once_and_is_never_retried_on_a_second_runner`. (#6589) → #6872
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
 - `local.perf.red-on-base-one-base-run` [OK] — the base tree runs every changed test file in one pytest command per
-  runner and the result is read per file. **Built** 2026-12-03: `check_tool.red_on_base` makes one base run per top-level
-  package and reads each file's verdict from the run's per-file report line; a file the report does not list counts red
+  runner and the result is read per file. Today `check_tool.red_on_base` runs one command per file. **Built** 2026-12-03:
+  `check_tool.red_on_base` makes one base run per top-level package and reads each file's verdict from the run's per-file report line; a file the report does not list counts red
   on base. Tests `fichero-builder/tests/test_red_on_base.py::test_three_changed_test_files_make_one_base_run`,
   `fichero-builder/tests/test_red_on_base.py::test_each_files_verdict_is_read_from_the_one_runs_report`,
   `fichero-builder/tests/test_red_on_base.py::test_a_file_the_report_does_not_list_counts_red_on_base`,
@@ -4845,7 +4845,8 @@ scratch dirs in one morning. The journal is 46.6 MB and 83% of it is loop tick r
   `fichero-builder/tests/test_dry_run.py::test_the_prediction_runs_the_changed_test_files_and_a_red_one_is_told`. (#6589) → #6874
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
 - `local.perf.verdict-remembered` [OK] — a ladder verdict is kept for its base, head, pinned copy and approvals; the
-  same four start no second ladder, and a DONE at an unchanged red head gets the old finding. **Built** 2026-12-03:
+  same four start no second ladder, and a DONE at an unchanged red head gets the old finding. Today
+  `check_tool.ladder_over` refuses only an empty range. **Built** 2026-12-03:
   `work.do_check` keeps the lane's last ladder file with its base, pinned copy and flags (`work._check_key`); a check of
   the same three and the same tree, with no approval in either, returns the kept verdict with one `check` row marked
   remembered and takes no ladder slot. A check that carries an approval runs the ladder. Tests
