@@ -400,6 +400,17 @@ refs), `run_comparison.py`/`model_comparison.py` (the Compare Models feature).
   verbs the bar shows is a pure function of the current selection against each
   workflow's server-declared `accepted_inputs`, computed in `WorkflowBarPolicy`
   with no SwiftUI (`WorkflowBar.swift:8-12`). Pinned: `WorkflowBarPolicyTests`.
+- `workflows.bar.context-menu-runs-the-clicked-target` — **[OK]** (#4419, #4552, #4585) Run Workflow from a
+  Sidebar or Library row's context menu runs on the whole selection when the clicked row is in it, and otherwise on
+  the clicked row alone, the menu saying the selection was set aside; a folder gives its files at every depth; an
+  empty or unloaded folder runs on the folder itself, never on nothing; several targets make one run with each file
+  once, in the library's order. `WorkflowRunTargetResolver.resolve` and `selectionScope`
+  (`fichero/fichero/Models/WorkflowRunTargetResolver.swift`), called from `SidebarItemRow+WorkflowMenu.swift` and
+  `LibraryView+ContextMenu.swift`. Pinned: `WorkflowRunTargetResolverTests` (`testClickInsideSelectionRunsTheWholeSelection`,
+  `testClickOutsideSelectionNarrowsAndDeclaresIt`, `testFolderResolvesDescendantsAtEveryDepth`,
+  `testEmptyFolderResolvesToItselfRatherThanNothing`, `testSelectedFileAndFolderUnionIsDeduplicated`),
+  `WorkflowContextMenuTargetsTests`. Folded 2026-12-04 from the plan of 2026-07-24, which said direct children only;
+  the code and its tests since take every depth (#4419).
 - `workflows.bar.unsaved-sequence-is-run-steps` — **[GAP]** (#4797; owner 2026-11-28) the sequence a person
   assembles in the bar and has not saved is titled "Run steps…"; saving it makes a Recipe; no label, menu item or
   tooltip of the bar says "chain" or "workflow". *Test (to write):* WorkflowBarWordsTests,
@@ -811,16 +822,9 @@ only when written; the tracked notes named here were read again and deleted in N
   folded**: it is the earlier sibling of the text-workflows report, covering the same
   class of tool-execution defects (already fixed/committed per its own account) rather
   than surface design.
-- The July 2026 context-menu run-workflow design (a working note, since deleted)
-  — **folded conceptually, not as a numbered behavior**: it specified "Run
-  Workflow" from a Sidebar/Library context menu using a pure target resolver
-  (clicked target vs. selection, folders contributing direct children only).
-  The resolver exists (`fichero/fichero/Models/WorkflowRunTargetResolver.swift`)
-  and has since changed: a folder expands to its descendant files at any depth.
-  It belongs to the workflow bar's selection-projection behavior family
-  (`workflows.bar.selection-projected-through-accepted-inputs`); no numbered
-  behavior states the resolver's rule — flagged for the `workflows.bar.*`
-  section's next revision.
+- The July 2026 context-menu run-workflow design and its plan (working notes, since deleted) — folded as
+  `workflows.bar.context-menu-runs-the-clicked-target` (2026-12-04); the resolver's rule changed after the plan: a
+  folder gives its files at every depth, not its direct children only.
 
 Not folded (per the inventory's own "not reviewed line-by-line" budget note):
 the manual-capability-reference and grand-sweep notes (read in November 2026 and deleted;

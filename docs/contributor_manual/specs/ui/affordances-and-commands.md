@@ -367,7 +367,8 @@ deleted it. What still matters from each:
   (a hidden gesture, `affordances.gestures.have-a-visible-twin`).
 - `agent-work/superpowers/specs/2026-07-24-context-menu-run-workflow-targets-design.md@7bb7f4de76` and
   `agent-work/plans/2026-07-24-context-menu-run-workflow-targets.md@b6e91e7476` — the clicked-target
-  rule (a click inside the selection acts on the selection; outside it, on that row). Kept:
+  rule (a click inside the selection acts on the selection; outside it, on that row), now
+  `workflows.bar.context-menu-runs-the-clicked-target` in `ui/workflows.md`. Kept:
   `affordances.context.empty-space-is-the-container` is its third case (a click on no row).
 - `agent-work/design/preview-toolbars-and-regions.md@772a64cbb2` — the owner's rulings of 2026-08-29:
   two floating mini-toolbars, no "…" overflow for zoom or annotation tools, the Annotate and Edit tools
