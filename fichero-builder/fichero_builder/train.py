@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Callable
 
 RUNG_ORDER = ("build", "swift-tests", "ui", "guards", "whole-tests", "unit", "security", "perf")
-KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side"}
+KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side", "by_area"}
 SWIFT_CHAIN = ("build", "swift-tests", "ui")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
 CAND: dict = {}  # tid -> its first candidate merge, once made: a second train's base (local.train.second-train-on-the-first)
 
@@ -39,6 +39,7 @@ class Cfg:
     whole_tests: bool = False  # local.check.red-on-base-changed-tests-only: the steps owe their whole-tests dirs to the train, which runs them once
     security_perf: bool = False  # local.train.security-and-perf-once: a step runs the added-line lints only; the train the scanners and perf
     side_by_side: bool = False  # local.train.rungs-side-by-side: the rungs with no app build run while the build and the Swift tests run
+    by_area: bool = False  # local.train.one-area-per-train: a train carries steps of one area (docs, app, other), each with its own size memory
 
 
 def load(rules: dict) -> Cfg:
@@ -49,12 +50,28 @@ def load(rules: dict) -> Cfg:
     cfg = Cfg(enabled=bool(t.get("enabled", True)), min_steps=int(t.get("min_steps", 4)), max_wait_min=float(t.get("max_wait_min", 45)),
               max_run_min=float(t.get("max_run_min", 30)), max_steps=int(t.get("max_steps", 6)), overlap=int(t.get("overlap", 1)),
               whole_tests=bool(t.get("whole_tests", False)), security_perf=bool(t.get("security_perf", False)),
-              side_by_side=bool(t.get("side_by_side", False)))
+              side_by_side=bool(t.get("side_by_side", False)), by_area=bool(t.get("by_area", False)))
     if cfg.overlap not in (1, 2):
         raise ValueError("harness.toml [train]: overlap is 1 or 2 (never more than two trains)")
     if cfg.min_steps < 1 or cfg.max_steps < 1 or cfg.max_wait_min <= 0 or cfg.max_run_min <= 0:
         raise ValueError("harness.toml [train]: min_steps and max_steps must be at least 1, max_wait_min and max_run_min above 0")
     return cfg
+
+
+AREAS = ("docs", "app", "other")
+
+
+def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
+    """local.train.one-area-per-train: "docs" when every path is under docs/ or ends .md and none is a file a guard reads (a
+    [check.guard_inputs] entry naming a file, or a path under one); "app" when any path is under `build_paths`; else "other". A diff that
+    could not be read (None) or is empty is "app", the widest ladder. A guard input that is a directory does not make its docs non-docs:
+    the docs train runs the guards its diff touches."""
+    if not files:
+        return "app"
+    listed = {e.rstrip("/") for v in guard_inputs.values() for e in v if "." in e.rstrip("/").rsplit("/", 1)[-1]}
+    if all((f.startswith("docs/") or f.endswith(".md")) and not any(f == e or f.startswith(e + "/") for e in listed) for f in files):
+        return "docs"
+    return "app" if any(f.startswith(tuple(build_paths)) for f in files) and build_paths else "other"
 
 
 def next_size(size: int, result: str, cfg: Cfg) -> int:
@@ -650,9 +667,11 @@ def swift_changed(files: list[str], build_paths: tuple) -> bool:
     return bool(build_paths) and any(f.startswith(tuple(build_paths)) for f in files)
 
 
-def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False) -> list[str]:
+def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False, area: str = "") -> list[str]:
     """The rungs a train over `files` runs: the Swift build and tests when Swift changed, the UI pass when the segment editor did, the
     whole-tests dirs its steps owe when there are any, the unit tier always, and with `scans` the security scanners and perf, last."""
+    if area == "docs":  # no build, Swift tests, UI, unit tier, security or perf: the guards its diff touches and the whole-tests dirs its paths map to
+        return [n for n in RUNG_ORDER if n == "guards" or (n == "whole-tests" and bool(whole))]
     swift = swift_changed(files, build_paths)
     return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n in ("build", "swift-tests") and swift) or (n == "ui" and ui_required(files))
             or (n == "whole-tests" and bool(whole)) or (n in ("security", "perf") and scans)]
@@ -738,7 +757,7 @@ def _writable(tree) -> None:
                 os.chmod(p, os.stat(p).st_mode | 0o666)
 
 
-def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | None = None, base: str = "", scans: bool = False):
+def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | None = None, base: str = "", scans: bool = False, area: str = ""):
     """(merge, rung, rungs_for) over the engine repo, as the ladder runs them: jailed, in a scratch tree of the candidate. `rung` carries
     `touches_swift(head)` for the Swift search; a swift-tests run is cut at `deadline`."""
     from fichero_builder import check_tool, jail, journal, land_tool
@@ -946,5 +965,5 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     def rungs_for(heads):
         heads_now[:] = list(heads)
         files = sorted({f for h in heads for f in _git(repo, "diff", "--name-only", f"{base}...{h}").stdout.split()})
-        return names_for(files, tuple(cfg.build_paths), check_tool.ui_required, check_tool._whole_tests(files, cfg), scans)
+        return names_for(files, tuple(cfg.build_paths), check_tool.ui_required, check_tool._whole_tests(files, cfg), scans, area)
     return merge, rung, rungs_for

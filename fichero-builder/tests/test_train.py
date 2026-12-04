@@ -932,3 +932,15 @@ def test_a_check_that_did_not_run_is_held_not_red_for_every_rung(monkeypatch, tm
     monkeypatch.setattr(check_tool, "build", lambda *a, **k: {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: no runner image"})
     ok, out = rung("build", head)
     assert ok is None and "NOT RUN" in out
+
+
+def test_a_diff_is_docs_only_when_every_path_is_docs_and_none_is_a_file_a_guard_reads():
+    """local.train.one-area-per-train: docs, app (any build path), other; an unreadable or empty diff is app."""
+    gi = {"check_agents": ["AGENTS.md", "fichero-server/src"], "check_spec": ["docs/contributor_manual", "scripts"]}
+    bp = ("fichero/",)
+    assert train.area_of(["docs/a.md", "README.md"], bp, gi) == "docs"
+    assert train.area_of(["docs/contributor_manual/specs/x.md"], bp, gi) == "docs", "the docs train runs the guards its diff touches"
+    assert train.area_of(["docs/a.md", "AGENTS.md"], bp, gi) == "other", "a file a guard reads is not docs"
+    assert train.area_of(["docs/a.md", "fichero/x.swift"], bp, gi) == "app"
+    assert train.area_of(["scripts/x.py"], bp, gi) == "other"
+    assert train.area_of(None, bp, gi) == "app" and train.area_of([], bp, gi) == "app"

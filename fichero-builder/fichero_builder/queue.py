@@ -444,6 +444,7 @@ class Procs:
     watched: Callable[[dict], bool] = lambda lane: False  # lane -> a `builder run` watches its feed now (run_alive)
     handoff_of: Callable[[dict], str] = lambda lane: ""  # lane -> its session's handoff text when newer than the session's last write, else ""
     builder_moved: Callable[[dict], str] = lambda lane: ""  # lane -> why its session's pinned builder code is behind the land branch's; "" = it is not
+    area_of: Callable[[str], str] | None = None  # (head) -> "docs" | "app" | "other" by its diff against the land branch ([train].by_area); None = "app"
     premerge: Callable[[dict, str], list] | None = None  # (lane, head) -> [(waiting step key, [files])] its head conflicts with (merge-tree)
     # local.step.stacks-on-a-waiting-step: (lane, step, under head) -> '' or why: the step's work as commits under stack/<lane>/<step>
     # (its uncommitted work as one `wip: <step>` commit) and the tree reset to the head under it
@@ -3272,14 +3273,30 @@ def _under_first(got: list) -> list:
 
 TRAIN_SIZE: list = [0]  # the next train's size (0 = [train].max_steps); kept in the state dir (train-memory.json) across a restart
 MEMORY_READ: list = [False]
+AREA_MEM: dict = {}  # [train].by_area: "docs" | "other" -> ([size], recent results); the "app" area (and every train with the key off) uses TRAIN_SIZE and RECENT
+AREA_SKIPS: dict = {}  # area -> trains that left while a step of it waited (fair boarding: at 3 it boards next)
+AREA_OF: dict = {}  # head -> its area
+LAST_AREA = [""]
+FIRST_AREA = [""]  # the area of the train in flight
+
+
+def _mem(area: str) -> tuple[list, list]:
+    """(size list, recent list) of the area's memory; the one shared memory with `[train].by_area` off."""
+    if not TRAIN[0].by_area or area in ("", "app"):
+        return TRAIN_SIZE, RECENT
+    return AREA_MEM.setdefault(area, ([0], []))
 
 
 def _train_memory(save_it: bool = False) -> None:
-    """TRAIN_SIZE and RECENT in `<state>/train-memory.json`: read once per process, written after every train. A missing or bad file
-    starts at max_steps with no results, as before."""
+    """TRAIN_SIZE and RECENT (and each area's with `[train].by_area`) in the state dir's train-memory.json: read once per process,
+    written after every train. A missing or bad file starts at max_steps with no results, as before; a file with no areas (written
+    before the key) is the app area's, and its size and results are copied to the other areas once."""
     f = journal.STATE / "train-memory.json"
     if save_it:
-        f.write_text(json.dumps({"size": TRAIN_SIZE[0], "recent": RECENT[-5:]}) + "\n")
+        d = {"size": TRAIN_SIZE[0], "recent": RECENT[-5:]}
+        if TRAIN[0].by_area:
+            d["areas"] = {a: {"size": AREA_MEM[a][0][0], "recent": AREA_MEM[a][1][-5:]} for a in ("docs", "other") if a in AREA_MEM}
+        f.write_text(json.dumps(d) + "\n")
         return
     if MEMORY_READ[0]:
         return
@@ -3287,6 +3304,44 @@ def _train_memory(save_it: bool = False) -> None:
     with contextlib.suppress(OSError, ValueError, TypeError, AttributeError):
         d = json.loads(f.read_text())
         TRAIN_SIZE[0], RECENT[:] = int(d.get("size", 0)), [str(r) for r in d.get("recent", [])][-5:]
+        for a in ("docs", "other"):
+            m = (d.get("areas") or {}).get(a) or {"size": TRAIN_SIZE[0], "recent": RECENT}
+            AREA_MEM[a] = ([int(m.get("size", 0))], [str(r) for r in m.get("recent", [])][-5:])
+
+
+def _area(procs: Procs | None, s: dict) -> str:
+    head = s.get("head", "")
+    if head not in AREA_OF:
+        AREA_OF[head] = procs.area_of(head) if procs is not None and procs.area_of is not None else "app"
+    return AREA_OF[head]
+
+
+def _is_due(waiting: list, recent: list, base_tid: str) -> bool:
+    return bool(any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], recent)) \
+        and not (base_tid and len(waiting) < TRAIN[0].min_steps)
+
+
+def _choose_area(waiting: list, base_tid: str, procs: Procs | None) -> tuple[str, list] | None:
+    """local.train.one-area-per-train: (area, its waiting steps) of the next train, None when none is due. Docs first, at once (no
+    min_steps, no max_wait); an area passed over by 3 trains boards next; after an app train an "other" step that waits boards; else
+    the area whose oldest step has waited longest. The other areas start as `due` says, each by its own recent results."""
+    groups: dict = {}
+    for p in waiting:
+        groups.setdefault(_area(procs, p[1]), []).append(p)
+    if base_tid and FIRST_AREA[0]:  # a second train rides the first one's candidate: the same area
+        groups = {a: g for a, g in groups.items() if a == FIRST_AREA[0]}
+    ready = {a: g for a, g in groups.items() if a == "docs" or AREA_SKIPS.get(a, 0) >= 3 or (a == "other" and LAST_AREA[0] == "app" and not base_tid)
+             or _is_due(g, _mem(a)[1][-5:], base_tid)}
+    if not ready:
+        return None
+    oldest = lambda a: min(s.get("train_since", 0) for _l, s in ready[a])  # noqa: E731
+    starved = [a for a in ready if AREA_SKIPS.get(a, 0) >= 3]
+    pick = (min(starved, key=oldest) if starved else "docs" if "docs" in ready else "other" if "other" in ready and LAST_AREA[0] == "app"
+            else min(ready, key=oldest))
+    for a in groups:
+        AREA_SKIPS[a] = 0 if a == pick else AREA_SKIPS.get(a, 0) + 1
+    LAST_AREA[0] = pick
+    return pick, groups[pick]
 
 
 def _follow_now(root) -> str:
@@ -3300,19 +3355,25 @@ def _follow_now(root) -> str:
     return got
 
 
-def _pick_train(base_tid: str) -> tuple | None:
-    """The steps the next train takes, with their `train_id` set: (tid, spec, size, left); None when none is due."""
+def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
+    """The steps the next train takes, with their `train_id` set: (tid, spec, size, left, area); None when none is due. `area` is ""
+    with `[train].by_area` off."""
     waiting = _under_first([(x, s) for x, s in _waiting_for_train() if not s.get("train_id") and not s.get("train_wait_land")])  # a step another train holds is not taken twice; a held one is rebased first
     keys = {f"{x['id']}/{s['step']}" for x, s in waiting}
     waiting = _under_first([(x, s) for x, s in waiting if not set(_after_no_cycle(waiting).get(f"{x['id']}/{s['step']}", ())) & keys])  # it merges after the step it conflicts with
-    if not (any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], RECENT[-5:])) \
-            or (base_tid and len(waiting) < TRAIN[0].min_steps):
+    area = ""
+    if TRAIN[0].by_area:
+        if (got := _choose_area(waiting, base_tid, procs)) is None:
+            return None
+        area, waiting = got
+    elif not _is_due(waiting, RECENT[-5:], base_tid):
         return None
-    if TRAIN_SIZE[0] == 1 and len(waiting) >= 4 and TRAIN[0].max_steps >= 2:  # a size of 1 left 4+ green steps landing one per train
-        TRAIN_SIZE[0] = 2
-        journal.append("train-size", size=2, was=1, waiting=len(waiting))
+    sizes = _mem(area)[0]
+    if sizes[0] == 1 and len(waiting) >= 4 and TRAIN[0].max_steps >= 2:  # a size of 1 left 4+ green steps landing one per train
+        sizes[0] = 2
+        journal.append("train-size", size=2, was=1, waiting=len(waiting), **({"area": area} if area else {}))
         _train_memory(save_it=True)
-    size = min(TRAIN_SIZE[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
+    size = min(sizes[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
     # 2026-11-27 07:05-10:15: trains of 1-2 (the size halves after each non-green) took the same front steps in queue order every time
     # (bug-7077, nav-3, unresolved again and again) while training 1b, seg-select-1, 0.3, seg-batch-6 and 3.1 waited 3-5 h. The fewest
     # rides first, then the longest wait; a stacked step still follows its base
@@ -3332,7 +3393,7 @@ def _pick_train(base_tid: str) -> tuple | None:
             else:
                 st.pop("train_base", None)
         save(lanes)
-    return tid, spec, size, left
+    return tid, spec, size, left, area
 
 
 def train_when_due(procs: Procs, chains: dict | None) -> None:
@@ -3345,7 +3406,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     base_tid = ""
     if first:  # local.train.second-train-on-the-first: one more, on the running train's candidate, only when the trains are mostly green
         if (TRAIN[0].overlap < 2 or (SECOND.get("thread") and SECOND["thread"].is_alive()) or not (cand := train.CAND.get(FIRST_TID[0]))
-                or sum(1 for r in RECENT[-5:] if r in ("green", "conflict")) < 4 or not procs.build_free()):
+                or sum(1 for r in _mem(FIRST_AREA[0])[1][-5:] if r in ("green", "conflict")) < 4 or not procs.build_free()):
             return
         base_tid = FIRST_TID[0]
     with journal.Lock("queue"):
@@ -3362,13 +3423,14 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     if not first and RESUME:  # a train a restart cut off goes on from its candidate before any new one starts
         tid, resume = next(iter(RESUME.items()))
         RESUME.pop(tid)
-        spec, size, left = resume["steps"], len(resume["steps"]), 0
+        spec, size, left, area = resume["steps"], len(resume["steps"]), 0, ""
         journal.append("train", state="train-resumed", id=tid, steps=[x["key"] for x in spec], detail=f"{tid} starts again on its candidate")
-    elif (pick := _pick_train(base_tid)) is None:
+    elif (pick := _pick_train(base_tid, procs)) is None:
         return
     else:
-        tid, spec, size, left = pick
-    kw = {**({"base": cand} if base_tid else {}), **({"resume": resume} if resume else {})}
+        tid, spec, size, left, area = pick
+    kw = {**({"base": cand} if base_tid else {}), **({"resume": resume} if resume else {}), **({"area": area} if area else {})}
+    ar = {"area": area} if area else {}
 
     def run_it():
         t0 = _now()
@@ -3392,7 +3454,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         else:
             journal.append("train", id=tid, steps=res.steps, candidate=res.candidate, rungs=res.rungs, result=res.result, landed=res.landed,
                            back=res.back, again=res.again, bisect=res.bisect, extra_runs=res.extra_runs, seconds=round(_now() - t0, 1),
-                           size=size, left=left, **({"ci": res.ci} if res.ci else {}))
+                           size=size, left=left, **ar, **({"ci": res.ci} if res.ci else {}))
             if res.result == "timeout":  # owner 2026-11-26: a train never holds its steps past [train].max_run_min; one alert, they wait again
                 alert("-", "train", f"the merge train {tid} stopped after {TRAIN[0].max_run_min:g} min with no verdict; its {len(res.again)} step(s) "
                       f"wait for the next train ({(res.bisect or [''])[-1][:120]})", str(journal.path()), [])
@@ -3407,9 +3469,10 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         TRAIN_DONE[tid] = res
         train.CANCEL.pop(tid, None)
         if res.result != "cancelled":  # local.train.speculative-cancel-is-no-result: its base's own result is already counted
-            RECENT.append(res.result)
-            del RECENT[:-5]
-            TRAIN_SIZE[0] = train.next_size(size, res.result, TRAIN[0])
+            sizes, recent = _mem(area)
+            recent.append(res.result)
+            del recent[:-5]
+            sizes[0] = train.next_size(size, res.result, TRAIN[0])
             _train_memory(save_it=True)
         apply_train(res, spec)
     if base_tid:
@@ -3420,10 +3483,10 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         SECOND.update(tid=tid, base=base_tid, thread=threading.Thread(target=run_it, name="merge-train-2", daemon=True))
         SECOND["thread"].start()
     elif chains is None:
-        FIRST_TID[0] = tid
+        FIRST_TID[0], FIRST_AREA[0] = tid, area
         run_it()
     else:
-        FIRST_TID[0] = tid
+        FIRST_TID[0], FIRST_AREA[0] = tid, area
         TRAIN_THREAD[0] = threading.Thread(target=run_it, name="merge-train", daemon=True)
         TRAIN_THREAD[0].start()
 
@@ -4832,10 +4895,15 @@ def real_procs(root) -> Procs:
                 out.append((f"{x['id']}/{st['step']}", r.stdout.split()[1:]))
         return out
 
-    def train_run(spec, tid, base="", resume=None):
+    def area_of(head):
+        chk = rules.get("check", {})
+        r = subprocess.run([land_tool.GIT, "-C", str(repo), "diff", "--name-only", f"{land_tool.resolve_branch(repo, branch)}...{head}"], capture_output=True, text=True)
+        return train.area_of(r.stdout.split() if r.returncode == 0 else None, tuple(chk.get("build_paths", ())), chk.get("guard_inputs", {}))
+
+    def train_run(spec, tid, base="", resume=None, area=""):
         pinned = work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch))
         deadline = time.time() + TRAIN[0].max_run_min * 60
-        merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=TRAIN[0].security_perf)
+        merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=TRAIN[0].security_perf, area=area)
         cicfg = ci.load(tomllib.loads((root / "harness.toml").read_text()))  # local.ci.*: read each train, so a change needs no restart
         hosted = ci.Hosted(cicfg, str(repo)) if cicfg.train != "off" else None
         base_sha = base or land_tool.resolve_branch(repo, branch)
@@ -4882,7 +4950,7 @@ def real_procs(root) -> Procs:
                  head_of=lambda lane: lane_head(lane["worktree"]),
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
                  live_windows=lambda lane: live_windows(jail.load(root), lane), session_live=lambda lane: session_live(jail.load(root), lane),
-                 landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
+                 landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, area_of=area_of, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",
                  workroot=str(rules.get("jail", {}).get("workroot", "")), blob=blob, root=str(root), jail_gh=bool(rules.get("jail", {}).get("gh")),
