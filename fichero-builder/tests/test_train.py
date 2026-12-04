@@ -875,7 +875,7 @@ def test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_en
         assert ok and (set(seen[-1]) - {"GET /old"} == set(rows)) is kept, (rows, seen[-1])
 
 
-def _real_rung(monkeypatch, tmp_path, swift_results):
+def _real_rung(monkeypatch, tmp_path, swift_results, routed=None):
     """`real_runners`' rung over a one-commit repo, with every runner call replaced: `swift_tests` answers from `swift_results` in turn."""
     import subprocess as sp
     from fichero_builder import check_tool, jail, journal, land_tool
@@ -895,7 +895,7 @@ def _real_rung(monkeypatch, tmp_path, swift_results):
     monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
     monkeypatch.setattr(check_tool, "contract_types", lambda *a, **k: None)
     monkeypatch.setattr(check_tool, "swift_affected", lambda *a, **k: ["T/S"])
-    monkeypatch.setattr(check_tool, "routed", lambda c, *a, **k: c)
+    monkeypatch.setattr(check_tool, "routed", routed or (lambda c, *a, **k: c))
     monkeypatch.setattr(land_tool, "resolve_branch", lambda repo, branch: head)
 
     def swift_tests(tree, c, sel, left):
@@ -915,6 +915,15 @@ def test_a_swift_run_that_did_not_run_is_retried_on_another_runner_and_a_second_
     rung, head, calls = _real_rung(monkeypatch, tmp_path, [dict(not_run), dict(not_run)])
     ok, out = rung("swift-tests", head)
     assert ok is None and "NOT RUN" in out and calls == ["imac:/g1", "air:/g"], "still not run: held (None), never red"
+
+
+def test_a_not_run_swift_row_is_not_retried_on_a_runner_the_router_dropped(monkeypatch, tmp_path):
+    from dataclasses import replace
+    not_run = {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: no runner fits"}
+    rung, head, calls = _real_rung(monkeypatch, tmp_path, [dict(not_run), {"ok": True, "results": [{}]}],
+                                   routed=lambda c, *a, **k: replace(c, build_remote="", build_remotes=()))
+    ok, out = rung("swift-tests", head)
+    assert ok is None and "NOT RUN" in out and calls == [""], "one call, no retry on the raw [check].remote list"
 
 
 def test_a_check_that_did_not_run_is_held_not_red_for_every_rung(monkeypatch, tmp_path):
