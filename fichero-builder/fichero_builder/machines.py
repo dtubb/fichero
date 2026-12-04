@@ -2,7 +2,15 @@
 Entries without `role` (the measure machines) are not machines here and change nothing; with none, the router routes as before."""
 from __future__ import annotations
 
+import contextlib
+import fcntl
+import json
+import os
+import threading
+import time
 from dataclasses import dataclass
+
+from fichero_builder import journal
 
 REQUIRED = ("cores", "ram_gb", "check_slots", "build_slots", "test_workers", "min_free_gb", "work_root", "checks_beside_build")
 ROLES = ("runner", "land")
@@ -47,3 +55,163 @@ def declared(doc: dict) -> tuple[Machine, ...]:
     if stray := sorted({h for x in entries if x and x != "local" and (h := x.partition(":")[0]) not in hosts}):
         raise ValueError(f"[machines]: no runner declares the host(s) {stray} that [check] names")
     return tuple(out)
+
+
+# dev-workflows.pool.one-heavy-per-machine: the heavy lock is per slot. A slot is a flock under the state dir,
+# slots/MACHINE/KIND-I.lock; who decides takes slots/MACHINE/decide first, so a count never races a take.
+
+def _slot(m: Machine, kind: str, i: int) -> str:
+    return f"slots/{m.name}/{kind}-{i}"
+
+
+def _held(name: str) -> bool:
+    p = journal.STATE / f"{name}.lock"
+    if not p.exists():
+        return False
+    fd = os.open(p, os.O_RDWR)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        return False
+    except BlockingIOError:
+        return True
+    finally:
+        os.close(fd)
+
+
+def _slots(m: Machine, kind: str) -> int:
+    return m.check_slots if kind == "check" else m.build_slots
+
+
+def _running(m: Machine, kind: str) -> int:
+    return sum(_held(_slot(m, kind, i)) for i in range(_slots(m, kind)))
+
+
+def _room(m: Machine, kind: str) -> bool:
+    checks, builds = _running(m, "check"), _running(m, "build")
+    if kind == "build":
+        return builds < m.build_slots and checks <= m.checks_beside_build
+    return checks < m.check_slots and (not builds or checks < m.checks_beside_build)
+
+
+def _decide(m: Machine):
+    return journal.Lock(f"slots/{m.name}/decide", what="decide")
+
+
+def running(m: Machine, kind: str) -> int:
+    """The slots of `kind` ("check" or "build") held on `m` now."""
+    with _decide(m):
+        return _running(m, kind)
+
+
+def room(m: Machine, kind: str) -> bool:
+    """A take of `kind` on `m` would get a slot now: a free slot, a build only while at most checks_beside_build checks run, and a
+    check beside a running build only while fewer than that run."""
+    with _decide(m):
+        return _room(m, kind)
+
+
+def _waiting_dir():
+    return journal.STATE / "slots" / "waiting"
+
+
+@contextlib.contextmanager
+def take(m: Machine, kind: str, what: str = "", train: bool = False, poll_s: float = 5.0):
+    """Hold one `kind` slot on `m`, yielding its index. A step tries the slots from the top, so slot 0 is left for the train, which
+    tries from 0. None free: one `slot-wait` row and a waiting file (`waiting()`) until a slot frees."""
+    n = _slots(m, kind)
+    order = range(n) if train else range(n - 1, -1, -1)
+    lk, mark = None, None
+    while lk is None:
+        with _decide(m):
+            if _room(m, kind):
+                for i in order:
+                    with contextlib.suppress(BlockingIOError):
+                        lk = journal.Lock(_slot(m, kind, i), wait=False, what=what).__enter__()
+                        break
+        if lk is None:
+            if mark is None:
+                journal.append("slot-wait", machine=m.name, kind=kind, what=what)
+                mark = _waiting_dir() / f"{os.getpid()}-{threading.get_ident()}.json"
+                mark.parent.mkdir(parents=True, exist_ok=True)
+                mark.write_text(json.dumps({"what": what, "kind": kind, "machine": m.name, "since": time.time(), "pid": os.getpid()}))
+            time.sleep(poll_s)
+    if mark is not None:
+        mark.unlink(missing_ok=True)
+    try:
+        yield i
+    finally:
+        lk.__exit__(None, None, None)
+
+
+def waiting() -> list[dict]:
+    """What waits for a slot now ({what, kind, machine, since}); a dead process's file is dropped."""
+    out = []
+    for p in sorted(_waiting_dir().glob("*.json")) if _waiting_dir().is_dir() else ():
+        try:
+            w = json.loads(p.read_text())
+            os.kill(int(w["pid"]), 0)
+        except PermissionError:
+            pass  # alive, another user's
+        except (OSError, ValueError, KeyError):
+            p.unlink(missing_ok=True)
+            continue
+        out.append(w)
+    return out
+
+
+# dev-workflows.pool.placement-and-fallback, local.throughput.this-mac-lands
+
+ROW_FRESH_S = 900  # a runner row older than this says nothing about the machine now
+SWAP_WINDOW_S = 300  # swap that grew over this window: the machine takes no new work
+
+
+def _row(m: Machine, rows: dict, now: float) -> dict | None:
+    mine = [r for k, r in rows.items() if k.partition(":")[0] == m.ssh and now - r["at"] < ROW_FRESH_S]
+    return max(mine, key=lambda r: r["at"]) if mine else None
+
+
+def _refused(m: Machine, row: dict | None, history, now: float) -> str:
+    """Why `m` takes no new work now, or "". Load alone never refuses."""
+    if row is None:
+        return f"{m.name}: no runner row in the last {ROW_FRESH_S // 60} min"
+    if not row.get("reachable", True):
+        return f"{m.name}: unreachable"
+    if row.get("free_gb") is not None and row["free_gb"] < m.min_free_gb:
+        return f"{m.name}: {row['free_gb']:g} GiB free, under {m.min_free_gb:g}"
+    swaps = sorted((r["at"], r.get("swap_mb") or 0.0) for r in history
+                   if (r.get("host") or r.get("runner", "").partition(":")[0]) == m.ssh and now - r["at"] <= SWAP_WINDOW_S)
+    if len(swaps) > 1 and swaps[-1][1] > swaps[0][1]:
+        return f"{m.name}: swap grew {swaps[0][1]:g} to {swaps[-1][1]:g} MB in {SWAP_WINDOW_S // 60} min"
+    return ""
+
+
+def place(machines, rows: dict, kind: str, now: float, history=(), exclude=(), land_load: float | None = None):
+    """(machine, why) for a `kind` rung: the admitted runner with room and the lowest running / declared slots, ties by load / cores
+    of its row. A runner with no fresh row, unreachable, under min_free_gb or with swap grown over 5 min is skipped (named in why).
+    No runner with room: a check goes to the land Mac only when it is `spare`, has room and `land_load` (its load PER CORE) is under
+    0.7; else to the least busy admitted runner, where take() waits. No runner admitted: (None, the reasons). Never a build on the
+    land Mac."""
+    ms = list(machines)
+    skipped, fit = [], []
+    for m in ms:
+        if m.role != "runner" or m.name in exclude:
+            continue
+        row = _row(m, rows, now)
+        if why := _refused(m, row, history, now):
+            skipped.append(why)
+            continue
+        fit.append((running(m, kind) / max(1, _slots(m, kind)), row["load"] / max(1, row.get("cores") or m.cores), m.name, m))
+    note = "; ".join(skipped)
+    tail = f"; {note}" if note else ""
+    if free := [f for f in fit if room(f[3], kind)]:
+        busy, per_core, _, m = min(free, key=lambda f: f[:3])
+        return m, f"least busy runner {m.name}: {busy:.0%} of its {kind} slots, {per_core:.2f} load a core{tail}"
+    land = next((m for m in ms if m.role == "land"), None)
+    if (kind == "check" and land is not None and land.spare and land.name not in exclude and land_load is not None and land_load < 0.7
+            and room(land, kind)):
+        return land, f"every runner slot busy; {land.name} is spare at {land_load:.2f} load a core{tail}"
+    if fit:
+        m = min(fit, key=lambda f: f[:3])[3]
+        return m, f"every runner {kind} slot busy: waits on {m.name}{tail}"
+    return None, note or "no runner declared in [machines]"

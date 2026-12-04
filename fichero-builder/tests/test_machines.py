@@ -33,6 +33,10 @@ def _row(name, **kw):
     return {"runner": name, "reachable": True, "cores": 8, "load": 2.0, "free_ram_gb": 10.0, "free_gb": 50.0, "swap_mb": 0.0, "at": 1000.0, **kw}
 
 
+def _now(rows):
+    return {k: {**r, "at": time.time()} for k, r in rows.items()}
+
+
 ROWS = {"imac:~/g": _row("imac:~/g", load=4.0), "m4:~/g": _row("m4:~/g", cores=10, load=1.0)}
 
 
@@ -150,7 +154,7 @@ def test_a_runner_under_its_free_disk_floor_is_skipped_with_a_route_row_and_no_r
     rows["imac:~/g"] = _row("imac:~/g", free_gb=3.0)
     m, why = machines.place(ms.values(), rows, "check", 1010.0)
     assert m is None and "under 20" in why
-    monkeypatch.setattr(check_tool, "runner_rows", lambda: rows)
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: _now(rows))  # _run reads the real clock
     cfg = check_tool.Config(remotes=("imac:~/g", "m4:~/g"), machines=tuple(ms.values()))
     monkeypatch.setattr(check_tool, "_remote_run", lambda *a, **k: pytest.fail("no runner fits: nothing runs"))
     monkeypatch.setattr(check_tool, "_local", lambda *a, **k: pytest.fail("never this Mac"))
@@ -171,7 +175,7 @@ def test_a_runner_whose_swap_grew_over_five_minutes_takes_no_new_work_load_alone
 
 def test_a_placed_check_rung_runs_on_the_slots_own_gate_dir_with_the_machines_test_workers(monkeypatch):
     ms = _ms()
-    monkeypatch.setattr(check_tool, "runner_rows", lambda: ROWS)
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: _now(ROWS))
     cfg = check_tool.Config(remotes=("imac:~/g", "imac:~/g2", "m4:~/g"), machines=tuple(ms.values()))
     ran = []
     monkeypatch.setattr(check_tool, "_remote_run", lambda name, argv, root, t, c, extra, cwd, remote="", workers=None:

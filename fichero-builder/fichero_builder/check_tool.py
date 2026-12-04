@@ -995,7 +995,7 @@ def _gate_python(cfg: Config, gate: str) -> str:
     return cfg.remote_python or f"{gate}/venv/bin/python"
 
 
-def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, remote: str = "") -> dict | None:
+def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, remote: str = "", workers: int | None = None) -> dict | None:
     """The same pytest command on [check].remote over the shipped tree: local paths become the copy's, the interpreter the
     remote's, the env the rung's own keys (a fresh base dir there). None when the remote cannot be reached: one alert row,
     and the caller runs it here (progress never waits on that machine). ponytail: the remote runs the tests unjailed as the
@@ -1010,7 +1010,8 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
     sub = lambda x: str(x).replace(str(root), rdir)  # noqa: E731
     cmd = [py if a == _py(cfg) else sub(a) for a in argv]
     env = {k: sub(v) for k, v in _env(root, cfg, extra).items() if k not in ("HOME", "PATH", "TERM", cfg.base_path_env)}
-    env[WORKERS_ENV] = f"runner-{cfg.pytest_runner_spare}" if cfg.pytest_runner_spare >= 0 else "0"  # cores minus spare, read there
+    env[WORKERS_ENV] = (str(workers) if workers is not None  # a declared machine's test_workers per slot (#6887)
+                        else f"runner-{cfg.pytest_runner_spare}" if cfg.pytest_runner_spare >= 0 else "0")  # cores minus spare, read there
     kv = " ".join(shlex.quote(f"{k}={v}") for k, v in env.items())
     bp = f'{cfg.base_path_env}="$B" ' if cfg.base_path_env else ""
     # ponytail: the runner's own TMPDIR is NOT passed through env -i: the M4's Dev Disk name holds spaces, and builder tests
@@ -1070,6 +1071,8 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
     (manager 2026-11-03: the iMac was off and the tests went red on the jail user's own home); nothing is told to a lane about it."""
     if not remote:
         return _local(name, argv, root, timeout_s, cfg, extra, cwd, log)
+    if cfg.machines:
+        return _run_placed(name, argv, root, timeout_s, cfg, extra, cwd, log)
     # local.flow.one-router: a head rung asks the router first; base runs take the runners after the head run's (_runners_for_base)
     pick = "" if BASE_RUN[0] else route(argv, cfg, name, busy=_owned(cfg), heavy_=True, otherwise="slot order")
     if not BASE_RUN[0] and (head := HEAD_PICK.get(_KEY[0])) is not None and not head[0].is_set():
@@ -1098,6 +1101,48 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
                     RED_STOOD.add(_KEY[0])  # 2026-11-27 18:34-18:38: six retries in four minutes, every one red again
                 return again if again.get("ok") else res
     return res
+
+
+def _runner_history(now: float, window_s: float = machines_.SWAP_WINDOW_S) -> list:
+    """The journal's `runner` rows of the last `window_s` seconds, each with its `at` (the swap trend machines.place reads)."""
+    out = []
+    for r in journal.read_cached(markers=(b'"event": "runner"',)):
+        if r.get("event") == "runner" and r.get("runner"):
+            at = time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))
+            if now - at <= window_s:
+                out.append({**r, "at": at})
+    return out
+
+
+def _land_load(cfg: Config) -> float | None:
+    """This (the land) Mac's 15-minute load per declared core. ponytail: the spec reads 10 min; getloadavg gives 1, 5 and 15."""
+    land = next((m for m in cfg.machines if m.role == "land"), None)
+    return os.getloadavg()[2] / max(1, land.cores) if land else None
+
+
+def _run_placed(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, log=None) -> dict:
+    """An engine pytest rung with declared machines (#6887): machines.place picks the machine, one `route` row says where and why,
+    the rung holds one check slot there and runs on that slot's gate dir with the machine's test_workers. No machine admitted: NOT
+    RUN with the reasons, never a red and never this Mac. A runner that does not answer is left out and the rung placed again."""
+    exclude: tuple = ()
+    while True:
+        now = time.time()
+        m, why = machines_.place(cfg.machines, runner_rows(), "check", now, history=_runner_history(now), exclude=exclude,
+                                 land_load=_land_load(cfg))
+        journal.append("route", kind=name, cmd=shlex.join(map(str, argv))[:300], heavy=True, gui=False,
+                       where=m.name if m else "not run", why=why[:300])
+        if m is None:
+            return {**not_configured(name, why), "name": name}
+        with machines_.take(m, "check", what=f"{_KEY[0]} {name}") as i:
+            if m.role == "land":
+                return _local(name, argv, root, timeout_s, replace(cfg, pytest_workers=m.test_workers), extra, cwd, log)
+            gates = [r for r in _runners(cfg) if r.partition(":")[0] == m.ssh]
+            if not gates:
+                return {**not_configured(name, f"no [check].remote gate dir on {m.ssh}"), "name": name}
+            res = _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, remote=gates[i % len(gates)], workers=m.test_workers)
+        if res is not None:
+            return res
+        exclude = (*exclude, m.name)
 
 
 NAMES_A_TEST = re.compile(r"::test_|\bFAILED\b")
