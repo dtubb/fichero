@@ -5568,13 +5568,13 @@ Runs that proved nothing:
   in the builder's train tests (each of the six causes ends a train NOT RUN with no step sent back and the size
   unchanged). Serves: reliable.
 - `local.throughput.a-run-of-no-tests-is-not-run` [OK] (#6589; built 2026-12-03) — a Swift test run that executes no case
-  is NOT RUN, never red and never green; a selection that matches no test is NOT RUN naming the selection. A train whose
-  Swift tests are NOT RUN after their one retry on another runner is cancelled: its steps wait again and none is sent
-  back. Six Swift runs on 2026-12-03 executed 0 tests and were counted red; three steps were sent back for them.
-  `dev-workflows.check.swift-tests-command` holds how the cases are counted and which hosts may run them. Tests:
+  is NOT RUN, never red and never green; a selection that matches no test is NOT RUN naming the selection.
+  `builder.selftest.swift-not-run-is-no-verdict` holds the reason code, the timeout and full-disk causes, and what the
+  train does with a NOT RUN Swift rung. Six Swift runs on 2026-12-03 executed 0 tests and were counted red; three steps
+  were sent back for them. `dev-workflows.check.swift-tests-command` holds how the cases are counted and which hosts
+  may run them. Tests:
   `fichero-builder/tests/test_swift_not_run.py::test_a_green_run_with_no_test_executed_is_not_run_naming_the_selection`,
-  `::test_a_host_that_could_not_launch_and_ran_no_case_is_not_run_never_red`,
-  `::test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_sends_nobody_back`. Serves: reliable.
+  `::test_a_host_that_could_not_launch_and_ran_no_case_is_not_run_never_red`. Serves: reliable.
 
 The Mac that lands:
 
@@ -5671,24 +5671,22 @@ Reporting and self-tests:
   guards of this section for the last 24 h and the 24 h before, from the journal, `queue.json` and the train files
   alone; the console and the hourly status read the same function. Test: owed, in the builder's status tests (a fixture
   journal of the 95.3 h window prints 1.46 landed per hour and a 219 min median). Serves: fast.
-- `local.selftest.landing-machinery-has-tests` [GAP] (#6589) — the builder's tests cover, by name: a Swift test rung
-  routes to a runner and never to the Mac that lands; the runner probe counts a background session of the ssh user as
-  usable when another user owns the console; a lane that holds train-cleared steps is not left paused; a rung reads the
-  pinned copy of the rules. The first two have cases in the builder test file `test_swift_not_run.py`; the last two have
-  none. Test: owed, the two missing cases. Serves: reliable.
-- `local.selftest.watchdog-alerts-on-a-broken-invariant` [GAP] (#6589) — every 10 minutes the loop checks, with no model
-  call, and writes one alert row per rule per hour at most, naming the metric, the number and the rule: a build or a
-  Swift run on the Mac that lands, or a Swift run of 0 tests; steps waiting to land and no train for 20 min; a train
-  size of 1 with 4 or more waiting steps not named in a red; a runner under 30% of its cores busy while 5 or more steps
-  wait; landed per hour over 6 h under half of the previous 24 h; more than 3 sessions open with no step being written;
-  a train or a proof past `[train].max_run_min` plus 5 min; a runner's work disk under its floor. It changes no state.
-  The console shows its last run and its open rules. Test: owed, in the builder's watchdog tests (a fixture journal
-  gives each rule its one alert, and a second pass within the hour gives none). Serves: reliable.
-- `local.selftest.command` [GAP] (#6589) — `builder selftest` runs the cases of
-  `local.selftest.landing-machinery-has-tests` and a dry pass of the watchdog against the live state, exits 0 or 1 in
-  under 60 s, uses no network beyond the runner probes and writes nothing but its own row. It says "live and pinned
-  [check] differ" when they do. Test: owed, in the builder's CLI tests (exit 1 on a fixture whose build runners
-  include the Mac that lands). Serves: reliable.
+- `local.selftest.landing-machinery-has-tests` [GAP] (#6589) — the builder's tests cover, by name, four rules of the
+  landing machinery. Three have cases, held by "Builder self-tests" above: a Swift test rung routes to a runner and
+  never to the Mac that lands; the runner probe counts a background session of the ssh user as usable when another user
+  owns the console; a paused lane's train-cleared step lands (`builder.selftest.paused-lane-lands-cleared`). The fourth
+  has none: a rung reads the pinned copy of the rules. Test: owed, the one missing case, in
+  `fichero-builder/tests/test_selftest.py`. Serves: reliable.
+- `local.selftest.watchdog-alerts-on-a-broken-invariant` [GAP] (#6589) — `builder.selftest.velocity-check` holds the
+  10-minute check and its seven built rules; this line is the part not built. Two more rules: a train or a proof past
+  `[train].max_run_min` plus 5 min; a runner's work disk under its floor. The train-size rule skips waiting steps named
+  in a red. One alert per rule per hour at most. The console shows the open rules beside the last run. Test: owed, in
+  `fichero-builder/tests/test_selftest.py` (a fixture journal gives each of the two rules its one alert, and a second
+  pass within the hour gives none). Serves: reliable.
+- `local.selftest.command` [GAP] (#6589) — `builder.selftest.command` holds the command, its dry pass and its exit code;
+  this line is the part not built: it ends in under 60 s, uses no network beyond the runner probes, and says "live and
+  pinned [check] differ" when they do. Test: owed, in `fichero-builder/tests/test_selftest.py` (a fixture whose pinned
+  `[check]` differs from the live one prints the line). Serves: reliable.
 
 ### Queued steps this section makes current
 
