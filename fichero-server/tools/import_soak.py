@@ -3,7 +3,7 @@
 linked into a scratch library on the REAL engine, killed mid-import and mid-thumbnails,
 checked against `importer.scale.five-thousand-pages-budget` (#6864, #4203).
 
-    python scripts/import_soak.py IMAGE_FOLDER [--kill-import-at N] [--kill-thumbs-at N] [--every 5] [--out import_soak.json]
+    python fichero-server/tools/import_soak.py IMAGE_FOLDER [--kill-import-at N] [--kill-thumbs-at N] [--every 5] [--out import_soak.json]
 
 Starts the engine the way `scripts/soak_run.py` does (scratch state dir, scratch library, Unix socket), links the folder in with
 `ingest folder --mode link`, and polls the import task, the thumbnail count and the engine's RSS. The engine is killed once when the
@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-_spec = importlib.util.spec_from_file_location("soak_run", Path(__file__).with_name("soak_run.py"))
+_spec = importlib.util.spec_from_file_location("soak_run", Path(__file__).resolve().parents[2] / "scripts" / "soak_run.py")
 assert _spec and _spec.loader
 sr = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = sr

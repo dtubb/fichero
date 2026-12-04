@@ -1,4 +1,4 @@
-"""`scripts/import_soak.py` (`importer.scale.five-thousand-pages-budget`, #6864): its budget, its verdict and its two-kill loop with a
+"""`fichero-server/tools/import_soak.py` (`importer.scale.five-thousand-pages-budget`, #6864): its budget, its verdict and its two-kill loop with a
 fake engine. No engine, no network."""
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
-_SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "import_soak.py"
+_SCRIPT = Path(__file__).resolve().parents[3] / "tools" / "import_soak.py"
 _SPEC = importlib.util.spec_from_file_location("import_soak", _SCRIPT)
 assert _SPEC and _SPEC.loader
 im = importlib.util.module_from_spec(_SPEC)
