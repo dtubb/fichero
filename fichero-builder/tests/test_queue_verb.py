@@ -106,7 +106,7 @@ def test_two_fix_rounds_then_blocked_with_the_row_file_and_the_cursor_stays(stat
     assert steps()["1.2"]["state"] == "queued" and not fake.stops, "the worker waits idle for a person"
 
 
-def test_an_error_in_the_chain_twice_or_a_refused_landing_or_a_commitless_done_blocks(state):
+def test_an_error_in_the_chain_or_a_refused_landing_or_a_commitless_done_blocks_at_once(state):
     lane(state)  # #6893: a first error at a head is retried at once by the rule environment-red-retries; the second blocks
     assert run(Fake(chains={"1.1": [{"ok": False, "kind": "error", "why": "rules file broken"}] * 2})) == 0
     assert steps()["1.1"]["state"] == "blocked" and "rules file broken" in steps()["1.1"]["why"]
