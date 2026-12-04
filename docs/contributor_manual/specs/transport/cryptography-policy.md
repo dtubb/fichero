@@ -208,6 +208,28 @@ platform's code signing and notarization, the algorithm of the App Store Connect
 and the system keychain. When one of them changes its algorithms, the inventory (`crypto.inventory.one-table`) gains
 or loses a row; nothing here is tested.
 
+## What the person sees
+
+Most of this spec has no screen: it is the engine, the release scripts and the builder. Three places show it.
+
+- **Where it opens.** The Settings window, Sharing pane: each connected device's row gains one line, "post-quantum
+  key exchange" or "classical key exchange" (`crypto.tls.sharing-reports-key-exchange`), and the pane gains Replace
+  Certificate (`crypto.cert.rotation-with-pin-rollover`). The Models & Cluster window's cluster row gains Replace Key
+  beside Test Connection (`crypto.ssh.replace-key`, `crypto.ssh.test-connection-says-the-exchange`). Replacing a
+  sign-in key has no control: the app does it when the engine accepts a stronger algorithm
+  (`crypto.signin.rekey-over-a-session`).
+- **Empty.** With no device connected the Sharing pane shows its existing empty state and no key exchange line. A
+  cluster that has never been tested shows no exchange, never a guessed one.
+- **Loading.** While a connection is being made the row shows its existing loading state; the key exchange line
+  appears only once the handshake has finished.
+- **Error.** A device refused for lacking the hybrid exchange (`crypto.tls.sharing-requires-hybrid`), a device that
+  missed a certificate rotation, a failed key replacement and a refused update are each an alert on the window that
+  says what happened and what to do (update the other device, pair again, the old key is still in use, the update was
+  not installed), shown once for its cause; none is a raw error string and none is silent.
+- **Acceptance.** On two Macs of the owner's, after Stage 1: the Sharing pane of the host names the key exchange of the
+  connected Mac; after Stage 3: Replace Certificate on the host leaves the connected Mac connected with no question
+  asked, and a Mac that was off for the whole window is told to pair again.
+
 ## Umbrella issues (linked, never closed by a step)
 
 These stay open as the places the work is discussed, and no build-order step names them: #4901 and #6726 (the update
