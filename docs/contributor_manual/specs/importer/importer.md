@@ -404,8 +404,9 @@ network volume, 5,000 pages in one run (the 5,000 figures are the 2,000 figures 
   solid-state disk is all rows within 5 minutes, shows its first thumbnail within a minute of the drop, has every
   thumbnail within 20 minutes, keeps the engine under 1.5 GB and adds under 1 GB to the project. *Measured:* the
   table above meets the import, memory and disk figures at 500 and 2,000 pages. *Not met:* the first thumbnail waits
-  for the last file (`importer.resume.jobs-are-queued-with-each-batch`). *Not built:* a load leg that holds these
-  numbers; the 100,000-file target of #4203 is not measured.
+  for the last file (`importer.resume.jobs-are-queued-with-each-batch`). *Built:* `scripts/import_soak.py` drives
+  a folder import and the two kills against these figures scaled to the pages run (unit-tested with a fake engine in
+  `test_import_soak.py`; no real-engine run is recorded here). *Not built:* the nightly run; the 100,000-file target of #4203 is not measured.
 - `importer.scale.a-linked-file-is-read-once` — **[PARTIAL]** (→ #6832; nearest #4203) a link import reads each file's
   bytes once and asks the disk about it a handful of times. Today each file is read three times and asked about 32
   times (measured on 100 files, 390 MB: 2.99 times the bytes read, 25.8 `stat`, 6.3 `lstat`, 3 opens per file):
@@ -684,7 +685,7 @@ second; the list answers one item.
 
 #### Step 1.9 — The import load leg (#6864, #4203)
 - Behaviours: `importer.scale.five-thousand-pages-budget`
-- Tests: test_import_soak.py (not yet written), fichero-server/tests/unit/scripts/test_soak_run_6732.py
+- Tests: fichero-server/tests/unit/scripts/test_import_soak.py, fichero-server/tests/unit/scripts/test_soak_run_6732.py
 - Depends on: 1.1, 1.3
 - Size: M
 
@@ -778,7 +779,7 @@ annotations) has no line of its own and is placed here with them.
 | Backend (pytest) | y (NLP) / n (Kraken) | NLP-at-import IS covered now (62 tests, `importer.nlp-*` above); Kraken-at-import is still not wired | `test_nlp_draft_import.py`, `test_nlp_draft_purge_action.py` (NLP) — none yet (Kraken) |
 | Availability (Swift) | y | Data ▸ Import… reaches the focused pane; the bottom-bar/drag affordances exist | `fichero/Tests/Unit/general/App/LibraryImportFocusedValueTests.swift`, `.../Views/Library/LibraryImportAffordancesTests.swift` (not individually re-read this pass — named for completeness, not cited as proof of a behavior above) |
 | Click-around (XCUITest) | n | no dedicated drop-a-file-and-see-it-readable flow test found | — |
-| Load | y, by hand | 500 and 2,000 real pages on a scratch engine, killed mid-import and mid-thumbnails (2026-11-20, the table under "Import and derivatives at scale"); no test holds the numbers yet (`importer.scale.five-thousand-pages-budget`) | — |
+| Load | y, by hand | 500 and 2,000 real pages on a scratch engine, killed mid-import and mid-thumbnails (2026-11-20, the table under "Import and derivatives at scale"); `scripts/import_soak.py` holds the numbers when run (`importer.scale.five-thousand-pages-budget`); its verdict logic is unit-tested, no gate runs it | — |
 
 Hard-gate: none yet — DRAFT spec; a hard-gate set is chosen once `importer.segmentation-
 automatic-no-toggle` and `importer.nlp-auto-at-import` (the two genuinely unbuilt rulings)
