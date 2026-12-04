@@ -6,19 +6,14 @@
 > tiny batch the loop checks and lands; the order the loop uses is the landed one. `builder triage --order` proposes
 > additions at the end, as a diff, never writes it. `Parked` is not ordered: buckets and lists that are not milestones.
 >
-> Ordered 2026-12-01 (manager, for the owner): the snowball order, one tier finished before the next. Seven tiers, then
-> three standing tracks that run beside every tier. Within a tier the milestones go fewest open `[GAP]` and `[BROKEN]`
-> first. The master plan's section 1.0 lists five milestones, with structured data before reading and recipes; this
-> file puts it sixth, as the tiers below say.
+> One source per fact (owner 2026-12-03). This file is the only order of milestones. The reasons for the order are the
+> master plan's (`roadmap/master-plan-2026-11-28.md`, section 7). The phases, dates, releases and lane counts are
+> `roadmap.yaml`'s, which names each phase's milestones in this file's order (`builder roadmap check` refuses a list
+> that is not). The owner's rulings on issues are `roadmap/questions.yaml`'s answers; a line below cites one as
+> `question N`.
 >
-> Placed 2026-12-01 (owner, by the manager): the engine milestones the source model stands on come earlier. Startup, the
-> transport, the audited action layer, the observable data layer, undo and trash, and the importer join tier 1;
-> segment-representations goes to tier 3; test-environment-contract and the engine's bug and speed buckets go to the standing
-> tracks. Each line's text says why it sits where it does, from its open issues of that day.
->
-> Answered 2026-12-01 (owner, questions 31 to 52 in `roadmap/questions.yaml`, the master plan's section 0.1): the tier 1
-> engine milestones are approved in intent; capture (#373) is a new milestone with its own spec, planned in tier 7; the
-> lines below carry the rulings on their issues.
+> Ordered 2026-12-01 (manager, for the owner; questions 31 to 52): seven tiers, one finished before the next, then the
+> standing tracks that run beside every tier. Within a tier the milestones go fewest open `[GAP]` and `[BROKEN]` first.
 
 ## Format
 
@@ -50,15 +45,15 @@ Counts recounted 2026-12-03 (milestone audit; eleven lines changed); the lines w
 - tier 4 · reading: read any hand, the readers, ground truth scored on the marked pages · planned: none
 - tier 5 · recipes: the Recipe Designer and recipe runs, in the words recipe, step and tool · planned: recipes-window
 - tier 6 · structured data and the knowledge graph: entries, entity cards on the attributes system, the graph · planned: structured-data, attributes-and-prototypes, kg-entities-and-statements
-- tier 7 · the rest: sharing, search, export, explore, the shell, engine and providers, testing and release · planned: capture (#373: one audited capture path for the person and the researcher agent, with its own spec)
+- tier 7 · the rest: sharing, search, export, explore, the shell, engine and providers, testing and release · planned: capture (#373, question 32)
 
 ## Standing tracks
 
-- track builder-speed · builder speed and the one-path removals (architecture/one-path.md) · milestone: Builder, test-environment-contract · its own lane beside every tier (roadmap.yaml phase builder): slow tests nightly, a fast tier per step, GitHub Actions and Xcode Cloud taking checks within the [ci] caps, runners flat out, limited by swap (owner 2026-12-01)
+- track builder-speed · builder speed and the one-path removals (architecture/one-path.md) · milestone: Builder, test-environment-contract · its own lane beside every tier: slow tests nightly, a fast tier per step, hosted checks within the [ci] caps (question 51)
 - track security-deps · security and dependencies · milestone: Security and dependencies · its own lane beside every tier (roadmap.yaml phase security-deps): a weakness or an outdated package is cheapest the week it is found, so this track always has a lane. Inside it, by risk: remote code execution and secret exposure; authentication and authorisation; transport; update path and signing; dependency vulnerabilities; algorithm agility; scanner baselines; routine updates
 - track reds-on-integration · the reds on integration · milestone: none · a red on integration comes back as a brief to the lane that made it
 - track owner-bugs · the owner's bugs · milestone: none · the owner-bugs lane of the queue
-- track engine-bugs · the engine's bugs, log errors and speed · milestone: Bugs - Testing - Lint - Engine, Bugs - Log Errors, Performance - Engine · by bug and priority, one issue at a time, beside every tier; litellm and botocore dropped if unused (#3929, owner 2026-12-01); speed by the method of harness/performance-sweep.md. Buckets, so no In order line
+- track engine-bugs · the engine's bugs, log errors and speed · milestone: Bugs - Testing - Lint - Engine, Bugs - Log Errors, Performance - Engine · by bug and priority, one issue at a time, beside every tier (#3929: question 36); speed by the method of harness/performance-sweep.md. Buckets, so no In order line
 
 ## Milestone audit (2026-12-03)
 
@@ -189,16 +184,16 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 
 ## In order
 
-1. `observable-data-layer` — tier 1 · GAP 3 · BROKEN 2 · Spec: harness/observable-data-layer.md — live updates that reach every window: the change hub emits under a key no window subscribes to (#6309), two windows on one library share one claim scope (#4913), panes call the generated client past their store (#4825, #3677); every pane the source model fills reads through this
-2. `transport-http-uds` — tier 1 · GAP 9 · BROKEN 0 · Spec: transport/transport-http-uds.md — how the app reaches the engine: the startup flash of Can't Reach the Server (#4560), the respawn loop against a foreign engine (#4561), no contract test for the in-process transport (#4790); every request rides on it. Its iPhone and iPad issues (#3278, #3279, #3281, #3282) are tier 7 work in this milestone
-3. `audited-action-layer` — tier 1 · GAP 9 · BROKEN 2 · Spec: harness/audited-action-layer.md — every write through one audited action: about 25 kg routes still bypass it (#4831), cross-thread writes race (#2508), the audit chain is never verified (#5792), the actor falls back to system (#3129; owner 2026-12-01: a request with no user is refused); undo and the record stand on it. The chat, App Intents and AppleScript doors (#1847, #3304, #5262) are tier 7 work in this milestone; the chat may change data, with a confirm (#1847, owner 2026-12-01)
-4. `engine-startup-lifecycle` — tier 1 · GAP 16 · BROKEN 0 · Spec: harness/engine-startup-lifecycle.md — the app owns the engine (#3947): launch in seconds, not 24 to 36 (#5228, #4538), a library opens as one state machine (#3989), a new window keeps its session (#3362), a crash on launch (#5628), the engine never kept warm between launches (#5272, owner 2026-12-01); nothing in any tier runs if launch does not
-5. `importer` — tier 1 · GAP 21 · BROKEN 1 · Spec: importer/importer.md — getting pages in, which the source model holds: folder, Dock and PDF drops (#4182, #1328, #2386), ALTO paired with its image (#5220), originals relinked (#6733, #6828), PyMuPDF replaced by pypdfium2 and pypdf now, as an early step (#4609, owner 2026-12-01). Its capture, clip and 100,000-image issues (#2353, #2364, #2380, #5544, #4203) are tier 7 work in this milestone; #5544 is split (owner 2026-12-01)
-6. `undo-trash-rollback` — tier 1 · GAP 114 · BROKEN 0 · Spec: safety/undo-trash-rollback.md · Also: safety/undo.md, safety/trash.md, safety/safety-net.md, safety/the-record.md, safety/run-take-back.md, safety/versions-and-restore.md, ui/undo-everywhere.md — taking things back, so a wrong edit to the source model is never final; the safety specs fold into one current spec (owner 2026-12-01): the spec slices (#5242 to #5247, #5657, #5658) are DRAFT and come first, then the build (#5659), a merge that cannot be undone (#5129) and a coverage check that measures nothing (#5109)
-7. `source-model` — tier 1 · GAP 152 · BROKEN 3 · Spec: source/source-model.md · Also: source/segment-metadata.md, source/segment-actions.md, source/ground-truth.md, source/segments-and-geometry.md, source/readings-and-apparatus.md, source/languages-scripts-signs.md, source/formats-and-training.md, ui/layers-on-the-source.md — the source model: documents, pages, the segment store, attributes and kinds; #5906 first (owner 2026-12-01). The segment issues (tier 3) sit here too until the segment milestones exist on GitHub (master plan, section 1)
+1. `observable-data-layer` — tier 1 · GAP 3 · BROKEN 2 · Spec: harness/observable-data-layer.md — live updates that reach every window; every pane the source model fills reads through this (#6309, #4913, #4825, #3677)
+2. `transport-http-uds` — tier 1 · GAP 9 · BROKEN 0 · Spec: transport/transport-http-uds.md — how the app reaches the engine; every request rides on it (#4560, #4561, #4790). Its iPhone and iPad issues (#3278, #3279, #3281, #3282) are tier 7 work in this milestone
+3. `audited-action-layer` — tier 1 · GAP 9 · BROKEN 2 · Spec: harness/audited-action-layer.md — every write through one audited action; undo and the record stand on it (#4831, #2508, #5792, #3129; questions 37 and 38). The chat, App Intents and AppleScript doors (#1847, #3304, #5262) are tier 7 work in this milestone
+4. `engine-startup-lifecycle` — tier 1 · GAP 16 · BROKEN 0 · Spec: harness/engine-startup-lifecycle.md — the app owns the engine and launches in seconds; nothing in any tier runs if launch does not (#3947, #5228, #4538, #3989, #3362, #5628, #5272; question 35)
+5. `importer` — tier 1 · GAP 21 · BROKEN 1 · Spec: importer/importer.md — getting pages in, which the source model holds (#4182, #1328, #2386, #5220, #6733, #6828); #4609 is an early step (question 33). Its capture, clip and 100,000-image issues (#2353, #2364, #2380, #5544, #4203) are tier 7 work in this milestone; #5544 is split (question 50)
+6. `undo-trash-rollback` — tier 1 · GAP 114 · BROKEN 0 · Spec: safety/undo-trash-rollback.md · Also: safety/undo.md, safety/trash.md, safety/safety-net.md, safety/the-record.md, safety/run-take-back.md, safety/versions-and-restore.md, ui/undo-everywhere.md — taking things back, so a wrong edit to the source model is never final; the spec slices (#5242 to #5247, #5657, #5658) come first, then the build (#5659, #5129, #5109); the safety specs fold into one current spec (question 31)
+7. `source-model` — tier 1 · GAP 152 · BROKEN 3 · Spec: source/source-model.md · Also: source/segment-metadata.md, source/segment-actions.md, source/ground-truth.md, source/segments-and-geometry.md, source/readings-and-apparatus.md, source/languages-scripts-signs.md, source/formats-and-training.md, ui/layers-on-the-source.md — the source model: documents, pages, the segment store, attributes and kinds, which every other part reads and writes; #5906 first (question 34). The segment issues (tier 3) sit here until the segment milestones exist on GitHub
 8. `recipes-run` — tier 2 · GAP 18 · BROKEN 0 · Spec: source/recipes-run.md · Also: compute/runner-reliability.md — the runner: a recipe run from Start to the summary, and how any run (recipe or workflow) fails, pauses and goes on
 9. `activity` — tier 2 · GAP 35 · BROKEN 0 · Spec: ui/activity-pane.md — the Activity pane and window, the one job model; a recipe run is one top row with its steps and jobs beneath it
-10. `segment-representations` — tier 3 · GAP 8 · BROKEN 1 · Spec: source/segment-representations.md — tier 3, not tier 1: none of its 17 issues adds to the segment store; seven read what the store holds (list, representations, transcriptions, CLI and MCP get: #4762 to #4767) and the rest are the editor and the overlays (#6734 to #6739, #6725, #4890, #4418), the segments' geometry and renditions. Owner 2026-12-01: slice 0 is approved; the milestone may merge into source-model
+10. `segment-representations` — tier 3 · GAP 8 · BROKEN 1 · Spec: source/segment-representations.md — tier 3, not tier 1: none of its 17 issues adds to the segment store; seven read what the store holds (#4762 to #4767) and the rest are the editor and the overlays (#6734 to #6739, #6725, #4890, #4418). Slice 0 is approved and the milestone may merge into source-model (question 31)
 11. `image-enhancement` — tier 4 · GAP 4 · BROKEN 0 · Spec: source/image-enhancement.md — the pages made fit to read (Step 1.1 landed first)
 12. `readers-measured` — tier 4 · GAP 17 · BROKEN 3 · Spec: source/readers.md — each reader measured per script, the default chosen from the measures (2026-11-20 review)
 13. `read-any-hand` — tier 4 · GAP 48 · BROKEN 0 · Spec: source/read-any-hand.md · Also: compute/correct-measure-distil.md — flagship: the blind-hands benchmark, the held-out split, calibration; Stage 0 is two weeks of measurement with no product code. The shared contract correct, measure, distil (Steps 1.1 to 4.2) is built first; then this spec's Step 1.5 and Step 2.6
