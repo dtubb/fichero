@@ -3021,13 +3021,15 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     ran_suites, cut_at, issues = (int(run[-1][0]), float(run[-1][1]), int(run[-1][2]) if run[-1][2] else None) if run else (None, None, None)
     early = {}
     if (only and ran_suites is not None and len(only) > ran_suites) or (issues is not None and failed > issues):
-        ran_failed = len(set(re.findall(r"✘ Test (?!run with )(.+?) failed after", full + "\n" + out))
-                         | set(re.findall(r"Test [Cc]ase '([^']+)' failed", full + "\n" + out)))
+        ran_failing = sorted({x.strip('"') for x in re.findall(r"✘ Test (?!run with )(.+?) failed after", full + "\n" + out)}
+                             | set(re.findall(r"Test [Cc]ase '([^']+)' failed", full + "\n" + out)))
+        ran_failed = len(ran_failing)
         never_ran = max(0, len(names) - ran_failed)
         if never_ran > count:
             return not_run(f"the run ended early: {never_ran} of the named cases never ran, {count} test(s) executed", out[-300:])
         failed = ran_failed
-        early = {"early": True, "selected": len(only) if only else "whole", "ran": ran_suites, "cut_at_s": cut_at, "never_ran": never_ran}
+        early = {"early": True, "selected": len(only) if only else "whole", "ran": ran_suites, "cut_at_s": cut_at, "never_ran": never_ran,
+                 "ran_failing": ran_failing}
     journal.append("check", state="swift-tests", rung="swift-tests", ok=t["ok"], seconds=secs, tests=count, failures=failed, runner=host,
                    suites=len(only) if only else "whole")  # the selection's size beside its time: SWIFT_SELECT_MAX is set from these
     head = f"swift-tests: {count} tests, {failed} failed, {secs} s"

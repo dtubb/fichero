@@ -358,6 +358,7 @@ def test_a_swift_run_cut_early_counts_only_the_cases_that_ran_and_says_selected_
     assert not r["ok"] and not r.get("not_run") and r["early"]
     assert (r["failures"], r["selected"], r["ran"], r["cut_at_s"], r["never_ran"]) == (60, 126, 81, 94.0, 415)
     assert len(r["failing"]) == 475 and "603 tests, 60 failed, 415 never ran" in r["stdout_tail"]
+    assert r["ran_failing"] == sorted(f"case {i} works" for i in range(60)), "the base judge compares only the cases that ran and failed"
     assert [x for x in journal.read() if x.get("state") == "swift-tests"][-1]["failures"] == 60
     Fake(monkeypatch, tmp_path, [(0, ""), (65, cut_214318(issued=5, tests=200, issues=10))])
     r = check_tool.swift_tests(tmp_path, cfg, only=SEL_214318)
