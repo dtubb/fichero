@@ -925,7 +925,16 @@ def test_run_cmd_puts_homebrew_on_the_path_the_jail_user_gets(scratch):
     """#6466: `sudo -H -u` resets PATH, and harness_start needs tmux (/opt/homebrew/bin): the first dispatched worker was 'gone' in a
     minute because tmux was not found and nobody saw the error."""
     cmd = work.run_cmd(scratch.a, "sonnet")
-    assert "PATH=/opt/homebrew/bin:" in cmd, cmd
+    assert "/opt/homebrew/bin:" in cmd.split("PATH=", 1)[1].split(" ", 1)[0], cmd
+
+
+def test_run_cmd_puts_the_workroot_bin_first(scratch):
+    """2026-12-04 move: the iMac has no Homebrew of the builder account; tmux and claude live in <workroot>/bin, so that comes first."""
+    from fichero_builder import work as w
+    root = w._jail(scratch.a).workroot
+    cmd = work.run_cmd(scratch.a, "sonnet")
+    path = cmd.split("PATH=", 1)[1].split(" ", 1)[0].strip("'")
+    assert not root or path.startswith(f"{root}/bin:"), cmd
 
 
 def test_ensure_worktree_bases_a_managed_tree_on_a_bundle_of_the_steps_head(scratch, tmp_path):

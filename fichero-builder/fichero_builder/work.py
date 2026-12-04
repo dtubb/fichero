@@ -93,7 +93,9 @@ def run_cmd(a, model: str, *extra) -> str:
     """The `builder run` command line the jail user runs (the one-brief path, and the queue's long-running session with --feed)."""
     py = check_tool.load(a.pinned).python or sys.executable
     pkg = pinned_package(a.pinned)
-    return codemap.index_prefix(a.pinned, a.worktree) + " ".join(["PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin", "PYTHONPATH=" + shlex.quote(str(pkg)), shlex.quote(py), "-m fichero_builder run",
+    # the workroot bin first: a runner Mac with no Homebrew of the builder account (the iMac) keeps tmux and claude there (2026-12-04 move)
+    path = ":".join([*([str(Path(_jail(a).workroot) / "bin")] if _jail(a).workroot else []), "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"])
+    return codemap.index_prefix(a.pinned, a.worktree) + " ".join(["PATH=" + shlex.quote(path), "PYTHONPATH=" + shlex.quote(str(pkg)), shlex.quote(py), "-m fichero_builder run",
                      *(f"{k} {shlex.quote(str(v))}" for k, v in (
                          ("--worktree", a.worktree), ("--brief", a.brief), ("--root", a.root), ("--pinned", a.pinned), ("--name", a.name), ("--model", model),
                          ("--kind", a.kind), ("--session", a.session), ("--tick", a.tick), ("--state", shared_state(a)))),
