@@ -2437,6 +2437,7 @@ A step cut from a CRUD step says "Was CRUD step 1.N" and carries that step's not
 | 1.38 — the labels that say what is shown and promoted; Promote…; Align to Layout… (#6670) | Step 10.7 |
 | 1.39 — the page text panel; the renditions menu only where there is a choice (#6670, #6741) | Step 10.8 |
 | 1.40 — seen in the running app, and the manual's section (#6670) | Step 10.9 |
+| 1.42 — manage a page's orders and flows in one sheet (#7109) | Step 8.9 |
 
 The CRUD spec's order note (the review of 2026-11-08, `agent-work/status/briefs/segment-editor-review-2026-11-08.md`), as written; its step numbers are CRUD steps: 1.1 first; then 1.2 (the gate); then `source/image-preparation.md` Steps 1.4 and 1.5 (one box mapping in one place), which 1.1's marquees, 1.4's new shapes, 1.11's Paint stroke and 1.14's overlays all draw through; then 1.3, 1.5, 1.6. 1.8 rides on `ui/menus-and-commands.md` Step 1.1 (the selection-scoped start). 1.14's Flip is `source/models-chains-and-projects.md` Step 3.1 (`CompareViewModel` has Side by Side, Overlay and Wipe today; Flip is that step's). Engine-first steps run in parallel with the Swift ones: 1.12's kind table, 1.13's words, 1.11's fit. RISKY BLIND IN SWIFT, needing the Air launch check or the owner's eyes before they are called done: 1.7's chrome move, 1.9 and 1.10's ⌫ and ⌘A routing in the Reader, 1.12's drag re-parent, 1.14's draggable overlays, Paint's stroke-to-rendition-frame mapping.
 
@@ -2782,7 +2783,7 @@ Swift only: the Segments pane's and the Inspector rows' single click call `Windo
 
 ### Stage 8 — Reading orders and the Order list
 
-From CRUD steps 1.13, 1.14, 1.25 and 1.32. Cross-spec, from the CRUD spec's order note: the Flip way of seeing an order is `source/models-chains-and-projects.md` Step 3.1.
+From CRUD steps 1.13, 1.14, 1.25, 1.32 and 1.42. Cross-spec, from the CRUD spec's order note: the Flip way of seeing an order is `source/models-chains-and-projects.md` Step 3.1.
 
 #### Step 8.1 — Reading orders say where they came from; the page order is chosen and badged; a secondary order can be deleted (#6421)
 - Behaviours: `source.editor.orders.say-where-they-came-from`, `source.editor.orders.the-page-order-is-chosen-and-badged`, `source.editor.orders.a-secondary-order-can-be-deleted`
@@ -2846,6 +2847,16 @@ Owner 2026-11-09, in order, each its own commit and test: (a) Return renames, do
 - Tests: fichero/Tests/Unit/general/Models/OrderListMenuTests.swift, fichero/Tests/Unit/general/Views/Shell/MenuShortcutUniquenessTests.swift, fichero/Tests/Unit/general/Models/SegmentDragRowTests.swift, fichero/Tests/Unit/general/Views/Preview/ (to write: OrderListDragTests)
 - Depends on: 8.5
 - Size: M
+
+#### Step 8.9 — Manage a page's orders and flows in one sheet (#7109)
+- Behaviours: `source.editor.orders.managed-in-one-sheet`, `source.editor.orders.rename-duplicate-default-reorder-are-audited`, `source.editor.orders.flows-listed-changed-and-removed`, `source.editor.orders.outline-lists-orders-and-flows-read-only`, `inspector.artifacts-grouped-by-kind`
+- Tests: test_reading_order_manage_7109.py, test_flow_continuations_7109.py, ManageOrdersModelTests.swift, ArtifactKindGroupingTests.swift, ManageOrdersUITests.swift
+- Depends on: 8.1, 8.2
+- Size: L
+
+Was CRUD step 1.42 ("manage a page's orders and flows in one sheet (#7109)", Size L, depended on 1.13, 1.32). Its note, as written 2026-11-28 or later:
+
+Engine first, one action per commit with its tests (rename, duplicate, set_default, reorder, the delete refusal, the continuations route, flow_update, flow_remove), then the regenerated client, then the sheet and its model, the Outline rows, the Artifacts groups, and the one UI test.
 
 ### Stage 9 — Editing a page by its text in the Reader
 
@@ -3051,6 +3062,16 @@ The behaviours live in `readings-and-apparatus.md` (APPROVED, no Build order of 
 - test (to write): `test_disagreement_lists_absent_readers_6451.py` in fichero-server/tests/unit/api/ (red first: the absent list per line with its why, N from the line, agreement unchanged) and `DisagreementPopoverEveryReaderTests.swift` in fichero/Tests/Unit/general/Models/ (the rows from the two answers, one verb Make This Count); amended 2026-11-08 21:25 for #6451: the popover's rows come from the disagreement answer (compared readers and the absent list) and the segment's readings list (the other readings), engine first with the failing test; and (manager 21:35) agreement defined once as 1 − d / L per reader, the line's mean, the page's length-weighted mean, the word share kept beneath, the definition one tap away, the CER against a corrected text beside it where one exists, never accuracy (`test_agreement_is_defined_once_6451.py`, `AgreementDefinitionTests.swift`, both to write)
 - test (to write): `DisagreementLegendTests.swift`, `AgreementLayerSharedStateTests.swift` and `DisagreementPopoverVerbsTests.swift` in fichero/Tests/Unit/general/Models/ (the legend's words and the cue per tint; one flag three doors, both surfaces and the selection shared; the text composed for Use This Word and the one call per verb)
 - test (to write): `CompareLevelsTintTests.swift` in fichero/Tests/Unit/general/Models/ (the tint and cue from compare rows with level sides; two sides never red)
+
+#### Step 11.7 — a reading is named from one table, says the step that made it, and a step's translation is listed by its language (#6429, #6492, #6463)
+- Behaviours: `source.editor.reading-names-come-from-one-table`, `source.editor.a-reading-says-the-step-that-made-it`, `source.editor.a-step-translation-is-listed-by-its-language`
+- Tests: test_reading_names_are_served_once, test_page_readings_list_translations_by_language (fichero-server/tests/unit/api/, to write); ReadingNameOnEverySurfaceTests, ReadingMakerNameTests, StepTranslationListedByLanguageTests (fichero/Tests/Unit/general/Models/, to write)
+- Depends on: 11.1
+- Size: M
+
+Design review 2026-12-10; DRAFT until the owner rules. Engine first (the names table served with the readings), then
+the labels. What that table holds for the readings a recipe makes is `processing-model.md`, section C. After `processing-model.md` Step 1.1 for the step names and `recipe-designer.md` Step 20.2 for the translation's language;
+showing a translation beside its lines stays Steps 11.1, 12.6 and 13.2.
 
 ### Stage 12 — Content, compare and parallel text
 
