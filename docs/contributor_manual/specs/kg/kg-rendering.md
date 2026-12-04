@@ -164,7 +164,9 @@ Three rules follow, and most of what is wrong today breaks one of them.
   entity card's biography sentences, the graph's edges and the Reader's lit names carry no
   mark at all, though the edge payload already has `confidence` and `epistemic_status`.
 - `kg.render.bands-come-from-the-engine` — **[PARTIAL]** (#1765, #6775) where the line between low,
-  medium and high falls, and what counts as inferred, is the engine's answer. Today the app
+  medium and high falls, and what counts as inferred, is the engine's answer. Built: the graph
+  edge payload carries `confidence_band` (`statement_band`, `knowledge/_common.py`; none when the
+  figure is unmeasured). Not built: the other statement payloads, and the app still
   holds the thresholds (`ConfidenceBand.band`, 0.4 and 0.75) and the stated-or-inferred rule
   (`KGTemporal.provenance`, `KGSpatial.provenance`), which is logic in the app.
 - `kg.render.correct-where-you-see-it` — **[PARTIAL]** (#4833) a statement can be corrected from
