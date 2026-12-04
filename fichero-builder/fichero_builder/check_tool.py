@@ -830,7 +830,8 @@ def routed(cfg: Config, argv, kind: str, gui: bool = False) -> Config:
     (this Mac) only when the list names no runner, `[check].local_fallback` is on and this Mac's own row (`localhost:...`) says gui
     True. Nothing left: build_remote "" and no list, so swift_tests is NOT RUN (never red, never this Mac).
     2026-12-04: a runner is kept only on a GUI launch proof (`gui` True; unknown routes like False), and a proof older than
-    GUI_PROOF_S is launched again (one `runner` row) before the rung is placed."""
+    GUI_PROOF_S is launched again (one `runner` row) before the rung is placed.
+    local.throughput.this-mac-lands: with `[machines]` role entries "local" is never kept (the land Mac takes no Swift tests)."""
     if not cfg.build_remote:
         return cfg
     pick = route(argv, cfg, kind, busy=_owned(cfg), heavy_=True, otherwise=cfg.build_remote, gui=gui)
@@ -844,7 +845,7 @@ def routed(cfg: Config, argv, kind: str, gui: bool = False) -> Config:
             rows = runner_rows()
     if pick and rows.get(pick, {}).get("gui") is not True:
         pick = ""
-    here_ok = cfg.local_fallback and not any(h != "local" for h in listed) and any(
+    here_ok = not cfg.machines and cfg.local_fallback and not any(h != "local" for h in listed) and any(  # the land Mac: never
         k.startswith("localhost:") and r.get("gui") is True for k, r in rows.items())
 
     def keep(h: str) -> bool:
