@@ -234,13 +234,13 @@ struct EngineHealthTimeoutTests {
     @Test("a health answer that does not come in time is a miss, after the timeout, never after the work")
     func aHealthAnswerTooLateIsAMiss() async {
         #expect(EngineReadinessProbe.healthTimeout == .seconds(2))
-        let start = ContinuousClock.now
-        let answer = await EngineReadinessProbe.answerWithin(.milliseconds(100), orElse: -1) {
-            try? await Task.sleep(for: .seconds(30))
+        // No wall clock (#7172): a limit of zero has run out before the work can answer, and the work answers only after an
+        // hour, so the call returning at all means it took the timeout and cancelled the work rather than waiting on it.
+        let answer = await EngineReadinessProbe.answerWithin(.zero, orElse: -1) {
+            try? await Task.sleep(for: .seconds(3600))
             return 200
         }
         #expect(answer == -1)
-        #expect(ContinuousClock.now - start < .seconds(5))
     }
 
     @Test("a health answer in time is the answer")
