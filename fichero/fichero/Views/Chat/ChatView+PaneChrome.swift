@@ -52,7 +52,7 @@ extension ChatView {
             controls: { EmptyView() },
             tools: { EmptyView() }
         )
-        // Pane ▸ Chat ▸ Sources, Split ▸ Chat ▸ … (owner 2026-11-28): the tab asked of this pane.
+        // Pane ▸ Chat ▸ Scope, Split ▸ Chat ▸ … (owner 2026-11-28): the tab asked of this pane.
         .takesRequestedPaneView { raw in if let tab = ChatSurfaceTab(rawValue: raw) { chatTabBinding.wrappedValue = tab } }
     }
 

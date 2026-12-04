@@ -1,42 +1,29 @@
 import SwiftUI
 
-/// The chat surface's top-level tabs on the shared chrome (#3532 phase 1):
-/// Conversation (messages), Sources (scoped documents), Knowledge (entities /
-/// claims surfaced from the conversation). Compare + research/agent folds are
-/// later slices. `chat = agent = workspace` (#3540).
+/// The chat's two views, chosen in its pane menu's View As ▸ (`research.ux.chat-has-two-views`):
+/// Conversation (the messages) and Scope (what the chat is grounded on: pinned, cited, and
+/// the one-line count of knowledge references).
 enum ChatSurfaceTab: String, CaseIterable, Identifiable, SurfaceTab {
     case conversation
-    case sources
-    case plan
-    case knowledge
-    case compare
+    case scope
 
     var id: String { rawValue }
     var title: String {
         switch self {
         case .conversation: return "Conversation"
-        case .sources: return "Sources"
-        case .plan: return "Plan"
-        case .knowledge: return "Knowledge"
-        case .compare: return "Compare"
+        case .scope: return "Scope"
         }
     }
     var icon: String {
         switch self {
         case .conversation: return "bubble.left.and.bubble.right"
-        case .sources: return "doc.on.doc"
-        case .plan: return "checklist"
-        case .knowledge: return "point.3.connected.trianglepath.dotted"
-        case .compare: return "rectangle.split.2x1"
+        case .scope: return "doc.on.doc"
         }
     }
     var help: String {
         switch self {
         case .conversation: return "Conversation — the chat messages"
-        case .sources: return "Sources — documents scoped into this conversation"
-        case .plan: return "Plan — the workspace's tasks, checklists, sources and notes"
-        case .knowledge: return "Knowledge — entities and claims surfaced from this conversation"
-        case .compare: return "Compare — run the same prompt across multiple agents/models side by side"
+        case .scope: return "Scope — what this chat is grounded on: pinned documents, the sources it cited"
         }
     }
 }
@@ -52,9 +39,7 @@ struct ChatView: View {
     /// Optional conversation folder filter for hosts that scope chat threads
     /// to one workspace instead of the whole library.
     var conversationFolderPath: String?
-    /// The research-kind workspace this chat belongs to, when it has one. Present
-    /// → the Plan tab shows the workspace's tasks/sources/notes; nil → the Plan
-    /// tab invites promoting the chat to a workspace (the continuum). Defaults
+    /// The research-kind workspace this chat belongs to, when it has one. A change of its id starts a fresh conversation. Defaults
     /// nil so a plain chat host stays a plain chat.
     var researchProject: ResearchProject?
 
@@ -126,10 +111,7 @@ struct ChatView: View {
             Group {
                 switch chatTab {
                 case .conversation: conversationTabContent
-                case .sources: sourcesTabContent
-                case .plan: planTabContent
-                case .knowledge: knowledgeTabContent
-                case .compare: compareTabContent
+                case .scope: scopeTabContent
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) { chatPaneHead }
@@ -212,10 +194,10 @@ struct ChatView: View {
         }
     }
 
-    /// Sources tab — the scoped-documents surface, reusing the existing
+    /// Scope view — the scoped-documents surface, reusing the existing
     /// `ChatInspector` inline (previously only shown in the attach sheet), bound
     /// to the same `selectedDocuments` so scope stays in one place (#3532).
-    private var sourcesTabContent: some View {
+    private var scopeTabContent: some View {
         VStack(spacing: 0) {
             // Pinned scope — what the user gave the chat (editable).
             ChatInspector(
@@ -233,81 +215,15 @@ struct ChatView: View {
                 }
                 .frame(maxHeight: 180)
             }
-        }
-    }
-
-    /// Plan tab — the workspace's tasks/checklists/sources/notes (#3, step 4).
-    /// When the chat belongs to a research-kind workspace it shows the existing
-    /// `ResearchTasksPane` (the same 3-pane component, now reachable from the one
-    /// chat surface). A plain chat has no project → the tab invites promoting it
-    /// to a workspace, which is the continuum seam (save → workspace → plan).
-    @ViewBuilder
-    private var planTabContent: some View {
-        if let researchProject {
-            ResearchTasksPane(project: researchProject)
-        } else {
-            ContentUnavailableView {
-                Label("No Plan Yet", systemImage: "checklist")
-            } description: {
-                Text("Save this chat as a workspace to plan tasks, track sources, and keep notes.")
-            } actions: {
-                Button("Save as Workspace") { saveAsWorkspace() }
-                    .disabled(backendConversationId == nil)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    /// Compare tab — the folded-in ModelComparison capability (#3532 slice 2):
-    /// run one prompt across multiple agents/models side by side, now a facet of
-    /// the one chat surface rather than a standalone top-level mode. Reuses
-    /// `ModelComparisonView` verbatim (it is self-contained).
-    private var compareTabContent: some View {
-        ModelComparisonView()
-    }
-
-    /// Knowledge tab — the entities/claims this conversation drew on, summarized
-    /// from the per-message `RetrievalInfo` we already have (#3, step 5). A
-    /// browsable list needs entity/claim identities the engine doesn't return
-    /// yet; until then this surfaces the honest usage counts rather than an empty
-    /// placeholder.
-    @ViewBuilder
-    private var knowledgeTabContent: some View {
-        let summary = ConversationKnowledgeSummary.summarize(currentConversation)
-        if summary.isEmpty {
-            ContentUnavailableView(
-                "No Knowledge Used",
-                systemImage: "point.3.connected.trianglepath.dotted",
-                description: Text("When a reply draws on entities or claims from the project, it appears here.")
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            let replies = summary.repliesWithKnowledge
-            let plural = replies == 1 ? "y" : "ies"
-            VStack(alignment: .leading, spacing: 12) {
-                Text("This conversation drew on project knowledge across \(replies) repl\(plural).")
-                    .font(.callout)
-                HStack(spacing: 16) {
-                    knowledgeStat(summary.entityReferences, "Entity", "point.3.connected.trianglepath.dotted")
-                    knowledgeStat(summary.claimReferences, "Claim", "text.quote")
-                }
-                Text("References, not distinct items — a browsable list arrives when the engine returns entity and claim identities.")
+            // The knowledge counts, one quiet line until the engine returns identities.
+            let knowledge = ConversationKnowledgeSummary.summarize(currentConversation)
+            if !knowledge.isEmpty {
+                Text("Drew on \(knowledge.entityReferences) entity and \(knowledge.claimReferences) claim references")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
-                Spacer()
+                    .padding(.vertical, 6)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding()
         }
-    }
-
-    private func knowledgeStat(_ count: Int, _ noun: String, _ icon: String) -> some View {
-        Label("\(count) \(noun.lowercased())\(count == 1 ? "" : "s")", systemImage: icon)
-            .font(.callout.monospacedDigit())
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Color(.controlBackgroundColor))
-            .cornerRadius(6)
     }
 
     /// Shared bottom mini-toolbar (#3532) — a per-tab status line plus the
