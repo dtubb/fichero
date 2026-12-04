@@ -5193,9 +5193,14 @@ def fichero_knowledge_graph_candidates(
 
 
 def fichero_knowledge_graph_list_labels(
+    *,
+    kind: Annotated[Optional[str], Field(description='Kind')] = None,
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
+    priors: Annotated[Optional[bool], Field(description='Return the share of positive labels per kind, maker and category.')] = None,
 ) -> Any:
     'Accumulated human-labelled pairs for splink / PyKEEN training\n\nRoute: GET /api/kg/review/labels (toolset `knowledge-graph`; reads).'
-    return _rt.call("GET", "/api/kg/review/labels")
+    return _rt.call("GET", "/api/kg/review/labels", params={"kind": kind, "limit": limit, "offset": offset, "priors": priors})
 
 
 def fichero_knowledge_graph_list_pairs(

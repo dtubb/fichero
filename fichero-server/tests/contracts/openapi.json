@@ -42927,6 +42927,60 @@
         ],
         "summary": "Accumulated human-labelled pairs for splink / PyKEEN training",
         "operationId": "list_labels_api_kg_review_labels_get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pair",
+                "name",
+                "statement",
+                "link",
+                "all"
+              ],
+              "type": "string",
+              "default": "pair",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50000,
+              "minimum": 1,
+              "default": 5000,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "priors",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Return the share of positive labels per kind, maker and category.",
+              "default": false,
+              "title": "Priors"
+            },
+            "description": "Return the share of positive labels per kind, maker and category."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -42934,6 +42988,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/KGGraphListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
