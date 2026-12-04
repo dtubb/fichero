@@ -102,7 +102,7 @@ def open_alerts(rows: list[dict]) -> list[dict]:
 
 def trains(rows: list[dict], n: int = 10) -> list[dict]:
     """The last `n` `train` rows, each with its steps, candidate, result and the steps sent back."""
-    return [{**{k: r.get(k) for k in ("id", "ts", "steps", "candidate", "result", "landed", "again", "extra_runs")}, "back": sorted(r.get("back") or {})}
+    return [{**{k: r.get(k) for k in ("id", "ts", "steps", "candidate", "result", "landed", "again", "extra_runs", "area")}, "back": sorted(r.get("back") or {})}
             for r in rows if r.get("event") == "train"][-n:]
 
 
@@ -152,6 +152,7 @@ def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dic
         "waiting_for_train": [f"{x['id']}/{st['step']}" for x in lanes for st in queue.live_steps(x) if st["state"] == "train"],
         "pace": pace(rows, lanes),  # local.flow.writers-follow-the-checks: the pile, what the trains land, the writers and why
         "swift_down": check_tool.swift_down(),  # local.train.swift-down-holds-app-steps: the runner, the reason; None when Swift is up
+        "by_area": by_area(rows, lanes),
         "open_questions": [{"lane": x["id"], "step": st["step"], "question": st["waiting"]}  # #6855: a worker asked and its step waits
                            for x in lanes for st in x["steps"] if st.get("waiting") and st["state"] == "blocked"],
         "capacity": machines.capacity_line(rows),  # #6887: the latest `capacity` row's slots running / declared per Mac, "" without one
@@ -166,6 +167,22 @@ def pace(rows: list[dict], lanes: list[dict]) -> dict:
     cap = next((r for r in reversed(rows) if r.get("event") == "capacity" and r.get("writers") is not None), None)
     return {"pile": pile, "landing_per_h": round(rate, 2) if rate else None,
             "writers": cap["writers"] if cap else None, "writers_why": cap.get("detail", "") if cap else ""}
+
+
+def by_area(rows: list[dict], lanes: list[dict], now: float | None = None) -> dict:
+    """local.train.one-area-per-train: per area, the steps waiting for a train and the steps landed by trains in the last 24 hours, per hour
+    (a train row without an `area`, or any train with `[train].by_area` off, counts as "app")."""
+    now = now or time.time()
+    out: dict = {}
+    for x in lanes:
+        for st in queue.live_steps(x):
+            if st["state"] == "train":
+                out.setdefault(queue.AREA_OF.get(st.get("head", ""), "app"), {"waiting": 0, "landed_per_hour": 0.0})["waiting"] += 1
+    for r in rows:
+        if r.get("event") == "train" and r.get("landed") and now - _secs(r.get("ts", "")) <= 86400:
+            a = out.setdefault(r.get("area") or "app", {"waiting": 0, "landed_per_hour": 0.0})
+            a["landed_per_hour"] = round(a["landed_per_hour"] + len(r["landed"]) / 24, 2)
+    return out
 
 
 def per_landing(on: list[dict]) -> dict:

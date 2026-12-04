@@ -3,6 +3,7 @@ sends the culprit or the conflicting step back. Processes are fakes."""
 from __future__ import annotations
 
 import json
+import time
 import types
 
 import pytest
@@ -153,6 +154,18 @@ def test_the_console_shows_a_train_as_one_row_with_its_steps_and_the_waiting_one
     first = st["trains"][0]
     assert first["steps"] == ["l1/1", "l2/2", "l3/3", "l4/4"] and first["result"] == "red" and first["landed"] == ["l1/1", "l2/2", "l4/4"] and first["back"] == ["l3/3"]
     assert st["waiting_for_train"] == ["l1/1"]
+
+
+def test_the_console_counts_waiting_and_landed_per_hour_by_area(world):
+    from fichero_builder import console
+    Trained(*world, ["1"])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="hd")
+    queue.AREA_OF["hd"] = "docs"
+    rows = [{"event": "train", "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "landed": ["a", "b", "c"], "area": "docs"},
+            {"event": "train", "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "landed": ["d"]}]
+    assert console.by_area(rows, lanes) == {"docs": {"waiting": 1, "landed_per_hour": 0.12}, "app": {"waiting": 0, "landed_per_hour": 0.04}}
+    assert console.status(rows, lanes)["by_area"]["docs"]["waiting"] == 1
 
 
 def test_a_tick_with_no_dead_train_does_not_rewrite_the_lanes_file(world, monkeypatch):
