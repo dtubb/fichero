@@ -445,7 +445,8 @@ def test_a_job_that_failed_on_hugging_face_still_fails(db, notebook, engine):
     engine.token = "hf_test_not_a_real_token"
     engine.api.inspect_job = lambda job_id, token: SimpleNamespace(
         status=SimpleNamespace(stage="ERROR", message="Job exited with code 1"))
-    engine.api.fetch_job_logs = lambda job_id, tail, token: ["CUDA out of memory"]
+    # Not an out-of-memory line: that one is typed `memory`, which pauses the row (#6354, tested there).
+    engine.api.fetch_job_logs = lambda job_id, tail, token: ["ValueError: bad batch"]
     job_id = _left_running_by_another_engine(db, notebook)
     _adopt(db, job_id)
     state, reason = db.execute_fetchone("SELECT state, reason FROM jobs WHERE id = ?", [job_id])
