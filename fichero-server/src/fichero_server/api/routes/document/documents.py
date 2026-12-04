@@ -2773,16 +2773,25 @@ async def import_files_together(
     if not files or any(not n or n.startswith(".") for n in names):
         raise HTTPException(status_code=422, detail="every file needs a name")
     uploads: list[tuple[Path, str]] = []
+    # A file that is empty or over the upload limit is refused by its name in `failed`; the rest of the set is imported.
+    refused: dict[str, str] = {}
     try:
         for file, name in zip(files, names):
             try:
                 temp = await save_uploaded_file(file)
             except UploadTooLargeError as exc:
-                raise HTTPException(status_code=413, detail=f"{name}: {exc}") from exc
-            uploads.append((temp, name))
+                refused[name] = str(exc)
+                continue
             if temp.stat().st_size == 0:
-                raise HTTPException(status_code=422, detail=f"Empty upload refused: {name!r} contained no data")
-        return await asyncio.to_thread(import_dropped_set, db, uploads, parent_id, ctx)
+                temp.unlink(missing_ok=True)
+                refused[name] = f"Empty upload refused: {name!r} contained no data"
+                continue
+            uploads.append((temp, name))
+        if not uploads:
+            return ImportBatchResponse(documents=[], failed=refused)
+        report = await asyncio.to_thread(import_dropped_set, db, uploads, parent_id, ctx)
+        report.failed = refused | report.failed
+        return report
     finally:
         for temp, _name in uploads:
             temp.unlink(missing_ok=True)
