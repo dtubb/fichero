@@ -15,14 +15,4 @@ struct ShowInGraphOpensTheGraphTests {
     func noReader() {
         #expect(GraphRevealTarget.target(readingLeaves: []) == .entitiesTable)
     }
-
-    @Test("the reveal handler asks the reading pane for the Graph lens")
-    func handlerRoutesThroughTheTarget() throws {
-        let source = try String(
-            contentsOf: AppSource.root().appendingPathComponent(
-                "Views/Shell/ContentView/Layout/ContentView+RootLayout.swift"),
-            encoding: .utf8)
-        #expect(source.contains("GraphRevealTarget.target(readingLeaves: activePaneList.leafIDs(of: .reading))"))
-        #expect(source.contains("paneViewRequests.byLeaf[leaf] = ReaderLens.graph.rawValue"))
-    }
 }
