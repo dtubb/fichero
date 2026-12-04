@@ -575,53 +575,38 @@ def swift_judge(r: dict, out: str, base: str, target: str, run_base: Callable[[l
     suite read from the names, the base re-ran the candidate's 296 suites for 865 s and the train timed out). No name read, a name
     no suite can be read from, or no [check].swift_test_target: the base never runs the failing cases and the red says `see tail`.
     Then, or when the run was cut early (train-20261203-214318), the base runs the candidate's SAME `selection` once when it is a list
-    of at most SWIFT_SELECT_MAX suites and `time_left` is more than the candidate's run took: red there too is a base red (ok None,
-    `base_red`: no step is sent back); green there, or a base that could not run, leaves the red standing.
+    of at most SWIFT_SELECT_MAX suites and `time_left` is more than the candidate's run took, judged by against_base over the cases
+    that ran and failed: every one failing there too is a base red (ok None, `base_red`: no step is sent back); a case that passes
+    there, or a base that could not run, leaves the red standing.
     (ok, output, the rung row's facts: failures, base_selection, base_seconds, base_red)."""
     from fichero_builder import check_tool
-    failing = list(r.get("failing") or [])
+    failing = list(r["ran_failing"] if "ran_failing" in r else r.get("failing") or [])  # cut early: only the cases that ran and failed
     facts: dict = {"failures": int(r.get("failures") or len(failing))}
     suites = suites_of(failing, target) if failing and target else None
-    if (not suites or r.get("early")) and selection and len(selection) <= check_tool.SWIFT_SELECT_MAX \
-            and (time_left is None or time_left > float(r.get("seconds") or 0)):
-        return _same_selection_on_base(failing, out, base, run_base, list(selection), facts)
-    if not suites:
+    wide = bool(failing and (not suites or r.get("early")) and selection and len(selection) <= check_tool.SWIFT_SELECT_MAX
+                and (time_left is None or time_left > float(r.get("seconds") or 0)))
+    if not suites and not wide:
         why = "no case names" if not failing else "no [check].swift_test_target" if not target else "a failing name names no suite"
         return False, f"swift-tests: {why}, see tail: the base is not run\n{out[-2800:]}", facts  # the first line survives: the search reads it
+    run = list(selection) if wide else suites
 
     def timed() -> dict:
         t0 = time.time()
         try:
-            return run_base(suites)
+            b = run_base(run)
+            return {**b, "failing": b["ran_failing"]} if "ran_failing" in b else b
         finally:
-            facts.update(base_seconds=round(time.time() - t0, 1), base_selection=f"{len(suites)} suite(s)")
-    ok, said = against_base(failing, out, base, timed, suites)
-    return ok, said, facts
-
-
-def _same_selection_on_base(failing: list[str], out: str, base: str, run_base: Callable[[list[str]], dict], selection: list[str],
-                            facts: dict) -> tuple[bool | None, str, dict]:
-    """swift_judge's one run of the candidate's own selection on the base (local.train.swift-tests-against-base, built 2026-12-03)."""
-    import hashlib
-    import json
-
-    from fichero_builder import journal
-    t0 = time.time()
-    b = run_base(selection)
-    facts.update(base_seconds=round(time.time() - t0, 1), base_selection=f"{len(selection)} suite(s)")
-    if b.get("ok"):
-        return False, f"swift-tests: no suite read from the failing names, see tail: green on the base {base[:9]} over the same {len(selection)} suite(s)\n{out[-2700:]}", facts
-    if b.get("not_run") or b.get("runner_down") or not (b.get("failing") or b.get("failures")):
-        return False, f"swift-tests: no suite read from the failing names, see tail: the base could not run the same {len(selection)} suite(s)\n{out[-2700:]}", facts
-    known = list(b.get("failing") or [])
-    base_reds_seen(known, selection, out, base)
-    journal.append("train", state="base-reds", base=base, cases=known[:50],
-                   detail=f"red on the base too over the candidate's {len(selection)} suite(s): {len(known)} failing case(s)"[:600])
-    sel = hashlib.sha256("\n".join(sorted(selection)).encode()).hexdigest()[:12]
-    journal.STATE.mkdir(parents=True, exist_ok=True)
-    (journal.STATE / f"swift-base-{base}-{sel}.json").write_text(json.dumps({"failing": known, "suites": sorted(selection)}))
-    return None, (f"swift-tests: red on the base {base[:9]} too over the same {len(selection)} suite(s) ({len(known)} failing there): "
-                  f"the land branch is red, no step is sent back\n{out[-2600:]}"), {**facts, "base_red": True}
+            facts.update(base_seconds=round(time.time() - t0, 1), base_selection=f"{len(run)} suite(s)")
+    ok, said = against_base(failing, out, base, timed, run)
+    if not wide:
+        return ok, said, facts
+    why = "the run ended early" if r.get("early") else "no suite read from the failing names"
+    if said == out:  # against_base hands the output back unchanged only when the base could not run
+        return False, f"swift-tests: {why}, see tail: the base could not run the same {len(run)} suite(s)\n{out[-2700:]}", facts
+    if ok:
+        return None, (f"swift-tests: {why}: red on the base {base[:9]} too over the same {len(run)} suite(s), every failing case fails "
+                      f"there: the land branch is red, no step is sent back\n{out[-2600:]}"), {**facts, "base_red": True}
+    return False, said, facts
 
 
 def _covered_known(folder, prefix: str, only) -> list[str] | None:

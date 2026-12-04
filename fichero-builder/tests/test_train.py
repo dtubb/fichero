@@ -953,22 +953,37 @@ def test_a_wide_swift_red_with_no_suite_read_runs_the_same_selection_once_on_the
     from fichero_builder import check_tool, journal
     monkeypatch.setattr(journal, "STATE", tmp_path)
     sel = [f"FicheroTests/S{i}Tests" for i in range(126)]
-    r = {"ok": False, "failing": [f"case {i} works" for i in range(475)], "failures": 60, "early": True, "seconds": 94.0}
+    ran_failing = [f"case {i} works" for i in range(60)]
+    r = {"ok": False, "failing": [f"case {i} works" for i in range(475)], "ran_failing": ran_failing, "failures": 60, "early": True,
+         "seconds": 94.0}
     ran = []
 
     def base(result):
         return lambda s: ran.append(s) or result
-    ok, said, facts = train.swift_judge(r, "tail", "b1", "FicheroTests", base({"ok": False, "failing": ["case 1 works"], "failures": 1}),
-                                        selection=sel, time_left=1000)
+    ok, said, facts = train.swift_judge(r, "tail", "b1", "FicheroTests",
+                                        base({"ok": False, "failing": [f"case {i} works" for i in range(475)], "ran_failing": ran_failing,
+                                              "failures": 60}), selection=sel, time_left=1000)
     assert ok is None and ran == [sel] and facts["base_red"] and facts["base_selection"] == "126 suite(s)" and "base_seconds" in facts
     assert "case 1 works" in json.loads((tmp_path / train.BASE_REDS).read_text())
     assert any(x.get("state") == "base-reds" for x in journal.read())
     ran.clear()
+    ok, said, facts = train.swift_judge(r, "tail", "b1", "FicheroTests", base({"ok": True}), selection=sel, time_left=1000)
+    assert ok is None and ran == [] and facts["base_red"], "the base's kept run is read back: a later train on that base runs no base"
+    ok, said, facts = train.swift_judge(r, "tail", "b5", "FicheroTests", base({"ok": False, "failing": ["case 1 works"], "failures": 1}),
+                                        selection=sel, time_left=1000)
+    assert ok is False and ran == [sel] and not facts.get("base_red"), "one base red never hides the candidate's 59 new reds"
+    assert "RED: 59 case(s) fail on the candidate and pass on the base" in said and "case 474 works" not in said.split("\n")[1]
+    ran.clear()
+    ok, said, facts = train.swift_judge({**r, "failing": ["FooTests/a()"], "ran_failing": ["FooTests/a()"]}, "tail", "b6", "FicheroTests",
+                                        base({"ok": False, "failing": ["BarTests/b()"]}), selection=sel, time_left=1000)
+    assert ok is False and said.startswith("RED: 1 case(s) fail on the candidate and pass on the base"), "early with suites read: 192626"
+    ran.clear()
     ok, said, facts = train.swift_judge(r, "tail", "b2", "FicheroTests", base({"ok": True}), selection=sel, time_left=1000)
-    assert ok is False and ran == [sel] and "green on the base" in said and not facts.get("base_red"), "green on the base: the red stands"
+    assert ok is False and ran == [sel] and "RED: 60 case(s)" in said and not facts.get("base_red"), "green on the base: the red stands"
+    assert (tmp_path / [f.name for f in tmp_path.glob("swift-base-b2-*.json")][0]).exists(), "a green base run is kept too"
     ran.clear()
     ok, said, facts = train.swift_judge(r, "tail", "b3", "FicheroTests", base({"ok": False, "not_run": True}), selection=sel, time_left=1000)
-    assert ok is False and ran == [sel] and "could not run" in said and not facts.get("base_red"), "a base that could not run judges nothing"
+    assert ok is False and ran == [sel] and "the run ended early, see tail: the base could not run" in said and not facts.get("base_red")
     ran.clear()
     for s, left in ((sel + [f"FicheroTests/T{i}Tests" for i in range(check_tool.SWIFT_SELECT_MAX + 1 - len(sel))], 1000), (None, 1000), (sel, 50)):
         ok, _said, _facts = train.swift_judge(r, "tail", "b4", "FicheroTests", base({"ok": False, "failing": ["x"]}), selection=s, time_left=left)
