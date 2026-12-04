@@ -103,7 +103,9 @@ def test_start_splits_each_read_page_into_dated_entries(client, db, pages, tmp_p
 
     engine.read, asked = [], len(splitter)
     refused = client.post("/api/recipes/project/start")  # done is not redone (#6271): Start refuses
-    assert refused.status_code == 422 and "already done on all 2 pages" in refused.text, refused.text
+    assert refused.status_code == 422, refused.text
+    assert "already done on all 2 pages" in refused.text, refused.text
+    assert refused.json()["detail"], refused.text
     assert len(splitter) == asked, "the model was asked again for a page already split"
     assert engine.read == []  # nothing new to read: the entries are not pages
     assert all(len(_entries(db, p.id)) == 2 for p in pages)
