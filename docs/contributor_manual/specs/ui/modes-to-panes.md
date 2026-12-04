@@ -405,7 +405,7 @@ fourth type.
 
 ### Legacy milestone fold — node reversibility across Library view modes
 
-- `m2p.grouped-nodes-drill-consistently-across-view-modes` — **[GAP]** (#3699, redirected
+- `m2p.grouped-nodes-drill-consistently-across-view-modes` — **[GAP]** (#3699) (redirected
   from the legacy "Library View - Column Browser & Columns" milestone while folding
   `library-view-modes.md`'s pass 2) a GROUP/STACK node (an already-closed earlier feature)
   should show as one item that expands/drills into its members, and a SPLIT child (also an
@@ -889,6 +889,81 @@ increments 2, 4, and 5.
   `ios.nav.one-path`); the Library leaf mounts `LibrarySplitPaneHost` directly; the shrinking-allowlist
   guardrail's allowlist is empty. Test: `m2p.library-is-always-navigator` at its final,
   empty-allowlist state.
+
+## Build order
+
+The increments above are the history and the mechanism; these steps are what the builder runs. Every behaviour tagged
+[GAP], [BROKEN] or [PARTIAL] is in exactly one step. Stage 4 holds the [PROPOSED] increments so their open issues have a
+home; a step there owes nothing until its increment is taken up.
+
+### Stage 1 — the Library is always the navigator
+
+#### Step 1.1 — one list of kinds, one router: every mode and every + item lands somewhere (#4853)
+- Behaviours: `m2p.one-creatable-kinds-list-drives-both-menus`, `m2p.sidebar-menu-lists-modes-not-nodes` (#4854), `m2p.every-view-mode-routes-somewhere` (#4904), `m2p.library-is-always-navigator`
+- Tests: SidebarModeViewModeAgreementTests.swift (not yet written), LibraryPaneNeverMountsModeSurfaceTests.swift, scripts/check_sidebar_items.py
+- Size: M
+
+The replacement for the View menu's Sidebar shortcuts is the open question in `m2p.sidebar-menu-lists-modes-not-nodes`;
+this step retires the section only once that is answered.
+
+#### Step 1.2 — pane heads and the Inspector say what they show
+- Behaviours: `m2p.pane-head-parity`, `m2p.page-artifact-note-rows-promote-their-own-node`, `m2p.grouped-nodes-drill-consistently-across-view-modes` (#3699), `m2p.inspector-names-its-selection-scope` (#1762)
+- Tests: PaneHeadKindSwitcherParityTests.swift, LibraryPointerGuardrailTests.swift, PaneContentPlanTests.swift
+- Depends on: 1.1
+- Size: M
+
+#### Step 1.3 — the knowledge graph mounts as Library modes; the KG flag retires (#4792)
+- Behaviours: `m2p.kg-feature-flag-retires`, `m2p.kg-timeline-map-graph-mount-as-library-modes` (#5037), `m2p.entity-row-reader` (#4804), `library.pane`
+- Tests: PaneContentPlanTests.swift, EntityClaimSelectionClassifyTests.swift
+- Depends on: 1.2
+- Size: M
+
+`m2p.entity-row-reader` lands before the KG readable-paragraph Reader (#4838), which needs the focused row's payload.
+
+### Stage 2 — the browser is a Source rendition (increment 5c)
+
+#### Step 2.1 — the browser inside Source/Preview; scratch browsing keeps nothing; only a save makes a node (#4809)
+- Behaviours: `m2p.browser-is-a-source-rendition`, `m2p.scratch-browsing-persists-nothing` (#4810), `m2p.saving-a-source-makes-a-node` (#4811)
+- Tests: PaneContentPlanTests.swift, SidebarWorkspaceNodeTests.swift, WebBrowserScratchTrailTests.swift (not yet written)
+- Depends on: 1.1
+- Size: M
+
+Whether cookies and logins are scratch too is still open (#4810).
+
+### Stage 3 — the iOS and iPad shell
+
+#### Step 3.1 — one window state per scene, no stack around the split, no measured collapse (#2570)
+- Behaviours: `m2p.ios.window-state-per-scene`, `m2p.ios.no-stack-around-split`, `m2p.ios.no-measured-collapse`, `m2p.ios.no-tvos-branches`, `m2p.window-minimum-ignores-measured-width` (#6447)
+- Tests: SceneLibrarySelectionTests.swift, AdaptiveShellPolicyTests.swift, IOSNoMeasuredCollapseTests.swift, NoTvOSBranchesTests.swift, ShellMinimumStabilityTests.swift
+- Size: M
+
+Every line here is written and unit-tested; what is left is the simulator run each line names.
+
+#### Step 3.2 — the iPhone reaches the Library, recovers from a failed connection, and manages its Mac (#5964)
+- Behaviours: `m2p.ios.sidebar-to-library`, `m2p.ios.connect-failure-offers-recovery` (#5999), `m2p.ios.forget-revokes-on-the-mac` (#6133), `m2p.ios.connection-menu` (#6124)
+- Tests: CompactSidebarChoiceTests.swift, IOSConnectionRecoveryPolicyTests.swift, LogExportTests.swift, fichero-server/tests/unit/security/test_a_device_revokes_its_own_pairing_6133.py
+- Depends on: 3.1
+- Size: M
+
+### Stage 4 — the proposed increments (4c, 5b, 6, 7)
+
+#### Step 4.1 — one chat mount; the chat scope lives in both panes (#4041)
+- Behaviours: `m2p.chat-single-mount`, `m2p.chat-scope-lives-in-both` (#4413)
+- Tests: ChatSingleMountTests.swift (not yet written)
+- Depends on: 1.2
+- Size: M
+
+#### Step 4.2 — research is a sidebar node
+- Behaviours: `m2p.research-is-sidebar-node`
+- Tests: PaneContentPlanTests.swift
+- Depends on: 1.1
+- Size: S
+
+#### Step 4.3 — comparison is panes and a diff lens; the empty Inspector shows its container
+- Behaviours: `m2p.comparison-is-panes-and-diff-lens`, `m2p.inspector-empty-shows-container-info`
+- Tests: PaneContentPlanTests.swift, ComparisonPanesTests.swift (not yet written)
+- Depends on: 1.2
+- Size: M
 
 ## Persistence
 

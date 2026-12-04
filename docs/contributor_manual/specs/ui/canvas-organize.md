@@ -214,6 +214,12 @@ container that moves its pages in and reads as one document. The choice between 
 researcher's: Group says *these pages are one document*; a set says *these things belong
 together*.
 
+A set is the canvas's half of the organizing area; the sidebar's half is the categories and prototypes in
+[`attributes-and-prototypes.md`](../source/attributes-and-prototypes.md), section 8:
+a category is a tree of kinds, and a thing's place in it is a membership `{category, state, by, basis, cites}`
+that a run may propose and only a person accepts. Both name what belongs together without moving anything in the
+library. Whether a set's `member_of` link and a category membership are one record is the open question below.
+
 ### Relations
 
 Every relation is a `TypedLink`. Eight keys are new; the rest are already in the vocabulary. A ninth,
@@ -1023,4 +1029,9 @@ one line here).
 
 ## Open questions for the owner
 
-None open.
+1. **Is a set's membership a category membership?** A set here is a `CanvasItem` with a `member_of` link from
+   each member; a category in `../source/attributes-and-prototypes.md` section 8 keeps memberships as
+   `{category, state, by, basis, cites}` records. One record for both would let a set be promoted to a category
+   (and a category shown as a set on a board) with its proposals, acceptances and citations intact; two records
+   keep a set as a quick, local grouping with no review state. The canvas build (Stage 1) can proceed either way,
+   but Step 2.3 (sets and their boards) is shaped by the answer.
