@@ -496,7 +496,7 @@ def stray_alert(lane_id: str, step: str, moved: list[str]) -> str:
     """One alert per move, not one per step that saw it: a move an open alert already names is a `stray-write-seen` row naming
     this step and that alert. Returns the alert id."""
     rows = journal.read()
-    answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
+    answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok") and r.get("rule") != "outside-tree-moved"}  # the rule's answer still names the move
     what = "a tree outside the step's own moved: " + "; ".join(moved)
     for r in reversed(rows):
         if r.get("event") == "alert" and r.get("id") not in answered and r.get("moves") == sorted(moved):
@@ -505,6 +505,7 @@ def stray_alert(lane_id: str, step: str, moved: list[str]) -> str:
     n = sum(1 for r in rows if r.get("event") == "alert") + 1
     aid = f"{lane_id.lstrip('-') or 'harness'}-{step}-{n}"
     journal.append("alert", id=aid, lane=lane_id, step=step, what=what[:300], evidence=str(journal.STATE / "journal.jsonl"), actions=[], moves=sorted(moved))
+    _answer_by_rule(aid, what)
     return aid
 
 
@@ -1933,17 +1934,23 @@ def alert(lane_id: str, step: str, why: str, evidence: str, actions: list[str], 
     aid = f"{lane_id.lstrip('-') or 'harness'}-{step}-{n}"  # the console refuses an id that starts with "-": a lane named "-" made Dismiss do nothing
     extra = {"issues": issues} if issues else {}
     journal.append("alert", id=aid, lane=lane_id, step=step, what=(why.strip().splitlines() or [""])[0][:300], evidence=evidence, actions=actions, **extra)
-    for rule, pattern, detail in AUTO_RULES:  # an alert a rule can answer is answered by the rule, in the journal
+    _answer_by_rule(aid, why)
+    return aid
+
+
+def _answer_by_rule(aid: str, why: str) -> None:
+    """An alert a rule can answer is answered by the rule, in the journal (the first rule whose pattern matches)."""
+    for rule, pattern, detail in AUTO_RULES:
         if pattern.match(why.strip()):
             journal.auto_answer(aid, rule, "dismiss", detail)
             break
-    return aid
 
 
 # (rule, what-pattern, why a person is not needed): the alerts overnight 2026-12-01 that a rule answered 65-70% of
 AUTO_RULES = (
     ("hosted-ci", re.compile(r"hosted CI check \S+ at \S+ failed on its infrastructure|the merge train \S+ is red on hosted CI"), "hosted CI's own state: the train's steps wait again and the next run judges them"),
     ("runner-down", re.compile(r"the check runner \S+ is unreachable"), "the check ran on the next runner or here; the outage ends with a runner-back row"),
+    ("outside-tree-moved", re.compile(r"a tree outside the step's own moved: "), "the step went on (the stray write was not in its tree); the move stays in the journal and the same move is not alerted again"),
     ("watchdog", re.compile(r"watchdog (?!.*no live session)"), "the watchdog's alert names what it did; its second strike stops and retries by itself (an alert that says there was no session to nudge is a person's call)"),
 )
 
