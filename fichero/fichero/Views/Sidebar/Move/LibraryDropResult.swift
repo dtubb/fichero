@@ -36,12 +36,6 @@ func moveLibraryItemsIntoFolder(
     return .applied
 }
 
-/// How many copies a batch made, and why it stopped if it did.
-struct LibraryCopyOutcome: Equatable {
-    var copied = 0
-    var failure: String?
-}
-
 /// Copy every id into one folder (nil = the library root) through the audited `document.duplicate`, as ONE undo step
 /// ("Copy 2 Items"; one item stays "Copy"). The engine enforces the cycle and lock rules; a failure stops the batch,
 /// the copies already made stay one step, and `copied` says how many that was.

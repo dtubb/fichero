@@ -94,7 +94,7 @@ Both issues are already on this milestone (#291); no new issues were needed.
   the move dispatch) that triggers it from an actual sidebar drag has no test (zero sidebar
   UI tests, #4697). Built (#6543): every dragged document goes through ONE audited `document.move` batch
   (`moveLibraryItemsIntoFolder`, one undo step "Move N Items"), shared by the sidebar row drop, the Library
-  cell drop and the Move To / Copy To menus; rows re-parent in place (`DocumentStore.applyMoveLocally`). Pinned:
+  cell drop and the Move to Folder menu; rows re-parent in place (`DocumentStore.applyMoveLocally`). Pinned:
   `LibraryMovePlanTests` (the owner's folder-and-PDF drop is one batch). Not pinned: the live drop, and the
   Library pane drop to the root, which still moves one at a time without an undo step.
 - `move.onto-nonfolder-rejected` — **[OK]** `handleDropIntoFolder`
@@ -137,7 +137,7 @@ Both issues are already on this milestone (#291); no new issues were needed.
 - `move.to-current-parent-writes-nothing` — **[OK]** (2026-09-26, f544626f0) moving a document into the
   parent it is already in must issue NO write: every move is an audited action, and a phantom "moved"
   entry in a research library's record is worse than none. The guard lives in
-  `DocumentStore.moveDocument`, so the drag, the Move To / Copy To menus and the Library cell drop all
+  `DocumentStore.moveDocument`, so the drag, the Move to Folder menu and the Library cell drop all
   share it. Pinned (suite `DocumentStoreReorderOutcomeTests`, executed):
   `DocumentStoreReorderOutcomeTests.testMovingADocumentIntoItsCurrentParentIssuesNoWrite`,
   `.testMovingARootDocumentToTheRootIssuesNoWrite`, and the control
@@ -378,7 +378,7 @@ Shared libraries appear in PROJECTS, not in a section of their own; the three be
 - `sidebar.ipad-rows-and-toggle-match-the-mac` — **[PARTIAL]** (#6557; owner, on an iPad mini, 2026-11-12) on the iPad every sidebar row has the leading symbol it has on the Mac: folders, Sources, the knowledge rows, Trash, and a shared Mac's library rows, which carry a project's symbol (`SharedLibraryRowView.systemImage`, the same as `LibrarySectionHeader.systemImage`). The navigation bar has the system sidebar toggle, so the sidebar can be hidden and brought back. Disclosure chevrons stay on the trailing edge, as in iPadOS's own sidebars (Files); a custom leading chevron would fold an open folder's children into one row and lose per-row selection (owner chose this, 2026-11-12). *Test:* `SharedMachineSectionsTests.aSharedLibraryRowCarriesTheProjectSymbol`. Seen on the iPad 2026-11-12: the toggle and the folder, knowledge and Trash icons were already drawn; the shared row's icon is new.
 - `sidebar.ipad-rotation-does-not-rebuild` — **[GAP]** (#2408) rotating an iPad does not re-run SidebarItemBuilder.build or rebuild the split view; verify with the InteractionProfile log on a device, then fix.
 - `sidebar.click-path-does-no-full-tree-walks` — **[PARTIAL]** (#4228) a sidebar click does no per-body full-forest walks (cached buckets, XOR signature, dictionary lookups landed in 9568619fb, d35a69f49); the window open/close beachball is not re-measured.
-- `move.no-cycle-covers-every-kind` — **[BROKEN]** (#5064) the Move To menu and the drag path use one circularity check that covers every item kind, not documents only.
+- `move.no-cycle-covers-every-kind` — **[BROKEN]** (#5064) the Move to Folder menu and the drag path use one circularity check that covers every item kind, not documents only.
 - `dup.deep-tree-fits-the-memory-cap` — **[OK]** (#5100) duplicating a 1,050-deep tree completes inside DuckDB's 1.5 GB cap. *Built: measured, the memory was linear in rows but 1.35 MB a row from `INSERT … ON CONFLICT` held until commit (duckdb#26830); `Database.save` plain-INSERTs a new row (0.013 MB); the cap is unchanged. `test_new_rows_in_a_transaction_stay_small.py`, `test_duplicate_survives_trees_deeper_than_the_recursion_limit`.*
 - `sidebar.expand-is-instant` — **[GAP]** (#5277) expanding a sidebar folder draws its children at once from a prefetched light listing and publishes per folder, not as a store-wide re-render (the one-level look-ahead landed in 3c696d7aa; the light listing and per-folder publish remain).
 - `sidebar.one-selection-one-fetch` — **[BROKEN]** (#4995) one sidebar selection fetches the document, its children and thumbnails once (loadChildren and document fetch single-flight, handleSelection once); the four-builds half landed in 75ddc9d03.
