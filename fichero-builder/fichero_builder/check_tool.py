@@ -3510,10 +3510,11 @@ def pick_rungs(all_rungs: list, cfg: Config, tree) -> list:
 
 
 def pinned_checks(root, since: str, head: str, cfg: Config, pinned, protected_ids=(), maintainer: bool = False,
-                  approve_weakened: bool | tuple = False, approve_pinned_new: bool = False) -> tuple[list[str], str, tuple]:
+                  approve_weakened: bool | tuple = False, approve_pinned_new: bool = False, rows: bool = True) -> tuple[list[str], str, tuple]:
     """The ladder's pinned-checks rung without a scratch tree: (the refusals, what an approve or a maintainer batch let through, the
-    stricter files kept as head's). Shared by `_run_ladder` and the worker's DONE prediction (run.predict_red, #6874)."""
-    stricter = stricter_files(root, since, head, cfg, pinned, rows=True)
+    stricter files kept as head's). Shared by `_run_ladder` and the worker's DONE prediction (run.predict_red, #6874), which passes
+    rows=False so only the ladder writes stricter_files' `auto` journal rows."""
+    stricter = stricter_files(root, since, head, cfg, pinned, rows=rows)
     bad = [b for b in pinned_violations(root, since, head, cfg, pinned) if b.split(": ", 1)[0] not in stricter]
     noted = ""
     if maintainer:  # only "a pinned check file was changed/deleted" is noted; a symlink, sitecustomize/.pth, .claude/, a new pinned-path file still refuse

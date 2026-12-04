@@ -820,11 +820,11 @@ def test_a_pinned_checks_refusal_at_done_is_told_before_the_precheck_and_the_tes
     from fichero_builder import check_tool, queue
     _predict_with(monkeypatch, root, ["pkg/tests/test_mod.py"], {"ok": True})
     seen = []
-    monkeypatch.setattr(check_tool, "pinned_checks", lambda r, since, head, cfg, pinned, *a, **k: seen.append((since, head, pinned)) or (["scripts/g.py: a pinned check file was changed"], "", ()))
+    monkeypatch.setattr(check_tool, "pinned_checks", lambda r, since, head, cfg, pinned, *a, **k: seen.append((since, head, pinned, k.get("rows"))) or (["scripts/g.py: a pinned check file was changed"], "", ()))
     monkeypatch.setattr(queue, "precheck", lambda *a, **k: pytest.fail("the precheck ran after a pinned-checks refusal"))
     monkeypatch.setattr(check_tool, "pytest_rung", lambda *a, **k: pytest.fail("the tests ran after a pinned-checks refusal"))
     said = run.predict_red(root, root / "wt", "abc", root / "pin")
-    assert "pinned-checks" in said and "scripts/g.py: a pinned check file was changed" in said and seen == [("b", "a", root / "pin")]
+    assert "pinned-checks" in said and "scripts/g.py: a pinned check file was changed" in said and seen == [("b", "a", root / "pin", False)]
 
 
 def test_the_prediction_runs_the_changed_test_files_and_a_red_one_is_told(root, monkeypatch):

@@ -140,7 +140,7 @@ def predict_red(root, worktree, head: str, pinned) -> str:
     cfg = check_tool.load(pinned)
     want, base, names = queue.changed_files(worktree, head, cfg)
     if want and base:  # local.perf.cheap-rungs-at-done (#6874): pinned-checks and diff-bound, told in the worker's own turn
-        if bad := check_tool.pinned_checks(worktree, base, want, cfg, pinned)[0]:
+        if bad := check_tool.pinned_checks(worktree, base, want, cfg, pinned, rows=False)[0]:
             return ("pinned-checks:\n" + "\n".join(bad))[-3000:]
         if not (d := check_tool.diff_bound(worktree, base, want, cfg)).get("ok"):
             return (d.get("stderr_tail") or "diff-bound: red").strip()[-3000:]
