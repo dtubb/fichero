@@ -99219,6 +99219,12 @@
             "minLength": 1,
             "title": "Query"
           },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "nullable": true,
+            "title": "Name"
+          },
           "is_smart_search": {
             "type": "boolean",
             "title": "Is Smart Search",
@@ -99296,6 +99302,11 @@
             "type": "string",
             "title": "Query"
           },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "title": "Name"
+          },
           "is_smart_search": {
             "type": "boolean",
             "title": "Is Smart Search"
@@ -99353,6 +99364,12 @@
             "type": "string",
             "nullable": true,
             "title": "Query"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "nullable": true,
+            "title": "Name"
           },
           "is_smart_search": {
             "type": "boolean",
