@@ -45,6 +45,23 @@ struct MoveCopyToTests {
         #expect(moveCopyOutcomeMessage(.move, result: result) == "Nothing was moved (1 item: 1 can’t be moved into itself).")
     }
 
+    @Test("the pane drop of a folder onto its own child names the refusal and the true counts")
+    func paneDropMessage() {
+        let documents = [doc("a", folder: true), doc("b", parent: "a", folder: true)]
+        let plan = libraryMovePlan(draggedIds: ["a"], intoFolderId: "b", documents: documents)
+        let refused = LibraryDropResult(ids: plan.ids, skips: plan.skips)
+        #expect(libraryDropOutcomeMessage(.move, result: refused)?.hasPrefix("Nothing was moved") == true)
+        let failedMove = LibraryDropResult(ids: ["a", "b", "c", "d"], failures: ["Locked."])
+        #expect(
+            libraryDropOutcomeMessage(.move, result: failedMove)
+                == "Nothing was moved (4 items: 4 failed). Locked."
+        )
+        let stopped = LibraryDropResult(ids: ["a", "b", "c", "d"], failures: ["Locked."], copied: 2)
+        #expect(
+            libraryDropOutcomeMessage(.copy, result: stopped) == "Copied 2 of 4 items (1 failed, 1 not tried). Locked."
+        )
+    }
+
     @Test("a partial copy says how many were copied and why the rest were not")
     func partialCopy() {
         var skips = SidebarDropSkipSummary()
