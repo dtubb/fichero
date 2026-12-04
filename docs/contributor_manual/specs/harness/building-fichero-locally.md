@@ -5395,6 +5395,8 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   Open: the serial and `-n` runs of the whole suite at one sha are not yet compared on a runner, nor the whole-tests minutes
   before and after; pytest's temp stays the system's (a spaced external-disk TMPDIR turned 38 builder tests red and engine imports
   403, test_remote_tmpdir.py), so the runners' internal disks still hold it.
+  Measure (2026-12-03): line 6 of "Landing velocity". The two runners were 38% and 31% busy over 95.3 h; the targets are
+  50%, then over 70% while work waits, with the Mac that lands under 100%.
 - `local.flow.swift-tests-need-an-unlocked-gui` [OK] (#6589; built 2026-12-02; the manager 2026-12-01 13:05: train-20261201-121144 retried
   NOT RUN on the M4 Air for 50 min, its console another user's locked session) — the runner probe reads the console user
   (`stat -f %Su /dev/console`), the ssh user and the screen lock (`CGSSessionScreenIsLocked` in `ioreg -n Root -d1`); a
@@ -5553,7 +5555,8 @@ Shown beside the eight lines, each with its limit. When one is over its limit, t
 
 ### Behaviours
 
-None of these is built. A line that names only #6589 has no issue of its own yet: the manager files one and cites it here.
+One of these is built (`local.throughput.a-run-of-no-tests-is-not-run`); the rest are not. An unbuilt line that names only
+#6589 has no issue of its own yet: the manager files one and cites it here.
 
 Runs that proved nothing:
 
@@ -5564,17 +5567,23 @@ Runs that proved nothing:
   this way. This carries `local.check.runner-trouble-reruns-elsewhere` from the step's ladder to the train. Test: owed,
   in the builder's train tests (each of the six causes ends a train NOT RUN with no step sent back and the size
   unchanged). Serves: reliable.
-- `local.throughput.a-run-of-no-tests-is-not-run` [GAP] (#6589) — a test run that executes no case is NOT RUN on every
-  path, the Mac that lands included; it sends no step back, starts no search and changes no train size. Six Swift runs
-  on 2026-12-03 executed 0 tests and were counted red; three steps were sent back for them. Test: owed, in a builder
-  test file `test_swift_not_run.py` (an Xcode test run of 0 cases gives a `not-run` row and no search). Serves: reliable.
+- `local.throughput.a-run-of-no-tests-is-not-run` [OK] (#6589; built 2026-12-03) — a Swift test run that executes no case
+  is NOT RUN, never red and never green; a selection that matches no test is NOT RUN naming the selection. A train whose
+  Swift tests are NOT RUN after their one retry on another runner is cancelled: its steps wait again and none is sent
+  back. Six Swift runs on 2026-12-03 executed 0 tests and were counted red; three steps were sent back for them.
+  `dev-workflows.check.swift-tests-command` holds how the cases are counted and which hosts may run them. Tests:
+  `fichero-builder/tests/test_swift_not_run.py::test_a_green_run_with_no_test_executed_is_not_run_naming_the_selection`,
+  `::test_a_host_that_could_not_launch_and_ran_no_case_is_not_run_never_red`,
+  `::test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_sends_nobody_back`. Serves: reliable.
 
 The Mac that lands:
 
 - `local.throughput.this-mac-lands` [GAP] (#6887) — the Mac that lands runs git, the landing, the loop, the console and
   the sessions. It runs no app build and no Swift test, whatever runner is down: with no runner that fits, that rung is
   NOT RUN. A Python rung is placed on it only by a spare rule that is off in the committed rules and, when on, needs a
-  measured load / cores under 0.7. This narrows the "runs in place" of `local.flow.one-router` for heavy rungs. Test:
+  measured load / cores under 0.7. This narrows the "runs in place" of `local.flow.one-router` for heavy rungs. The
+  train's Swift tests already keep off it while a runner is named (`local.flow.swift-tests-need-an-unlocked-gui`); the
+  app build and the Python rungs do not. Test:
   owed, in the builder's route tests (no runner fits: a build is `not-run`, never routed in place; the spare rule off:
   no Python rung in place). Serves: reliable.
 - `local.throughput.idle-while-waiting-is-a-row` [GAP] (#6887) — a step that waits 10 minutes for a check slot or a
@@ -5665,7 +5674,8 @@ Reporting and self-tests:
 - `local.selftest.landing-machinery-has-tests` [GAP] (#6589) — the builder's tests cover, by name: a Swift test rung
   routes to a runner and never to the Mac that lands; the runner probe counts a background session of the ssh user as
   usable when another user owns the console; a lane that holds train-cleared steps is not left paused; a rung reads the
-  pinned copy of the rules. Each fails on the code of 2026-12-03. Test: owed, the cases themselves. Serves: reliable.
+  pinned copy of the rules. The first two have cases in the builder test file `test_swift_not_run.py`; the last two have
+  none. Test: owed, the two missing cases. Serves: reliable.
 - `local.selftest.watchdog-alerts-on-a-broken-invariant` [GAP] (#6589) — every 10 minutes the loop checks, with no model
   call, and writes one alert row per rule per hour at most, naming the metric, the number and the rule: a build or a
   Swift run on the Mac that lands, or a Swift run of 0 tests; steps waiting to land and no train for 20 min; a train
