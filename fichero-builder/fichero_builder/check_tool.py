@@ -3651,14 +3651,37 @@ def rung_not_run(r: dict) -> bool:
 CHEAP_RUNGS = ("ready", "guards", "contract-current", "since-guards")  # independent of each other and of the tests: all report in one pass; `unit` is not one: it pushes the head to GitHub, so only a ladder green so far (security included) reaches it
 
 
-def ladder(rungs: list) -> dict:
+def _carried(fn):
+    """`fn` for another thread, with this thread's value of every _PerThread (the ladder's key, slot, skips, reuse ...)."""
+    state = [(p, p[0]) for p in globals().values() if isinstance(p, _PerThread)]
+
+    def run():
+        for p, v in state:
+            p[0] = v
+        return fn()
+    return run
+
+
+def ladder(rungs: list, together: tuple = ()) -> dict:
     """Run (name, callable) rungs in order. A red stops the ladder, except that the cheap independent rungs (CHEAP_RUNGS) that
     follow a red cheap rung still run, so the worker gets every one of their findings in one fix brief (throughput review
     2026-11-24: 14 of 58 check reds were a later rung failing after the worker fixed an earlier one). `failed` is the first red,
-    `also_failed` the other cheap reds."""
+    `also_failed` the other cheap reds. `together` (dev-workflows.pool.parallel-gate, #6887): at the first of these rungs that runs,
+    the later ones (not skipped, not reused) start on their own threads and are joined at their turn; a red that stops the ladder
+    drops their results (the ladder still waits for them: they work in its tree)."""
+    pool = ThreadPoolExecutor(max_workers=len(together)) if together else None
+    try:
+        return _ladder(rungs, together, pool)
+    finally:
+        if pool:
+            pool.shutdown(wait=True)
+
+
+def _ladder(rungs: list, together: tuple, pool) -> dict:
     out = []
     reds: list[str] = []
-    for name, fn in rungs:
+    ahead: dict = {}  # name -> (start time, future) of a together-rung started early
+    for at, (name, fn) in enumerate(rungs):
         if reds and name not in CHEAP_RUNGS:
             continue
         if name in SKIP_RUNGS[0]:
@@ -3673,9 +3696,18 @@ def ladder(rungs: list) -> dict:
                 if name not in CHEAP_RUNGS:
                     break
             continue
-        ACTIVITY(kind="check", key=_KEY[0], state="rung-start", rung=name, load=_load())
-        t0 = time.time()
-        r = {"name": name, **fn()}
+        if pool and name in together and name not in ahead:
+            for n, f in rungs[at + 1:]:
+                if n in together and n not in SKIP_RUNGS[0] and (REUSE[0] or {}).get(n) is None:
+                    ACTIVITY(kind="check", key=_KEY[0], state="rung-start", rung=n, load=_load())
+                    ahead[n] = (time.time(), pool.submit(_carried(f)))
+        if name in ahead:
+            t0, pending = ahead.pop(name)
+            r = {"name": name, **pending.result()}
+        else:
+            ACTIVITY(kind="check", key=_KEY[0], state="rung-start", rung=name, load=_load())
+            t0 = time.time()
+            r = {"name": name, **fn()}
         # every rung row: its own wall time and the machine's load at its start and end (manager 2026-11-04: the ladder-time report
         # had no load and no wall time for the multi-result rungs)
         ACTIVITY(kind="check", key=_KEY[0], state="rung", rung=name, ok=bool(r.get("ok")), not_run=rung_not_run(r), seconds=r.get("seconds"),
@@ -4154,7 +4186,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             ("build", lambda: build(tree, build_names(root, since, head), cfg)),
             ("ui", lambda: ui(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
             ("perf", lambda: perf(tree, since, [f for _s, _m, f in _changes(root, since, head)], cfg)),
-        ], cfg, lambda: tree)])
+        ], cfg, lambda: tree)], together=("red-on-base", "guards") if cfg.machines else ())  # declared machines: on different slots at once (#6887)
     finally:
         drop_tree(root, tree)
         drop_tree(root, own)
