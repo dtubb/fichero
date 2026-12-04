@@ -633,35 +633,68 @@ df -g BASE | awk 'NR>1 {print $4}'
 df -g /tmp | awk 'NR>1 {print $4}'
 sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'
 echo $(stat -f %Su /dev/console) $(id -un) $(ioreg -n Root -d1 | grep -c 'CGSSessionScreenIsLocked.=Yes') $(launchctl print gui/$(id -u) >/dev/null 2>&1 && echo 1 || echo 0)
+GUILAUNCH
 """  # ponytail: no `"` before the closing triple quote: Python would take it as the string's end (2026-12-03 every runner unreachable)
+# local.flow.swift-tests-need-an-unlocked-gui (2026-12-04): a tiny GUI host, bootstrapped into the ssh user's launchd gui domain as
+# the test runner is (its failure reads "Launchd job spawn failed"), asks AppKit for the screens; one line `gui-launch <rc> <answer>`.
+# Its plist and proof sit in a fresh `mktemp -d` dir (mode 700), never at a guessable shared /tmp path another account could forge.
+GUI_LAUNCH = r"""l=fichero.guiprobe.$$; t=$(mktemp -d /tmp/fichero.guiprobe.XXXXXX) || exit 0; p=$t/p; d=gui/$(id -u)
+printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>%s</string><key>ProgramArguments</key><array><string>/usr/bin/osascript</string><string>-l</string><string>JavaScript</string><string>-e</string><string>ObjC.import("AppKit"); $.NSApplication.sharedApplication; $.NSScreen.screens.count</string></array><key>RunAtLoad</key><true/><key>StandardOutPath</key><string>%s.out</string><key>StandardErrorPath</key><string>%s.err</string></dict></plist>' $l $p $p > $p.plist
+launchctl bootstrap $d $p.plist 2>$p.err; rc=$?; i=0
+while [ $rc = 0 ] && [ ! -s $p.out ] && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done
+launchctl bootout $d/$l >/dev/null 2>&1; echo gui-launch $rc $(cat $p.out $p.err 2>/dev/null | tr '\n' ' '); rm -rf "$t"
+"""
+GUI_PROOF_S = 600  # a GUI launch proof stands this long per runner; an older one is launched again before a GUI rung is placed
+GUI_UNKNOWN_ALERT_S = 1800  # a runner whose GUI probe could not run this long: one alert
 TMP_MIN_FREE_GB = 1.0  # the runner's own /tmp (pytest writes there); the gate dir's floor is [check].remote_min_free_gb
 
 
-def probe_runner(remote: str) -> dict:
+def _gui_proof(lines: list, user: str, console: str) -> tuple:
+    """(gui, why) from the probe's `gui-launch <rc> <answer>` line: True only when the host launched and answered a screen count;
+    False with the reason when it did not; None ("unknown") when there is no launch line."""
+    line = next((ln.split(None, 2) for ln in lines if ln.startswith("gui-launch")), None)
+    if line is None or len(line) < 2 or not line[1].isdigit():
+        return None, "unknown: the GUI launch probe did not run"
+    rc, said = int(line[1]), (line[2] if len(line) > 2 else "").strip()
+    where = f"as {user or '?'} (console {console or '?'})"
+    if rc:
+        return False, f"the GUI host did not launch {where}: rc {rc}: {said[:200] or 'no message'}"
+    if not said.split()[:1] or not said.split()[0].isdigit() or int(said.split()[0]) < 1:
+        return False, f"the GUI host launched {where} but gave no answer of a screen: {said[:200] or 'no answer in 10 s'}"
+    return True, f"launched a GUI host {where}: {said.split()[0]} screen(s)"
+
+
+def probe_runner(remote: str, last: dict | None = None) -> dict:
     """One `runner` row's facts for a [check].remote entry: reachable, cores, 1-minute load, free memory, free disk of the gate dir
-    and of /tmp (GiB), swap in use (GiB, and in MB for the router; None when unread), one ssh. `gui` (a Swift test run needs it,
-    manager 2026-12-01 13:05; corrected 2026-12-03): the ssh user has a GUI session (launchd's gui/<uid> domain) and it is not the
-    locked console: a fast-switched background session of the ssh user is usable while another user holds the console (the iMac ran
-    5,240 tests so on 2026-12-03 07:48); a user with no GUI session at all (the Pro's fichero-worker) is not. None when unread.
-    ponytail: the lock reading is the console's only; a launch probe (start a tiny test host) when that misleads."""
+    and of /tmp (GiB), swap in use (GiB, and in MB for the router; None when unread), one ssh.
+    `gui` (a Swift test run needs it; local.flow.swift-tests-need-an-unlocked-gui, 2026-12-04): proved by a launch (GUI_LAUNCH), never
+    by comparing the console user with the ssh user. True: the host launched and answered; False: it did not, the reason in `gui_why`;
+    None: unknown (no launch reading), which routes like False and, after GUI_UNKNOWN_ALERT_S, is one alert. `gui_at` is the proof's
+    time; `last` (this runner's previous row) with a proof under GUI_PROOF_S old is carried over without a launch."""
     host, _, base = remote.partition(":")
-    r = _ssh(host, PROBE.replace("BASE", base or "."), 30, probe=True)
-    vals = r.stdout.decode(errors="replace").split()
+    now = time.time()
+    cached = bool(last) and last.get("gui") is not None and now - (last.get("gui_at") or 0) < GUI_PROOF_S
+    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH), 30, probe=True)
+    text = r.stdout.decode(errors="replace")
+    vals = text.split()
     try:
         cores, load, ram, disk, tmp = int(vals[0]), float(vals[1]), float(vals[2]), float(vals[3]), float(vals[4])
     except (IndexError, ValueError):
         return {"runner": remote, "reachable": False, "detail": (r.stderr.decode(errors="replace").strip() or "no answer")[-200:]}
     swap = float(vals[5]) if len(vals) > 5 and vals[5].replace(".", "", 1).isdigit() else None  # swap used, GiB
-    gui, gui_why = None, "no GUI reading"
-    if len(vals) > 8 and vals[8].isdigit():
-        console, user, locked = vals[6], vals[7], int(vals[8])
-        session = not (len(vals) > 9 and vals[9] == "0")  # an older probe printed no session reading: the console rule alone
-        gui = session and (console != user or not locked)
-        gui_why = (f"ssh user {user} has no GUI session" if not session
-                   else f"console user {console}, ssh user {user}: a background session of the ssh user" if console != user
-                   else "the screen is locked" if locked else "the ssh user's console is unlocked")
-    return {"runner": remote, "reachable": True, "cores": cores, "load": load, "free_ram_gb": ram, "free_gb": disk, "free_tmp_gb": tmp,
-            "swap_used_gb": swap, "swap_mb": None if swap is None else swap * 1024, "gui": gui, "gui_why": gui_why}
+    row = {"runner": remote, "reachable": True, "cores": cores, "load": load, "free_ram_gb": ram, "free_gb": disk, "free_tmp_gb": tmp,
+           "swap_used_gb": swap, "swap_mb": None if swap is None else swap * 1024}
+    if cached:
+        return {**row, "gui": last["gui"], "gui_why": last.get("gui_why", ""), "gui_at": last["gui_at"]}
+    console, user = (vals[6], vals[7]) if len(vals) > 7 and not vals[6].startswith("gui-launch") else ("", "")
+    gui, why = _gui_proof(text.splitlines(), user, console)
+    row.update(gui=gui, gui_why=why, gui_at=now)
+    if gui is None:
+        since = (last or {}).get("gui_unknown_since") if (last or {}).get("gui", False) is None else None
+        row["gui_unknown_since"] = since or now
+        if now - row["gui_unknown_since"] >= GUI_UNKNOWN_ALERT_S:
+            _rung_alert("gui-probe", f"the GUI probe on {remote} could not run for {GUI_UNKNOWN_ALERT_S // 60} min: Swift tests do not go there")
+    return row
 
 
 def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[int, dict]:
@@ -785,7 +818,9 @@ def routed(cfg: Config, argv, kind: str, gui: bool = False) -> Config:
     list, from which a runner whose latest row says its GUI session is not usable is dropped.
     local.flow.one-router (2026-12-03, six false reds from 0-test runs on the Pro): a host with no runner row is never kept; "local"
     (this Mac) only when the list names no runner, `[check].local_fallback` is on and this Mac's own row (`localhost:...`) says gui
-    True. Nothing left: build_remote "" and no list, so swift_tests is NOT RUN (never red, never this Mac)."""
+    True. Nothing left: build_remote "" and no list, so swift_tests is NOT RUN (never red, never this Mac).
+    2026-12-04: a runner is kept only on a GUI launch proof (`gui` True; unknown routes like False), and a proof older than
+    GUI_PROOF_S is launched again (one `runner` row) before the rung is placed."""
     if not cfg.build_remote:
         return cfg
     pick = route(argv, cfg, kind, busy=_owned(cfg), heavy_=True, otherwise=cfg.build_remote, gui=gui)
@@ -793,11 +828,17 @@ def routed(cfg: Config, argv, kind: str, gui: bool = False) -> Config:
         return replace(cfg, build_remote=pick) if pick else cfg
     rows = runner_rows()
     listed = _build_hosts(cfg)
+    for h in {pick, *listed} - {"", "local"}:  # a GUI proof older than GUI_PROOF_S is launched again before the rung is placed
+        if h in rows and time.time() - (rows[h].get("gui_at") or rows[h]["at"]) >= GUI_PROOF_S:
+            journal.append("runner", **{**probe_runner(h, last=rows[h]), "runner": h, "host": h.partition(":")[0]})
+            rows = runner_rows()
+    if pick and rows.get(pick, {}).get("gui") is not True:
+        pick = ""
     here_ok = cfg.local_fallback and not any(h != "local" for h in listed) and any(
         k.startswith("localhost:") and r.get("gui") is True for k, r in rows.items())
 
     def keep(h: str) -> bool:
-        return here_ok if h == "local" else h in rows and rows[h].get("gui") is not False
+        return here_ok if h == "local" else h in rows and rows[h].get("gui") is True  # unknown routes like False
     hosts = ((pick,) if pick else ()) + tuple(h for h in listed if h != pick and keep(h))
     return replace(cfg, build_remote=hosts[0] if hosts else "", build_remotes=hosts, night_build_remotes=())
 

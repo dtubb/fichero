@@ -93,16 +93,16 @@ def test_the_count_adds_swift_testing_to_xctest_and_a_real_red_stays_red(state, 
 def test_the_probe_counts_a_background_session_of_the_ssh_user_as_usable(monkeypatch):
     out = {"text": b""}
     monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
-    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nuser dtubb 0 1\n"
+    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nuser dtubb 0 1\ngui-launch 0 1\n"
     row = check_tool.probe_runner("imac:~/g")
-    assert row["gui"] is True and "background session" in row["gui_why"], "the iMac: two console sessions, tests ran over ssh"
-    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nuser dtubb 1 1\n"
+    assert row["gui"] is True and "console user" in row["gui_why"], "the iMac: two console sessions, tests ran over ssh"
+    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nuser dtubb 1 1\ngui-launch 0 2\n"
     assert check_tool.probe_runner("imac:~/g")["gui"] is True, "another user's locked console does not lock the ssh user's session"
-    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\ndtubb dtubb 1 1\n"
-    assert check_tool.probe_runner("imac:~/g")["gui"] is False, "the ssh user's own console is locked"
-    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\ndaniel fichero-worker 0 0\n"
+    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\ndtubb dtubb 1 1\ngui-launch 0\n"
+    assert check_tool.probe_runner("imac:~/g")["gui"] is False, "the GUI host never answered"
+    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\ndaniel fichero-worker 0 0\ngui-launch 125 Bootstrap failed: 125: Domain does not support specified action\n"
     row = check_tool.probe_runner("localhost:~/g")
-    assert row["gui"] is False and "no GUI session" in row["gui_why"], "the Pro's worker user"
+    assert row["gui"] is False and "did not launch" in row["gui_why"], "the Pro's worker user"
     assert "launchctl print gui/" in check_tool.PROBE
 
 
