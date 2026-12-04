@@ -33,7 +33,7 @@ final class ResearchDeleteProjectsTests: XCTestCase {
 
     func testSuccessfulDeleteIsReportedAndLeavesNoError() async {
         ActivityMockTransport.reset([
-            ActivityStubbedResponse(pathSuffix: "/api/research/projects/p1", method: "DELETE", status: 200, body: Data("{}".utf8))
+            ActivityStubbedResponse(pathSuffix: "/api/research/projects/p1", method: "DELETE", status: 200, body: Data(#"{"status":"deleted","id":"p1"}"#.utf8))
         ])
         let research = service()
         let deleted = await research.deleteProjects(ids: ["p1"])
