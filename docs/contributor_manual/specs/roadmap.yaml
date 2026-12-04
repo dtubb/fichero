@@ -1,5 +1,8 @@
 # The roadmap as data (master plan 2026-11-28, docs/contributor_manual/roadmap/master-plan-2026-11-28.md, section 10).
 # Read by `builder roadmap check`, `builder eta` (its phases) and, with [loop].from_roadmap, the loop (the current phase's lanes).
+# One source per fact (owner 2026-12-03): this file holds each phase's date, release, lane count, exit and lane ids, and names the
+# milestones of that phase. The order milestones are worked in is build-order.md's alone: each `milestones:` list here is in that
+# order, and `builder roadmap check` refuses one that is not. The reasons are the master plan's.
 # Every milestone of build-order.md's "In order" list is in exactly one phase. `planned:` names milestones the plan puts in a
 # phase that are not yet in build-order.md or on GitHub; the check lists them and refuses nothing for them.
 # The current phase is the first non-`beside` phase whose milestones still have open issues.
@@ -10,10 +13,9 @@
 # the phases' lengths are the plan's section 9 as re-estimated, and there is no `public:` view (question 30: no public roadmap).
 # A phase's `lane_ids` also name a lane that starts in that phase for a milestone a later phase finishes.
 # `targets:` (below the phases) is stage 1 of the merge to 13 milestones (the plan's 11.2, question 16): a map only, no GitHub change.
-# Updated 2026-12-01 to the owner's order of 2026-11-30 (the plan's section 1): 1. the source model, 2. the runner, 3. segments,
-# 4. structured data and entity cards, 5. the rest; builder speed and one-path beside. Phase 1 holds milestones 1 to 3 in that
-# order (its exit is theirs); `things` is milestone 4; phases 2 to 5 and after-1.0 are the rest, as they were, and phase 2 takes
-# the three milestones phase 1 held that are not in 1 to 3. Milestones 3 and 4 are `planned:` until they exist on GitHub.
+# The phases were cut on 2026-11-28 and build-order.md was ordered on 2026-12-01, so some phases hold milestones from tiers that
+# build-order.md puts earlier or later (roadmap/questions.yaml, question 53). `things` holds the planned milestones of
+# build-order.md's tier 6 that are not on GitHub yet.
 rotate: [kg-store-and-query, kg-readable-representation, canvas-organize, read-any-hand]
 phases:
   - id: phase-1
