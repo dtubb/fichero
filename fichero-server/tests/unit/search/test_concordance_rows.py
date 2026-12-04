@@ -80,3 +80,7 @@ def test_limit_and_offset_page_the_rows_and_count_stays_the_total(db, client, tm
     everything = _rows(client, folder_id)["rows"]
     page = _rows(client, folder_id, limit=2, offset=1)
     assert page["count"] == 6 and page["rows"] == everything[1:3]
+
+
+def test_a_folder_that_is_not_a_document_is_refused(client):
+    assert client.get("/api/terms/concordance", params={"folder_id": "nope", "term": "viuda"}).status_code == 404
