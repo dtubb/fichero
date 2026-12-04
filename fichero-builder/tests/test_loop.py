@@ -1228,6 +1228,7 @@ def test_a_step_blocked_longer_than_the_limit_is_retried_once_in_a_fresh_session
     clock = [1_000_000.0]
     monkeypatch.setattr(queue, "_now", lambda: clock[0])
     monkeypatch.setattr(queue, "BLOCKED_H", [4.0])
+    monkeypatch.setattr(queue, "MAX_ROUNDS", [9])  # the watchdog's own path: spent fix rounds park by themselves (#6893)
     fake = Fake(chains={"1.1": [{"ok": False, "kind": "red", "why": "pytest red", "findings": "t1 failed"}] * 6})
     queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
     assert steps()["1.1"]["state"] == "blocked" and steps()["1.1"].get("blocked_at") == clock[0] and len(_open_alerts()) == 1
@@ -2764,12 +2765,15 @@ def test_a_step_red_over_two_sessions_is_sent_max_rounds_times_then_parked_with_
     fixes = [t for t in fake.sent if "finding-" in t]
     assert len(fixes) + len([s for s in fake.starts if s[1] == "1.1"]) >= 3
     s = steps()["1.1"]
-    assert s["state"] == "blocked" and s["fix_rounds"] == 3, "the third round counted on the step, then no fourth"
+    assert s["state"] == "parked" and s["fix_rounds"] == 3, "the third round counted on the step, then no fourth: parked"
     (b,) = _open_alerts()
+    assert [r["step"] for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "fix-rounds-spent-parks"] == ["1.1"], "#6893: one auto row names the rule"
     assert b["evidence"].endswith("question-m1-1.1.txt"), "the question file, not the last ladder log, is the alert's evidence"
     text = open(b["evidence"]).read()
     assert "/x/ladder.log" in text
     assert "fix rounds spent (3" in b["what"] and [f"finding-{n}" in text for n in (1, 2, 4, 5)] == [True] * 4, "one alert that carries the findings of the three rounds and the last red"
+    assert cli.main(["alert", b["id"], "retry", "--state", str(state / "s")]) == 0
+    assert "fix_rounds" not in steps()["1.1"] and steps()["1.1"]["state"] != "parked", "the manager's answer is what sends the parked step again"
     assert len([r for r in journal.read() if r.get("state") == "sent" and "fix brief" in r.get("detail", "")]) + len(
         [r for r in journal.read() if r.get("state") == "queued" and "fix brief" in r.get("detail", "")]) == 3, "three fix briefs in all"
 
