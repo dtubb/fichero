@@ -39,6 +39,7 @@ extension PDFPageView.Coordinator {
     /// claim-source sweeps, so the three never clear each other.
     func applyOCRBoxes(to view: PDFView) {
         guard let page = view.currentPage else { return }
+        boxesDrawnAtScale = view.scaleFactor
         for existing in page.annotations where existing.userName == Self.ocrBoxAnnotationName {
             page.removeAnnotation(existing)
         }
