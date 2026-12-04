@@ -2,7 +2,7 @@
 """The Kraken benchmark (#7208): segmentation and reading of N page images, end to end through the recipe runner on a scratch
 engine and library, timed per page and in total, with the model loads counted.
 
-    python scripts/bench_runner_kraken.py --library-root EMPTY_NEW_DIR --images DIR [--pages 100] [--every 1]
+    python fichero-server/scripts/bench_runner_kraken.py --library-root EMPTY_NEW_DIR --images DIR [--pages 100] [--every 1]
 
 Reuses `soak_run.Engine` (its own socket, state dir and library under `--library-root`, never the app's). The root must be an
 empty or missing directory and must not be under a real Fichero base. Prints one JSON: per-page seconds, the total, the model loads and unloads
@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))  # soak_run lives in the repo's scripts/
 import soak_run  # noqa: E402
 
 BUDGET_SECONDS = 300.0  # 100 pages inside a few minutes on an M-series Mac (#7208 acceptance 1)

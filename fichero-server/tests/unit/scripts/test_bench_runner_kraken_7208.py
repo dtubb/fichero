@@ -1,4 +1,4 @@
-"""scripts/bench_runner_kraken.py (#7208): a library root that is not fresh is refused; per-page seconds spread a gap over its pages."""
+"""fichero-server/scripts/bench_runner_kraken.py (#7208): a library root that is not fresh is refused; per-page seconds spread a gap over its pages."""
 from __future__ import annotations
 
 import sys
@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 import bench_runner_kraken as bench  # noqa: E402
 
