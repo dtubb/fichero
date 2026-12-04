@@ -80,15 +80,16 @@ extension View {
 extension RemoteConnectionSetupView {
     /// One tap on a row: enrol this device with that Mac and open the library, as a pairing does.
     func connectOwnMac(_ mac: OwnDevicesItem) {
+        // Set before the Task starts: a second tap in the same run-loop turn must find the row disabled.
+        isPairing = true
+        errorMessage = nil
         Task {
-            isPairing = true
-            errorMessage = nil
             defer { isPairing = false }
             do {
                 _ = try await RemoteClientPairing.enrollOwnMac(mac, deviceName: RemoteClientPairing.defaultDeviceName())
                 appState.reconfigureGeneratedClientsForCurrentHost()
                 await onConnected()
-                if !appState.isBackendRunning { errorMessage = "Connected — Fichero on your Mac is not responding yet." }
+                if !appState.isBackendRunning { errorMessage = RemoteClientPairing.connectedButSilentNotice }
             } catch {
                 errorMessage = error.localizedDescription
             }
