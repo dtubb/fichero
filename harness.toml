@@ -513,6 +513,9 @@ intake_hours = 3
 dispatch = ["lane-ie"]  # first watched batch 2026-11-10; widen to lane-sharing, lane-onboard, spec-writer once one batch has landed by itself
 # a blocked step this many hours old is retried once in a fresh session, then parked at the end of its lane with one alert
 blocked_hours = 4
+# local.flow.idle-sessions-close (#6887): a session whose step is in a train, cleared, parked or blocked over 30 min is closed once its
+# handoff is written, and the step's next session starts from that handoff. Off until the manager turns it on between trains.
+close_idle_sessions = false
 # #6589 2026-11-20: under this many free GB on the Mac no new lane starts (a `disk-hold` row says why)
 disk_floor_gb = 30
 # manager 2026-11-27: the loop follows landed builder code at most once per this many seconds from its last follow (four follows in

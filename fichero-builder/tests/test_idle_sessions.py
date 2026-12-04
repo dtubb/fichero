@@ -1,0 +1,129 @@
+"""local.flow.idle-sessions-close (#6887): behind [loop].close_idle_sessions, a worker session with no step being written (its step in a
+train, cleared and waiting, parked, or blocked over 30 min) is closed once its handoff is newer than its last write, and the step's next
+session starts from that handoff. With no such handoff the session stays open and one row says why. Processes are fakes."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from fichero_builder import journal, queue
+from test_queue_verb import Fake
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(queue, "CLOSE_IDLE", [True])
+    return tmp_path
+
+
+def make(tmp, names, state="train", **extra):
+    for n in names:
+        (tmp / f"b{n}").write_text(f"brief {n}")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    for x in lanes:
+        if x["id"] in {f"l{n}" for n in names}:
+            x["steps"][0].update(state=state, head="h" + x["steps"][0]["step"], train_since=1.0, **extra)
+            x["feed"] = f"/feed/{x['id']}"
+    queue.save(lanes)
+
+
+def with_handoffs(tmp, fake, lanes):
+    hand = {}
+    for lid in lanes:
+        (f := tmp / f"HANDOFF-{lid}.md").write_text(f"HANDOFF of {lid}: item 2 is next\n")
+        hand[lid] = str(f)
+    fake.procs.handoff_of = lambda lane: hand.get(lane["id"], "")
+    return hand
+
+
+def tick_all(fake, handles):
+    for x in queue.load():
+        queue.tick_lane(x, fake.procs, handles, workers_n=8, push=False, out=lambda s: None)
+
+
+def rows(state):
+    return [r for r in journal.read() if r.get("event") == "queue" and r.get("state") == state]
+
+
+def test_eight_lanes_with_five_steps_in_a_train_leave_at_most_three_sessions(world):
+    make(world, ["1", "2", "3", "4", "5"])
+    make(world, ["6", "7", "8"], state="sent")
+    fake = Fake()
+    with_handoffs(world, fake, [f"l{n}" for n in range(1, 9)])
+    handles = {f"l{n}": f"proc-{n}" for n in range(1, 9)}
+    tick_all(fake, handles)
+    assert len(handles) <= 3 and sorted(handles) == ["l6", "l7", "l8"], handles
+    assert sorted(fake.stops) == ["l1", "l2", "l3", "l4", "l5"]
+    assert len(rows("idle-window-closed")) == 5
+
+
+def test_a_reopened_step_s_first_prompt_holds_its_handoff(world):
+    make(world, ["1"])
+    fake = Fake()
+    with_handoffs(world, fake, ["l1"])
+    first = []
+    fake.procs.start = lambda lane, step: (first.append(Path(queue.brief_of(step)).read_text()), "proc-new")[1]
+    handles = {"l1": "proc-1"}
+    tick_all(fake, handles)
+    assert handles == {} and fake.stops == ["l1"]
+    lanes = queue.load()
+    lanes[0]["steps"][0]["train_back"] = {"ok": False, "kind": "red", "why": "the train is red", "findings": "pytest: test_x failed"}
+    queue.save(lanes)
+    for _ in range(3):
+        tick_all(fake, handles)
+        if first:
+            break
+    assert len(first) == 1, "the step sent again starts one new session"
+    assert "brief 1" in first[0] and "HANDOFF of l1: item 2 is next" in first[0] and "pytest: test_x failed" in first[0]
+
+
+def test_a_session_with_no_handoff_is_not_closed_and_one_row_says_why(world):
+    make(world, ["1"])
+    fake = Fake()
+    handles = {"l1": "proc-1"}
+    tick_all(fake, handles)
+    tick_all(fake, handles)
+    assert handles == {"l1": "proc-1"} and fake.stops == []
+    kept = rows("idle-kept")
+    assert len(kept) == 1 and "handoff" in kept[0]["detail"]
+
+
+def test_a_step_blocked_over_30_minutes_closes_its_session_and_a_younger_one_does_not(world, monkeypatch):
+    make(world, ["1", "2"], state="blocked")
+    lanes = queue.load()
+    now = queue._now()
+    lanes[0]["steps"][0]["blocked_at"] = now - 31 * 60
+    lanes[1]["steps"][0]["blocked_at"] = now - 29 * 60
+    queue.save(lanes)
+    fake = Fake()
+    with_handoffs(world, fake, ["l1", "l2"])
+    handles = {"l1": "proc-1", "l2": "proc-2"}
+    tick_all(fake, handles)
+    assert handles == {"l2": "proc-2"} and fake.stops == ["l1"]
+
+
+def test_with_the_flag_off_nothing_changes(world, monkeypatch):
+    monkeypatch.setattr(queue, "CLOSE_IDLE", [False])
+    make(world, ["1", "2"])
+    fake = Fake()
+    with_handoffs(world, fake, ["l1", "l2"])
+    handles = {"l1": "proc-1", "l2": "proc-2"}
+    tick_all(fake, handles)
+    assert handles == {"l1": "proc-1", "l2": "proc-2"} and fake.stops == [] and not rows("idle-kept")
+
+
+def test_the_flag_reads_from_loop_rules(monkeypatch):
+    monkeypatch.setattr(queue, "CLOSE_IDLE", [False])
+    queue.apply_loop_cfg({"close_idle_sessions": True})
+    assert queue.CLOSE_IDLE[0] is True
+    queue.apply_loop_cfg({})
+    assert queue.CLOSE_IDLE[0] is False, "absent from the rules: off"
+
+
+def test_the_tick_row_counts_live_sessions_and_the_console_shows_them():
+    from fichero_builder import console
+    st = console.api_status([{"event": "loop", "state": "tick", "ts": "2026-12-04T10:00:00", "lanes": [], "busy": True, "sessions": 3}], [])
+    assert st["live_sessions"] == 3 and "3 live session(s)" in st["lanes_note"]

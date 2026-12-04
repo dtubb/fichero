@@ -563,6 +563,9 @@ def api_status(rows: list[dict], lanes: list[dict], now: float | None = None, co
     st.update(_git_tiles())  # last landing and today's closes from origin itself: true even for a landing run by hand
     workers = [x for x in lanes if x.get("kind") != "external" and x["cursor"] < len(x["steps"])]
     st["lanes_note"] = f"{len(workers)} worker lane(s) (limit {LOOP_LANES}) · {sum(1 for x in lanes if x.get('kind') == 'external' and not x.get('hold'))} external"
+    st["live_sessions"] = ticks[-1].get("sessions") if ticks else None  # the worker sessions the loop held at its last tick (#6887)
+    if st["live_sessions"] is not None:
+        st["lanes_note"] += f" · {st['live_sessions']} live session(s)"
     st["machines"] = MACHINES
     st["load_peak"] = load_profile.peak(journal.STATE / "load-profile.jsonl", now)  # #6887: what drove this Mac's last peak today
     acquired = {(r.get("pid"), r.get("name")) for r in rows if r.get("event") == "lock" and r.get("state") == "acquired"}
