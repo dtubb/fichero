@@ -3,6 +3,7 @@
 that fits (load, memory, disk, swap), one `route` row each."""
 from __future__ import annotations
 
+import os
 import subprocess
 
 
@@ -270,3 +271,20 @@ def test_a_stale_gui_row_is_probed_again_before_a_gui_rung_is_placed_and_unknown
     assert probed == ["imac:~/g"], "only the stale row is probed again"
     assert check_tool._build_hosts(r) == ("m4:~/g",), "the re-probed iMac failed; the unknown Air routes like False"
     assert check_tool.runner_rows()["imac:~/g"]["gui"] is False, "the new proof is a runner row"
+
+
+def test_the_gui_launch_probe_keeps_its_plist_and_proof_in_a_private_mktemp_dir_and_removes_it(tmp_path):
+    """The probe's plist and proof files never sit at a guessable shared /tmp path another account could pre-create or forge: they
+    live in a fresh `mktemp -d` directory, which is gone when the probe ends. Played with a fake launchctl that records the plist path."""
+    bin_dir, seen = tmp_path / "bin", tmp_path / "seen"
+    bin_dir.mkdir()
+    fake = bin_dir / "launchctl"
+    fake.write_text(f'#!/bin/sh\n[ "$1" = bootstrap ] || exit 0\necho "$3" > {seen}\necho 1 > "${{3%.plist}}.out"\n')
+    fake.chmod(0o755)
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin"}
+    r = subprocess.run(["sh", "-c", check_tool.GUI_LAUNCH], env=env, capture_output=True, text=True, timeout=30)
+    assert r.stdout.split() == ["gui-launch", "0", "1"], r.stdout + r.stderr
+    plist = seen.read_text().strip()
+    private = os.path.dirname(plist)
+    assert private.startswith("/tmp/fichero.guiprobe.") and plist.endswith(".plist"), plist
+    assert not os.path.exists(private), "the private dir is removed when the probe ends"

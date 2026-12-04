@@ -637,11 +637,12 @@ GUILAUNCH
 """  # ponytail: no `"` before the closing triple quote: Python would take it as the string's end (2026-12-03 every runner unreachable)
 # local.flow.swift-tests-need-an-unlocked-gui (2026-12-04): a tiny GUI host, bootstrapped into the ssh user's launchd gui domain as
 # the test runner is (its failure reads "Launchd job spawn failed"), asks AppKit for the screens; one line `gui-launch <rc> <answer>`.
-GUI_LAUNCH = r"""l=fichero.guiprobe.$$; p=/tmp/$l; d=gui/$(id -u)
+# Its plist and proof sit in a fresh `mktemp -d` dir (mode 700), never at a guessable shared /tmp path another account could forge.
+GUI_LAUNCH = r"""l=fichero.guiprobe.$$; t=$(mktemp -d /tmp/fichero.guiprobe.XXXXXX) || exit 0; p=$t/p; d=gui/$(id -u)
 printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>%s</string><key>ProgramArguments</key><array><string>/usr/bin/osascript</string><string>-l</string><string>JavaScript</string><string>-e</string><string>ObjC.import("AppKit"); $.NSApplication.sharedApplication; $.NSScreen.screens.count</string></array><key>RunAtLoad</key><true/><key>StandardOutPath</key><string>%s.out</string><key>StandardErrorPath</key><string>%s.err</string></dict></plist>' $l $p $p > $p.plist
 launchctl bootstrap $d $p.plist 2>$p.err; rc=$?; i=0
 while [ $rc = 0 ] && [ ! -s $p.out ] && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done
-launchctl bootout $d/$l >/dev/null 2>&1; echo gui-launch $rc $(cat $p.out $p.err 2>/dev/null | tr '\n' ' '); rm -f $p.plist $p.out $p.err
+launchctl bootout $d/$l >/dev/null 2>&1; echo gui-launch $rc $(cat $p.out $p.err 2>/dev/null | tr '\n' ' '); rm -rf "$t"
 """
 GUI_PROOF_S = 600  # a GUI launch proof stands this long per runner; an older one is launched again before a GUI rung is placed
 GUI_UNKNOWN_ALERT_S = 1800  # a runner whose GUI probe could not run this long: one alert
