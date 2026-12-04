@@ -46,7 +46,13 @@ def test_slow_rows_slow_thumbnails_and_a_late_first_thumbnail_are_red():
 def test_the_time_the_engine_was_down_is_not_counted():
     slow = [_s(0, "running", 0, 0), _s(80, "completed", 500, 3), _s(150, "completed", 500, 500)]
     assert not _judge(slow)["ok"]
-    assert _judge(slow, down_seconds=60.0)["ok"]
+    assert _judge(slow, down=[(10.0, 60.0)])["ok"]
+
+
+def test_down_time_after_a_milestone_is_not_taken_off_it():
+    late = [_s(0, "running", 0, 0), _s(20, "completed", 500, 0), _s(100, "completed", 500, 3), _s(110, "completed", 500, 500)]
+    assert any("first thumbnail took 100 s" in r for r in _judge(late, down=[(105.0, 45.0)])["reds"])
+    assert not any("first thumbnail" in r for r in _judge(late, down=[(50.0, 45.0)])["reds"])
 
 
 def test_memory_disk_and_lost_or_doubled_rows_are_red():
@@ -124,6 +130,7 @@ def test_the_loop_kills_once_mid_import_and_once_mid_thumbnails_and_drops_the_fo
 
     got = im.run(eng, Path("/x"), 500, kill_import_at=200, kill_thumbs_at=200, every=1.0, hours=1.0, clock=clock, sleep=sleep)
     assert eng.log == ["drop", "kill", "start", "resume", "drop", "kill", "start", "resume"]
+    assert [at for at, _ in got["down"]] == sorted(at for at, _ in got["down"]) and len(got["down"]) == 2
     assert got["rows_after_kill"] == 200 and not got["stalled"] and got["samples"][-1]["thumbnails"] >= 500
 
 

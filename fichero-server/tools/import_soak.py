@@ -12,7 +12,7 @@ kill it is started again, the held jobs are resumed, and for the import kill the
 
 The budget is the spec's 5,000-page one, scaled to the pages run: rows within 5 minutes per 5,000 pages, the first thumbnail within 60
 seconds, every thumbnail within 20 minutes per 5,000, engine under 1.5 GB, under 1 GB added to the project per 5,000. Time the engine was
-down is taken off each clock. Also red: a page row lost across a kill, a page imported twice, a thumbnail count that fell, a run that
+down is taken off a clock only for kills before that milestone. Also red: a page row lost across a kill, a page imported twice, a thumbnail count that fell, a run that
 stopped moving. Exit 1 when red, 0 when ok, 2 when the run could not be driven. Not in any gate: it needs a real-size corpus.
 """
 from __future__ import annotations
@@ -60,25 +60,30 @@ def row_count(answer: Any) -> int:
 
 
 def judge(samples: list[dict[str, Any]], pages: int, *, rows_after_kill: int | None, rows_final: int, disk_mb: float,
-          down_seconds: float = 0.0, stalled: bool = False) -> dict[str, Any]:
-    """The verdict over the samples ({t, import_status, processed, thumbnails, rss_mb}) against `budget(pages)`; t is seconds since the drop."""
+          down: list[tuple[float, float]] = (), stalled: bool = False) -> dict[str, Any]:
+    """The verdict over the samples ({t, import_status, processed, thumbnails, rss_mb}) against `budget(pages)`; t is seconds since the drop.
+    `down` is the (t at the kill, seconds down) of each restart; a milestone is credited only the down-time of kills before it."""
     b = budget(pages)
+
+    def up(t: float) -> float:
+        return t - sum(sec for at, sec in down if at < t)
+
     reds: list[str] = []
     rows_at = next((s["t"] for s in samples if s["import_status"] == "completed"), None)
     first_thumb = next((s["t"] for s in samples if s["thumbnails"] > 0), None)
     all_thumbs = next((s["t"] for s in samples if s["thumbnails"] >= pages), None)
     if rows_at is None:
         reds.append("the import never completed")
-    elif rows_at - down_seconds > b["rows_seconds"]:
-        reds.append(f"all rows took {rows_at - down_seconds:.0f} s, budget {b['rows_seconds']:.0f} s for {pages} pages")
+    elif up(rows_at) > b["rows_seconds"]:
+        reds.append(f"all rows took {up(rows_at):.0f} s, budget {b['rows_seconds']:.0f} s for {pages} pages")
     if first_thumb is None:
         reds.append("no thumbnail was ever made")
-    elif first_thumb - down_seconds > b["first_thumbnail_seconds"]:
-        reds.append(f"the first thumbnail took {first_thumb - down_seconds:.0f} s, budget {b['first_thumbnail_seconds']:.0f} s")
+    elif up(first_thumb) > b["first_thumbnail_seconds"]:
+        reds.append(f"the first thumbnail took {up(first_thumb):.0f} s, budget {b['first_thumbnail_seconds']:.0f} s")
     if all_thumbs is None:
         reds.append(f"{samples[-1]['thumbnails'] if samples else 0} of {pages} thumbnails at the end")
-    elif all_thumbs - down_seconds > b["all_thumbnails_seconds"]:
-        reds.append(f"every thumbnail took {all_thumbs - down_seconds:.0f} s, budget {b['all_thumbnails_seconds']:.0f} s for {pages} pages")
+    elif up(all_thumbs) > b["all_thumbnails_seconds"]:
+        reds.append(f"every thumbnail took {up(all_thumbs):.0f} s, budget {b['all_thumbnails_seconds']:.0f} s for {pages} pages")
     peak = max((s["rss_mb"] for s in samples), default=0.0)
     if peak > b["rss_mb"]:
         reds.append(f"peak RSS {peak} MB is over the {b['rss_mb']:.0f} MB bound")
@@ -124,20 +129,19 @@ class ImportEngine(sr.Engine):
 
 def run(engine: Any, folder: Path, pages: int, *, kill_import_at: int, kill_thumbs_at: int, every: float, hours: float,
         clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep) -> dict[str, Any]:
-    """Drop the folder, poll, and do the two kills. Returns the samples, the rows seen after the import kill, and the seconds the engine was down."""
+    """Drop the folder, poll, and do the two kills. Returns the samples, the rows seen after the import kill, and the (t at the kill, seconds down) of each restart."""
     t0 = clock()
     task = engine.drop(folder)
     samples: list[dict[str, Any]] = []
-    down, rows_after_kill, killed_import, killed_thumbs = 0.0, None, False, False
+    down, rows_after_kill, killed_import, killed_thumbs = [], None, False, False
     best, moved_at = -1, clock()
 
     def restart() -> None:
-        nonlocal down
         gone = clock()
         engine.kill()
         engine.start()
         engine.resume_held()
-        down += clock() - gone
+        down.append((round(gone - t0, 1), clock() - gone))
 
     while True:
         status = engine.import_status(task)
@@ -148,9 +152,9 @@ def run(engine: Any, folder: Path, pages: int, *, kill_import_at: int, kill_thum
         if progress > best:
             best, moved_at = progress, clock()
         if s["thumbnails"] >= pages or s["import_status"] in ("failed", "cancelled") or clock() - t0 > hours * 3600:
-            return {"samples": samples, "rows_after_kill": rows_after_kill, "down_seconds": down, "stalled": False}
+            return {"samples": samples, "rows_after_kill": rows_after_kill, "down": down, "stalled": False}
         if clock() - moved_at >= STALL_SECONDS:
-            return {"samples": samples, "rows_after_kill": rows_after_kill, "down_seconds": down, "stalled": True}
+            return {"samples": samples, "rows_after_kill": rows_after_kill, "down": down, "stalled": True}
         if not killed_import and s["import_status"] not in IMPORT_ENDED and s["processed"] >= kill_import_at:
             killed_import = True
             restart()
@@ -200,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
             got = run(engine, a.folder, pages, kill_import_at=a.kill_import_at or pages // 2, kill_thumbs_at=a.kill_thumbs_at or pages // 2,
                       every=a.every, hours=a.hours)
             verdict = judge(got["samples"], pages, rows_after_kill=got["rows_after_kill"], rows_final=engine.rows(),
-                            disk_mb=round(dir_mb(engine.library) - before, 1), down_seconds=got["down_seconds"], stalled=got["stalled"])
+                            disk_mb=round(dir_mb(engine.library) - before, 1), down=got["down"], stalled=got["stalled"])
             report = {"pages": pages, "samples": got["samples"], "rows_after_kill": got["rows_after_kill"], "verdict": verdict}
         except RuntimeError as exc:
             print(f"import soak could not run: {exc}", file=sys.stderr)
