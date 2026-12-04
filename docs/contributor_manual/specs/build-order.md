@@ -55,6 +55,7 @@ Counts recounted 2026-12-03 (milestone audit; eleven lines changed); the lines w
 ## Standing tracks
 
 - track builder-speed · builder speed and the one-path removals (architecture/one-path.md) · milestone: Builder, test-environment-contract · its own lane beside every tier (roadmap.yaml phase builder): slow tests nightly, a fast tier per step, GitHub Actions and Xcode Cloud taking checks within the [ci] caps, runners flat out, limited by swap (owner 2026-12-01)
+- track security-deps · security and dependencies · milestone: Security and dependencies · its own lane beside every tier (roadmap.yaml phase security-deps): a weakness or an outdated package is cheapest the week it is found, so this track always has a lane. Inside it, by risk: remote code execution and secret exposure; authentication and authorisation; transport; update path and signing; dependency vulnerabilities; algorithm agility; scanner baselines; routine updates
 - track reds-on-integration · the reds on integration · milestone: none · a red on integration comes back as a brief to the lane that made it
 - track owner-bugs · the owner's bugs · milestone: none · the owner-bugs lane of the queue
 - track engine-bugs · the engine's bugs, log errors and speed · milestone: Bugs - Testing - Lint - Engine, Bugs - Log Errors, Performance - Engine · by bug and priority, one issue at a time, beside every tier; litellm and botocore dropped if unused (#3929, owner 2026-12-01); speed by the method of harness/performance-sweep.md. Buckets, so no In order line
@@ -238,6 +239,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 48. `release-and-versioning` — tier 7 · GAP - · BROKEN - — testing and release
 49. `test-environment-contract` — track builder-speed · GAP 11 · BROKEN 5 · Spec: testing/test-environment-contract.md — tests never touch the person's real engine registry, libraries or keys (#5266 registers temp libraries in the real registry); the builder's checks rest on it, so the builder's lane works it
 50. `Builder` — track builder-speed · GAP 149 · BROKEN 10 · Spec: harness/building-fichero-locally.md — the harness itself (the milestone was dev-workflows in this file and dev-orchestration-harness on GitHub until the Phase 0 batch); worked beside every tier, with the one-path removals (architecture/one-path.md)
+51. `Security and dependencies` — track security-deps · GAP 29 · BROKEN 0 · Spec: transport/cryptography-policy.md · Also: harness/dependencies.md — security and dependency work from specs and issues: the open security issues by risk class first, then the embedded OpenSSL floor and the hybrid key exchange, keys that can be replaced, a weekly read of every package, pin and toolchain, and a known vulnerability worked the day it is found
 
 ## Parked
 

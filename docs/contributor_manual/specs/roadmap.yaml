@@ -84,6 +84,12 @@ phases:
     beside: true
     exit: "architecture/one-path.md's Stages 1 to 5 landed: no second path left for a job one path does."
     planned: [one-path]
+  - id: security-deps
+    title: Security and dependencies, beside every phase
+    beside: true
+    lanes: 1
+    exit: "No open issue in the milestone older than 30 days; no known vulnerability open more than 1 day."
+    milestones: ["Security and dependencies"]
 # Stage 1 of the merge to 13 milestones (the plan's 11.2; question 16, yes, in two stages). Each target lists the GitHub milestones it
 # takes and its specs by path (under docs/contributor_manual/specs/), each spec with the milestone its `> Milestone:` line names, so
 # an issue reaches a spec through milestone -> spec. A spec with `null` has no milestone the plan lists: it is in `gaps:` with a
