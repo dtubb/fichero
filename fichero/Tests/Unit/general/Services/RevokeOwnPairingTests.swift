@@ -57,11 +57,8 @@ struct PairingNoticeTests {
     @Test("the connected-but-silent notice is one shared text")
     func connectedButSilentNoticeIsShared() throws {
         #expect(RemoteClientPairing.connectedButSilentNotice == "Connected — Fichero on your Mac is not responding yet.")
-        let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("fichero/Views/Connect")
         for file in ["ConnectPairingIOS.swift", "OwnMacsSection.swift"] {
-            let text = try String(contentsOf: views.appendingPathComponent(file), encoding: .utf8)
+            let text = try AppSource.text("Views/Connect/\(file)")
             #expect(!text.contains("\"Connected — Fichero"), "\(file) repeats the notice text")
         }
     }
