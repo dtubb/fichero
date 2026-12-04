@@ -33,7 +33,7 @@ puts the counts where the manager already looks.
 | Held versions | `duckdb<2` and `PyMuPDF>=1.28,<2`, each with its reason in a comment beside the pin, each written twice | `fichero-server/pyproject.toml` lines 96 to 97 and 408 to 409; 191 and 457 |
 | The Xcode project's Swift pins | read by nothing weekly: Dependabot's swift ecosystem reads a `Package.swift`, and the project has only `fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` | `ci.dependabot` says why |
 | The Briefcase support package and its OpenSSL | read by nothing; the bundle carries OpenSSL 3.0.16 | `release/platform-floor-and-ci.md`, Sources P4 and P5 |
-| The Xcode on each runner | read by nothing | — |
+| The Xcode on each runner | read by nothing; recorded once under Findings (2026-12-04) for the worker's Mac only | — |
 | The runner venvs | `builder machines sync <name>` installs the test plugins at the jail venv's pins | `fichero-builder/fichero_builder/__main__.py` (the `machines` verb) |
 
 Lane deps, step deps-coverage-1, owns the weekly Swift-pins workflow and the builder's own manifest. Its spec lines are
@@ -104,6 +104,94 @@ Every open line names its test; none of the test files exists yet unless the lin
   nothing: the weekly pass, the majors, the exceptions, the Swift pins, the support package, Xcode per runner, the
   scan, the backlog and the runners. A part that could not be read says so and is not counted as zero. Test (to
   write): the same.
+
+## Findings, 2026-12-04 (read-only; no version changed here)
+
+Issue numbers: the umbrella is #7215 and the engine floor is #7213; each finding below is filed by the manager as its
+own issue in the milestone "Security and dependencies" (label `filed-by-claude`), listed in the step report under
+"Issues to file". All of them "refs" #7215 or #7213; none completes either.
+
+### Swift pins (`deps.weekly.swift-pins-report`)
+
+Two files hold pins: the app's (`fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`)
+and the API client's (`fichero/fichero-api-client/Package.resolved`). Latest release read from each package's git tags;
+advisories read from each repository's published GitHub security advisories. For a person to apply in Xcode; a worker
+never commits either file.
+
+| Package | App pin | API-client pin | Latest | Why | Breaking notes |
+|---|---|---|---|---|---|
+| swift-crypto | 4.5.2 | 4.5.1 | 5.2.0 | GHSA-rch3-xxjq-365j (critical: X25519 accepts low-order keys, all-zero share) and GHSA-c24m-vphm-p22w, both fixed in 5.1.2 and covering `<=5.1.1`; GHSA-8q93-f6xh-4f6f (critical double-free) is fixed in 4.5.1 | Major bump 4 to 5; check that swift-certificates and swift-nio-ssl allow 5 |
+| Sparkle | 2.9.6 | n/a | 2.10.1 | 2.9.6 holds the fixes for GHSA-3x7w-j75x-ppq5 and GHSA-4v99-qgq9-6pxp (high); GHSA-gcjm-h3jh-p2vc (medium, package installs) names 2.11, not yet released | none expected |
+| swift-nio-ssl | 2.37.4 | 2.37.2 | 2.37.8 | the critical SAN read (GHSA-xfxg-9975-pc2j) is fixed in 2.37.2, so both pins are past it | patch |
+| swift-nio | 2.102.0 | 2.101.3 | 2.105.3 | the advisories listed (latest fix 2.101.0) are covered by both pins | minor |
+| swift-nio-http2 | 1.46.0 | 1.44.0 | 1.46.1 | GHSA-q3g2-m552-3r9c (header CR/LF/NUL) is fixed in 1.45.0: the API-client pin 1.44.0 is below it | patch for the app; the API client needs 1.45 or newer |
+| async-http-client | 1.36.1 | 1.35.0 | 1.37.1 | none open | minor |
+| swift-certificates | 1.20.0 | 1.19.3 | 1.21.2 | none open | minor |
+| swift-asn1 | 1.7.2 | 1.7.1 | 1.7.6 | none open | patch |
+| swift-collections | 1.6.0 | 1.3.0 | 1.7.7 | none | minor |
+| swift-configuration | 1.2.0 | 1.2.0 | 1.5.2 | none | minor |
+| swift-distributed-tracing | 1.4.1 | 1.4.1 | 1.7.4 | none | minor |
+| swift-async-algorithms | 1.1.5 | 1.1.3 | 1.1.7 | none | patch |
+| swift-http-types | 1.7.0 | 1.5.1 | 1.8.0 | none | minor |
+| swift-log | 1.15.0 | 1.14.0 | 1.17.2 | none | minor |
+| swift-nio-extras | 1.35.1 | 1.34.3 | 1.35.4 | none | patch |
+| swift-openapi-generator | 1.12.2 | 1.10.3 | 1.14.4 | none | minor; regenerates the client, review the diff |
+| swift-openapi-runtime | 1.12.1 | 1.9.0 | 1.13.4 | none | minor |
+| swift-openapi-urlsession | 1.3.1 | 1.2.0 | 1.4.0 | none | minor |
+| swift-service-context | 1.3.0 | 1.3.0 | 1.5.1 | none | minor |
+| swift-service-lifecycle | 2.12.0 | 2.11.0 | 2.13.0 | none | minor |
+| swift-system | 1.8.1 | 1.7.4 | 1.9.0 | none | minor |
+| yams | 6.2.2 | 6.2.0 | 6.3.0 | none | minor |
+| OpenAPIKit | 6.2.0 | 3.9.0 | 7.0.0 | none | the two files are on different majors (6 and 3); 7 is a major |
+| swift-argument-parser | 1.8.2 | 1.7.0 | 1.8.2 | none | API client is behind a minor |
+| swift-algorithms, swift-atomics, swift-http-structured-headers, swift-nio-transport-services, swift-numerics, swift-openapi-async-http-client | at latest | at latest except swift-openapi-async-http-client (1.3.0 against 1.5.0) | | none | none |
+
+One issue carries this table for the person with Xcode (priority order: swift-crypto 5.x for both pins, then
+swift-nio-http2 in the API client, then the rest). Move the API client's pins together with the app's.
+
+### The support package and OpenSSL (`deps.weekly.support-package-and-openssl`, `crypto.tls.engine-openssl-floor`)
+
+Question: is there a Python-Apple-support build with OpenSSL 3.5 or newer for 3.12, 3.13 or 3.14? Answer: **no for 3.12;
+yes for 3.13 and 3.14.** Verified by downloading each release's macOS asset
+(`Python-<v>-macOS-support.<b>.tar.gz` from `beeware/Python-Apple-support`), unpacking it and reading the version string
+out of the framework's `libcrypto` with `strings`:
+
+| Build | Release notes say | The binary says |
+|---|---|---|
+| 3.12 b13 (newest 3.12, 2026-10-26) | OpenSSL 3.0.22-1 | OpenSSL 3.0.16 11 Feb 2025 |
+| 3.13 b18 (newest 3.13) | OpenSSL 3.5.9-1 | OpenSSL 3.5.9 29 Sep 2026 |
+| 3.14 b14 (newest 3.14) | OpenSSL 3.5.9-1 | OpenSSL 3.5.9 29 Sep 2026 |
+
+The notes for 3.12 b13 and the binary disagree; the binary is what ships, so 3.12 stays at 3.0.16 and the notes are not
+evidence. The engine's pin (`fichero-server/pyproject.toml`, `python_version = "3.12"`) is the 3.12 line.
+
+Options for the step that makes the switch (`nsa-fix-1`), each its own issue:
+
+1. **Move the engine to 3.13.** Needs a Briefcase that selects the 3.13 support package (the repository pins no
+   Briefcase version; PyPI's newest is 0.4.7; the switch step records the version it uses). Engine dependencies with no
+   macOS arm64 wheel for cp313 in `uv.lock`: `fastavro` 1.14.0 (cp311, cp312, cp314 and cp315 only, so it would build
+   from source). `pymeeus` is a pure-Python sdist on every line. The nvidia, `triton`, `cuda-bindings` and `pywin32` rows
+   of the same scan are not macOS packages. The ML packages that kept the line at 3.12 need the same check against cp313,
+   on a runner.
+2. **Move the engine to 3.14.** Same Briefcase need. No cp314 macOS arm64 wheel in the lock: `backports-zstd` 1.7.0 (a
+   backport 3.14 does not need; 1.8.1 is available). The comment in `pyproject.toml` says ML packages lack 3.14 wheels;
+   not verified here.
+3. **Rebuild the 3.12 support package** with OpenSSL 3.5 from the BeeWare build scripts, host and sign it ourselves, and
+   point Briefcase at it with `support_package`. Keeps 3.12 and every wheel; costs a build we own and re-run for each
+   OpenSSL release.
+
+Recommendation: option 1 if the wheel check passes on a runner; option 3 if it fails. The floor itself stays
+`crypto.tls.engine-openssl-floor`.
+
+### Xcode (`deps.weekly.xcode-per-runner`)
+
+Read on the worker's Mac from `/Applications/Xcode.app/Contents/version.plist`: Xcode 27.2, build 27B48. The runners in
+`harness.toml [machines]` (`imac`, `air`, `m4`) could not be reached from this headless worker (`ssh: Could not resolve
+hostname`), so their builds are **not recorded**; that is a finding of its own, and an unread runner is not counted as
+equal. The project's minimums, from `fichero/fichero.xcodeproj/project.pbxproj`: `objectVersion = 110`,
+`LastUpgradeCheck = 2700`, `MACOSX_DEPLOYMENT_TARGET = 26.0`, `IPHONEOS_DEPLOYMENT_TARGET = 27.0`, `SWIFT_VERSION` 5.0
+and 6.0. Next: read `plutil -p /Applications/Xcode.app/Contents/version.plist` on each runner from a session that can
+reach them, and alert on any two that differ.
 
 ## Open questions for the owner (collected, not waited on)
 
