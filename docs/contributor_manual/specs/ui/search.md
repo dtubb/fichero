@@ -1165,6 +1165,9 @@ same subject and stay where they are; a change to one is made there.
 - **To file:** one issue for `search.acl.every-search-route-filters` (finding 13), which cites #4604 until then.
 - **Stage 4 (#7206, 2026-12-03):** one issue for each of Steps 4.1 to 4.6, in milestone `search`, each citing #7206;
   Steps 4.1, 4.5 and 4.6 close #7203 together. #7206 has no milestone; it stays open until the six issues are filed.
+- **Stage 5 (#7207, 2026-12-03):** one issue for each of Steps 5.1 to 5.6, in milestone `search`, each citing #7207.
+  #7207 has no milestone; it stays open until the six issues are filed. The graph path's door is not
+  among them: it stays `kg.search.what-connects-two-names`, in `kg/kg-confidence-and-provenance.md`.
 
 ## Build order
 
@@ -1193,6 +1196,8 @@ line here still cites. Engine tests sit under `fichero-server/tests/`, Swift tes
 14. The rest of Stage 2 (2.3 to 2.11), then Steps 1.14 and 1.15.
 15. Stage 4 (#7206, added 2026-12-03): Step 4.1 with Step 3.2; Steps 4.2 and 4.3 after Step 3.5; Step 4.4 after
     Step 3.10; Steps 4.5 and 4.6 after Step 2.2.
+16. Stage 5 (#7207, added 2026-12-03): Step 5.1 after Steps 3.1 and 3.8; Steps 5.2 to 5.5 after it, 5.2 with Step 4.1
+    and 5.5 after Step 4.4; Step 5.6 last.
 
 ### Stage 1 — The review's fixes: correct, then fast, then honest
 
@@ -1442,9 +1447,50 @@ the step cites #7206.
 - Depends on: 4.5
 - Size: S
 
+### Stage 5 — The kinds of search in one request, saved and timed (#7207)
+
+Section T's lines, one landing a step. Each step's issue is to be filed in milestone `search`, citing #7207; until then
+the step cites #7207.
+
+#### Step 5.1 — One request carries every kind, typed, and says what each part held (#7207)
+- Behaviours: `search.kinds.one-request-carries-every-kind`
+- Tests: `test_search_request_carries_every_kind.py` in fichero-server/tests/unit/search/ (to write)
+- Depends on: 3.1, 3.8
+- Size: M
+
+#### Step 5.2 — Segment conditions: kind, reading, confidence, flagged (#7207)
+- Behaviours: `search.segment.by-kind-reading-and-confidence`
+- Tests: `test_search_by_segment_conditions.py` in fichero-server/tests/unit/search/ (to write)
+- Depends on: 4.1, 5.1
+- Size: M
+
+#### Step 5.3 — Keyword search reads notes, annotations and tag names (#7207)
+- Behaviours: `search.keyword.notes-annotations-and-tags`
+- Tests: `test_search_matches_notes_annotations_and_tags.py` in fichero-server/tests/unit/search/ (to write)
+- Depends on: 3.2, 5.1
+- Size: M
+
+#### Step 5.4 — Facets count the whole result, and a count is a narrowing (#7207)
+- Behaviours: `search.kinds.facets-count-the-whole-result`
+- Tests: `test_search_facets_count_the_whole_result.py` in fichero-server/tests/unit/search/ (to write), `SearchFacetsHeaderTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write)
+- Depends on: 5.1
+- Size: M
+
+#### Step 5.5 — A smart folder keeps each kind in its own field, edited in the Inspector (#7207, #4114)
+- Behaviours: `search.saved.each-kind-its-own-field`
+- Tests: `test_saved_search_keeps_each_kind.py` in fichero-server/tests/unit/search/ (to write), `SmartFolderKindsInspectorTests.swift` in fichero/Tests/Unit/general/Views/Inspector/ (to write)
+- Depends on: 4.4, 5.1
+- Size: M
+
+#### Step 5.6 — Every kind holds its budget at 50,000 pages (#7207)
+- Behaviours: `search.kinds.each-holds-its-budget`
+- Tests: `test_search_kinds_budget_perf.py` in fichero-server/tests/perf/ (to write)
+- Depends on: 1.3, 5.2, 5.3, 5.4
+- Size: S
+
 ## Behavior counts
 
-144 behaviors (2026-12-03, after section S for #7206 added 8 PARTIAL and 8 GAP): **17 OK, 48 PARTIAL, 58 GAP, 21 BROKEN.** On 2026-11-28, after the review: 128 (17 OK, 40 PARTIAL, 50 GAP, 21 BROKEN). Before the review: 84 (15 OK, 28 PARTIAL, 27 GAP, 14 BROKEN).
+150 behaviors (2026-12-03, after section T for #7207 added 1 PARTIAL and 5 GAP): **17 OK, 49 PARTIAL, 63 GAP, 21 BROKEN.** After section S for #7206 (8 PARTIAL and 8 GAP): 144 (17 OK, 48 PARTIAL, 58 GAP, 21 BROKEN). On 2026-11-28, after the review: 128 (17 OK, 40 PARTIAL, 50 GAP, 21 BROKEN). Before the review: 84 (15 OK, 28 PARTIAL, 27 GAP, 14 BROKEN).
 
 ## Redirect, not folded here
 
