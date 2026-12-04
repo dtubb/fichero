@@ -156,3 +156,28 @@ def test_a_line_changed_after_the_page_was_drawn_refuses_the_edit(db, client):
     })
     assert answer.status_code == 409
     assert "must not be written" not in document_text(db, doc_id).text
+
+
+def test_a_batch_edit_is_a_persons_correction_that_survives_reopen(db, client):
+    """#6074: the readings an edit across lines writes are the historian's correction (human, ground
+    truth), never a machine reading, and a fresh read of the page still counts them."""
+    from fichero_server.models import ContentRepresentation, ProvenanceKind
+
+    doc_id = _import(db, ARABIC)
+    lines = _lines(client, doc_id)
+    answer = _batch(client, doc_id, lines)
+    assert answer.status_code == 200, answer.text
+    written = answer.json()["representations"]
+    assert [r["content"] for r in written] == ["edited first"]
+    stored = db.get(ContentRepresentation, written[0]["id"])
+    assert stored.provenance_kind is ProvenanceKind.human
+    assert stored.corrects_representation_id == lines[0]["representation_id"]
+    assert stored.machine_confidence is None and stored.producer_model is None
+    # reopen: the page is read again from the stored readings
+    reopened = _lines(client, doc_id)
+    first = next(i for i in reopened if i["segment_id"] == lines[0]["segment_id"])
+    assert first["representation_id"] == stored.id
+    assert db.get(Segment, lines[1]["segment_id"]).is_furniture is True
+    page = _view(client, doc_id)[0]["pages"][0]
+    assert "edited first" in page["content"]
+    assert [t for t in _line_texts(ARABIC) if t][1] not in page["content"]
