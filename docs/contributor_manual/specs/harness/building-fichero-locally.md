@@ -5339,8 +5339,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   runner, `[check].local_fallback` is on and this Mac's own `localhost:` row says `gui` true; none left is build_remote "" (NOT RUN).
   Open: the probe does not yet launch a tiny test host to prove the session (brief item 2), nor cache that answer. Test:
   `fichero-builder/tests/test_route.py::test_a_swift_test_run_goes_only_to_a_runner_whose_own_user_has_an_unlocked_gui_session`,
-  `fichero-builder/tests/test_swift_not_run.py`,
-  `fichero-builder/tests/test_selftest.py::test_the_probe_counts_a_fast_switched_background_session_of_the_ssh_user_as_usable`.
+  `fichero-builder/tests/test_swift_not_run.py`.
 - `local.train.due-follows-the-green-share` [OK] (#6589; built 2026-12-01; speed idea 12) — a train's `min_steps` and
   `max_wait_min` are each scaled by 2**(1 - 2g), g the green share of the last five trains: all green halves them, half
   green keeps them, all red doubles them; `min_steps` stays within [1, max_steps]. Test:
@@ -5378,7 +5377,8 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
 ## Builder self-tests (owner 2026-12-03)
 
 The owner, 2026-12-03: tests on the builder, so we know it is working correctly. Each rule below was a bug seen on
-2026-12-03; its test is in `fichero-builder/tests/test_selftest.py`, which `builder selftest` runs.
+2026-12-03. `builder selftest` runs `fichero-builder/tests/test_selftest.py` and the existing tests it names by id
+(`fichero_builder.__main__.SELFTEST`).
 
 ### Behaviours
 
@@ -5387,8 +5387,8 @@ The owner, 2026-12-03: tests on the builder, so we know it is working correctly.
   disk is full (`check_tool.runner_fault`): never a red or a green. In the train a NOT RUN Swift rung gives no verdict: the
   train is cancelled, every step waits again, and no bisect starts. Tests (`fichero-builder/tests/test_selftest.py`):
   `test_an_xcodebuild_run_that_executed_no_test_is_not_run_never_red_or_green`,
-  `test_a_runner_timeout_or_full_disk_is_not_run_not_a_red`,
-  `test_a_not_run_swift_rung_holds_the_train_and_never_starts_a_bisect`.
+  `test_a_runner_timeout_or_full_disk_is_not_run_not_a_red`;
+  `fichero-builder/tests/test_swift_not_run.py::test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_sends_nobody_back`.
 - `builder.selftest.train-size-leaves-one` [OK] (built 2026-12-03) — when the remembered train size is 1 and 4 or more
   steps wait for a train, the next train takes 2: one `train-size` row, and the train memory is saved. Test:
   `fichero-builder/tests/test_selftest.py::test_the_train_size_never_stays_at_one_while_four_green_steps_wait`.
@@ -5407,10 +5407,11 @@ The owner, 2026-12-03: tests on the builder, so we know it is working correctly.
   the last run. Tests (`fichero-builder/tests/test_selftest.py`): the `test_velocity_names_*` tests,
   `test_the_velocity_check_writes_a_row_each_run_and_alerts_once_per_new_set_of_rules`,
   `test_the_loop_runs_the_velocity_check_once_every_ten_minutes`, `test_the_console_shows_the_velocity_checks_last_run`.
-- `builder.selftest.command` [OK] (built 2026-12-03) — `builder selftest` runs pytest on
-  `fichero-builder/tests/test_selftest.py`, then a dry pass of the velocity check over the live journal and queue (no row,
+- `builder.selftest.command` [OK] (built 2026-12-03) — `builder selftest` runs pytest on `SELFTEST`:
+  `fichero-builder/tests/test_selftest.py` and, by id, the existing probe and train-hold tests in
+  `fichero-builder/tests/test_swift_not_run.py`; then a dry pass of the velocity check over the live journal and queue (no row,
   no alert), printing each broken rule; it exits 1 when a test is red, pytest could not run, or a rule is broken, else 0.
-  Test: `test_builder_selftest_runs_this_file_and_a_dry_velocity_pass_exit_one_on_a_red_or_a_hit`.
+  Test: `test_builder_selftest_runs_the_self_test_ids_and_a_dry_velocity_pass_exit_one_on_a_red_or_a_hit`.
 
 ## Build order
 
