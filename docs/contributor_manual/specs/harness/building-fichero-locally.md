@@ -5534,6 +5534,143 @@ Shown beside the eight lines, each with its limit. When one is over its limit, t
 | Landings reverted | 1 in 7 days |
 | Trains a flaky re-run turned green | 10% of trains |
 
+### Behaviours
+
+None of these is built. A line that names only #6589 has no issue of its own yet: the manager files one and cites it here.
+
+Runs that proved nothing:
+
+- `local.train.runner-trouble-is-not-red` [GAP] (#6589, #7188) — a train run that proved nothing is NOT RUN, never red:
+  a runner that cannot be reached, a runner under its free-disk floor, a runner's run that timed out, a build row whose
+  tail says the build succeeded, a rules error, a loop restart. It sends no step back, starts no search, and leaves the
+  train size and the last five results as they were; the steps wait for the next train. About 38 of 120 trains ended
+  this way. This carries `local.check.runner-trouble-reruns-elsewhere` from the step's ladder to the train. Test: owed,
+  in the builder's train tests (each of the six causes ends a train NOT RUN with no step sent back and the size
+  unchanged). Serves: reliable.
+- `local.throughput.a-run-of-no-tests-is-not-run` [GAP] (#6589) — a test run that executes no case is NOT RUN on every
+  path, the Mac that lands included; it sends no step back, starts no search and changes no train size. Six Swift runs
+  on 2026-12-03 executed 0 tests and were counted red; three steps were sent back for them. Test: owed, in a builder
+  test file `test_swift_not_run.py` (an Xcode test run of 0 cases gives a `not-run` row and no search). Serves: reliable.
+
+The Mac that lands:
+
+- `local.throughput.this-mac-lands` [GAP] (#6887) — the Mac that lands runs git, the landing, the loop, the console and
+  the sessions. It runs no app build and no Swift test, whatever runner is down: with no runner that fits, that rung is
+  NOT RUN. A Python rung is placed on it only by a spare rule that is off in the committed rules and, when on, needs a
+  measured load / cores under 0.7. This narrows the "runs in place" of `local.flow.one-router` for heavy rungs. Test:
+  owed, in the builder's route tests (no runner fits: a build is `not-run`, never routed in place; the spare rule off:
+  no Python rung in place). Serves: reliable.
+- `local.throughput.idle-while-waiting-is-a-row` [GAP] (#6887) — a step that waits 10 minutes for a check slot or a
+  train while a runner is under half of its cores busy writes one row naming the step, the runner and why the runner
+  took no work. Test: owed, in the builder's placement tests (a waiting step beside an idle runner gives one row, and a
+  second tick gives none). Serves: fast.
+- `local.flow.idle-sessions-close` [GAP] (#6589) — a worker session with no step being written is closed by the loop,
+  and its lane starts a session again from the handoff when it has a step. The Mac that lands held 25 sessions for 8
+  lanes at a load of 81 on 8 cores. Test: owed, in the builder's loop tests (a lane with no step to write: its session
+  is closed with one row; a new step starts one). Serves: fast.
+
+Keys and order:
+
+- `local.speed.velocity-keys` [GAP] (#6589) — every change to boarding, proving or landing sits behind a rules key that
+  is off in the committed rules; the manager turns it on between trains, never while one runs. A `[train]` or `[loop]`
+  key is read live. A `[check]` key is read from the pinned copy of the committed rules, so turning it on is a commit
+  and a re-pin, and an edit to the live file alone changes no rung. Test: owed, in the builder's rules tests (each key
+  of this section is off in the committed rules; a live-only `[check]` edit changes no rung). Serves: reliable.
+- `local.train.one-landing-logic-change-at-a-time` [GAP] (#6589) — no two steps that edit the train logic are in flight
+  together: a step whose diff touches the train module waits, with one row naming the other step, until that one has
+  landed. Test: owed, in the builder's queue tests (two steps on the train module: one starts, one row says why the
+  other waits). Serves: reliable.
+
+Boarding and proof:
+
+- `local.train.one-area-per-train` [GAP] (#6589) — a train boards steps of one area: docs (a diff of only docs, specs
+  and Markdown), no-build (engine, builder, scripts; no path under the app build paths) or Swift (any step that touches
+  the app). A docs-only step boards alone and at once, and its train runs only the docs guards and the docs contract
+  tests. Each area keeps its own size and its own last five results. 76 rides of docs, engine and builder steps shared
+  a Swift train's red in the window. Test: owed, in the builder's train tests (a docs step and a Swift step waiting
+  make two trains; a Swift red changes no other area's size). Serves: fast.
+- `local.check.owed-rungs-proven-before-boarding` [GAP] (#6589) — before a step boards, the guard selection and the
+  owed test dirs the train will run for its diff are run on the step alone, on a runner slot, while its review runs. A
+  green run is a proof for that head; a step with no proof for its current head does not board. About 20 of 69 train
+  failures were one step's own guard or whole-suite defect. Test: owed, in the builder's check tests (a step whose
+  owed guard is red does not board and gets the output; a new head needs a new proof). Serves: reliable.
+- `local.check.swift-proof-before-boarding` [GAP] (#6626) — a step that touches the app is built and its Swift tests run
+  on the step alone, on a build runner, beside its review, before it boards; a green run is its proof. A build runner
+  declares its build trees, and the train has the first call on one. About 30 of 69 train failures were one step's own
+  Swift defect. Test: owed, in the builder's check tests (a Swift step with a compile error does not board; a proof
+  and a train do not share a build tree). Serves: reliable.
+- `local.train.red-is-proven-off-the-lane` [GAP] (#6589) — a red candidate ends its train: the lane is released at
+  once, and each step of the train is proven alone on runner slots by the proof run of
+  `local.check.owed-rungs-proven-before-boarding`. A step whose proof is red goes back with the output; a step named in
+  a red boards again only with a green proof for its current head; the rest wait for the next train. No search and no
+  bisect runs while the lane is held. Search and bisect took about 18 of 76.7 rung-hours. When built this replaces
+  `local.train.swift-search-not-bisect`, `local.train.bisect-with-budget` and `local.train.red-goes-to-its-step`.
+  Test: owed, in the builder's train tests (a red train of three: the lane is free before any proof ends, one step
+  goes back, two wait). Serves: fast.
+
+Running at once:
+
+- `local.train.python-rungs-at-once` [GAP] (#6589) — a train's Python rungs (whole-tests, guards, unit, and the scanners
+  and perf while the train runs them) each start when the candidate is made, each on its own runner slot, none on the
+  Mac that lands. This extends `local.train.rungs-side-by-side`, where the Python rungs run beside the Swift chain but
+  one after another: 14.9 min measured, 4 min the target. Test: owed, in the builder's train tests (three Python rungs
+  start within one tick on three slots; the wall time is the longest). Serves: fast.
+- `local.train.areas-run-at-once` [GAP] (#6589) — one train per area runs at the same time, each with its own queue; the
+  landing push stays one at a time under the land lock. A no-build landing does not cancel a running Swift train unless
+  it touches a file the app build reads (the generated client, the contract files); then the Swift train rebases its
+  candidate and runs again only the rungs that change can reach. Not on before `local.tip.watch-runs-everything` has
+  caught a seeded break. Test: owed, in the builder's train tests (a docs train and a Swift train run together; a
+  no-build landing leaves the Swift train running). Serves: fast.
+- `local.throughput.swift-tests-in-shards` [GAP] (#6356) — one build per candidate, and its Swift tests in shards on
+  every fitting build runner at once. Built only if proofs or trains wait for a build tree more than 10 min at the
+  median. Test: owed, in the builder's Swift rung tests (one build, two shards on two runners, one verdict). Serves: fast.
+- `local.check.tests-by-reach` [GAP] (#6589) — a step and a train run only the tests their diff can reach, and the tip
+  watch runs every test. Built only if the whole tests still measure over 3 min on a runner once they run on every
+  core (#7212), and not on before the tip watch is. This replaces the affected-tests part of the queued step
+  speed-tests-1. Test: owed, in the builder's check tests (a diff of one module runs that module's tests; a case out
+  of reach is run by the tip watch). Serves: fast.
+
+The landed tip:
+
+- `local.tip.watch-runs-everything` [GAP] (#6600, #6890) — every hour, every rung runs in full on the landed tip: the
+  whole suite, every guard, the scanners and perf on hosted Linux and one runner slot, and the app build and the Swift
+  tests on a build runner when one is free. A red tip is bisected over the landings since the last green tip, one fix
+  step is filed for the landing that made it red, and that landing's area boards nothing until the tip is green. The
+  scanners and perf leave the train only on the day the watch is on and has caught a seeded break. Test: owed, in a
+  builder test of the watch (a break seeded in the third of five landings is found and its area held). Serves: reliable.
+
+Reporting and self-tests:
+
+- `local.throughput.velocity-is-reported` [GAP] (#6589) — `builder velocity` prints the eight lines and the four quality
+  guards of this section for the last 24 h and the 24 h before, from the journal, `queue.json` and the train files
+  alone; the console and the hourly status read the same function. Test: owed, in the builder's status tests (a fixture
+  journal of the 95.3 h window prints 1.46 landed per hour and a 219 min median). Serves: fast.
+- `local.selftest.landing-machinery-has-tests` [GAP] (#6589) — the builder's tests cover, by name: a Swift test rung
+  routes to a runner and never to the Mac that lands; the runner probe counts a background session of the ssh user as
+  usable when another user owns the console; a lane that holds train-cleared steps is not left paused; a rung reads the
+  pinned copy of the rules. Each fails on the code of 2026-12-03. Test: owed, the cases themselves. Serves: reliable.
+- `local.selftest.watchdog-alerts-on-a-broken-invariant` [GAP] (#6589) — every 10 minutes the loop checks, with no model
+  call, and writes one alert row per rule per hour at most, naming the metric, the number and the rule: a build or a
+  Swift run on the Mac that lands, or a Swift run of 0 tests; steps waiting to land and no train for 20 min; a train
+  size of 1 with 4 or more waiting steps not named in a red; a runner under 30% of its cores busy while 5 or more steps
+  wait; landed per hour over 6 h under half of the previous 24 h; more than 3 sessions open with no step being written;
+  a train or a proof past `[train].max_run_min` plus 5 min; a runner's work disk under its floor. It changes no state.
+  The console shows its last run and its open rules. Test: owed, in the builder's watchdog tests (a fixture journal
+  gives each rule its one alert, and a second pass within the hour gives none). Serves: reliable.
+- `local.selftest.command` [GAP] (#6589) — `builder selftest` runs the cases of
+  `local.selftest.landing-machinery-has-tests` and a dry pass of the watchdog against the live state, exits 0 or 1 in
+  under 60 s, uses no network beyond the runner probes and writes nothing but its own row. It says "live and pinned
+  [check] differ" when they do. Test: owed, in the builder's CLI tests (exit 1 on a fixture whose build runners
+  include the Mac that lands). Serves: reliable.
+
+### Queued steps this section makes current
+
+- perf-2 (#6872 to #6876: one base run per runner, no re-run of an expected red, no re-check of an unchanged range)
+  keeps its place; red-on-base was 18.9 rung-hours in the window.
+- scale-1 (#6893, #6894: the loop answers what a rule can) keeps its place.
+- actions-1 is folded into the step that makes hosted runners a place to run.
+- The affected-tests part of speed-tests-1 is replaced by `local.check.tests-by-reach`.
+
 ## Build order
 
 Each step is one issue under the one milestone (`builder steps` files them from the headings below). Sonnet builds and Opus reviews
