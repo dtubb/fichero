@@ -906,15 +906,15 @@ Order: the MLX trainer as a job in the local lane with its memory read before it
 
 1. The precision target for the trust line: 95 in 100 is proposed as the default. Is a project
    allowed to lower it, and to what floor?
-2. Above the trust line a proposal is used by views and search without review but never enters
+2. **Ruled** (manager 2026-11-30; the owner may change it): as the spec is written. A trusted proposal is used by views and search and never enters the catalogue or changes a state; a trusted name is not an accepted access point until a person accepts it. Above the trust line a proposal is used by views and search without review but never enters
    the catalogue or changes a state. Is that the wanted meaning of "a threshold drives
    automation", or should a trusted NAME (not a merge) also count as accepted for the folder's
    access points until a person says otherwise?
-3. Stored rows carrying the old constants (0.5, 0.7, `llm` on a tagger's row): read as
+3. **Ruled** (manager 2026-11-30; the owner may change it): read as unmeasured without rewriting, as proposed; no repair pass is built. Stored rows carrying the old constants (0.5, 0.7, `llm` on a tagger's row): read as
    unmeasured without rewriting (proposed), or an audited, scan-first repair that clears them?
-4. People's names and outside authorities: off by default per project, places on when the
+4. **Ruled** (manager 2026-11-30; the owner may change it): as proposed: people off by default per project, places on when the library's opt-in is on. People's names and outside authorities: off by default per project, places on when the
    library's opt-in is on (proposed)?
-5. No specification named "NGP" (graph processing in the way NLP is language processing) was
+5. **Ruled** (manager 2026-11-30; the owner may change it): no spec of its own (build on what exists): the graph work stays in Stages 6 and 7 of `kg-entities-and-statements.md` and in `../explore/networks.md`. No specification named "NGP" (graph processing in the way NLP is language processing) was
    found in the repository, its branches or the notes; the nearest are Stages 6 and 7 of
    `kg-entities-and-statements.md` and `../explore/networks.md`. If it is meant to be its own
    spec, this one is written to sit under it.

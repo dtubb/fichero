@@ -174,7 +174,7 @@ and nodegoat's reconciliation lists (candidate pairs with evidence, accept or re
 
 ## Open questions for the owner
 
-1. **Review layout as its own saved workspace, or an arrangement of the current one?**
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a named arrangement. **Review layout as its own saved workspace, or an arrangement of the current one?**
    Recommendation: a named arrangement (Review) the person can return to, per `../ui/panes-workspaces.md`.
-2. **Confirm by default on ⏎, or require an explicit key?** Recommendation: ⏎ confirms; it is the
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: ⏎ confirms. **Confirm by default on ⏎, or require an explicit key?** Recommendation: ⏎ confirms; it is the
    common case, and ⌘Z is one key away.

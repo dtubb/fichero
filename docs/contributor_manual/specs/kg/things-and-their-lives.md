@@ -269,7 +269,7 @@ that reads back unchanged.
    attestation of a holder?
 3. **Three strands or one.** Show owner, keeper and place as three strands (closer to CIDOC-CRM, more to read), or one
    chain with the kind of change on each link?
-4. **A thing that is also a person's property in law.** A person held in slavery is never a thing
+4. **Answered** (the owner's ruling of 2026-11-30, quoted at `kg/kg-entities-and-statements.md` `kg.card.enslavement-is-an-event-the-source-asserts`, with `kg.card.person-is-never-under-thing`): no transaction kind takes a person in the thing role; such acts are section L's events. **A thing that is also a person's property in law.** A person held in slavery is never a thing
    (`kg.card.person-is-never-under-thing`, `kg.card.enslavement-is-an-event-the-source-asserts`); confirm that no
    transaction kind of this spec may take a person in the thing role, and that such acts are the events of
    `kg/kg-entities-and-statements.md` section L only.

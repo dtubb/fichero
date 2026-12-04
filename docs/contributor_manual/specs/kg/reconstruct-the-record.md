@@ -399,12 +399,12 @@ Needs `compute/correct-measure-distil.md` Step 3.1, and the review surface's key
 
 ## Open questions for the owner
 
-1. **Who answers the 200 seeded pairs?** Recommended: whoever is working those archives, a few a day in the review
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. A frontier model is used only where the library already allows the cloud; no paid run starts by default. **Who answers the 200 seeded pairs?** Recommended: whoever is working those archives, a few a day in the review
    surface; a frontier model first where the library allows the cloud, labelled, so the hard third is found sooner.
-2. **Where does the cross-archive graph live** when two archives are two libraries? Recommended: the same-as links
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a comparison node in the library the person is working in. **Where does the cross-archive graph live** when two archives are two libraries? Recommended: the same-as links
    live in a comparison node of the library the person is working in (as `explore/connections-across-corpora.md`'s
    open question 1 recommends), and each archive's records never leave their library.
-3. **The bar.** What figure on the report half lets a method's proposals be offered by default? Recommended: pairwise
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: pairwise precision 0.9 across archives, and nothing offered by default below 50 held-out pairs. **The bar.** What figure on the report half lets a method's proposals be offered by default? Recommended: pairwise
    precision 0.9 across archives; until a project has 50 held-out pairs, nothing is offered by default.
-4. **Events as a type of name or a record of their own?** Recommended: a name of type event (the type exists) plus a
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a name of type event plus a grouping link. **Events as a type of name or a record of their own?** Recommended: a name of type event (the type exists) plus a
    grouping link to its statements, so no third record is added.

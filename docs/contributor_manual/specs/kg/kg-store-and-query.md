@@ -376,7 +376,7 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
    object is not a known name. With ends stored as ids (Step 3.1), should "named on the same
    statement" stay as a third, weaker kind of edge, or go? (`explore.network.edge-rule-is-named`
    names the rules; this is which of them the default view draws.)
-2. The ceiling for whole-project measures (`kg.graph.measures-take-a-scope`): proposed 200,000
+2. **Ruled** (manager 2026-11-30; the owner may change it): 200,000 edges, as proposed; above it a scope is asked for. The ceiling for whole-project measures (`kg.graph.measures-take-a-scope`): proposed 200,000
    edges, above which a scope is asked for.
 
 ## Future (ideas, not scheduled)

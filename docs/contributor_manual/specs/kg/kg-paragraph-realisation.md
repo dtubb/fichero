@@ -751,7 +751,7 @@ carry each answer. Question 9 is new on 2026-11-28.
 2. **One passage, one sentence.** Ruled (G2): the two halves of one act from the same passage
    may share one sentence (`kg.para.one-passage-one-sentence`). It narrows the ruling made for
    #4836 that a prepositional object never joins anything.
-3. **A statement that keeps its true subject: in its place in time, or after the rest?** An
+3. **Ruled** (manager 2026-11-30; the owner may change it): in date order, as this spec has it: order by time is the ruled default (G5, `kg.para.order-by-time`), and the earlier answer predates it. **A statement that keeps its true subject: in its place in time, or after the rest?** An
    earlier answer put it after the re-centred run; this spec keeps it in date order, since
    order by time is the ruled default. Which holds? (Open.)
 4. **The date in the sentence: normalised, or as written?** Ruled (G3): normalised at the level
@@ -766,7 +766,7 @@ carry each answer. Question 9 is new on 2026-11-28.
 8. **The model-written biography route** (question 8 of `kg-readable-representation.md`).
    Ruled (G7): retire it (`kg.para.no-model-in-the-path`, Step 1.4).
 
-9. **The translated paragraph: its own order, or the original's?** (2026-11-28, #7162.) Open.
+9. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the original's order, clause for clause. **The translated paragraph: its own order, or the original's?** (2026-11-28, #7162.) Open.
    *Recommendation:* the original's, clause for clause (`kg.para.two-paragraphs`), so a person
    reads the two side by side and a click on either reaches the same statement. Joining that
    differs between the two languages is given up for that.
