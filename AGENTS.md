@@ -15,7 +15,8 @@ the milestone branch this worktree is on — commit directly, no per-task branch
 It sets the phases (Alpha 1 → Beta 1–3 → 1.0), what each phase builds and tests, the channel ladder, and the vocabulary:
 a Recipe has Steps; a Step is a graph of Tools; each Tool has its own instructions and typed inputs. The owner's answers
 to its questions are in `docs/contributor_manual/roadmap/questions.yaml`; an answered question there is a ruling.
-Choose work from the current phase first. `build-order.md` and the milestones follow it.
+The order milestones are worked in is `docs/contributor_manual/specs/build-order.md` and nowhere else (owner, 2026-12-03); the phases'
+dates and releases are `docs/contributor_manual/specs/roadmap.yaml`; the plan holds the reasons.
 
 ---
 
