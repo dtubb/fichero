@@ -875,7 +875,7 @@ def test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_en
         assert ok and (set(seen[-1]) - {"GET /old"} == set(rows)) is kept, (rows, seen[-1])
 
 
-def _real_rung(monkeypatch, tmp_path, swift_results, routed=None):
+def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, **cfg_kw):
     """`real_runners`' rung over a one-commit repo, with every runner call replaced: `swift_tests` answers from `swift_results` in turn."""
     import subprocess as sp
     from fichero_builder import check_tool, jail, journal, land_tool
@@ -885,7 +885,7 @@ def _real_rung(monkeypatch, tmp_path, swift_results, routed=None):
     sp.run(["git", "init", "-q", "-b", "integration", str(r)], check=True)
     sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base"], check=True)
     head = sp.run(["git", "-C", str(r), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
-    cfg = check_tool.Config(build_remote="imac:/g1", remotes=("imac:/g1", "air:/g"))
+    cfg = check_tool.Config(build_remote="imac:/g1", remotes=("imac:/g1", "air:/g"), **cfg_kw)
     calls = []
     monkeypatch.setattr(check_tool, "load", lambda pinned: cfg)
     monkeypatch.setattr(jail, "load", lambda pinned: None)
@@ -1074,3 +1074,47 @@ def test_a_mixed_train_whose_swift_rung_is_not_run_lands_the_rest_after_its_rung
     (row,) = [x for x in journal.read() if x["event"] == "train" and x.get("result")]
     assert (row["result"], row["landed"], row["again"], row["aside"]) == ("green", ["l2/2", "l3/3"], ["l1/1"], ["l1/1"])
     assert queue.TRAIN_SIZE == [3] and queue.RECENT == ["red"]
+
+
+def _commit_file(repo, path: str) -> str:
+    import subprocess as sp
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    (repo / path).write_text("x\n")
+    sp.run(["git", "-C", str(repo), "add", path], check=True)
+    sp.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", path], check=True)
+    return sp.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _empty_selection_rung(monkeypatch, tmp_path, path, **cfg_kw):
+    """`real_runners`' swift-tests rung over a candidate that adds `path`, with no suite affected; (ok, out, row, the selections run)."""
+    from fichero_builder import check_tool
+    rung, _head, _ = _real_rung(monkeypatch, tmp_path, [], build_paths=("fichero/",), **cfg_kw)
+    monkeypatch.setattr(check_tool, "swift_affected", lambda *a, **k: [])
+    ran = []
+
+    def swift_tests(tree, c, sel, left):
+        ran.append(list(sel))
+        return {"ok": True, "results": [{}], "stdout_tail": "swift-tests: 9 tests, 0 failed"}
+    monkeypatch.setattr(check_tool, "swift_tests", swift_tests)
+    cand = _commit_file(tmp_path / "r0", path)
+    ok, out = rung("swift-tests", cand)
+    return ok, out, train._row(rung, "swift-tests", ok, out, 1.0, "train", cand), ran
+
+
+def test_an_empty_swift_selection_over_a_compiled_swift_file_runs_the_smoke_set(monkeypatch, tmp_path):
+    """#6589 (trains 003125, 050436, 060446-2, 085413, 132509): a diff of generated contract Swift that no test names selected no
+    suite, and the rung was green in 6-42 s with no Swift test run. It runs [check].swift_smoke instead."""
+    smoke = ("FicheroTests/ContractCompatibilityTests", "FicheroTests/AppEngineContractTests")
+    ok, _out, row, ran = _empty_selection_rung(monkeypatch, tmp_path, "fichero/client/ContractIdentity.generated.swift", swift_smoke=smoke)
+    assert ran == [list(smoke)] and ok is True
+    assert row["selection"] == "no suite affected: the smoke set, 2 suite(s)"
+
+
+def test_an_empty_swift_selection_with_no_compiled_swift_file_skips_the_rung(monkeypatch, tmp_path):
+    ok, out, row, ran = _empty_selection_rung(monkeypatch, tmp_path, "fichero/README.md", swift_smoke=("FicheroTests/ContractCompatibilityTests",))
+    assert ran == [] and ok is True and "no Swift test suite" in out and row["selection"] == "no suite affected"
+
+
+def test_an_empty_swift_selection_over_compiled_swift_with_no_smoke_set_is_held_never_green(monkeypatch, tmp_path):
+    ok, out, _row, ran = _empty_selection_rung(monkeypatch, tmp_path, "fichero/client/ContractIdentity.generated.swift")
+    assert ran == [] and ok is None and "[check].swift_smoke" in out

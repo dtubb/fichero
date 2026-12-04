@@ -900,6 +900,12 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             sel = list(only) or (check_tool.swift_affected(tree, files, cfg, types) if name == "swift-tests" else None)
             if name == "swift-tests":
                 facts.last = {"selection": swift_selection_label(sel, files, cfg, types is not None)}
+            if name == "swift-tests" and sel == [] and any(f.endswith(".swift") for f in check_tool._swift_built(files, cfg)):
+                # #6589: five trains were green in 6-42 s over generated contract Swift that no test names, with no Swift test run
+                if not cfg.swift_smoke:
+                    return None, "swift-tests: NOT RUN: the diff compiles Swift, no suite is affected and no [check].swift_smoke is set"
+                sel = list(cfg.swift_smoke)
+                facts.last = {"selection": f"no suite affected: the smoke set, {len(sel)} suite(s)"}
             if sel == []:
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, gui=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7)
