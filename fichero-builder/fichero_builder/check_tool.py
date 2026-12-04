@@ -1220,9 +1220,10 @@ FILE_RESULT_LINE = re.compile(r"^FILE-RESULTS (\{.*\})\s*$", re.M)
 
 
 def _base_runs(base, files: list[str], cfg: Config, timeout_s: float) -> dict[str, tuple[bool, dict]]:
-    """red-on-base's base runs (#6873): ONE pytest per top-level package for all the files, never one per file. Each file gets
-    (passed on base, the run's row): "passed" in the run's FILE-RESULTS line; with no line, the run's own exit (every file
-    passed only when the run did, so a crashed run counts each file red as a per-file run did)."""
+    """red-on-base's base runs (#6873): ONE pytest per top-level package for all the files. Each file gets (passed on base, the
+    run's row): "passed" in the run's FILE-RESULTS line. A shared run with no line (a timeout, a crash, a runner fault) proves
+    nothing about any one file: each of its files runs alone, the path before #6873, and a lone run with no line takes its
+    own exit."""
     out = {}
     for fs in _by_package(files):
         BASE_RUN[0] = True
@@ -1231,6 +1232,10 @@ def _base_runs(base, files: list[str], cfg: Config, timeout_s: float) -> dict[st
         finally:
             BASE_RUN[0] = False
         found = FILE_RESULT_LINE.findall(r.get("stdout_tail") or "")
+        if not found and len(fs) > 1:
+            for f in fs:
+                out.update(_base_runs(base, [f], cfg, timeout_s))
+            continue
         report = json.loads(found[-1]) if found else None
         out.update({f: ((report.get(f) == "passed") if report is not None else bool(r.get("ok")), r) for f in fs})
     return out

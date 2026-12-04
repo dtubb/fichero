@@ -57,6 +57,23 @@ def test_a_file_the_report_does_not_list_counts_red_on_base(fake):
     assert check_tool.red_on_base(tmp_path, "a" * 40, "h" * 40, FILES, Config())["ok"]
 
 
+def test_a_shared_run_with_no_report_runs_each_file_alone_and_a_passing_one_is_not_red(fake, monkeypatch):
+    """Review of #6873: a timed-out or crashed shared run prints no FILE-RESULTS line; that is no proof any file is red on base.
+    Each file then gets its own base run, as before #6873, so a hung FILES[0] does not hide FILES[1] passing on base."""
+    calls, _base, tmp_path = fake
+
+    def run(root, files, cfg=None, timeout_s=0):
+        calls.append(list(files))
+        if len(files) > 1:  # the shared run hung on FILES[0] and was killed: no report line
+            return {"ok": False, "timed_out": True, "remote": "imac", "stdout_tail": "", "stderr_tail": "timed out"}
+        ok = files[0] == FILES[1]
+        return {"ok": ok, "remote": "imac", "stdout_tail": "FILE-RESULTS " + json.dumps({files[0]: "passed" if ok else "failed"})}
+    monkeypatch.setattr(check_tool, "pytest_rung", run)
+    r = check_tool.red_on_base(tmp_path, "a" * 40, "h" * 40, FILES, Config())
+    assert not r["ok"] and f"NOT RED ON BASE: {FILES[1]} passes at aaaaaaaaa" in r["stderr_tail"], r
+    assert calls == [FILES, [FILES[0]], [FILES[1]], [FILES[2]]]
+
+
 def test_two_top_level_packages_make_one_base_run_each(fake):
     calls, base, tmp_path = fake
     files = [*FILES[:2], "pipeline/tests/test_p.py"]
