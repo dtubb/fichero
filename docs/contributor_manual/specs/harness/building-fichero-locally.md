@@ -1350,12 +1350,16 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   the other steps go on. Perf stays report-only: its row names the train and the steps whose diff touches the measured
   paths, and sends none back. With the train off both run per step, as before. Tests: `fichero-builder/tests/test_security_rung.py::test_with_the_train_on_a_step_runs_only_the_added_line_lints_and_a_scanner_finding_goes_to_the_step_that_added_the_line`, `fichero-builder/tests/test_perf_rung.py::test_with_the_train_on_perf_runs_once_on_the_candidate_and_sends_no_step_back`.
   Serves: reliable, fast.
+  Note (2026-12-03): `local.tip.watch-runs-everything` takes the scanners and perf from the train on the day the watch
+  is on and has caught a seeded break, and not before.
 - `local.train.red-goes-to-its-step` [OK] (#6589; built 2026-11-26; hosted CI's red cases go through the same search, as whole-tests) — a train red at whole-tests or guards on cases or guards that are
   green on its base is searched like `local.train.swift-search-not-bisect`, never bisected by prefix: each step whose
   diff touches the failing test's directory, its `[check.whole_tests]` prefix or the guard's inputs, newest first, runs
   alone on the land branch with only those cases or guards, and the first that fails one is sent back with their
   output; the rest go on. When none fails alone (two steps break it only together) the newest such step goes back with
   the output and the names of the others. Tests: `fichero-builder/tests/test_train.py::test_a_whole_tests_red_searches_the_steps_that_touch_it_with_only_the_failing_cases_and_sends_one_back`, `fichero-builder/tests/test_train.py::test_a_red_only_two_steps_make_together_sends_the_newest_back_naming_the_other`, `fichero-builder/tests/test_train.py::test_hosted_ci_red_cases_are_searched_on_the_local_runners_among_the_cleared_steps`. Serves: reliable.
+  Note (2026-12-03): the whole-tests and guards search holds the lane while it runs;
+  `local.train.red-is-proven-off-the-lane` replaces it when that line is built. The status here is unchanged until then.
 - `local.train.rungs-side-by-side` [OK] (#6589; built 2026-11-26; on with [train].side_by_side (default false); the unit tier runs in the Python chain too; both chains share the build runner's slots, not one runner each) — a train's rungs that need no Xcode build (whole-tests, guards,
   security, perf) start when the candidate is made and run while the build and the Swift tests run, each on a free
   runner; the train's wall time is the longest chain, not the sum (with the setting off the two chains still run, one after the other, each to its own first red, and every chain's red is searched for its step, so a guards or whole-tests red never hides behind a Swift red; nothing lands over any chain's red), and `local.train.time-limit` holds over all of
@@ -1441,12 +1445,18 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   time, and a red of six costs at most four more runs). After a train that is red, unresolved or timed out, `size` is
   halved (never under 1); after a green train it doubles, up to `max_steps`. The train's journal row carries `size`
   and the number left waiting. Tests: `fichero-builder/tests/test_train_queue.py::test_a_train_takes_at_most_size_steps_in_order_and_the_rest_wait`, `fichero-builder/tests/test_train_queue.py::test_the_train_size_and_the_last_results_survive_a_restart`, `fichero-builder/tests/test_train_queue.py::test_size_halves_after_a_red_train_and_doubles_after_a_green_one_up_to_max_steps`, `fichero-builder/tests/test_train_queue.py::test_a_red_train_halves_the_next_ones_size`. Serves: reliable, fast.
+  Not built (2026-12-03, #6589): a floor. The size is never under min(4, the waiting steps not named in a red since
+  their head changed); on 2026-12-03 it sat at 1 with 20 green steps waiting. Test: owed, in the builder's train queue
+  tests (two reds, then six clean steps waiting: the next train takes four).
 - `local.train.second-train-on-the-first` [OK] (#6589; built 2026-11-26; the free build runner is the build lock's state (local.train.build-lock-first); the last five results are kept in the state dir with the size; it stops at its next run once the first train fails) — with `[train].overlap = 2` (default 1: one train at a time, as
   built) a second train starts while one runs when `[train].min_steps` steps wait, a runner for the Xcode build is
   free, and at least 4 of the last 5 trains were green. Its base is the first train's candidate. When the first lands
   every step, the second's result stands and it lands after it; when the first sends a step back or ends any other way,
   the second is cancelled with one `train` row `cancelled: its base did not land` and its steps wait again, sent back
   to no worker. Never more than two. Tests: `fichero-builder/tests/test_train_queue.py::test_a_second_train_runs_on_the_firsts_candidate_and_lands_after_it`, `fichero-builder/tests/test_train.py::test_a_second_train_stops_at_its_next_run_once_its_base_train_failed`, `fichero-builder/tests/test_train_queue.py::test_when_the_first_train_sends_a_step_back_the_second_is_cancelled_and_its_steps_wait_again`, `fichero-builder/tests/test_train_queue.py::test_no_second_train_starts_unless_four_of_the_last_five_were_green`. Serves: fast.
+  Not built (2026-12-03, #6589): the rule counts per area once one train per area runs at the same time (4 of that
+  area's last 5 green), and a depth past two is built only if an area holds 4 of 5 green and still queues. The gate is not
+  lowered to raise the rate: at a 27% green share a second train is cancelled three times in four.
 - `local.train.speculative-cancel-is-no-result` [OK] (#6589; speed idea 4; built 2026-12-02) — a second train cancelled because its
   base did not land (`local.train.second-train-on-the-first`) is not a train result: it adds nothing to the last five results
   that `local.train.due-follows-the-green-share` reads and leaves the size of `local.train.size-follows-the-last-result`, so
@@ -1597,6 +1607,8 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   one step is the culprit, then once over the rest. One culprit's search never exceeds ceil(log2(n)) + 1 extra runs. A rest that
   is still red is searched again, at most 3 searches a train (`MAX_SEARCHES`), so a second culprit goes back in the same train;
   a rest still red after the third lands nothing and waits again as `unresolved`. The culprit goes back to its lane with the failing rung's output.
+  Note (2026-12-03): the prefix bisect holds the lane while it runs; `local.train.red-is-proven-off-the-lane` replaces it
+  when that line is built. The status here is unchanged until then.
 - `local.train.swift-tests-against-base` [OK] (#6589, #7095; built 2026-11-26) — the train's swift-tests rung is judged like
   red-on-base: when a candidate's Swift tests fail naming cases, the train's base runs them once per base sha (kept as
   `swift-base-<sha>.json` in the state dir), and the candidate is red only for the cases that fail on it and pass on the base; a
@@ -1634,6 +1646,8 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   one alert, never a runner failure and never retried. Tests:
   `fichero-builder/tests/test_speed_tests.py::test_every_only_testing_value_is_target_slash_suite_even_from_case_names`,
   `fichero-builder/tests/test_speed_tests.py::test_a_selector_the_test_plan_lacks_is_one_builder_error_alert_and_never_a_runner_retry`.
+  Note (2026-12-03): the Swift search holds the lane while it runs; `local.train.red-is-proven-off-the-lane` replaces it
+  when that line is built. The status here is unchanged until then.
 - `local.train.swift-affected-suites` [OK] (#6589; built 2026-11-26) — with `[check].swift_test_target` and `[check].swift_test_dir`
   set (unset: the whole suite, as before), the train's swift-tests run only the suites its Swift diff can affect: a changed test
   file's own suites, and for any other changed Swift file the test files named after its type or naming it; a changed non-Swift
@@ -3742,14 +3756,12 @@ on the measuring side. Machine: **M4** for everything in this section unless a r
   tests. Tests: `pipeline/tests/test_gh.py::test_every_write_goes_through_one_function_and_dry_run_writes_nothing`,
   `pipeline/tests/test_core.py` (its test `test_claimed_label_follows_the_state` is owed: not in that file today),
   `pipeline/tests/test_feeder.py::test_claimed_issues_are_skipped`.
-- `pipeline.github-actions` [PARTIAL] (#6116) — the Macs are the only gate: no GitHub workflow runs ruff, guards or
-  tests (owner ruling 2026-11-01; `ci.yml` was deleted after it had been disabled by hand and had never run on
-  integration). GitHub keeps only what needs nothing but GitHub, one workflow each: `close-fixed-issues.yml` runs
-  `close_fixed_issues.py --apply` after a push to integration (a `Part of #N` never closes); `issue-milestone.yml`
-  labels a new issue with no milestone `no-milestone` and one by an outside author `from-user`. Anything more on
-  GitHub needs a reason. Tests: a `test_workflows` pytest under `fichero-server/tests/unit/scripts/`, written with
-  Step 1.1 (the YAML is parsed and each workflow's trigger, condition and command are asserted; it also asserts
-  no workflow runs pytest, ruff or a guard script).
+- `pipeline.github-actions` [PARTIAL] (#6116) — GitHub workflows run tests, guards and scans (`tests.yml`, `guards.yml`,
+  `security.yml`): `github-ci.md` holds what each runs and what the builder reads from it (`ci.test-workflow`,
+  `ci.python-tiers`, `ci.actions-or-local`), and this line holds none of it. Two more workflows need nothing but
+  GitHub: `close-fixed-issues.yml` runs `close_fixed_issues.py --apply` after a push to integration (a `Part of #N`
+  never closes); `issue-milestone.yml` labels a new issue with no milestone `no-milestone` and one by an outside author
+  `from-user`. Was (until 2026-12-03): the Macs were the only gate and no workflow ran ruff, guards or tests.
   Phase 0 amendment (owner 2026-11-17/18, from the cut `pipeline.github-actions`): engine tests, guards and the security scans run on every lane push on GitHub's hosted runners (the repo is public); Mac builds run on a self-hosted runner limited to this repo's own branches, never fork pull requests.
 - `pipeline.resume-from-journal` [PARTIAL] (#6116) — the journal is append-only JSONL under `~/.local/state/pipeline/<checkout>/`; state
   is the journal replayed; an intent line precedes each side effect (commit, gh write, tell, worktree) and a done
@@ -4949,8 +4961,9 @@ scratch dirs in one morning. The journal is 46.6 MB and 83% of it is loop tick r
 
 The owner asked how the builder could run thirty cheap workers with the checking and the landing keeping up, and whether
 the test machines could be used more efficiently or less often. This section builds on "Performance and waste" above: it
-uses that week's records (2026-11-14 to 2026-11-21) and adds what was measured for this question. The throughput figures
-are a model made from the week's ratios, not a measurement of thirty workers.
+uses that week's records (2026-11-14 to 2026-11-21) and adds what was measured for this question. "What limits landings"
+and the "Throughput model" were rewritten on 2026-12-03 from the journal of 2026-11-29 to 2026-12-03, with the train on;
+the other tables are the week of 2026-11-21 as measured then.
 
 ### What was measured for this question
 
@@ -4979,16 +4992,21 @@ are a model made from the week's ratios, not a measurement of thirty workers.
 
 ### What limits landings, in order
 
-1. **The manager.** 4.6 alerts per landing against 85 answers a day is 18 landings a day. The week landed 17.
-2. **Checks per landing.** 6.2 checks and 70 min of ladder per landing; two slots give at most 29 landings a day at 70% use.
-3. **One landing at a time.** Each landing moves the base under every other checked head. The model below puts the limit
-   near 35 landings a day at today's ladder time and near 60 at half of it.
-4. **Placement.** Every pytest goes to the first runner in the list under that machine's one heavy lock, while the
-   largest runner idles.
-5. **Where sessions run.** The loop's Mac is in swap with nine sessions and has 5 GB of disk.
-6. Review and the Mac build are not limits yet.
+Measured 2026-11-29 19:30 to 2026-12-03 19:00 (95.3 h of journal, the train on). Five things can limit landings: the
+sessions that write, the step checks, the train, the manager and the landing push. The order they bind in:
 
-More sessions raise none of the first four. Thirty workers on today's builder would land what ten do.
+1. **The train.** 1.46 steps landed an hour (35 a day) while workers finished up to 9 an hour. One train ran at a time,
+   and 50% of a step's time between green checks and landing was waiting for another train.
+2. **Trains that are not green.** 43 of 120 trains were green. About 50 of 69 failures were one step's own defect that
+   no step check had run (30 Swift, 20 a guard or a whole-suite test); about 38 trains ended for runner trouble, a rules
+   error or a restart.
+3. **Placement.** The two runner Macs were 38% and 31% busy; the Mac that lands ran at 6 times its cores.
+4. **The manager.** 1,064 alerts for 109 landings is 9.8 a landing; 279 of them were hosted runs red for environment
+   reasons (#7197). At four times the landings the alerts bind again.
+5. **Step checks and the landing push.** Not limits: a step's own rungs take a median 0.2 min of rung time, and a
+   cleared step is pushed in a median 1.1 min.
+
+More sessions raise none of the first three. Thirty workers on this builder would land what ten do.
 
 ### The target shape
 
@@ -5017,21 +5035,32 @@ More sessions raise none of the first four. Thirty workers on today's builder wo
 
 ### Throughput model
 
-Per landing the week used 2.05 h of session time, 70 min of ladder and 4.6 alerts. Landings a day are the least of four
-limits: sessions (count x 24 h x the share of time a session works / session hours per landing), ladder (slots x 24 h x
-0.7 / ladder hours per landing), the manager (answers a day / alerts per landing) and the landing itself. For one landing
-at a time, ladders per landing grow as e^(rate x window), with the window fitted to the week's 96 moves in 125 landings.
+Measured from the journal, 95.3 h, 2026-11-29 19:30 to 2026-12-03 19:00. This replaces the model of 2026-11-21, which
+was made from that week's ratios before a train had run.
 
-| Changes in place | 10 workers | 20 workers | 30 workers | The limit that binds |
-|---|---|---|---|---|
-| Today | 17 to 20 | 20 | 20 | the manager |
-| + the filed performance steps (Stage 10) | 30 | 30 | 30 | the manager, at 3.3 alerts per landing |
-| + the builder answers what a rule can (Step 11.1) | 45 | 55 | 55 | one landing at a time; two ladder slots |
-| + the runner pool (Step 11.2) | 50 | 60 | 60 | one landing at a time |
-| + the train (Steps 11.3 to 11.5) | 65 | 110 | 150 | sessions, then spend and the manager |
+- Rate: 1.46 steps landed an hour (35 a day). The median step took 219 min from green checks to landed, and 544 min
+  when it touched the app.
+- Landed per train-hour = train size x green share / train time in hours. Measured: trains with an app build were 27%
+  green and landed 1.85 per train-hour (88 trains); trains without one were 79% green and landed 7.7 (24 trains).
+- Results of the 120 trains: 43 green, 29 red, 28 unresolved, 5 timeout, 15 conflict. The unresolved and timed-out
+  trains took 24.5 of 59.8 train-hours and landed 0.
+- Rung time: 76.7 rung-hours, about 44 min of ladder per landing. About 18 of those hours were the search and the
+  bisect that find which step made a train red.
+- Capacity is cores and memory, not slots: the two runner Macs were 38% and 31% busy, and the Mac that lands ran at 6
+  times its cores. `local.throughput.this-mac-lands` and line 6 of "Landing velocity" hold the targets.
+- An offline runner's work goes to the next runner (#7188). It goes to the Mac that lands for no heavy rung
+  (`local.throughput.this-mac-lands`), and a run of 0 tests is NOT RUN (`local.throughput.a-run-of-no-tests-is-not-run`).
+- Tests on GitHub's hosted runners: `github-ci.md` holds what runs there and what the builder reads.
 
-The 20 and 30 columns need session hosts (Steps 11.7 and 11.8): the loop's Mac holds about eight sessions. At 3 USD a
-landing a 250 USD day cap is 83 landings, so past that the cheapest model or a higher cap is needed.
+| State | Measured or target | Landed an hour | Green to landed, median |
+|---|---|---|---|
+| Measured | measured | 1.46 | 219 min |
+| Trains of 4 at most (in the rules now) | target | 1.8 to 2.2 | 180 min |
+| No false reds, one area per train | target | 3 to 4 | 90 min |
+| Proof before boarding, reds proven off the lane | target | 5 to 6 | 45 min |
+| Areas at once, Python rungs at once, tip watch | target | 8 to 10 | 15 to 25 min (app 30 to 40) |
+
+The behaviours behind each row are in "Landing velocity (review of 2026-12-03)".
 
 ### How often each check runs
 
@@ -5335,6 +5364,9 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `[queue] workers` as before. Tests:
   `fichero-builder/tests/test_loop_lane_set.py::test_writers_follow_the_checks_inside_lanes_max_and_the_day_cap_one_row_per_change`,
   `fichero-builder/tests/test_loop_lane_set.py::test_writers_go_down_on_swap_and_load_never_under_lanes_min_and_each_row_names_its_reason`.
+  Not built (2026-12-03, #6589): the steps waiting for a train count as waiting too, so the writers follow the landing
+  rate and not only the check slots: workers finished up to 9 steps an hour while 1.46 landed, and every waiting step
+  rebases. Test: owed, in the builder's lane-set tests (20 steps in state `train` move the writers down).
 - `local.flow.one-router` [OK] (#6589; built 2026-12-01; the manager's msg-6 and msg-7 2026-12-01) — one function,
   `check_tool.where`, decides where a command runs, and `check_tool.route` writes one `route` row per decision (kind,
   command, where, heavy, why). A light command (one test file, ruff, git) runs in place. A heavy one (swift build or test,
@@ -5363,6 +5395,8 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   Open: the serial and `-n` runs of the whole suite at one sha are not yet compared on a runner, nor the whole-tests minutes
   before and after; pytest's temp stays the system's (a spaced external-disk TMPDIR turned 38 builder tests red and engine imports
   403, test_remote_tmpdir.py), so the runners' internal disks still hold it.
+  Measure (2026-12-03): line 6 of "Landing velocity". The two runners were 38% and 31% busy over 95.3 h; the targets are
+  50%, then over 70% while work waits, with the Mac that lands under 100%.
 - `local.flow.swift-tests-need-an-unlocked-gui` [OK] (#6589; built 2026-12-02; the manager 2026-12-01 13:05: train-20261201-121144 retried
   NOT RUN on the M4 Air for 50 min, its console another user's locked session) — the runner probe reads the console user
   (`stat -f %Su /dev/console`), the ssh user and the screen lock (`CGSSessionScreenIsLocked` in `ioreg -n Root -d1`); a
@@ -5429,14 +5463,21 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   under 8, a daily peak under 16, under 1.3 live worker sessions per writing lane. A worker's own pytest runs at most
   `[jail].test_workers` (default 2) workers under nice 10 and `taskpolicy -b`; every 60 s while the load is over 40 the
   top 15 processes by CPU and RSS go to `load-profile.jsonl` (5 MB, rotated) and the console names the day's peak; idle
-  sessions close (`local.flow.idle-sessions-close`). Gap: the targets are not yet measured. Tests:
-  `fichero-builder/tests/test_worker_test_cap.py`, `fichero-builder/tests/test_load_profile.py`.
+  sessions close (`local.flow.idle-sessions-close`). It runs no app build and no Swift test, whatever runner is down:
+  with no runner that fits, that rung is NOT RUN. A Python rung is placed on it only by a spare rule that is off in the
+  committed rules and, when on, needs a measured load / cores under 0.7. This narrows the "runs in place" of
+  `local.flow.one-router` for heavy rungs. The train's Swift tests already keep off it while a runner is named
+  (`local.flow.swift-tests-need-an-unlocked-gui`); the app build and the Python rungs do not. Gap: the targets are not
+  yet measured, and the no-build, no-Swift-test and spare rules are not built; their tests are owed in the builder's
+  route tests (no runner fits: a build is `not-run`, never routed in place; the spare rule off: no Python rung in
+  place). Tests: `fichero-builder/tests/test_worker_test_cap.py`, `fichero-builder/tests/test_load_profile.py`.
+  Serves: reliable.
 - `local.flow.idle-sessions-close` [GAP] (#6887; built behind `[loop].close_idle_sessions`, off) — a worker session with
   no step being written (its step in a train, cleared and waiting to land, parked, or blocked 30 min or more) is closed
   once the tree's HANDOFF.md is newer than the session's last write, and the step's next session starts with its brief
   then that handoff; with no newer handoff it stays open with one `idle-kept` row. The tick row counts the live sessions
   and the console shows them. Gap: off until the manager turns it on and reads the count. Tests:
-  `fichero-builder/tests/test_idle_sessions.py`.
+  `fichero-builder/tests/test_idle_sessions.py`. Serves: fast.
 
 ## Builder self-tests (owner 2026-12-03)
 
@@ -5476,6 +5517,180 @@ The owner, 2026-12-03: tests on the builder, so we know it is working correctly.
   `fichero-builder/tests/test_swift_not_run.py`; then a dry pass of the velocity check over the live journal and queue (no row,
   no alert), printing each broken rule; it exits 1 when a test is red, pytest could not run, or a rule is broken, else 0.
   Test: `test_builder_selftest_runs_the_self_test_ids_and_a_dry_velocity_pass_exit_one_on_a_red_or_a_hit`.
+
+## Landing velocity (review of 2026-12-03)
+
+A review of the journal from 2026-11-29 19:30 to 2026-12-03 19:00 (95.3 h, 105 landed steps, 120 trains), with the train
+on. "Throughput model" above has the measured rates. One train at a time is the only place a combination is proven, it
+ran 72% of the clock, and 73% of the trains with an app build were not green: the train was the first compiler and the
+first whole test run for most steps. The design: the train proves only combinations; what one step can break alone is
+proven before it boards, on the runner Macs, while its review runs.
+
+### The eight lines
+
+The console, `builder velocity` and the hourly status show these eight lines. One function computes them from
+`journal.jsonl`, `queue.json` and the `run-train-*.json` files, and no model call is in the path
+(`local.throughput.velocity-is-reported`). The baseline is the window above, read at 19:50 on 2026-12-03. Stage 1 is
+reached when the behaviours of Steps 14.2, 14.5, 14.6 and 14.8 are on; stage 2 when Steps 14.3, 14.7 and 14.9 to 14.11
+are.
+
+| # | Line | Definition | Baseline | Stage 1 target | Stage 2 target |
+|---|---|---|---|---|---|
+| 1 | Landed per hour | distinct (lane, step) with a `queue` row of state `landed` in the last 2 h, 6 h and 24 h, over the hours | 1.46 | 4 | 8 |
+| 2 | Checks green to landed | per step landed in the last 24 h, the minutes from its first `queue` row of state `train` to its `landed` row; the median | 219 min | 90 min | 45 min |
+| 3 | Trains | green share of the last 10 `train` rows that carry a result; result rows an hour over 6 h; trains running now | 36%; 1.26; 1 | 60%; 3; 2 | 70%; 6; 3 |
+| 4 | Waiting | steps in state `train` over line 1's 6 h rate, in hours of landing; steps done with no check slot yet | 14 to 20 h; 9 | under 4 h; 3 | under 2 h; 0 |
+| 5 | Writing against landing | steps done an hour over 6 h, beside line 1's 6 h rate | 9 against 1.46 | within 2 times | equal |
+| 6 | Test Macs busy | per runner, the mean of load / cores over the last hour's `runner` rows | runners 38% and 31%; the Mac that lands 600% | runners 50%; the Mac that lands under 300% | runners over 70%; the Mac that lands under 100% |
+| 7 | Train minutes per landed step; Swift runs that ran no test | `train` row seconds in 24 h over the steps landed in 24 h; `check` rows of rung swift-tests in 6 h that are `not-run` or ran 0 tests | 33 min; 6 of 6 | 20 min; 0 | 10 min; 0 |
+| 8 | Issues closed by landings today | issues on today's `landed` rows minus those the row says were left open | 5 | follows line 1 | follows line 1 |
+
+Lines 4, 5 and 6 answer whether testing and landing are still the limit: while steps wait and a runner is under 70%
+busy, they are.
+
+### The four quality guards
+
+Shown beside the eight lines, each with its limit. When one is over its limit, the most recently enabled velocity key
+(`local.speed.velocity-keys`) is turned off until the number is explained.
+
+| Guard | Limit |
+|---|---|
+| Escapes: a tip-watch red that no train saw | 2 in 7 days |
+| Hours the landed tip is red | 2 in 24 |
+| Landings reverted | 1 in 7 days |
+| Trains a flaky re-run turned green | 10% of trains |
+
+### Behaviours
+
+One of these is built (`local.throughput.a-run-of-no-tests-is-not-run`); the rest are not. An unbuilt line that names only
+#6589 has no issue of its own yet: the manager files one and cites it here.
+
+Runs that proved nothing:
+
+- `local.train.runner-trouble-is-not-red` [GAP] (#6589, #7188) — a train run that proved nothing is NOT RUN, never red:
+  a runner that cannot be reached, a runner under its free-disk floor, a runner's run that timed out, a build row whose
+  tail says the build succeeded, a rules error, a loop restart. It sends no step back, starts no search, and leaves the
+  train size and the last five results as they were; the steps wait for the next train. About 38 of 120 trains ended
+  this way. This carries `local.check.runner-trouble-reruns-elsewhere` from the step's ladder to the train. Test: owed,
+  in the builder's train tests (each of the six causes ends a train NOT RUN with no step sent back and the size
+  unchanged). Serves: reliable.
+- `local.throughput.a-run-of-no-tests-is-not-run` [OK] (#6589; built 2026-12-03) — a Swift test run that executes no case
+  is NOT RUN, never red and never green; a selection that matches no test is NOT RUN naming the selection.
+  `builder.selftest.swift-not-run-is-no-verdict` holds the reason code, the timeout and full-disk causes, and what the
+  train does with a NOT RUN Swift rung. Six Swift runs on 2026-12-03 executed 0 tests and were counted red; three steps
+  were sent back for them. `dev-workflows.check.swift-tests-command` holds how the cases are counted and which hosts
+  may run them. Tests:
+  `fichero-builder/tests/test_swift_not_run.py::test_a_green_run_with_no_test_executed_is_not_run_naming_the_selection`,
+  `::test_a_host_that_could_not_launch_and_ran_no_case_is_not_run_never_red`. Serves: reliable.
+
+The Mac that lands (`local.throughput.this-mac-lands` and `local.flow.idle-sessions-close` are defined once, with
+the check-slot lines above):
+
+- `local.throughput.idle-while-waiting-is-a-row` [GAP] (#6887) — a step that waits 10 minutes for a check slot or a
+  train while a runner is under half of its cores busy writes one row naming the step, the runner and why the runner
+  took no work. Test: owed, in the builder's placement tests (a waiting step beside an idle runner gives one row, and a
+  second tick gives none). Serves: fast.
+
+Keys and order:
+
+- `local.speed.velocity-keys` [GAP] (#6589) — every change to boarding, proving or landing sits behind a rules key that
+  is off in the committed rules; the manager turns it on between trains, never while one runs. A `[train]` or `[loop]`
+  key is read live. A `[check]` key is read from the pinned copy of the committed rules, so turning it on is a commit
+  and a re-pin, and an edit to the live file alone changes no rung. Test: owed, in the builder's rules tests (each key
+  of this section is off in the committed rules; a live-only `[check]` edit changes no rung). Serves: reliable.
+- `local.train.one-landing-logic-change-at-a-time` [GAP] (#6589) — no two steps that edit the train logic are in flight
+  together: a step whose diff touches the train module waits, with one row naming the other step, until that one has
+  landed. Test: owed, in the builder's queue tests (two steps on the train module: one starts, one row says why the
+  other waits). Serves: reliable.
+
+Boarding and proof:
+
+- `local.train.one-area-per-train` [GAP] (#6589) — a train boards steps of one area: docs (a diff of only docs, specs
+  and Markdown), no-build (engine, builder, scripts; no path under the app build paths) or Swift (any step that touches
+  the app). A docs-only step boards alone and at once, and its train runs only the docs guards and the docs contract
+  tests. Each area keeps its own size and its own last five results. 76 rides of docs, engine and builder steps shared
+  a Swift train's red in the window. Test: owed, in the builder's train tests (a docs step and a Swift step waiting
+  make two trains; a Swift red changes no other area's size). Serves: fast.
+- `local.check.owed-rungs-proven-before-boarding` [GAP] (#6589) — before a step boards, the guard selection and the
+  owed test dirs the train will run for its diff are run on the step alone, on a runner slot, while its review runs. A
+  green run is a proof for that head; a step with no proof for its current head does not board. About 20 of 69 train
+  failures were one step's own guard or whole-suite defect. Test: owed, in the builder's check tests (a step whose
+  owed guard is red does not board and gets the output; a new head needs a new proof). Serves: reliable.
+- `local.check.swift-proof-before-boarding` [GAP] (#6626) — a step that touches the app is built and its Swift tests run
+  on the step alone, on a build runner, beside its review, before it boards; a green run is its proof. A build runner
+  declares its build trees, and the train has the first call on one. About 30 of 69 train failures were one step's own
+  Swift defect. Test: owed, in the builder's check tests (a Swift step with a compile error does not board; a proof
+  and a train do not share a build tree). Serves: reliable.
+- `local.train.red-is-proven-off-the-lane` [GAP] (#6589) — a red candidate ends its train: the lane is released at
+  once, and each step of the train is proven alone on runner slots by the proof run of
+  `local.check.owed-rungs-proven-before-boarding`. A step whose proof is red goes back with the output; a step named in
+  a red boards again only with a green proof for its current head; the rest wait for the next train. No search and no
+  bisect runs while the lane is held. Search and bisect took about 18 of 76.7 rung-hours. When built this replaces
+  `local.train.swift-search-not-bisect`, `local.train.bisect-with-budget` and `local.train.red-goes-to-its-step`.
+  Test: owed, in the builder's train tests (a red train of three: the lane is free before any proof ends, one step
+  goes back, two wait). Serves: fast.
+
+Running at once:
+
+- `local.train.python-rungs-at-once` [GAP] (#6589) — a train's Python rungs (whole-tests, guards, unit, and the scanners
+  and perf while the train runs them) each start when the candidate is made, each on its own runner slot, none on the
+  Mac that lands. This extends `local.train.rungs-side-by-side`, where the Python rungs run beside the Swift chain but
+  one after another: 14.9 min measured, 4 min the target. Test: owed, in the builder's train tests (three Python rungs
+  start within one tick on three slots; the wall time is the longest). Serves: fast.
+- `local.train.areas-run-at-once` [GAP] (#6589) — one train per area runs at the same time, each with its own queue; the
+  landing push stays one at a time under the land lock. A no-build landing does not cancel a running Swift train unless
+  it touches a file the app build reads (the generated client, the contract files); then the Swift train rebases its
+  candidate and runs again only the rungs that change can reach. Not on before `local.tip.watch-runs-everything` has
+  caught a seeded break. Test: owed, in the builder's train tests (a docs train and a Swift train run together; a
+  no-build landing leaves the Swift train running). Serves: fast.
+- `local.throughput.swift-tests-in-shards` [GAP] (#6356) — one build per candidate, and its Swift tests in shards on
+  every fitting build runner at once. Built only if proofs or trains wait for a build tree more than 10 min at the
+  median. Test: owed, in the builder's Swift rung tests (one build, two shards on two runners, one verdict). Serves: fast.
+- `local.check.tests-by-reach` [GAP] (#6589) — a step and a train run only the tests their diff can reach, and the tip
+  watch runs every test. Built only if the whole tests still measure over 3 min on a runner once they run on every
+  core (#7212), and not on before the tip watch is. This replaces the affected-tests part of the queued step
+  speed-tests-1. Test: owed, in the builder's check tests (a diff of one module runs that module's tests; a case out
+  of reach is run by the tip watch). Serves: fast.
+
+The landed tip:
+
+- `local.tip.watch-runs-everything` [GAP] (#6600, #6890) — every hour, every rung runs in full on the landed tip: the
+  whole suite, every guard, the scanners and perf on hosted Linux and one runner slot, and the app build and the Swift
+  tests on a build runner when one is free. A red tip is bisected over the landings since the last green tip, one fix
+  step is filed for the landing that made it red, and that landing's area boards nothing until the tip is green. The
+  scanners and perf leave the train only on the day the watch is on and has caught a seeded break. Test: owed, in a
+  builder test of the watch (a break seeded in the third of five landings is found and its area held). Serves: reliable.
+
+Reporting and self-tests:
+
+- `local.throughput.velocity-is-reported` [GAP] (#6589) — `builder velocity` prints the eight lines and the four quality
+  guards of this section for the last 24 h and the 24 h before, from the journal, `queue.json` and the train files
+  alone; the console and the hourly status read the same function. Test: owed, in the builder's status tests (a fixture
+  journal of the 95.3 h window prints 1.46 landed per hour and a 219 min median). Serves: fast.
+- `local.selftest.landing-machinery-has-tests` [GAP] (#6589) — the builder's tests cover, by name, four rules of the
+  landing machinery. Three have cases, held by "Builder self-tests" above: a Swift test rung routes to a runner and
+  never to the Mac that lands; the runner probe counts a background session of the ssh user as usable when another user
+  owns the console; a paused lane's train-cleared step lands (`builder.selftest.paused-lane-lands-cleared`). The fourth
+  has none: a rung reads the pinned copy of the rules. Test: owed, the one missing case, in
+  `fichero-builder/tests/test_selftest.py`. Serves: reliable.
+- `local.selftest.watchdog-alerts-on-a-broken-invariant` [GAP] (#6589) — `builder.selftest.velocity-check` holds the
+  10-minute check and its seven built rules; this line is the part not built. Two more rules: a train or a proof past
+  `[train].max_run_min` plus 5 min; a runner's work disk under its floor. The train-size rule skips waiting steps named
+  in a red. One alert per rule per hour at most. The console shows the open rules beside the last run. Test: owed, in
+  `fichero-builder/tests/test_selftest.py` (a fixture journal gives each of the two rules its one alert, and a second
+  pass within the hour gives none). Serves: reliable.
+- `local.selftest.command` [GAP] (#6589) — `builder.selftest.command` holds the command, its dry pass and its exit code;
+  this line is the part not built: it ends in under 60 s, uses no network beyond the runner probes, and says "live and
+  pinned [check] differ" when they do. Test: owed, in `fichero-builder/tests/test_selftest.py` (a fixture whose pinned
+  `[check]` differs from the live one prints the line). Serves: reliable.
+
+### Queued steps this section makes current
+
+- perf-2 (#6872 to #6876: one base run per runner, no re-run of an expected red, no re-check of an unchanged range)
+  keeps its place; red-on-base was 18.9 rung-hours in the window.
+- scale-1 (#6893, #6894: the loop answers what a rule can) keeps its place.
+- actions-1 is folded into the step that makes hosted runners a place to run.
+- The affected-tests part of speed-tests-1 is replaced by `local.check.tests-by-reach`.
 
 ## Build order
 
@@ -5998,6 +6213,77 @@ The steps of "Speed and cost", the yardstick first, then the cheapest. 12.6 and 
 - Behaviours: `builder-console.mcp.manager-controls`
 - Tests: test_mcp_controls.py in fichero-builder/tests/ (to write)
 - Depends on: 13.2
+- Size: M
+
+### Stage 14 — landing velocity (review of 2026-12-03)
+
+The steps of "Landing velocity", in the order the safety net needs: the self-tests first, then no false reds, then proof
+before boarding, then reds off the lane, then the tip watch, then areas at once. One step that edits the train logic is
+in flight at a time (`local.train.one-landing-logic-change-at-a-time`). 14.11 is built only if its measurements say so.
+
+#### Step 14.1 — the velocity report, the self-tests and the watchdog (#6589)
+- Behaviours: `local.throughput.velocity-is-reported`, `local.selftest.landing-machinery-has-tests`, `local.selftest.watchdog-alerts-on-a-broken-invariant`, `local.selftest.command`
+- Tests: fichero-builder/tests/test_watchdog.py, fichero-builder/tests/test_status_page.py, fichero-builder/tests/test_route.py
+- Size: M
+
+#### Step 14.2 — a run that proved nothing is NOT RUN, never red (#6589, #7188)
+- Behaviours: `local.train.runner-trouble-is-not-red`, `local.throughput.a-run-of-no-tests-is-not-run`
+- Tests: fichero-builder/tests/test_train.py, fichero-builder/tests/test_runner_failover_swift.py
+- Depends on: 14.1
+- Size: M
+
+#### Step 14.3 — the Mac that lands runs no heavy rung; idle runners and idle sessions are seen (#6887)
+- Behaviours: `local.throughput.this-mac-lands`, `local.throughput.idle-while-waiting-is-a-row`, `local.flow.idle-sessions-close`
+- Tests: fichero-builder/tests/test_route.py, fichero-builder/tests/test_heavy_lock.py, fichero-builder/tests/test_loop.py
+- Depends on: 14.1
+- Size: M
+
+#### Step 14.4 — velocity keys are off when committed; one train-logic step in flight (#6589)
+- Behaviours: `local.speed.velocity-keys`, `local.train.one-landing-logic-change-at-a-time`
+- Tests: fichero-builder/tests/test_train_queue.py, fichero-builder/tests/test_loop_lane_set.py
+- Depends on: 14.1
+- Size: S
+
+#### Step 14.5 — one area per train (#6589)
+- Behaviours: `local.train.one-area-per-train`
+- Tests: fichero-builder/tests/test_train_queue.py
+- Depends on: 14.2, 14.4
+- Size: M
+
+#### Step 14.6 — a step is proven alone before it boards (#6589, #6626)
+- Behaviours: `local.check.owed-rungs-proven-before-boarding`, `local.check.swift-proof-before-boarding`
+- Tests: fichero-builder/tests/test_train_queue.py, fichero-builder/tests/test_remote_build_path.py
+- Depends on: 14.3, 14.5
+- Size: M
+
+#### Step 14.7 — a train's Python rungs run at once (#6589)
+- Behaviours: `local.train.python-rungs-at-once`
+- Tests: fichero-builder/tests/test_train.py
+- Depends on: 14.5
+- Size: S
+
+#### Step 14.8 — a red train frees the lane and its steps are proven off it (#6589)
+- Behaviours: `local.train.red-is-proven-off-the-lane`
+- Tests: fichero-builder/tests/test_train.py, fichero-builder/tests/test_train_queue.py
+- Depends on: 14.6, 14.7
+- Size: M
+
+#### Step 14.9 — the hourly tip watch runs everything (#6600, #6890)
+- Behaviours: `local.tip.watch-runs-everything`
+- Tests: fichero-builder/tests/test_ci_train.py
+- Depends on: 14.1
+- Size: M
+
+#### Step 14.10 — one train per area at the same time (#6589)
+- Behaviours: `local.train.areas-run-at-once`
+- Tests: fichero-builder/tests/test_train_queue.py
+- Depends on: 14.8, 14.9
+- Size: M
+
+#### Step 14.11 — only if measured: Swift tests in shards, tests by reach (#6356)
+- Behaviours: `local.throughput.swift-tests-in-shards`, `local.check.tests-by-reach`
+- Tests: fichero-builder/tests/test_train.py
+- Depends on: 14.9, 14.10
 - Size: M
 
 ### From `dev-workflows.md` — Build order (history; Step headings demoted so `builder steps` files only this spec's steps)
