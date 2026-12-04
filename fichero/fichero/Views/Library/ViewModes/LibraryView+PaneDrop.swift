@@ -241,22 +241,19 @@ extension LibraryView {
         }
         windowState.dropErrorMessage = nil
         var failures: [String] = []
-        for id in ids {
-            // `applyLibraryItemDropOperation` requires a folder id, so the ROOT
-            // takes the move path directly — `moveDocument(_:toParent:)` already
-            // accepts nil, which is how the sidebar header moves to root.
-            if let parentId {
-                if case .failed(let reason) = await applyLibraryItemDropOperation(
-                    operation, documentId: id, intoFolderId: parentId, library: library, steps: windowState.steps
-                ) {
-                    failures.append(reason)
+        if let parentId {
+            // One batch per operation: a move or a copy of the whole drop is one undo step (#6543).
+            failures = await applyLibraryDrop(
+                operation, draggedIds: ids, intoFolderId: parentId, library: library, steps: windowState.steps
+            ).failures
+        } else {
+            // The ROOT takes the move path directly: `moveDocument(_:toParent:)` accepts nil.
+            for id in ids {
+                do {
+                    _ = try await library.documentStore.moveDocument(id, toParent: nil)
+                } catch {
+                    failures.append(error.localizedDescription)
                 }
-                continue
-            }
-            do {
-                _ = try await library.documentStore.moveDocument(id, toParent: nil)
-            } catch {
-                failures.append(error.localizedDescription)
             }
         }
         await documentStore.refresh()

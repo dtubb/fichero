@@ -38,8 +38,9 @@ struct MoveCopyVerbs: Equatable {
                     operation, ids: ids, intoFolderId: folderId, library: library, steps: steps
                 ) {
                     report(message)
+                } else {
+                    RecentMoveFolders.record(folderId, libraryId: libraryId)
                 }
-                RecentMoveFolders.record(folderId, libraryId: libraryId)
             }
         }
     }
@@ -47,9 +48,20 @@ struct MoveCopyVerbs: Equatable {
 
 /// The words for what `applyLibraryDrop` did in a menu: nil when every item went, else what was refused or failed.
 func moveCopyOutcomeMessage(_ operation: MoveCopyOperation, result: LibraryDropResult) -> String? {
-    let failed = operation == .move && !result.failures.isEmpty ? result.ids.count : result.failures.count
+    var failed = result.failures.count
+    var notTried = 0
+    var applied = result.ids.count - failed
+    if let copied = result.copied {
+        // A copy batch stops at its first failure: the copies made stand, the rest were never tried.
+        applied = copied
+        failed = result.failures.isEmpty ? 0 : 1
+        notTried = result.ids.count - copied - failed
+    } else if operation == .move, !result.failures.isEmpty {
+        failed = result.ids.count  // a move batch that fails is reported whole
+        applied = 0
+    }
     guard let summary = sidebarDropOutcomeMessage(
-        applied: result.ids.count - failed, failed: failed, skips: result.skips, verb: operation.pastTense
+        applied: applied, failed: failed, notTried: notTried, skips: result.skips, verb: operation.pastTense
     ) else { return nil }
     return [summary, result.failures.first].compactMap { $0 }.joined(separator: " ")
 }

@@ -36,32 +36,55 @@ func moveLibraryItemsIntoFolder(
     return .applied
 }
 
-/// Copy every id into one folder through the audited `document.duplicate`, as ONE undo step ("Copy 2 Items"). The
-/// engine enforces the cycle and lock rules; a failure stops the batch and the copies already made stay one step.
+/// How many copies a batch made, and why it stopped if it did.
+struct LibraryCopyOutcome: Equatable {
+    var copied = 0
+    var failure: String?
+}
+
+/// Copy every id into one folder (nil = the library root) through the audited `document.duplicate`, as ONE undo step
+/// ("Copy 2 Items"; one item stays "Copy"). The engine enforces the cycle and lock rules; a failure stops the batch,
+/// the copies already made stay one step, and `copied` says how many that was.
 @MainActor
 func copyLibraryItemsIntoFolder(
     _ ids: [String],
-    folderId: String,
+    folderId: String?,
     library: LibraryManager.LibraryReference,
     steps: WindowSteps?
-) async -> LibraryItemDropOutcome {
-    guard !ids.isEmpty else { return .applied }
+) async -> LibraryCopyOutcome {
+    await copyBatch(ids, folderId: folderId, service: library.actionsService, steps: steps) { params in
+        try await library.actionsService.invokeAction(name: "document.duplicate", params: params).auditId
+    }
+}
+
+/// The batch itself, with the engine call passed in: each id duplicated in turn, the audit ids registered as one step.
+@MainActor
+func copyBatch(
+    _ ids: [String],
+    folderId: String?,
+    service: (any UndoSetEngine)?,
+    steps: WindowSteps?,
+    duplicate: @MainActor (DocumentDuplicateActionParams) async throws -> String
+) async -> LibraryCopyOutcome {
+    var outcome = LibraryCopyOutcome()
+    guard !ids.isEmpty else { return outcome }
     do {
         try await UndoableChange.batch(
             ids,
-            named: { UndoableChange.named("Copy", count: $0, one: "Item", many: "Items") },
-            service: library.actionsService, steps: steps,
+            named: { $0 == 1 ? "Copy" : UndoableChange.named("Copy", count: $0, one: "Item", many: "Items") },
+            service: service, steps: steps,
             change: { id in
-                let auditId = try await library.actionsService.invokeAction(
-                    name: "document.duplicate", params: DocumentDuplicateActionParams(docId: id, parentId: folderId)
-                ).auditId
+                let auditId = try await duplicate(
+                    DocumentDuplicateActionParams(docId: id, parentId: folderId, toRoot: folderId == nil)
+                )
+                outcome.copied += 1
                 return [auditId]
             }
         )
     } catch {
-        return .failed(error.localizedDescription)
+        outcome.failure = error.localizedDescription
     }
-    return .applied
+    return outcome
 }
 
 /// What `applyLibraryDrop` did: the ids it attempted, the refusals it counted, the failure reasons.
@@ -69,6 +92,8 @@ struct LibraryDropResult {
     var ids: [String] = []
     var skips = SidebarDropSkipSummary()
     var failures: [String] = []
+    /// The copies a `.copy` drop made; nil for every other operation.
+    var copied: Int?
 }
 
 /// Apply one resolved operation to every dragged id for a Library folder drop. A move is ONE batch
@@ -100,11 +125,11 @@ func applyLibraryDrop(
     result.ids = draggedIds.filter { !sidebarDropIsSelfTarget(draggedId: $0, targetId: intoFolderId) }
     result.skips.selfDrop = draggedIds.count - result.ids.count
     if operation == .copy {
-        if case .failed(let reason) = await copyLibraryItemsIntoFolder(
+        let outcome = await copyLibraryItemsIntoFolder(
             result.ids, folderId: intoFolderId, library: library, steps: steps
-        ) {
-            result.failures = [reason]
-        }
+        )
+        result.copied = outcome.copied
+        if let reason = outcome.failure { result.failures = [reason] }
         return result
     }
     for id in result.ids {

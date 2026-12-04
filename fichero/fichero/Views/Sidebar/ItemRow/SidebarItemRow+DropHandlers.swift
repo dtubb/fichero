@@ -279,17 +279,33 @@ extension SidebarItemRow {
                     failed += moveIds.count
                 }
             }
-            for (operation, bareId) in asyncOps {
-                let succeeded: Bool
-                switch operation {
-                case .copy:
-                    succeeded = await copyDocumentIntoFolder(documentId: bareId, folderId: folderId)
-                case .alias:
-                    succeeded = await aliasDocumentIntoFolder(documentId: bareId, folderId: folderId)
-                case .move:
-                    succeeded = true
+            // Every ⌥-dragged document in ONE audited copy batch: one undo step (#6543).
+            let copyIds = asyncOps.filter { $0.0 == .copy }.map(\.1)
+            if !copyIds.isEmpty {
+                if let library {
+                    let outcome = await copyLibraryItemsIntoFolder(
+                        copyIds, folderId: folderId, library: library, steps: windowState.steps
+                    )
+                    await library.documentStore.refresh()
+                    applied += outcome.copied
+                    if let reason = outcome.failure {
+                        sidebarRowLogger.error("⌥-copy failed: \(reason)")
+                        sidebarState.dropErrorMessage = reason
+                        failed += copyIds.count - outcome.copied
+                    }
+                } else {
+                    DragDropLog.refused(
+                        "sidebar-row-copy", reason: "no library bound to this window (folder \(folderId))"
+                    )
+                    failed += copyIds.count
                 }
-                if succeeded { applied += 1 } else { failed += 1 }
+            }
+            for (operation, bareId) in asyncOps where operation == .alias {
+                if await aliasDocumentIntoFolder(documentId: bareId, folderId: folderId) {
+                    applied += 1
+                } else {
+                    failed += 1
+                }
             }
             if let message = sidebarDropOutcomeMessage(
                 applied: applied, failed: failed, skips: skips

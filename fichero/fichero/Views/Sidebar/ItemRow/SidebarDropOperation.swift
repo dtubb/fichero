@@ -164,21 +164,19 @@ func sidebarApplyInsertionDropOperation(
     let beforeDocs = sidebarAllCachedDocuments(in: store).filter { $0.parentId == parentId }
     let beforeIds = Set(beforeDocs.map(\.id))
 
-    for id in request.bareIds {
-        switch operation {
-        case .copy:
-            do {
-                try await UndoableChange.invoke(
-                    "document.duplicate",
-                    params: DocumentDuplicateActionParams(docId: id, parentId: parentId, toRoot: parentId == nil),
-                    named: "Copy", service: library.actionsService, steps: steps
-                )
-            } catch {
-                sidebarState.dropErrorMessage = error.localizedDescription
-                await store.refresh()   // show any copies made before the failure
-                return
-            }
-        case .alias:
+    switch operation {
+    case .copy:
+        // Every dragged document in ONE audited copy batch: one undo step (#6543).
+        let outcome = await copyLibraryItemsIntoFolder(
+            request.bareIds, folderId: parentId, library: library, steps: steps
+        )
+        if let reason = outcome.failure {
+            sidebarState.dropErrorMessage = reason
+            await store.refresh()   // show any copies made before the failure
+            return
+        }
+    case .alias:
+        for id in request.bareIds {
             let source = sidebarFindDocument(id: id, in: store)
             let name = sidebarAliasName(source: source, targetParentId: parentId)
             // Aliasing an alias targets the ORIGINAL (no alias chains).
@@ -191,9 +189,9 @@ func sidebarApplyInsertionDropOperation(
                 await store.refresh()   // show any rows created before the failure
                 return
             }
-        case .move:
-            return
         }
+    case .move:
+        return
     }
 
     await store.refresh()
@@ -249,7 +247,10 @@ func applyLibraryItemDropOperation(
         // invokeAction path document.delete uses). The engine enforces
         // cycle/lock rules and keeps the name for cross-folder copies (Finder
         // suffixes only same-folder copies).
-        return await copyLibraryItemsIntoFolder([documentId], folderId: intoFolderId, library: library, steps: steps)
+        let outcome = await copyLibraryItemsIntoFolder(
+            [documentId], folderId: intoFolderId, library: library, steps: steps
+        )
+        return outcome.failure.map { .failed($0) } ?? .applied
 
     case .alias:
         // A real engine alias node (bookmarks surface, #2591) inside the target.
@@ -265,32 +266,6 @@ func applyLibraryItemDropOperation(
 }
 
 extension SidebarItemRow {
-    /// Option-drag copy executor for drops ONTO a folder. Thin wrapper over the
-    /// shared executor: keeps this row's error reporting and store refresh.
-    @discardableResult
-    func copyDocumentIntoFolder(documentId: String, folderId: String) async -> Bool {
-        guard let library else {
-            // #4533: was silent. A window with no library bound is a fault,
-            // not a no-op, and the user just dropped something onto a folder.
-            DragDropLog.refused(
-                "sidebar-row-copy",
-                reason: "no library bound to this window (doc \(documentId) -> folder \(folderId))"
-            )
-            return false
-        }
-        switch await applyLibraryItemDropOperation(
-            .copy, documentId: documentId, intoFolderId: folderId, library: library, steps: windowState.steps
-        ) {
-        case .applied:
-            await library.documentStore.refresh()
-            return true
-        case .failed(let reason):
-            sidebarRowLogger.error("⌥-copy failed: \(reason)")
-            sidebarState.dropErrorMessage = reason
-            return false
-        }
-    }
-
     /// ⌘⌥-drag alias executor for drops ONTO a folder.
     @discardableResult
     func aliasDocumentIntoFolder(documentId: String, folderId: String) async -> Bool {
