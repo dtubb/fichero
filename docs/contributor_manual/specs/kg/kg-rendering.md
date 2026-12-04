@@ -284,9 +284,13 @@ Three rules follow, and most of what is wrong today breaks one of them.
   knowledge-graph services send 104 hand-written paths with untyped bodies
   (`EntityService+*.swift`, `KGCurationService.swift`), and views parse metadata dictionaries
   themselves (`EntityTableRow`, `EntityStore+Authority`).
-- `kg.render.graph-is-usable-without-a-pointer` — **[GAP]** (#4464, #6779) the graph's nodes and
+- `kg.render.graph-is-usable-without-a-pointer` — **[PARTIAL]** (#4464, #6779) the graph's nodes and
   edges are reachable by keyboard and by VoiceOver, with a list of the same nodes as the
-  fallback. Today it is one drawn canvas with tap targets and nothing else.
+  fallback. Built: a List toggle on the force graph swaps the canvas for one row per name and
+  per statement (`GraphAccessibleList`), each a button that focuses the name or the statement;
+  the canvas carries one spoken label. Not built: moving between nodes on the canvas itself
+  with the arrow keys.
+  Tests: `fichero/Tests/Unit/general/Views/Library/GraphAccessibleListTests.swift`.
 
 ## Research flows (where each starts, and how many actions today)
 
