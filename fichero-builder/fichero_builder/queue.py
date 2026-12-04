@@ -626,12 +626,15 @@ def _working(handles: dict) -> int:
     return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING)
 
 
+def never_checked(x: dict, st: dict) -> bool:
+    """A `done` step whose check never starts: its lane paused, or not one of the lane's live steps (2026-12-01: 16 held it 5 h)."""
+    return st["state"] == "done" and bool(x.get("paused") or not any(st is v for v in live_steps(x)))
+
+
 def _in_flight_full(lane: dict, s: dict, workers_n: int) -> bool:
     """Steps past DONE and not landed, over every lane, at `[loop].max_in_flight`: no new step starts, one row until it falls below.
-    A `done` step whose check never starts (its lane paused, or not one of the lane's live steps) holds no place (2026-12-01: 16 held it 5 h),
+    A `done` step whose check never starts (never_checked) holds no place,
     nor does a step done for over `[loop].done_stale_hours` (one alert names those)."""
-    def never_checked(x, st):
-        return st["state"] == "done" and (x.get("paused") or not any(st is v for v in live_steps(x)))
     old = [(x["id"], st["step"]) for x in load() for st in x["steps"]
            if st["state"] in ("done", "said-done") and not never_checked(x, st) and _now() - st.get("entered_at", 0.0) > DONE_STALE_H[0] * 3600]
     n = sum(1 for x in load() for st in x["steps"] if st["state"] in PAST_DONE and not never_checked(x, st)) - len(old)
@@ -1286,7 +1289,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if moved := tree_check(lane, s, handles, procs):  # an alert to read; the step goes on: the stray write was not in its tree
             stray_alert(lane["id"], s["step"], moved)
     if s["state"] == "done" and not s.get("train_cleared") and (lane["paused"] or next((x.get("paused") for x in load() if x["id"] == lane["id"]), False)):
-        lane["paused"] = True  # manager 2026-11-02: a paused lane is never checked; its DONE head waits for `queue resume`
+        # manager 2026-11-02: a paused lane is never checked; its DONE head waits for `queue resume`. A step a train cleared is not
+        # checked again: it lands below whatever the pause (2026-12-03: three paused lanes held `cleared by train-...: lands next`)
+        lane["paused"] = True
         checked = f"{time.strftime('%Y-%m-%d')} {s.get('head', '')}"  # nothing writes a paused tree: one `git cherry` a lane a day a head, never one a tick
         if lane.get("paused_done_checked") == checked or str(lane.get("paused_done_told", ""))[:10] >= time.strftime("%Y-%m-%d"):
             return False
@@ -1365,7 +1370,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                  and not x["steps"][x["cursor"]].get("retry_of")]  # #6506 still: an alert's retry never goes before a fresh done
         # owner 2026-11-27 (lanes stay 9): a chain takes a worker only when no other chain already waits for a ladder slot; ready checks
         # wait here, in waiting_since order, instead of pinning workers in the slot wait (9 workers on 4 slots: up to 5 pinned)
-        slot_wait = [x for x in work.SLOT_WAITING if x != lane["id"]]
+        slot_wait = [x for x, w in dict(work.SLOT_WAITING).items() if x != lane["id"] and w["busy"] and not w.get("stale")]  # a file clash with a free slot holds only its own chain; a stale waiter (check_stall) none
         if free <= 0 or len(older) >= free or slot_wait:  # #6506: held HERE (one row per head), never queued FIFO in the pool
             if (told := (str(journal.STATE), lane["id"], s.get("head", ""))) not in WAIT_TOLD:  # one row per head and process: a restarted loop says it again
                 WAIT_TOLD.add(told)
@@ -2038,6 +2043,27 @@ def tree_head(lane: dict) -> str:
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
+def resume_lane(lane: dict) -> list[int]:
+    """Unpause the lane and put its blocked steps back to queued with their rounds reset; call under the queue lock, then
+    `resumed` with what it returns. Returns the issues those steps asked about."""
+    lane["paused"], unasked = False, []
+    for s in lane["steps"]:
+        if s["state"] == "blocked":
+            s.update(state="queued", rounds=0, restarts=0, why="")
+            if s.get("fix_rounds", 0) >= MAX_ROUNDS[0]:
+                s.pop("fix_rounds"), s.pop("fix_findings", None)
+            unasked += s["issues"]
+    return unasked
+
+
+def resumed(lane_id: str, unasked: list[int], gh: str = "gh", cwd=None) -> None:
+    """After `resume_lane`, outside the lock: the `queue` resume row, and the needs-your-decision label off each asked issue."""
+    journal.append("queue", lane=lane_id, step="-", state="resume", detail="")
+    for n in unasked:  # answered: the label goes (the comment stays as the record)
+        if err := _gh_quiet(gh, ["issue", "edit", str(n), "--remove-label", "needs-your-decision"], cwd):
+            journal.append("queue", lane=lane_id, step="-", state="ask-failed", detail=f"#{n} unlabel: {err}"[-300:])
+
+
 def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "") -> tuple[int, str]:
     """The manager's one verb: retry or approve re-run the step, send-back gives it to a new session with the finding,
     park leaves it, ask-owner puts it on GitHub for the owner. An action the alert does not offer is refused, with a row."""
@@ -2089,6 +2115,10 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
             return 1, f"REFUSED: {why}"
         if action == "dispatch":  # #6500: the loop runs this lane from now on, as [loop].dispatch would
             lane["dispatch"] = True
+            save(lanes)
+        unasked = None
+        if action == "resume":  # the paused-DONE alert's answer: `builder queue resume` (2026-12-03: it answered ok and left builder-fixes paused)
+            unasked = resume_lane(lane)
             save(lanes)
         if action in ("retry", "approve", "send-back"):
             # an external lane has no worker to send a step to: retry and approve re-take its snapshot; send-back waits for its done
@@ -2163,6 +2193,8 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
                 s["resume_brief"] = str(fix)
             lane["paused"] = False
             save(lanes)
+    if unasked is not None:
+        resumed(a["lane"], unasked, gh, cwd)
     if action == "ask-owner":
         ask(s["issues"], f"{a['lane']} {a['step']}", f"{a['what']} (evidence: {a['evidence']})", gh=gh, cwd=cwd)
     if action in ("send-back", "park") and lane is not None and lane.get("kind") == "external":  # the lane fixes it: tell it how to come back
@@ -2192,6 +2224,42 @@ def heartbeat_check(tick_s: float = 30.0, ticks: int = 3, now: float | None = No
     what = f"no loop tick for {int(age)} s (> {ticks} ticks of {tick_s:g} s)" if age is not None else "no loop tick in the journal"
     # ponytail: no action to answer: KeepAlive restarts a dead loop; a wedged one needs the owner (launchctl kickstart -k)
     return alert("loop", "heartbeat", what, str(journal.path()), [])
+
+
+CHECK_STALL_S = 30 * 60
+
+
+def check_stall(now: float | None = None) -> str | None:
+    """2026-12-03 16:00-18:00: no check started for two hours while 30 steps sat at `done` and the runners answered. No `checking`
+    row for CHECK_STALL_S since the later of the last one and the oldest `done` step, with a runner whose latest row is reachable,
+    is one alert per silence (a later `checking` row answers it), and a self-heal with one `check-stall-healed` row: the chains
+    waiting for a busy ladder slot no longer hold the others (marked stale; the gate in tick_lane skips them). The runners' down
+    marks are the probe's (count_slots). Returns the new alert's id, or None."""
+    t = _now() if now is None else now
+    rows = journal.read_cached(markers=(b'"checking"', b'"check-stall"', b'"alert-answer"'))
+    ts = lambda r: time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))  # noqa: E731
+    stall = lambda r: r.get("event") == "alert" and r.get("step") == "check-stall"  # noqa: E731
+    i = next((k for k in range(len(rows) - 1, -1, -1) if rows[k].get("event") == "queue" and rows[k].get("state") == "checking"), -1)
+    done_since = [s.get("entered_at", t) for x in load() for s in x["steps"]
+                  if s["state"] == "done" and not never_checked(x, s) and not s.get("train_cleared")]  # only steps that wait for a check
+    since = max(ts(rows[i]) if i >= 0 else 0.0, min(done_since, default=0.0))
+    if not done_since or t - since < CHECK_STALL_S:
+        # a check started: the last silence's alert is answered (one alert a silence, so only the last one before it can be open)
+        j = next((k for k in range(i - 1, -1, -1) if stall(rows[k])), -1) if i >= 0 else -1
+        if j >= 0 and not any(r.get("event") == "alert-answer" and r.get("id") == rows[j]["id"] for r in rows[j + 1:]):
+            journal.append("alert-answer", id=rows[j]["id"], action="check-back", ok=True, detail="a check started again")
+        return None
+    up = [n for n, r in dict(RUNNERS).items() if r.get("reachable")]
+    if not up or any(stall(r) for r in rows[i + 1:]):
+        return None  # every runner down is the runner-down alert's; this silence is already said
+    stale = [n for n, w in dict(work.SLOT_WAITING).items() if w.get("busy")]
+    for n in stale:
+        work.SLOT_WAITING.get(n, {})["stale"] = True
+    aid = alert("loop", "check-stall", f"no check started for {int((t - since) / 60)} min with {len(done_since)} step(s) done and {len(up)} "
+                f"runner(s) answering; dropped {len(stale)} slot waiter(s) from the gate", str(journal.path()), [])
+    journal.append("loop", state="check-stall-healed", alert=aid, slot_waiters=stale, runners=up,
+                   detail=f"{len(stale)} slot waiter(s) no longer hold the chains")
+    return aid
 
 
 def restart_loop(root, tick_s: float = 30.0) -> int:
@@ -3405,6 +3473,9 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
             for name in names:  # 2026-11-27: one row per listed gate dir, so a dir that runs nothing (m4 all day) is seen
                 journal.append("runner", **{**row, "runner": name, "host": name.partition(":")[0]})
                 RUNNERS[name] = {**row, "runner": name, "at": time.time()}
+                if row.get("reachable"):  # 2026-12-03: 8 of 11 stayed `down` while every Mac answered; only a ladder's run ended it
+                    check_tool._DEAD.pop(name, None)
+                    check_tool._remote_back(name)
     if not cfg.slots_from_runners:  # the count stays [check].parallel; the rows still come, every RUNNER_ROW_S
         work.SLOTS[0] = 0
         if t_now - PROBED_AT[0] >= RUNNER_ROW_S and (PROBING[0] is None or not PROBING[0].is_alive()):
@@ -3694,6 +3765,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         if root:
             reload_rules(root)  # #6589
             follow_capacity(root, workers_n, count_slots(root))
+            check_stall()  # after the probe: it reads the runners' rows
             publish_all(root, out)  # #6851
         if heartbeat:  # after a reboot the lanes' sessions come back in new panes (run.loop-launchd)
             for m in repane():
@@ -5036,19 +5108,12 @@ def main(a) -> int:
                 print(f"REFUSED: no lane {a.lane!r}")
                 return 1
             lane["paused"] = a.action == "pause"
-            unasked = []
-            if a.action == "resume":
-                for s in lane["steps"]:
-                    if s["state"] == "blocked":
-                        s.update(state="queued", rounds=0, restarts=0, why="")
-                        if s.get("fix_rounds", 0) >= MAX_ROUNDS[0]:
-                            s.pop("fix_rounds"), s.pop("fix_findings", None)
-                        unasked += s["issues"]
+            unasked = resume_lane(lane) if a.action == "resume" else []
             save(lanes)
-        journal.append("queue", lane=a.lane, step="-", state=a.action, detail="")
-        for n in unasked:  # answered: the label goes (the comment stays as the record)
-            if err := _gh_quiet(a.gh, ["issue", "edit", str(n), "--remove-label", "needs-your-decision"], a.root):
-                journal.append("queue", lane=a.lane, step="-", state="ask-failed", detail=f"#{n} unlabel: {err}"[-300:])
+        if a.action == "resume":
+            resumed(a.lane, unasked, a.gh, a.root)
+        else:
+            journal.append("queue", lane=a.lane, step="-", state=a.action, detail="")
         return 0
     if a.action == "run":
         try:

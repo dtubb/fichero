@@ -847,7 +847,7 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
     `by_file=False` (local.check.no-same-file-wait: the train is on, and its candidate merge and rungs judge two steps that share a
     file together): any free slot is taken, whatever files the running ladders hold."""
     t0, said, clashed, state = time.time(), False, False, Path(journal.STATE)
-    SLOT_WAITING.append(name)  # the queue starts no other chain while one waits here (a waiting chain pins a chain worker)
+    SLOT_WAITING[name] = {"since": t0, "busy": True}  # the queue starts no other chain while one waits here for a busy slot (it pins a chain worker)
     try:
         while True:
             with journal.Lock("ladder-pick"):  # pick and claim as one step: two chains never both see the other's slot empty
@@ -870,6 +870,9 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
                         free = (slot, lk)
                     else:
                         lk.__exit__()
+                # 2026-12-03: a chain held by a file clash while a slot was free held every other ready chain for 2 h; only a
+                # wait for a busy slot is one another chain would share
+                SLOT_WAITING[name]["busy"] = free is None
                 if free and clash:
                     free[1].__exit__()
                     free = None
@@ -887,7 +890,7 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
                 said = True
             sleep(1)
     finally:
-        SLOT_WAITING.remove(name)
+        SLOT_WAITING.pop(name, None)
     if said:
         journal.append("lock", state="acquired", name="ladder", what=f"the check of {name}", pid=os.getpid(), seconds=int(time.time() - t0))
     prev, check_tool.SLOT[0] = check_tool.SLOT[0], journal.ladder_slots(max(n, SLOTS[0] or n)).index(free[0])  # the slot's own runner first
@@ -901,7 +904,7 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
         free[1].__exit__()
 
 
-SLOT_WAITING: list = []  # the chains waiting for a ladder slot now (2026-11-27: 9 chain workers on 4 slots, up to 5 pinned waiting)
+SLOT_WAITING: dict = {}  # name -> {since, busy}: the chains waiting for a ladder slot now, busy = no slot was free at their last look (2026-11-27: 9 chain workers on 4 slots, up to 5 pinned waiting)
 
 
 _EARLY = __import__("concurrent.futures").futures.ThreadPoolExecutor(max_workers=2)  # early reviews (speed 2)
