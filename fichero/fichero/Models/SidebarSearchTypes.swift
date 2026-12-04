@@ -7,6 +7,8 @@ struct SavedSearch: Identifiable, Codable, Hashable {
     var name: String
     var query: String
     var filters: SearchFilters
+    /// The scope and Ask mode the search was saved with, as the engine stores them (`SavedSearchRun`).
+    var savedFilters: [String: String] = [:]
     var searchType: String
     var sortBy: String
     var sortDirection: String
@@ -36,6 +38,7 @@ struct SavedSearch: Identifiable, Codable, Hashable {
         name: String,
         query: String = "",
         filters: SearchFilters = SearchFilters(),
+        savedFilters: [String: String] = [:],
         searchType: String = "hybrid",
         sortBy: String = "relevance",
         sortDirection: String = "desc",
@@ -49,6 +52,7 @@ struct SavedSearch: Identifiable, Codable, Hashable {
         self.name = name
         self.query = query
         self.filters = filters
+        self.savedFilters = savedFilters
         self.searchType = searchType
         self.sortBy = sortBy
         self.sortDirection = sortDirection
@@ -226,4 +230,32 @@ struct WorkflowSidebarItem: Identifiable, Codable, Hashable {
     /// (nil) means yes: losing a control is worse than offering one the
     /// engine may ignore, and the engine remains the enforcement point.
     var canOverrideModel: Bool { acceptsModelOverride ?? true }
+}
+
+// MARK: - How a saved search runs
+
+/// The scope and Ask mode a saved search was saved with. The engine keeps them in the search's `filters` map; a search
+/// saved before they were kept has none and runs as This Project with Ask on.
+struct SavedSearchRun: Equatable {
+    var scope: SearchScope = .project
+    var folderId: String?
+    var ask = true
+
+    init(scope: SearchScope = .project, folderId: String? = nil, ask: Bool = true) {
+        self.scope = scope
+        self.folderId = folderId
+        self.ask = ask
+    }
+
+    init(filters: [String: String]) {
+        scope = filters["scope"].flatMap(SearchScope.init(rawValue:)) ?? .project
+        folderId = filters["folder_id"]
+        ask = filters["ask"] != "false"
+    }
+
+    var filters: [String: String] {
+        var map = ["scope": scope.rawValue, "ask": ask ? "true" : "false"]
+        if let folderId { map["folder_id"] = folderId }
+        return map
+    }
 }

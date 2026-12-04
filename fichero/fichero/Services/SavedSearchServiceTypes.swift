@@ -6,6 +6,7 @@ import Foundation
 struct SavedSearchAPI: Codable, Identifiable {
     let id: String
     let query: String
+    let name: String?
     let isSmartSearch: Bool
     let filters: [String: String]?
     let searchType: String
@@ -18,6 +19,7 @@ struct SavedSearchAPI: Codable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id
         case query
+        case name
         case isSmartSearch = "is_smart_search"
         case filters
         case searchType = "search_type"

@@ -195,11 +195,11 @@ final class ToolbarSearchRoutingTests: XCTestCase {
 
         // #4116/#4117 UI halves: the explicit submit compiles in Ask mode
         // (the default) and searches raw text in Keyword mode; saved
-        // searches always compile; re-run paths call runTransientSearch
+        // searches compile as they were saved (`SavedSearchRun.ask`); re-run paths call runTransientSearch
         // without it. The compiled query AND any compilation failure render
         // in the results bar — AI = instrument, nothing hidden.
         XCTAssertTrue(actionsSource.contains("runTransientSearch(route.query, compile: searchFieldMode == .ask)"))
-        XCTAssertTrue(resultsSource.contains("runTransientSearch(query, compile: true)"))
+        XCTAssertTrue(resultsSource.contains("runTransientSearch(query, compile: run.ask)"))
         XCTAssertTrue(resultsSource.contains("store.searchStats?.compiledQuery"))
         XCTAssertTrue(resultsSource.contains("store.searchStats?.compilationError"))
     }

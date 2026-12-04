@@ -121,9 +121,20 @@ extension ContentView {
         libraryToolbarState.searchIsActive = true
         libraryToolbarState.userChoseSortDuringSearch = false
         transientSearchLimit = Self.transientSearchPageSize
-        // Saved searches are library-wide; never inherit a stale folder scope.
-        transientSearchTargets = SearchScopeTargets()
-        transientSearchScope = .project
+        // Run as it was saved: its scope (a node scope names its node) and its Ask mode.
+        let run = SavedSearchRun(filters: search.savedFilters)
+        var targets = SearchScopeTargets()
+        if let folderId = run.folderId {
+            let node = TransientSearchFolder(id: folderId, name: search.name)
+            switch run.scope {
+            case .page: targets.page = node
+            case .document: targets.document = node
+            case .folder: targets.folder = node
+            case .project, .everywhere: break
+            }
+        }
+        transientSearchTargets = targets
+        transientSearchScope = targets.effective(run.scope)
         // Apply the search's stored parameters (#4112/S8) — for THIS run and
         // the re-runs that belong to it (Load More, an options change, a
         // re-sort), never beyond them. A saved fulltext search used to leave
@@ -137,7 +148,7 @@ extension ContentView {
         transientSearchSortBy = search.sortBy
         transientSearchSortDirection = search.sortDirection
         Task { @MainActor in
-            await runTransientSearch(query, compile: true)
+            await runTransientSearch(query, compile: run.ask)
         }
     }
 
@@ -322,6 +333,11 @@ extension ContentView {
             _ = try await library.savedSearchService.saveSearch(
                 query: query,
                 isSmartSearch: true,
+                filters: SavedSearchRun(
+                    scope: transientSearchScope,
+                    folderId: transientSearchTargets.engineFolderId(for: transientSearchScope),
+                    ask: searchFieldMode == .ask
+                ).filters,
                 searchType: transientSearchType,
                 sortBy: transientSearchSortBy,
                 sortDirection: transientSearchSortDirection

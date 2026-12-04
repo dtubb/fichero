@@ -3025,6 +3025,7 @@ class Database(DatabaseEmbeddingMixin):
         return SavedSearch(
             id=doc.id,
             query=query,
+            name=attrs.get("name"),
             is_smart_search=bool(attrs.get("is_smart_search", True)),
             filters=attrs.get("filters"),
             search_type=str(attrs.get("search_type", "hybrid")),
@@ -4878,6 +4879,7 @@ class Database(DatabaseEmbeddingMixin):
         )
         attributes.update({
             "query": saved.query,
+            "name": saved.name,
             "filters": saved.filters,
             "is_smart_search": saved.is_smart_search,
             "search_type": saved.search_type,
@@ -4887,8 +4889,8 @@ class Database(DatabaseEmbeddingMixin):
             "folder_path": saved.folder_path,
         })
 
-        doc = existing or Document(id=saved.id, name=saved.query)
-        doc.name = saved.query
+        doc = existing or Document(id=saved.id, name=saved.name or saved.query)
+        doc.name = saved.name or saved.query
         doc.node_kind = _SAVED_SEARCH_NODE_KIND
         doc.doc_type = DocType.folder
         doc.prototype_key = _SAVED_SEARCH_PROTOTYPE_KEY

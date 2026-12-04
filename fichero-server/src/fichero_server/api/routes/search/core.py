@@ -1868,6 +1868,7 @@ class SavedSearchCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     query: str = Field(min_length=1)
+    name: Optional[str] = Field(default=None, min_length=1)  # shown in the sidebar; the query when absent
     is_smart_search: bool = True
     filters: Optional[dict] = None
     search_type: str = "hybrid"
@@ -1882,6 +1883,7 @@ class SavedSearchResponse(BaseModel):
 
     id: str
     query: str
+    name: Optional[str] = None
     is_smart_search: bool
     filters: Optional[dict]
     search_type: str
@@ -1909,6 +1911,7 @@ def _saved_search_response(saved: SavedSearch) -> SavedSearchResponse:
     return SavedSearchResponse(
         id=saved.id,
         query=saved.query,
+        name=saved.name,
         is_smart_search=saved.is_smart_search,
         filters=saved.filters,
         search_type=saved.search_type,
@@ -1929,6 +1932,7 @@ def save_search_impl(db: Database, request: SavedSearchCreate, *, actor: Any = "
     """
     saved = SavedSearch(
         query=request.query,
+        name=request.name,
         is_smart_search=request.is_smart_search,
         filters=request.filters,
         search_type=request.search_type,
@@ -1982,6 +1986,7 @@ class SavedSearchUpdate(BaseModel):
     """Request to update saved search properties."""
 
     query: Optional[str] = None
+    name: Optional[str] = Field(default=None, min_length=1)
     is_smart_search: Optional[bool] = None
     filters: Optional[dict] = None
     search_type: Optional[str] = None
@@ -2016,6 +2021,8 @@ def update_saved_search_impl(
     # Update fields
     if request.query is not None:
         saved.query = request.query
+    if request.name is not None:
+        saved.name = request.name
     if request.is_smart_search is not None:
         saved.is_smart_search = request.is_smart_search
     if request.filters is not None:
@@ -2076,6 +2083,7 @@ def duplicate_saved_search_impl(
     # Create a new saved search with same properties but different ID and modified name
     new_saved = SavedSearch(
         query=original.query,
+        name=original.name,
         is_smart_search=original.is_smart_search,
         filters=original.filters,
         search_type=original.search_type,
@@ -2259,6 +2267,7 @@ class SavedSearchUpdateParams(BaseModel):
 
     search_id: str
     query: Optional[str] = None
+    name: Optional[str] = Field(default=None, min_length=1)
     is_smart_search: Optional[bool] = None
     filters: Optional[dict] = None
     search_type: Optional[str] = None
@@ -2373,6 +2382,7 @@ def _action_update_saved_search(
     before = _snap_saved_search(existing)
     request = SavedSearchUpdate(
         query=params.query,
+        name=params.name,
         is_smart_search=params.is_smart_search,
         filters=params.filters,
         search_type=params.search_type,
