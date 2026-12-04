@@ -5143,11 +5143,12 @@ The manager:
   0.5. Test: an owed test in fichero-builder/tests/test_loop.py (each class leaves a row and no alert).
   (#6589) → #6893
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
-- `local.scale.inherited-red-blocks-no-lane` [GAP] — a test the lane did not change that is red on its base and on its
+- `local.scale.inherited-red-blocks-no-lane` [OK] — a test the lane did not change that is red on its base and on its
   head is not the lane's: the check goes on, the test is put on a known-reds list with one issue, and the entry ends
-  when the land branch is green for it. Today one red test on the land branch reds every lane's green run. Test: an
-  owed test in fichero-builder/tests/test_build_check.py (a base-red test in an unchanged file leaves the lane green
-  and one known-red row). (#6856) → #6894
+  when the land branch is green for it. Today one red test on the land branch reds every lane's green run. Test:
+  `fichero-builder/tests/test_known_reds.py::test_an_unchanged_test_red_on_base_and_head_is_listed_with_one_issue_and_the_rung_is_green`
+  (a base-red test in an unchanged file leaves the lane green and one known-red row) and
+  `::test_the_trains_whole_run_leaves_listed_reds_out_and_ends_an_entry_once_it_passes`. (#6856) → #6894
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
 
 Cheap models:
