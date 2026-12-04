@@ -6,6 +6,7 @@ import contextlib
 import fcntl
 import json
 import os
+import shutil
 import threading
 import time
 from dataclasses import dataclass
@@ -215,3 +216,55 @@ def place(machines, rows: dict, kind: str, now: float, history=(), exclude=(), l
         m = min(fit, key=lambda f: f[:3])[3]
         return m, f"every runner {kind} slot busy: waits on {m.name}{tail}"
     return None, note or "no runner declared in [machines]"
+
+
+def _last(event: str) -> dict | None:
+    rows = [r for r in journal.read_cached(markers=(f'"event": "{event}"'.encode(),)) if r.get("event") == event]
+    return rows[-1] if rows else None
+
+
+CAPACITY_EVERY_S = 60
+
+
+def capacity(machines, rows: dict, waiting_n: int, now: float, land_load: float | None) -> dict | None:
+    """One `capacity` row a minute (None sooner): per Mac its check and build slots running / declared, load per core and free GB,
+    and how many steps and proofs wait for a slot. The land Mac's load is `land_load` (its raw load average) over its cores."""
+    if (last := _last("capacity")) and now - last.get("at", 0) < CAPACITY_EVERY_S:
+        return None
+    macs = {}
+    for m in machines:
+        if m.role == "land":
+            per_core = None if land_load is None else land_load / max(1, m.cores)
+            free = shutil.disk_usage(m.work_root).free / 2**30 if os.path.isdir(m.work_root) else None
+        else:
+            row = _row(m, rows, now) or {}
+            per_core = row["load"] / max(1, row.get("cores") or m.cores) if "load" in row else None
+            free = row.get("free_gb")
+        macs[m.name] = {"check": running(m, "check"), "check_slots": m.check_slots, "build": running(m, "build"),
+                        "build_slots": m.build_slots, "load_per_core": None if per_core is None else round(per_core, 2),
+                        "free_gb": None if free is None else round(free, 1)}
+    return journal.append("capacity", at=now, waiting=waiting_n, macs=macs)
+
+
+def capacity_line(rows) -> str:
+    """The status text's line from the latest `capacity` row: `imac 1/5+0/2 ...` (checks+builds running / declared); "" when none."""
+    last = next((r for r in reversed(rows) if r.get("event") == "capacity"), None)
+    if last is None:
+        return ""
+    macs = ", ".join(f"{n} {v['check']}/{v['check_slots']}+{v['build']}/{v['build_slots']}" for n, v in last["macs"].items())
+    return f"slots (checks+builds): {macs}; {last['waiting']} waiting"
+
+
+IDLE_WAIT_S = 600  # local.throughput.idle-while-waiting-is-a-row: a wait this long while a runner is under half its slots
+
+
+def idle_while_waiting(machines, waiting: list, now: float) -> dict | None:
+    """One `idle-while-waiting` row per IDLE_WAIT_S when something ({what, since, why}) has waited that long for a slot while a
+    runner runs under half its check slots: it names what waited, the idle runners and why nothing was placed. None otherwise."""
+    long = [w for w in waiting if now - w["since"] >= IDLE_WAIT_S]
+    idle = sorted(m.name for m in machines if m.role == "runner" and running(m, "check") < m.check_slots / 2)
+    if not long or not idle or ((last := _last("idle-while-waiting")) and now - last.get("at", 0) < IDLE_WAIT_S):
+        return None
+    return journal.append("idle-while-waiting", at=now, idle=idle,
+                          waited="; ".join(f"{w['what']} {int(now - w['since']) // 60} min" for w in long),
+                          why="; ".join(dict.fromkeys(w.get("why") or "no reason recorded" for w in long)))
