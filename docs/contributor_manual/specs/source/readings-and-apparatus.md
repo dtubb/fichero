@@ -334,7 +334,7 @@ Readings
   under the old kind) and `tests/unit/workflows/test_text_outputs_are_readings.py::test_clean_text_writes_a_correction_of_the_transcription_as_written`,
   `::test_a_historical_preset_saves_a_reading_of_its_kind`,
   `::test_a_saved_analyze_step_that_still_names_normalized_text_writes_a_transcription_at_a_level`.
-- `source.reading.abbreviation-markup-parsed` — **[PARTIAL]** (#5651; pinned by `tests/unit/api/test_names_read_expanded_text.py::test_no_markup_reaches_spacy`) a corpus's abbreviation markup in a
+- `source.reading.abbreviation-markup-parsed` — **[OK]** (#5651; pinned by `tests/unit/api/test_names_read_expanded_text.py::test_no_markup_reaches_spacy`) a corpus's abbreviation markup in a
   line's text (`dha$.dicha`, `Parq.$^l$.Parroquial`, `$ant:Miguel`, `le:$-`; PAGE `custom` `abbrev
   {offset; length; expansion}`) is read into the line as written (markup gone, abbreviation kept:
   `dha`) and expanded (`dicha`) by `formats/abbreviation_markup.py`. Names and statements (the NLP draft
@@ -358,7 +358,7 @@ Readings
   was made from if it has one.
 - `source.reading.author-and-guideline` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_a_reading_names_its_author_not_only_the_kind_of_author`) a reading names its author (person, or model and
   run) and any guideline it follows.
-- `source.reading.corrections-are-new` — **[PARTIAL]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_a_correction_names_its_target_and_leaves_its_text_alone`) a correction is a new reading that names what it
+- `source.reading.corrections-are-new` — **[PARTIAL]** (#4934, #5153; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_a_correction_names_its_target_and_leaves_its_text_alone`) a correction is a new reading that names what it
   corrects.
   **And it counts (#5175, 2026-09-28):** a person's correction outranks the reading it names, basis
   `correction`; a chain leaves its last link; ⌘Z brings the corrected reading back; a choice still
