@@ -3504,9 +3504,10 @@ def pick_rungs(all_rungs: list, cfg: Config, tree) -> list:
     return [(n, have[n]) for n in names]
 
 
-def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintainer: bool = False, approve_weakened: bool | tuple = False,
-                approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "") -> dict:
-    cfg = load(pinned)
+def pinned_checks(root, since: str, head: str, cfg: Config, pinned, protected_ids=(), maintainer: bool = False,
+                  approve_weakened: bool | tuple = False, approve_pinned_new: bool = False) -> tuple[list[str], str, tuple]:
+    """The ladder's pinned-checks rung without a scratch tree: (the refusals, what an approve or a maintainer batch let through, the
+    stricter files kept as head's). Shared by `_run_ladder` and the worker's DONE prediction (run.predict_red, #6874)."""
     stricter = stricter_files(root, since, head, cfg, pinned, rows=True)
     bad = [b for b in pinned_violations(root, since, head, cfg, pinned) if b.split(": ", 1)[0] not in stricter]
     noted = ""
@@ -3534,6 +3535,13 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
     if weak := [w for w in weak if w not in excused]:
         bad.append(f"the diff deletes or weakens existing tests ({', '.join(weak[:5])})")
     bad += [f"the diff rewrites the item's own acceptance ({h})" for h in acceptance_changed(root, since, head, cfg, protected_ids)[:8]]
+    return bad, noted, tuple(stricter)
+
+
+def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintainer: bool = False, approve_weakened: bool | tuple = False,
+                approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "") -> dict:
+    cfg = load(pinned)
+    bad, noted, stricter = pinned_checks(root, since, head, cfg, pinned, protected_ids, maintainer, approve_weakened, approve_pinned_new)
     if bad:
         r = {"name": "pinned-checks", "argv": [], "exit_code": 1, "ok": False, "timed_out": False, "seconds": 0,
              "stdout_tail": "", "stderr_tail": "\n".join(bad) + "\nneeds-maintainer"}

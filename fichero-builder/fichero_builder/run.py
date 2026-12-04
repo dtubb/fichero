@@ -130,18 +130,23 @@ def merge_refusal(worktree, pinned, head: str = "HEAD") -> str:
 
 
 def predict_red(root, worktree, head: str, pinned) -> str:
-    """The cheap rungs of the ladder over `head` from the run's pinned copy (queue.precheck: guards, contract-current, since-guards) and ruff
-    on the changed Python files; "" when green. The pinned copy is passed so this unjailed-looking call never makes one. Only a prediction:
+    """The cheap rungs of the ladder over `head` from the run's pinned copy (pinned-checks and diff-bound first, then queue.precheck: guards,
+    contract-current, since-guards) and ruff on the changed Python files; "" when green. The pinned copy is passed so this unjailed-looking call never makes one. Only a prediction:
     the ladder still runs every rung. The precheck also runs `ready` and the since-guards (SwiftLint --since); with those green, the
     changed test files run as the unit rung runs them."""
     from fichero_builder import check_tool, queue
     if merge := merge_refusal(worktree, pinned, head):
         return merge
+    cfg = check_tool.load(pinned)
+    want, base, names = queue.changed_files(worktree, head, cfg)
+    if want and base:  # local.perf.cheap-rungs-at-done (#6874): pinned-checks and diff-bound, told in the worker's own turn
+        if bad := check_tool.pinned_checks(worktree, base, want, cfg, pinned)[0]:
+            return ("pinned-checks:\n" + "\n".join(bad))[-3000:]
+        if not (d := check_tool.diff_bound(worktree, base, want, cfg)).get("ok"):
+            return (d.get("stderr_tail") or "diff-bound: red").strip()[-3000:]
     rc, said = queue.precheck(root, worktree, head, str(pinned))
     if rc == 2:
         return ""  # a setup problem (no merge base), not the worker's code: the ladder judges
-    cfg = check_tool.load(pinned)
-    _, _, names = queue.changed_files(worktree, head, cfg)
     tests = [n for n in names if n.endswith(".py") and any(fnmatch.fnmatch(Path(n).name, g) for g in cfg.test_globs)]
     names = [n for n in names if n.endswith(".py")]
     lint = subprocess.run(["ruff", "check", "--", *names], cwd=worktree, capture_output=True, text=True) if names else None
