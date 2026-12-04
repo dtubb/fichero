@@ -167,6 +167,18 @@ def test_the_console_counts_waiting_and_landed_per_hour_by_area(world):
     assert console.status(rows, lanes)["by_area"]["docs"]["waiting"] == 1
 
 
+def test_a_step_that_waits_not_yet_due_has_its_area_saved_and_its_diff_read_once(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(**AREAS_ON))
+    calls = []
+    t.fake.procs.area_of = lambda head: (calls.append(head), "other")[1]
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=queue._now())
+    queue.save(lanes)
+    assert queue._pick_train("", t.fake.procs) is None and queue._pick_train("", t.fake.procs) is None, "one step, min_steps 3: not due"
+    st = queue.load()[0]["steps"][0]
+    assert st["train_area"] == "other" and st["train_area_head"] == "h1" and calls == ["h1"]
+
+
 def test_a_tick_with_no_dead_train_does_not_rewrite_the_lanes_file(world, monkeypatch):
     t = Trained(*world, ["1", "2"])
     saves = []
