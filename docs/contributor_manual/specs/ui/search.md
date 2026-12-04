@@ -189,6 +189,8 @@ the text are the search field's with This Folder, which ranks and shows the pass
 Today nothing: the results stay and the sidebar shows another folder selected (clicking the same folder again, changing
 project, Escape and emptying the field do end it). **Recommendation:** with This Folder the search runs again in the
 new folder; with a wider scope the search ends and the folder shows; Back returns to the results.
+**Answered 2026-12-03 by the owner (#7206):** the recommendation holds, and This Selection follows the sidebar the same
+way; leaving returns to the folder as it was. Section S holds the lines.
 
 ### 8. Is Everywhere offered before a search across projects exists?
 
@@ -878,6 +880,55 @@ The graph's own search lines are section D and `kg.search.one-field`, `kg.search
 - `search.scale.one-read-per-result-page` — **[GAP]** (#6898; engine) a search reads the database once for its page of results, not two or three times for each candidate. Test to write: a case that counts the reads, in test_search_reads_only_the_rows_it_needs.py in `fichero-server/tests/unit/search/`.
 - `search.field.typing-redraws-the-field-only` — **[GAP]** (#6914; app) a key typed in the search field redraws the field, not the window's root view; today the text is state of the root view. Test to write: ToolbarSearchTextIsNotRootStateTests.swift in `fichero/Tests/Unit/general/Views/Shell/`.
 
+### S. Search mode: the scope, the view it keeps, smart folders in the Inspector, hits in every view (added 2026-12-03, #7206)
+
+The owner's direction of 2026-12-03 (#7206), read against the code the same day. The kinds of search (Ask, Keyword,
+segment, graph, metadata) are out of scope here; their spec is filed separately, and the lines below name a kind only as
+a field a smart folder keeps. The field's placement beside the Inspector toggle, so it shows with the Inspector closed,
+is `search.always-visible` (#6729, Step 2.1); closing the Inspector during a search crashing is #7202.
+
+**What is settled, with what the spec decides where the direction leaves it open:**
+
+- **Scope.** The menu offers four: This Project (the default), This Folder, This Selection, All Projects. This Page and
+  This Document are This Selection when one page or one document is selected, and the field names it so ("Search this
+  page"). All Projects is shown only when a search across projects exists (question 8, `search.all-libraries-fanout`).
+  A scope chosen stays for the window until the person chooses another. This Folder and This Selection follow the
+  sidebar: choosing another folder or other rows there runs the search again on them (question 7, answered). Selecting
+  rows among the results never changes the scope: those rows are the results.
+- **Search mode.** Submitting a search enters search mode, as clicking a folder enters that folder's view. Search mode
+  keeps its own view, one per window, beside the window's one folder view (the owner's rule of 2026-08-09, one view mode
+  per window, stands for folders): List the first time, and whatever the person last chose in search mode after that,
+  kept with the window across relaunch. The Items list shows in search mode even when it was hidden. Leaving search mode
+  (Escape, the field's ⓧ, an emptied field, clicking the folder that was showing, choosing a folder with This Project or
+  All Projects) returns to the folder as it was: the same folder selected, its view, the Items list shown or hidden as
+  it was, the same rows selected.
+- **Smart folders.** Save as Smart Folder, in the field's menu and the results header's menu, saves the words, the
+  scope, the kind and the narrowings as a smart folder at the top of the project's list, its name ready to type. A saved
+  This Folder or This Selection keeps the rows it had; it does not follow the sidebar. Selecting a smart folder runs it
+  in search mode and shows its search in the Inspector; an edit there shows its results at once and is kept only by
+  Save.
+- **Hits.** Opening a result marks the segments that matched on the Source page, in the Reader, in the Inspector and in
+  the segments view; Find Next (⌘G) and Find Previous (⇧⌘G) step through them; ending the search clears every mark.
+  ⌘G is Find Next by the ruling in `menus.edit.segments-submenu` (`ui/menus-and-commands.md`), which moves Make Region
+  from Lines to ⌥⌘G.
+
+- `search.scope.default-is-the-project-and-a-choice-stays` — **[PARTIAL]** (#7206; app) a search starts in This Project, and a scope the person chooses from the menu stays for the window's next searches until they choose another. Built: This Project is the default (`fichero/fichero/Views/Library/Search/SearchScopeTargets.swift:36`). Not built: the Settings key `search.defaultScopeIsFolder` makes This Folder the default instead (`fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:70`), and each submission sets the scope back to that default, so a choice lasts one search (`fichero/fichero/Views/Shell/ContentView/Actions/ContentView+ActionsImport.swift:79`). The key goes; the menu is the choice. Test to write: SearchScopeChoiceStaysTests.swift in `fichero/Tests/Unit/general/Views/Library/`.
+- `search.scope.four-choices` — **[PARTIAL]** (#7206; app) the scope menu offers This Project, This Folder, This Selection and All Projects. This Selection searches the rows selected in the sidebar or the Items list, and is named for what it holds: "Search this page" for one page, "Search this document" for one document, "Search 3 items" for several. All Projects follows `search.scope.everywhere-only-when-it-is`. Built: Project, Folder, Page and Document, and Everywhere sending This Project's call (`fichero/fichero/Views/Library/Search/SearchScope.swift:6`). Not built: a selection of several rows as a scope, and Page and Document folded into it. Test to write: SearchScopeSelectionTests.swift in `fichero/Tests/Unit/general/Views/Library/`.
+- `search.scope.follows-the-selection` — **[GAP]** (#7206; app) This Folder and This Selection are read from the sidebar when the search runs and again each time the sidebar's selection changes in search mode, which runs the search again on the new rows; the field's placeholder follows the selection before a search too. Rows selected among the results are not the scope. Today the folder, page and document are captured once at submit (`fichero/fichero/Views/Shell/ContentView/Actions/ContentView+ActionsImport.swift:51`). The folder half is `search.scope.a-new-folder-reruns-or-ends-it`. Test to write: SearchScopeFollowsSelectionTests.swift in `fichero/Tests/Unit/general/Views/Shell/`.
+- `search.scope.the-field-names-it` — **[PARTIAL]** (#7206; app) the field shows the scope it will search while it is empty and while it holds words: empty, as its placeholder; with words, as a scope label at the field's leading edge ("This Folder: Letters") that opens the scope menu. Built: the placeholder (`fichero/fichero/Views/Library/Search/ToolbarSearchField.swift:53`). Not built: the label, so the scope is hidden once a word is typed. Test to write: SearchFieldNamesItsScopeTests.swift in `fichero/Tests/Unit/general/Views/Library/`.
+- `search.mode.items-list-always-shows` — **[GAP]** (#7206; app) entering search mode shows the Items list when it was hidden, and leaving puts it back as it was. Today a search does not call `setLibraryPaneVisible` (`fichero/fichero/Views/Shell/ContentView/Actions/ContentView+ActionsUI.swift:144`), so with the Items list hidden the results are not on screen. Test to write: SearchModeShowsItemsTests.swift in `fichero/Tests/Unit/general/Views/Shell/`.
+- `search.mode.keeps-its-own-view` — **[GAP]** (#7206; app) search mode has one view per window, kept with the window (scene storage) and apart from the window's folder view: List the first time, with each row's matching text (`search.results.hit-facts-in-every-view`); Table, Icons, Columns, Timeline or any other view the person picks in search mode is the view the next search opens in, and the folder view is unchanged by it. Today a search shows the results in whichever view the folder had (`viewDisplayMode` is not touched by `runToolbarSearch`), and the per-folder view code in `fichero/fichero/Views/Shell/ContentView/ContentView+Persistence.swift:203` (`displayMode(for:)`, `saveDisplayMode`, `forgetDisplayMode`, the `folderViewDisplayModes` scene key) has no caller and goes in the same step. Test to write: SearchModeViewTests.swift in `fichero/Tests/Unit/general/Views/Shell/`.
+- `search.mode.breadcrumb-says-search-scope-and-query` — **[PARTIAL]** (#7206; app) in search mode the toolbar's breadcrumb reads Search, then the scope, then the words ("Search › This Folder: Letters › “juan de”"), in place of the folder's path. Built: the results header names the count, the words and the scope (`fichero/fichero/Views/Shell/ContentView/ContentView+SearchResultsBar.swift:199`). Not built: the breadcrumb, which shows the library's name and the selection only (`fichero/fichero/Views/Shell/ContentView/ContentView+Toolbar.swift:367`). Test to write: SearchModeBreadcrumbTests.swift in `fichero/Tests/Unit/general/Views/Shell/`.
+- `search.mode.leaving-restores-the-folder-view` — **[GAP]** (#7206; app) leaving search mode returns to the folder as it was before the search: the same sidebar row selected, its view, the Items list shown or hidden, the same rows selected. Today a search clears the sidebar's selection and the selected rows (`fichero/fichero/Views/Shell/ContentView/Actions/ContentView+ActionsImport.swift:82`) and ending it restores neither (`fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:396`). Test to write: SearchModeLeaveRestoresTests.swift in `fichero/Tests/Unit/general/Views/Shell/`.
+- `search.saved.one-action-saves-a-smart-folder` — **[PARTIAL]** (#7206, #4114; app) Save as Smart Folder, in the field's menu and the results header's menu, saves the search with its words, scope, kind and narrowings (`search.saved.keeps-scope-and-filters`) as a smart folder at the top of the project's list, selected, its name in an edit field with the words as the first name. Built: Save Search in both menus saves a row (`fichero/fichero/Views/Library/Search/SearchFieldOptionsMenu.swift:94`, `fichero/fichero/Views/Library/Search/ToolbarSearchField.swift:118`). Not built: the name, the row selected for naming, and the words "Save as Smart Folder". Test to write: SaveAsSmartFolderTests.swift in `fichero/Tests/Unit/general/Views/Shell/`.
+- `search.saved.edited-in-the-inspector` — **[GAP]** (#7206, #4114; app) selecting a smart folder runs its search in search mode and shows a Smart Folder section in the Inspector: its name, its words, its scope (naming the folder or the rows a saved This Folder or This Selection holds), its kind and its narrowings as tokens. An edit there runs the search again at once; Save keeps it, as an audited, undoable change (`search.saved.every-change-is-audited`), Revert puts back what was saved, and leaving the smart folder with an edit not saved asks which. Today no Inspector view reads a saved search (no `SavedSearch` under `fichero/fichero/Views/Inspector/` but the entity menu's Save Mentions), and a click runs it as This Project with Ask on (`search.saved.keeps-scope-and-filters`). Test to write: SmartFolderInspectorTests.swift in `fichero/Tests/Unit/general/Views/Inspector/`.
+- `search.hits.name-their-segments` — **[PARTIAL]** (#7206, #7203; engine) every text hit names the segments it matched, as a typed `segment_ids` field on each of its excerpts in the contract: transcript, reading and claim hits alike. Built: a page tied to a claim's source anchor carries `metadata["segment_ids"]` (`fichero-server/src/fichero_server/api/routes/search/core.py:791`). Not built: the typed field, and every other hit. Test to write: test_search_hit_names_its_segments.py in `fichero-server/tests/unit/search/`.
+- `search.hits.source-page-marks-the-segments` — **[PARTIAL]** (#7206, #7203; app) opening a result marks each matched segment's box on the Source page in a search-hit style, distinct from the selection and from a claim's source wash and readable on any page (#7200), the current hit stronger. Built: the matched passage lights as the entry wash through the Reader's selection seam (`fichero/fichero/Views/Shell/ContentView/ContentView+SelectionAndDetailEvents.swift:202`, `fichero/fichero/Views/Preview/ImageViewer/Regions/DocumentOverlay.swift:121`), the same wash a claim's source uses, on words, not segment boxes. Test to write: SourcePageSearchHitMarksTests.swift in `fichero/Tests/Unit/general/Views/Preview/`.
+- `search.hits.inspector-marks-the-segments` — **[GAP]** (#7206, #7203; app) with a result open, the Inspector's segments for that page mark the matched ones in the same search-hit style, the current one stronger. Today only the Reader reads the search's hits (`ReaderSearchMatchState`; `fichero/fichero/Models/ReaderSearchMatchState.swift`). Test to write: InspectorSearchHitMarksTests.swift in `fichero/Tests/Unit/general/Views/Inspector/`.
+- `search.hits.segments-view-shows-the-hits` — **[GAP]** (#7206, #7203; app) with a result open, the segments view is filtered to the matched segments by a Search Hits facet in its filter bar (`source.editor.segments-list-has-a-filter-bar`), on while the search is up; the person can turn it off to see every segment, and the facet says how many. Test to write: SegmentsSearchHitsFacetTests.swift in `fichero/Tests/Unit/general/Views/Source/`.
+- `search.hits.next-and-previous` — **[GAP]** (#7206, #7203; app) Edit › Find › Find Next (⌘G) and Find Previous (⇧⌘G) move the current hit through the open item's hits in reading order, onto the next page at a page's last hit, and every view's mark follows. Today ⌘G is Make Region from Lines (`fichero/fichero/App/Menus/FocusedCommands/SegmentMenuCommands.swift:158`) and ⇧⌘G shows or hides the Items list (`fichero/fichero/App/Menus/ViewMenuPaneSections.swift:45`); `menus.edit.segments-submenu` keeps ⌘G for Find Next and moves the group command to ⌥⌘G, and `menus.chords-are-standard-mac` keeps the standard Find pair. The Reader's own find bar keeps its Next and Previous (`reader.highlight.search-hits-all-lit`). Test to write: SearchHitStepTests.swift in `fichero/Tests/Unit/general/Views/Shell/`.
+- `search.hits.clear-with-the-search` — **[PARTIAL]** (#7206, #7203; app) ending the search clears every search-hit mark: the Reader's, the Source page's, the Inspector's, and the segments view's facet. Built: the Reader's hits clear when no result is open (`fichero/fichero/Views/Shell/ContentView/ContentView+SelectionAndDetailEvents.swift:214`; `reader.highlight.search-hits-all-lit`). Not built: the other three, which do not exist yet. Test to write: SearchHitMarksClearTests.swift in `fichero/Tests/Unit/general/Views/Shell/`.
+
 ## What the person sees
 
 The screen as intended. What is not built yet is tagged on its line above.
@@ -1066,6 +1117,8 @@ same subject and stay where they are; a change to one is made there.
   bars); #4099, #5293 (sidebar filter); #4745, #4768 (graph tables); #6770 (graph search); #5035, #5036, #3091
   (explore).
 - **To file:** one issue for `search.acl.every-search-route-filters` (finding 13), which cites #4604 until then.
+- **Stage 4 (#7206, 2026-12-03):** one issue for each of Steps 4.1 to 4.6, in milestone `search`, each citing #7206;
+  Steps 4.1, 4.5 and 4.6 close #7203 together. #7206 has no milestone; it stays open until the six issues are filed.
 
 ## Build order
 
@@ -1092,6 +1145,8 @@ line here still cites. Engine tests sit under `fichero-server/tests/`, Swift tes
 12. Steps 1.10 and 1.11: statement search, who, what, where, when.
 13. Steps 1.8 and 1.9: chat's answers, then Ask's answer above the rows.
 14. The rest of Stage 2 (2.3 to 2.11), then Steps 1.14 and 1.15.
+15. Stage 4 (#7206, added 2026-12-03): Step 4.1 with Step 3.2; Steps 4.2 and 4.3 after Step 3.5; Step 4.4 after
+    Step 3.10; Steps 4.5 and 4.6 after Step 2.2.
 
 ### Stage 1 — The review's fixes: correct, then fast, then honest
 
@@ -1300,9 +1355,50 @@ line here still cites. Engine tests sit under `fichero-server/tests/`, Swift tes
 - Depends on: 1.3
 - Size: M
 
+### Stage 4 — Search mode, smart folders in the Inspector, hits in every view (#7206)
+
+Section S's lines, one landing a step. Each step's issue is to be filed in milestone `search`, citing #7206; until then
+the step cites #7206.
+
+#### Step 4.1 — Every text hit names its segments, as a typed field (#7206, #7203)
+- Behaviours: `search.hits.name-their-segments`
+- Tests: `test_search_hit_names_its_segments.py` in fichero-server/tests/unit/search/ (to write)
+- Depends on: 3.2
+- Size: S
+
+#### Step 4.2 — The scope: four choices, This Project first, a choice stays, it follows the sidebar, the field names it (#7206)
+- Behaviours: `search.scope.default-is-the-project-and-a-choice-stays`, `search.scope.four-choices`, `search.scope.follows-the-selection`, `search.scope.the-field-names-it`
+- Tests: `SearchScopeChoiceStaysTests.swift` in fichero/Tests/Unit/general/Views/Library/ (to write), `SearchScopeSelectionTests.swift` in fichero/Tests/Unit/general/Views/Library/ (to write), `SearchScopeFollowsSelectionTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write), `SearchFieldNamesItsScopeTests.swift` in fichero/Tests/Unit/general/Views/Library/ (to write)
+- Depends on: 3.5
+- Size: M
+
+#### Step 4.3 — Search mode: the Items list, its own view, the breadcrumb, leaving returns to the folder (#7206)
+- Behaviours: `search.mode.items-list-always-shows`, `search.mode.keeps-its-own-view`, `search.mode.breadcrumb-says-search-scope-and-query`, `search.mode.leaving-restores-the-folder-view`
+- Tests: `SearchModeShowsItemsTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write), `SearchModeViewTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write), `SearchModeBreadcrumbTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write), `SearchModeLeaveRestoresTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write)
+- Depends on: 4.2
+- Size: M
+
+#### Step 4.4 — Save as Smart Folder, and the smart folder edited in the Inspector (#7206, #4114)
+- Behaviours: `search.saved.one-action-saves-a-smart-folder`, `search.saved.edited-in-the-inspector`
+- Tests: `SaveAsSmartFolderTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write), `SmartFolderInspectorTests.swift` in fichero/Tests/Unit/general/Views/Inspector/ (to write)
+- Depends on: 3.10, 4.3
+- Size: M
+
+#### Step 4.5 — The hits marked on the Source page, in the Inspector and in the segments view, and cleared with the search (#7206, #7203)
+- Behaviours: `search.hits.source-page-marks-the-segments`, `search.hits.inspector-marks-the-segments`, `search.hits.segments-view-shows-the-hits`, `search.hits.clear-with-the-search`
+- Tests: `SourcePageSearchHitMarksTests.swift` in fichero/Tests/Unit/general/Views/Preview/ (to write), `InspectorSearchHitMarksTests.swift` in fichero/Tests/Unit/general/Views/Inspector/ (to write), `SegmentsSearchHitsFacetTests.swift` in fichero/Tests/Unit/general/Views/Source/ (to write), `SearchHitMarksClearTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write)
+- Depends on: 2.2, 4.1
+- Size: M
+
+#### Step 4.6 — Find Next and Find Previous step through the hits (#7206, #7203)
+- Behaviours: `search.hits.next-and-previous`
+- Tests: `SearchHitStepTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write)
+- Depends on: 4.5
+- Size: S
+
 ## Behavior counts
 
-128 behaviors (recounted 2026-11-28, after the review): **17 OK, 40 PARTIAL, 50 GAP, 21 BROKEN.** Before the review: 84 (15 OK, 28 PARTIAL, 27 GAP, 14 BROKEN).
+144 behaviors (2026-12-03, after section S for #7206 added 8 PARTIAL and 8 GAP): **17 OK, 48 PARTIAL, 58 GAP, 21 BROKEN.** On 2026-11-28, after the review: 128 (17 OK, 40 PARTIAL, 50 GAP, 21 BROKEN). Before the review: 84 (15 OK, 28 PARTIAL, 27 GAP, 14 BROKEN).
 
 ## Redirect, not folded here
 
