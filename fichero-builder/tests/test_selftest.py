@@ -1,5 +1,5 @@
 """builder.selftest (owner 2026-12-03: tests on the builder so we know it is working correctly): the landing machinery's rules,
-each a bug seen on 2026-12-03. `builder selftest` runs this file."""
+each a bug seen on 2026-12-03. `builder selftest` runs this file and the existing tests it names by id (`__main__.SELFTEST`)."""
 from __future__ import annotations
 
 import subprocess
@@ -45,19 +45,6 @@ def test_a_swift_test_rung_runs_on_a_runner_never_on_this_mac_and_with_no_runner
     assert r["not_run"] and not r["ok"] and tried == [], "no runner (and no [check].local_fallback): NOT RUN, never run here"
 
 
-def test_the_probe_counts_a_fast_switched_background_session_of_the_ssh_user_as_usable(monkeypatch):
-    out = {"text": b""}
-    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
-    out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1 1\n"
-    row = check_tool.probe_runner("m4:~/g")
-    assert row["gui"] is True and "background session" in row["gui_why"], "another user owns the console; the ssh user's own session is switched out"
-    out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1 0\n"
-    assert check_tool.probe_runner("m4:~/g")["gui"] is False, "no GUI session of the ssh user at all"
-    out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nowner owner 1 1\n"
-    assert check_tool.probe_runner("m4:~/g")["gui"] is False, "the ssh user's own console session, locked"
-    assert "launchctl print gui/" in check_tool.PROBE, "the probe reads the ssh user's GUI session"
-
-
 @pytest.mark.parametrize("row", [GREEN | {"results": [{**GREEN["results"][0], "stdout_tail": "Executed 0 tests, with 0 failures"}]},
                                  _row("** TEST FAILED **\nExecuted 0 tests, with 0 failures", ok=False)])
 def test_an_xcodebuild_run_that_executed_no_test_is_not_run_never_red_or_green(state, monkeypatch, row):
@@ -71,37 +58,6 @@ def test_an_xcodebuild_run_that_executed_no_test_is_not_run_never_red_or_green(s
 def test_a_runner_timeout_or_full_disk_is_not_run_not_a_red(state, monkeypatch, row):
     _remote(monkeypatch, lambda h, action: GREEN if action == "build-for-testing" else row, [])
     assert check_tool.swift_tests(state, ONE)["not_run"]
-
-
-def _repo(tmp_path):
-    r = tmp_path / "r"
-    r.mkdir()
-    g = lambda *a: subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
-    (r / "harness.toml").write_text('[check]\nswift_tests = ["xb", "test"]\nbuild_remote = "imac:~/g"\n')
-    (r / "a.swift").write_text("1\n")
-    g("init", "-q", "-b", "integration"), g("add", "."), g("commit", "-qm", "base")
-    base = g("rev-parse", "HEAD")
-    (r / "a.swift").write_text("2\n")
-    g("commit", "-qam", "step")
-    pinned = tmp_path / "pinned"
-    subprocess.run(["git", "clone", "-q", str(r), str(pinned)], check=True)
-    return r, base, g("rev-parse", "HEAD"), pinned
-
-
-@pytest.mark.parametrize("said", ["NOT RUN: xcodebuild executed 0 tests", "NOT RUN: every build runner is unreachable",
-                                  "NOT RUN: the runner could not run the tests (not a test failure)"])
-def test_a_not_run_swift_rung_holds_the_train_and_never_starts_a_bisect(state, monkeypatch, said):
-    r, base, head, pinned = _repo(state)
-    for name, fn in (("contract_types", lambda *a: None), ("swift_affected", lambda *a: ["S"]), ("routed", lambda cfg, *a, **k: cfg),
-                     ("swift_tests", lambda *a, **k: {"ok": False, "skipped": False, "not_run": True, "stdout_tail": said, "results": []})):
-        monkeypatch.setattr(check_tool, name, fn)
-    _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
-    cand, _bad = _merge([head])
-    ok, _out = rung("swift-tests", cand)
-    assert ok is None, "held: no verdict, so run_train cancels and every step waits again"
-    res = train.run_train([{"key": "a/1", "head": head}, {"key": "b/1", "head": head}], merge=lambda heads: ("c", {}),
-                          rung=lambda name, cand, only=(): (ok, said), rungs_for=lambda h: ["swift-tests"], tid="t1")
-    assert res.result == "cancelled" and res.extra_runs == 0 and not res.back and not any("prefix" in b or "alone" in b for b in res.bisect)
 
 
 def test_the_train_size_never_stays_at_one_while_four_green_steps_wait(world):  # noqa: F811
@@ -230,7 +186,7 @@ def test_the_console_shows_the_velocity_checks_last_run(tmp_path):
 
 
 @pytest.mark.parametrize("rc, rows, want", [(0, [], 0), (1, [], 1), (0, "on-mac", 1)])
-def test_builder_selftest_runs_this_file_and_a_dry_velocity_pass_exit_one_on_a_red_or_a_hit(state, monkeypatch, capsys, rc, rows, want):
+def test_builder_selftest_runs_the_self_test_ids_and_a_dry_velocity_pass_exit_one_on_a_red_or_a_hit(state, monkeypatch, capsys, rc, rows, want):
     from fichero_builder import __main__ as cli
 
     monkeypatch.setattr(queue, "MEMORY_READ", [True])
@@ -240,7 +196,10 @@ def test_builder_selftest_runs_this_file_and_a_dry_velocity_pass_exit_one_on_a_r
     ran = []
     monkeypatch.setattr(subprocess, "run", lambda argv, **kw: ran.append(argv) or subprocess.CompletedProcess(argv, rc))
     assert cli.main(["selftest", "--state", str(journal.STATE)]) == want
-    assert ran and ran[0][1:3] == ["-m", "pytest"] and ran[0][3].endswith("tests/test_selftest.py")
+    assert ran and ran[0][1:3] == ["-m", "pytest"] and ran[0][3:3 + len(cli.SELFTEST)] == list(cli.SELFTEST)
+    assert "tests/test_selftest.py" in cli.SELFTEST and \
+        "tests/test_swift_not_run.py::test_the_probe_counts_a_background_session_of_the_ssh_user_as_usable" in cli.SELFTEST and \
+        "tests/test_swift_not_run.py::test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_sends_nobody_back" in cli.SELFTEST
     assert not [r for r in journal.read() if r["event"] in ("velocity", "alert")], "a dry pass writes nothing"
     out = capsys.readouterr().out
     assert ("swift-on-this-mac 1" in out) == bool(rows)

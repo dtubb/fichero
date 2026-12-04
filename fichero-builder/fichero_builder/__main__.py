@@ -14,6 +14,11 @@ import json
 from fichero_builder import check_tool, client, journal, models, spec_tool, steps, work
 from fichero_builder import run as run_mod
 
+# `builder selftest`: its own file plus the existing tests of the rules it guards, by id (never copied into test_selftest.py)
+SELFTEST = ("tests/test_selftest.py",
+            "tests/test_swift_not_run.py::test_the_probe_counts_a_background_session_of_the_ssh_user_as_usable",
+            "tests/test_swift_not_run.py::test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_sends_nobody_back")
+
 
 def state_dir(rules_root, explicit) -> Path:
     """For `run`: --state, else $FICHERO_BUILDER_STATE, else `<[jail].workroot>/state` from the rules file (the shared area
@@ -201,7 +206,7 @@ def main(argv=None) -> int:
     hb.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     hb.add_argument("--tick", type=float, default=30.0), hb.add_argument("--ticks", type=int, default=3)
     hb.add_argument("--restart", metavar="ROOT", help="on a new stale alert also kill the loop (loop.pid, with its children) and start `builder loop --root ROOT`, once per silence")
-    stt = sub.add_parser("selftest", help="the builder's self-tests (tests/test_selftest.py) and a dry pass of the velocity check over the live journal and queue (no row, no alert); exit 1 on a red test or a broken rule")
+    stt = sub.add_parser("selftest", help="the builder's self-tests (SELFTEST: tests/test_selftest.py and the existing tests it names) and a dry pass of the velocity check over the live journal and queue (no row, no alert); exit 1 on a red test or a broken rule")
     stt.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     la = sub.add_parser("launchd", help="write the owner's three LaunchAgents (the loop and the console with KeepAlive, started at login; the heartbeat watchdog every 3 ticks); --load also loads them")
     la.add_argument("--root", default=str(Path.cwd())), la.add_argument("--state"), la.add_argument("--tick", type=float, default=30.0)
@@ -470,7 +475,7 @@ def main(argv=None) -> int:
 
         journal.STATE = Path(a.state) if a.state else journal.STATE
         home = Path(__file__).resolve().parent.parent
-        rc = subprocess.run([sys.executable, "-m", "pytest", str(home / "tests" / "test_selftest.py"), "-q", "-p", "no:cacheprovider"],
+        rc = subprocess.run([sys.executable, "-m", "pytest", *SELFTEST, "-q", "-p", "no:cacheprovider"],
                             cwd=home, env={**os.environ, "PYTHONPATH": str(home)}).returncode
         queue._train_memory()
         hits = watchdog.velocity(journal.read(), queue.load(), queue.TRAIN_SIZE[0], time.time())
