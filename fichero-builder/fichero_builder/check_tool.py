@@ -33,7 +33,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, journal, runner_prep
+from fichero_builder import actions, budget, client, journal, runner_prep, steps
 
 
 @dataclass(frozen=True)
@@ -1120,7 +1120,8 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file
     if pkg:
         paths.insert(0, str(pkg))
         plugins = [x for p in cfg.pytest_plugins if importlib.util.find_spec(p) for x in ("-p", p)]
-    args = ["-q", "-p", "no:cacheprovider", *(["--continue-on-collection-errors"] if per_file else ["-x"]), *cfgfile, *plugins, *files]
+    args = ["-q", "-p", "no:cacheprovider", *(["--continue-on-collection-errors"] if per_file else ["-x"]), *cfgfile, *plugins,
+            *(f"--deselect={c}" for c in DESELECT[0]), *files]
     # review 5 N5 + review 6 R1: `python -I` (no PYTHONPATH, no cwd); the tree's folders go in RIGHT AFTER the site-packages
     # directory: after it, so a planted src/pluggy.py shadows no installed package, and before what its .pth files add,
     # so an editable install never replaces the commit under test. (`_isolated` for guards inserts before site-packages.)
@@ -2391,6 +2392,7 @@ HEAD_GREEN_ONLY = _PerThread(False)  # a kept rebase: red-on-base runs only its 
 SKIP_RUNGS = _PerThread(())  # rung names this thread's ladder does not run: the merge train runs them once per train (work.do_check sets it)
 ON_RUNG = _PerThread(None)  # (name, ok, rungs so far) after each rung: the chain starts the review early (speed 2)
 ACTIVITY = _no_activity  # `builder check` and the chain set this to a journal writer (console view A); tests write nowhere
+DESELECT = _PerThread(())  # pytest node ids this thread's runs leave out: the known reds (#6894)
 BASE_RUN = _PerThread(False)  # this thread runs red-on-base's base tests: _run takes the runners after the head run's
 _KEY = _PerThread("")  # the running ladder's key, for its rung rows
 HELD: set = set()  # the ladder slots held in this process now (work.ladder_slot adds and removes them): whose runner is busy
@@ -2533,12 +2535,12 @@ def _perf_swift(root, cfg: Config) -> dict:
     return _report_only("perf", cfg.perf, True, [line], {"results": [row]})
 
 
-def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True, everything: bool = False) -> dict:
+def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True, everything: bool = False, base=None) -> dict:
     """The unit rung (speed-tests-1): the tests this batch can affect (`affected.select`: the importers of every changed source file, the
     changed tests, `[check].always_tests`), or the whole suite when a change cannot be placed. A changed test file already ran in
     red-on-base (`tests_run_elsewhere`) and is not run twice, unless the whole suite runs. The nightly `verify-all --full` runs everything.
     Journals how many test files ran, how many tests passed, and why. Off with no `[check].always_tests`. `everything`: the whole suite
-    (the merge train's unit tier, once per train)."""
+    (the merge train's unit tier, once per train). `base`: files -> {file: red on the lane's base}, for the known reds (#6894)."""
     from . import affected
     if not cfg.always_tests:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].always_tests", "results": []}
@@ -2557,10 +2559,94 @@ def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True
     if not files:
         journal.append("check", state="unit-selection", rung="unit", files=0, tests=0, why=why)
         return {"ok": True, "skipped": True, "stdout_tail": f"not required: {why}, none left to run here", "stderr_tail": "", "results": []}
-    r = green_runs(root, files, whole, cfg, 1800)
+    r, left_out = _past_known_reds(lambda: green_runs(root, files, whole, cfg, 1800), changed, list(blobs), base, everything)
     n = sum(int(m.group(1)) for x in r.get("runs", []) for m in [re.search(r"(\d+) passed", x.get("stdout_tail") or "")] if m)
     journal.append("check", state="unit-selection", rung="unit", files=len(files), tests=n, why=why, ok=r["ok"])
-    return {**r, "stdout_tail": f"unit: ran {len(files)} test files, {n} tests passed; {why}\n" + (r.get("stdout_tail") or "")}
+    said = f"; {len(left_out)} known red(s) left out (red on base too): {', '.join(left_out)}" if left_out else ""
+    return {**r, "stdout_tail": f"unit: ran {len(files)} test files, {n} tests passed; {why}{said}\n" + (r.get("stdout_tail") or "")}
+
+
+KNOWN_REDS = "known-reds.json"  # #6894: {pytest node id: {"issue", "first_seen", "file"}}, in the state dir
+
+
+def _known_reds(d: dict | None = None) -> dict:
+    """The known-reds list; with `d`, writes it."""
+    f = journal.STATE / KNOWN_REDS
+    if d is not None:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(d, indent=1, sort_keys=True))
+        return d
+    return json.loads(f.read_text()) if f.is_file() else {}
+
+
+def _past_known_reds(run, changed: list[str], tracked: list[str], base, everything: bool) -> tuple[dict, list[str]]:
+    """#6894: the unit run, again without its known reds until it is green or a red is the lane's. A failing case is a known red when
+    its file is not one the lane changed and it is on the list, or (`base`: file -> red on the lane's base) its file is red on base too;
+    a new one is listed with one issue and a `known-red` row. The merge train's whole run (`everything`, on what becomes the land
+    branch) ends the entries it ran green. Any other red, or a red naming no case (a collection error), stands. Returns the last run
+    and the cases left out.
+    ponytail: base is judged per FILE (_base_runs' FILE-RESULTS); a case-level base judge needs per-case results from the base run.
+    ponytail: the head run stops at its first red (-x), so k known reds cost k+1 runs; a run without -x would cost one."""
+    from . import ci
+    known = _known_reds()
+    left_out: list[str] = []
+    while True:
+        DESELECT[0] = tuple(left_out)
+        try:
+            r = run()
+        finally:
+            DESELECT[0] = ()
+        if r.get("ok"):
+            break
+        cases = [c for c in ci.failing("\n".join(x.get("stdout_tail") or "" for x in r.get("runs") or [r])) if c not in left_out]
+        files = {c: _tracked_file(c.split("::")[0], tracked) for c in cases}
+        if not cases or any(not f or f in changed for f in files.values()):
+            break
+        new = [c for c in cases if c not in known]
+        red_on_base = base(sorted({files[c] for c in new})) if new and base else {}
+        if any(not red_on_base.get(files[c]) for c in new):
+            break
+        for c in new:
+            known[c] = {"file": files[c], "first_seen": time.strftime("%Y-%m-%dT%H:%M:%S"), "issue": _known_red_issue(c, files[c])}
+            journal.append("known-red", test=c, file=files[c], issue=known[c]["issue"])
+        left_out += cases
+    if everything and r.get("ok"):
+        for c in [c for c in known if c not in left_out]:
+            del known[c]
+            journal.append("known-red-ended", test=c, detail="green in the merge train's whole unit run")
+    _known_reds(known)
+    return r, left_out
+
+
+def base_reds(root, since: str, pinned, cfg: Config):
+    """The unit rung's base judge (#6894): files -> {file: red at `since`}, each file run on a tree of the lane's base (_base_runs)."""
+    def judge(files: list[str]) -> dict[str, bool]:
+        tree = _scratch_tree(root, since, pinned, cfg, overlay=False, lazy=True, since=since)
+        try:
+            return {f: not passed for f, (passed, _r) in _base_runs(tree, files, cfg, 1800).items()}
+        finally:
+            drop_tree(root, tree)
+    return judge
+
+
+def _tracked_file(path: str, tracked: list[str]) -> str:
+    """The repo path of a test file pytest named relative to its rootdir: the one tracked path equal to it or ending with it; '' when
+    none or several (the red then stands)."""
+    hits = [t for t in tracked if t == path or t.endswith("/" + path)]
+    return hits[0] if len(hits) == 1 else ""
+
+
+def _known_red_issue(case: str, file: str) -> int | None:
+    """One issue for a new known red; None when gh fails (the `known-red` row says so, and the entry is listed all the same)."""
+    try:
+        url = steps._gh("gh", "issue", "create", "--title", f"Known red: {case}"[:250], "--body",
+                        f"`{case}` (in `{file}`) fails on the land branch and on a lane's head that did not change it. It is on the "
+                        f"builder's known-reds list, so it blocks no lane; the merge train's whole unit run ends the entry once it passes.\n"
+                        f"Make it pass, or fix the code it tests; never skip or delete the test.\n")
+    except steps.Refused as e:
+        journal.append("known-red-issue-failed", test=case, detail=str(e)[:300])
+        return None
+    return int(url.strip().rstrip("/").rsplit("/", 1)[-1])
 
 
 UI_VIEW_PATH = "fichero/fichero/Views/Preview"
@@ -3634,7 +3720,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             ("red-on-base", lambda: red_on_base_rung(root, since, head, names, tests, whole, cfg, own, approve_red, green_only)),
             ("guards", guards_rung),
             ("security", scan),
-            ("unit", lambda: from_actions("unit", root, head, cfg, lambda: unit(own, [f for _s, _m, f in _changes(root, since, head)], cfg), pinned, since, seen.get("security"), lane)),
+            ("unit", lambda: from_actions("unit", root, head, cfg, lambda: unit(own, [f for _s, _m, f in _changes(root, since, head)], cfg, base=base_reds(root, since, pinned, cfg)), pinned, since, seen.get("security"), lane)),
             ("contract-current", lambda: contract_current(tree, names, cfg)),
             ("since-guards", lambda: since_guards(tree, since, names, cfg)),
             ("build", lambda: build(tree, build_names(root, since, head), cfg)),
