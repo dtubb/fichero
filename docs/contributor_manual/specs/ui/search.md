@@ -809,11 +809,13 @@ The two indexes are fast; nearly all of the time is what is done around them.
   job so Activity shows it. Pinned by `tests/unit/db/test_embed_outcome_contract.py` and the
   discarded-result seam. Not built: an import does not stop at the first infrastructure failure;
   it carries on and counts each document.
-- `search.embedding.estimate-is-measured` — **[BROKEN]** (#4302, → #6792) the time estimate for
-  embedding a project assumes 6 passages a second for bge-m3. Measured on the M1 at the engine's
-  background priority: 0.6 to 1.6 a second (18 Greek passages in 29 s, 6 Spanish in 6 s). The figure should be the machine's own measured rate
-  (kept from its last run), said as an estimate. Test to write: test_embed_estimate_uses_measured_rate.py
-  in `fichero-server/tests/unit/db/`.
+- `search.embedding.estimate-is-measured` — **[BUILT]** (#4302, → #6792) the time estimate for
+  embedding a project (`embedding_change_plan`) uses the rate this machine measured at its last bulk
+  embedding call (8 or more passages, kept per model in `embed_rate.json` in the package), said as an
+  estimate. Before any run it uses 1 passage a second, from the M1 measurement at the engine's
+  background priority (0.6 to 1.6 a second: 18 Greek passages in 29 s, 6 Spanish in 6 s); the earlier
+  6 a second was 4 to 10 times too fast. e5-large has no measurement of its own and takes the same
+  figure. Pinned by `fichero-server/tests/unit/search/test_embed_estimate_is_measured.py`.
 - `search.adopt.index-when-idle` — **[PARTIAL]** (#5820) already the design: a page is embedded after
   it is read, a changed page after a quiet spell, at background priority
   (`fichero-server/tests/unit/jobs/test_reembed_waits_for_a_quiet_period_5360.py`). Adopt the rest: bulk
