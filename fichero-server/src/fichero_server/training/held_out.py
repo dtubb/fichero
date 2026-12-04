@@ -74,6 +74,27 @@ def salt(db: Any) -> str | None:
     return stored["salt"] if stored else None
 
 
+def ensure_salt(db: Any) -> str:
+    """The project's salt; the first call on a project with none keeps a new one beside the page draws."""
+    from fichero_server.core.atomic_json import write_json_atomic
+
+    kept = _read(db)
+    if kept:
+        return kept["salt"]
+    path = _path(db)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fresh = {"salt": secrets.token_hex(16), "pages": {}}
+    write_json_atomic(path, fresh)
+    return fresh["salt"]
+
+
+def decision_draw(db: Any, decision_id: str) -> str | None:
+    """"fit" or "report" when the decision is held out (`record.check.one-in-ten-held-out`), None when it is not.
+    The same hash and halves as a page, from the project's salt; nothing is stored per decision."""
+    key = ensure_salt(db)
+    return half_of(decision_id, key) if falls_held_out(decision_id, key) else None
+
+
 def drawn(db: Any) -> dict[str, bool]:
     """Every page drawn so far: True for held out."""
     stored = _read(db)
