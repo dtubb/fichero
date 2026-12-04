@@ -14,10 +14,10 @@ import pytest
 from fichero_builder import check_tool, measure
 
 
-def _words(monkeypatch, value: str, cores: int, have: bool = True) -> list[str]:
+def _words(monkeypatch, value: str, cores: int, have: bool = True, autoload_off: bool = True) -> list[str]:
     real = importlib.util.find_spec
     monkeypatch.setattr(importlib.util, "find_spec", lambda n, *a: (object() if have else None) if n == "xdist" else real(n, *a))
-    fake = types.SimpleNamespace(environ={check_tool.WORKERS_ENV: value}, cpu_count=lambda: cores)
+    fake = types.SimpleNamespace(environ={check_tool.WORKERS_ENV: value, **({"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"} if autoload_off else {})}, cpu_count=lambda: cores)
     ns = {"os": fake, "a": ["-q", "t.py"]}
     exec(check_tool.XDIST_CODE, ns)  # noqa: S102 - the very text pytest_argv's code runs
     assert check_tool.WORKERS_ENV not in fake.environ, "read and removed: a test's own subprocess never sees it"
@@ -35,6 +35,10 @@ def _words(monkeypatch, value: str, cores: int, have: bool = True) -> list[str]:
 ])
 def test_the_worker_count_is_cores_minus_spare_on_a_runner_and_capped_here(monkeypatch, value, cores, have, words):
     assert _words(monkeypatch, value, cores, have) == words
+
+
+def test_with_plugin_autoload_on_xdist_is_not_named_twice(monkeypatch):
+    assert _words(monkeypatch, "runner-2", 10, autoload_off=False) == ["-n", "8", "--dist", "loadfile"]
 
 
 def test_every_pytest_rung_argv_carries_the_rule_and_the_env_carries_the_count(tmp_path, monkeypatch):

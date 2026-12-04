@@ -1098,7 +1098,8 @@ XDIST_CODE = (  # runner-cores (owner 2026-12-03: the runners sat at 10% while w
     f"w = os.environ.pop({WORKERS_ENV!r}, '') or '0'; m = os.cpu_count() or 1\n"
     "n = m - int(w[7:]) if w.startswith('runner-') else min(int(w), m)\n"
     "import importlib.util\n"
-    "if n > 1 and importlib.util.find_spec('xdist'): a[:0] = ['-p', 'xdist.plugin', '-n', str(n), '--dist', 'loadfile']\n")
+    "if n > 1 and importlib.util.find_spec('xdist'): a[:0] = (['-p', 'xdist.plugin'] if os.environ.get('PYTEST_DISABLE_PLUGIN_AUTOLOAD') else []) + ['-n', str(n), '--dist', 'loadfile']\n")
+# ponytail: `-p xdist.plugin` only with autoload off (a rung's env): with it on, xdist's entry point registers it a second time and pytest refuses
 
 
 def pytest_argv(root, files: list[str], cfg: Config, package: str = "") -> list[str]:
