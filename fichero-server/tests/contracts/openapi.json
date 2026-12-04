@@ -109211,6 +109211,13 @@
             },
             "type": "array",
             "title": "Kg Entity Ids"
+          },
+          "segment_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Segment Ids"
           }
         },
         "type": "object",

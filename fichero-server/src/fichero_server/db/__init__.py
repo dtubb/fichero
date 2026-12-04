@@ -562,6 +562,9 @@ class SearchResult:
     transcript_excerpts: list[SearchExcerpt] = field(default_factory=list)
     kg_claim_ids: list[str] = field(default_factory=list)
     kg_entity_ids: list[str] = field(default_factory=list)
+    #: The segments (lines, words) whose live reading holds the match, in the order they were read; empty when
+    #: the page has no readings or none holds a match term (#7203).
+    segment_ids: list[str] = field(default_factory=list)
 
     def __repr__(self) -> str:
         preview = (
@@ -6097,6 +6100,25 @@ class Database(DatabaseEmbeddingMixin):
                 "WHERE retracted_at IS NULL AND strpos(content, $text) > 0 "
                 "AND COALESCE(producer_tool, '') <> 'line-from-its-words' ORDER BY document_id, id",
                 {"text": text},
+            )
+        ]
+
+    def live_reading_segments(self, document_ids: list[str]) -> list[tuple[str, str, str]]:
+        """`(document_id, segment_id, content)` of every live reading of these documents that reads one segment,
+        oldest first. A line's reading joined from its words is left out, as in `live_readings_containing`."""
+        from fichero_server.models import ContentRepresentation
+
+        if not document_ids:
+            return []
+        self._ensure_table(ContentRepresentation)
+        marks = ", ".join("?" for _ in document_ids)
+        return [
+            (row[0], row[1], row[2])
+            for row in self.execute_fetchall(
+                f"SELECT document_id, segment_id, content FROM {self._sql_table_name(ContentRepresentation)} "
+                f"WHERE retracted_at IS NULL AND segment_id IS NOT NULL AND document_id IN ({marks}) "
+                "AND COALESCE(producer_tool, '') <> 'line-from-its-words' ORDER BY created_at, id",
+                list(document_ids),
             )
         ]
 
