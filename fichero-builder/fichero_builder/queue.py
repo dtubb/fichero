@@ -3321,7 +3321,6 @@ TRAIN_SIZE: list = [0]  # the next train's size (0 = [train].max_steps); kept in
 MEMORY_READ: list = [False]
 AREA_MEM: dict = {}  # [train].by_area: "docs" | "other" -> ([size], recent results); the "app" area (and every train with the key off) uses TRAIN_SIZE and RECENT
 AREA_SKIPS: dict = {}  # area -> trains that left while a step of it waited (fair boarding: at 3 it boards next)
-AREA_OF: dict = {}  # head -> its area
 LAST_AREA = [""]
 FIRST_AREA = [""]  # the area of the train in flight
 
@@ -3355,11 +3354,11 @@ def _train_memory(save_it: bool = False) -> None:
             AREA_MEM[a] = ([int(m.get("size", 0))], [str(r) for r in m.get("recent", [])][-5:])
 
 
-def _area(procs: Procs | None, s: dict) -> str:
-    head = s.get("head", "")
-    if head not in AREA_OF:
-        AREA_OF[head] = procs.area_of(head) if procs is not None and procs.area_of is not None else "app"
-    return AREA_OF[head]
+def _area(procs: Procs, s: dict) -> str:
+    """The step's area, by its head's diff; kept on the step (`train_area` of `train_area_head`) so the console, another process, reads it."""
+    if s.get("train_area_head") != s.get("head"):
+        s["train_area"], s["train_area_head"] = procs.area_of(s["head"]) if procs.area_of is not None else "app", s.get("head")
+    return s["train_area"]
 
 
 def _is_due(waiting: list, recent: list, base_tid: str) -> bool:
@@ -3367,7 +3366,7 @@ def _is_due(waiting: list, recent: list, base_tid: str) -> bool:
         and not (base_tid and len(waiting) < TRAIN[0].min_steps)
 
 
-def _choose_area(waiting: list, base_tid: str, procs: Procs | None) -> tuple[str, list] | None:
+def _choose_area(waiting: list, base_tid: str, procs: Procs) -> tuple[str, list] | None:
     """local.train.one-area-per-train: (area, its waiting steps) of the next train, None when none is due. Docs first, at once (no
     min_steps, no max_wait); an area passed over by 3 trains boards next; after an app train an "other" step that waits boards; else
     the area whose oldest step has waited longest. The other areas start as `due` says, each by its own recent results."""
@@ -3401,10 +3400,10 @@ def _follow_now(root) -> str:
     return got
 
 
-def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
+def _pick_train(base_tid: str, procs: Procs) -> tuple | None:
     """The steps the next train takes, with their `train_id` set: (tid, spec, size, left, area); None when none is due. `area` is ""
     with `[train].by_area` off."""
-    touches_app = procs.touches_app if procs is not None else (lambda lane, step: True)
+    touches_app = procs.touches_app
     waiting = _under_first([(x, s) for x, s in _waiting_for_train() if not s.get("train_id") and not s.get("train_wait_land")])  # a step another train holds is not taken twice; a held one is rebased first
     keys = {f"{x['id']}/{s['step']}" for x, s in waiting}
     # local.train.swift-down-holds-app-steps (2026-12-04 09:39-12:19: six trains cancelled on a Swift NOT RUN, each carrying an app step)
@@ -3414,8 +3413,9 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
     after = _after_no_cycle(waiting)
     waiting = _under_first([(x, s) for x, s in waiting if f"{x['id']}/{s['step']}" not in held
                             and not (after.get(f"{x['id']}/{s['step']}", set()) - held) & keys])  # it merges after the step it conflicts with
-    area = ""
+    area, seen = "", []
     if TRAIN[0].by_area:
+        seen = list(waiting)  # every waiting step now carries its area
         if (got := _choose_area(waiting, base_tid, procs)) is None:
             return None
         area, waiting = got
@@ -3448,6 +3448,9 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
     spec = [{"key": f"{x['id']}/{s['step']}", "head": s["head"]} for x, s in waiting]
     with journal.Lock("queue"):
         lanes = load()
+        for x, s in seen:
+            st = next(y for z in lanes if z["id"] == x["id"] for y in z["steps"] if y["step"] == s["step"])
+            st["train_area"], st["train_area_head"] = s["train_area"], s["train_area_head"]
         for i, (x, s) in enumerate(waiting):
             st = next(y for z in lanes if z["id"] == x["id"] for y in z["steps"] if y["step"] == s["step"])
             st["train_id"], st["train_pos"] = tid, i

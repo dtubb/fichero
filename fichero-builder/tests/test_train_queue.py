@@ -31,7 +31,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "RECENT", [])
     monkeypatch.setattr(queue, "MEMORY_READ", [False])
     monkeypatch.setattr(queue, "CYCLES_SEEN", set())
-    for name, empty in (("AREA_MEM", {}), ("AREA_SKIPS", {}), ("AREA_OF", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""])):
+    for name, empty in (("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""])):
         monkeypatch.setattr(queue, name, empty)
     return tmp_path, clock
 
@@ -160,8 +160,7 @@ def test_the_console_counts_waiting_and_landed_per_hour_by_area(world):
     from fichero_builder import console
     Trained(*world, ["1"])
     lanes = queue.load()
-    lanes[0]["steps"][0].update(state="train", head="hd")
-    queue.AREA_OF["hd"] = "docs"
+    lanes[0]["steps"][0].update(state="train", head="hd", train_area="docs", train_area_head="hd")
     rows = [{"event": "train", "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "landed": ["a", "b", "c"], "area": "docs"},
             {"event": "train", "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "landed": ["d"]}]
     assert console.by_area(rows, lanes) == {"docs": {"waiting": 1, "landed_per_hour": 0.12}, "app": {"waiting": 0, "landed_per_hour": 0.04}}
@@ -919,14 +918,14 @@ def test_two_app_two_other_and_one_docs_step_make_three_trains_docs_first_none_m
     assert [r["area"] for r in journal.read() if r["event"] == "train"] == t.areas
 
 
-def test_a_docs_step_alone_starts_a_train_at_once_and_its_rungs_hold_no_build_security_or_perf(world):
+def test_a_docs_step_alone_starts_a_train_at_once_and_its_rungs_hold_no_build_unit_or_perf(world):
     t = Trained(*world, ["1"], cfg=train.Cfg(**AREAS_ON, security_perf=True))
     by_area(t, {"h1": "docs"})
     t.go(1)
     assert t.trains == [["l1/1"]] and queue._now() - 1000 < 45 * 60, "no min_steps, no max_wait"
     names = train.names_for(["docs/a.md"], ("fichero/",), lambda f: True, whole=("docs-tests",), scans=True, area="docs")
-    assert names == ["guards", "whole-tests"]
-    assert train.names_for(["docs/a.md"], ("fichero/",), lambda f: True, scans=True, area="docs") == ["guards"]
+    assert names == ["guards", "whole-tests", "security"], "the scanners still read a token in a .md"
+    assert train.names_for(["docs/a.md"], ("fichero/",), lambda f: True, scans=True, area="docs") == ["guards", "security"]
     assert "build" in train.names_for(["fichero/a.swift"], ("fichero/",), lambda f: False, scans=True, area="app")
     assert train.names_for(["scripts/x.py"], ("fichero/",), lambda f: False, scans=True, area="other") == ["guards", "unit", "security", "perf"]
 

@@ -177,7 +177,7 @@ def by_area(rows: list[dict], lanes: list[dict], now: float | None = None) -> di
     for x in lanes:
         for st in queue.live_steps(x):
             if st["state"] == "train":
-                out.setdefault(queue.AREA_OF.get(st.get("head", ""), "app"), {"waiting": 0, "landed_per_hour": 0.0})["waiting"] += 1
+                out.setdefault(st.get("train_area", "app"), {"waiting": 0, "landed_per_hour": 0.0})["waiting"] += 1
     for r in rows:
         if r.get("event") == "train" and r.get("landed") and now - _secs(r.get("ts", "")) <= 86400:
             a = out.setdefault(r.get("area") or "app", {"waiting": 0, "landed_per_hour": 0.0})

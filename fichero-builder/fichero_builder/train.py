@@ -74,14 +74,15 @@ AREAS = ("docs", "app", "other")
 
 
 def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
-    """local.train.one-area-per-train: "docs" when every path is under docs/ or ends .md and none is a file a guard reads (a
-    [check.guard_inputs] entry naming a file, or a path under one); "app" when any path is under `build_paths`; else "other". A diff that
-    could not be read (None) or is empty is "app", the widest ladder. A guard input that is a directory does not make its docs non-docs:
-    the docs train runs the guards its diff touches."""
+    """local.train.one-area-per-train: "docs" when every path is under docs/ or is a top-level `*.md`, and none is a file a guard reads (a
+    [check.guard_inputs] entry naming a file, or a path under one); "app" when any path is under `build_paths`; else "other". An `.md`
+    anywhere else (server prompts, `fichero/AGENTS.md`) is code the program loads, never docs. A diff that could not be read (None) or
+    is empty is "app", the widest ladder. A guard input that is a directory does not make its docs non-docs: the docs train runs the
+    guards its diff touches."""
     if not files:
         return "app"
     listed = {e.rstrip("/") for v in guard_inputs.values() for e in v if "." in e.rstrip("/").rsplit("/", 1)[-1]}
-    if all((f.startswith("docs/") or f.endswith(".md")) and not any(f == e or f.startswith(e + "/") for e in listed) for f in files):
+    if all((f.startswith("docs/") or ("/" not in f and f.endswith(".md"))) and not any(f == e or f.startswith(e + "/") for e in listed) for f in files):
         return "docs"
     return "app" if any(f.startswith(tuple(build_paths)) for f in files) and build_paths else "other"
 
@@ -750,8 +751,8 @@ def swift_changed(files: list[str], build_paths: tuple) -> bool:
 def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False, ui_smoke: bool = False, area: str = "") -> list[str]:
     """The rungs a train over `files` runs: the Swift build and tests when Swift changed, the UI pass when the segment editor did, the
     whole-tests dirs its steps owe when there are any, the UI smoke set (`ui_smoke`) beside the Swift build, the unit tier always, and with `scans` the security scanners and perf, last."""
-    if area == "docs":  # no build, Swift tests, UI, unit tier, security or perf: the guards its diff touches and the whole-tests dirs its paths map to
-        return [n for n in RUNG_ORDER if n == "guards" or (n == "whole-tests" and bool(whole))]
+    if area == "docs":  # no build, Swift tests, UI, unit tier or perf: the guards its diff touches, the scanners (a token in a .md) and the whole-tests dirs its paths map to
+        return [n for n in RUNG_ORDER if n == "guards" or (n == "whole-tests" and bool(whole)) or (n == "security" and scans)]
     swift = swift_changed(files, build_paths)
     return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n in ("build", "swift-tests") and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
             or (n == "whole-tests" and bool(whole)) or (n in ("security", "perf") and scans)]
