@@ -47,3 +47,11 @@ def test_a_small_batch_does_not_replace_the_kept_rate(library):
     library._record_embed_rate(BGE, 100, 10.0)
     library._record_embed_rate(BGE, 1, 0.001)  # one query-sized call says nothing about bulk speed
     assert json.loads((package / "embed_rate.json").read_text())[BGE] == 10.0
+
+
+def test_an_unwritable_rate_file_does_not_fail_the_embedding(library, monkeypatch):
+    def refuse(*_a, **_k):
+        raise OSError("read-only package")
+
+    monkeypatch.setattr("fichero_server.core.atomic_json.write_json_atomic", refuse)
+    library._record_embed_rate(BGE, 100, 10.0)  # must not raise: the rate is only a statistic

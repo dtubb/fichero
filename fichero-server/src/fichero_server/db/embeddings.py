@@ -1218,7 +1218,10 @@ class DatabaseEmbeddingMixin:
             kept = {}
         kept = kept if isinstance(kept, dict) else {}
         kept[model_name] = round(passages / seconds, 3)
-        write_json_atomic(path, kept)
+        try:
+            write_json_atomic(path, kept)
+        except OSError:  # a read-only package or a full disk must not fail an embedding that already succeeded
+            logger.debug("could not keep the embedding rate in %s", path, exc_info=True)
 
     def embedding_change_plan(self, to_model: str) -> dict[str, Any]:
         """What changing the project's embedding model would do, said before anything runs (#6122): the pages, entities and
