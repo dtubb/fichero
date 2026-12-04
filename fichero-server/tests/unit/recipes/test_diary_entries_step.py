@@ -102,10 +102,11 @@ def test_start_splits_each_read_page_into_dated_entries(client, db, pages, tmp_p
     assert sorted(db.unit_of_work_ids()) == sorted(p.id for p in pages) and db.unit_of_work_count() == 2
 
     engine.read, asked = [], len(splitter)
+    jobs_before = len(db.execute_fetchall("SELECT id FROM jobs"))
     refused = client.post("/api/recipes/project/start")  # done is not redone (#6271): Start refuses
     assert refused.status_code == 422, refused.text
     assert "already done on all 2 pages" in refused.text, refused.text
-    assert refused.json()["detail"], refused.text
+    assert len(db.execute_fetchall("SELECT id FROM jobs")) == jobs_before, "the refused Start made a job"
     assert len(splitter) == asked, "the model was asked again for a page already split"
     assert engine.read == []  # nothing new to read: the entries are not pages
     assert all(len(_entries(db, p.id)) == 2 for p in pages)
