@@ -1285,7 +1285,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         move(s, "done", "")
         if moved := tree_check(lane, s, handles, procs):  # an alert to read; the step goes on: the stray write was not in its tree
             stray_alert(lane["id"], s["step"], moved)
-    if s["state"] == "done" and (lane["paused"] or next((x.get("paused") for x in load() if x["id"] == lane["id"]), False)):
+    if s["state"] == "done" and not s.get("train_cleared") and (lane["paused"] or next((x.get("paused") for x in load() if x["id"] == lane["id"]), False)):
         lane["paused"] = True  # manager 2026-11-02: a paused lane is never checked; its DONE head waits for `queue resume`
         checked = f"{time.strftime('%Y-%m-%d')} {s.get('head', '')}"  # nothing writes a paused tree: one `git cherry` a lane a day a head, never one a tick
         if lane.get("paused_done_checked") == checked or str(lane.get("paused_done_told", ""))[:10] >= time.strftime("%Y-%m-%d"):
@@ -2737,6 +2737,24 @@ def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str]
     return run
 
 
+VELOCITY_AT: list = [0.0]  # when the velocity check last ran (builder.selftest)
+
+
+def velocity_when_due() -> None:
+    """The velocity check (watchdog.velocity_check) once every watchdog.VELOCITY_S, with the watchdog: one `velocity` row a run, one
+    alert when the set of broken rules changes."""
+    from fichero_builder import watchdog
+
+    if _now() - VELOCITY_AT[0] < watchdog.VELOCITY_S:
+        return
+    VELOCITY_AT[0] = _now()
+    try:
+        watchdog.velocity_check(load(), journal.read(), TRAIN_SIZE[0], _now(),
+                                alert=lambda why: alert("-", "velocity", why, str(journal.STATE / "journal.jsonl"), ["dismiss"]))
+    except Exception:  # noqa: BLE001 - the velocity check never stops the tick
+        journal.append("loop", state="velocity-error", detail=traceback.format_exc()[-1500:])
+
+
 def nightly_when_due(procs: Procs, chains: dict | None) -> None:
     """dev-workflows.run.nightly-build: at the freeze the integration head is the night's candidate and the nightly starts: its own
     process when `procs.nightly_spawn` is set (local.nightly.detached; a running one is adopted by pid each tick), else its own thread."""
@@ -3113,6 +3131,10 @@ def _pick_train(base_tid: str) -> tuple | None:
     if not (any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], RECENT[-5:])) \
             or (base_tid and len(waiting) < TRAIN[0].min_steps):
         return None
+    if TRAIN_SIZE[0] == 1 and len(waiting) >= 4 and TRAIN[0].max_steps >= 2:  # a size of 1 left 4+ green steps landing one per train
+        TRAIN_SIZE[0] = 2
+        journal.append("train-size", size=2, was=1, waiting=len(waiting))
+        _train_memory(save_it=True)
     size = min(TRAIN_SIZE[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
     # 2026-11-27 07:05-10:15: trains of 1-2 (the size halves after each non-green) took the same front steps in queue order every time
     # (bug-7077, nav-3, unresolved again and again) while training 1b, seg-select-1, 0.3, seg-batch-6 and 3.1 waited 3-5 h. The fewest
@@ -3306,6 +3328,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
                 out(f"watchdog: {line}")
         except Exception:  # noqa: BLE001 - the watchdog never stops the tick
             journal.append("loop", state="watchdog-error", detail=traceback.format_exc()[-1500:])
+        velocity_when_due()
     reconcile_when_due(procs, chains)
     uv_prune_when_due(procs, chains)
     worker_cli_when_due(procs, chains)

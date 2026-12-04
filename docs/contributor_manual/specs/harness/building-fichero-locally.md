@@ -5394,6 +5394,45 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   again in that ladder. Test:
   `fichero-builder/tests/test_remote_list.py::test_a_red_on_the_first_runner_that_names_no_test_and_no_source_error_reruns_once_on_another_runner`.
 
+## Builder self-tests (owner 2026-12-03)
+
+The owner, 2026-12-03: tests on the builder, so we know it is working correctly. Each rule below was a bug seen on
+2026-12-03. `builder selftest` runs `fichero-builder/tests/test_selftest.py` and the existing tests it names by id
+(`fichero_builder.__main__.SELFTEST`).
+
+### Behaviours
+
+- `builder.selftest.swift-not-run-is-no-verdict` [OK] (built 2026-12-03) — a Swift test run that executed 0 tests is NOT
+  RUN (reason `check_tool.ZERO_TESTS`, one `check` row `state=not-run`), and so is a run that timed out or whose runner's
+  disk is full (`check_tool.runner_fault`): never a red or a green. In the train a NOT RUN Swift rung gives no verdict: the
+  train is cancelled, every step waits again, and no bisect starts. Tests (`fichero-builder/tests/test_selftest.py`):
+  `test_an_xcodebuild_run_that_executed_no_test_is_not_run_never_red_or_green`,
+  `test_a_runner_timeout_or_full_disk_is_not_run_not_a_red`;
+  `fichero-builder/tests/test_swift_not_run.py::test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_sends_nobody_back`.
+- `builder.selftest.train-size-leaves-one` [OK] (built 2026-12-03) — when the remembered train size is 1 and 4 or more
+  steps wait for a train, the next train takes 2: one `train-size` row, and the train memory is saved. Test:
+  `fichero-builder/tests/test_selftest.py::test_the_train_size_never_stays_at_one_while_four_green_steps_wait`.
+- `builder.selftest.paused-lane-lands-cleared` [OK] (built 2026-12-03) — a paused lane's train-cleared step lands (the
+  train is the verdict; no check runs), since a held cleared step also holds the later steps of its train in other lanes.
+  The pause still stops new steps and checks. Test: `fichero-builder/tests/test_selftest.py::test_a_paused_lane_still_lands_its_train_cleared_step`.
+- `builder.selftest.velocity-check` [OK] (built 2026-12-03) — every 10 min, beside the slow-work watchdog, the loop runs
+  `watchdog.velocity_check`, code only, over the journal, the lanes and the remembered train size. It names each broken
+  rule with its metric and number: a Swift build or test ran on this Mac in the last hour (`swift-on-this-mac`); a Swift
+  test run executed 0 tests in the last hour (`swift-zero-tests`); steps wait to land and no train ran for 20 min
+  (`train-stalled`); the train size is 1 with 4+ steps waiting (`train-size-one`); an iMac or M4 Air runner had under 30% of
+  its cores busy over the hour while 5+ steps wait for checks or trains (`runner-idle:<runner>`); landed per hour over the
+  last 6 h fell below half the rate of the 24 h before (`landed-rate`); more than 3 worker sessions are open with no step
+  being written (`idle-sessions`). Each run writes one `velocity` row (its hits); when there are hits and their metrics
+  differ from the last row's, one alert lists metric, number and rule for each. The console's "Velocity check" card shows
+  the last run. Tests (`fichero-builder/tests/test_selftest.py`): the `test_velocity_names_*` tests,
+  `test_the_velocity_check_writes_a_row_each_run_and_alerts_once_per_new_set_of_rules`,
+  `test_the_loop_runs_the_velocity_check_once_every_ten_minutes`, `test_the_console_shows_the_velocity_checks_last_run`.
+- `builder.selftest.command` [OK] (built 2026-12-03) — `builder selftest` runs pytest on `SELFTEST`:
+  `fichero-builder/tests/test_selftest.py` and, by id, the existing probe and train-hold tests in
+  `fichero-builder/tests/test_swift_not_run.py`; then a dry pass of the velocity check over the live journal and queue (no row,
+  no alert), printing each broken rule; it exits 1 when a test is red, pytest could not run, or a rule is broken, else 0.
+  Test: `test_builder_selftest_runs_the_self_test_ids_and_a_dry_velocity_pass_exit_one_on_a_red_or_a_hit`.
+
 ## Build order
 
 Each step is one issue under the one milestone (`builder steps` files them from the headings below). Sonnet builds and Opus reviews

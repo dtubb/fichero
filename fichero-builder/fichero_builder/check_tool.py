@@ -2740,7 +2740,28 @@ def swift_selectors(names, target: str) -> list[str]:
     return sorted(out)
 
 
+DISK_FULL = re.compile(r"No space left on device|ENOSPC|disk is full", re.I)
+ZERO_TESTS = "the Swift test tool executed 0 tests"  # a NOT RUN reason the velocity watchdog counts
+
+
+def runner_fault(row: dict) -> str:
+    """Why a red run is the runner's, not the code's ("" when it is not): it timed out, or the runner's disk is full."""
+    if row.get("timed_out"):
+        return "the run timed out on the runner (not a test failure)"
+    if DISK_FULL.search((row.get("stderr_tail") or "") + (row.get("stdout_tail") or "") + (row.get("errors") or "")):
+        return "the runner's disk is full (not a test failure)"
+    return ""
+
+
 NOT_IN_PLAN = re.compile(r"isn.t a member of the specified test plan or scheme")  # xcodebuild refusing a selector: the builder's error, not a runner's
+
+
+THIS_MAC = ("local", "localhost", "127.0.0.1")  # the build-runner names that are the manager's Mac (the Pro)
+
+
+def on_this_mac(runner: str) -> bool:
+    """A `[check]` runner entry that is the manager's Mac: `local`, or a gate dir over ssh to localhost."""
+    return runner.partition(":")[0] in THIS_MAC
 
 
 def _build_hosts(cfg: Config, hour: int | None = None) -> tuple:
@@ -2795,8 +2816,8 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     if not cfg.swift_tests:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].swift_tests", "results": []}
     hosts = _build_hosts(cfg)
-    if any(h != "local" for h in hosts):  # owner 2026-12-03: the app build and the Swift tests never run on this Mac while a runner is named
-        hosts = tuple(h for h in hosts if h != "local")
+    if any(not on_this_mac(h) for h in hosts):  # owner 2026-12-03: the app build and the Swift tests never run on this Mac while a runner is named
+        hosts = tuple(h for h in hosts if not on_this_mac(h))
     if not hosts:
         why = "no build runner fits the Swift tests (no runner row with a usable GUI session, see the route row); never this Mac"
         _rung_alert("swift-tests", why)
@@ -2820,6 +2841,8 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         return {**not_run("every build runner is unreachable", ", ".join(hosts)), "runner_down": True, "held": why}
     if b.get("remote_env_red"):
         return not_run("the runner could not build (not a compile error)", b["results"][0].get("stderr_tail") or "")
+    if not b["ok"] and (why := runner_fault(b["results"][0])):
+        return not_run(why, b["results"][0].get("stderr_tail") or "")
     if not b["ok"]:
         row = b["results"][0]
         return {"ok": False, "skipped": False, "stdout_tail": "RED: the test target does not compile\n" + (row.get("errors") or row.get("stdout_tail") or "")[-3000:],
@@ -2838,6 +2861,8 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         return not_run("the runner could not run the tests (not a test failure)", t["results"][0].get("stderr_tail") or "")
     row = t["results"][0]
     out = (row.get("stdout_tail") or "")
+    if not t["ok"] and (why := runner_fault(row)):
+        return not_run(why, row.get("stderr_tail") or out)
     try:  # the names from the whole log: the tail cut the top of a long `Failing tests:` list (2026-11-26 14:16: 0 names read of 40)
         full = Path(row["log"]).read_text(errors="replace") if row.get("log") and Path(row["log"]).is_file() else out
     except OSError:
@@ -2848,10 +2873,12 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     if not names and not failed and (count == 0 or (not t["ok"] and COULD_NOT_RUN.search(full + "\n" + out))):
         # dev-workflows.check.swift-tests-command (2026-12-03: six 0-test runs on the Pro read RED and sent three steps back): a run
         # that executed no case, or could not launch its host and names no failing case, is NOT RUN, never red and never green
-        what = f"the selection {', '.join(only)[:200]} matched no test" if only and count == 0 and t["ok"] else \
-            f"{count} test(s) executed" + (f": {m.group(0)}" if (m := COULD_NOT_RUN.search(full + "\n" + out)) else "")
-        return not_run(f"the runner could not run the tests (not a test failure): {what}", out[-300:])
-    journal.append("check", state="swift-tests", rung="swift-tests", ok=t["ok"], seconds=secs, tests=count, failures=failed,
+        if only and count == 0 and t["ok"]:
+            return not_run(f"the runner could not run the tests (not a test failure): the selection {', '.join(only)[:200]} matched no test", out[-300:])
+        if m := COULD_NOT_RUN.search(full + "\n" + out):
+            return not_run(f"the runner could not run the tests (not a test failure): {count} test(s) executed: {m.group(0)}", out[-300:])
+        return not_run(ZERO_TESTS, out)  # the reason the velocity watchdog counts
+    journal.append("check", state="swift-tests", rung="swift-tests", ok=t["ok"], seconds=secs, tests=count, failures=failed, runner=host,
                    suites=len(only) if only else "whole")  # the selection's size beside its time: SWIFT_SELECT_MAX is set from these
     head = f"swift-tests: {count} tests, {failed} failed, {secs} s"
     if not t["ok"]:

@@ -19,7 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import journal, nightly
+from fichero_builder import check_tool, journal, nightly
 
 SILENT_S = 20 * 60           # a working session with no output this long
 SLOW_FACTOR = 2.0            # a step past this many times its lane's median land time
@@ -142,3 +142,70 @@ def check(lanes: list[dict], rows: list[dict], now: float, *, last_output, rung_
     except OSError:
         pass
     return did
+
+
+# The velocity check (builder.selftest, owner 2026-12-03): every [VELOCITY_S] the loop measures whether the landing machinery moves,
+# code only. Each metric is named with its number and the rule it broke.
+VELOCITY_S = 10 * 60
+RULES = {
+    "swift-on-this-mac": "a Swift build or test ran on this Mac (the Pro) in the last hour",
+    "swift-zero-tests": "a Swift test run executed 0 tests in the last hour",
+    "train-stalled": "steps wait to land and no train ran for 20 min",
+    "train-size-one": "the train size is 1 with 4+ steps waiting",
+    "runner-idle": "an iMac or M4 Air runner had under 30% of its cores busy over the hour while 5+ steps wait for checks or trains",
+    "landed-rate": "steps landed per hour over the last 6 h fell below half the rate of the 24 h before",
+    "idle-sessions": "more than 3 worker sessions are open with no step being written",
+}
+IDLE_RUNNERS = ("imac", "m4")  # the runner hosts whose idleness is judged (`imac:...`, `m4:...`)
+
+
+def velocity(rows: list[dict], lanes: list[dict], train_size: int, now: float) -> list[dict]:
+    """Every velocity rule broken now: [{metric, number, rule}]. Pure over the journal rows, the lanes and the remembered train size."""
+    hour = [r for r in rows if now - _ts(r.get("ts", "")) <= 3600]
+    hits = []
+
+    def hit(metric: str, number, rule: str) -> None:
+        hits.append({"metric": metric, "number": number, "rule": RULES[rule]})
+
+    on_mac = sum(1 for r in hour if (r.get("event") == "check" and r.get("state") in ("swift-tests", "build-remote") and check_tool.on_this_mac(str(r.get("runner", ""))))
+                 or (r.get("event") == "route" and r.get("kind") == "swift-tests" and check_tool.on_this_mac(str(r.get("where", "")))))
+    if on_mac:
+        hit("swift-on-this-mac", on_mac, "swift-on-this-mac")
+    zero = sum(1 for r in hour if r.get("event") == "check" and ((r.get("state") == "not-run" and r.get("reason") == check_tool.ZERO_TESTS)
+                                                                 or (r.get("state") == "swift-tests" and r.get("tests") == 0)))
+    if zero:
+        hit("swift-zero-tests", zero, "swift-zero-tests")
+    steps = [s for x in lanes for s in x.get("steps", [])]
+    waiting = [s for s in steps if s.get("state") == "train" and not s.get("train_id")]
+    if waiting and not any(s.get("train_id") for s in steps):  # a running train holds its steps' train_id
+        last = max([_ts(r["ts"]) for r in rows if r.get("event") == "train"] + [min(s.get("train_since", 0.0) for s in waiting)])
+        if now - last > 20 * 60:
+            hit("train-stalled", round((now - last) / 60), "train-stalled")
+    if train_size == 1 and len(waiting) >= 4:
+        hit("train-size-one", len(waiting), "train-size-one")
+    if sum(1 for s in steps if s.get("state") in ("done", "train")) >= 5:
+        per: dict = {}
+        for r in hour:
+            if r.get("event") == "runner" and r.get("reachable") and str(r.get("runner", "")).partition(":")[0] in IDLE_RUNNERS:
+                per.setdefault(r["runner"], []).append(float(r.get("load", 0)) / max(1, int(r.get("cores", 1))))
+        for name, busy in sorted(per.items()):
+            if (mean := sum(busy) / len(busy)) < 0.3:
+                hit(f"runner-idle:{name}", round(mean, 2), "runner-idle")
+    landed = [now - _ts(r["ts"]) for r in rows if r.get("event") == "queue" and r.get("state") == "landed"]
+    recent, before = sum(1 for a in landed if a <= 6 * 3600) / 6, sum(1 for a in landed if 6 * 3600 < a <= 30 * 3600) / 24
+    if before and recent < before / 2:
+        hit("landed-rate", round(recent, 2), "landed-rate")
+    idle = sum(1 for x in lanes if x.get("feed") and x.get("cursor", 0) < len(x.get("steps", [])) and x["steps"][x["cursor"]].get("state") != "sent")
+    if idle > 3:
+        hit("idle-sessions", idle, "idle-sessions")
+    return hits
+
+
+def velocity_check(lanes: list[dict], rows: list[dict], train_size: int, now: float, alert: Callable[[str], str]) -> list[dict]:
+    """One velocity pass: one `velocity` row (its hits), and ONE alert when there are hits whose metrics differ from the last row's."""
+    hits = velocity(rows, lanes, train_size, now)
+    last = next((r for r in reversed(rows) if r.get("event") == "velocity"), {})
+    if hits and {h["metric"] for h in hits} != {h["metric"] for h in last.get("hits", [])}:
+        alert("velocity: " + "; ".join(f"{h['metric']} {h['number']} (rule: {h['rule']})" for h in hits))
+    journal.append("velocity", hits=hits)
+    return hits
