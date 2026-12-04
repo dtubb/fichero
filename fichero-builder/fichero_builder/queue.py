@@ -1550,10 +1550,11 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     if r.get("kind") in ("red", "not-ready", "refused") and not ask and capped and lane.get("kind") != "external":
         # local.speed.rounds-are-capped-per-step: the step's own count, kept across sessions and retries; only a manager's answer clears it
         every = "\n".join(f"round {i}: {f}" for i, f in enumerate(s.get("fix_findings", []), 1))
-        block(s, f"fix rounds spent ({s['fix_rounds']} of [loop].max_rounds): {r['why']}\nladder log: {r.get('evidence', '')}\nevery finding:\n{every}\nlast: {r.get('findings', '')}".strip(), ACTIONS,
+        spent = f"fix rounds spent ({s['fix_rounds']} of [loop].max_rounds): {r['why']}"
+        block(s, f"{spent}\nladder log: {r.get('evidence', '')}\nevery finding:\n{every}\nlast: {r.get('findings', '')}".strip(), ACTIONS,
               evidence="", red=True)  # the question file above is the evidence: it lists every round
         # #6893: parked with that one alert, so the lane goes on to its next step; the alert's answer sends it again
-        _park(lane, s, f"fix rounds spent ({s['fix_rounds']} of [loop].max_rounds): {r['why']}")
+        _park(lane, s, spent)
         journal.append("auto", rule="fix-rounds-spent-parks", lane=lane["id"], step=s["step"], detail=f"fix rounds spent: parked with one alert: {r['why'][:200]}")
         store(lane)
         return False
