@@ -406,10 +406,10 @@ refs), `run_comparison.py`/`model_comparison.py` (the Compare Models feature).
   empty or unloaded folder runs on the folder itself, never on nothing; several targets make one run with each file
   once, in the library's order. `WorkflowRunTargetResolver.resolve` and `selectionScope`
   (`fichero/fichero/Models/WorkflowRunTargetResolver.swift`), called from `SidebarItemRow+WorkflowMenu.swift` and
-  `LibraryView+ContextMenu.swift`. Pinned: `WorkflowRunTargetResolverTests` (`testClickInsideSelectionRunsTheWholeSelection`,
+  `LibraryView+ContextMenu.swift`. Pinned: `fichero/Tests/Unit/general/Models/WorkflowRunTargetResolverTests.swift` (`testClickInsideSelectionRunsTheWholeSelection`,
   `testClickOutsideSelectionNarrowsAndDeclaresIt`, `testFolderResolvesDescendantsAtEveryDepth`,
   `testEmptyFolderResolvesToItselfRatherThanNothing`, `testSelectedFileAndFolderUnionIsDeduplicated`),
-  `WorkflowContextMenuTargetsTests`. Folded 2026-12-04 from the plan of 2026-07-24, which said direct children only;
+  `fichero/Tests/Unit/general/Models/WorkflowContextMenuTargetsTests.swift`. Folded 2026-12-04 from the plan of 2026-07-24, which said direct children only;
   the code and its tests since take every depth (#4419).
 - `workflows.bar.unsaved-sequence-is-run-steps` — **[GAP]** (#4797; owner 2026-11-28) the sequence a person
   assembles in the bar and has not saved is titled "Run steps…"; saving it makes a Recipe; no label, menu item or
