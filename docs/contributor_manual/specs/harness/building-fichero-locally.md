@@ -5339,7 +5339,8 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   runner, `[check].local_fallback` is on and this Mac's own `localhost:` row says `gui` true; none left is build_remote "" (NOT RUN).
   Open: the probe does not yet launch a tiny test host to prove the session (brief item 2), nor cache that answer. Test:
   `fichero-builder/tests/test_route.py::test_a_swift_test_run_goes_only_to_a_runner_whose_own_user_has_an_unlocked_gui_session`,
-  `fichero-builder/tests/test_swift_not_run.py`.
+  `fichero-builder/tests/test_swift_not_run.py`,
+  `fichero-builder/tests/test_selftest.py::test_the_probe_counts_a_fast_switched_background_session_of_the_ssh_user_as_usable`.
 - `local.train.due-follows-the-green-share` [OK] (#6589; built 2026-12-01; speed idea 12) — a train's `min_steps` and
   `max_wait_min` are each scaled by 2**(1 - 2g), g the green share of the last five trains: all green halves them, half
   green keeps them, all red doubles them; `min_steps` stays within [1, max_steps]. Test:
