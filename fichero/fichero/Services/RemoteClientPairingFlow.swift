@@ -39,6 +39,9 @@ private struct PairingUniversalLink {
 }
 
 enum RemoteClientPairing {
+    /// Shown when pairing succeeded but the Mac's engine does not answer yet (one text for the QR, link and own-Mac paths).
+    static let connectedButSilentNotice = "Connected — Fichero on your Mac is not responding yet."
+
     static func isAcceptableHealthStatus(_ status: String) -> Bool {
         let normalized = status.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return normalized == "healthy" || normalized == "ok"
