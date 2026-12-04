@@ -43,6 +43,8 @@ struct ForceDirectedGraphView: View {
     @State private var graphRevision = 0
     @State private var isLoading = false
     @State private var loadError: String?
+    /// Shows the names and statements as a list instead of the drawn canvas (#6779).
+    @State private var showsList = false
 
     // Viewport state. The simulation runs in fixed centered coordinates;
     // these transforms map sim-space → screen-space. Pinch updates
@@ -98,11 +100,45 @@ struct ForceDirectedGraphView: View {
                     Text("Entities need shared claims to form edges")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+            } else if showsList {
+                accessibleList
             } else {
                 graphCanvas
             }
+            if !sim.nodes.isEmpty, !isLoading, loadError == nil {
+                Toggle("List", isOn: $showsList)
+                    .toggleStyle(.button)
+                    .padding(8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .accessibilityHint("Shows the graph's names and statements as a list")
+            }
         }
         .task(id: entitiesKey) { await load() }
+    }
+
+    private var accessibleList: some View {
+        List(GraphAccessibleList.rows(nodes: sim.nodes, edges: sim.edges, degrees: sim.nodeDegrees)) { row in
+            Button(row.label) { open(row) }
+                .buttonStyle(.plain)
+        }
+        .accessibilityLabel("Graph as a list")
+    }
+
+    private func open(_ row: GraphAccessibleList.Row) {
+        switch row.target {
+        case .name(let id):
+            guard GraphSimulation.entityFocusId(forTapped: id) != nil else { return }
+            selectedEntityId = id
+            kgFocusState.focusEntity(entityId: id)
+        case .statement(let claimId, let entityId):
+            guard let edge = sim.edges.first(where: { $0.claimId == claimId }) else { return }
+            kgFocusState.focusClaim(
+                claimId: claimId,
+                entityId: entityId,
+                sourceDocumentId: edge.sourceDocumentId,
+                sourcePageLabel: edge.pageLabel
+            )
+        }
     }
 
     private var graphCanvas: some View {
@@ -116,6 +152,8 @@ struct ForceDirectedGraphView: View {
                     }
                 }
                 .contentShape(Rectangle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Graph of \(sim.nodes.count) names. Use the List button to browse them.")
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
