@@ -243,16 +243,17 @@ Three rules follow, and most of what is wrong today breaks one of them.
   (`ContentView+RootLayout.swift`, `graphRevealRequestToken`).
   Built: the reveal asks the reading pane for its Graph lens (`GraphRevealTarget`); a window with no
   reading pane opens the Entities table. Tests: `fichero/Tests/Unit/general/Views/Library/ShowInGraphOpensTheGraphTests.swift`::readerGraph.
-- `kg.render.path-between-two-names` — **[PARTIAL]** (#5037, #6777) with two names selected, "How Are
+- `kg.render.path-between-two-names` — **[OK]** (#5037, #6777) with two names selected, "How Are
   These Connected" draws the shortest chain of statements between them, each link opening its
   page. The engine route exists (`/api/kg/graph/path`); `kgGraphPath` has no caller.
-  Built: `kgGraphPath` sends the route's `source` and `target` parameters. Not built: a caller and the drawn chain.
-  Tests: `fichero/Tests/Unit/general/Views/Library/GraphPathBetweenTwoNamesTests.swift`::queryNamesMatchTheRoute.
-- `kg.render.graph-has-a-find-field` — **[PARTIAL]** (#5037, #6777) the graph has a find field that
+  Built: `kgGraphPath` sends the route's `source` and `target` parameters; the graph's find bar (`KGGraphFindBar`) joins the previous focus to the current one and lists the chain, each link refocusing the graph.
+  Tests: `fichero/Tests/Unit/general/Views/Library/GraphPathBetweenTwoNamesTests.swift`::queryNamesMatchTheRoute, ::decodesTheRoutePath.
+- `kg.render.graph-has-a-find-field` — **[OK]** (#5037, #6777) the graph has a find field that
   refocuses on a name; a focus history gives Back and Forward. Today refocus is by tapping a
   visible node only, and there is no history (`KGFocusState`).
-  Built: `KGFocusState` keeps a focus history with `goBack` and `goForward`. Not built: the find field and the Back and Forward controls.
+  Built: `KGFocusState` keeps a focus history with `goBack` and `goForward`. The find bar above the graph (`KGGraphFindBar`) refocuses on a name and binds Back and Forward to it.
   Tests: `fichero/Tests/Unit/general/Views/Library/KGFocusHistoryTests.swift`::backAndForward.
+  `fichero/Tests/Unit/general/Views/Library/KGGraphFindFieldTests.swift`::caseAccentsPrefix.
 - `kg.render.structured-query-is-for-experts` — **[OK]** the SPARQL console is its own window
   under the Project menu (`PageAndProjectMenuCommands.swift`, `SPARQLConsoleView.swift`). It is
   the expert's way, not the reader's. Tests: `fichero/Tests/Unit/general/App/MenuTerminologyBoundaryTests.swift`::testProjectMenuDeclaresTheStageSectionsInRecipeOrder.
