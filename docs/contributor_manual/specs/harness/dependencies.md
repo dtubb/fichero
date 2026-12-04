@@ -189,5 +189,5 @@ reach them, and alert on any two that differ.
 
 ## Open questions for the owner (collected, not waited on)
 
-1. Whether the weekly Python pass lands by itself when its tier is green, as a grouped Dependabot bump does today, or
+1. **Ruled** (manager 2026-11-30; the owner may change it): by itself, as `local.deps.weekly` rules for grouped bumps. Whether the weekly Python pass lands by itself when its tier is green, as a grouped Dependabot bump does today, or
    waits for a reviewer. Recommended: by itself, as `local.deps.weekly` already rules for grouped bumps.
