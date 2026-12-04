@@ -200,6 +200,18 @@ def test_a_failed_step_stops_only_the_steps_that_need_it(client, db, pages, step
     assert run["state"] == "failed" and "correct failed" in run["reason"] and "statements did not run" in run["reason"]
 
 
+def test_a_card_queued_before_inputs_were_declared_waits_for_any_earlier_step_that_failed_the_page():
+    """source.recipe.start-runs-the-steps (#5498): a card with no `takes` (an older stored run) depends on every card
+    before it. WHY: one earlier step worked on p1 and another failed it; the page was run anyway because only a page
+    failed by every earlier step was held, where `_blocked` holds a step when any earlier one did not finish."""
+    from fichero_server.recipes.runner import _held_for_inputs
+
+    cards = [{"card": "lines", "steps": ["lines"]}, {"card": "read", "steps": ["read"]}, {"card": "correct", "steps": ["correct"]}]
+    steps = [{"state": "done", "failed_ids": []}, {"state": "partial", "failed_ids": ["p1"]}, {}]
+    runs, held = _held_for_inputs(cards, steps, 2, ["p1", "p2"])
+    assert runs == ["p2"] and held == {"p1": "read"}
+
+
 def test_failed_steps_stay_in_the_plan_to_run_again(client, db, pages, steps, with_material):
     """source.recipe.failed-step-offered-again (#5498): "after a run, a step it did not finish stays in the Start
     plan, marked failed (or not run) with why, and Start runs it again". WHY: once a run failed, the plan listed
