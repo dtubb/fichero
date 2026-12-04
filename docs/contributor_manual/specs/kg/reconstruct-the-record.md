@@ -253,11 +253,15 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
 - `record.confidence.capped-by-the-reading` — **[GAP]** (#6763 → #6986) a name's or a statement's confidence is never
   above the calibrated confidence of the words it rests on (`hands.calib.fitted-per-hand-and-shown`); where the hand
   has no fit yet, the figure carries "reading not yet measured" and is exempt from no threshold. *Test (to write):*
-  test_confidence_capped_by_reading.py.
+  test_confidence_capped_by_reading.py. Built: `knowledge/cross_archive.py` `cap_by_reading`, covered by that test
+  (the lowest word probability caps; a word not read caps at 0; no fit returns the figure with the label). Not built:
+  no name or statement writer calls it yet, and the words' probabilities are supplied by the caller.
 - `record.confidence.unsure-readings-seed-nothing` — **[GAP]** (#6763 → #6986) a name read from words in the unsure
   or not-read band is not a candidate for a cross-archive link, an event or an implied gap, and never seeds a search
   term; the proposal list says how many names were left out for this. *Test (to write):*
-  test_unsure_names_are_not_candidates.py.
+  test_unsure_names_are_not_candidates.py. Built: `knowledge/cross_archive.py` `proposals`, `candidates` and
+  `search_terms`, covered by that test. Not built: an event or an implied gap does not read the band yet (neither
+  exists), and no caller seeds a search from `search_terms`.
 
 ### E. Correct, measure, distil (the step contract)
 
