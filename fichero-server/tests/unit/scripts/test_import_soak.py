@@ -141,3 +141,21 @@ def test_a_run_that_stops_moving_ends_stalled():
     got = im.run(eng, Path("/x"), 500, kill_import_at=200, kill_thumbs_at=200, every=60.0, hours=5.0,
                  clock=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s))
     assert got["stalled"]
+
+
+def test_every_command_the_leg_sends_is_one_the_cli_has(tmp_path):
+    """WHY: the fake engine above answers any call, so a command the CLI does not have would end a real run "could not run"."""
+    from tests.unit.scripts.test_soak_run_6732 import cli_command_exists
+
+    calls: list[tuple[str, ...]] = []
+    answers = {"folder": {"task_id": "t1"}, "get-status": {"status": "running"}, "stats": {"count": 0}, "list-documents": []}
+    engine = im.ImportEngine.__new__(im.ImportEngine)
+    engine.cli = lambda *args: calls.append(args) or answers.get(args[1])
+    engine.import_status(engine.drop(tmp_path))
+    engine.thumbnails()
+    engine.rows()
+    engine.resume_held()
+    assert [c[:2] for c in calls] == [("ingest", "folder"), ("ingest", "get-status"), ("storage", "stats"), ("docs", "list-documents"),
+                                      ("activity-api", "continue-after-quit")]
+    missing = [" ".join(args[:2]) for args in calls if not cli_command_exists(args)]
+    assert missing == [], f"the fichero CLI has no such command: {missing}"
