@@ -158,11 +158,11 @@ out of the framework's `libcrypto` with `strings`:
 
 | Build | Release notes say | The binary says |
 |---|---|---|
-| 3.12 b13 (newest 3.12, 2026-10-26) | OpenSSL 3.0.22-1 | OpenSSL 3.0.16 11 Feb 2025 |
+| newest 3.12 build (2026-10-26) | OpenSSL 3.0.22-1 | OpenSSL 3.0.16 11 Feb 2025 |
 | 3.13 b18 (newest 3.13) | OpenSSL 3.5.9-1 | OpenSSL 3.5.9 29 Sep 2026 |
 | 3.14 b14 (newest 3.14) | OpenSSL 3.5.9-1 | OpenSSL 3.5.9 29 Sep 2026 |
 
-The notes for 3.12 b13 and the binary disagree; the binary is what ships, so 3.12 stays at 3.0.16 and the notes are not
+The notes for the newest 3.12 build and the binary disagree; the binary is what ships, so 3.12 stays at 3.0.16 and the notes are not
 evidence. The engine's pin (`fichero-server/pyproject.toml`, `python_version = "3.12"`) is the 3.12 line.
 
 Options for the step that makes the switch (`nsa-fix-1`), each its own issue:
