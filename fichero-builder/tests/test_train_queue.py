@@ -773,3 +773,44 @@ def test_a_cancelled_train_leaves_train_rides_unchanged(world):
     queue.TRAIN_SIZE[0] = 3  # the timeout and the error halved it
     queue.train_when_due(t.fake.procs, None)
     assert rides() == [0, 1, 1], "a verdict counts a ride; a step set aside adds none"
+
+
+def _waiting_n(tmp, n, red=()):
+    for i in range(n):
+        (tmp / f"b{i}").write_text("b")
+        queue.add(f"f{i}", f"/w/f{i}", str(i + 1), str(tmp / f"b{i}"), [i])
+    lanes = queue.load()
+    for i, x in enumerate(lanes):
+        x["steps"][0].update(state="train", head=f"h{i}", train_since=1.0 + i, **({"train_red_head": f"h{i}"} if i in red else {}))
+    queue.save(lanes)
+
+
+def test_the_size_floor_lifts_a_size_of_one_to_the_eligible_steps_and_off_it_does_nothing(world, monkeypatch):
+    """local.train.size-follows-the-last-result: with [train].size_floor 4 a size memory of 1 and 20 eligible steps waiting gives a train
+    of 4; with 18 of the 20 named in a train red it takes the 2 eligible ones; floor 0: the size memory stands."""
+    tmp, clock = world
+    _waiting_n(tmp, 20)
+    queue.TRAIN[0] = train.Cfg(size_floor=4, max_steps=6)
+    queue.TRAIN_SIZE[0] = 1
+    _tid, spec, size, left = queue._pick_train("")
+    assert (size, len(spec), left) == (4, 4, 16)
+    row = next(r for r in journal.read() if r["event"] == "size-floor")
+    assert (row["was"], row["size"], row["eligible"]) == (1, 4, 20)
+
+
+def test_the_size_floor_never_forces_a_red_named_step_into_a_train(world):
+    tmp, clock = world
+    _waiting_n(tmp, 20, red=range(2, 20))
+    queue.TRAIN[0] = train.Cfg(size_floor=4, max_steps=6)
+    queue.TRAIN_SIZE[0] = 1
+    _tid, spec, size, _left = queue._pick_train("")
+    assert size == 2 and {x["key"] for x in spec} == {"f0/1", "f1/2"}
+
+
+def test_size_floor_off_keeps_the_memory_size(world):
+    tmp, clock = world
+    _waiting_n(tmp, 3)
+    queue.TRAIN[0] = train.Cfg(size_floor=0, max_steps=6, min_steps=3)
+    queue.TRAIN_SIZE[0] = 1
+    _tid, spec, size, _left = queue._pick_train("")
+    assert size == 1 and len(spec) == 1 and not [r for r in journal.read() if r["event"] == "size-floor"]

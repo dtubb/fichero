@@ -3315,11 +3315,19 @@ def _pick_train(base_tid: str, touches_app: Callable[[dict, dict], bool] = lambd
     if not (any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], RECENT[-5:])) \
             or (base_tid and len(waiting) < TRAIN[0].min_steps):
         return None
-    if TRAIN_SIZE[0] == 1 and len(waiting) >= 4 and TRAIN[0].max_steps >= 2:  # a size of 1 left 4+ green steps landing one per train
+    size = min(TRAIN_SIZE[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
+    if TRAIN[0].size_floor:  # the floor: the memory's size never leaves green, cleared steps waiting (one named in a red rides alone or waits)
+        eligible = [p for p in waiting if p[1].get("train_red_head") != p[1].get("head")]
+        floor = min(TRAIN[0].size_floor, len(eligible))
+        if size < floor:
+            journal.append("size-floor", size=floor, was=size, waiting=len(waiting), eligible=len(eligible),
+                           detail=f"the size memory gave {size}; {len(eligible)} of {len(waiting)} waiting step(s) are eligible: the train takes {floor}")
+            size, waiting = floor, eligible
+    elif TRAIN_SIZE[0] == 1 and len(waiting) >= 4 and TRAIN[0].max_steps >= 2:  # a size of 1 left 4+ green steps landing one per train
         TRAIN_SIZE[0] = 2
         journal.append("train-size", size=2, was=1, waiting=len(waiting))
         _train_memory(save_it=True)
-    size = min(TRAIN_SIZE[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
+        size = min(TRAIN_SIZE[0], TRAIN[0].max_steps)
     # 2026-11-27 07:05-10:15: trains of 1-2 (the size halves after each non-green) took the same front steps in queue order every time
     # (bug-7077, nav-3, unresolved again and again) while training 1b, seg-select-1, 0.3, seg-batch-6 and 3.1 waited 3-5 h. The fewest
     # rides first, then the longest wait; a stacked step still follows its base
@@ -3473,6 +3481,7 @@ def apply_train(res: train.Result, spec: list) -> None:
                     continue
                 elif key in res.back:
                     st["train_back"] = {"ok": False, **res.back[key]}
+                    st["train_red_head"] = st["head"]  # named in a train red: the size floor leaves it out until its head changes
                 else:
                     st.pop("train_id", None)
                     if res.result == "cancelled":  # its base did not land: it boards the next train at once (speed idea 4)
@@ -3626,16 +3635,38 @@ WRITERS: list = [0]  # local.flow.writers-follow-the-checks: this tick's writer 
 LANES_MIN: list = [1]  # [loop].lanes_min: the floor the writers never go under
 SWAP_UNREAD: list = [False]  # the swap could not be read last tick (one row a spell)
 CHECK_WAITING = ("done", "said-done", "checking")  # a step waiting for (or in) its check
+LAND_WAITING = (*CHECK_WAITING, "train")  # a step waiting to land: its check, a train or its landing
+INFRA_RESULTS = ("error", "rules-error", "cancelled", "timeout")  # a train that said nothing about the code
+PACE_TRAINS = 10  # the trains the landing rate is read from; fewer and the pile rule does not move the writers
+PACE_HOLD_S = 20 * 60  # at most one pile-rule change this often
+PACE_LAST: list = [0.0]
 LOAD_PER_CORE_MAX = 1.5
 
 
+def landing_rate(rows: list[dict], size: int) -> tuple[float, float] | None:
+    """(steps landing per hour, hours of landing for `n` steps is n / rate): the median minutes of the last PACE_TRAINS non-infra
+    trains, the current train size and the green share of those trains; None with fewer than PACE_TRAINS of them or no green one."""
+    trains = [r for r in rows if r.get("event") == "train" and r.get("result") and r["result"] not in INFRA_RESULTS and r.get("seconds")]
+    trains = trains[-PACE_TRAINS:]
+    if len(trains) < PACE_TRAINS:
+        return None
+    mins = sorted(r["seconds"] / 60 for r in trains)
+    median = (mins[len(mins) // 2] + mins[(len(mins) - 1) // 2]) / 2
+    green = sum(1 for r in trains if r["result"] in ("green", "conflict")) / len(trains)
+    rate = 60 / median * max(1, size) * green if median > 0 else 0.0
+    return (rate, green) if rate > 0 else None
+
+
 def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None = None, spent: float | None = None,
-                    swap_mb: float | None = None) -> int:
+                    swap_mb: float | None = None, now: float | None = None) -> int:
     """local.flow.writers-follow-the-checks (#6589): with `[loop].lanes_max`, the writers go up one while the steps waiting for a check
     are fewer than the ladder slots (`slots`, or `[check].parallel`), the load per core is under LOAD_PER_CORE_MAX, the swap in use is
     under half SWAP_MB_MAX and today's spend is under `[spend].day_usd`; down one when the waiting steps reach twice the slots, the
     load per core reaches twice LOAD_PER_CORE_MAX or the swap is over SWAP_MB_MAX; within [`[loop].lanes_min`, lanes_max]. Only the
-    start gate in tick_lane reads the count, so a lower one never stops a running writer. One `capacity` row per change, with its reason."""
+    start gate in tick_lane reads the count, so a lower one never stops a running writer. One `capacity` row per change, with its reason.
+    The pile (steps waiting for a check, a train or their landing) against what the trains land per hour (landing_rate): over 2 h
+    of it the writers go down one and none goes up, under 1 h they may go up; one such change per PACE_HOLD_S; with fewer than
+    PACE_TRAINS trains in the journal this rule does not move them."""
     if not LANES_MAX[0]:
         WRITERS[0] = 0
         return 0
@@ -3655,20 +3686,32 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
             journal.append("capacity", state="swap-unread", detail="`sysctl -n vm.swapusage` gave no `used`: the writers do not go up")
         SWAP_UNREAD[0] = swap_mb is None
     cap = float(watcher.table(root).get("day_usd", 0) or 0)
+    now = time.time() if now is None else now
+    rows = journal.read_cached()
+    pile = sum(1 for x in load() for s in x["steps"] if s["state"] in LAND_WAITING)
+    pace = landing_rate(rows, TRAIN_SIZE[0] or TRAIN[0].max_steps)
+    pile_h = pile / pace[0] if pace else None
+    if pace and now - PACE_LAST[0] < PACE_HOLD_S:
+        return WRITERS[0] or cur  # a change within PACE_HOLD_S ago: nothing moves
     new, reason = cur, ""
-    if waiting >= 2 * slots:
+    if pile_h is not None and pile_h > 2:
+        new, reason = cur - 1, f"pile: {pile} step(s) wait to land, {pile_h:.1f} h of what the trains land"
+    elif waiting >= 2 * slots:
         new, reason = cur - 1, f"checks behind: {waiting} step(s) wait for {slots} check slot(s)"
     elif per_core >= 2 * LOAD_PER_CORE_MAX:
         new, reason = cur - 1, f"load: {per_core:.2f} per core"
     elif swap_mb is not None and swap_mb > budget.SWAP_MB_MAX:
         new, reason = cur - 1, f"swap: {swap_mb:.0f} MB in use"
     elif (waiting < slots and per_core < LOAD_PER_CORE_MAX and swap_mb is not None and swap_mb < budget.SWAP_MB_MAX / 2
-          and (not cap or spent < cap)):
+          and (not cap or spent < cap) and (pile_h is None or pile_h < 1)):
         new, reason = cur + 1, f"room: {waiting} step(s) wait for {slots} check slot(s)"
     new = min(max(new, floor), LANES_MAX[0])
     if new != (WRITERS[0] or workers_n):
         reason = reason or f"bounds: [{floor}, {LANES_MAX[0]}]"
+        if pace:
+            PACE_LAST[0] = now
         journal.append("capacity", writers=new, was=WRITERS[0] or workers_n, reason=reason.split(":")[0], waiting=waiting, slots=slots,
+                       pile=pile, landing_per_h=round(pace[0], 2) if pace else None,
                        per_core=round(per_core, 2), swap_mb=None if swap_mb is None else round(swap_mb), spent=round(spent, 2), cap=cap,
                        detail=f"writers {WRITERS[0] or workers_n} -> {new}: {reason}")
     WRITERS[0] = new
