@@ -4949,8 +4949,9 @@ scratch dirs in one morning. The journal is 46.6 MB and 83% of it is loop tick r
 
 The owner asked how the builder could run thirty cheap workers with the checking and the landing keeping up, and whether
 the test machines could be used more efficiently or less often. This section builds on "Performance and waste" above: it
-uses that week's records (2026-11-14 to 2026-11-21) and adds what was measured for this question. The throughput figures
-are a model made from the week's ratios, not a measurement of thirty workers.
+uses that week's records (2026-11-14 to 2026-11-21) and adds what was measured for this question. "What limits landings"
+and the "Throughput model" were rewritten on 2026-12-03 from the journal of 2026-11-29 to 2026-12-03, with the train on;
+the other tables are the week of 2026-11-21 as measured then.
 
 ### What was measured for this question
 
@@ -4979,16 +4980,21 @@ are a model made from the week's ratios, not a measurement of thirty workers.
 
 ### What limits landings, in order
 
-1. **The manager.** 4.6 alerts per landing against 85 answers a day is 18 landings a day. The week landed 17.
-2. **Checks per landing.** 6.2 checks and 70 min of ladder per landing; two slots give at most 29 landings a day at 70% use.
-3. **One landing at a time.** Each landing moves the base under every other checked head. The model below puts the limit
-   near 35 landings a day at today's ladder time and near 60 at half of it.
-4. **Placement.** Every pytest goes to the first runner in the list under that machine's one heavy lock, while the
-   largest runner idles.
-5. **Where sessions run.** The loop's Mac is in swap with nine sessions and has 5 GB of disk.
-6. Review and the Mac build are not limits yet.
+Measured 2026-11-29 19:30 to 2026-12-03 19:00 (95.3 h of journal, the train on). Five things can limit landings: the
+sessions that write, the step checks, the train, the manager and the landing push. The order they bind in:
 
-More sessions raise none of the first four. Thirty workers on today's builder would land what ten do.
+1. **The train.** 1.46 steps landed an hour (35 a day) while workers finished up to 9 an hour. One train ran at a time,
+   and 50% of a step's time between green checks and landing was waiting for another train.
+2. **Trains that are not green.** 43 of 120 trains were green. About 50 of 69 failures were one step's own defect that
+   no step check had run (30 Swift, 20 a guard or a whole-suite test); about 38 trains ended for runner trouble, a rules
+   error or a restart.
+3. **Placement.** The two runner Macs were 38% and 31% busy; the Mac that lands ran at 6 times its cores.
+4. **The manager.** 1,064 alerts for 109 landings is 9.8 a landing; 279 of them were hosted runs red for environment
+   reasons (#7197). At four times the landings the alerts bind again.
+5. **Step checks and the landing push.** Not limits: a step's own rungs take a median 0.2 min of rung time, and a
+   cleared step is pushed in a median 1.1 min.
+
+More sessions raise none of the first three. Thirty workers on this builder would land what ten do.
 
 ### The target shape
 
@@ -5017,21 +5023,32 @@ More sessions raise none of the first four. Thirty workers on today's builder wo
 
 ### Throughput model
 
-Per landing the week used 2.05 h of session time, 70 min of ladder and 4.6 alerts. Landings a day are the least of four
-limits: sessions (count x 24 h x the share of time a session works / session hours per landing), ladder (slots x 24 h x
-0.7 / ladder hours per landing), the manager (answers a day / alerts per landing) and the landing itself. For one landing
-at a time, ladders per landing grow as e^(rate x window), with the window fitted to the week's 96 moves in 125 landings.
+Measured from the journal, 95.3 h, 2026-11-29 19:30 to 2026-12-03 19:00. This replaces the model of 2026-11-21, which
+was made from that week's ratios before a train had run.
 
-| Changes in place | 10 workers | 20 workers | 30 workers | The limit that binds |
-|---|---|---|---|---|
-| Today | 17 to 20 | 20 | 20 | the manager |
-| + the filed performance steps (Stage 10) | 30 | 30 | 30 | the manager, at 3.3 alerts per landing |
-| + the builder answers what a rule can (Step 11.1) | 45 | 55 | 55 | one landing at a time; two ladder slots |
-| + the runner pool (Step 11.2) | 50 | 60 | 60 | one landing at a time |
-| + the train (Steps 11.3 to 11.5) | 65 | 110 | 150 | sessions, then spend and the manager |
+- Rate: 1.46 steps landed an hour (35 a day). The median step took 219 min from green checks to landed, and 544 min
+  when it touched the app.
+- Landed per train-hour = train size x green share / train time in hours. Measured: trains with an app build were 27%
+  green and landed 1.85 per train-hour (88 trains); trains without one were 79% green and landed 7.7 (24 trains).
+- Results of the 120 trains: 43 green, 29 red, 28 unresolved, 5 timeout, 15 conflict. The unresolved and timed-out
+  trains took 24.5 of 59.8 train-hours and landed 0.
+- Rung time: 76.7 rung-hours, about 44 min of ladder per landing. About 18 of those hours were the search and the
+  bisect that find which step made a train red.
+- Capacity is cores and memory, not slots: the two runner Macs were 38% and 31% busy, and the Mac that lands ran at 6
+  times its cores. `local.throughput.this-mac-lands` and line 6 of "Landing velocity" hold the targets.
+- An offline runner's work goes to the next runner (#7188). It goes to the Mac that lands for no heavy rung
+  (`local.throughput.this-mac-lands`), and a run of 0 tests is NOT RUN (`local.throughput.a-run-of-no-tests-is-not-run`).
+- Tests on GitHub's hosted runners: `github-ci.md` holds what runs there and what the builder reads.
 
-The 20 and 30 columns need session hosts (Steps 11.7 and 11.8): the loop's Mac holds about eight sessions. At 3 USD a
-landing a 250 USD day cap is 83 landings, so past that the cheapest model or a higher cap is needed.
+| State | Measured or target | Landed an hour | Green to landed, median |
+|---|---|---|---|
+| Measured | measured | 1.46 | 219 min |
+| Trains of 4 at most (in the rules now) | target | 1.8 to 2.2 | 180 min |
+| No false reds, one area per train | target | 3 to 4 | 90 min |
+| Proof before boarding, reds proven off the lane | target | 5 to 6 | 45 min |
+| Areas at once, Python rungs at once, tip watch | target | 8 to 10 | 15 to 25 min (app 30 to 40) |
+
+The behaviours behind each row are in "Landing velocity (review of 2026-12-03)".
 
 ### How often each check runs
 
