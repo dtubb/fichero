@@ -577,7 +577,7 @@ def swift_judge(r: dict, out: str, base: str, target: str, run_base: Callable[[l
     Then, or when the run was cut early (train-20261203-214318), the base runs the candidate's SAME `selection` once when it is a list
     of at most SWIFT_SELECT_MAX suites and `time_left` is more than the candidate's run took, judged by against_base over the cases
     that ran and failed: every one failing there too is a base red (ok None, `base_red`: no step is sent back); a case that passes
-    there, or a base that could not run, leaves the red standing.
+    there, or a base that could not run or was itself cut early, leaves the red standing.
     (ok, output, the rung row's facts: failures, base_selection, base_seconds, base_red)."""
     from fichero_builder import check_tool
     failing = list(r["ran_failing"] if "ran_failing" in r else r.get("failing") or [])  # cut early: only the cases that ran and failed
@@ -594,6 +594,8 @@ def swift_judge(r: dict, out: str, base: str, target: str, run_base: Callable[[l
         t0 = time.time()
         try:
             b = run_base(run)
+            if b.get("early"):  # a base cut early never ran some of `run`: kept as covering it, it would hide base reds (review of #6589)
+                return {"ok": False}
             return {**b, "failing": b["ran_failing"]} if "ran_failing" in b else b
         finally:
             facts.update(base_seconds=round(time.time() - t0, 1), base_selection=f"{len(run)} suite(s)")

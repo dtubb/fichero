@@ -934,6 +934,26 @@ def test_a_check_that_did_not_run_is_held_not_red_for_every_rung(monkeypatch, tm
     assert ok is None and "NOT RUN" in out
 
 
+def test_a_base_run_that_was_itself_cut_early_is_not_kept_as_covering_the_selection(tmp_path, monkeypatch):
+    """Review of #6589: a base run cut early was kept as having run all 126 suites, so a later narrow batch on that base never ran the
+    base (a base red in a suite that never ran was blamed on a step) and base-reds.json lost the cases that never ran. An early base
+    judges nothing: no kept run, no pruning, the candidate's red stands."""
+    import json
+
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    (tmp_path / train.BASE_REDS).write_text(json.dumps({"S100Tests/kept()": {"first_seen": 1.0, "line": "", "base": "b0"}}))
+    sel = [f"FicheroTests/S{i}Tests" for i in range(126)]
+    r = {"ok": False, "failing": [f"case {i} works" for i in range(475)], "ran_failing": ["case 1 works"], "failures": 1, "early": True,
+         "seconds": 94.0}
+    ok, said, facts = train.swift_judge(r, "tail", "b7", "FicheroTests",
+                                        lambda s: {"ok": False, "early": True, "failing": ["case 1 works"], "ran_failing": ["case 1 works"]},
+                                        selection=sel, time_left=1000)
+    assert ok is False and "the base could not run" in said and not facts.get("base_red")
+    assert not list(tmp_path.glob("swift-base-b7-*.json")), "an early base run is never kept as covering the selection"
+    assert "S100Tests/kept()" in json.loads((tmp_path / train.BASE_REDS).read_text()), "a case in a suite that never ran keeps its entry"
+
+
 def test_an_empty_swift_selection_is_labelled_no_suite_affected():
     """The 5.2 s green swift-tests rung on 0098c4a2 read `whole: more than 150 suites` in the journal: no suite was affected."""
     from fichero_builder import check_tool
