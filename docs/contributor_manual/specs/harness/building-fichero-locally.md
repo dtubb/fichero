@@ -5430,11 +5430,6 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   after; in place (light, none fits, or the runner is down) a heavy command holds this machine's heavy lock. One `ran` row
   (where, exit code); the command's exit code is the CLI's. ponytail: GitHub Actions as a place to run, once
   ci-actions-2 is in. Tests: `fichero-builder/tests/test_route.py`.
-- `local.throughput.this-mac-lands` [OK] (#6887; corrects #7188) — with `[machines]` role entries, the `land` Mac does git, merges,
-  the journal, the console and the worker sessions. No build and no Swift tests are ever placed on it (`routed` drops `local`),
-  and a Python check rung only when its entry says `spare = true`, every runner slot is busy and its 15-minute load per core is
-  under 0.7. ponytail: the spec's 10-minute window; `getloadavg` gives 1, 5 and 15. Without role entries nothing changes.
-  Tests: `fichero-builder/tests/test_machines.py`.
 - `local.throughput.idle-while-waiting-is-a-row` [OK] (#6887) — with role entries the loop writes one `capacity` row a minute
   (per Mac: check and build slots running / declared, load per core, free GiB; and how many steps and proofs wait for a slot),
   which the status text and the console's Machines card read; and one `idle-while-waiting` row per 10 minutes while something
@@ -5521,13 +5516,14 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `[jail].test_workers` (default 2) workers under nice 10 and `taskpolicy -b`; every 60 s while the load is over 40 the
   top 15 processes by CPU and RSS go to `load-profile.jsonl` (5 MB, rotated) and the console names the day's peak; idle
   sessions close (`local.flow.idle-sessions-close`). It runs no app build and no Swift test, whatever runner is down:
-  with no runner that fits, that rung is NOT RUN. A Python rung is placed on it only by a spare rule that is off in the
-  committed rules and, when on, needs a measured load / cores under 0.7. This narrows the "runs in place" of
-  `local.flow.one-router` for heavy rungs. The train's Swift tests already keep off it while a runner is named
-  (`local.flow.swift-tests-need-an-unlocked-gui`); the app build and the Python rungs do not. Gap: the targets are not
-  yet measured, and the no-build, no-Swift-test and spare rules are not built; their tests are owed in the builder's
-  route tests (no runner fits: a build is `not-run`, never routed in place; the spare rule off: no Python rung in
-  place). Tests: `fichero-builder/tests/test_worker_test_cap.py`, `fichero-builder/tests/test_load_profile.py`.
+  with no runner that fits, that rung is NOT RUN. With `[machines]` role entries (corrects #7188) the `land` Mac is
+  never given a build or the Swift tests (`routed` drops `local`), and a Python check rung only when its entry says
+  `spare = true`, every runner slot is busy and its 15-minute load per core is under 0.7; the committed rules leave
+  spare off. ponytail: the 10-minute window; `getloadavg` gives 1, 5 and 15. Without role entries nothing changes. This
+  narrows the "runs in place" of `local.flow.one-router` for heavy rungs. The train's Swift tests already keep off it
+  while a runner is named (`local.flow.swift-tests-need-an-unlocked-gui`). Gap: the targets are not yet measured.
+  Tests: `fichero-builder/tests/test_worker_test_cap.py`, `fichero-builder/tests/test_load_profile.py`,
+  `fichero-builder/tests/test_machines.py`.
   Serves: reliable.
 - `local.flow.idle-sessions-close` [GAP] (#6887; built behind `[loop].close_idle_sessions`, off) — a worker session with
   no step being written (its step in a train, cleared and waiting to land, parked, or blocked 30 min or more) is closed
