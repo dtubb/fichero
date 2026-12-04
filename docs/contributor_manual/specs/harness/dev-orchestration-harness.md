@@ -115,7 +115,7 @@ it token-efficiently with fabel/opus?
 
 - `runner-failover.runners-in-order` — **[OK]** the Swift tests and the build rung try `[check].build_remotes` in order (`host:dir`, or `local`
   for this Mac, which runs only with `[check].local_fallback`, under the build lock and a disk floor, and only when the list names no
-  other runner: owner 2026-12-03, the app build and the Swift tests never run on this Mac while a runner is named); the first runner
+  other runner: owner 2026-12-03, the Swift build and its tests never run on this Mac while a runner is named); the first runner
   that answers builds and runs the tests. *Test:* `fichero-builder/tests/test_runner_failover_swift.py`.
 - `runner-failover.down-host-is-skipped` — **[OK]** a host that fails to connect is marked down on disk and skipped for ten minutes.
   *Test:* `fichero-builder/tests/test_runner_failover.py`.

@@ -5315,7 +5315,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   after; in place (light, none fits, or the runner is down) a heavy command holds this machine's heavy lock. One `ran` row
   (where, exit code); the command's exit code is the CLI's. ponytail: GitHub Actions as a place to run, once
   ci-actions-2 is in. Tests: `fichero-builder/tests/test_route.py`.
-- `local.speed.runner-cores` [PARTIAL] (owner 2026-12-03: the iMac and the M4 Air, 10 cores each, sat at about 10% while work
+- `local.speed.runner-cores` [PARTIAL] (#7212; owner 2026-12-03: the iMac and the M4 Air, 10 cores each, sat at about 10% while work
   waited; no test run used more than one core) — every engine pytest rung (the changed tests, each whole-tests dir) runs under
   pytest-xdist, `--dist loadfile`, where the venv has it: on a runner its cores minus `[check].pytest_runner_spare` workers, on
   this Mac at most `[check].pytest_workers` (2); the count is read on the machine that runs the tests
