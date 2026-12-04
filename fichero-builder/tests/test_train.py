@@ -1022,3 +1022,51 @@ def test_a_wide_swift_red_with_no_suite_read_runs_the_same_selection_once_on_the
     assert "no step is sent back" in res.bisect[-1]
     cfg = train.Cfg(max_steps=6)
     assert train.size_after(4, res, cfg) == 4 and train.size_after(4, train.Result(id="x", result="red"), cfg) == 2
+
+
+def test_a_mixed_train_whose_swift_rung_is_not_run_lands_the_rest_after_its_rungs_rerun_and_names_the_aside(tmp_path, monkeypatch):
+    """dev-workflows.check.swift-tests-command (2026-12-04 09:39-12:19: six trains cancelled on a Swift NOT RUN, nothing landed, while
+    most of their steps changed no app path): the app steps are set aside, the rest lands after its non-Swift rungs re-ran on it."""
+    runs = []
+
+    def go(unit_red=(), app="a", heads="abc"):
+        runs.clear()
+
+        def rung(name, cand, only=()):
+            runs.append((name, cand))
+            if name == "swift-tests":
+                return None, "swift-tests: NOT RUN: the test runner hung"
+            return not (name == "unit" and cand in unit_red), f"{name} on {cand}"
+        return train.run_train([{"key": f"l/{h}", "head": h} for h in heads], merge=lambda hs: ("+".join(hs), {}), rung=rung, tid="t",
+                               rungs_for=lambda hs: (["build", "swift-tests"] if any(h in app for h in hs) else []) + ["guards", "unit"],
+                               touches_app=lambda h: h in app)
+    r = go()
+    assert (r.result, r.landed, r.again, r.aside, r.back, r.candidate) == ("green", ["l/b", "l/c"], ["l/a"], ["l/a"], {}, "b+c")
+    assert runs == [("build", "a+b+c"), ("swift-tests", "a+b+c"), ("guards", "b+c"), ("unit", "b+c")], "no Swift rung on the rest"
+    assert any("set aside" in x and "l/a" in x for x in r.bisect)
+    r = go(unit_red={"b+c"})
+    assert (r.result, r.landed, r.again, r.aside, r.back) == ("unresolved", [], ["l/a", "l/b", "l/c"], ["l/a"], {}), "red on the rest: all wait"
+    r = go(app="abc")
+    assert (r.result, r.landed, r.again, r.aside) == ("cancelled", [], ["l/a", "l/b", "l/c"], []), "every step an app step: cancelled as before"
+    # the queue: the train row names the aside; the size memory and the recent results are untouched
+    from test_train_queue import Trained
+    from fichero_builder import journal, queue
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n')
+    monkeypatch.setattr(queue, "TRAIN_SIZE", [3])
+    monkeypatch.setattr(queue, "RECENT", ["red"])
+    monkeypatch.setattr(queue, "MEMORY_READ", [True])
+    monkeypatch.setattr(queue, "CYCLES_SEEN", set())
+    t = Trained(tmp_path, lambda: 1000.0, ["1", "2", "3"], cfg=train.Cfg(min_steps=3))
+    lanes = queue.load()
+    for i, x in enumerate(lanes):
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=100 + i)
+    queue.save(lanes)
+    t.fake.procs.train_run = lambda spec, tid: train.run_train(
+        spec, merge=lambda hs: ("+".join(hs), {}), tid=tid, touches_app=lambda h: h == "h1",
+        rung=lambda name, cand, only=(): ((None, "NOT RUN") if name == "swift-tests" else (True, "ok")),
+        rungs_for=lambda hs: (["build", "swift-tests"] if "h1" in hs else []) + ["unit"])
+    queue.train_when_due(t.fake.procs, None)
+    (row,) = [x for x in journal.read() if x["event"] == "train" and x.get("result")]
+    assert (row["result"], row["landed"], row["again"], row["aside"]) == ("green", ["l2/2", "l3/3"], ["l1/1"], ["l1/1"])
+    assert queue.TRAIN_SIZE == [3] and queue.RECENT == ["red"]

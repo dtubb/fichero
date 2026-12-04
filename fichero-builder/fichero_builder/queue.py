@@ -3402,7 +3402,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         else:
             journal.append("train", id=tid, steps=res.steps, candidate=res.candidate, rungs=res.rungs, result=res.result, landed=res.landed,
                            back=res.back, again=res.again, bisect=res.bisect, extra_runs=res.extra_runs, seconds=round(_now() - t0, 1),
-                           size=size, left=left, **({"ci": res.ci} if res.ci else {}))
+                           size=size, left=left, **({"ci": res.ci} if res.ci else {}), **({"aside": res.aside} if res.aside else {}))
             if res.result == "timeout":  # owner 2026-11-26: a train never holds its steps past [train].max_run_min; one alert, they wait again
                 alert("-", "train", f"the merge train {tid} stopped after {TRAIN[0].max_run_min:g} min with no verdict; its {len(res.again)} step(s) "
                       f"wait for the next train ({(res.bisect or [''])[-1][:120]})", str(journal.path()), [])
@@ -3416,7 +3416,9 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 res = train.Result(id=tid, steps=res.steps, again=list(res.steps), result="cancelled")
         TRAIN_DONE[tid] = res
         train.CANCEL.pop(tid, None)
-        if res.result != "cancelled":  # local.train.speculative-cancel-is-no-result: its base's own result is already counted
+        # local.train.speculative-cancel-is-no-result: its base's own result is already counted; a train that set its app steps aside on a
+        # Swift NOT RUN says nothing about the size (dev-workflows.check.swift-tests-command)
+        if res.result != "cancelled" and not res.aside:
             RECENT.append(res.result)
             del RECENT[:-5]
             TRAIN_SIZE[0] = train.size_after(size, res, TRAIN[0])
@@ -4878,7 +4880,7 @@ def real_procs(root) -> Procs:
             res = ci.with_train(cicfg, hosted, tid, lambda on_candidate: ci.land_on_checks(train.run_train(
                 spec, merge=merge, rung=rung, rungs_for=lambda heads: ci.local_rungs(cicfg, rungs_for(heads)), tid=tid, deadline=deadline,
                 touches_swift=getattr(rung, "touches_swift", None), touches=getattr(rung, "touches", None), on_candidate=on_candidate,
-                side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress), cicfg, hosted, base_sha, tell,
+                side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress, touches_app=getattr(rung, "touches_app", None)), cicfg, hosted, base_sha, tell,
                 run_local=lambda c: rung("unit", c), search=lambda r, cases: train.search(r, spec, cases, merge, rung, rung.touches)))
             if hosted is not None:
                 ci.daily(cicfg, tell)

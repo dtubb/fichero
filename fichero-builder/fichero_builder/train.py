@@ -95,6 +95,7 @@ class Result:
     result: str = ""                             # green | red | conflict | unresolved
     ci: dict = field(default_factory=dict)       # local.ci.train-lands-on-green-checks: the hosted checks of the candidate
     base_red: bool = False                       # the land branch was red on the same Swift selection: the size is unchanged
+    aside: list = field(default_factory=list)    # app steps set aside on a Swift NOT RUN while the rest landed: they wait again
 
 
 class OutOfTime(Exception):
@@ -103,6 +104,10 @@ class OutOfTime(Exception):
 
 class BaseRed(OutOfTime):
     """The candidate's Swift red is red on the base too over the same selection (swift_judge's `base_red`): the train stops unresolved."""
+
+
+class SwiftHeld(OutOfTime):
+    """The swift-tests rung ran no case (NOT RUN, after its retry): a mixed train sets its app steps aside and lands the rest."""
 
 
 CANCEL: dict = {}  # tid -> () -> reason ("" = go on): a second train stops at its next run once its base train failed
@@ -118,7 +123,8 @@ def _stop(res, t_start, deadline, clock) -> None:
 def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: Callable, tid: str, clock: Callable = time.time,
               deadline: float | None = None, touches_swift: Callable[[str], bool] | None = None,
               on_candidate: Callable[[str], None] | None = None, touches: Callable[[str, str, frozenset], bool] | None = None,
-              side_by_side: bool = False, resume: dict | None = None, on_progress: Callable[[str, str], None] | None = None) -> Result:
+              side_by_side: bool = False, resume: dict | None = None, on_progress: Callable[[str, str], None] | None = None,
+              touches_app: Callable[[str], bool] | None = None) -> Result:
     """`steps`: [{key, head}] in queue order. `merge(heads) -> (candidate sha, {head: conflict text})`; `rung(name, candidate) ->
     (ok, output)`, ok None = held: no runner (`rung(name, candidate, only=cases)` for a targeted Swift run); `rungs_for(heads) -> [rung names]`, in RUNG_ORDER.
     `deadline` (a clock value): no run starts past it, and the train ends `timeout` with every step waiting again. `touches_swift(head)`:
@@ -127,10 +133,12 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
     names)`: a whole-tests or guards red naming cases or guards is searched among the steps whose diff touches them (red-goes-to-its-step).
     `on_progress("candidate", sha)` / `("passed", row)` (the rung's own row, with its facts such as whole-tests `dirs`) hear the train phase as it goes; a restart hands the same candidate back as
     `resume={"candidate", "passed": {rung: row}, "conflicts"}`: no merge, and a rung that passed on it is not run again; its saved row is
-    reported again with `resumed`, so the step's owed whole-tests dirs still count."""
+    reported again with `resumed`, so the step's owed whole-tests dirs still count. `touches_app(head)`: the step changes a
+    [check].build_paths file; on a swift-tests NOT RUN those steps are set aside and the rest lands (dev-workflows.check.swift-tests-command)."""
     t0 = time.time()
     try:
-        res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side, resume, on_progress)
+        res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side, resume, on_progress,
+                         touches_app)
         if any(r.get("name") == "swift-tests" and r.get("phase") == "train" for r in res.rungs):
             flaky_passed(t0)
         return res
@@ -152,7 +160,7 @@ def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
 
 
 def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate=None, touches=None, side_by_side=False,
-               resume=None, on_progress=None) -> Result:
+               resume=None, on_progress=None, touches_app=None) -> Result:
     t_start = clock()
     res = Result(id=tid, steps=[s["key"] for s in steps])
     cand, conflicts = (resume["candidate"], dict(resume.get("conflicts", {}))) if resume else merge([s["head"] for s in steps])
@@ -184,7 +192,7 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
             row = _row(rung, name, ok, out, round(clock() - t0, 1), phase, on)
             res.rungs.append(row)
             if ok is None:  # held: every build runner is down; the signal is the rung's own result, never the shared `rung.last`
-                raise (BaseRed if row.get("base_red") else OutOfTime)(res, t_start, out)
+                raise (BaseRed if row.get("base_red") else SwiftHeld if name == "swift-tests" else OutOfTime)(res, t_start, out)
             if not ok:
                 return name, out
             if phase == "train" and on == cand and on_progress is not None:
@@ -218,7 +226,27 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
         return sorted(got, key=lambda r: RUNG_ORDER.index(r[0]) if r[0] in RUNG_ORDER else len(RUNG_ORDER))
 
     names = rungs_for([s["head"] for s in keep])
-    reds = reds_of(names, cand, "train")
+    try:
+        reds = reds_of(names, cand, "train")
+    except SwiftHeld:
+        aside = [s for s in keep if touches_app(s["head"])] if touches_app is not None else keep
+        rest = [s for s in keep if s not in aside]
+        if not aside or not rest:
+            raise
+        c, bad = merge([s["head"] for s in rest])
+        if bad:
+            raise
+        res.aside, res.candidate = [s["key"] for s in aside], c
+        res.bisect.append(f"swift-tests not run: {', '.join(res.aside)} set aside; the rest runs again on its own candidate")
+        if on_candidate is not None:
+            on_candidate(c)
+        rest_reds = reds_of([n for n in rungs_for([s["head"] for s in rest]) if n not in SWIFT_CHAIN], c, "rest")
+        if not rest_reds:
+            res.landed, res.again, res.result = [s["key"] for s in rest], res.aside, "conflict" if conflicts else "green"
+        else:
+            res.again, res.result = [s["key"] for s in keep], "unresolved"
+            res.bisect.append(f"the rest is red at {rest_reds[0][0]}: every step waits again")
+        return res
     if not reds:
         res.landed, res.result = [s["key"] for s in keep], "conflict" if conflicts else "green"
         return res
@@ -966,6 +994,12 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         return any(f.endswith(".swift") and (not cfg.build_paths or f.startswith(tuple(cfg.build_paths)))
                    for f in _git(repo, "diff", "--name-only", f"{base}...{head}").stdout.split())
     rung.touches_swift = touches_swift
+
+    def touches_app(head: str) -> bool:
+        """The step changes a [check].build_paths file; a diff that cannot be read counts as an app step."""
+        r = _git(repo, "diff", "--name-only", f"{base}...{head}")
+        return r.returncode != 0 or swift_changed(r.stdout.split(), tuple(cfg.build_paths))
+    rung.touches_app = touches_app
 
     def touches(name: str, head: str, names) -> bool:
         """local.train.red-goes-to-its-step: the step's diff touches a failing test's directory or a [check.whole_tests] prefix that
