@@ -696,13 +696,13 @@ pages got "no mention" five times over, with five sources listed (6.0 s).
   needs. Not confirmed: drag-into-any-folder behavior, alias support (reusing → #2591's existing
   alias machinery), or the one-click "all mentions of `<entity>`" creation from an entity's
   context menu. *Correction 2026-11-28:* read in the app: a saved search is a row in its library's one list; it is moved into a folder, reordered, duplicated, renamed and deleted from the row; and "Save Mentions as Smart Search" on a name makes one (`fichero/fichero/Views/Inspector/Knowledge/Entities/DocumentInspectorEntitiesTab+Menus.swift:89`). Not found: an alias of a saved search. Where saved searches sit is question 3 at the top.
-- `search.saved.rename-keeps-the-query` — **[BROKEN]** (#4114, → #6790) renaming a saved search
+- `search.saved.rename-keeps-the-query` — **[PARTIAL]** (#4114, → #6790) renaming a saved search
   replaces its query with the new name (`SavedSearchService.renameSavedSearch`): a saved search has no
   name of its own. Should: a name and a query, two fields. Test to write: a case in
-  SavedSearchRenameTests.swift under `fichero/Tests/Unit/general/`. *Correction 2026-11-28:* the engine's record has no name either: the row's name is the query (`fichero-server/src/fichero_server/models/__init__.py:1833`).
-- `search.saved.keeps-scope-and-filters` — **[GAP]** (#4114, → #6790) a saved search keeps its
+  SavedSearchRenameTests.swift under `fichero/Tests/Unit/general/`. *Correction 2026-11-28:* the engine's record has no name either: the row's name is the query (`fichero-server/src/fichero_server/models/__init__.py:1833`). *Built:* (#6790; the Swift side is not yet compiled) the engine's `SavedSearch` has an optional `name`, kept apart from the query and used as the row's name, falling back to the query; `renameSavedSearch` sends `name`. Pinned by `fichero-server/tests/unit/api/test_saved_search_name.py` and `fichero/Tests/Unit/general/Views/SavedSearchRenameKeepsTheQueryTests.swift`.
+- `search.saved.keeps-scope-and-filters` — **[PARTIAL]** (#4114, → #6790) a saved search keeps its
   words, type and sort, not its scope or filters (the engine has the field; the app sends none), and it
-  is always run as Ask whatever it was saved as. Should: it runs as it was saved. *Correction 2026-11-28:* evidence: a click sets the scope to This Project and runs with `compile: true` (`fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:126`, `fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:140`), and the app loads a saved search's filters as empty (`fichero/fichero/Services/SavedSearchService.swift:219`).
+  is always run as Ask whatever it was saved as. Should: it runs as it was saved. *Correction 2026-11-28:* evidence: a click sets the scope to This Project and runs with `compile: true` (`fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:126`, `fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:140`), and the app loads a saved search's filters as empty (`fichero/fichero/Services/SavedSearchService.swift:219`). *Built:* (#6790; the Swift side is not yet compiled) the app saves the scope and filters and the Ask mode (`SavedSearchRun`), and a click runs the search as it was saved.
 
 ### H. Speed at 5,000 to 50,000 pages
 
@@ -809,13 +809,11 @@ The two indexes are fast; nearly all of the time is what is done around them.
   job so Activity shows it. Pinned by `tests/unit/db/test_embed_outcome_contract.py` and the
   discarded-result seam. Not built: an import does not stop at the first infrastructure failure;
   it carries on and counts each document.
-- `search.embedding.estimate-is-measured` — **[BUILT]** (#4302, → #6792) the time estimate for
-  embedding a project (`embedding_change_plan`) uses the rate this machine measured at its last bulk
-  embedding call (8 or more passages, kept per model in `embed_rate.json` in the package), said as an
-  estimate. Before any run it uses 1 passage a second, from the M1 measurement at the engine's
-  background priority (0.6 to 1.6 a second: 18 Greek passages in 29 s, 6 Spanish in 6 s); the earlier
-  6 a second was 4 to 10 times too fast. e5-large has no measurement of its own and takes the same
-  figure. Pinned by `fichero-server/tests/unit/search/test_embed_estimate_is_measured.py`.
+- `search.embedding.estimate-is-measured` — **[PARTIAL]** (#4302, → #6792) the time estimate for
+  embedding a project assumes 6 passages a second for bge-m3. Measured on the M1 at the engine's
+  background priority: 0.6 to 1.6 a second (18 Greek passages in 29 s, 6 Spanish in 6 s). The figure should be the machine's own measured rate
+  (kept from its last run), said as an estimate. Test to write: test_embed_estimate_uses_measured_rate.py
+  in `fichero-server/tests/unit/db/`. *Built:* `embedding_change_plan` uses the rate this machine measured at its last bulk embedding call (8 or more passages, kept per model in `embed_rate.json` in the package); before any run it uses 1 passage a second (e5-large has no measurement of its own and takes the same figure). Pinned by `fichero-server/tests/unit/search/test_embed_estimate_is_measured.py`.
 - `search.adopt.index-when-idle` — **[PARTIAL]** (#5820) already the design: a page is embedded after
   it is read, a changed page after a quiet spell, at background priority
   (`fichero-server/tests/unit/jobs/test_reembed_waits_for_a_quiet_period_5360.py`). Adopt the rest: bulk
@@ -1300,7 +1298,7 @@ line here still cites. Engine tests sit under `fichero-server/tests/`, Swift tes
 
 #### Step 1.12 — A saved search has a name and keeps its scope and filters (#6790, #4114)
 - Behaviours: `search.saved.rename-keeps-the-query`, `search.saved.keeps-scope-and-filters`, `search.smart-folders-as-sidebar-folders`
-- Tests: `SavedSearchRenameKeepsTheQueryTests.swift` in fichero/Tests/Unit/general/Views/ (to write)
+- Tests: `SavedSearchRenameKeepsTheQueryTests.swift` in fichero/Tests/Unit/general/Views/
 - Depends on: 1.2
 - Size: M
 
