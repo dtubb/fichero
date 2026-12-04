@@ -259,3 +259,23 @@ def test_the_land_mac_never_takes_the_swift_tests_with_machines_declared(tmp_pat
     on = replace(alone, machines=tuple(_ms().values()))
     r = check_tool.routed(on, on.swift_tests, "swift-tests", gui=True)
     assert check_tool._build_hosts(r) == () and r.build_remote == "", "NOT RUN, never this Mac"
+
+
+def test_a_build_with_machines_declared_takes_a_runner_build_slot_and_is_not_run_when_none_fits(monkeypatch):
+    """.one-heavy-per-machine: the heavy lock is per build slot. The build goes to a runner's gate dir holding one build slot (its
+    remote lock file is that slot's), one `route` row says where; no runner admitted: NOT RUN, never this Mac and never a red."""
+    ms = _ms()
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: _now(ROWS))
+    cfg = check_tool.Config(remotes=("imac:~/g", "imac:~/g2", "m4:~/g"), build=("xb", "build"), build_remotes=("imac:~/g", "m4:~/g"),
+                            build_remote="imac:~/g", machines=tuple(ms.values()))
+    ran = []
+    monkeypatch.setattr(check_tool, "_remote_build", lambda root, c, cmd=(), name="build", **k:
+                        ran.append((c.build_remote, check_tool.BUILD_SLOT[0])) or {"ok": True, "skipped": False, "results": []})
+    monkeypatch.setattr(check_tool, "_build_locked", lambda *a, **k: pytest.fail("never this Mac"))
+    assert check_tool._build_one("/tmp", ["App/a.swift"], cfg, cfg.build, "build")["ok"]
+    assert len(ran) == 1 and ran[0][0] in ("imac:~/g", "imac:~/g2", "m4:~/g") and ran[0][1] is not None
+    assert [x["where"] for x in journal.read() if x["event"] == "route"] in (["imac"], ["m4air"])
+    low = {k: {**r, "free_gb": 1.0} for k, r in ROWS.items()}
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: _now(low))
+    r = check_tool._build_one("/tmp", ["App/a.swift"], cfg, cfg.build, "build")
+    assert r["not_run"] and "under 20" in r["stdout_tail"] and len(ran) == 1
