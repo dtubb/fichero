@@ -169,13 +169,14 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
   differing in context, a third at random, with the draw's seed kept. The person answers same, different or cannot
   tell in the review surface (`kg/review-names-and-statements.md`), and "cannot tell" is a kept answer that is counted
   and scored as neither. *Test (to write):* test_check_set_seed_draw.py (the three thirds; the seed repeats the draw).
-- `record.check.one-in-ten-held-out` — **[GAP]** (#5545 → #6980) one in ten of a person's decisions of each kind is
+- `record.check.one-in-ten-held-out` — **[PARTIAL]** (#5545 → #6980) one in ten of a person's decisions of each kind is
   held out by a hash of the decision id and a per-project salt, silently: no response, row or view says which. A
   held-out decision is never in a training set, a threshold fit's report half, or a prompt; held-out decisions are
   cut into a fit half and a report half as `hands.heldout.fit-half-and-report-half` cuts pages. Under 50 held-out
   decisions of a kind no figure of that kind is shown, and the app says "N of 50 checked". *Test (to write):*
   test_check_set_held_out.py (1,000 decisions give 100 within the binomial band; a trainer's set has none of them;
-  49 decisions show no figure). **Not built:** the owner's answer (2026-11-22) replaces the threshold above: a figure is shown only after 100 held-out decisions, or 5 held-out pages in each half; below that the line says "not enough checked yet" and shows no number.
+  49 decisions show no figure). The owner's answer (2026-11-22) replaces the threshold above: a figure is shown only after 100 held-out decisions, or 5 held-out pages in each half; below that the line says "not enough checked yet" and shows no number.
+  Built: `training/held_out.py` `decision_draw` (the page hash and halves, the project's salt kept by `ensure_salt`), `knowledge/check_set.py` `split_check_set` (train, fit, report) and `held_out_figure` (100 held-out decisions, else the line), covered by `fichero-server/tests/unit/kg/test_check_set_held_out.py`. Not built: the scorers and fits calling the split, and the app's line.
 - `record.check.open-part-is-a-fixture` — **[GAP]** (#5341 → #6979) the open part of the check set (pairs and
   parallel passages from open-licensed sets, with their licences) is a committed fixture the tests run on, and is the
   fixture `explore/connections-across-corpora.md`'s test matrix asks for. No decision from a person's library is ever
