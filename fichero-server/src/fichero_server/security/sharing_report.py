@@ -143,6 +143,18 @@ def address_changed(lan_host: str) -> str | None:
     return ADDRESS_CHANGED if now and now not in bound else None
 
 
+def key_exchange_capability() -> dict:
+    """What this engine's OpenSSL can do for key exchange. ML-KEM, so the X25519MLKEM768 hybrid, arrived in OpenSSL 3.5.
+    Python 3.12's `ssl` cannot read the group an accepted connection negotiated, so this is the engine's capability, not a
+    per-connection count (`crypto.tls.sharing-reports-key-exchange`)."""
+    import ssl
+
+    return {
+        "engine_openssl_version": ssl.OPENSSL_VERSION,
+        "engine_hybrid_key_exchange_available": ssl.OPENSSL_VERSION_INFO[:2] >= (3, 5),
+    }
+
+
 def sharing_report(app_db):
     from fichero_server.models import SharingHealth
     from fichero_server.security.multiuser import multiuser_enabled
@@ -158,4 +170,5 @@ def sharing_report(app_db):
         tailnet_forward=forward,
         multiuser=multiuser_enabled(),
         paired_devices=sum(1 for d in app_db.list_devices() if not d.revoked),
+        **key_exchange_capability(),
     )

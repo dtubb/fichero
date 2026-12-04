@@ -2101,6 +2101,11 @@ class SharingHealth(BaseModel):
     tailnet_forward: Literal["ours", "foreign", "none", "unknown"]
     multiuser: bool
     paired_devices: int
+    #: The OpenSSL this engine's Python runs on, and whether it has ML-KEM (OpenSSL 3.5+) so a TLS connection can use the
+    #: X25519MLKEM768 hybrid. A capability, not a per-connection reading: Python 3.12's `ssl` cannot read the negotiated group
+    #: (`crypto.tls.sharing-reports-key-exchange`).
+    engine_openssl_version: str = ""
+    engine_hybrid_key_exchange_available: bool = False
 
 
 class HealthResponse(BaseModel):

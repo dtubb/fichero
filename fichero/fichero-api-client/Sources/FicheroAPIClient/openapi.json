@@ -103867,6 +103867,16 @@
           "paired_devices": {
             "type": "integer",
             "title": "Paired Devices"
+          },
+          "engine_openssl_version": {
+            "type": "string",
+            "title": "Engine Openssl Version",
+            "default": ""
+          },
+          "engine_hybrid_key_exchange_available": {
+            "type": "boolean",
+            "title": "Engine Hybrid Key Exchange Available",
+            "default": false
           }
         },
         "type": "object",
