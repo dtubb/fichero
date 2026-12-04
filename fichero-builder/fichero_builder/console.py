@@ -20,7 +20,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import client, fleet, journal, load_profile, queue, review_page
+from fichero_builder import check_tool, client, fleet, journal, load_profile, queue, review_page
 
 ROOT = Path.cwd()  # set by main: the checkout whose harness.toml the verbs read
 TOKEN = secrets.token_urlsafe(24)
@@ -150,6 +150,7 @@ def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dic
         # local.train.console: a train is one row with its steps; the steps waiting for the next one beside it
         "trains": trains(rows),
         "waiting_for_train": [f"{x['id']}/{st['step']}" for x in lanes for st in queue.live_steps(x) if st["state"] == "train"],
+        "swift_down": check_tool.swift_down(),  # local.train.swift-down-holds-app-steps: the runner, the reason; None when Swift is up
         "open_questions": [{"lane": x["id"], "step": st["step"], "question": st["waiting"]}  # #6855: a worker asked and its step waits
                            for x in lanes for st in x["steps"] if st.get("waiting") and st["state"] == "blocked"],
     }

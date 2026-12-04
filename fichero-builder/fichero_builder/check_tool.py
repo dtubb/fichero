@@ -2942,6 +2942,47 @@ def swift_count(log: str, names: list) -> tuple[int, int]:
     return count, max(int(xc[-1][1]) if xc else 0, len(names))
 
 
+SWIFT_UP_GREENS = 2  # local.train.swift-down-holds-app-steps: green Swift runs after a down spell before the app steps board as usual
+
+
+def swift_down() -> dict | None:
+    """local.train.swift-down-holds-app-steps: `swift-down.json` in the state dir, {down, since, runner, reason, train, greens}: down
+    while a train's Swift rung was NOT RUN after its retry, then recovering (down False) until SWIFT_UP_GREENS green runs; None after."""
+    f = journal.STATE / "swift-down.json"
+    return json.loads(f.read_text()) if f.is_file() else None
+
+
+def _swift_down_write(d: dict) -> None:
+    f = journal.STATE / "swift-down.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(d))
+    tmp.replace(f)
+
+
+def swift_down_set(runner: str, reason: str, by: str) -> None:
+    """Swift is down: the train `by`'s swift-tests rung ended NOT RUN on `runner` after its retry. One `swift-down` row per spell."""
+    if (d := swift_down()) and d.get("down"):
+        return
+    reason = reason.removeprefix("NOT RUN: ").strip()[:300]
+    _swift_down_write({"down": True, "since": time.strftime("%Y-%m-%dT%H:%M:%S"), "runner": runner, "reason": reason, "train": by, "greens": 0})
+    journal.append("swift-down", runner=runner, reason=reason, train=by)
+
+
+def swift_down_ran(ok: bool, runner: str) -> None:
+    """A Swift run on `runner` executed at least one case: a down fact turns to recovering (one `swift-up` row), and each green counts
+    toward SWIFT_UP_GREENS, when the fact is removed."""
+    if (d := swift_down()) is None:
+        return
+    if d.get("down"):
+        journal.append("swift-up", runner=runner, ok=ok, was=d.get("runner"), since=d.get("since"))
+    greens = (0 if d.get("down") else int(d.get("greens", 0))) + (1 if ok else 0)
+    if greens >= SWIFT_UP_GREENS:
+        (journal.STATE / "swift-down.json").unlink(missing_ok=True)
+        return
+    _swift_down_write({**d, "down": False, "greens": greens})
+
+
 def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None) -> dict:
     """The Swift unit tests (not a per-step rung; the merge train runs it once per train): `[check].swift_tests` with build-for-testing,
     then test-without-building, on `[check].build_remote` in the runner's one kept DerivedData. A test target that does not compile
@@ -3032,6 +3073,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
                  "ran_failing": ran_failing}
     journal.append("check", state="swift-tests", rung="swift-tests", ok=t["ok"], seconds=secs, tests=count, failures=failed, runner=host,
                    suites=len(only) if only else "whole")  # the selection's size beside its time: SWIFT_SELECT_MAX is set from these
+    swift_down_ran(bool(t["ok"]), host)  # it executed cases: Swift is up
     head = f"swift-tests: {count} tests, {failed} failed, {secs} s"
     if early:
         head = (f"swift-tests: {count} tests, {failed} failed, {early['never_ran']} never ran, {secs} s (ended early: {early['selected']} suites "

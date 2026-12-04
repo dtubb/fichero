@@ -875,14 +875,18 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, gui=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7)
             r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
                  else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.unit(tree, files, cfg, everything=True))
+            ran_on = scfg.build_remote
             if name == "swift-tests" and r.get("not_run") and not r.get("ok") and scfg.build_remote:  # the router found no runner: stays NOT RUN, never a host it dropped
                 other = check_tool.other_runner(scfg)  # train-20261126-192626: one NOT RUN in the search ended the train; once more elsewhere
                 journal.append("train", id=tid, state="swift-not-run-retry", runner=other, detail=(r.get("stdout_tail") or "")[:200])
                 r = check_tool.swift_tests(tree, replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=()), sel or (), left())
+                ran_on = other
         finally:
             check_tool._jail_exit()
             if tree:
                 check_tool.drop_tree(repo, tree)
+        if name == "swift-tests" and r.get("not_run"):  # local.train.swift-down-holds-app-steps: the next trains take no app step
+            check_tool.swift_down_set(ran_on, r.get("stdout_tail") or "swift-tests not run", tid)
         if r.get("runner_down"):  # every build runner is unreachable: the train is held, never red (`ok` None says so)
             return None, r.get("held") or "no build runner reachable"
         if r.get("not_run") and not r.get("ok"):  # train-20261202: a 16 s row that never ran counted as red and a step was blamed; held, never red

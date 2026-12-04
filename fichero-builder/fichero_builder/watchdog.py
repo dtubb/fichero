@@ -207,5 +207,5 @@ def velocity_check(lanes: list[dict], rows: list[dict], train_size: int, now: fl
     last = next((r for r in reversed(rows) if r.get("event") == "velocity"), {})
     if hits and {h["metric"] for h in hits} != {h["metric"] for h in last.get("hits", [])}:
         alert("velocity: " + "; ".join(f"{h['metric']} {h['number']} (rule: {h['rule']})" for h in hits))
-    journal.append("velocity", hits=hits)
+    journal.append("velocity", hits=hits, swift_down=check_tool.swift_down())  # local.train.swift-down-holds-app-steps
     return hits
