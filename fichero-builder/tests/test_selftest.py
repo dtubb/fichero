@@ -113,3 +113,15 @@ def test_the_train_size_never_stays_at_one_while_four_green_steps_wait(world):  
     queue.TRAIN_SIZE[0] = 1
     queue.train_when_due(t.fake.procs, None)
     assert len(t.trains[0]) > 1, t.trains
+
+
+def test_a_paused_lane_still_lands_its_train_cleared_step(world):  # noqa: F811
+    t = Trained(*world, ["1"])
+    lands = []
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: lands.append(key) or (0, f"landed {head}")
+    lanes = queue.load()
+    lanes[0]["paused"] = True
+    lanes[0]["steps"][0].update(state="done", head="h1", train_cleared="train-1", train_pos=0)
+    queue.save(lanes)
+    queue.tick(t.fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
+    assert lands == ["l1/1"] and queue.load()[0]["steps"][0]["state"] == "landed"
