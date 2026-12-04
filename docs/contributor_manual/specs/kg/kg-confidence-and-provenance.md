@@ -249,6 +249,10 @@ paid model was used).
   with its expected calibration error and a ten-bin reliability table. A row's confidence is the
   fit's value for its score, else the prior, else absent. The table is kept with the run and
   shown on the step card and in Settings; it is refitted when the labelled set grows by a tenth.
+  Built: `fit_calibration` in `fichero_server/knowledge/decision_labels.py` (isotonic fit from
+  score to probability at 50 labelled rows or more, expected calibration error, ten-bin
+  reliability table) and `calibrated`. Not built: Platt, a row's confidence taking the fit's
+  value, the table on the step card and in Settings, a refit when the set grows by a tenth.
 - `kg.confidence.model-says-so-is-not-a-figure` — **[OK]** (#6386, → #6761) a language model's own stated
   certainty is never stored as a confidence: the prompts ask for none and the writer takes none
   from a model (`_write_kg_rows` reads `epistemic_status`, which is about the SOURCE's stance,
@@ -314,8 +318,13 @@ paid model was used).
   span label of its type; an accepted or rejected pair is a matcher label; a curated or rejected
   statement and each corrected field is a statement label; a chosen or refused authority
   candidate is a linker label. A row the SYSTEM withdrew is never a label. Built: the pair
-  labels route (`GET /api/kg/review/labels`), `withdrawn` kept apart from `rejected`. Not built:
-  the name, statement and link labels as one export; their use by a fit.
+  labels route (`GET /api/kg/review/labels`), `withdrawn` kept apart from `rejected`, the
+  name, statement and link labels in the same export (`GET /api/kg/review/labels?kind=pair|name|
+  statement|link|all`; `pair` is the default and unchanged), per-maker priors from the check set
+  (`GET /api/kg/review/maker-priors`). *Tests:*
+  `fichero-server/tests/unit/kg/test_decisions_export_as_labels.py`,
+  `fichero-server/tests/unit/kg/test_maker_priors_from_check_set.py`. Not built: their use by a
+  fit or by `tune-names`.
 - `kg.confidence.reviewer-model-has-its-own-figure` — **[GAP]** (#5416, #5072) a model allowed
   to review (`kg.resolve.person-wins`) writes a verdict with ITS measured precision as the
   confidence of the verdict; the verdict is a maker's opinion in section D, never a decision.
