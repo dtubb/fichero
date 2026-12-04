@@ -407,10 +407,10 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
    no naskh reader in its place. PP-OCRv6 is not a naskh reader and measures 6.3% on nastaliq print and 18% on a
    nastaliq hand. Recommended: its card lists `Aran` with those figures, the row in 8b is amended, and the bake-off
    decides.
-2. **The bar for "no reader reads this yet".** Recommended: 30% CER on the corpus for the script and material, shown
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: 30% CER on the corpus for the script and material, shown with the figure. **The bar for "no reader reads this yet".** Recommended: 30% CER on the corpus for the script and material, shown
    with the figure; under it the reader is proposed, over it the train path is proposed first and the reader is
    offered as a draft to correct.
-3. **Which policy ranks.** Recommended: `layout-insensitive` stays the default; a project whose checked text is in
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Which policy ranks.** Recommended: `layout-insensitive` stays the default; a project whose checked text is in
    the CATMuS convention ranks by `catmus-as-written`; the row always shows both.
-4. **The whole page in the bake-off** costs a line-finder pass per page per finder (seconds each). Recommended: on by
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the winner and the runner-up only. **The whole page in the bake-off** costs a line-finder pass per page per finder (seconds each). Recommended: on by
    default for the winner and the runner-up only.
