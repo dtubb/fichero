@@ -207,7 +207,9 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
 - `record.measure.date-and-place-against-the-written` — **[GAP]** (#5545 → #6983) a method that proposes a document's
   date or place is scored on documents whose written date and place a person confirmed, with those hidden from the
   method: the median error in years and the share within five and within twenty-five; the share of places right at
-  the gazetteer's level. *Test (to write):* test_date_and_place_scorer.py.
+  the gazetteer's level. *Test (to write):* test_date_and_place_scorer.py. Built: `knowledge/date_and_place.py`
+  `score_date_and_place`, covered by that test. Not built: a caller that hides the written values from a method and
+  reads its proposals.
 - `record.measure.one-report-and-a-gate` — **[GAP]** (#5545, #6278 → #6981) each run of a method writes one report
   row with the method, its version (the prompt version of `kg.names.prompt-is-versioned` where a model was asked), the
   counts and the figures. A method's proposals are offered by default in a project only once its report-half figure
