@@ -68,6 +68,7 @@ def test_a_step_the_last_run_left_unfinished_says_how_it_ended(client, db, pages
     # ended failed with stages unfinished (a row stored by an older engine, set aside after its interruptions).
     db.execute("UPDATE jobs SET state = 'failed', reason = ?, finished_at = ? WHERE id = ?",
                [jobs.set_aside_reason(3), utc_now(), job_id])
+    assert jobs.read_job(db, job_id)["state"] == "failed"
     statuses = {s["steps"][0]: s for s in runner.status(db, job_id)["steps"]}
     assert statuses["correct"]["state"] == "not run"
 

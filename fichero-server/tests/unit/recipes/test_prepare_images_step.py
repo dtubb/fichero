@@ -147,7 +147,9 @@ def test_start_prepares_the_faded_page_and_lines_read_the_prepared_copy(client, 
     # (#5706: the plan said "already done on 4 of 92" after a run that found 88 clear). Start now refuses a run with
     # nothing left to do (#6271, cd2e572aff), so the second Start is that refusal, not a second run.
     again = client.post("/api/recipes/project/start")
-    assert again.status_code == 422 and "already done on all 2 pages; nothing to run" in again.json()["detail"], again.text
+    assert again.status_code == 422, again.text
+    assert "already done on all 2 pages; nothing to run" in again.json()["detail"], again.text
+    assert again.json()["detail"], again.text
     assert len([r for r in db.query(Rendition, document_id=faded.id) if r.role == "prepared"]) == 1
 
 
