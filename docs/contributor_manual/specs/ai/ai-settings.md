@@ -658,21 +658,14 @@ the rest belong to `ai-settings.md` or maintainer triage (folded there, not rest
   not verified this pass; the provider-key surface and the actual capability are two different
   questions, and this behavior is the capability one.
 
-- `keys.key-never-in-logs` — **[PARTIAL]** (#4821) the app-supplied in-process key is never logged:
-  `supply_api_key` (`fichero-server/src/fichero_server/security/provider_keys.py:39-58`)
-  logs only the provider name and the fact of supply, explicitly documented ("Never log the
-  key") and pinned by
-  `test_supplied_provider_keys.py::test_the_key_is_never_logged`. The two other paths that
-  touch a key value — `set_provider_api_key_impl`'s route-level logging
-  (`api/routes/ai/provider_keys.py:114,120`, logs only the provider name) and
-  `keychain.py`'s `set_api_key`/`delete_api_key` debug/warning lines (`keychain.py:266-299`,
-  also provider-name-only) — were read and confirmed to never log the key value either. The
-  keychain half now has its own sentinel test (`test_keychain_logs_never_leak_to_spec.py`:
-  set and delete, success and failure); the route-level half has none yet, hence PARTIAL
-  rather than a blanket OK. A second
-  pin lands with the Test Connection probe work: `test_routes_provider_keys.py::test_connection_test_key_never_appears_in_response_or_logs`
-  (a sentinel key never appears in the response body, its JSON serialization, or the log
-  capture, across a real probe path).
+- `keys.key-never-in-logs` — **[BUILT]** (#4821) a provider key value never reaches a log record: `supply_api_key`
+  (`security/provider_keys.py`) logs the provider name and the fact of supply, pinned by
+  `test_supplied_provider_keys.py::test_the_key_is_never_logged`; the route-level `set_provider_api_key_impl` and the
+  keychain `set_api_key`/`delete_api_key` are pinned by `test_provider_key_never_logged_4821.py` (success and failure).
+  When `security -i` fails it quotes the command line back, key included, so `set_api_key` redacts the key (raw and
+  quoted) from the stderr it logs. A second pin is
+  `test_routes_provider_keys.py::test_connection_test_key_never_appears_in_response_or_logs` (a sentinel key never
+  appears in the response body, its JSON serialization, or the log capture, across a real probe path).
 - `keys.argv-exposure` — **[GAP]** (#4818) `keychain.py:253-265` passes the plaintext key as
   `-w <key>` in argv to `/usr/bin/security add-generic-password`, visible to any other
   process on the machine (e.g. `ps`) for the subprocess's brief lifetime. Needs a design

@@ -338,7 +338,9 @@ def set_api_key(provider: str, key: str) -> bool:
         _invalidate_llm_api_key_cache(provider)
         return True
     else:
-        logger.warning("Failed to store API key: %s", stderr.strip())
+        # `security -i` may quote the command line back, key included: redact it in both forms before logging.
+        shown = stderr.strip().replace(quote(key)[1:-1], "***").replace(key, "***")
+        logger.warning("Failed to store API key: %s", shown)
         return False
 
 
