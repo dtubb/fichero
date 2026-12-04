@@ -13297,6 +13297,28 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("announce-next-certificate")
+    def pair_announce_next_certificate_post(
+        ctx: typer.Context,
+    ) -> None:
+        """Announce Next Certificate (POST /api/pair/certificate/next)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/pair/certificate/next"
+            params = None
+            return client.request("POST", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("switch-certificate")
+    def pair_switch_certificate_post(
+        ctx: typer.Context,
+    ) -> None:
+        """Switch Certificate (POST /api/pair/certificate/switch)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/pair/certificate/switch"
+            params = None
+            return client.request("POST", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("create-pairing-code")
     def pair_create_pairing_code_post(
         ctx: typer.Context,

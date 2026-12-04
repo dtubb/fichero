@@ -9181,6 +9181,26 @@
       },
       {
         "method": "POST",
+        "path": "/pair/certificate/next",
+        "operation_id": "announce_next_certificate_api_pair_certificate_next_post",
+        "summary": "Announce Next Certificate",
+        "path_params": [],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "CertificatePinResponse"
+      },
+      {
+        "method": "POST",
+        "path": "/pair/certificate/switch",
+        "operation_id": "switch_certificate_api_pair_certificate_switch_post",
+        "summary": "Switch Certificate",
+        "path_params": [],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "CertificatePinResponse"
+      },
+      {
+        "method": "POST",
         "path": "/pair/code",
         "operation_id": "create_pairing_code_api_pair_code_post",
         "summary": "Create Pairing Code",

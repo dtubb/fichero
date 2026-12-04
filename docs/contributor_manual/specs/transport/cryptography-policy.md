@@ -141,11 +141,13 @@ Every open line names its test, and none of the test files exists yet unless the
   recorded pin (`sharing.certificate-pinned`, `source/sharing-two-macs.md`). Tests:
   `fichero-server/tests/unit/security/test_remote_access_tls_p384.py`; the CLI pin path
   `fichero-cli/tests/test_pairing_pins_a_p384_host.py`; the app pin path `fichero/Tests/Unit/general/Transport/RemoteCertificatePinningP384Tests.swift`.
-- `crypto.cert.rotation-with-pin-rollover` [GAP] (#7214) — the host replaces its certificate key on request. Before
+- `crypto.cert.rotation-with-pin-rollover` [PARTIAL] (#7214) — the host replaces its certificate key on request. Before
   it does, it announces the next pin over the signed-in connection; for a stated window a device accepts the old pin
   or the next one, and after the window only the new one. A device that was away for the whole window is told to
-  pair again, in words, and is never connected on an unknown pin. Tests (to write): an engine unit test
-  `test_certificate_rotation_pin_rollover.py` in `fichero-server/tests/unit/security/`; Swift cases beside the
+  pair again, in words, and is never connected on an unknown pin. Built: the engine half
+  (`POST /api/pair/certificate/next` prepares the next key and returns its pin, `POST /api/pair/certificate/switch` makes it
+  current and removes the old key; the engine serves it from its next start), tested by
+  `test_certificate_rotation_pin_rollover.py` in `fichero-server/tests/unit/security/`. Not built, tests to write: Swift cases beside the
   existing pin tests (`fichero/Tests/Unit/general/Transport/RemoteCertificatePinningTests.swift`); a CLI test
   `test_pin_rollover.py` in `fichero-cli/tests/`.
 

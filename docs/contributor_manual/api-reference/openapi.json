@@ -4120,6 +4120,52 @@
         }
       }
     },
+    "/api/pair/certificate/next": {
+      "post": {
+        "tags": [
+          "pairing",
+          "pairing"
+        ],
+        "summary": "Announce Next Certificate",
+        "description": "`crypto.cert.rotation-with-pin-rollover`: prepare the next certificate key beside the current one and return its\npin, to be passed to paired devices before `/pair/certificate/switch`. The current certificate keeps serving.",
+        "operationId": "announce_next_certificate_api_pair_certificate_next_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificatePinResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pair/certificate/switch": {
+      "post": {
+        "tags": [
+          "pairing",
+          "pairing"
+        ],
+        "summary": "Switch Certificate",
+        "description": "Make the announced next certificate the current one on disk and drop the old key; the engine serves it from its\nnext start.",
+        "operationId": "switch_certificate_api_pair_certificate_switch_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificatePinResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/pair/addresses": {
       "get": {
         "tags": [
@@ -61485,6 +61531,20 @@
         ],
         "title": "CategoryToolsResponse",
         "description": "Tools grouped by category."
+      },
+      "CertificatePinResponse": {
+        "properties": {
+          "spki_pin": {
+            "type": "string",
+            "title": "Spki Pin",
+            "description": "the pin of this host's certificate key: the next one when announced, the new current one after a switch"
+          }
+        },
+        "type": "object",
+        "required": [
+          "spki_pin"
+        ],
+        "title": "CertificatePinResponse"
       },
       "ChainCancelResponse": {
         "properties": {
