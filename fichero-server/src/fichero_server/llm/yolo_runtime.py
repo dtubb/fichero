@@ -107,20 +107,46 @@ def _quiet() -> None:
                      "runs_dir": str(home / "runs")})
 
 
-def _verify_pinned(model_id: str, path: Path) -> None:
-    """A catalogue model's file must hash to the pinned sha256 before ultralytics unpickles it; a trained model is local."""
-    want = YOLO_SHA256.get(model_id)
-    if want is None:
-        return
+def _sha256(path: Path) -> str:
     import hashlib
 
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             digest.update(chunk)
-    if digest.hexdigest() != want:
-        from fichero_server.llm.failure import ModelBrokenError
+    return digest.hexdigest()
 
+
+def _trusted_file() -> Path:
+    """This Mac's record of the trained models it landed (never inside a project, so a received project cannot carry it)."""
+    return _models_path() / "trusted-trained.json"
+
+
+def _trusted() -> dict[str, str]:
+    import json
+
+    try:
+        return json.loads(_trusted_file().read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+
+
+def trust_trained(model_id: str, path: Path) -> None:
+    """Record the sha256 of a model this Mac just trained; only a file that still matches is unpickled (#5983)."""
+    from fichero_server.core.atomic_json import write_json_atomic
+
+    write_json_atomic(_trusted_file(), {**_trusted(), model_id: _sha256(path)})
+
+
+def _verify_pinned(model_id: str, path: Path) -> None:
+    """The file must hash to the sha256 before ultralytics unpickles it: the pinned one for a catalogue model, the one
+    recorded at landing for a trained model (a project received from someone else has none, so its model is refused)."""
+    from fichero_server.llm.failure import ModelBrokenError
+
+    want = YOLO_SHA256.get(model_id) or _trusted().get(model_id)
+    if want is None:
+        raise ModelBrokenError(model_id, f"{model_id}: this Mac did not train this model; not loaded")
+    if _sha256(path) != want:
         raise ModelBrokenError(model_id, f"{model_id}: the weights' sha256 does not match the pinned one; not loaded")
 
 

@@ -79,7 +79,7 @@ def train(model_file: str, data_yaml: Path, out: Path, request: TrainRegionsHere
 
 def run(db: Any, subject: str) -> str:
     """Prepare the set (once), train until done or stopped, and land the model in the project."""
-    from fichero_server.llm.yolo_runtime import model_path
+    from fichero_server.llm.yolo_runtime import model_path, trust_trained
     from fichero_server.training.local import Gentle, _Stop
     from fichero_server.training.model_nodes import project_of
     from fichero_server.training.project_models import CARD, model_folder
@@ -125,6 +125,7 @@ def run(db: Any, subject: str) -> str:
     folder = model_folder(Path(db.path).parent, model_id)
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy2(best, folder / "model.pt")
+    trust_trained(model_id, folder / "model.pt")
     ts = detail["training_set"]
     card = {"id": model_id, "kind": "yolo", "display_name": request.name, "base": request.base,
             "training_set": ts, "held_out": ts["held_out"], "classes": ts["classes"],

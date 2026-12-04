@@ -673,6 +673,7 @@ the rest belong to `ai-settings.md` or maintainer triage (folded there, not rest
   pin lands with the Test Connection probe work: `test_routes_provider_keys.py::test_connection_test_key_never_appears_in_response_or_logs`
   (a sentinel key never appears in the response body, its JSON serialization, or the log
   capture, across a real probe path).
+  **Built:** the route-level half is pinned by `test_provider_key_never_logged_4821.py`; a failed `security -i` quotes the command line back, so `set_api_key` redacts the key from the stderr it logs.
 - `keys.argv-exposure` — **[GAP]** (#4818) `keychain.py:253-265` passes the plaintext key as
   `-w <key>` in argv to `/usr/bin/security add-generic-password`, visible to any other
   process on the machine (e.g. `ps`) for the subprocess's brief lifetime. Needs a design

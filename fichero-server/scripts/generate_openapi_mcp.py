@@ -61,9 +61,20 @@ def image_routes() -> set[tuple[str, str]]:
     }
 
 
+#: Routes whose answer is a device token: no tool returns one into an agent's context (#5973). `fichero_devices_pair`
+#: (hand-written, link file in, token stored not returned) is the agent's way to pair.
+DEVICE_TOKEN_ROUTES = {
+    ("POST", "/api/pair"),
+    ("POST", "/api/pair/sign-in"),
+    ("POST", "/api/pair/enroll"),
+    ("POST", "/api/pair/devices/renew"),
+}
+
+
 def operations() -> list[Operation]:
-    """The operations that get a tool: the shared list, less the event streams."""
-    return [op for op in _build_operations() if not _is_event_stream(op)]
+    """The operations that get a tool: the shared list, less the event streams and the device-token routes."""
+    return [op for op in _build_operations()
+            if not _is_event_stream(op) and (op.method, op.path) not in DEVICE_TOKEN_ROUTES]
 
 
 def tool_name(op: Operation, seen: set[str]) -> str:
