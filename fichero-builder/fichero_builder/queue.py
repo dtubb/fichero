@@ -3113,6 +3113,10 @@ def _pick_train(base_tid: str) -> tuple | None:
     if not (any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], RECENT[-5:])) \
             or (base_tid and len(waiting) < TRAIN[0].min_steps):
         return None
+    if TRAIN_SIZE[0] == 1 and len(waiting) >= 4 and TRAIN[0].max_steps >= 2:  # a size of 1 left 4+ green steps landing one per train
+        TRAIN_SIZE[0] = 2
+        journal.append("train-size", size=2, was=1, waiting=len(waiting))
+        _train_memory(save_it=True)
     size = min(TRAIN_SIZE[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
     # 2026-11-27 07:05-10:15: trains of 1-2 (the size halves after each non-green) took the same front steps in queue order every time
     # (bug-7077, nav-3, unresolved again and again) while training 1b, seg-select-1, 0.3, seg-batch-6 and 3.1 waited 3-5 h. The fewest

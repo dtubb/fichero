@@ -7,7 +7,8 @@ from dataclasses import replace
 
 import pytest
 
-from fichero_builder import check_tool, journal, train
+from fichero_builder import check_tool, journal, queue, train
+from test_train_queue import Trained, world  # noqa: F401 - the fixture
 
 CFG = check_tool.Config(swift_tests=("xb", "test"), build_remote="imac:~/g", build_remotes=("local", "localhost:~/g", "imac:~/g"),
                         local_fallback=True, build_tree="/nonexistent/tree")
@@ -101,3 +102,14 @@ def test_a_not_run_swift_rung_holds_the_train_and_never_starts_a_bisect(state, m
     res = train.run_train([{"key": "a/1", "head": head}, {"key": "b/1", "head": head}], merge=lambda heads: ("c", {}),
                           rung=lambda name, cand, only=(): (ok, said), rungs_for=lambda h: ["swift-tests"], tid="t1")
     assert res.result == "cancelled" and res.extra_runs == 0 and not res.back and not any("prefix" in b or "alone" in b for b in res.bisect)
+
+
+def test_the_train_size_never_stays_at_one_while_four_green_steps_wait(world):  # noqa: F811
+    t = Trained(*world, ["1", "2", "3", "4"], cfg=train.Cfg(min_steps=4))
+    lanes = queue.load()
+    for i, x in enumerate(lanes):
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=100 + i)
+    queue.save(lanes)
+    queue.TRAIN_SIZE[0] = 1
+    queue.train_when_due(t.fake.procs, None)
+    assert len(t.trains[0]) > 1, t.trains
