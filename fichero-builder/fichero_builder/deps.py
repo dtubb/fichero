@@ -104,16 +104,20 @@ def main_run(root, *, gh: str = "gh", dry: bool = False, out=print, run=subproce
         return 1
     r = _gh(gh, ["pr", "list", "--author", "app/dependabot", "--base", cfg.branch, "--state", "open", "--limit", "100",
                  "--json", "number,title,body,url,headRefName,baseRefName"], root, run)
+    rc = 0
+    prs = []
     if r.returncode:
         out(f"builder deps: gh pr list failed: {r.stderr.strip()[-300:]}")
-        return 1
+        rc = 0 if dry else 1
+    else:
+        prs = json.loads(r.stdout or "[]")
     if enqueue is None:
         from fichero_builder import queue
 
         def enqueue(lane, tree, step, path):
             queue.add(lane, tree, step, path, [])
     briefs = journal.STATE / "deps-briefs"
-    for pr in json.loads(r.stdout or "[]"):
+    for pr in prs:
         c = _gh(gh, ["pr", "checks", str(pr["number"]), "--required", "--json", "name,bucket"], root, run)
         checks = json.loads(c.stdout or "[]") if c.stdout.strip().startswith("[") else []
         action, why = decide(pr, checks, cfg.branch)
@@ -133,7 +137,10 @@ def main_run(root, *, gh: str = "gh", dry: bool = False, out=print, run=subproce
             action = "queued"
         journal.append("deps", pr=pr["number"], title=pr.get("title", "")[:200], url=pr.get("url", ""), state=action, detail=detail[:300])
         out(f"{action}: {line}")
-    return 0
+    from fichero_builder import deps_weekly
+    rules = tomllib.loads((Path(root) / "harness.toml").read_text())  # the five parts (deps.weekly.*): each off until its [deps] key is true
+    deps_weekly.run_parts(root, rules, deps_weekly.make_gh(gh, root, run), deps_weekly.make_sh(run), dry=dry, out=out)
+    return rc
 
 
 def main(a) -> int:
