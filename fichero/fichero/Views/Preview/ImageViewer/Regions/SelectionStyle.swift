@@ -184,3 +184,26 @@ extension SelectionStyle {
     }
 }
 #endif
+
+#if os(macOS) && DEBUG
+/// A selected line over writing, in the selection's own colours: the outline carries the selection and the very
+/// light wash leaves the text legible. A light page and a dark, low-contrast scan.
+#Preview("Selected line over text") {
+    let outline = Color(nsColor: SelectionStyle.stroke(emphasized: true))
+    let wash = Color(nsColor: SelectionStyle.wash(nil, emphasized: true))
+    let width = SelectionStyle.lineWidth(increaseContrast: false) * SelectionStyle.selectionLineFactor
+    VStack(spacing: 0) {
+        ForEach([(Color.white, Color.black), (Color(white: 0.12), Color(white: 0.55))], id: \.0) { scan, ink in
+            Text("the selected line stays readable under its outline")
+                .font(.system(size: 15, design: .serif))
+                .foregroundStyle(ink)
+                .padding(6)
+                .background(wash)
+                .overlay(Rectangle().stroke(outline, lineWidth: width))
+                .padding(14)
+                .background(scan)
+        }
+    }
+    .frame(width: 460)
+}
+#endif
