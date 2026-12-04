@@ -54,4 +54,5 @@ def test_an_unwritable_rate_file_does_not_fail_the_embedding(library, monkeypatc
         raise OSError("read-only package")
 
     monkeypatch.setattr("fichero_server.core.atomic_json.write_json_atomic", refuse)
-    library._record_embed_rate(BGE, 100, 10.0)  # must not raise: the rate is only a statistic
+    assert library._record_embed_rate(BGE, 100, 10.0) is None  # does not raise: the rate is only a statistic
+    assert library._kept_embed_rate(BGE) is None, "nothing was kept"
