@@ -478,6 +478,24 @@ def test_together_rungs_run_at_once_with_the_ladders_per_thread_state_and_keep_t
         check_tool._KEY[0], check_tool.SLOT[0] = "", 0
 
 
+def test_a_remote_copy_shipped_by_a_together_rungs_thread_is_dropped_when_the_ladder_ends(monkeypatch):
+    """The guards rung on its own thread ships a tree (`_ship` records it in `_MINE.roots`): the ladder's `_drop_remote`, on the
+    calling thread, must see that copy and remove it, so no tree copy is left on the runner."""
+    key = ("/tree", "m4:/gate")
+    dropped = []
+    monkeypatch.setattr(check_tool.runner_prep, "drop", lambda _ssh, host, rdir: dropped.append((host, rdir)))
+    monkeypatch.setitem(check_tool._SHIPPED, key, "/gate/copy")
+
+    def guards():
+        check_tool._MINE_ROOTS().add(key)  # as _ship records a copy
+        return {"ok": True}
+    check_tool._MINE.roots = set()
+    out = check_tool.ladder([("red-on-base", lambda: {"ok": True}), ("guards", guards)], together=("red-on-base", "guards"))
+    assert out["ok"]
+    check_tool._drop_remote(check_tool.Config())
+    assert dropped == [("m4", "/gate/copy")] and key not in check_tool._SHIPPED
+
+
 def test_without_together_the_ladder_runs_one_rung_at_a_time():
     order = []
     out = check_tool.ladder([(n, lambda n=n: order.append(n) or {"ok": True}) for n in ("red-on-base", "guards")])
