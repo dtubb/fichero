@@ -12,7 +12,7 @@ enum PDFShapeAnnotations {
     /// The annotations one box draws as on `page`, or nil when it has no shapes of its own (a box is
     /// then drawn as the square it always was). `userName` marks them for the renderer's sweep.
     static func make(
-        for box: OCRGeometryBox, on page: PDFPage, userName: String, emphasis: SegmentHierarchy.Emphasis = .rest
+        for box: OCRGeometryBox, on page: PDFPage, scale: CGFloat, userName: String, emphasis: SegmentHierarchy.Emphasis = .rest
     ) -> [PDFAnnotation]? {
         guard !box.shapes.isEmpty else { return nil }
         let crop = page.bounds(for: .cropBox)
@@ -34,7 +34,8 @@ enum PDFShapeAnnotations {
             case .polygon, .area, .path, .baseline:
                 guard points.count >= 2 else { continue }
                 let closed = shape.target.isClosed
-                let width: CGFloat = (shape.target == .baseline ? 2 : 1) * look.width
+                // A border's width is in PDF points, so it is divided by the zoom to stay the same on screen.
+                let width = SegmentHierarchy.onScreenWidth((shape.target == .baseline ? 2 : 1) * look.width, zoom: scale)
                 let bounds = boundingRect(points).insetBy(dx: -width, dy: -width)
                 annotation = PDFAnnotation(bounds: bounds, forType: .ink, withProperties: nil)
                 // Ink paths are in the annotation's own space: relative to its bounds' origin.
@@ -111,7 +112,7 @@ enum PDFShapeAnnotations {
     }
 
     /// A selected box outside Edit Segments: its bounds in the accent colour, as the image marks a selection.
-    static func selectionOutline(for box: OCRGeometryBox, on page: PDFPage, userName: String) -> [PDFAnnotation] {
+    static func selectionOutline(for box: OCRGeometryBox, on page: PDFPage, scale: CGFloat, userName: String) -> [PDFAnnotation] {
         let crop = page.bounds(for: .cropBox)
         let unrotated = PDFRegionGeometry.unrotated(normalized: box.bbox, rotation: page.rotation)
         guard let rect = PDFRegionGeometry.pageRect(normalized: unrotated, pageSize: crop.size) else { return [] }
@@ -119,7 +120,7 @@ enum PDFShapeAnnotations {
             bounds: rect.offsetBy(dx: crop.minX, dy: crop.minY).insetBy(dx: -2, dy: -2), forType: .square, withProperties: nil
         )
         let border = PDFBorder()
-        border.lineWidth = 2
+        border.lineWidth = SegmentHierarchy.onScreenWidth(2, zoom: scale)
         outline.border = border
         outline.color = .controlAccentColor
         outline.userName = userName

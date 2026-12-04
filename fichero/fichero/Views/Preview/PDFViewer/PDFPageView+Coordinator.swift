@@ -214,6 +214,8 @@ extension PDFPageView {
             if userHasZoomedManually {
                 view.autoScales = false
             }
+            // The boxes' strokes are in page points: redraw them at the new zoom.
+            applyOCRBoxes(to: view)
             // PDFViewScaleChanged can fire synchronously inside PDFView's
             // setDocument: → during a SwiftUI view-update pass. Publishing
             // to the @State zoomController in that window trips
