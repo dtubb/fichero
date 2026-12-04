@@ -5140,7 +5140,17 @@ The manager:
   resolves it in its own session), a tree outside the step that moved (a row), and a step out of fix rounds (the next
   model tier takes it with the findings before a person does). Today each is an alert: 53 runner-down, 40 rebase, 18
   outside-tree, and 236 answers of `retry`. Acceptance: alerts per landing is in the nightly report, with a target of
-  0.5. Test: an owed test in fichero-builder/tests/test_loop.py (each class leaves a row and no alert).
+  0.5. Test: `fichero-builder/tests/test_auto_rules.py::test_an_alert_a_rule_can_answer_is_answered_by_the_rule` (a runner
+  that is down, as its `runner-down` case),
+  `fichero-builder/tests/test_loop.py::test_an_environment_red_is_retried_once_at_once_with_a_row_and_no_alert`,
+  `fichero-builder/tests/test_loop.py::test_a_red_again_at_the_head_a_retry_judged_goes_to_the_worker_with_a_row_and_no_alert`,
+  `fichero-builder/tests/test_loop.py::test_a_conflict_with_no_live_session_starts_one_for_the_round` (the conflict's
+  `auto` row naming the files),
+  `fichero-builder/tests/test_auto_rules.py::test_an_outside_tree_move_is_answered_by_its_rule_and_a_second_step_seeing_it_adds_no_alert`
+  and `fichero-builder/tests/test_status_page.py::test_status_reports_the_days_alerts_per_landing_without_those_a_rule_answered_and_its_auto_rows_per_landing`
+  (alerts per landing in `status`). Owed: a step out of fix rounds is parked with one alert
+  (`test_loop.py::test_a_step_red_over_two_sessions_is_sent_max_rounds_times_then_parked_with_every_finding_in_one_alert`),
+  not taken by the next model tier, and alerts per landing is not yet in the nightly report.
   (#6589) → #6893
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
 - `local.scale.inherited-red-blocks-no-lane` [OK] — a test the lane did not change that is red on its base and on its
