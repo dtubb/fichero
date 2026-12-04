@@ -109,16 +109,19 @@ extension PDFPageView.Coordinator {
             annotation.userName = Self.ocrBoxAnnotationName
             page.addAnnotation(annotation)
         }
-        // The ONE selection's box on this page (picked here, in the Inspector or the Reader): its handles
-        // in Edit Segments, an outline otherwise -- swept with the boxes.
-        if let selected = owner.segmentEditing.selected {
-            let marks = owner.segmentEditing.isEditing
-                ? PDFShapeAnnotations.handles(for: selected.box, on: page, scale: view.scaleFactor, userName: Self.ocrBoxAnnotationName)
-                : PDFShapeAnnotations.selectionOutline(
-                    for: selected.box, on: page, scale: view.scaleFactor, userName: Self.ocrBoxAnnotationName
-                )
-            marks.forEach(page.addAnnotation)
-        }
+        addSelectionMarks(on: page, view: view)
+    }
+
+    /// The ONE selection's box on this page (picked here, in the Inspector or the Reader): its handles
+    /// in Edit Segments, an outline otherwise -- swept with the boxes.
+    private func addSelectionMarks(on page: PDFPage, view: PDFView) {
+        guard let selected = owner.segmentEditing.selected else { return }
+        let scale = view.scaleFactor
+        let name = Self.ocrBoxAnnotationName
+        let marks = owner.segmentEditing.isEditing
+            ? PDFShapeAnnotations.handles(for: selected.box, on: page, scale: scale, userName: name)
+            : PDFShapeAnnotations.selectionOutline(for: selected.box, on: page, scale: scale, userName: name)
+        marks.forEach(page.addAnnotation)
     }
 
     static let ocrBoxAnnotationName = "fichero.ocr-box"
