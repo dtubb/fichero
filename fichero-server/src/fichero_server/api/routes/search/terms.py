@@ -15,6 +15,7 @@ from fichero_server.api.library_header import require_library_path
 from fichero_server.api.main import assert_library_reads_every, documents_under, get_library_database
 from fichero_server.core.off_loop import off_loop
 from fichero_server.db import Database
+from fichero_server.search import term_forms  # noqa: F401  (registers terms.forms.accept and terms.forms.cut)
 
 router = APIRouter(prefix="/terms", tags=["terms"])
 
@@ -42,6 +43,7 @@ class VocabularyResponse(BaseModel):
     level: str | None = None
     words_read: int
     lines_read: int
+    too_unsure_to_count: int
     term_count: int
     terms: list[VocabularyTerm]
     waits_for: list[str]
@@ -65,6 +67,7 @@ class ConcordanceResponse(BaseModel):
     term: str
     window: int
     count: int
+    too_unsure_to_count: int
     rows: list[ConcordanceRow]
     waits_for: list[str]
 
@@ -101,7 +104,8 @@ def vocabulary(
 
     lines = _lines(db, http, library_path, folder_id, kind, level)
     try:
-        body = terms.vocabulary(lines, sort=sort, descending=descending, min_count=min_count, limit=limit)
+        body = terms.vocabulary(lines, sort=sort, descending=descending, min_count=min_count, limit=limit,
+                                grouped=term_forms.head_of(db))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return VocabularyResponse(kind=kind, level=level, **body)
@@ -128,8 +132,78 @@ def concordance(
 
     lines = _lines(db, http, library_path, folder_id, kind, level)
     try:
-        body = terms.concordance(lines, term, window=window, sort=sort, descending=descending)
+        body = terms.concordance(lines, term, window=window, sort=sort, descending=descending,
+                                 grouped=term_forms.head_of(db))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     body["rows"] = body["rows"][offset:offset + limit] if limit else body["rows"][offset:]
     return ConcordanceResponse(kind=kind, level=level, **body)
+
+
+class FormMethod(BaseModel):
+    name: str
+    version: int
+    describes: str
+
+
+class FormRow(BaseModel):
+    form: str
+    count: int
+    state: str
+    term: str | None = None
+    lines: TermLines
+
+
+class FormGroup(BaseModel):
+    term: str
+    forms: list[str]
+    counts: list[int] | None = None
+    method: FormMethod | None = None
+
+
+class FormsResponse(BaseModel):
+    kind: str
+    level: str | None = None
+    method: FormMethod
+    too_unsure_to_count: int
+    forms: list[FormRow]
+    proposals: list[FormGroup]
+    accepted: list[FormGroup]
+
+
+@router.get("/forms", response_model=FormsResponse, operation_id="terms_forms")
+@off_loop
+def forms(
+    http: Request,
+    folder_id: str = Query("", description="the set: a folder and everything under it; empty is the whole project"),
+    kind: str = Query("transcription"),
+    level: str | None = Query(None),
+    db: Database = Depends(get_library_database),
+    library_path: str = Depends(require_library_path),
+) -> FormsResponse:
+    """The spellings of the set's words with their counts, the groupings a method proposes (a proposal changes no count)
+    and the groupings a person accepted. A form is `single`, `proposed` or `accepted`."""
+    from fichero_server.search import terms
+
+    lines = _lines(db, http, library_path, folder_id, kind, level)
+    counts: dict[str, int] = {}
+    too_unsure = 0
+    for line in lines:
+        for _written, key, sure in terms.words_of(line.text, line.unsure):
+            if sure:
+                counts[key] = counts.get(key, 0) + 1
+            else:
+                too_unsure += 1
+    grouped = term_forms.head_of(db)
+    proposed = term_forms.proposals(counts, grouped)
+    in_proposal = {form for p in proposed for form in p["forms"]}
+    rows = [
+        FormRow(form=key, count=count, term=grouped.get(key), lines=TermLines(term=key),
+                state="accepted" if key in grouped else "proposed" if key in in_proposal else "single")
+        for key, count in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    ]
+    return FormsResponse(
+        kind=kind, level=level, method=term_forms.METHOD, too_unsure_to_count=too_unsure, forms=rows,
+        proposals=[FormGroup(**p) for p in proposed],
+        accepted=[FormGroup(term=g["term"], forms=g["forms"], method=g.get("method")) for g in term_forms.accepted(db)],
+    )

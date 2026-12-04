@@ -31,12 +31,12 @@ def page_xml(lines: list[str]) -> str:
     )
 
 
-def plant(db, tmp_path: Path) -> tuple[str, dict[str, str]]:
-    """A folder holding the pages of PAGES; returns (folder id, page name -> document id)."""
+def plant(db, tmp_path: Path, pages=None) -> tuple[str, dict[str, str]]:
+    """A folder holding the pages of `pages` (PAGES when none); returns (folder id, page name -> document id)."""
     folder = Document(name="register", doc_type=DocType.folder, status=Status.completed)
     db.save(folder)
     ids: dict[str, str] = {}
-    for sequence, (name, (jdn, lines)) in enumerate(PAGES.items()):
+    for sequence, (name, (jdn, lines)) in enumerate((pages or PAGES).items()):
         doc = Document(name=name, doc_type=DocType.file, file_type=FileType.image, path=f"/p/{name}.jpg",
                        status=Status.completed, parent_id=folder.id, sequence=sequence, date_jdn=jdn)
         db.save(doc)
