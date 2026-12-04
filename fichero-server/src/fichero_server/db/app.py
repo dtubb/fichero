@@ -391,6 +391,7 @@ class AppDatabase:
                 name VARCHAR NOT NULL,
                 host VARCHAR DEFAULT '',
                 public_key_pem VARCHAR NOT NULL,
+                algorithm VARCHAR DEFAULT 'ecdsa-p256-sha256',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 revoked_at TIMESTAMP
             )
@@ -471,6 +472,13 @@ class AppDatabase:
         _session_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(sessions)").fetchall()}
         if "client_id" not in _session_cols:
             self.conn.execute("ALTER TABLE sessions ADD COLUMN client_id VARCHAR")
+            self.conn.execute("CHECKPOINT")  # an ALTER must not sit in the WAL (see above)
+
+        # The algorithm each client key was registered with (crypto.signin.algorithm-per-key). Rows that exist keep
+        # NULL, which reads as P-256: nothing is rewritten.
+        _client_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(clients)").fetchall()}
+        if "algorithm" not in _client_cols:
+            self.conn.execute("ALTER TABLE clients ADD COLUMN algorithm VARCHAR DEFAULT 'ecdsa-p256-sha256'")
             self.conn.execute("CHECKPOINT")  # an ALTER must not sit in the WAL (see above)
 
         # Who made an account change, and from which paired device (review 76): the app audit rows kept neither.
@@ -1942,18 +1950,22 @@ class AppDatabase:
     # =========================================================================
 
     def create_client(
-        self, *, user_id: str, kind: str, name: str, host: str = "", public_key_pem: str
+        self, *, user_id: str, kind: str, name: str, host: str = "", public_key_pem: str, algorithm: str | None = None
     ) -> AccountClient:
-        """Register a client's public key for a person (multiuser-always-on)."""
+        """Register a client's public key for a person (multiuser-always-on). The algorithm is read from the key
+        unless given; a key of no accepted algorithm (and a keyless row) is recorded as P-256 and never signs in."""
+        from fichero_server.security import signin_keys
+
         client = AccountClient(
-            user_id=user_id, kind=kind, name=name.strip(), host=host.strip(), public_key_pem=public_key_pem
+            user_id=user_id, kind=kind, name=name.strip(), host=host.strip(), public_key_pem=public_key_pem,
+            algorithm=algorithm or signin_keys.algorithm_of(public_key_pem) or signin_keys.P256,
         )
         with self._lock:
             self.conn.execute(
-                "INSERT INTO clients (id, user_id, kind, name, host, public_key_pem, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO clients (id, user_id, kind, name, host, public_key_pem, algorithm, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [client.id, client.user_id, client.kind, client.name, client.host,
-                 client.public_key_pem, client.created_at],
+                 client.public_key_pem, client.algorithm, client.created_at],
             )
             self.conn.commit()
         return client
@@ -1962,14 +1974,14 @@ class AppDatabase:
         """Every live client holding exactly this public key, oldest first (the synced key's other devices)."""
         with self._lock:
             rows = self.conn.execute(
-                "SELECT id, user_id, kind, name, host, public_key_pem, created_at, revoked_at "
+                "SELECT id, user_id, kind, name, host, public_key_pem, created_at, revoked_at, algorithm "
                 "FROM clients WHERE public_key_pem = ? AND revoked_at IS NULL ORDER BY created_at, id",
                 [public_key_pem],
             ).fetchall()
         return [
             AccountClient(
                 id=r[0], user_id=r[1], kind=r[2], name=r[3], host=r[4] or "", public_key_pem=r[5],
-                created_at=ensure_utc(r[6]), revoked_at=None,
+                created_at=ensure_utc(r[6]), revoked_at=None, algorithm=r[8] or "ecdsa-p256-sha256",
             )
             for r in rows
         ]
@@ -2011,7 +2023,7 @@ class AppDatabase:
     def get_client(self, client_id: str) -> AccountClient | None:
         with self._lock:
             row = fetch_one(self.conn.execute(
-                "SELECT id, user_id, kind, name, host, public_key_pem, created_at, revoked_at "
+                "SELECT id, user_id, kind, name, host, public_key_pem, created_at, revoked_at, algorithm "
                 "FROM clients WHERE id = ?",
                 [client_id],
             ))
@@ -2020,6 +2032,7 @@ class AppDatabase:
         return AccountClient(
             id=row[0], user_id=row[1], kind=row[2], name=row[3], host=row[4] or "", public_key_pem=row[5],
             created_at=ensure_utc(row[6]), revoked_at=ensure_utc(row[7]) if row[7] else None,
+            algorithm=row[8] or "ecdsa-p256-sha256",
         )
 
     def revoke_client(self, client_id: str) -> None:
@@ -2031,11 +2044,22 @@ class AppDatabase:
             self.conn.execute("UPDATE sessions SET revoked = TRUE WHERE client_id = ?", [client_id])
             self.conn.commit()
 
+    def replace_client_key(self, client_id: str, *, old_public_key_pem: str, public_key_pem: str, algorithm: str) -> bool:
+        """Swap a live client's key in one statement; False when the client is revoked or no longer holds the old key."""
+        with self._lock:
+            row = fetch_one(self.conn.execute(
+                "UPDATE clients SET public_key_pem = ?, algorithm = ? "
+                "WHERE id = ? AND public_key_pem = ? AND revoked_at IS NULL RETURNING id",
+                [public_key_pem, algorithm, client_id, old_public_key_pem],
+            ))
+            self.conn.commit()
+        return row is not None
+
     def session_client(self, token_hash: str) -> AccountClient | None:
         """The client a session was signed in through, in one read (None for password and device sessions)."""
         with self._lock:
             row = fetch_one(self.conn.execute(
-                "SELECT c.id, c.user_id, c.kind, c.name, c.host, c.public_key_pem, c.created_at, c.revoked_at "
+                "SELECT c.id, c.user_id, c.kind, c.name, c.host, c.public_key_pem, c.created_at, c.revoked_at, c.algorithm "
                 "FROM sessions s JOIN clients c ON c.id = s.client_id WHERE s.token_hash = ?",
                 [token_hash],
             ))
@@ -2044,6 +2068,7 @@ class AppDatabase:
         return AccountClient(
             id=row[0], user_id=row[1], kind=row[2], name=row[3], host=row[4] or "", public_key_pem=row[5],
             created_at=ensure_utc(row[6]), revoked_at=ensure_utc(row[7]) if row[7] else None,
+            algorithm=row[8] or "ecdsa-p256-sha256",
         )
 
     def create_device(

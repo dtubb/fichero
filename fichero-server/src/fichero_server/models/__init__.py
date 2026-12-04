@@ -1686,6 +1686,8 @@ class AccountClient(BaseModel):
     name: str
     host: str = ""
     public_key_pem: str
+    # One of fichero_server.security.signin_keys.ACCEPTED_ALGORITHMS; a row stored before this existed is P-256.
+    algorithm: str = "ecdsa-p256-sha256"
     created_at: datetime = Field(default_factory=utc_now)
     revoked_at: datetime | None = None
 
