@@ -42,54 +42,49 @@ only what the report must contain.
 
 ## Behaviours
 
-Every open line names its test; none of the test files exists yet unless the line says so.
+Every open line names its test; `test_deps_weekly.py` exists. Each part is behind a `[deps]` key (`python`, `swift`, `support`, `backlog`, `scan`) that is off in the committed rules until the maintainer turns it on; a [PARTIAL] line is built and tested, not yet running.
 
 ### The weekly pass
 
-- `deps.weekly.python-patch-and-minor` [GAP] (#6600) — every week one `uv lock --upgrade` pass takes the patch and
+- `deps.weekly.python-patch-and-minor` [PARTIAL] (#6600) — every week one `uv lock --upgrade` pass takes the patch and
   minor updates of every engine package that `deps.exceptions.one-list` does not hold; its test tier is green on a
   runner Mac; it lands as one step. A red tier lands nothing and names the packages whose bump it bisected to. It runs
   beside `local.deps.weekly` (`harness/building-fichero-locally.md`), which handles the pull requests Dependabot opens,
-  and never bumps a package a Dependabot pull request already carries. Test (to write): new cases in the builder's
-  deps tests in `fichero-builder/tests/`.
-- `deps.weekly.majors-one-step-each` [GAP] (#6600) — a major bump is its own issue and its own step (the `dep-<n>`
+  and never bumps a package a Dependabot pull request already carries. Test: `fichero-builder/tests/test_deps_weekly.py`.
+- `deps.weekly.majors-one-step-each` [PARTIAL] (#6600) — a major bump is its own issue and its own step (the `dep-<n>`
   step `local.deps.weekly` already makes). None waits as queued longer than 7 days without a stated reason on its
-  issue; one that does is an alert. Test (to write): the same file.
-- `deps.exceptions.one-list` [GAP] (#6600) — held versions live in one file, each with a reason and a review date:
+  issue; one that does is an alert. Test: `test_deps_weekly.py`.
+- `deps.exceptions.one-list` [PARTIAL] (#6600) — held versions live in one file, each with a reason and a review date:
   today `duckdb` under 2 (2.0 upgrades a library's storage so that 1.5 cannot open it) and `PyMuPDF` under 2 (2.0
   pulls packages with no licence metadata). An upper bound or an exact pin in a manifest that the file does not list
-  fails a check naming the file and the line; a row whose review date has passed is an alert, not a red. Test (to
+  fails a check naming the file and the line; a row whose review date has passed is an alert, not a red. The list is `fichero-server/dependency-exceptions.toml` and `builder deps` reads it; the manifest check is not built. Test (to
   write): `test_check_dependency_exceptions.py` in `fichero-server/tests/unit/scripts/`.
-- `deps.weekly.swift-pins-report` [GAP] (#6600) — every `Package.resolved` in the repository, the Xcode project's
+- `deps.weekly.swift-pins-report` [PARTIAL] (#6600) — every `Package.resolved` in the repository, the Xcode project's
   too, is compared with each package's latest release and its advisories, and one issue carries the exact list
   (package, from, to, why). A worker never commits a `Package.resolved` or the project file: the person with Xcode
   applies the list (`ci.dependabot`, `harness/github-ci.md`: nobody edits a `Package.resolved` by hand). The workflow
-  that runs the comparison is lane deps step deps-coverage-1's. Test (to write): `test_deps_coverage.py` in
-  `fichero-builder/tests/`.
-- `deps.weekly.support-package-and-openssl` [GAP] (#6600) — the Briefcase support package's version and the OpenSSL
+  that runs the comparison is lane deps step deps-coverage-1's. Test: `test_deps_weekly.py` (the report issue is read and shown; the workflow that files it, deps-coverage-1, is not built).
+- `deps.weekly.support-package-and-openssl` [PARTIAL] (#6600) — the Briefcase support package's version and the OpenSSL
   version inside it are read weekly. A newer build, or one whose OpenSSL is 3.5 or newer, files an issue. The floor
   itself is `crypto.tls.engine-openssl-floor` (`transport/cryptography-policy.md`); this line only watches for a
-  package that meets it. Test (to write): the same `test_deps_coverage.py`.
-- `deps.weekly.xcode-per-runner` [GAP] (#6600) — the Xcode build on each runner and the project's minimums are
-  recorded weekly; two runners on different Xcode builds is an alert naming both. Test (to write): the same
-  `test_deps_coverage.py`.
+  package that meets it. Test: `test_deps_weekly.py` (the support and Xcode reads).
+- `deps.weekly.xcode-per-runner` [PARTIAL] (#6600) — the Xcode build on each runner and the project's minimums are
+  recorded weekly; two runners on different Xcode builds is an alert naming both. Test: `test_deps_weekly.py`.
 
 ### Vulnerabilities
 
-- `deps.scan.vulnerabilities-weekly` [GAP] (#6600) — a vulnerability audit over the Python lock and the advisories
+- `deps.scan.vulnerabilities-weekly` [PARTIAL] (#6600) — a vulnerability audit over the Python lock and the advisories
   for the Swift pins runs weekly and on every change to a lock file, with the scanner the `security` rung already
   runs (`dev-workflows.quality.security-scan-rung`, `ci.security-workflow`): no second scanner. What is missing today
-  is the schedule and the trigger on a lock change while the `osv` switch is off. Test (to write):
-  `test_deps_scan.py` in `fichero-builder/tests/`.
-- `deps.scan.known-vulnerability-is-a-step-that-day` [GAP] (#6600) — a known vulnerability in a locked package is an
+  is the schedule and the trigger on a lock change while the `osv` switch is off. Test: `test_deps_weekly.py`.
+- `deps.scan.known-vulnerability-is-a-step-that-day` [PARTIAL] (#6600) — a known vulnerability in a locked package is an
   alert and an issue in the milestone "Security and dependencies" the same day, queued at the front of its lane, with
-  the advisory, the fixed version and the packages that pull it in. Test (to write): the same `test_deps_scan.py`.
+  the advisory, the fixed version and the packages that pull it in. Test: `test_deps_weekly.py`.
 
 ### Nothing left waiting
 
-- `deps.backlog.no-pr-older-than-7-days` [GAP] (#6600) — a dependency pull request is landed, rebased or closed with
-  a reason within 7 days of opening; an older one is an alert naming it. Test (to write): new cases in the builder's
-  deps tests in `fichero-builder/tests/`.
+- `deps.backlog.no-pr-older-than-7-days` [PARTIAL] (#6600) — a dependency pull request is landed, rebased or closed with
+  a reason within 7 days of opening; an older one is an alert naming it. Test: `fichero-builder/tests/test_deps_weekly.py`.
 - `deps.runners.same-lock` [GAP] (#6600) — the runner venvs carry the locked versions, installed by
   `builder machines sync`. A runner whose versions differ makes its rung NOT RUN, naming the package and both
   versions; it is never a red, and never a green. Test (to write): `test_deps_runners_same_lock.py` in
@@ -97,13 +92,11 @@ Every open line names its test; none of the test files exists yet unless the lin
 
 ### Where it is read
 
-- `deps.console.panel` [GAP] (#6600) — the console shows the last run, the outdated counts by ecosystem (Python,
-  Swift, GitHub Actions, the support package), the open dependency issues, and the age of the oldest. Test (to
-  write): new cases in the builder's deps tests in `fichero-builder/tests/`.
-- `deps.command.dry-run` [GAP] (#6600) — `builder deps --dry-run` lists every part above with its counts and changes
+- `deps.console.panel` [PARTIAL] (#6600) — the console shows the last run, the outdated counts by ecosystem (Python,
+  Swift, GitHub Actions, the support package), the open dependency issues, and the age of the oldest. Test: `test_deps_weekly.py`.
+- `deps.command.dry-run` [PARTIAL] (#6600) — `builder deps --dry-run` lists every part above with its counts and changes
   nothing: the weekly pass, the majors, the exceptions, the Swift pins, the support package, Xcode per runner, the
-  scan, the backlog and the runners. A part that could not be read says so and is not counted as zero. Test (to
-  write): the same.
+  scan, the backlog and the runners. A part that could not be read says so and is not counted as zero. Test: `test_deps_weekly.py`.
 
 ## Findings, 2026-12-04 (read-only; no version changed here)
 
