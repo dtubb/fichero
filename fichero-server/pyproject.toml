@@ -524,6 +524,8 @@ dev = [
     "lxml==6.1.3",
     "pytest-asyncio==1.5.0",
     "pytest-timeout==2.4.0",
+    # runner-cores (owner 2026-12-03): the check rungs run the suite under pytest-xdist on the runners (cores minus 2 workers)
+    "pytest-xdist==3.8.0",
 ]
 
 # #4227: console entry points moved with their code — `fichero` is declared by

@@ -5315,6 +5315,17 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   after; in place (light, none fits, or the runner is down) a heavy command holds this machine's heavy lock. One `ran` row
   (where, exit code); the command's exit code is the CLI's. ponytail: GitHub Actions as a place to run, once
   ci-actions-2 is in. Tests: `fichero-builder/tests/test_route.py`.
+- `local.speed.runner-cores` [PARTIAL] (owner 2026-12-03: the iMac and the M4 Air, 10 cores each, sat at about 10% while work
+  waited; no test run used more than one core) — every engine pytest rung (the changed tests, each whole-tests dir) runs under
+  pytest-xdist, `--dist loadfile`, where the venv has it: on a runner its cores minus `[check].pytest_runner_spare` workers, on
+  this Mac at most `[check].pytest_workers` (2); the count is read on the machine that runs the tests
+  (`FICHERO_CHECK_PYTEST_WORKERS`, removed before any test sees it). pytest-xdist is an engine dev dependency and one of the
+  packages `builder machines sync` installs into a runner venv. Each xdist worker of the engine suite takes its own
+  `FICHERO_BASE_PATH` (the run's one base path would share `app.duckdb` and its lock). Tests:
+  `fichero-builder/tests/test_runner_cores.py`, `fichero-server/tests/unit/test_conftest_base_path.py::test_an_xdist_worker_takes_its_own_base_path_not_the_one_it_inherited`.
+  Open: the serial and `-n` runs of the whole suite at one sha are not yet compared on a runner, nor the whole-tests minutes
+  before and after; pytest's temp stays the system's (a spaced external-disk TMPDIR turned 38 builder tests red and engine imports
+  403, test_remote_tmpdir.py), so the runners' internal disks still hold it.
 - `local.flow.swift-tests-need-an-unlocked-gui` [OK] (#6589; built 2026-12-02; the manager 2026-12-01 13:05: train-20261201-121144 retried
   NOT RUN on the M4 Air for 50 min, its console another user's locked session) — the runner probe reads the console user
   (`stat -f %Su /dev/console`), the ssh user and the screen lock (`CGSSessionScreenIsLocked` in `ioreg -n Root -d1`); a

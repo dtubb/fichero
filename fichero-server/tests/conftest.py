@@ -604,7 +604,12 @@ def _make_test_base_path() -> _pathlib.Path:
 _sweep_abandoned_test_base_paths()
 _sweep_abandoned_pytest_basetemps()
 _test_base = _make_test_base_path()
-os.environ.setdefault("FICHERO_BASE_PATH", str(_test_base))
+if os.environ.get("PYTEST_XDIST_WORKER"):
+    # runner-cores (owner 2026-12-03): pytest-xdist workers inherit ONE base path from the run (the harness's, or the controller's);
+    # each worker takes its own, so no two processes ever share app.duckdb and its exclusive lock
+    os.environ["FICHERO_BASE_PATH"] = str(_test_base)
+else:
+    os.environ.setdefault("FICHERO_BASE_PATH", str(_test_base))
 # Normal-exit cleanup. Cannot fire on SIGKILL, which is why the startup sweep
 # above exists as the durable half rather than the belt-and-braces one.
 _atexit.register(_shutil.rmtree, _test_base, True)

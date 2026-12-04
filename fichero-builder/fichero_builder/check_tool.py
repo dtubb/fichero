@@ -90,6 +90,8 @@ class Config:
     remote: str = ""                    # "host:dir": the engine pytest runs go over ssh to that machine ("" = here); unreachable = an alert, then the next in `remotes`, then here
     remotes: tuple = ()                 # [check].remote as a LIST ("imac:~/g", "air:~/g"): tried in order; one alert per runner that is down
     remote_python: str = ""             # the interpreter there ("" = <dir>/venv/bin/python)
+    pytest_workers: int = 0             # pytest-xdist workers for a test rung run HERE, at most this many (0 or 1 = one process)
+    pytest_runner_spare: int = -1       # on a runner: pytest-xdist workers = its cores minus this (negative = one process)
     guard_inputs: dict = field(default_factory=dict)  # {guard stem: [path prefixes it reads]}: its cache key (speed 5); undeclared = the whole tree
     remote_guards: bool | str = False   # the guards too (they call git, and the shipped tree has no .git: off by default); "auto": a guard
                                         # that names git, subprocess, swiftlint or xcodebuild stays here, the rest go to the runners
@@ -176,6 +178,7 @@ def load(root) -> Config:
         always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir),
         remote=(c["remote"][0] if c["remote"] else "") if isinstance(c.get("remote"), list) else c.get("remote", d.remote),
         remotes=tuple(c["remote"]) if isinstance(c.get("remote"), list) else d.remotes, remote_python=c.get("remote_python", d.remote_python),
+        pytest_workers=int(c.get("pytest_workers", d.pytest_workers)), pytest_runner_spare=int(c.get("pytest_runner_spare", d.pytest_runner_spare)),
         remote_guards=c.get("remote_guards", d.remote_guards), guard_inputs=dict(c.get("guard_inputs", {})), guards_by_diff=bool(c.get("guards_by_diff", d.guards_by_diff)), remote_min_free_gb=c.get("remote_min_free_gb", d.remote_min_free_gb),
         rungs=tuple(c.get("rungs", d.rungs)), rung=tuple(dict(x) for x in c.get("rung", d.rung)),
         parallel=max(1, int(c.get("parallel", d.parallel))), auto=_auto_rules(c.get("auto", ())),
@@ -490,6 +493,7 @@ def _env(root, cfg: Config, extra: dict | None = None) -> dict:
         env["PATH"] = cfg.path
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"  # review 4 B6: only [check].pytest_plugins load, never a tree's entry points
+    env[WORKERS_ENV] = str(cfg.pytest_workers)  # pytest_argv's code reads it where the run happens; _remote_run sets a runner's
     env["RUFF_NO_CACHE"] = "true"                 # the scratch tree is owner-made and read-only to the jailed user: no caches in it
     env["HOME"] = _mkdtemp("check-home-")  # jailed: a scratch dir in the workroot, which `Jail.argv` passes as HOME: the jail user's REAL home (its Library/Application Support/Fichero) is never a test's, so the real-state guard (#5530) has nothing to trip on (2026-11-03)
     if _JAIL is not None:  # the jail user's real ~/.gitconfig is not read any more (H, 2026-11-03): its trust of the owner-made check trees, and a committer for scratch commits, come from here
@@ -954,6 +958,7 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
     sub = lambda x: str(x).replace(str(root), rdir)  # noqa: E731
     cmd = [py if a == _py(cfg) else sub(a) for a in argv]
     env = {k: sub(v) for k, v in _env(root, cfg, extra).items() if k not in ("HOME", "PATH", "TERM", cfg.base_path_env)}
+    env[WORKERS_ENV] = f"runner-{cfg.pytest_runner_spare}" if cfg.pytest_runner_spare >= 0 else "0"  # cores minus spare, read there
     kv = " ".join(shlex.quote(f"{k}={v}") for k, v in env.items())
     bp = f'{cfg.base_path_env}="$B" ' if cfg.base_path_env else ""
     # ponytail: the runner's own TMPDIR is NOT passed through env -i: the M4's Dev Disk name holds spaces, and builder tests
@@ -1088,6 +1093,14 @@ def _top_package(root, f: str) -> bool:
     return _has(root, f"{top}/__init__.py")
 
 
+WORKERS_ENV = "FICHERO_CHECK_PYTEST_WORKERS"  # "N": at most N here; "runner-K": the machine's cores minus K; read and removed by the run
+XDIST_CODE = (  # runner-cores (owner 2026-12-03: the runners sat at 10% while work waited): pytest-xdist where it is installed
+    f"w = os.environ.pop({WORKERS_ENV!r}, '') or '0'; m = os.cpu_count() or 1\n"
+    "n = m - int(w[7:]) if w.startswith('runner-') else min(int(w), m)\n"
+    "import importlib.util\n"
+    "if n > 1 and importlib.util.find_spec('xdist'): a[:0] = ['-p', 'xdist.plugin', '-n', str(n), '--dist', 'loadfile']\n")
+
+
 def pytest_argv(root, files: list[str], cfg: Config, package: str = "") -> list[str]:
     """The engine-shaped command (cwd = the tree root, the pinned `-c`), or with `package` a whole-tests run: its own
     pytest from that package dir, `-c <package>/pyproject.toml` only when it exists, the package dir FIRST on the path
@@ -1123,6 +1136,7 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "") -> list[
             "sys.pycache_prefix = tempfile.mkdtemp(prefix='check-pyc-')\n"
             f"a = {args!r}; c = {conf_at!r}\n"
             "if c > 0: a[c] = R(a[c])\n"
+            + XDIST_CODE +
             "import pytest; rc = pytest.main(a); shutil.rmtree(sys.pycache_prefix, ignore_errors=True); sys.exit(rc)")
     return [_py(cfg), "-I", "-c", code]
 
