@@ -6269,18 +6269,6 @@ def fichero_renditions_get_image_chain(
     return _rt.call("GET", f"/api/pages/{page_id}/image-chain")
 
 
-def fichero_pairing_pair_device(
-    *,
-    code: Annotated[str, Field(description='Code.')],
-    device_name: Annotated[str, Field(description='Device Name.')],
-    new_password: Annotated[Optional[str], Field(description='New Password.')] = None,
-    password: Annotated[Optional[str], Field(description='Password.')] = None,
-    username: Annotated[Optional[str], Field(description='Username.')] = None,
-) -> Any:
-    'Pair Device\n\nExchange a valid one-time pairing code for a device token.\n\nRoute: POST /api/pair (toolset `pairing`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/pair", json=_rt.body({"code": code, "device_name": device_name, "new_password": new_password, "password": password, "username": username}))
-
-
 def fichero_pairing_pair_addresses(
 ) -> Any:
     'Pair Addresses\n\nEvery address this Mac can be reached at, in the order to try (`sharing.address-choice`): the Share sheet draws it.\nNever a loopback address. The host cannot see client isolation, so a `.local` or IP row is "listening", never "works".\n\nRoute: GET /api/pair/addresses (toolset `pairing`; reads).'
@@ -6308,12 +6296,6 @@ def fichero_pairing_list_devices(
     return _rt.call("GET", "/api/pair/devices")
 
 
-def fichero_pairing_renew_device_token(
-) -> Any:
-    'Renew Device Token\n\nRotate one valid paired-device token and extend its expiry.\n\nRoute: POST /api/pair/devices/renew (toolset `pairing`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/pair/devices/renew")
-
-
 def fichero_pairing_revoke_own_device(
 ) -> Any:
     "Revoke Own Device\n\nA paired device revokes its OWN pairing, authenticated by its own token (`m2p.ios.forget-revokes-on-the-mac`, #6133):\nthe Mac stops listing it and the token stops working. The device is the caller's, never named in the request, so a\ndevice cannot revoke another. Audited like renew.\n\nRoute: POST /api/pair/devices/revoke-self (toolset `pairing`; changes data, as the agent account when one exists)."
@@ -6326,15 +6308,6 @@ def fichero_pairing_revoke_device(
 ) -> Any:
     'Revoke Device\n\nRevoke one paired device token.\n\nRoute: POST /api/pair/devices/{device_id}/revoke (toolset `pairing`; changes data, as the agent account when one exists).'
     return _rt.call("POST", f"/api/pair/devices/{device_id}/revoke")
-
-
-def fichero_pairing_enroll_device(
-    *,
-    device_name: Annotated[str, Field(description='Device Name.')],
-    enrollment_secret: Annotated[str, Field(description='Enrollment Secret.')],
-) -> Any:
-    "Enroll Device\n\nExchange one owner's synced enrollment secret for a new device token.\n\nRoute: POST /api/pair/enroll (toolset `pairing`; changes data, as the agent account when one exists)."
-    return _rt.call("POST", "/api/pair/enroll", json=_rt.body({"device_name": device_name, "enrollment_secret": enrollment_secret}))
 
 
 def fichero_pairing_list_invites(
@@ -6371,16 +6344,6 @@ def fichero_pairing_sharing_state(
 ) -> Any:
     'Sharing State\n\nRead Sharing state: Multi-user, the detected tailnet address, paired device count (#5751).\n\nRoute: GET /api/pair/sharing (toolset `pairing`; reads).'
     return _rt.call("GET", "/api/pair/sharing")
-
-
-def fichero_pairing_sign_in_device(
-    *,
-    device_name: Annotated[str, Field(description='Device Name.')],
-    password: Annotated[str, Field(description='Password.')],
-    username: Annotated[str, Field(description='Username.')],
-) -> Any:
-    'Sign In Device\n\nWith accounts on, make a device bound to the person who signed in and hand back its token: the address, a username and\na password, no pair code (Step 8.9). The pair code stays for a device with no person (accounts off).\n\nRoute: POST /api/pair/sign-in (toolset `pairing`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/pair/sign-in", json=_rt.body({"device_name": device_name, "password": password, "username": username}))
 
 
 def fichero_pairing_detected_tailnet(
@@ -10631,20 +10594,16 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_organize_delete_set", "organize", "DELETE", "/api/organize/sets/{set_id}", fichero_organize_delete_set),
     GeneratedTool("fichero_organize_rename_set", "organize", "PATCH", "/api/organize/sets/{set_id}", fichero_organize_rename_set),
     GeneratedTool("fichero_renditions_get_image_chain", "renditions", "GET", "/api/pages/{page_id}/image-chain", fichero_renditions_get_image_chain),
-    GeneratedTool("fichero_pairing_pair_device", "pairing", "POST", "/api/pair", fichero_pairing_pair_device),
     GeneratedTool("fichero_pairing_pair_addresses", "pairing", "GET", "/api/pair/addresses", fichero_pairing_pair_addresses),
     GeneratedTool("fichero_pairing_create_code", "pairing", "POST", "/api/pair/code", fichero_pairing_create_code),
     GeneratedTool("fichero_pairing_list_devices", "pairing", "GET", "/api/pair/devices", fichero_pairing_list_devices),
-    GeneratedTool("fichero_pairing_renew_device_token", "pairing", "POST", "/api/pair/devices/renew", fichero_pairing_renew_device_token),
     GeneratedTool("fichero_pairing_revoke_own_device", "pairing", "POST", "/api/pair/devices/revoke-self", fichero_pairing_revoke_own_device),
     GeneratedTool("fichero_pairing_revoke_device", "pairing", "POST", "/api/pair/devices/{device_id}/revoke", fichero_pairing_revoke_device),
-    GeneratedTool("fichero_pairing_enroll_device", "pairing", "POST", "/api/pair/enroll", fichero_pairing_enroll_device),
     GeneratedTool("fichero_pairing_list_invites", "pairing", "GET", "/api/pair/invites", fichero_pairing_list_invites),
     GeneratedTool("fichero_pairing_revoke_invite", "pairing", "DELETE", "/api/pair/invites/{invite_id}", fichero_pairing_revoke_invite),
     GeneratedTool("fichero_pairing_set_multiuser", "pairing", "PUT", "/api/pair/multiuser", fichero_pairing_set_multiuser),
     GeneratedTool("fichero_pairing_set_own_devices", "pairing", "PUT", "/api/pair/own-devices", fichero_pairing_set_own_devices),
     GeneratedTool("fichero_pairing_sharing_state", "pairing", "GET", "/api/pair/sharing", fichero_pairing_sharing_state),
-    GeneratedTool("fichero_pairing_sign_in_device", "pairing", "POST", "/api/pair/sign-in", fichero_pairing_sign_in_device),
     GeneratedTool("fichero_pairing_detected_tailnet", "pairing", "GET", "/api/pair/tailnet", fichero_pairing_detected_tailnet),
     GeneratedTool("fichero_orchestration_list_policy_rules", "orchestration", "GET", "/api/policies/orchestration", fichero_orchestration_list_policy_rules),
     GeneratedTool("fichero_orchestration_create_policy_rule", "orchestration", "POST", "/api/policies/orchestration", fichero_orchestration_create_policy_rule),

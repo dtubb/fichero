@@ -114,8 +114,6 @@ KEPT_SINGLE_ROUTE: dict[str, str] = {
     "fichero_docs_list": "answers lean summaries; the route's full rows made a 92-file listing 186 KB",
     "fichero_workflow_list": "answers lean summaries; the route's node/edge dump made the listing 450 KB",
     "fichero_page_import": "uploads the file from the MCP host with the YOLO dataset file found beside it",
-    "fichero_devices_pair": "reads the pairing link from a file, checks the host's pin and stores the device token "
-    "owner-only, never returning it; the generated tool takes a bare code, skips the pin and returns the token",
 }
 
 
@@ -231,8 +229,7 @@ def fichero_devices_pair(link_file: str, device_name: str = "") -> Any:
 
     The device token is stored on this machine (owner-only) and used for that host once no signed-in person
     or other credential applies; it is never returned. Returns the device id, name and host. A host using Multi-user needs a person to sign in at a terminal: this tool fails in words instead.
-    The host's `devices revoke` ends the device. Routes: POST /api/pair (hand tool: the generated
-    `fichero_pairing_pair_device` takes a bare code, skips the pin check and returns the token).
+    The host's `devices revoke` ends the device. Routes: POST /api/pair (hand tool: the generator lists no tool for `POST /api/pair`, which takes a bare code, skips the pin check and returns the token).
     """
     from pathlib import Path
 
