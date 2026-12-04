@@ -1188,6 +1188,29 @@ async def enhanced_search(
         )
         total_count = len(results)
 
+    # A name scope narrows, the words rank (#6788, `search.graph.scope-with-words-means-both`):
+    # with words typed, the text hits are kept only on pages where every scoped name is written.
+    if search_content and plan.has_freetext_intent and results:
+        entity_scopes = [
+            (scope, value)
+            for scope, values in plan.artifact_scopes.items()
+            if scope in _SCOPE_ENTITY_TYPES
+            for value in values
+            if value.strip()
+        ]
+        if entity_scopes:
+            allowed_docs: set[str] | None = None
+            for scope, value in entity_scopes:
+                scoped_docs = {
+                    hit.document_id
+                    for hit in _entity_scope_results(
+                        db, scope=scope, query=value, limit=1_000_000, exclude_doc_ids=set()
+                    )
+                }
+                allowed_docs = scoped_docs if allowed_docs is None else allowed_docs & scoped_docs
+            results = [r for r in results if r.document_id in (allowed_docs or set())]
+            total_count = len(results)
+
     # Entity-name bridge: also match the query against extracted entity
     # artifacts. When the user typed an explicit scope (e.g. `people:Asprilla`)
     # we restrict to that entity_type. Otherwise we fall back to scanning

@@ -471,10 +471,13 @@ search route is not called by the app.
   kind: `entities:X` returns name hits only, so the graph leg, whose pages are content, does not run under it; its pages
   belong to content and unscoped searches. Test:
   `fichero-server/tests/unit/api/test_routes_search.py::TestEnhancedSearch::test_entities_scope_query_returns_only_entity_hits`. *Correction 2026-11-28:* the code is one condition, for `entities:` alone (`fichero-server/src/fichero_server/api/routes/search/core.py:1263`), and the named test is skipped where the search model is not installed (`fichero-server/tests/unit/api/test_routes_search.py:686`). The other scope words are `search.syntax.every-scope-keeps-its-kind`.
-- `search.graph.scope-with-words-means-both` — **[BROKEN]** (#4604, → #6788) a name prefix with other
+- `search.graph.scope-with-words-means-both` — **[OK]** (#4604, → #6788) a name prefix with other
   words (`person:"A B" contract`) is not "pages where A B is written that are about a contract": the
   prefix is taken out and the words are searched alone. Measured: a page with no mention of the person
-  came back. Should: prefixes narrow (which pages), words and meaning rank (in what order).
+  came back. Should: prefixes narrow (which pages), words and meaning rank (in what order). Built: with
+  words typed, the text hits are kept only on pages where every scoped name (people, places,
+  organizations, events) is written. Test:
+  `fichero-server/tests/unit/search/test_scope_with_words_narrows.py::test_a_page_with_the_words_but_not_the_name_is_not_returned`.
 - `search.graph.dates-read-the-record` — **[GAP]** (#5597, #5008) `dates:1935` matches only inside
   extraction artifacts, as letters. Measured: nothing found in a project with two statements dated in
   1935 on pages headed with 1935 dates.
