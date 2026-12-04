@@ -175,3 +175,19 @@ def test_with_no_checking_row_at_all_a_quiet_tick_answers_no_stall_alert(stalled
     journal.append("alert-answer", id="other-1", action="dismiss", ok=True, detail="")  # any later row: the alert is not the last one
     assert queue.check_stall(now=1000.0 + 2 * queue.CHECK_STALL_S) is None
     assert not any(r["event"] == "alert-answer" and r["id"] == aid for r in journal.read()), "no check started: nothing to answer"
+
+
+def test_a_paused_lanes_done_head_alone_raises_no_check_stall(stalled):
+    """A paused lane is never checked: its done head waits for no check, so no silence starts from it (review of #6589)."""
+    from fichero_builder import work
+    _set(True, state="done", head="h1", entered_at=1000.0)
+    assert queue.check_stall(now=1000.0 + queue.CHECK_STALL_S + 1) is None
+    assert not [r for r in journal.read() if r["event"] == "alert"]
+    assert "stale" not in work.SLOT_WAITING["seg-x"], "a busy slot waiter keeps its place in the gate"
+
+
+def test_a_train_cleared_done_step_alone_raises_no_check_stall(stalled):
+    """A step a train cleared lands without a check again: it waits for no check."""
+    _set(False, state="done", head="h1", entered_at=1000.0, train_cleared="train-1")
+    assert queue.check_stall(now=1000.0 + queue.CHECK_STALL_S + 1) is None
+    assert not [r for r in journal.read() if r["event"] == "alert"]

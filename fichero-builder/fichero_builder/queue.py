@@ -626,12 +626,15 @@ def _working(handles: dict) -> int:
     return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING)
 
 
+def never_checked(x: dict, st: dict) -> bool:
+    """A `done` step whose check never starts: its lane paused, or not one of the lane's live steps (2026-12-01: 16 held it 5 h)."""
+    return st["state"] == "done" and bool(x.get("paused") or not any(st is v for v in live_steps(x)))
+
+
 def _in_flight_full(lane: dict, s: dict, workers_n: int) -> bool:
     """Steps past DONE and not landed, over every lane, at `[loop].max_in_flight`: no new step starts, one row until it falls below.
-    A `done` step whose check never starts (its lane paused, or not one of the lane's live steps) holds no place (2026-12-01: 16 held it 5 h),
+    A `done` step whose check never starts (never_checked) holds no place,
     nor does a step done for over `[loop].done_stale_hours` (one alert names those)."""
-    def never_checked(x, st):
-        return st["state"] == "done" and (x.get("paused") or not any(st is v for v in live_steps(x)))
     old = [(x["id"], st["step"]) for x in load() for st in x["steps"]
            if st["state"] in ("done", "said-done") and not never_checked(x, st) and _now() - st.get("entered_at", 0.0) > DONE_STALE_H[0] * 3600]
     n = sum(1 for x in load() for st in x["steps"] if st["state"] in PAST_DONE and not never_checked(x, st)) - len(old)
@@ -2237,7 +2240,8 @@ def check_stall(now: float | None = None) -> str | None:
     ts = lambda r: time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))  # noqa: E731
     stall = lambda r: r.get("event") == "alert" and r.get("step") == "check-stall"  # noqa: E731
     i = next((k for k in range(len(rows) - 1, -1, -1) if rows[k].get("event") == "queue" and rows[k].get("state") == "checking"), -1)
-    done_since = [s.get("entered_at", t) for x in load() for s in x["steps"] if s["state"] == "done"]
+    done_since = [s.get("entered_at", t) for x in load() for s in x["steps"]
+                  if s["state"] == "done" and not never_checked(x, s) and not s.get("train_cleared")]  # only steps that wait for a check
     since = max(ts(rows[i]) if i >= 0 else 0.0, min(done_since, default=0.0))
     if not done_since or t - since < CHECK_STALL_S:
         # a check started: the last silence's alert is answered (one alert a silence, so only the last one before it can be open)
