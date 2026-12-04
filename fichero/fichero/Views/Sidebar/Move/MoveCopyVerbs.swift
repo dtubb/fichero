@@ -68,8 +68,9 @@ func libraryDropOutcomeMessage(_ operation: SidebarDropOperation, result: Librar
         failed = result.ids.count  // a move batch that fails is reported whole
         applied = 0
     }
+    let verb: SidebarDropVerb = operation == .move ? .move : operation == .copy ? .copy : .drop
     guard let summary = sidebarDropOutcomeMessage(
-        applied: applied, failed: failed, notTried: notTried, skips: result.skips, verb: operation == .move ? .move : operation == .copy ? .copy : .drop
+        applied: applied, failed: failed, notTried: notTried, skips: result.skips, verb: verb
     ) else { return nil }
     return [summary, result.failures.first].compactMap { $0 }.joined(separator: " ")
 }
