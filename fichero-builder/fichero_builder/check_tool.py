@@ -324,6 +324,7 @@ def rules_problems(root) -> list[str]:
 
 SECURITY_RESULT_PREFIX = "SECURITY-RESULT "
 PERF_RESULT_PREFIX = "PERF-RESULT "
+FILE_RESULT_PREFIX = "FILE-RESULTS "  # a per-file base run's last line: {test file: "passed" | "failed"} (#6873)
 SECURITY_RESULT_MAX = 16384  # a final SECURITY-RESULT line longer than this is cut like any other line
 FAILURES = re.compile(r"^=+ (?:FAILURES|ERRORS) =+$")
 ERRLINE = re.compile(r"^(?:Traceback \(most recent|E\s{2,}\S|\w*(?:Error|Exception)\b.*:)")
@@ -336,7 +337,7 @@ def tail(text: str, lines: int = 40, chars: int = 4000, line_chars: int = 300) -
     line. Only that one final line is kept so, once, and only up to SECURITY_RESULT_MAX; any rung can print such lines, so
     earlier ones and longer ones get the normal cut."""
     stripped = (text or "").strip().splitlines()
-    if stripped and stripped[-1].startswith((SECURITY_RESULT_PREFIX, PERF_RESULT_PREFIX)) and len(stripped[-1]) <= SECURITY_RESULT_MAX:
+    if stripped and stripped[-1].startswith((SECURITY_RESULT_PREFIX, PERF_RESULT_PREFIX, FILE_RESULT_PREFIX)) and len(stripped[-1]) <= SECURITY_RESULT_MAX:
         head = _tail_lines("\n".join(stripped[:-1]), max(lines - 1, 1), chars, line_chars)
         return (head + "\n" if head else "") + stripped[-1]
     return _tail_lines(text, lines, chars, line_chars)
@@ -1102,10 +1103,12 @@ XDIST_CODE = (  # runner-cores (owner 2026-12-03: the runners sat at 10% while w
 # ponytail: `-p xdist.plugin` only with autoload off (a rung's env): with it on, xdist's entry point registers it a second time and pytest refuses
 
 
-def pytest_argv(root, files: list[str], cfg: Config, package: str = "") -> list[str]:
+def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file: bool = False) -> list[str]:
     """The engine-shaped command (cwd = the tree root, the pinned `-c`), or with `package` a whole-tests run: its own
     pytest from that package dir, `-c <package>/pyproject.toml` only when it exists, the package dir FIRST on the path
-    (so `from tests import x` finds its own `tests`), and only the plugins installed for it."""
+    (so `from tests import x` finds its own `tests`), and only the plugins installed for it. `per_file` (red-on-base's one
+    base run, #6873): no `-x`, collection errors do not stop the run, and the last stdout line is `FILE-RESULTS {json}`
+    naming each given file "failed" (a failed test or collection error) or "passed"; a file that ran nothing is left out."""
     pkg = Path(root) / package if package else None
     conf = (pkg / "pyproject.toml" if _has(root, f"{package}/pyproject.toml") else None) if pkg else (Path(root) / cfg.pytest_config if cfg.pytest_config else None)
     cfgfile = ["-c", str(conf)] if conf else []
@@ -1116,7 +1119,7 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "") -> list[
     if pkg:
         paths.insert(0, str(pkg))
         plugins = [x for p in cfg.pytest_plugins if importlib.util.find_spec(p) for x in ("-p", p)]
-    args = ["-q", "-p", "no:cacheprovider", "-x", *cfgfile, *plugins, *files]
+    args = ["-q", "-p", "no:cacheprovider", *(["--continue-on-collection-errors"] if per_file else ["-x"]), *cfgfile, *plugins, *files]
     # review 5 N5 + review 6 R1: `python -I` (no PYTHONPATH, no cwd); the tree's folders go in RIGHT AFTER the site-packages
     # directory: after it, so a planted src/pluggy.py shadows no installed package, and before what its .pth files add,
     # so an editable install never replaces the commit under test. (`_isolated` for guards inserts before site-packages.)
@@ -1137,8 +1140,18 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "") -> list[
             "sys.pycache_prefix = tempfile.mkdtemp(prefix='check-pyc-')\n"
             f"a = {args!r}; c = {conf_at!r}\n"
             "if c > 0: a[c] = R(a[c])\n"
-            + XDIST_CODE +
-            "import pytest; rc = pytest.main(a); shutil.rmtree(sys.pycache_prefix, ignore_errors=True); sys.exit(rc)")
+            + XDIST_CODE
+            + (f"F = {{R(f): f for f in {list(files)!r}}}; O = {{}}\n"
+               "class P:\n"
+               " def pytest_configure(self, config): self.c = config\n"
+               " def pytest_collectreport(self, report): report.failed and self.m(report)\n"
+               " def pytest_runtest_logreport(self, report): self.m(report)\n"
+               " def m(self, r):\n"
+               "  f = F.get(R(os.path.join(str(self.c.rootpath), r.nodeid.split('::')[0])))\n"
+               "  if f and O.get(f) != 'failed': O[f] = 'failed' if r.failed else 'passed'\n"
+               f"import pytest, json; rc = pytest.main(a, plugins=[P()]); print({FILE_RESULT_PREFIX!r} + json.dumps(O)); "
+               if per_file else "import pytest; rc = pytest.main(a); ")
+            + "shutil.rmtree(sys.pycache_prefix, ignore_errors=True); sys.exit(rc)")
     return [_py(cfg), "-I", "-c", code]
 
 
@@ -1149,7 +1162,7 @@ def pytest_rung(root, files: list[str], cfg: Config = Config(), timeout_s: float
     # safe path comes from `python -I` in pytest_argv (it implies -P): the cwd is not on sys.path, so a worker's pytest.py shadows
     # nothing. NOT a PYTHONSAFEPATH env var: `-I` ignores it for pytest, and every child a test starts inherited it, so a guard
     # script a test runs lost its own dir from sys.path (2026-11-05: test_guardrails_scan_floor red in every safe-path rung)
-    return _run("pytest", pytest_argv(root, files, cfg), root, timeout_s, cfg, None, remote=True)
+    return _run("pytest", pytest_argv(root, files, cfg, per_file=BASE_RUN[0]), root, timeout_s, cfg, None, remote=True)
 
 
 def whole_tests_rung(root, tests_dir: str, cfg: Config = Config(), timeout_s: float = 1800) -> dict:  # noqa: B008
@@ -1194,6 +1207,34 @@ def _heavy(what: str, local_only: bool = False):
     return deco
 
 
+def _by_package(files: list[str]) -> list[list[str]]:
+    """One pytest per top-level package: two `tests` dirs in one run shadow each other."""
+    groups: dict[str, list[str]] = {}
+    for f in files:
+        groups.setdefault(Path(f).parts[0] if len(Path(f).parts) > 1 else "", []).append(f)
+    return list(groups.values())
+
+
+FILE_RESULT_LINE = re.compile(r"^FILE-RESULTS (\{.*\})\s*$", re.M)
+
+
+def _base_runs(base, files: list[str], cfg: Config, timeout_s: float) -> dict[str, tuple[bool, dict]]:
+    """red-on-base's base runs (#6873): ONE pytest per top-level package for all the files, never one per file. Each file gets
+    (passed on base, the run's row): "passed" in the run's FILE-RESULTS line; with no line, the run's own exit (every file
+    passed only when the run did, so a crashed run counts each file red as a per-file run did)."""
+    out = {}
+    for fs in _by_package(files):
+        BASE_RUN[0] = True
+        try:
+            r = pytest_rung(base, fs, cfg, timeout_s)
+        finally:
+            BASE_RUN[0] = False
+        found = FILE_RESULT_LINE.findall(r.get("stdout_tail") or "")
+        report = json.loads(found[-1]) if found else None
+        out.update({f: ((report.get(f) == "passed") if report is not None else bool(r.get("ok")), r) for f in fs})
+    return out
+
+
 @_heavy("the full engine suite", local_only=True)
 def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: float) -> dict:
     """The green run: the engine-shaped pytest over the changed test files, then each whole-tests dir as its own pytest.
@@ -1202,10 +1243,7 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
     # a whole_tests FILE (a tree-scanning guardrail test, 2026-11-08) runs engine-shaped beside the changed tests; a dir runs whole
     files = list(dict.fromkeys([*files, *(d for d in whole if d.endswith(".py"))]))
     whole = tuple(d for d in whole if not d.endswith(".py"))
-    groups: dict[str, list[str]] = {}  # one pytest per top-level package: two `tests` dirs in one run shadow each other
-    for f in files:
-        groups.setdefault(Path(f).parts[0] if len(Path(f).parts) > 1 else "", []).append(f)
-    for fs in groups.values():
+    for fs in _by_package(files):
         if runs and not runs[-1]["ok"]:
             break
         runs.append(_retry_flake(lambda fs=fs: pytest_rung(tree, fs, cfg, timeout_s), pytest_rung(tree, fs, cfg, timeout_s), "green-run"))
@@ -2263,6 +2301,7 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
         have = already_built_files(root, since, head, cfg)  # a proving test of a behaviour already there passes on base by design
         data_skipped: set[str] = set()
         moved = pure_moves(root, since, head) if "red-on-base-pure-move" in cfg.auto else {}
+        need = []
         for f in files:
             if f in moved:  # 2026-11-25, app-bugs nightly-green-1 (alert 1932): 11 tests moved whole into the mirroring folder
                 journal.append("auto", rule="red-on-base-pure-move", head=sha, file=f, detail=f"a pure move of {moved[f]} (R100): passing on base is expected; it runs green on head")
@@ -2279,18 +2318,16 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
                 journal.append("auto", rule="red-on-base-timeout-only", head=sha, file=f, detail="only timeout numbers, timeout marks or comments changed: no red owed; it runs green on head")
                 data_skipped.add(f)
                 continue
-            BASE_RUN[0] = True
-            try:
-                r = pytest_rung(base, [f], cfg, timeout_s)
-            finally:
-                BASE_RUN[0] = False
-            if f in have and not r["ok"] and (x := red(f"{f} says Already built but fails on base at {since[:9]}: it owes a red like any test")):
+            need.append(f)
+        for f, (passed, r) in _base_runs(base, need, cfg, timeout_s).items():
+            if f in have and not passed and (x := red(f"{f} says Already built but fails on base at {since[:9]}: it owes a red like any test")):
                 return x
-            if f not in have and r["ok"]:
+            if f not in have and passed:
                 # 2026-11-06 (lane-sharing batch-27): a NOT RED that did not reproduce, and nothing said where or how the base ran: the
                 # refusal names the runner, the base tree and pytest's last lines, and one `red-on-base-base` row keeps the whole tail
                 where = r.get("remote") or "here"
-                tail = " | ".join(ln.strip() for ln in (r.get("stdout_tail") or "").splitlines() if ln.strip())[-300:]
+                tail = " | ".join(ln.strip() for ln in (r.get("stdout_tail") or "").splitlines()
+                                  if ln.strip() and not ln.startswith(FILE_RESULT_PREFIX))[-300:]  # the report names the other files
                 journal.append("red-on-base-base", head=sha, since=since, file=f, runner=where, tree=base, stdout_tail=(r.get("stdout_tail") or "")[-3000:])
                 if (x := red(f"NOT RED ON BASE: {f} passes at {since[:9]}, so it proves nothing (base ran on {where}, tree {base}: {tail})")):
                     not_red.append(x["stderr_tail"].removesuffix("\nneeds-approval"))
