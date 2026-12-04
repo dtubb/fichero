@@ -3400,6 +3400,17 @@ def _follow_now(root) -> str:
     return got
 
 
+def _save_areas(seen: list) -> None:
+    """The area of each (lane, step) in `seen`, saved on the step in the lanes file."""
+    with journal.Lock("queue"):
+        lanes = load()
+        for x, s in seen:
+            st = next((y for z in lanes if z["id"] == x["id"] for y in z["steps"] if y["step"] == s["step"]), None)
+            if st is not None:
+                st["train_area"], st["train_area_head"] = s["train_area"], s["train_area_head"]
+        save(lanes)
+
+
 def _pick_train(base_tid: str, procs: Procs) -> tuple | None:
     """The steps the next train takes, with their `train_id` set: (tid, spec, size, left, area); None when none is due. `area` is ""
     with `[train].by_area` off."""
@@ -3415,8 +3426,11 @@ def _pick_train(base_tid: str, procs: Procs) -> tuple | None:
                             and not (after.get(f"{x['id']}/{s['step']}", set()) - held) & keys])  # it merges after the step it conflicts with
     area, seen = "", []
     if TRAIN[0].by_area:
-        seen = list(waiting)  # every waiting step now carries its area
-        if (got := _choose_area(waiting, base_tid, procs)) is None:
+        seen, was = list(waiting), [s.get("train_area_head") for _x, s in waiting]
+        got = _choose_area(waiting, base_tid, procs)
+        if [s.get("train_area_head") for _x, s in seen] != was:  # a head classified now: save it, so no tick runs its diff again and the console shows it
+            _save_areas(seen)
+        if got is None:
             return None
         area, waiting = got
     elif not _is_due(waiting, RECENT[-5:], base_tid):
@@ -3448,9 +3462,6 @@ def _pick_train(base_tid: str, procs: Procs) -> tuple | None:
     spec = [{"key": f"{x['id']}/{s['step']}", "head": s["head"]} for x, s in waiting]
     with journal.Lock("queue"):
         lanes = load()
-        for x, s in seen:
-            st = next(y for z in lanes if z["id"] == x["id"] for y in z["steps"] if y["step"] == s["step"])
-            st["train_area"], st["train_area_head"] = s["train_area"], s["train_area_head"]
         for i, (x, s) in enumerate(waiting):
             st = next(y for z in lanes if z["id"] == x["id"] for y in z["steps"] if y["step"] == s["step"])
             st["train_id"], st["train_pos"] = tid, i
