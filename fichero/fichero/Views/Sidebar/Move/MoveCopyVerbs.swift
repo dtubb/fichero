@@ -12,9 +12,10 @@ struct MoveCopyVerbs: Equatable {
     /// The verbs for `ids` in `library`; `report` receives the words of a refusal or failure.
     @MainActor
     static func make(
-        ids: [String], libraryId: String, library: LibraryManager.LibraryReference, steps: WindowSteps?,
+        ids: [String], libraryId libraryUUID: UUID, library: LibraryManager.LibraryReference, steps: WindowSteps?,
         report: @escaping @MainActor (String) -> Void
     ) -> MoveCopyVerbs {
+        let libraryId = libraryUUID.uuidString
         let documents = sidebarAllCachedDocuments(in: library.documentStore)
         let folders = MoveCopyFolders.make(
             documents: documents, recentIds: RecentMoveFolders.ids(libraryId: libraryId)
