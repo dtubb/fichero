@@ -14,6 +14,25 @@ enum ReaderLines {
         store.workingSegments(documentId: documentId).filter { $0.kind.lowercased() == "line" }
     }
 
+    /// `lines` in the order a reading order names them (`reader.order.switchable`, #6576): the lines the order
+    /// holds, in its sequence, then any line it does not hold, in the working pass's order. No order, no change.
+    static func ordered(_ lines: [Segment], by sequence: [String]) -> [Segment] {
+        guard !sequence.isEmpty else { return lines }
+        let place = Dictionary(sequence.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        let held = lines.filter { place[$0.id] != nil }.sorted { place[$0.id] ?? 0 < place[$1.id] ?? 0 }
+        return held + lines.filter { place[$0.id] == nil }
+    }
+
+    /// The order the Reader follows for a page is remembered per item: the order's id, by document id.
+    struct OrderMemory {
+        var defaults: UserDefaults = .standard
+        private func key(_ documentId: String) -> String { "reader.readingOrder.\(documentId)" }
+        func chosen(for documentId: String) -> String? { defaults.string(forKey: key(documentId)) }
+        func remember(_ orderId: String?, for documentId: String) {
+            if let orderId { defaults.set(orderId, forKey: key(documentId)) } else { defaults.removeObject(forKey: key(documentId)) }
+        }
+    }
+
     /// What a click on a line's picture makes the selection, Finder style: a plain click is that line alone; ⌘ adds
     /// it or takes it out; ⇧ takes the run from the last picked line to it, down the page's order (the whole run is
     /// added to what is held with ⌘⇧, replaces it with ⇧ alone). An id off the page changes nothing.
