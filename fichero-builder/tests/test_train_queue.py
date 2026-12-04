@@ -746,3 +746,30 @@ def test_a_step_waiting_behind_an_app_step_boards_while_swift_is_down(world):
     queue.save(lanes)
     queue.train_when_due(t.fake.procs, None)
     assert len(t.trains) == 1
+
+
+def test_a_cancelled_train_leaves_train_rides_unchanged(world):
+    """local.train.fair-boarding, 2026-12-04: scale-1, builder-batch/1 and base-red-7211 showed 7 to 8 rides after six cancelled trains
+    while three fix steps never boarded. A ride counts only when the train reaches a verdict on the step."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=1))
+    lanes = queue.load()
+    for i, x in enumerate(lanes):
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=100 + i)
+    queue.save(lanes)
+    outcome = {}
+
+    def run_train(spec, tid):
+        keys = [x["key"] for x in spec]
+        return train.Result(id=tid, steps=keys, again=keys, **outcome)
+    t.fake.procs.train_run = run_train
+
+    def rides():
+        return [x["steps"][0].get("train_rides", 0) for x in queue.load()]
+    for result in ("cancelled", "timeout", "error"):
+        outcome.update(result=result)
+        queue.train_when_due(t.fake.procs, None)
+        assert rides() == [0, 0, 0], result
+    outcome.update(result="unresolved", aside=["l1/1"])
+    queue.TRAIN_SIZE[0] = 3  # the timeout and the error halved it
+    queue.train_when_due(t.fake.procs, None)
+    assert rides() == [0, 1, 1], "a verdict counts a ride; a step set aside adds none"

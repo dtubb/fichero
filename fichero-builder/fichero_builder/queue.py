@@ -3335,7 +3335,6 @@ def _pick_train(base_tid: str, touches_app: Callable[[dict, dict], bool] = lambd
         for i, (x, s) in enumerate(waiting):
             st = next(y for z in lanes if z["id"] == x["id"] for y in z["steps"] if y["step"] == s["step"])
             st["train_id"], st["train_pos"] = tid, i
-            st["train_rides"] = st.get("train_rides", 0) + 1
             st.pop("train_due", None)
             if base_tid:
                 st["train_base"] = base_tid  # it lands only after every step of that train
@@ -3452,6 +3451,8 @@ def apply_train(res: train.Result, spec: list) -> None:
                 key = f"{lane['id']}/{st['step']}"
                 if key not in heads or st["state"] != "train" or st.get("train_id") != res.id or st.get("head") != heads[key]:
                     continue
+                if res.result not in ("cancelled", "timeout", "error") and key not in res.aside:  # local.train.fair-boarding: a verdict is a ride
+                    st["train_rides"] = st.get("train_rides", 0) + 1
                 ran = {d for r in res.rungs if r.get("name") == "whole-tests" and r.get("ok") for d in r.get("dirs") or ()}
                 if key in res.landed and (short := sorted(set(st.get("owed") or ()) - ran)):  # local.train.whole-tests-against-base
                     st.pop("train_id", None)
