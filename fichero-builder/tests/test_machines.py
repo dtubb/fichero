@@ -178,10 +178,24 @@ def test_a_placed_check_rung_runs_on_the_slots_own_gate_dir_with_the_machines_te
     monkeypatch.setattr(check_tool, "runner_rows", lambda: _now(ROWS))
     cfg = check_tool.Config(remotes=("imac:~/g", "imac:~/g2", "m4:~/g"), machines=tuple(ms.values()))
     ran = []
-    monkeypatch.setattr(check_tool, "_remote_run", lambda name, argv, root, t, c, extra, cwd, remote="", workers=None:
+    monkeypatch.setattr(check_tool, "_remote_run", lambda name, argv, root, t, c, extra, cwd, remote="", workers=None, slot=None:
                         ran.append((remote, workers)) or {"ok": True, "exit_code": 0})
     check_tool._run("pytest", ["python", "-m", "pytest", "tests/a.py"], "/tmp", 5, cfg, remote=True)
     assert ran == [("m4:~/g", 2)]
+
+
+def test_a_placed_check_rung_holds_its_own_slots_lock_on_the_remote_not_the_gate_dirs_heavy_lock(tmp_path, monkeypatch):
+    ms = _ms()
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: _now(ROWS))
+    monkeypatch.setattr(check_tool, "_ship", lambda root, cfg, remote="": "/v/gate/tree")
+    monkeypatch.setattr(check_tool, "_remote_back", lambda remote: None)
+    locks = []
+    real = check_tool._remote_heavy
+    monkeypatch.setattr(check_tool, "_remote_heavy", lambda py, lock, script: locks.append(lock) or real(py, lock, script))
+    monkeypatch.setattr(check_tool, "run_command", lambda name, argv, *a, **k: {"exit_code": 0, "ok": True, "stderr_tail": ""})
+    cfg = check_tool.Config(remotes=("imac:~/g", "imac:~/g2", "m4:~/g"), machines=tuple(ms.values()))
+    check_tool._run("pytest", ["python", "-m", "pytest", "tests/a.py"], str(tmp_path), 5, cfg, remote=True)
+    assert locks == ["/v/gate/check-slot-3.lock"], "m4air's top check slot (4 slots, a non-train take starts at the top)"
 
 
 def test_one_capacity_row_a_minute_per_mac():

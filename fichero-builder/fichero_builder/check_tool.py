@@ -996,7 +996,8 @@ def _gate_python(cfg: Config, gate: str) -> str:
     return cfg.remote_python or f"{gate}/venv/bin/python"
 
 
-def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, remote: str = "", workers: int | None = None) -> dict | None:
+def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, remote: str = "", workers: int | None = None,
+                slot: int | None = None) -> dict | None:
     """The same pytest command on [check].remote over the shipped tree: local paths become the copy's, the interpreter the
     remote's, the env the rung's own keys (a fresh base dir there). None when the remote cannot be reached: one alert row,
     and the caller runs it here (progress never waits on that machine). ponytail: the remote runs the tests unjailed as the
@@ -1019,7 +1020,8 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
     # build shell lines from unquoted tmp paths (38 red under a spaced TMPDIR, 2026-11-16; #6589 item 14). Quote them first.
     script = (f'cd {shlex.quote(sub(cwd or root))} && B=$(mktemp -d) && env -i HOME="$HOME" PATH=/usr/bin:/bin {kv} {bp}'
               f'{shlex.join(cmd)}; rc=$?; rm -rf "$B"; exit $rc')
-    script = _remote_heavy(py, f"{rdir.rsplit('/', 1)[0]}/heavy.lock", script)  # the iMac's own lock
+    lock = f"check-slot-{slot}.lock" if slot is not None else "heavy.lock"  # declared machines: the heavy lock is per check slot (#6887)
+    script = _remote_heavy(py, f"{rdir.rsplit('/', 1)[0]}/{lock}", script)
     r = run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], root, timeout_s, None, as_jail=False)
     if r["exit_code"] == 255:  # ssh's own failure, never pytest's
         return _remote_down(cfg, r["stderr_tail"][-200:], remote)
@@ -1140,7 +1142,8 @@ def _run_placed(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
             gates = [r for r in _runners(cfg) if r.partition(":")[0] == m.ssh]
             if not gates:
                 return {**not_configured(name, f"no [check].remote gate dir on {m.ssh}"), "name": name}
-            res = _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, remote=gates[i % len(gates)], workers=m.test_workers)
+            res = _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, remote=gates[i % len(gates)], workers=m.test_workers,
+                              slot=i)
         if res is not None:
             return res
         exclude = (*exclude, m.name)
