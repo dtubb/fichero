@@ -141,14 +141,12 @@ def trust_trained(model_id: str, path: Path) -> None:
 def _verify_pinned(model_id: str, path: Path) -> None:
     """The file must hash to the sha256 before ultralytics unpickles it: the pinned one for a catalogue model, the one
     recorded at landing for a trained model (a project received from someone else has none, so its model is refused)."""
+    from fichero_server.llm.failure import ModelBrokenError
+
     want = YOLO_SHA256.get(model_id) or _trusted().get(model_id)
     if want is None:
-        from fichero_server.llm.failure import ModelBrokenError
-
         raise ModelBrokenError(model_id, f"{model_id}: this Mac did not train this model; not loaded")
     if _sha256(path) != want:
-        from fichero_server.llm.failure import ModelBrokenError
-
         raise ModelBrokenError(model_id, f"{model_id}: the weights' sha256 does not match the pinned one; not loaded")
 
 
