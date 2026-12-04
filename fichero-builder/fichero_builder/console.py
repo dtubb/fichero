@@ -146,12 +146,24 @@ def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dic
         "spend_today_usd": round(sum(float(r.get("usd") or 0) for r in on if r.get("event") == "cost"), 2),
         "open_alerts": open_alerts(rows),
         "resolved_alerts": _resolved(rows, today),
+        "per_landing_today": per_landing(on),
         # local.train.console: a train is one row with its steps; the steps waiting for the next one beside it
         "trains": trains(rows),
         "waiting_for_train": [f"{x['id']}/{st['step']}" for x in lanes for st in queue.live_steps(x) if st["state"] == "train"],
         "open_questions": [{"lane": x["id"], "step": st["step"], "question": st["waiting"]}  # #6855: a worker asked and its step waits
                            for x in lanes for st in x["steps"] if st.get("waiting") and st["state"] == "blocked"],
     }
+
+
+def per_landing(on: list[dict]) -> dict:
+    """#6893: the day's alerts a person had to answer (one a rule answered does not count) and the rules' `auto` rows, each per step
+    landed (a `queue` row `landed`); None when nothing landed."""
+    by_rule = {r.get("id") for r in on if r.get("event") == "alert-answer" and r.get("rule")}
+    n = sum(1 for r in on if r.get("event") == "queue" and r.get("state") == "landed")
+    alerts = sum(1 for r in on if r.get("event") == "alert" and r.get("id") not in by_rule)
+    auto = sum(1 for r in on if r.get("event") == "auto")
+    return {"landings": n, "alerts": alerts, "auto": auto,
+            "alerts_per_landing": round(alerts / n, 2) if n else None, "auto_per_landing": round(auto / n, 2) if n else None}
 
 
 def now_view(rows: list[dict], lanes: list[dict], now: float | None = None) -> dict:
