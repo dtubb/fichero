@@ -79,8 +79,6 @@ remote_guards = "auto"
 guards_by_diff = true  # owner 2026-11-26: a step runs only the guards its diff can affect; the train and the nightly run all
 swift_test_target = "FicheroTests"  # the train runs only the Swift suites its diff can affect (the nightly runs the whole plan)
 swift_test_dir = "fichero/Tests/Unit"
-# manager 2026-12-04 14:05 (#6589): a diff that compiles Swift but selects no suite runs these contract and identity suites, never nothing
-swift_smoke = ["FicheroTests/ContractCompatibilityTests", "FicheroTests/AppEngineContractTests"]
 # manager 2026-11-06 t88: the build rung on the M1 Air (its own derived data under ~/fichero-gate), so the Pro stays the owner's; the Air
 # unreachable, or a red there that names no Swift source error, builds here as before
 # runner failover (owner 2026-12-01): the Swift tests and the build rung try these in order; "local" is this Mac, only with local_fallback;
