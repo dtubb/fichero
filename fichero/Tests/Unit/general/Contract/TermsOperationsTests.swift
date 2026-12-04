@@ -72,4 +72,21 @@ struct TermsOperationsTests {
         #expect(concordance.rows.count == 1)
         #expect(concordance.rows[0].segmentId == "s1")
     }
+
+    @Test("loadForms reads GET /api/terms/forms and decodes a proposal with its method")
+    func formsDecodes() async throws {
+        defer { TermsMockURLProtocol.requestHandler = nil }
+        let json = """
+        {"kind":"transcription","too_unsure_to_count":2,
+         "method":{"name":"spelling-fold","version":1,"describes":"spellings that differ in case or accent"},
+         "forms":[{"form":"viuda","count":3,"state":"proposed","term":"viuda","lines":{"term":"viuda"}}],
+         "proposals":[{"term":"viuda","forms":["viuda","biuda"]}],"accepted":[]}
+        """
+        let service = makeService(json: json, expectedPath: "/api/terms/forms")
+        let forms = try await service.loadForms()
+        #expect(forms.tooUnsureToCount == 2)
+        #expect(forms.method.name == "spelling-fold")
+        #expect(forms.proposals.count == 1)
+        #expect(forms.forms[0].state == "proposed")
+    }
 }

@@ -31,4 +31,16 @@ extension ResearchService {
         guard case .ok(let okResponse) = response else { throw ServiceError.unexpectedResponse }
         return try okResponse.body.json
     }
+
+    /// The spellings of the set's words with their counts: single, proposed by a labelled method, or accepted by a person.
+    func loadForms(
+        folderId: String = "",
+        kind: String = "transcription"
+    ) async throws -> Components.Schemas.FormsResponse {
+        let response = try await client.api.termsForms(
+            .init(query: .init(folderId: folderId, kind: kind))
+        )
+        guard case .ok(let okResponse) = response else { throw ServiceError.unexpectedResponse }
+        return try okResponse.body.json
+    }
 }
