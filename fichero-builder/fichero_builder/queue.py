@@ -2737,6 +2737,24 @@ def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str]
     return run
 
 
+VELOCITY_AT: list = [0.0]  # when the velocity check last ran (builder.selftest)
+
+
+def velocity_when_due() -> None:
+    """The velocity check (watchdog.velocity_check) once every watchdog.VELOCITY_S, with the watchdog: one `velocity` row a run, one
+    alert when the set of broken rules changes."""
+    from fichero_builder import watchdog
+
+    if _now() - VELOCITY_AT[0] < watchdog.VELOCITY_S:
+        return
+    VELOCITY_AT[0] = _now()
+    try:
+        watchdog.velocity_check(load(), journal.read(), TRAIN_SIZE[0], _now(),
+                                alert=lambda why: alert("-", "velocity", why, str(journal.STATE / "journal.jsonl"), ["dismiss"]))
+    except Exception:  # noqa: BLE001 - the velocity check never stops the tick
+        journal.append("loop", state="velocity-error", detail=traceback.format_exc()[-1500:])
+
+
 def nightly_when_due(procs: Procs, chains: dict | None) -> None:
     """dev-workflows.run.nightly-build: at the freeze the integration head is the night's candidate and the nightly starts: its own
     process when `procs.nightly_spawn` is set (local.nightly.detached; a running one is adopted by pid each tick), else its own thread."""
@@ -3310,6 +3328,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
                 out(f"watchdog: {line}")
         except Exception:  # noqa: BLE001 - the watchdog never stops the tick
             journal.append("loop", state="watchdog-error", detail=traceback.format_exc()[-1500:])
+        velocity_when_due()
     reconcile_when_due(procs, chains)
     uv_prune_when_due(procs, chains)
     worker_cli_when_due(procs, chains)

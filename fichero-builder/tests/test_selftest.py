@@ -7,7 +7,7 @@ from dataclasses import replace
 
 import pytest
 
-from fichero_builder import check_tool, journal, queue, train
+from fichero_builder import check_tool, journal, queue, train, watchdog
 from test_train_queue import Trained, world  # noqa: F401 - the fixture
 
 CFG = check_tool.Config(swift_tests=("xb", "test"), build_remote="imac:~/g", build_remotes=("local", "localhost:~/g", "imac:~/g"),
@@ -125,3 +125,97 @@ def test_a_paused_lane_still_lands_its_train_cleared_step(world):  # noqa: F811
     queue.save(lanes)
     queue.tick(t.fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
     assert lands == ["l1/1"] and queue.load()[0]["steps"][0]["state"] == "landed"
+
+
+NOW = 1_800_000_000.0
+
+
+def _at(ago: float, event: str, **kw) -> dict:
+    from datetime import datetime
+    return {"ts": datetime.fromtimestamp(NOW - ago).isoformat(timespec="seconds"), "event": event, **kw}
+
+
+def _lanes(*states, feed="", **kw) -> list:
+    return [{"id": f"l{i}", "cursor": 0, "feed": feed, "steps": [{"step": "1", "state": st, **kw}]} for i, st in enumerate(states)]
+
+
+def _hits(rows, lanes=(), size=0) -> dict:
+    return {h["metric"]: h["number"] for h in watchdog.velocity(rows, list(lanes), size, NOW)}
+
+
+@pytest.mark.parametrize("row", [_at(600, "check", state="swift-tests", rung="swift-tests", runner="local", tests=3, ok=True),
+                                 _at(600, "check", state="build-remote", rung="build", runner="localhost:~/g", ok=True),
+                                 _at(600, "route", kind="swift-tests", where="local")])
+def test_velocity_names_a_swift_build_or_test_on_this_mac_in_the_last_hour(row):
+    assert _hits([row])["swift-on-this-mac"] == 1
+    assert "swift-on-this-mac" not in _hits([{**row, "runner": "imac:~/g", "where": "imac:~/g"}])
+    assert "swift-on-this-mac" not in _hits([{**row, "ts": _at(3700, "-")["ts"]}])
+
+
+@pytest.mark.parametrize("row", [_at(600, "check", state="not-run", rung="swift-tests", reason=check_tool.ZERO_TESTS),
+                                 _at(600, "check", state="swift-tests", rung="swift-tests", runner="imac:~/g", tests=0, ok=True)])
+def test_velocity_names_a_swift_run_that_executed_no_test(row):
+    assert _hits([row])["swift-zero-tests"] == 1
+    assert "swift-zero-tests" not in _hits([_at(600, "check", state="swift-tests", rung="swift-tests", runner="imac:~/g", tests=3, ok=True)])
+
+
+def test_velocity_names_steps_waiting_to_land_with_no_train_for_20_min():
+    waiting = _lanes("train", train_since=NOW - 7200)
+    assert _hits([_at(1800, "train", id="t1", result="green")], waiting)["train-stalled"] == 30
+    assert "train-stalled" not in _hits([_at(600, "train", id="t1", result="green")], waiting)
+    assert "train-stalled" not in _hits([_at(1800, "train", id="t1", result="green")], _lanes("train", train_since=NOW - 300))
+    assert "train-stalled" not in _hits([_at(1800, "train", id="t1", result="green")], _lanes("train", train_id="t2"))  # a train runs
+
+
+def test_velocity_names_a_train_size_of_one_with_four_steps_waiting():
+    assert _hits([], _lanes("train", "train", "train", "train"), size=1)["train-size-one"] == 4
+    assert "train-size-one" not in _hits([], _lanes("train", "train", "train", "train"), size=2)
+    assert "train-size-one" not in _hits([], _lanes("train", "train", "train"), size=1)
+
+
+def test_velocity_names_an_imac_or_m4_runner_idle_while_five_steps_wait():
+    idle = [_at(a, "runner", runner=r, reachable=True, cores=10, load=0.5) for a in (3000, 600) for r in ("imac:~/g", "m4:~/g", "local")]
+    five = _lanes("done", "done", "train", "train", "train", train_since=NOW)
+    assert _hits(idle, five) == {"runner-idle:imac:~/g": 0.05, "runner-idle:m4:~/g": 0.05}
+    assert _hits(idle, five[1:]) == {}
+    assert _hits([{**r, "load": 8.0} for r in idle], five) == {}
+
+
+def test_velocity_names_a_landed_rate_below_half_the_day_before():
+    landed = lambda ago: _at(ago, "queue", lane="l", step="1", state="landed")  # noqa: E731
+    before = [landed(6 * 3600 + 3600 * i + 60) for i in range(24)]  # 1 an hour over the 24 h before the last 6
+    assert _hits(before + [landed(600), landed(7200)])["landed-rate"] == 0.33
+    assert "landed-rate" not in _hits(before + [landed(600 + 3000 * i) for i in range(6)])
+
+
+def test_velocity_names_more_than_three_open_sessions_writing_no_step():
+    assert _hits([], _lanes("done", "done", "blocked", "queued", feed="pane"))["idle-sessions"] == 4
+    assert "idle-sessions" not in _hits([], _lanes("done", "done", "blocked", "sent", feed="pane"))
+    assert "idle-sessions" not in _hits([], _lanes("done", "done", "blocked", "queued"))
+
+
+def test_the_velocity_check_writes_a_row_each_run_and_alerts_once_per_new_set_of_rules(state):
+    alerts = []
+    say = lambda why: alerts.append(why) or f"a{len(alerts)}"  # noqa: E731
+    on_mac = [_at(600, "route", kind="swift-tests", where="local")]
+    for _ in range(2):
+        watchdog.velocity_check([], on_mac + journal.read(), 0, NOW, alert=say)
+    assert len(alerts) == 1 and "swift-on-this-mac 1" in alerts[0] and watchdog.RULES["swift-on-this-mac"] in alerts[0]
+    zero = [_at(600, "check", state="not-run", rung="swift-tests", reason=check_tool.ZERO_TESTS)]
+    watchdog.velocity_check([], on_mac + zero + journal.read(), 0, NOW, alert=say)
+    assert len(alerts) == 2 and "swift-zero-tests 1" in alerts[1]
+    watchdog.velocity_check([], journal.read(), 0, NOW, alert=say)
+    assert len(alerts) == 2
+    assert [sorted(h["metric"] for h in r["hits"]) for r in journal.read() if r["event"] == "velocity"] == \
+        [["swift-on-this-mac"], ["swift-on-this-mac"], ["swift-on-this-mac", "swift-zero-tests"], []]
+
+
+def test_the_loop_runs_the_velocity_check_once_every_ten_minutes(world, monkeypatch):  # noqa: F811
+    t = Trained(*world, ["1"])
+    clock = world[1]
+    monkeypatch.setattr(queue, "VELOCITY_AT", [0.0])
+    t.fake.procs.watchdog = lambda lanes: []
+    for dt in (0, 60, 600):
+        clock.t += dt
+        queue.tick(t.fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
+    assert sum(1 for r in journal.read() if r["event"] == "velocity") == 2
