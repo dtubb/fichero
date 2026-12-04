@@ -5492,6 +5492,48 @@ The owner, 2026-12-03: tests on the builder, so we know it is working correctly.
   no alert), printing each broken rule; it exits 1 when a test is red, pytest could not run, or a rule is broken, else 0.
   Test: `test_builder_selftest_runs_the_self_test_ids_and_a_dry_velocity_pass_exit_one_on_a_red_or_a_hit`.
 
+## Landing velocity (review of 2026-12-03)
+
+A review of the journal from 2026-11-29 19:30 to 2026-12-03 19:00 (95.3 h, 105 landed steps, 120 trains), with the train
+on. "Throughput model" above has the measured rates. One train at a time is the only place a combination is proven, it
+ran 72% of the clock, and 73% of the trains with an app build were not green: the train was the first compiler and the
+first whole test run for most steps. The design: the train proves only combinations; what one step can break alone is
+proven before it boards, on the runner Macs, while its review runs.
+
+### The eight lines
+
+The console, `builder velocity` and the hourly status show these eight lines. One function computes them from
+`journal.jsonl`, `queue.json` and the `run-train-*.json` files, and no model call is in the path
+(`local.throughput.velocity-is-reported`). The baseline is the window above, read at 19:50 on 2026-12-03. Stage 1 is
+reached when the behaviours of Steps 14.2, 14.5, 14.6 and 14.8 are on; stage 2 when Steps 14.3, 14.7 and 14.9 to 14.11
+are.
+
+| # | Line | Definition | Baseline | Stage 1 target | Stage 2 target |
+|---|---|---|---|---|---|
+| 1 | Landed per hour | distinct (lane, step) with a `queue` row of state `landed` in the last 2 h, 6 h and 24 h, over the hours | 1.46 | 4 | 8 |
+| 2 | Checks green to landed | per step landed in the last 24 h, the minutes from its first `queue` row of state `train` to its `landed` row; the median | 219 min | 90 min | 45 min |
+| 3 | Trains | green share of the last 10 `train` rows that carry a result; result rows an hour over 6 h; trains running now | 36%; 1.26; 1 | 60%; 3; 2 | 70%; 6; 3 |
+| 4 | Waiting | steps in state `train` over line 1's 6 h rate, in hours of landing; steps done with no check slot yet | 14 to 20 h; 9 | under 4 h; 3 | under 2 h; 0 |
+| 5 | Writing against landing | steps done an hour over 6 h, beside line 1's 6 h rate | 9 against 1.46 | within 2 times | equal |
+| 6 | Test Macs busy | per runner, the mean of load / cores over the last hour's `runner` rows | runners 38% and 31%; the Mac that lands 600% | runners 50%; the Mac that lands under 300% | runners over 70%; the Mac that lands under 100% |
+| 7 | Train minutes per landed step; Swift runs that ran no test | `train` row seconds in 24 h over the steps landed in 24 h; `check` rows of rung swift-tests in 6 h that are `not-run` or ran 0 tests | 33 min; 6 of 6 | 20 min; 0 | 10 min; 0 |
+| 8 | Issues closed by landings today | issues on today's `landed` rows minus those the row says were left open | 5 | follows line 1 | follows line 1 |
+
+Lines 4, 5 and 6 answer whether testing and landing are still the limit: while steps wait and a runner is under 70%
+busy, they are.
+
+### The four quality guards
+
+Shown beside the eight lines, each with its limit. When one is over its limit, the most recently enabled velocity key
+(`local.speed.velocity-keys`) is turned off until the number is explained.
+
+| Guard | Limit |
+|---|---|
+| Escapes: a tip-watch red that no train saw | 2 in 7 days |
+| Hours the landed tip is red | 2 in 24 |
+| Landings reverted | 1 in 7 days |
+| Trains a flaky re-run turned green | 10% of trains |
+
 ## Build order
 
 Each step is one issue under the one milestone (`builder steps` files them from the headings below). Sonnet builds and Opus reviews
