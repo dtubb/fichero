@@ -25,10 +25,10 @@ enum GraphAccessibleList {
         }
         let names = Dictionary(nodes.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         for edge in edges {
-            guard let from = names[edge.source], let to = names[edge.target] else { continue }
+            guard let subject = names[edge.source], let object = names[edge.target] else { continue }
             rows.append(Row(
                 id: "statement:\(edge.claimId)",
-                label: "\(from) \(edge.predicate) \(to)",
+                label: "\(subject) \(edge.predicate) \(object)",
                 target: .statement(claimId: edge.claimId, entityId: edge.source)
             ))
         }

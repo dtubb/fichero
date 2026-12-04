@@ -10,11 +10,11 @@ import Testing
 struct GraphAccessibleListTests {
     private let nodes = [
         GraphNode(id: "hindenburg", name: "Hindenburg", kind: .person, position: .zero, velocity: .zero),
-        GraphNode(id: "papen", name: "Papen", kind: nil, position: .zero, velocity: .zero),
+        GraphNode(id: "papen", name: "Papen", kind: nil, position: .zero, velocity: .zero)
     ]
     private let edges = [
         GraphEdge(source: "hindenburg", target: "papen", predicate: "appointed", claimId: "c1",
-                  sourceDocumentId: "d1", pageLabel: "4", weight: 2),
+                  sourceDocumentId: "d1", pageLabel: "4", weight: 2)
     ]
 
     @Test func everyNodeAndEveryEdgeHasARow() {
