@@ -391,9 +391,11 @@ paid model was used).
   `label`, `numbering` on `EvidentialDateRange`. Not built: EDTF, the calendar, any uncertainty
   but a "circa" found by a pattern, a date written out in words (the usual form in notarial
   text). `_range_from_date_text` reads only four digits with optional month and day.
-- `kg.qualifier.month-ends-are-real-dates` — **[BROKEN]** (#4364, → #6767)
+- `kg.qualifier.month-ends-are-real-dates` — **[OK]** (#4364, → #6767)
   `_entity_writer._range_from_date_text` ends every month on day 31 (a February or a 30-day
   month gets a date that does not exist), which a strict date parser downstream refuses.
+  Built: a month-precision range ends on the month's last day by the calendar, and a month
+  outside 01-12 gives no range. *Test:* tests/unit/kg/test_month_range_ends_on_a_real_day.py::test_a_month_ends_on_its_real_last_day.
 - `kg.qualifier.where-a-place-comes-from` — **[PARTIAL]** (#4600, #5597) a statement's place is
   looked for in the same order (its own sentence; the page's dateline place; the document's or
   folder's place of creation; inferred) with the same basis, and is a POINTER to the project's

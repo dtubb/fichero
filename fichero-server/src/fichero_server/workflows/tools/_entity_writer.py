@@ -12,6 +12,7 @@ implementation plan (#728).
 
 from __future__ import annotations
 
+import calendar
 import logging
 import re
 import threading
@@ -751,9 +752,13 @@ def _range_from_date_text(
     match = re.search(r"(\d{4})-(\d{2})", raw)
     if match:
         year, month = match.groups()
+        try:
+            last_day = calendar.monthrange(int(year), int(month))[1]
+        except (ValueError, calendar.IllegalMonthError):
+            return None  # "1624-13" is no month: no range rather than an invented one
         return EvidentialDateRange(
             start=f"{year}-{month}-01",
-            end=f"{year}-{month}-31",
+            end=f"{year}-{month}-{last_day:02d}",
             circa=circa,
             precision="month",
             label=raw,
