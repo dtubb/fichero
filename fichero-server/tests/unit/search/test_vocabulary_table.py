@@ -6,7 +6,7 @@ import re
 import pytest
 
 from fichero_server.search import terms
-from tests.unit.search.conftest import PAGES, plant
+from tests.unit.search._terms_planted import PAGES, plant
 
 pytestmark = pytest.mark.source_model
 
