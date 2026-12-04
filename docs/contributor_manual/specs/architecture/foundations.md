@@ -26,7 +26,7 @@ routes the app sends (`POST /api/actions/invoke`, `POST /api/actions/audit/undo`
 - `foundations.engine.search` [OK] — an empty query answers 200 with no results and a named query answers 200. Test: `fichero-server/tests/unit/api/test_foundation_basic_operations_7209.py::test_search_with_an_empty_query_answers_with_no_results_and_a_named_query_answers`.
 - `foundations.db.tree-sound` [OK] — after a run of every operation above there is no orphan `parent_id`, no duplicate id and no parent cycle. Test: `fichero-server/tests/unit/api/test_foundation_basic_operations_7209.py::test_a_run_of_every_basic_operation_leaves_no_orphan_duplicate_id_or_cycle`.
 - `foundations.db.wal-replay` [OK] — rows written before an unclean exit are present after the WAL replays, and an indexed lookup finds them (#5644). Test: `fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py::test_any_first_opener_rebuilds_after_a_crash`.
-- `foundations.db.nightly` [MISSING] — the engine suite, including the tree-sound test above, runs whole in the nightly gate (`scripts/gate verify-all`); no test proves that wiring.
+- `foundations.db.nightly` [MISSING] — the engine suite, including the tree-sound test above, runs whole in the nightly gate (`scripts/gate verify-all`); no test proves that wiring (open under #7209).
 - `foundations.app.rename-and-move-in-sidebar` [MISSING] — rename and drag-to-move in the sidebar work (#7204, lane sidebar-move; its fixes are not repeated here).
 
 ## Audit table
