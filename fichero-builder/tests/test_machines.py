@@ -1,0 +1,213 @@
+"""dev-workflows.pool.machines-declare-capabilities, .placement-and-fallback, .one-heavy-per-machine; local.throughput.this-mac-lands,
+local.throughput.idle-while-waiting-is-a-row (#6887): a `[machines]` entry that declares `role` says how much each Mac may run; the
+router places a rung on the runner with the lowest running / declared slots and never on the land Mac while a runner slot is free.
+Entries without `role` change nothing."""
+from __future__ import annotations
+
+import threading
+import time
+
+import pytest
+
+from fichero_builder import check_tool, journal, machines
+
+DOC = {
+    "check": {"remote": ["imac:~/g", "imac:~/g2", "m4:~/g"], "build_remotes": ["imac:~/g", "m4:~/g"]},
+    "machines": {
+        "imac": {"role": "runner", "ssh": "imac", "cores": 8, "ram_gb": 32, "check_slots": 5, "build_slots": 2, "test_workers": 2,
+                 "min_free_gb": 20, "work_root": "/Volumes/D/gate", "checks_beside_build": 5},
+        "m4air": {"role": "runner", "ssh": "m4", "cores": 10, "ram_gb": 16, "check_slots": 4, "build_slots": 1, "test_workers": 2,
+                  "min_free_gb": 20, "work_root": "/Volumes/D/gate", "checks_beside_build": 2},
+        "pro": {"role": "land", "cores": 8, "ram_gb": 32, "check_slots": 1, "build_slots": 0, "test_workers": 2,
+                "min_free_gb": 30, "work_root": "/Users/Shared/w", "checks_beside_build": 0},
+        "m1air": {"ssh": "air", "dir": "~/fichero-gate", "min_free_gb": 5},  # no role: a measure machine, untouched
+    },
+}
+
+
+def _ms(doc=DOC):
+    return {m.name: m for m in machines.declared(doc)}
+
+
+def _row(name, **kw):
+    return {"runner": name, "reachable": True, "cores": 8, "load": 2.0, "free_ram_gb": 10.0, "free_gb": 50.0, "swap_mb": 0.0, "at": 1000.0, **kw}
+
+
+ROWS = {"imac:~/g": _row("imac:~/g", load=4.0), "m4:~/g": _row("m4:~/g", cores=10, load=1.0)}
+
+
+@pytest.fixture(autouse=True)
+def _state(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+
+
+def test_only_entries_that_declare_role_are_machines_and_a_missing_key_is_refused():
+    ms = _ms()
+    assert sorted(ms) == ["imac", "m4air", "pro"], "the entry without role is not a machine"
+    assert (ms["imac"].check_slots, ms["imac"].build_slots, ms["m4air"].checks_beside_build, ms["pro"].spare) == (5, 2, 2, False)
+    bad = {**DOC, "machines": {**DOC["machines"], "imac": {k: v for k, v in DOC["machines"]["imac"].items() if k != "cores"}}}
+    with pytest.raises(ValueError, match=r"imac.*cores"):
+        machines.declared(bad)
+
+
+def test_a_runner_host_in_check_remote_that_no_machine_declares_is_refused():
+    doc = {**DOC, "check": {**DOC["check"], "remote": [*DOC["check"]["remote"], "mini:~/g"]}}
+    with pytest.raises(ValueError, match="mini"):
+        machines.declared(doc)
+
+
+def test_without_a_role_entry_nothing_is_declared_and_the_router_routes_as_today():
+    doc = {"check": DOC["check"], "machines": {"m1air": DOC["machines"]["m1air"]}}
+    assert machines.declared(doc) == ()
+    assert machines.declared({}) == ()
+
+
+def test_a_rules_file_with_a_machine_lacking_cores_is_refused(tmp_path):
+    (tmp_path / "harness.toml").write_text(
+        '[check]\nremote = ["imac:~/g"]\n[machines]\nimac = { role = "runner", ssh = "imac", ram_gb = 32, check_slots = 5, build_slots = 2,'
+        ' test_workers = 2, min_free_gb = 20, work_root = "/v", checks_beside_build = 5 }\n')
+    with pytest.raises(ValueError, match="cores"):
+        check_tool.load(tmp_path)
+    assert any("cores" in p for p in check_tool.rules_problems(tmp_path))
+
+
+def test_the_loaded_config_carries_the_machines_and_none_without_role(tmp_path):
+    (tmp_path / "harness.toml").write_text('[check]\nremote = ["imac:~/g"]\n[machines]\nimac = { ssh = "imac", dir = "~/g", min_free_gb = 5 }\n')
+    assert check_tool.load(tmp_path).machines == ()
+
+
+def test_two_runs_at_once_land_on_two_runners():
+    ms = _ms()
+    first, _ = machines.place(ms.values(), ROWS, "check", 1010.0)
+    with machines.take(first, "check"):
+        second, why = machines.place(ms.values(), ROWS, "check", 1010.0)
+    assert {first.name, second.name} == {"imac", "m4air"}, why
+
+
+def test_placement_is_lowest_running_over_declared_slots_then_load_per_core():
+    ms = _ms()
+    assert machines.place(ms.values(), ROWS, "check", 1010.0)[0].name == "m4air", "both idle: the lower load per core"
+    with machines.take(ms["m4air"], "check"):
+        assert machines.place(ms.values(), ROWS, "check", 1010.0)[0].name == "imac"
+
+
+def test_a_runner_of_two_build_slots_runs_two_builds_and_a_third_waits_with_a_row():
+    imac = _ms()["imac"]
+    with machines.take(imac, "build", what="a"), machines.take(imac, "build", what="b"):
+        assert machines.running(imac, "build") == 2
+        got = []
+        t = threading.Thread(target=lambda: got.append(machines.take(imac, "build", what="c", poll_s=0.05).__enter__()))
+        t.start()
+        time.sleep(0.3)
+        assert not got, "the third build waits"
+        waits = [r for r in journal.read() if r["event"] == "slot-wait"]
+        assert len(waits) == 1 and waits[0]["machine"] == "imac" and waits[0]["what"] == "c"
+        assert [w["what"] for w in machines.waiting()] == ["c"]
+    t.join(5)
+    assert got == [1] or got == [0], "it takes the freed slot"
+
+
+def test_the_train_has_first_call_on_build_slot_zero():
+    imac = _ms()["imac"]
+    with machines.take(imac, "build") as i:
+        assert i == 1, "a step leaves slot 0 for the train"
+        with machines.take(imac, "build", train=True) as j:
+            assert j == 0
+
+
+def test_the_m4_air_never_holds_a_build_and_three_check_slots_at_once():
+    m4 = _ms()["m4air"]
+    with machines.take(m4, "check"), machines.take(m4, "check"), machines.take(m4, "build"):
+        assert not machines.room(m4, "check"), "two checks beside a build: no third"
+        t = threading.Thread(target=lambda: machines.take(m4, "check", poll_s=0.05).__enter__(), daemon=True)
+        t.start()
+        time.sleep(0.3)
+        assert (machines.running(m4, "check"), machines.running(m4, "build")) == (2, 1)
+    m4b = _ms()["m4air"]
+    with machines.take(m4b, "check"), machines.take(m4b, "check"), machines.take(m4b, "check"):
+        assert not machines.room(m4b, "build"), "three checks running: no build beside them"
+
+
+def test_with_a_runner_slot_free_nothing_is_placed_on_this_mac_and_with_spare_false_nothing_ever_is():
+    ms = _ms()
+    assert machines.place(ms.values(), ROWS, "check", 1010.0, land_load=0.0)[0].role == "runner"
+    held = [machines.take(m, "check") for m in (ms["imac"], ms["m4air"]) for _ in range(m.check_slots)]
+    for h in held:
+        h.__enter__()
+    m, why = machines.place(ms.values(), ROWS, "check", 1010.0, land_load=0.0)
+    assert m.role == "runner" and "every" in why, "spare = false: the land Mac never takes it; it waits on a runner"
+    spare = {**ms, "pro": machines.Machine(**{**ms["pro"].__dict__, "spare": True})}
+    assert machines.place(spare.values(), ROWS, "check", 1010.0, land_load=0.2)[0].name == "pro", "spare, every runner slot busy, load low"
+    assert machines.place(spare.values(), ROWS, "check", 1010.0, land_load=0.9)[0].role == "runner", "its load over 0.7 a core"
+    assert machines.place(spare.values(), ROWS, "build", 1010.0, land_load=0.0)[0].role == "runner", "never a build on the land Mac"
+
+
+def test_a_runner_under_its_free_disk_floor_is_skipped_with_a_route_row_and_no_red(monkeypatch):
+    ms = _ms()
+    rows = {**ROWS, "m4:~/g": _row("m4:~/g", cores=10, load=1.0, free_gb=5.0)}
+    m, why = machines.place(ms.values(), rows, "check", 1010.0)
+    assert m.name == "imac" and "m4air: 5 GiB free, under 20" in why
+    rows["imac:~/g"] = _row("imac:~/g", free_gb=3.0)
+    m, why = machines.place(ms.values(), rows, "check", 1010.0)
+    assert m is None and "under 20" in why
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: rows)
+    cfg = check_tool.Config(remotes=("imac:~/g", "m4:~/g"), machines=tuple(ms.values()))
+    monkeypatch.setattr(check_tool, "_remote_run", lambda *a, **k: pytest.fail("no runner fits: nothing runs"))
+    monkeypatch.setattr(check_tool, "_local", lambda *a, **k: pytest.fail("never this Mac"))
+    r = check_tool._run("pytest", ["python", "-m", "pytest", "tests/a.py"], "/tmp", 5, cfg, remote=True)
+    assert r["not_run"] and r["ok"] and "under 20" in r["stdout_tail"], "NOT RUN, never a red"
+    route = [x for x in journal.read() if x["event"] == "route"]
+    assert len(route) == 1 and route[0]["where"] == "not run" and "under 20" in route[0]["why"]
+
+
+def test_a_runner_whose_swap_grew_over_five_minutes_takes_no_new_work_load_alone_never_refuses():
+    ms = _ms()
+    hist = [_row("m4:~/g", swap_mb=100.0, at=800.0), _row("m4:~/g", swap_mb=900.0, at=1000.0)]
+    m, why = machines.place(ms.values(), ROWS, "check", 1010.0, history=hist)
+    assert m.name == "imac" and "swap" in why
+    loaded = {**ROWS, "imac:~/g": _row("imac:~/g", load=80.0), "m4:~/g": _row("m4:~/g", load=90.0)}
+    assert machines.place(ms.values(), loaded, "check", 1010.0)[0] is not None
+
+
+def test_a_placed_check_rung_runs_on_the_slots_own_gate_dir_with_the_machines_test_workers(monkeypatch):
+    ms = _ms()
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: ROWS)
+    cfg = check_tool.Config(remotes=("imac:~/g", "imac:~/g2", "m4:~/g"), machines=tuple(ms.values()))
+    ran = []
+    monkeypatch.setattr(check_tool, "_remote_run", lambda name, argv, root, t, c, extra, cwd, remote="", workers=None:
+                        ran.append((remote, workers)) or {"ok": True, "exit_code": 0})
+    check_tool._run("pytest", ["python", "-m", "pytest", "tests/a.py"], "/tmp", 5, cfg, remote=True)
+    assert ran == [("m4:~/g", 2)]
+
+
+def test_one_capacity_row_a_minute_per_mac():
+    ms = _ms()
+    with machines.take(ms["imac"], "check"):
+        assert machines.capacity(ms.values(), ROWS, waiting_n=3, now=1000.0, land_load=1.6)
+        assert machines.capacity(ms.values(), ROWS, waiting_n=3, now=1030.0, land_load=1.6) is None, "under a minute: no row"
+    rows = [r for r in journal.read() if r["event"] == "capacity"]
+    assert len(rows) == 1 and rows[0]["waiting"] == 3
+    imac = rows[0]["macs"]["imac"]
+    assert (imac["check"], imac["check_slots"], imac["load_per_core"], imac["free_gb"]) == (1, 5, 0.5, 50.0)
+    assert rows[0]["macs"]["pro"]["load_per_core"] == 0.2
+    assert "imac 1/5" in machines.capacity_line(journal.read())
+
+
+def test_three_waiting_steps_and_an_idle_runner_write_exactly_one_idle_while_waiting_row_per_10_min():
+    ms = _ms()
+    waiting = [{"what": f"step {i}", "since": 0.0, "why": "red-on-base waits for a check slot"} for i in range(3)]
+    for now in (600.0, 700.0, 1100.0):
+        machines.idle_while_waiting(ms.values(), waiting, now)
+    assert len([r for r in journal.read() if r["event"] == "idle-while-waiting"]) == 1
+    machines.idle_while_waiting(ms.values(), waiting, 1201.0)
+    rows = [r for r in journal.read() if r["event"] == "idle-while-waiting"]
+    assert len(rows) == 2 and "step 0" in rows[0]["waited"] and rows[0]["idle"] == ["imac", "m4air"] and rows[0]["why"]
+
+
+def test_a_short_wait_or_a_busy_pool_writes_no_idle_row():
+    ms = _ms()
+    assert machines.idle_while_waiting(ms.values(), [{"what": "s", "since": 500.0, "why": ""}], 600.0) is None
+    held = [machines.take(m, "check") for m in (ms["imac"], ms["m4air"]) for _ in range(m.check_slots // 2 + 1)]
+    for h in held:
+        h.__enter__()
+    assert machines.idle_while_waiting(ms.values(), [{"what": "s", "since": 0.0, "why": ""}], 900.0) is None
