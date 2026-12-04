@@ -13,31 +13,30 @@ itself, and fewer than 60 change the app a person sees. In the last 14 days 188 
 fix is not more workers. It is one order, fewer lanes, a channel ladder that says what "finished" means, and a backlog
 triage that stops the count growing.
 
+**One source per fact (owner 2026-12-03).** This plan holds the why and the goals. The order of milestones is
+`specs/build-order.md` and nowhere else. The phases, dates, releases and lane counts are `specs/roadmap.yaml`. Every
+ordered list of milestones and every table of dates below is historical: it shows what was planned on the date its
+heading or paragraph carries, and where it differs from those two files, they are right. The places are marked: the
+update of 2026-12-01 below, and sections 1.0, 1.1 and 7. Where the phases and the tiers still disagree is question 53
+in `questions.yaml`.
+
 **Updated 2026-11-29 with the owner's answers of 2026-11-28** (`questions.yaml`). Section 0 lists every answer and where
 it changes this plan; the sections below are edited to match, and section 13 keeps the questions as they were asked.
 
 **Updated 2026-11-30: bottom-up, one tier finished before the next.** The owner ruled that specs are finished from the
 bottom of the app up, and only the foundation lanes get work until their specs are done and their milestones closed. A
-tier is finished when every line is `[OK]`, the spec is APPROVED and each line has a test. The order:
+tier is finished when every line is `[OK]`, the spec is APPROVED and each line has a test. The seven tiers, and the
+standing tracks beside them, are listed in `specs/build-order.md` ("Tiers", "Standing tracks"). The other areas' lanes
+are held.
 
-1. **Source model**: documents, pages, the segment store, attributes and kinds (`source/source-model.md`, the source audit).
-2. **Runner**: the job queue, recipe runs, pause and resume, and Activity (`compute/runner-reliability.md`,
-   `ui/activity-pane.md`). A recipe run is one top row in Activity with its steps and the jobs it caused beneath it.
-3. **Segments**: geometry, readings and the segment editor.
-4. **Reading**: read any hand, the readers and ground truth (every model on a step scored on the marked pages).
-5. **Recipes**: the Recipe Designer and recipe runs, in the words recipe › step › tool.
-6. **Structured data, entity cards and the knowledge graph** (`source/structured-data.md`, the things review).
-7. **The rest**: search, export, explore, sharing, iOS.
-
-Alongside: the reds on integration, the owner's bugs and the builder's own speed. The other areas' lanes are held.
-
-**Updated 2026-12-01: five milestones.** The owner's order of 2026-11-30, as the masterplan step was given it, has five
+**Updated 2026-12-01: five milestones (historical: `specs/build-order.md` was ordered the same day into the seven
+tiers, with structured data sixth).** The owner's order of 2026-11-30, as the masterplan step was given it, has five
 milestones: 1. the source model, 2. the runner (recipe runner, workflow runner, Activity), 3. segments, 4. structured
 data and entity cards on the attributes system, 5. the rest. Builder speed and the reuse-first rule (one-path) run
-alongside. It differs from the seven tiers above in one place: structured data comes fourth, before reading and
+alongside. It differs from the seven tiers in one place: structured data comes fourth, before reading and
 recipes, which are now the first of the rest. Section 1 opens with the five milestones, their specs, their build-order
-steps, what is done and what is next; section 7 gives the reasons; `specs/roadmap.yaml` and `specs/build-order.md` hold
-the same order. Section 16 is the old `SPEC-PLAN.md`, the map from pipeline stage to spec. Three audits this order
+steps, what is done and what is next; section 7 gives the reasons. Section 16 is the old `SPEC-PLAN.md`, the map from
+pipeline stage to spec. Three audits this order
 rests on had not landed when this was written: source-audit-1 and spec-approval-1 (they fold three source specs into
 others, delete the old source plans and build notes, and give about twenty source specs a build order) and
 runner-audit-1 (no commits yet). Their counts are not used below; each milestone says what it waits on. Sections 2 to
@@ -137,6 +136,9 @@ Questions 31 to 52 in `questions.yaml`, each answered on 2026-12-01. The ruling 
 
 ### 1.0 The milestones in order (2026-12-01)
 
+Historical: the order is `specs/build-order.md`'s, which names each milestone's specs on its line. This section is the
+five milestones as they stood on 2026-12-01, kept for what each one waits on.
+
 A milestone is finished when every line of its specs is `[OK]` with a test, each spec is APPROVED, and its GitHub
 milestone is closed; only then does the next one get lanes. Counts are of `[OK]` and of `[GAP]`, `[PARTIAL]` or
 `[BROKEN]` tags in each spec on 2026-12-01 (legend lines included, so they are close, not exact). "Steps" counts the
@@ -217,6 +219,9 @@ The phases below are the 2026-11-28 plan's time boxes. Phase 1 holds milestones 
 `things` in `roadmap.yaml`; phases 2 to 5 are the rest.
 
 ### 1.1 The ladder and the phases (2026-11-28)
+
+The ladder is current. The table of phases is historical for its dates, exits and documents: `specs/roadmap.yaml` holds
+them now.
 
 The ladder is the app's own channels (`harness/release-channels-and-feature-tiers.md`, #5299, answered 2026-10-04):
 **Dev → Alpha → Beta → Release**. An area climbs a rung when it passes that rung's test:
@@ -746,6 +751,10 @@ asks.
 ---
 
 ## 7. The master order (why this order)
+
+The order is `specs/build-order.md`'s; this section is the reasons. The two numbered lists are the orders argued on
+2026-12-01 and 2026-11-28, and the table of phases and lanes at the end is of 2026-11-28: `specs/roadmap.yaml` holds
+each phase's lanes and milestones now.
 
 **Since 2026-12-01: the five milestones of section 1.0**, each finished before the next gets lanes.
 

@@ -354,6 +354,13 @@ questions:
     recommended: ""
     milestone: "affordances-and-commands"
     answer: "Owner 2026-12-01: Yes: extend ui/affordances-and-commands.md to the Source view and the editors."
+  - id: 53
+    group: "One source per fact (2026-12-03)"
+    question: "build-order.md is the only milestone order, and roadmap.yaml's phases were cut before it was ordered. Phase 5 holds three tier 1 milestones (observable-data-layer, transport-http-uds, audited-action-layer), phase 2 holds engine-startup-lifecycle, phase 4 holds importer and undo-trash-rollback; the tier 6 knowledge-graph milestones are in after-1.0 while tier 7 (sharing, search, export, the shell) is in phases 2 to 5; test-environment-contract (track builder-speed) is in phase 5. Are the phases re-cut along the tiers, which changes what each release holds and when, or does a phase stay the list of milestones a release needs, worked in build-order.md's order?"
+    recommended: "The worker's lean, not a ruling: a phase stays the list a release needs, and the loop takes milestones in build-order.md's order whatever their phase. Re-cutting cannot keep both the tier order and the 1.0 scope: tier 6 is outside 1.0 and comes before tier 7, which is inside it."
+    specs: "specs/build-order.md, specs/roadmap.yaml, harness/building-fichero-locally.md (local.loop.from-roadmap, local.loop.feed-by-phase)"
+    milestone: "Builder"
+    answer: null
 # Spec questions waiting for the owner (2026-11-28). Each is answered in its own spec's "Questions for the owner" section, which holds the recommendations.
 spec_questions:
   - spec: docs/contributor_manual/specs/release/platform-floor-and-ci.md

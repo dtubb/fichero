@@ -58,7 +58,8 @@ def github_milestones(root, gh: str = "gh") -> set[str] | None:
 
 def check(d: dict, in_order: list[str], parked: list[str], on_github: set[str] | None) -> tuple[list[str], list[str]]:
     """(refusals, notes). Refused: a phase with no id or no exit, a phase id twice, an In order milestone in no phase or in two, a
-    phase's milestone not in build-order.md or not on GitHub. Noted: each phase's `planned:` milestones, and a GitHub that did not answer."""
+    phase's milestone not in build-order.md or not on GitHub, and a phase that lists two In order milestones the other way round
+    from build-order.md (the only milestone order). Noted: each phase's `planned:` milestones, and a GitHub that did not answer."""
     bad, notes, seen = [], [], {}
     ids = [p.get("id") for p in d["phases"]]
     bad += [f"phase id {i!r} is used twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
@@ -74,6 +75,8 @@ def check(d: dict, in_order: list[str], parked: list[str], on_github: set[str] |
                 bad.append(f"phase {pid}: milestone {m!r} is not in build-order.md")
             if on_github is not None and m not in on_github:
                 bad.append(f"phase {pid}: milestone {m!r} is not on GitHub")
+        rank = [in_order.index(m) for m in p.get("milestones") or () if m in in_order]
+        bad += [f"phase {pid} lists {in_order[b]!r} after {in_order[a]!r}: build-order.md puts it before" for a, b in zip(rank, rank[1:]) if b < a]
         notes += [f"phase {pid} plans {m!r}, not yet a milestone in build-order.md" + ("" if on_github is None or m in on_github else " or on GitHub")
                   for m in p.get("planned") or ()]
     bad += [f"milestone {m!r} is in {len(ps)} phases: {', '.join(ps)}" for m, ps in seen.items() if len(ps) > 1]

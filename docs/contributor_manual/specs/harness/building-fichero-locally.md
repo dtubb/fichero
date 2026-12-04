@@ -3166,7 +3166,9 @@ after its one retry on another runner, as held: the train is cancelled, every st
 - `local.roadmap.check` [OK] (owner 2026-11-28, master plan section 10 step 2) (`roadmap.py`) — `specs/roadmap.yaml`, beside
   build-order.md, names the phases (id, title, ends, release, lanes, exit, lane_ids, milestones, `planned` milestones not yet
   made, document) and the public themes. `builder roadmap check` refuses a phase with no id or no exit, a phase id twice, a
-  build-order "In order" milestone in no phase or in two, and a phase's milestone not in build-order.md or not on GitHub; a
+  build-order "In order" milestone in no phase or in two, a phase's milestone not in build-order.md or not on GitHub, and a
+  phase whose `milestones` list puts two "In order" milestones the other way round from build-order.md (build-order.md is the
+  only milestone order; a phase names the milestones of its release and date, and each list is judged by itself); a
   phase's `planned` milestones are listed as notes. The ETA's groups are its phases once it reads. PyYAML is an optional
   dependency (`roadmap`), imported lazily; without it the verb refuses with a `roadmap` row. Tests:
   `fichero-builder/tests/test_roadmap.py`.
