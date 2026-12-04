@@ -17,7 +17,7 @@ from typing import Callable
 from fichero_builder import journal
 
 KEYS = {"train", "nightly", "testflight", "required", "wait_min", "start_min", "xcode_workflow", "xcode_cloud_on", "actions_minutes_month",
-        "xcode_cloud_hours_month", "macos_multiplier", "testflight_refs", "testflight_wait_min", "local_guards", "remote", "repo", "workflow"}
+        "xcode_cloud_hours_month", "macos_multiplier", "testflight_refs", "testflight_wait_min", "local_guards", "remote", "repo", "workflow", "hosted_red_alerts"}
 TEST_STEP = re.compile(r"test|pytest|shard|xcodebuild|guard", re.I)  # a job step that runs tests: a failure before one is set-up
 INFRA = ("cancelled", "timed_out", "startup_failure", "stale")  # check conclusions that are the runner's, never the code's
 
@@ -56,6 +56,8 @@ def load(rules: dict) -> Cfg:
               macos_multiplier=float(c.get("macos_multiplier", d.macos_multiplier)), testflight_refs=str(c.get("testflight_refs", d.testflight_refs)),
               testflight_wait_min=float(c.get("testflight_wait_min", d.testflight_wait_min)), local_guards=tuple(c.get("local_guards", ())),
               remote=str(c.get("remote", d.remote)), repo=str(c.get("repo", "")), workflow=str(c.get("workflow", d.workflow)))
+    if str(c.get("hosted_red_alerts", "each")) not in ("each", "daily"):
+        raise ValueError('harness.toml [ci].hosted_red_alerts is "each" or "daily"')
     if cfg.train not in ("off", "report", "required"):
         raise ValueError("harness.toml [ci].train is off, report or required")
     if cfg.testflight not in ("local", "xcode-cloud"):

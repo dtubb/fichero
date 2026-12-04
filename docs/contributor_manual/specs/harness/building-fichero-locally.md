@@ -1122,7 +1122,8 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
   Dependabot is `builder deps`'s. The release branch's red runs are one `gh-watch` info row a day, never an alert. Alerts are
   the ordinary alert rows (lane "-"); the owner is texted only for one naming `owner_words` (release, TestFlight). Tests:
   `fichero-builder/tests/test_gh_watch.py` (from 2026-11-25's Tests run 45676804358, Security run 45667437823 and Xcode Cloud
-  build 3).
+  build 3). Built 2026-12-04 (#7197): `[ci].hosted_red_alerts` ("each" by default) at "daily" gives one Tests alert a day naming the
+  failed jobs, superseded the next day and cleared by a run with no failed jobs; "each" is the text above.
 
 - `local.loop.follows-landed-code` [OK] (#6589; built 2026-11-25) — the loop never runs older code than the rules it pins. On
   2026-11-25 a landing added a `[check]` key; the loop re-pinned the new rules, and its own older checkout refused every check

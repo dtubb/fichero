@@ -48,16 +48,20 @@ class Cfg:
     asc_issuer_id: str = ""
     asc_key_path: str = ""           # ~ and $HOME are expanded
     owner_words: tuple = field(default=("release", "TestFlight"))
+    hosted_red_alerts: str = "each"  # [ci].hosted_red_alerts: "each" = one alert per failed job per head; "daily" = one a day for the tests workflow
 
 
 def load(root) -> Cfg:
     f = Path(root) / "harness.toml"
     rules = tomllib.loads(f.read_text()) if f.is_file() else {}
     d = rules.get("github_watch", {})
-    known = {k for k in Cfg.__dataclass_fields__} - {"branch"}
+    known = {k for k in Cfg.__dataclass_fields__} - {"branch", "hosted_red_alerts"}
     if bad := sorted(set(d) - known):
         raise ValueError(f"harness.toml [github_watch]: unknown keys {bad}")
-    return Cfg(**{**{k: v for k, v in d.items()}, "branch": str(rules.get("land", {}).get("branch", "")),
+    mode = str(rules.get("ci", {}).get("hosted_red_alerts", "each"))
+    if mode not in ("each", "daily"):
+        raise ValueError('harness.toml [ci].hosted_red_alerts is "each" or "daily"')
+    return Cfg(**{**{k: v for k, v in d.items()}, "branch": str(rules.get("land", {}).get("branch", "")), "hosted_red_alerts": mode,
                   "owner_words": tuple(d.get("owner_words", Cfg.owner_words))})
 
 
@@ -168,6 +172,12 @@ class Pass:
         if security and done.get("conclusion") != "failure":
             bad = [j for j in bad if j.get("conclusion") == "failure"]
         keep = set()
+        if bad and not security and cfg.hosted_red_alerts == "daily":  # one alert a day until the workflow is green on the tip
+            step = prefix + "red"
+            names = ", ".join(j["name"] for j in bad)
+            self.raise_(step, time.strftime("%Y-%m-%d"), f"{name} is red on {cfg.branch} (job(s) {names}; latest at {head[:9]}): one alert a day until it is green",
+                        f"gh run view {rid} --log-failed")
+            bad, keep = [], {step}
         for j in bad:
             step = prefix + _slug(j["name"])
             keep.add(step)
