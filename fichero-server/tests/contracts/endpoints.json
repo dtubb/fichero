@@ -13269,6 +13269,32 @@
       },
       {
         "method": "GET",
+        "path": "/terms/forms",
+        "operation_id": "terms_forms",
+        "summary": "Forms",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "folder_id",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "level",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "request_model": null,
+        "response_model": "FormsResponse"
+      },
+      {
+        "method": "GET",
         "path": "/terms/vocabulary",
         "operation_id": "terms_vocabulary",
         "summary": "Vocabulary",

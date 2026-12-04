@@ -19354,6 +19354,24 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("forms")
+    def terms_forms_get(
+        ctx: typer.Context,
+        folder_id: Optional[str] = typer.Option(None, '--folder-id', help='the set: a folder and everything under it; empty is the whole project.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
+        level: Optional[str] = typer.Option(None, '--level', help='Level.'),
+    ) -> None:
+        """Forms (GET /api/terms/forms)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/terms/forms"
+            params = {
+                "folder_id": folder_id,
+                "kind": kind,
+                "level": level,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("vocabulary")
     def terms_vocabulary_get(
         ctx: typer.Context,

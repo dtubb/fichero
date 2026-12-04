@@ -9193,6 +9193,16 @@ def fichero_terms_concordance(
     return _rt.call("GET", "/api/terms/concordance", params={"descending": descending, "folder_id": folder_id, "kind": kind, "level": level, "limit": limit, "offset": offset, "sort": sort, "term": term, "window": window})
 
 
+def fichero_terms_forms(
+    *,
+    folder_id: Annotated[Optional[str], Field(description='the set: a folder and everything under it; empty is the whole project')] = None,
+    kind: Annotated[Optional[str], Field(description='Kind')] = None,
+    level: Annotated[Optional[str], Field(description='Level')] = None,
+) -> Any:
+    "Forms\n\nThe spellings of the set's words with their counts, the groupings a method proposes (a proposal changes no count)\nand the groupings a person accepted. A form is `single`, `proposed` or `accepted`.\n\nRoute: GET /api/terms/forms (toolset `terms`; reads)."
+    return _rt.call("GET", "/api/terms/forms", params={"folder_id": folder_id, "kind": kind, "level": level})
+
+
 def fichero_terms_vocabulary(
     *,
     descending: Annotated[Optional[bool], Field(description='Descending')] = None,
@@ -10967,6 +10977,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_tasks_cancel", "tasks", "POST", "/api/tasks/{task_id}/cancel", fichero_tasks_cancel),
     GeneratedTool("fichero_tasks_get_result", "tasks", "GET", "/api/tasks/{task_id}/result", fichero_tasks_get_result),
     GeneratedTool("fichero_terms_concordance", "terms", "GET", "/api/terms/concordance", fichero_terms_concordance),
+    GeneratedTool("fichero_terms_forms", "terms", "GET", "/api/terms/forms", fichero_terms_forms),
     GeneratedTool("fichero_terms_vocabulary", "terms", "GET", "/api/terms/vocabulary", fichero_terms_vocabulary),
     GeneratedTool("fichero_topics_list", "topics", "GET", "/api/topics", fichero_topics_list),
     GeneratedTool("fichero_topics_get", "topics", "GET", "/api/topics/{topic_id}", fichero_topics_get),

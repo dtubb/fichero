@@ -741,6 +741,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/retrieval/graph_rag.py
 $(SRCROOT)/../fichero-server/src/fichero_server/retrieval/query_compiler.py
 $(SRCROOT)/../fichero-server/src/fichero_server/search/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/search/query_parser.py
+$(SRCROOT)/../fichero-server/src/fichero_server/search/term_forms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/search/terms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/accounts.py

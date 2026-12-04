@@ -175,7 +175,14 @@ def concordance(
         rows = dated + [r for r in rows if r["date_jdn"] is None]
     else:
         rows.sort(key=lambda r: (r["order"], r["position"]), reverse=descending)
-    return {"term": key, "window": window, "count": len(rows), "too_unsure_to_count": too_unsure, "rows": rows, "waits_for": ["the writer field (sort by writer)"]}
+    return {
+        "term": key,
+        "window": window,
+        "count": len(rows),
+        "too_unsure_to_count": too_unsure,
+        "rows": rows,
+        "waits_for": ["the writer field (sort by writer)"],
+    }
 
 
 def unsure_places(bands: Any) -> frozenset[int]:

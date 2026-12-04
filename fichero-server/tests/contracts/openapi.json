@@ -12518,6 +12518,73 @@
         }
       }
     },
+    "/api/terms/forms": {
+      "get": {
+        "tags": [
+          "terms",
+          "terms"
+        ],
+        "summary": "Forms",
+        "description": "The spellings of the set's words with their counts, the groupings a method proposes (a proposal changes no count)\nand the groupings a person accepted. A form is `single`, `proposed` or `accepted`.",
+        "operationId": "terms_forms",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "the set: a folder and everything under it; empty is the whole project",
+              "default": "",
+              "title": "Folder Id"
+            },
+            "description": "the set: a folder and everything under it; empty is the whole project"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "transcription",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "Level"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sync-folders/duplicates": {
       "get": {
         "tags": [
@@ -66477,6 +66544,10 @@
             "type": "integer",
             "title": "Count"
           },
+          "too_unsure_to_count": {
+            "type": "integer",
+            "title": "Too Unsure To Count"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/ConcordanceRow"
@@ -66498,6 +66569,7 @@
           "term",
           "window",
           "count",
+          "too_unsure_to_count",
           "rows",
           "waits_for"
         ],
@@ -75906,6 +75978,94 @@
         ],
         "title": "ForegroundResponse"
       },
+      "FormGroup": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "forms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Forms"
+          },
+          "counts": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "nullable": true,
+            "title": "Counts"
+          },
+          "method": {
+            "$ref": "#/components/schemas/FormMethod",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "term",
+          "forms"
+        ],
+        "title": "FormGroup"
+      },
+      "FormMethod": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "describes": {
+            "type": "string",
+            "title": "Describes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "describes"
+        ],
+        "title": "FormMethod"
+      },
+      "FormRow": {
+        "properties": {
+          "form": {
+            "type": "string",
+            "title": "Form"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "term": {
+            "type": "string",
+            "nullable": true,
+            "title": "Term"
+          },
+          "lines": {
+            "$ref": "#/components/schemas/TermLines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "form",
+          "count",
+          "state",
+          "lines"
+        ],
+        "title": "FormRow"
+      },
       "FormatInfo": {
         "properties": {
           "name": {
@@ -75957,6 +76117,57 @@
           "items"
         ],
         "title": "FormatListResponse"
+      },
+      "FormsResponse": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "level": {
+            "type": "string",
+            "nullable": true,
+            "title": "Level"
+          },
+          "method": {
+            "$ref": "#/components/schemas/FormMethod"
+          },
+          "too_unsure_to_count": {
+            "type": "integer",
+            "title": "Too Unsure To Count"
+          },
+          "forms": {
+            "items": {
+              "$ref": "#/components/schemas/FormRow"
+            },
+            "type": "array",
+            "title": "Forms"
+          },
+          "proposals": {
+            "items": {
+              "$ref": "#/components/schemas/FormGroup"
+            },
+            "type": "array",
+            "title": "Proposals"
+          },
+          "accepted": {
+            "items": {
+              "$ref": "#/components/schemas/FormGroup"
+            },
+            "type": "array",
+            "title": "Accepted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "method",
+          "too_unsure_to_count",
+          "forms",
+          "proposals",
+          "accepted"
+        ],
+        "title": "FormsResponse"
       },
       "FoundDocumentsDecision": {
         "properties": {
@@ -113314,6 +113525,10 @@
             "type": "integer",
             "title": "Lines Read"
           },
+          "too_unsure_to_count": {
+            "type": "integer",
+            "title": "Too Unsure To Count"
+          },
           "term_count": {
             "type": "integer",
             "title": "Term Count"
@@ -113338,6 +113553,7 @@
           "kind",
           "words_read",
           "lines_read",
+          "too_unsure_to_count",
           "term_count",
           "terms",
           "waits_for"
