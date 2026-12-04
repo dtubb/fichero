@@ -238,15 +238,16 @@ Three rules follow, and most of what is wrong today breaks one of them.
   Project" lists every page that mentions it. Built: the card's title and the Entities tab's
   context menu (`EntitySearchState`). Not built: from a lit name in the Reader text, a graph
   node, a table row.
-- `kg.render.show-in-graph-shows-a-graph` — **[BROKEN]** (#5037, #6777) "Show in Graph" opens a
-  graph focused on that name. Today it opens the Entities table
-  (`ContentView+RootLayout.swift`, `graphRevealRequestToken`).
-- `kg.render.path-between-two-names` — **[GAP]** (#5037, #6777) with two names selected, "How Are
+- `kg.render.show-in-graph-shows-a-graph` — **[OK]** (#5037, #6777) "Show in Graph" opens a
+  graph focused on that name: the reading pane's Graph lens (`GraphRevealTarget`); a window with no
+  reading pane opens the Entities table.
+- `kg.render.path-between-two-names` — **[PARTIAL]** (#5037, #6777) with two names selected, "How Are
   These Connected" draws the shortest chain of statements between them, each link opening its
-  page. The engine route exists (`/api/kg/graph/path`); `kgGraphPath` has no caller.
-- `kg.render.graph-has-a-find-field` — **[GAP]** (#5037, #6777) the graph has a find field that
-  refocuses on a name; a focus history gives Back and Forward. Today refocus is by tapping a
-  visible node only, and there is no history (`KGFocusState`).
+  page. Built: `kgGraphPath` sends the route's `source` and `target` parameters. Not built: a caller
+  and the drawn chain.
+- `kg.render.graph-has-a-find-field` — **[PARTIAL]** (#5037, #6777) the graph has a find field that
+  refocuses on a name; a focus history gives Back and Forward. Built: `KGFocusState` keeps a focus
+  history with `goBack` and `goForward`. Not built: the find field, and Back and Forward controls.
 - `kg.render.structured-query-is-for-experts` — **[OK]** the SPARQL console is its own window
   under the Project menu (`PageAndProjectMenuCommands.swift`, `SPARQLConsoleView.swift`). It is
   the expert's way, not the reader's. Tests: `fichero/Tests/Unit/general/App/MenuTerminologyBoundaryTests.swift`::testProjectMenuDeclaresTheStageSectionsInRecipeOrder.
