@@ -114,7 +114,9 @@ extension PDFPageView.Coordinator {
         if let selected = owner.segmentEditing.selected {
             let marks = owner.segmentEditing.isEditing
                 ? PDFShapeAnnotations.handles(for: selected.box, on: page, scale: view.scaleFactor, userName: Self.ocrBoxAnnotationName)
-                : PDFShapeAnnotations.selectionOutline(for: selected.box, on: page, scale: view.scaleFactor, userName: Self.ocrBoxAnnotationName)
+                : PDFShapeAnnotations.selectionOutline(
+                    for: selected.box, on: page, scale: view.scaleFactor, userName: Self.ocrBoxAnnotationName
+                )
             marks.forEach(page.addAnnotation)
         }
     }

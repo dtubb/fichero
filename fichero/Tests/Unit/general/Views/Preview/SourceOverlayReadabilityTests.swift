@@ -1,6 +1,6 @@
-@testable import Fichero
 import CoreGraphics
 import Testing
+@testable import Fichero
 
 /// The Source page's overlays must leave the writing readable: Show ▸ Baselines and Show ▸ Selection are switches over
 /// the drawn overlay, the selection is an outline with at most a very light tint, and a stroke keeps its on-screen width

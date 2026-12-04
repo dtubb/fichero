@@ -241,7 +241,8 @@ struct ReaderToolbar: View {
     private var whatToShowMenu: some View {
         let switches = SourceShowSwitches(
             image: imageEnabled, annotations: annotationsEnabled, wordBoxes: textBoxesEnabled, regions: regionsEnabled,
-            lines: linesEnabled, baselines: baselinesEnabled, selection: selectionEnabled, inlineText: inlineTextEnabled, orderNumbers: orderNumbersEnabled,
+            lines: linesEnabled, baselines: baselinesEnabled, selection: selectionEnabled,
+            inlineText: inlineTextEnabled, orderNumbers: orderNumbersEnabled,
             boundingBoxes: boundingBoxesEnabled, shadeByOrder: shadeByOrderEnabled, regionLegend: regionLegend
         )
         return PaneMetadataButton(help: LocalizedStringKey(ToolbarFollowsContent.whatToShowReason(hasSwitches: switches.hasSwitches)
