@@ -164,11 +164,13 @@ Three rules follow, and most of what is wrong today breaks one of them.
   entity card's biography sentences, the graph's edges and the Reader's lit names carry no
   mark at all, though the edge payload already has `confidence` and `epistemic_status`.
 - `kg.render.bands-come-from-the-engine` — **[PARTIAL]** (#1765, #6775) where the line between low,
-  medium and high falls, and what counts as inferred, is the engine's answer. Built: the graph
-  edge payload carries `confidence_band` (`statement_band`, `knowledge/_common.py`; none when the
-  figure is unmeasured). Not built: the other statement payloads, and the app still
+  medium and high falls, and what counts as inferred, is the engine's answer. Today the app
   holds the thresholds (`ConfidenceBand.band`, 0.4 and 0.75) and the stated-or-inferred rule
   (`KGTemporal.provenance`, `KGSpatial.provenance`), which is logic in the app.
+  Built: the graph edge payload carries `confidence_band` (`statement_band`,
+  `knowledge/_common.py`; none when the figure is unmeasured). Not built: the other statement
+  payloads, and the app still holds the thresholds.
+  Tests: `fichero-server/tests/unit/kg/test_statement_band_comes_from_the_engine.py`.
 - `kg.render.correct-where-you-see-it` — **[PARTIAL]** (#4833) a statement can be corrected from
   the sentence or row it is seen in, without opening another window. Built: the "[Edit]" run in
   the inspector digest and the Claims table's Edit (`InlineClaimEditor`, `EditClaimSheet`).
@@ -286,10 +288,11 @@ Three rules follow, and most of what is wrong today breaks one of them.
   themselves (`EntityTableRow`, `EntityStore+Authority`).
 - `kg.render.graph-is-usable-without-a-pointer` — **[PARTIAL]** (#4464, #6779) the graph's nodes and
   edges are reachable by keyboard and by VoiceOver, with a list of the same nodes as the
-  fallback. Built: a List toggle on the force graph swaps the canvas for one row per name and
-  per statement (`GraphAccessibleList`), each a button that focuses the name or the statement;
-  the canvas carries one spoken label. Not built: moving between nodes on the canvas itself
-  with the arrow keys.
+  fallback. Today it is one drawn canvas with tap targets and nothing else.
+  Built: a List toggle on the force graph swaps the canvas for one row per name and per
+  statement (`GraphAccessibleList`), each a button that focuses the name or the statement; the
+  canvas carries one spoken label. Not built: moving between nodes on the canvas itself with the
+  arrow keys.
   Tests: `fichero/Tests/Unit/general/Views/Library/GraphAccessibleListTests.swift`.
 
 ## Research flows (where each starts, and how many actions today)

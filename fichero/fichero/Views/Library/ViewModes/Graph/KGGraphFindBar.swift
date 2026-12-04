@@ -16,17 +16,17 @@ struct KGGraphFindBar: View {
     }
 
     /// The previous and the current focus: the two names the chain joins.
-    private var chainEnds: (from: String, to: String)? {
-        guard kgFocusState.canGoBack, let to = kgFocusState.focusedEntityId else { return nil }
+    private var chainEnds: (from: String, current: String)? {
+        guard kgFocusState.canGoBack, let current = kgFocusState.focusedEntityId else { return nil }
         let from = kgFocusState.focusHistory[kgFocusState.historyIndex - 1]
-        return from == to ? nil : (from, to)
+        return from == current ? nil : (from, current)
     }
 
     private func connect() async {
         guard let ends = chainEnds else { return }
         chainError = nil
         do {
-            let data = try await entityService.kgGraphPath(from: ends.from, to: ends.to)
+            let data = try await entityService.kgGraphPath(from: ends.from, to: ends.current)
             chain = try KGPathChain.decode(data).path
         } catch {
             chain = nil
@@ -60,9 +60,11 @@ struct KGGraphFindBar: View {
                 Button { kgFocusState.goBack() } label: { Image(systemName: "chevron.left") }
                     .disabled(!kgFocusState.canGoBack)
                     .help("Back to the previous name")
+                    .accessibilityLabel("Back")
                 Button { kgFocusState.goForward() } label: { Image(systemName: "chevron.right") }
                     .disabled(!kgFocusState.canGoForward)
                     .help("Forward to the next name")
+                    .accessibilityLabel("Forward")
                 TextField("Find a name in the graph", text: $query)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { if let first = found.first { pick(first.id) } }
@@ -96,4 +98,12 @@ struct KGGraphFindBar: View {
         kgFocusState.focusEntity(entityId: entityId)
         query = ""
     }
+}
+
+#Preview {
+    KGGraphFindBar(entities: [])
+        .environment(KGFocusState())
+        .environment(EntityService(ficheroClient: FicheroClient(
+            baseURL: EngineConfig.host, transportMode: EngineConfig.transportMode
+        )))
 }
