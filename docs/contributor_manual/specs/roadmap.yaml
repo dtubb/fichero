@@ -37,7 +37,7 @@ phases:
     lanes: 6
     lane_ids: [sharing-pairing-dead-simple-ux]
     exit: "Open the Recipes window, see this project's recipe as Steps, open a Step and see its Tool, change the Tool's model, run that one Step on a selection and see it in Activity under the same names; no screen says workflow or chain."
-    milestones: [workflows, workflow-node-config, ai-settings, image-enhancement, engine-startup-lifecycle, preview-surface, reader-view]
+    milestones: [engine-startup-lifecycle, image-enhancement, workflow-node-config, workflows, preview-surface, reader-view, ai-settings]
     planned: [recipes-window, platform-floor-and-ci]
     document: ["manual: recipes-steps-and-tools", "manual: activity", "article: what-fichero-is", "video: core-loop"]
   - id: phase-3
@@ -47,7 +47,7 @@ phases:
     lanes: 6
     lane_ids: [sharing-pairing-dead-simple-ux]
     exit: "On a new project Set Up proposes a recipe with a reason for each model; Compare on your pages runs two readers on five pages and shows CER where lines are corrected and says agreement, not accuracy, where not; Use This changes the step; the finder searches online for every model-running step's models and lists only those this Mac can run, measured or unmeasured; a library shared from one Mac opens on a second on the Alpha channel."
-    milestones: [recipe-designer, readers-measured, cloud-permission-and-spend, read-any-hand]
+    milestones: [readers-measured, read-any-hand, recipe-designer, cloud-permission-and-spend]
     document: ["manual: setting-up-a-project", "manual: choosing-a-model", "video: compare"]
   - id: phase-4
     title: Teach
@@ -56,7 +56,7 @@ phases:
     lanes: 6
     lane_ids: [research]
     exit: "Correct 100 lines, click Teach on Read, a Kraken reader trains on this Mac and comes back as a card with held-out CER beside the reader it replaces, Use This swaps it and Undo swaps it back; the same training runs on Hugging Face Jobs, and on a cluster on the Alpha channel, and lands as the same card; two Macs share a library on the Beta channel; search finds what it says; an export re-imports unchanged."
-    milestones: ["Sharing & Pairing — Dead-Simple UX", remote-compute, search, search-correct-and-fast, export-pipeline, export-roundtrip, library-view-modes, sidebar-crud, menus-and-commands, importer, undo-trash-rollback, panes-workspaces, modes-to-panes, historical-text-normalization]
+    milestones: [importer, undo-trash-rollback, "Sharing & Pairing — Dead-Simple UX", export-roundtrip, search-correct-and-fast, panes-workspaces, modes-to-panes, library-view-modes, sidebar-crud, menus-and-commands, search, remote-compute, export-pipeline, historical-text-normalization]
     planned: [training-window]
     document: ["manual: teaching-a-reader", "manual: finding", "manual: exporting", "video: teach"]
   - id: phase-5
@@ -66,13 +66,13 @@ phases:
     lanes: 6
     exit: "On a clean Mac running macOS 15, download from the site on the Release channel and do Phases 1 to 4's exits with nothing badged, nothing empty and no Dev surface visible; on the Alpha channel the Research window opens, searches a library online and the owner has done its end-to-end test once."
     planned: [research-agent]
-    milestones: [research, release-and-versioning, test-environment-contract, ui-test-harness, ui-testing-strategy, audited-action-layer, observable-data-layer, transport-http-uds]
+    milestones: [observable-data-layer, transport-http-uds, audited-action-layer, research, ui-testing-strategy, ui-test-harness, release-and-versioning, test-environment-contract]
     document: ["book: 1.0", "manual: mkdocs", "page: features-and-channels", "article: launch", "video: five-minutes"]
   - id: after-1.0
     title: After 1.0
     lanes: 6
     exit: "Each area gets its own Beta."
-    milestones: [reconstruct-the-record, people-and-lives, concepts-and-terms, research-operations, kg-store-and-query, kg-confidence-and-provenance, kg-rendering, kg-tables, kg-readable-representation, kg-entity-inspector, kg-enrichment, explore]
+    milestones: [kg-readable-representation, kg-store-and-query, reconstruct-the-record, kg-rendering, kg-confidence-and-provenance, people-and-lives, kg-tables, kg-entity-inspector, kg-enrichment, research-operations, concepts-and-terms, explore]
   - id: builder
     title: The builder, beside every phase
     beside: true
