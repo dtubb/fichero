@@ -16,6 +16,12 @@ may be built or named in `nav`. `exclude_docs` in mkdocs.yml keeps them out; a c
 that stops excluding them, or a nav line that names one, fails this check. A new
 contributor page therefore needs no nav line.
 
+Pictures follow the same rule. mkdocs copies every file under `docs_dir`, so a folder under
+`assets/` is public unless `exclude_docs` names it: only `assets/screens/` (the site's
+screenshots) and `assets/users/` are public, and a spec's figures must be excluded. A
+screenshot in `assets/screens/` is under 400 KB (owner 2026-12-03), and a built page that
+names one that is not there fails.
+
 A NEW unlinked page fails this check. That is the point: publishing is a decision,
 not a side effect of putting a file in a folder. Anything that must never be public
 belongs outside docs/ (agent scratch -> agent-work/, priority spine -> agents/).
@@ -116,6 +122,49 @@ def internal_published(text: str) -> set[str]:
     return {p for p in built_pages(text) | nav_pages(text) if is_internal(p)}
 
 
+#: The asset folders the site publishes: its screenshots and its icon. Every other folder under
+#: `assets/` holds a spec's figures and must be named in `exclude_docs`, because mkdocs copies
+#: every file under `docs_dir` that is not (website review 2026-12-01, finding 15).
+PUBLIC_ASSET_DIRS = ("screens", "users")
+SCREENS = "assets/screens"
+#: Owner 2026-12-03: each site screenshot is under 400 KB.
+SCREEN_LIMIT = 400 * 1024
+
+_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_SCREEN_REF = re.compile(r"assets/screens/[A-Za-z0-9_.-]+")
+
+
+def published_figure_folders(text: str) -> list[str]:
+    """Folders under `assets/` that would be built and are not the site's own."""
+    assets = docs_dir(text) / "assets"
+    if not assets.is_dir():
+        return []
+    skip = {s.rstrip("/") for s in excluded(text)}
+    return sorted(
+        f"assets/{d.name}"
+        for d in assets.iterdir()
+        if d.is_dir() and d.name not in PUBLIC_ASSET_DIRS and f"assets/{d.name}" not in skip
+    )
+
+
+def screenshot_faults(text: str) -> list[str]:
+    """A screenshot at or over the limit, or a built page naming one that is not there."""
+    root = docs_dir(text)
+    faults = []
+    screens = root / SCREENS
+    if screens.is_dir():
+        for shot in sorted(p for p in screens.iterdir() if p.is_file() and not p.name.startswith(".")):
+            size = shot.stat().st_size
+            if size >= SCREEN_LIMIT:
+                faults.append(f"{SCREENS}/{shot.name} is {size // 1024} KB; the limit is under {SCREEN_LIMIT // 1024} KB")
+    for page in sorted(built_pages(text)):
+        shown = _COMMENT.sub("", (root / page).read_text(encoding="utf-8"))
+        for ref in sorted(set(_SCREEN_REF.findall(shown))):
+            if not (root / ref).is_file():
+                faults.append(f"{page} names {ref}, which is not there")
+    return faults
+
+
 def load_allowlist() -> set[str]:
     if not ALLOWLIST.exists():
         return set()
@@ -186,6 +235,21 @@ def main() -> int:
         for p in sorted(internal)[:20]:
             print(f"  built or in nav: {p}")
         print(f"    -> keep `{INTERNAL_DIR}/` and `/{INTERNAL_PAGE}` in mkdocs.yml exclude_docs, and out of nav.")
+        return 1
+
+    figures = published_figure_folders(text)
+    if figures:
+        print(f"\nFAIL {len(figures)} asset folder(s) would be public. Rule: this file's docstring.")
+        for p in figures:
+            print(f"  built: {p}/")
+        print("    -> a spec's figures: name the folder in mkdocs.yml exclude_docs. Site screenshots go in assets/screens/.")
+        return 1
+
+    shots = screenshot_faults(text)
+    if shots:
+        print(f"\nFAIL {len(shots)} screenshot fault(s). Rule: this file's docstring.")
+        for line in shots:
+            print(f"  {line}")
         return 1
 
     if new or stale:

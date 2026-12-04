@@ -49,7 +49,6 @@
     "scripts/check_benchmark_licences.py": "Named by a GAP behaviour in the spec as a file its step will add; the step that builds it writes it. the benchmark-licence guard (recipe-designer.md).",
     "scripts/compiler_warning_baseline.json": "Named by a GAP behaviour in the spec as a file its step will add; the step that builds it writes it. the compiler-warning ratchet baseline (#6391).",
     "scripts/perf_trace_schemas.json": "Named by a GAP behaviour in the spec as a file its step will add; the step that builds it writes it. written on the first real Instruments export (#6600).",
-    "fichero-server/tests/unit/organize": "Folder the canvas-organize spec says its owed engine tests go in; the step that writes them creates it.",
     "fichero-server/tests/unit/physical": "Folder the canvas-organize spec says its owed engine tests go in; the step that writes them creates it.",
     "fichero/Tests/Unit/general/Views/Training": "Folder the training-window spec says its Swift tests go in; the step that builds the window creates it.",
     "scripts/ruff_baseline.json": "Named by a GAP behaviour in the spec as a file its step will add; the step that builds it writes it. the ruff ratchet baseline (#6391).",
