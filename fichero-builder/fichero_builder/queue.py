@@ -19,10 +19,12 @@ import importlib
 import contextlib
 import json
 import os
+import pwd
 import re
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -53,6 +55,8 @@ STALE_H: list = [dict(stale.HOURS)]  # [loop].stale_hours.<state> over the defau
 SENT_H: list = [3.0]  # [loop].sent_hours: a sent step this old with no row of its own is one alert (retry, park)
 MAX_ROUNDS: list = [3]  # [loop].max_rounds: fix rounds a step is sent in all, across sessions and retries; past it the step is blocked with every finding (#7168)
 PER_STAGE: list = [False]  # [review].per_stage: a worker lane's steps wait `held` for one review of their build-order stage (local.speed.one-review-per-stage)
+CLOSE_IDLE: list = [False]  # [loop].close_idle_sessions: an idle session is closed once its handoff is written (local.flow.idle-sessions-close, #6887)
+IDLE_BLOCKED_S = 30 * 60  # a blocked step this old holds no session
 BLOCKED_H: list = [4.0]  # [loop].blocked_hours: a blocked step this old is retried once in a fresh session, then parked (#6466)
 _now = time.time  # the tests set the clock
 TRAIN: list = [train.Cfg()]  # [train]: the merge train (local.train.*); re-read at every tick
@@ -437,6 +441,7 @@ class Procs:
     model_of: Callable[[dict], str] = lambda lane: ""  # lane -> the model its worker should run on now ([models] role); "" = not known
     park_cleared: Callable[[dict], bool] = lambda lane: False  # lane -> its last park was a day cap that today's cap and spend clear
     watched: Callable[[dict], bool] = lambda lane: False  # lane -> a `builder run` watches its feed now (run_alive)
+    handoff_of: Callable[[dict], str] = lambda lane: ""  # lane -> its session's handoff text when newer than the session's last write, else ""
     builder_moved: Callable[[dict], str] = lambda lane: ""  # lane -> why its session's pinned builder code is behind the land branch's; "" = it is not
     premerge: Callable[[dict, str], list] | None = None  # (lane, head) -> [(waiting step key, [files])] its head conflicts with (merge-tree)
     # local.step.stacks-on-a-waiting-step: (lane, step, under head) -> '' or why: the step's work as commits under stack/<lane>/<step>
@@ -777,6 +782,37 @@ def _close_idle(lane: dict, s: dict | None, handles: dict, procs: Procs, why: st
     journal.append("queue", lane=lane["id"], step=s["step"] if s else "-", state="idle-window-closed", detail=f"the lane's tmux window was idle: {why}")
 
 
+HANDOFF_NOTE = "Your earlier session on this step was closed while the step waited; its handoff follows. Read it, then carry on:"
+
+
+def _close_when_idle(lane: dict, s: dict, handles: dict, procs: Procs, why: str) -> bool:
+    """local.flow.idle-sessions-close: with [loop].close_idle_sessions, a session whose step is not being written is closed once its
+    handoff is newer than its last write; the handoff is kept for the step's next session (`_reopen_brief`). With none, the session
+    stays open and one `idle-kept` row says why. True when it was closed."""
+    if not CLOSE_IDLE[0] or lane["id"] not in handles or lane.get("kind") == "external":
+        return False
+    if not (text := procs.handoff_of(lane)):
+        if s.get("idle_kept") != why:
+            s["idle_kept"] = why
+            store(lane)
+            journal.append("queue", lane=lane["id"], step=s["step"], state="idle-kept", detail=f"{why}, but its session wrote no handoff after its last write: it stays open")
+        return False
+    keep = journal.STATE / f"handoff-{lane['id']}-{s['step']}.md"  # the tree's HANDOFF.md is the next session's to rewrite
+    keep.write_text(text)
+    s["handoff"] = str(keep)
+    s.pop("idle_kept", None)
+    _close_idle(lane, s, handles, procs, why)
+    store(lane)
+    return True
+
+
+def _reopen_brief(lane: dict, s: dict) -> None:
+    """A step whose session was closed idle: its next session's first prompt is its brief, then the handoff that session left."""
+    f = journal.STATE / f"reopen-{lane['id']}-{s['step']}.txt"
+    f.write_text(Path(brief_of(s)).read_text().rstrip("\n") + "\n\n" + HANDOFF_NOTE + "\n\n" + Path(s.pop("handoff")).read_text())
+    s["resume_brief"] = str(f)
+
+
 def stage_key(step: str) -> str:
     """The build-order stage of a step: its number before the last dot (1.1, 1.2 and 1.3 are stage 1)."""
     return step.rsplit(".", 1)[0]
@@ -1015,6 +1051,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             store(lane)
             return False
         age_h = (_now() - s["blocked_at"]) / 3600
+        if h is not None and age_h * 3600 >= IDLE_BLOCKED_S and _close_when_idle(lane, s, handles, procs, "its step is blocked 30 min or more"):
+            h = None
         if age_h < BLOCKED_H[0]:
             return False
         if s.get("block_retries", 0) < 1:  # once: a fresh session on the brief plus the question
@@ -1052,8 +1090,12 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         return True
     back = s.pop("train_back", None) if s["state"] == "train" else None  # the train's verdict on this step: sent back (a red, a conflict)
     if s["state"] == "train" and back is None:
+        if h is not None:
+            _close_when_idle(lane, s, handles, procs, "its step waits in a train")
         return True  # waits for a train (train_when_due)
     if s["state"] == "done" and s.get("train_cleared") and train_waits(lane, s):
+        if h is not None:
+            _close_when_idle(lane, s, handles, procs, "its step is cleared and waits to land")
         return True  # the train's steps land in the order they entered it
     if h is not None and not procs.alive(h):
         del handles[lane["id"]]
@@ -1182,6 +1224,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 THIN_EPISODE[0] = False  # the floor is met: the next low reading is a new episode
             if not claim(lane, s):  # sent in the file, under the queue lock, BEFORE the brief is read: `queue add` joins only a queued step
                 return True
+            if h is None and s.get("handoff"):
+                _reopen_brief(lane, s)
             bp = Path(brief_of(s))
             # alert 544: a brief written for the owner's session, made the worker's. SECURITY: only the owner's hand-written brief may
             # inline from [jail].inline_paths; a resume brief carries findings (the worker's own words) and inlines nothing
@@ -2823,6 +2867,22 @@ def velocity_when_due() -> None:
         journal.append("loop", state="velocity-error", detail=traceback.format_exc()[-1500:])
 
 
+PROFILE_AT: list = [0.0]  # when the load profile last ran (#6887)
+
+
+def profile_when_due() -> None:
+    """Once every 60 s: while the load is over load_profile.FLOOR, one row of the top processes in the state's load-profile.jsonl."""
+    from fichero_builder import load_profile
+
+    if _now() - PROFILE_AT[0] < 60:
+        return
+    PROFILE_AT[0] = _now()
+    try:
+        load_profile.capture(journal.STATE / "load-profile.jsonl")
+    except Exception:  # noqa: BLE001 - the profile never stops the tick
+        journal.append("loop", state="profile-error", detail=traceback.format_exc()[-1500:])
+
+
 def nightly_when_due(procs: Procs, chains: dict | None) -> None:
     """dev-workflows.run.nightly-build: at the freeze the integration head is the night's candidate and the nightly starts: its own
     process when `procs.nightly_spawn` is set (local.nightly.detached; a running one is adopted by pid each tick), else its own thread."""
@@ -3397,6 +3457,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
         except Exception:  # noqa: BLE001 - the watchdog never stops the tick
             journal.append("loop", state="watchdog-error", detail=traceback.format_exc()[-1500:])
         velocity_when_due()
+        profile_when_due()
     reconcile_when_due(procs, chains)
     uv_prune_when_due(procs, chains)
     worker_cli_when_due(procs, chains)
@@ -3686,6 +3747,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     ONLY[0] = tuple(cfg.get("only", ()))
     DISPATCH[0] = tuple(cfg.get("dispatch", ()))
     BLOCKED_H[0] = float(cfg.get("blocked_hours", BLOCKED_H[0]))
+    CLOSE_IDLE[0] = bool(cfg.get("close_idle_sessions", False))
     SENT_H[0] = float(cfg.get("sent_hours", SENT_H[0]))
     DISK_FLOOR_GB[0] = float(cfg.get("disk_floor_gb", DISK_FLOOR_GB[0]))
     DISK_THIN_GB[0] = float(cfg.get("disk_thin_gb", DISK_THIN_GB[0]))
@@ -3783,7 +3845,8 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         took = feed(procs, lanes_n, out) if feed_milestones else False  # the verb: only when [loop].feed_milestones (manager 2026-11-04)
         busy = tick(procs, handles, workers_n=workers_n, push=push, out=out, chains=chains) or took
         if heartbeat:  # dev-workflows.run.loop: a watchdog reads the gap between these
-            journal.append("loop", state="tick", lanes=[f"{x['id']} {x['cursor']}/{len(x['steps'])}" for x in load()], busy=busy)
+            journal.append("loop", state="tick", lanes=[f"{x['id']} {x['cursor']}/{len(x['steps'])}" for x in load()], busy=busy,
+                           sessions=len(handles))  # the worker sessions this loop holds (#6887)
         if once or not (busy or forever):
             return 0
         if heartbeat and root and follow_due():  # a landing (or a hand push) of builder code: the loop follows it, never mid-train
@@ -4243,6 +4306,29 @@ def session_output(j, lane: dict, n: int = 20) -> str:
     except OSError:
         pass
     return "\n".join(text.splitlines()[-n:])
+
+
+def handoff_newer(j, lane: dict) -> str:
+    """local.flow.idle-sessions-close: the text of the tree's HANDOFF.md when it was written after the session's last line in its run
+    log (`run-<lane>.log` in the workroot), else "" (no handoff, or no log to compare: the session stays open).
+    SECURITY: the loop runs as the owner and the tree is the jailed worker's: the file is opened without following a link and read only
+    when it is a regular file owned by the jail user, so a link or hard link to an owner's file is never copied into a brief.
+    ponytail: the run log's mtime stands for the session's last write; the session's own transcript would be exact."""
+    try:
+        uid = pwd.getpwnam(j.user).pw_uid if getattr(j, "enabled", True) else os.getuid()
+        fd = os.open(Path(lane["worktree"]) / "HANDOFF.md", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except (OSError, KeyError):
+        return ""
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != uid or st.st_nlink != 1:
+            return ""
+        try:
+            if st.st_mtime <= (Path(j.workroot) / f"run-{lane['id']}.log").stat().st_mtime:
+                return ""
+        except OSError:
+            return ""
+        return f.read().decode("utf-8", "replace")
 
 
 def worker_windows(j, name: str, with_command: bool = False) -> list:
@@ -4737,6 +4823,7 @@ def real_procs(root) -> Procs:
             train_record(tid).unlink(missing_ok=True)
 
     return Procs(start=start, alive=lambda h: h.poll() is None, send=send, model_of=model_of, builder_moved=builder_moved,
+                 handoff_of=lambda lane: handoff_newer(j, lane) if (j := jail.load(root)) else "",
                  park_cleared=park_cleared, watched=lambda lane: run_alive(jail.load(root), lane.get("feed", "")), thin=thin_snapshots, autofix=lambda lane, step, findings, skip: work.autofix(ns(lane), step["step"], findings, Path(step["brief"]).read_text(), skip), free_gb=lambda: shutil.disk_usage(rules.get("jail", {}).get("workroot") or str(root)).free / 1e9,
                  drop_index=drop_index, premerge=premerge, deps=deps_job(root), deps_cfg=deps_cfg(root), gh_watch=gh_watch_job(root)[0], gh_watch_s=gh_watch_job(root)[1], uv_prune=(lambda: as_worker("uv cache prune")) if rules.get("jail", {}).get("user") else None, worker_cli=worker_cli_job(root, rules, mdl), rebase=lambda lane: work.do_rebase(ns(lane), branch), row=row, chain=chain,
                  stack_hold=lambda lane, step, under: work.stack_hold(ns(lane), step["step"], under),

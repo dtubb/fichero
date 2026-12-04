@@ -5410,6 +5410,19 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `fichero-builder/tests/test_remote_list.py::test_a_red_on_the_first_runner_that_names_no_test_and_no_source_error_reruns_once_on_another_runner`.
 - `local.check.probe-ends-runner-outage` [OK] (#6589; built 2026-12-03; runners-down.json held 8 of 11 runners down while every Mac answered ssh) — a runner whose probe row (`runner`, written by the loop's probe each tick or each `RUNNER_ROW_S`) is reachable is tried again at once: its down mark is cleared and its outage ends, the outage's alert answered `runner-back`, as after a remote run that succeeds; a runner the probe finds unreachable keeps its mark. Test:
   `fichero-builder/tests/test_check_stall.py::test_a_runner_the_probe_finds_reachable_ends_its_outage_and_its_dead_mark`.
+- `local.throughput.this-mac-lands` [GAP] (#6887; 2026-12-03 load 81 to 200 with swap full, 25 sessions for 8 lanes) — the
+  loop's Mac runs git, the landing, the loop, the console and the worker sessions and stays under load 8: a 1 h median
+  under 8, a daily peak under 16, under 1.3 live worker sessions per writing lane. A worker's own pytest runs at most
+  `[jail].test_workers` (default 2) workers under nice 10 and `taskpolicy -b`; every 60 s while the load is over 40 the
+  top 15 processes by CPU and RSS go to `load-profile.jsonl` (5 MB, rotated) and the console names the day's peak; idle
+  sessions close (`local.flow.idle-sessions-close`). Gap: the targets are not yet measured. Tests:
+  `fichero-builder/tests/test_worker_test_cap.py`, `fichero-builder/tests/test_load_profile.py`.
+- `local.flow.idle-sessions-close` [GAP] (#6887; built behind `[loop].close_idle_sessions`, off) — a worker session with
+  no step being written (its step in a train, cleared and waiting to land, parked, or blocked 30 min or more) is closed
+  once the tree's HANDOFF.md is newer than the session's last write, and the step's next session starts with its brief
+  then that handoff; with no newer handoff it stays open with one `idle-kept` row. The tick row counts the live sessions
+  and the console shows them. Gap: off until the manager turns it on and reads the count. Tests:
+  `fichero-builder/tests/test_idle_sessions.py`.
 
 ## Builder self-tests (owner 2026-12-03)
 

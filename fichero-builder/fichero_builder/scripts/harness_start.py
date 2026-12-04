@@ -60,7 +60,7 @@ if a.dry:
 S.trust_folder(a.worktree)
 env = f"FICHERO_HARNESS_LOG={shlex.quote(str(Path(jail.workroot) / 'log.jsonl'))} FICHERO_BUILDER={shlex.quote(a.name)}"
 env += "".join(f" {k}={shlex.quote(v)}" for k, v in S.AUTHOR.items())  # the worker's commits are Claude's, whatever the jail's git config says
-cmd = f"cd {shlex.quote(a.worktree)} && {tok}{env} {' '.join(shlex.quote(x) for x in argv)}"
+cmd = f"cd {shlex.quote(a.worktree)} && {tok}{env} {' '.join(shlex.quote(x) for x in S.capped(jail, argv))}"
 has = subprocess.run(["tmux", "has-session", "-t", a.session], capture_output=True).returncode == 0
 # "session:" = next free index; several lanes starting in one tick can still race for it, so retry (seen 2026-12-01 at 10 lanes)
 for _ in range(5):

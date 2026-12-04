@@ -638,6 +638,8 @@ function App() {
         <${Card} k="Closed today" v=${(st.closed_today_git || []).length} dot=${(st.closed_today_git || []).length ? "green" : ""} sub="issues, from integration's Fixes lines" />
         <${Card} k="Velocity check" v=${st.velocity ? (st.velocity.hits.length ? `${st.velocity.hits.length} rule(s) broken` : "OK") : "-"} dot=${st.velocity ? (st.velocity.hits.length ? "red" : "green") : ""}
           sub=${html`<span title=${(st.velocity?.hits || []).map(h => `${h.metric} ${h.number}: ${h.rule}`).join("\n")}>last run <${Ago} ts=${st.velocity?.ts} /></span>`} />
+        ${st.load_peak && html`<${Card} k="Load peak today" v=${st.load_peak.load1.toFixed(0)} dot=${st.load_peak.load1 > 16 ? "red" : "orange"}
+          sub=${html`<span title=${st.load_peak.by_rss.slice(0, 5).map(r => `${r.prog}${r.lane ? " (" + r.lane + ")" : ""} ${r.rss_mb} MB`).join("\n")}>${st.load_peak.by_cpu.slice(0, 3).map(r => `${r.prog}${r.lane ? " (" + r.lane + ")" : ""} ${r.cpu.toFixed(0)}%`).join(" · ")} · <${Ago} ts=${new Date(st.load_peak.ts * 1000).toISOString()} /></span>`} />`}
         <${Card} k="Spend today (API-equivalent)" v=${"$" + st.spend_today_usd.toFixed(2)} dot="blue" sub=${st.loop_on ? html`loop on · <${Ago} ts=${st.heartbeat} />` : "loop off"} />
         ${(st.lane_usage || []).length > 0 && html`<div class="card"><div class="k">Lane usage today</div>
           ${st.lane_usage.map(u => html`<div title=${`in ${u.in} · cache write ${u.cache_write} · cache read ${u.cache_read} · out ${u.out}`}>

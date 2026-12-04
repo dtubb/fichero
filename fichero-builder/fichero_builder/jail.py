@@ -46,6 +46,7 @@ class Jail:
     owner_home: str = ""               # what `~` means in deny_read/floor when the probe runs AS the jail user (else its own home)
     floor: tuple | None = None         # paths always probed; None = the owner's home and libraries (tests with a same-uid stand-in pass ())
     enabled: bool = True               # False = [jail].enabled = false: no wall, everything runs as the invoking user (builder.client.jail-optional)
+    test_workers: int = 2              # the most pytest workers a worker's own test run may start (#6887: this Mac stays under load 8)
     _checked: list = field(default_factory=list, compare=False, repr=False, hash=False)
 
     def is_self(self) -> bool:
@@ -115,7 +116,7 @@ class Jail:
         return bad
 
 
-_KNOWN = {"user", "workroot", "deny_read", "sudo", "owner_home", "code_map", "doc_map", "doc_index", "require_index", "enabled"}
+_KNOWN = {"user", "workroot", "deny_read", "sudo", "owner_home", "code_map", "doc_map", "doc_index", "require_index", "enabled", "test_workers"}
 NOSUDO = Path(__file__).resolve().parent / "nosudo.sh"  # unjailed: stands in for sudo, drops `-n -H -u <user>`, execs the rest
 
 
@@ -133,10 +134,13 @@ def load(root) -> Jail | None:
         raise ValueError(f"harness.toml [jail]: unknown keys {unknown}")
     if not isinstance(c.get("enabled", True), bool):
         raise ValueError("harness.toml [jail].enabled must be true or false")
+    tw = c.get("test_workers", 2)
+    if type(tw) is not int or tw < 1:
+        raise ValueError("harness.toml [jail].test_workers must be a whole number of at least 1")
     if c.get("enabled", True) is False:
-        return Jail(user=getpass.getuser(), workroot=c.get("workroot", ""), sudo=str(NOSUDO), enabled=False)
+        return Jail(user=getpass.getuser(), workroot=c.get("workroot", ""), sudo=str(NOSUDO), enabled=False, test_workers=tw)
     return Jail(user=c.get("user", ""), workroot=c.get("workroot", ""), deny_read=tuple(c.get("deny_read", ())),
-                sudo=c.get("sudo", "sudo"), owner_home=c.get("owner_home", ""))
+                sudo=c.get("sudo", "sudo"), owner_home=c.get("owner_home", ""), test_workers=tw)
 
 
 def note_unjailed(j: Jail | None, what: str, **fields) -> None:

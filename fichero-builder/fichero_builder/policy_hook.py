@@ -35,6 +35,19 @@ def _inside(p: Path, bases: list[Path]) -> bool:
     return any(p == b or b in p.parents for b in bases)
 
 
+_PYTEST = re.compile(r"\bpytest\b")
+_NPROC = re.compile(r"(?:^|\s)(?:-n\s*|--numprocesses[=\s]\s*)(\d+)\b")
+_AUTO_ENV = re.compile(r"\bPYTEST_XDIST_AUTO_NUM_WORKERS=(\d+)")
+
+
+def _workers_reason(cmd: str, cap: int) -> str | None:
+    """#6887: a pytest asking for more than [jail].test_workers xdist workers (`-n auto` is held by the session's env)."""
+    for seg in re.split(r"&&|\|\||[;|]", cmd):
+        if _PYTEST.search(seg) and any(int(n) > cap for n in (*_NPROC.findall(seg), *_AUTO_ENV.findall(seg))):
+            return f"pytest may start at most {cap} workers on this Mac ([jail].test_workers); use -n {cap} or -n auto"
+    return None
+
+
 _COMMIT = re.compile(r"\bgit\s+(?:-c\s+\S+\s+)*commit\b")
 
 
@@ -70,8 +83,10 @@ def _bound_reason(bound: dict[str, Any], worktree: Path, scratch: Path) -> str |
     return f"{msg}: parked with a question. Write `WAITING: the diff is over the bound` and stop."
 
 
-def check(event: dict[str, Any], cfg: dict[str, Any], *, worktree: Path, scratch: Path, bound: dict[str, Any] | None = None) -> str | None:
-    """None to allow; else the reason the worker is shown. `bound` is {lines, base, generated}: the role's diff bound."""
+def check(event: dict[str, Any], cfg: dict[str, Any], *, worktree: Path, scratch: Path, bound: dict[str, Any] | None = None,
+          test_workers: int | None = None) -> str | None:
+    """None to allow; else the reason the worker is shown. `bound` is {lines, base, generated}: the role's diff bound.
+    `test_workers` is [jail].test_workers: a pytest asking for more workers is refused."""
     bases = [Path(__import__("os").path.normpath(worktree)), Path(__import__("os").path.normpath(scratch))]
     tool, inp = event.get("tool_name", ""), event.get("tool_input") or {}
     if tool in _WRITE_TOOLS:
@@ -84,6 +99,8 @@ def check(event: dict[str, Any], cfg: dict[str, Any], *, worktree: Path, scratch
             if re.search(rule["re"], cmd):
                 return rule["reason"]
         if bound and _COMMIT.search(cmd) and (why := _bound_reason(bound, worktree, scratch)):
+            return why
+        if test_workers and (why := _workers_reason(cmd, test_workers)):
             return why
         for m in _CD.finditer(cmd):
             target = Path(m.group(1).strip("\"'")).expanduser()
