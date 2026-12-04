@@ -2040,6 +2040,27 @@ def tree_head(lane: dict) -> str:
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
+def resume_lane(lane: dict) -> list[int]:
+    """Unpause the lane and put its blocked steps back to queued with their rounds reset; call under the queue lock, then
+    `resumed` with what it returns. Returns the issues those steps asked about."""
+    lane["paused"], unasked = False, []
+    for s in lane["steps"]:
+        if s["state"] == "blocked":
+            s.update(state="queued", rounds=0, restarts=0, why="")
+            if s.get("fix_rounds", 0) >= MAX_ROUNDS[0]:
+                s.pop("fix_rounds"), s.pop("fix_findings", None)
+            unasked += s["issues"]
+    return unasked
+
+
+def resumed(lane_id: str, unasked: list[int], gh: str = "gh", cwd=None) -> None:
+    """After `resume_lane`, outside the lock: the `queue` resume row, and the needs-your-decision label off each asked issue."""
+    journal.append("queue", lane=lane_id, step="-", state="resume", detail="")
+    for n in unasked:  # answered: the label goes (the comment stays as the record)
+        if err := _gh_quiet(gh, ["issue", "edit", str(n), "--remove-label", "needs-your-decision"], cwd):
+            journal.append("queue", lane=lane_id, step="-", state="ask-failed", detail=f"#{n} unlabel: {err}"[-300:])
+
+
 def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "") -> tuple[int, str]:
     """The manager's one verb: retry or approve re-run the step, send-back gives it to a new session with the finding,
     park leaves it, ask-owner puts it on GitHub for the owner. An action the alert does not offer is refused, with a row."""
@@ -2092,8 +2113,9 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
         if action == "dispatch":  # #6500: the loop runs this lane from now on, as [loop].dispatch would
             lane["dispatch"] = True
             save(lanes)
-        if action == "resume":  # the paused-DONE alert's answer: the lane goes on (2026-12-03: it answered ok and left builder-fixes paused)
-            lane["paused"] = False
+        unasked = None
+        if action == "resume":  # the paused-DONE alert's answer: `builder queue resume` (2026-12-03: it answered ok and left builder-fixes paused)
+            unasked = resume_lane(lane)
             save(lanes)
         if action in ("retry", "approve", "send-back"):
             # an external lane has no worker to send a step to: retry and approve re-take its snapshot; send-back waits for its done
@@ -2168,6 +2190,8 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
                 s["resume_brief"] = str(fix)
             lane["paused"] = False
             save(lanes)
+    if unasked is not None:
+        resumed(a["lane"], unasked, gh, cwd)
     if action == "ask-owner":
         ask(s["issues"], f"{a['lane']} {a['step']}", f"{a['what']} (evidence: {a['evidence']})", gh=gh, cwd=cwd)
     if action in ("send-back", "park") and lane is not None and lane.get("kind") == "external":  # the lane fixes it: tell it how to come back
@@ -5080,19 +5104,12 @@ def main(a) -> int:
                 print(f"REFUSED: no lane {a.lane!r}")
                 return 1
             lane["paused"] = a.action == "pause"
-            unasked = []
-            if a.action == "resume":
-                for s in lane["steps"]:
-                    if s["state"] == "blocked":
-                        s.update(state="queued", rounds=0, restarts=0, why="")
-                        if s.get("fix_rounds", 0) >= MAX_ROUNDS[0]:
-                            s.pop("fix_rounds"), s.pop("fix_findings", None)
-                        unasked += s["issues"]
+            unasked = resume_lane(lane) if a.action == "resume" else []
             save(lanes)
-        journal.append("queue", lane=a.lane, step="-", state=a.action, detail="")
-        for n in unasked:  # answered: the label goes (the comment stays as the record)
-            if err := _gh_quiet(a.gh, ["issue", "edit", str(n), "--remove-label", "needs-your-decision"], a.root):
-                journal.append("queue", lane=a.lane, step="-", state="ask-failed", detail=f"#{n} unlabel: {err}"[-300:])
+        if a.action == "resume":
+            resumed(a.lane, unasked, a.gh, a.root)
+        else:
+            journal.append("queue", lane=a.lane, step="-", state=a.action, detail="")
         return 0
     if a.action == "run":
         try:

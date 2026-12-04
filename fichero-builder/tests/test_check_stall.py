@@ -50,6 +50,21 @@ def test_the_alerts_resume_action_unpauses_the_lane(st):
     assert queue.load()[0]["paused"] is False
 
 
+def test_the_alerts_resume_does_what_queue_resume_does(st, monkeypatch):
+    """The review: answering the alert with resume must requeue blocked steps, write the `queue` resume row and unlabel, as
+    `builder queue resume` does."""
+    calls = []
+    monkeypatch.setattr(queue, "_gh_quiet", lambda gh, args, cwd=None: calls.append(args) or "")
+    _set(True, state="blocked", rounds=3, why="stuck")
+    aid = queue.alert("m1", "1", "m1 is paused", "queue.json", ["resume", "park"])
+    rc, out = queue.answer(aid, "resume")
+    assert rc == 0, out
+    s = queue.load()[0]["steps"][0]
+    assert (s["state"], s["rounds"], s["why"]) == ("queued", 0, "")
+    assert any(r.get("event") == "queue" and r.get("lane") == "m1" and r.get("state") == "resume" for r in journal.read())
+    assert calls == [["issue", "edit", "7", "--remove-label", "needs-your-decision"]]
+
+
 @pytest.mark.parametrize("waiter", [{"since": 0.0, "busy": False}, {"since": 0.0, "busy": True, "stale": True}], ids=["clash", "stale"])
 def test_a_chain_held_by_a_file_clash_with_a_slot_free_holds_no_other_chain(st, monkeypatch, waiter):
     """The stall: seg-x waited for a ladder slot because its batch shared a file with a running ladder, a slot free; every other ready
