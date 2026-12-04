@@ -1454,8 +1454,8 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   every step, the second's result stands and it lands after it; when the first sends a step back or ends any other way,
   the second is cancelled with one `train` row `cancelled: its base did not land` and its steps wait again, sent back
   to no worker. Never more than two. Tests: `fichero-builder/tests/test_train_queue.py::test_a_second_train_runs_on_the_firsts_candidate_and_lands_after_it`, `fichero-builder/tests/test_train.py::test_a_second_train_stops_at_its_next_run_once_its_base_train_failed`, `fichero-builder/tests/test_train_queue.py::test_when_the_first_train_sends_a_step_back_the_second_is_cancelled_and_its_steps_wait_again`, `fichero-builder/tests/test_train_queue.py::test_no_second_train_starts_unless_four_of_the_last_five_were_green`. Serves: fast.
-  Not built (2026-12-03, #6589): the rule counts per area once `local.train.areas-run-at-once` is on (4 of that area's
-  last 5 green), and a depth past two is built only if an area holds 4 of 5 green and still queues. The gate is not
+  Not built (2026-12-03, #6589): the rule counts per area once one train per area runs at the same time (4 of that
+  area's last 5 green), and a depth past two is built only if an area holds 4 of 5 green and still queues. The gate is not
   lowered to raise the rate: at a 27% green share a second train is cancelled three times in four.
 - `local.train.speculative-cancel-is-no-result` [OK] (#6589; speed idea 4; built 2026-12-02) — a second train cancelled because its
   base did not land (`local.train.second-train-on-the-first`) is not a train result: it adds nothing to the last five results
