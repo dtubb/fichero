@@ -943,6 +943,52 @@ is `search.always-visible` (#6729, Step 2.1); closing the Inspector during a sea
 - `search.hits.next-and-previous` — **[GAP]** (#7206, #7203; app) Edit › Find › Find Next (⌘G) and Find Previous (⇧⌘G) move the current hit through the open item's hits in reading order, onto the next page at a page's last hit, and every view's mark follows. Today ⌘G is Make Region from Lines (`fichero/fichero/App/Menus/FocusedCommands/SegmentMenuCommands.swift:158`) and ⇧⌘G shows or hides the Items list (`fichero/fichero/App/Menus/ViewMenuPaneSections.swift:45`); `menus.edit.segments-submenu` keeps ⌘G for Find Next and moves the group command to ⌥⌘G, and `menus.chords-are-standard-mac` keeps the standard Find pair. The Reader's own find bar keeps its Next and Previous (`reader.highlight.search-hits-all-lit`). Test to write: SearchHitStepTests.swift in `fichero/Tests/Unit/general/Views/Shell/`.
 - `search.hits.clear-with-the-search` — **[PARTIAL]** (#7206, #7203; app) ending the search clears every search-hit mark: the Reader's, the Source page's, the Inspector's, and the segments view's facet. Built: the Reader's hits clear when no result is open (`fichero/fichero/Views/Shell/ContentView/ContentView+SelectionAndDetailEvents.swift:214`; `reader.highlight.search-hits-all-lit`). Not built: the other three, which do not exist yet. Test to write: SearchHitMarksClearTests.swift in `fichero/Tests/Unit/general/Views/Shell/`.
 
+### T. The kinds of search: ask, keyword, segment, graph, metadata, and how they combine (added 2026-12-03, #7207)
+
+The owner's direction of 2026-12-03 (#7207), read against the engine the same day: the search route
+(`POST /api/search`, `POST /api/search/stream`, `fichero-server/src/fichero_server/api/routes/search/core.py`), the
+graph's searches (`GET /api/kg/search`, `GET /api/kg/claim-search`, `GET /api/kg/entity-curation/semantic`, the
+`/api/kg/graph/*` walks), the scoped segment list (`GET /api/segments`) and the dataset query
+(`POST /api/documents/dataset/query`). Search mode, the scope, smart folders in the Inspector and the hits in every
+view are section S (#7206); this section names what each kind adds to them.
+
+**What is settled, with what the spec decides where the direction leaves it open:**
+
+- **Five kinds, one search.** Keyword, segment, graph and metadata are parts of one search, typed in the one field as
+  words and tokens (`search.filter.tokens-are-one-grammar`), sent as one request, saved as one smart folder. Ask is not
+  a fifth filter: it is a way of writing the search (a question a model turns into the other four parts, shown as
+  tokens that can be removed) plus the answer above the rows (`search.ask.answers-with-cited-pages`).
+- **How they combine.** Different parts must all hold (AND); the same token word twice means either (OR); a minus
+  excludes (`search.filter.combined-and-removable`, `search.syntax.prefix-is-a-whole-word`). Words with a segment
+  condition mean the words inside a segment that meets it; words with a graph scope mean both
+  (`search.graph.scope-with-words-means-both`); metadata narrows the pages before ranking
+  (`search.scope.narrows-before-ranking`). Keyword's own choice of matching (letters, meaning, or both) is the method
+  in the Options menu (`search.method-lives-in-options-menu`), not a kind.
+- **Facets.** The results header counts the whole result by kind of hit, document kind, tag, written decade and any
+  attribute asked for; a count is a narrowing one click away.
+- **A hit.** Every hit is a row in the Items list (`search.results-render-as-library-nodes`): a page found by its text
+  or a segment condition names its segments (`search.hits.name-their-segments`), which section S marks in every view;
+  a name or statement is its own row that opens its sources (`search.name-and-statement-hits-are-their-own-rows`,
+  `search.kg.a-hit-lists-every-source`); a page found only by metadata marks no segment.
+- **Saved.** A smart folder keeps each part in its own typed field and the Inspector edits each part with its own
+  control. A smart folder made from Ask keeps the search the question was turned into and the question beside it; it
+  reruns that search, and asks the model again only when the person chooses Ask Again.
+
+| Kind | What it matches | A hit shows, and the segments it marks | Combines | Saved, and edited in the Inspector | Budget at 50,000 pages | The engine today |
+|---|---|---|---|---|---|---|
+| Ask | a question, turned into words, graph scopes and narrowings | the answer above the rows, each sentence citing its page; the rows are the search's | its compiled parts are tokens like any other; narrowings typed beside the question hold | the question and its compiled search; Ask Again | the compiled search's own budget, after the compile (3.1 s on the M1, `search.ask.turns-a-question-into-a-search`) | `compile=true` on `POST /api/search` (`core.py:882`); no answer in the field (`search.ask.answers-with-cited-pages`) |
+| Keyword | letters (exact, fuzzy, accents set aside) and meaning, over transcripts and readings; notes, annotations and tag names | the page row with its matching text; the matched segments | AND with every other part | the words and the method | 0.3 s by letters, 1 s by meaning or both (`search.scale.budget`) | passages by letters and meaning in one fused list (`search.store.one-fused-list`); one text a page (`search.match.reading-levels`); notes and annotations only in `GET /api/kg/search` |
+| Segment | a segment's kind, reading state (none, a machine's, a person's, chosen) and confidence, and its flag | the page row; the segments that meet the condition | words inside a matching segment; AND with the rest | Kind, Reading, Confidence and Flagged menus | 0.3 s | `GET /api/segments` filters kind and pass only (`fichero-server/src/fichero_server/api/routes/document/segments.py:452`); the conditions exist per page in the app's segments filter (`source.editor.segments-list-has-a-filter-bar`) |
+| Graph | names (`people:`, `places:` …), statements (who, what, where, when), relationships, and the path between two names | a name or statement row opening its sources; a page held by a name scope marks the segments that name it | a scope with words means both | name tokens picked from the names list | 0.3 s; a path 1 s | the scope words in `search/query_parser.py` (`search.query-syntax-prefixes`); the path as `GET /api/kg/graph/path` with no door in the app (`kg.search.what-connects-two-names`) |
+| Metadata and particulars | written date, place and person on the record, document kind, attributes, tags, star and flag, notes | the page row; no segment marked | narrows the pages before ranking | date range, tokens and attribute rows | adds 50 ms (the dataset query's measured ceiling at 1M rows, `fichero-server/src/fichero_server/api/routes/document/dataset.py:7`) | the search reads folder, written date, doc type and file type (`fichero-server/src/fichero_server/db/__init__.py:7471`); attributes, facets and bins only in `POST /api/documents/dataset/query`, over a folder, never a search |
+
+- `search.kinds.one-request-carries-every-kind` — **[PARTIAL]** (#7207; engine) one search request carries each kind as a typed part: the words and their method, the graph scopes, the segment conditions and the narrowings; a part the engine does not know is a 400 that names it (`search.filter.unknown-key-is-refused`), and the response says how many rows each part held. The same request serves the field, the CLI, the agent and MCP (`search.doors.same-result-through-every-door`). Built: words, method and graph scopes in `POST /api/search` (`fichero-server/src/fichero_server/api/routes/search/core.py:882`), and folder, written date and type in its `filters` map. Not built: segment conditions, attributes, tags, notes; the map is untyped; names, statements, notes, segments and attributes each have their own route with its own query shape (`GET /api/kg/search`, `GET /api/kg/claim-search`, `GET /api/kg/entity-curation/semantic`, `GET /api/segments`, `POST /api/documents/dataset/query`). Test to write: test_search_request_carries_every_kind.py in `fichero-server/tests/unit/search/`.
+- `search.kinds.facets-count-the-whole-result` — **[GAP]** (#7207; engine and app) the response counts the whole result, not the page of rows sent, by kind of hit (page, segment, name, statement, note), document kind, tag, written decade and each attribute the request names, and the results header shows the counts; clicking one adds it as a narrowing. The dataset query already counts facets and bins dates in SQL over a folder (`fichero-server/src/fichero_server/db/dataset_query.py:72`); the search response has the legs' counts and no facets (`SearchResponse`, `fichero-server/src/fichero_server/api/routes/search/core.py`). The facet SQL is the dataset query's, run over the result's pages, not a second copy. Test to write: test_search_facets_count_the_whole_result.py in `fichero-server/tests/unit/search/`, and SearchFacetsHeaderTests.swift in `fichero/Tests/Unit/general/Views/Shell/`.
+- `search.segment.by-kind-reading-and-confidence` — **[GAP]** (#7207; engine) a search narrows by segment conditions across its scope: `segment:line` (any kind the project holds), `reading:none`, `reading:machine`, `reading:person`, `reading:chosen` (the counting basis, `CountingBasis` in `fichero-server/src/fichero_server/models/readings.py:460`), `confidence:<0.6` (the segment's shape confidence) and `flagged`. Each held page names the segments that met them (`search.hits.name-their-segments`); with words, a page is held only where the words fall inside such a segment. The token words are the segments filter's facets (`source.editor.segments-list-has-a-filter-bar`), so the pane and the search mean the same thing. Today `GET /api/segments` filters kind and pass only (`fichero-server/src/fichero_server/api/routes/document/segments.py:452`) and the search reads no segment. Test to write: test_search_by_segment_conditions.py in `fichero-server/tests/unit/search/`.
+- `search.keyword.notes-annotations-and-tags` — **[GAP]** (#7207; engine) a keyword search matches the text of notes and annotations and the names of tags, in the same request, scope and exclusion as the pages (`search.scope.every-leg-obeys-it`); a note's hit is its page's row, its matching text the note's. Today only `GET /api/kg/search` reads notes and annotations, by a lower-cased substring over every row loaded into Python, with no scope (`fichero-server/src/fichero_server/api/routes/kg/search.py:57`), and the app calls it nowhere (`kg.search.one-field`). Test to write: test_search_matches_notes_annotations_and_tags.py in `fichero-server/tests/unit/search/`.
+- `search.saved.each-kind-its-own-field` — **[GAP]** (#7207, #4114; engine and app) a smart folder stores the request's typed parts (`search.kinds.one-request-carries-every-kind`), and the Inspector's Smart Folder section (`search.saved.edited-in-the-inspector`) shows one row per part: the words with their method; the question and the search it became, with Ask Again; graph scopes as name tokens; segment conditions as Kind, Reading, Confidence and Flagged controls; narrowings as tokens, the date as a range. A smart folder saved from Ask reruns its saved search and never calls the model unless Ask Again is chosen, so it shows the same rows until the project changes. Today a saved search is words, a method and an untyped `filters` map (`SavedSearch`, `fichero-server/src/fichero_server/models/__init__.py:1838`), and a click runs it as This Project with Ask on (`search.saved.keeps-scope-and-filters`). Test to write: test_saved_search_keeps_each_kind.py in `fichero-server/tests/unit/search/`, and SmartFolderKindsInspectorTests.swift in `fichero/Tests/Unit/general/Views/Inspector/`.
+- `search.kinds.each-holds-its-budget` — **[GAP]** (#7207; engine) at 50,000 pages on the 8 GB M1 (ruling P4), model loaded: words by letters 0.3 s, by meaning or both 1 s (`search.scale.budget`); narrowings and facets add no more than 50 ms; segment conditions 0.3 s; graph scopes 0.3 s and a path 1 s; Ask's rows within the budget of the search it compiled. One perf test seeds a project with each kind's data and holds every line of it. Today no test times any kind but words, and `GET /api/kg/search` reads every name, statement, note and annotation per call (`fichero-server/src/fichero_server/api/routes/kg/search.py:57`). Test to write: test_search_kinds_budget_perf.py in `fichero-server/tests/perf/`.
+
 ## What the person sees
 
 The screen as intended. What is not built yet is tagged on its line above.
@@ -1133,6 +1179,9 @@ same subject and stay where they are; a change to one is made there.
 - **To file:** one issue for `search.acl.every-search-route-filters` (finding 13), which cites #4604 until then.
 - **Stage 4 (#7206, 2026-12-03):** one issue for each of Steps 4.1 to 4.6, in milestone `search`, each citing #7206;
   Steps 4.1, 4.5 and 4.6 close #7203 together. #7206 has no milestone; it stays open until the six issues are filed.
+- **Stage 5 (#7207, 2026-12-03):** one issue for each of Steps 5.1 to 5.6, in milestone `search`, each citing #7207.
+  #7207 has no milestone; it stays open until the six issues are filed. The graph path's door is not
+  among them: it stays `kg.search.what-connects-two-names`, in `kg/kg-confidence-and-provenance.md`.
 
 ## Build order
 
@@ -1161,6 +1210,8 @@ line here still cites. Engine tests sit under `fichero-server/tests/`, Swift tes
 14. The rest of Stage 2 (2.3 to 2.11), then Steps 1.14 and 1.15.
 15. Stage 4 (#7206, added 2026-12-03): Step 4.1 with Step 3.2; Steps 4.2 and 4.3 after Step 3.5; Step 4.4 after
     Step 3.10; Steps 4.5 and 4.6 after Step 2.2.
+16. Stage 5 (#7207, added 2026-12-03): Step 5.1 after Steps 3.1 and 3.8; Steps 5.2 to 5.5 after it, 5.2 with Step 4.1
+    and 5.5 after Step 4.4; Step 5.6 last.
 
 ### Stage 1 — The review's fixes: correct, then fast, then honest
 
@@ -1410,9 +1461,50 @@ the step cites #7206.
 - Depends on: 4.5
 - Size: S
 
+### Stage 5 — The kinds of search in one request, saved and timed (#7207)
+
+Section T's lines, one landing a step. Each step's issue is to be filed in milestone `search`, citing #7207; until then
+the step cites #7207.
+
+#### Step 5.1 — One request carries every kind, typed, and says what each part held (#7207)
+- Behaviours: `search.kinds.one-request-carries-every-kind`
+- Tests: `test_search_request_carries_every_kind.py` in fichero-server/tests/unit/search/ (to write)
+- Depends on: 3.1, 3.8
+- Size: M
+
+#### Step 5.2 — Segment conditions: kind, reading, confidence, flagged (#7207)
+- Behaviours: `search.segment.by-kind-reading-and-confidence`
+- Tests: `test_search_by_segment_conditions.py` in fichero-server/tests/unit/search/ (to write)
+- Depends on: 4.1, 5.1
+- Size: M
+
+#### Step 5.3 — Keyword search reads notes, annotations and tag names (#7207)
+- Behaviours: `search.keyword.notes-annotations-and-tags`
+- Tests: `test_search_matches_notes_annotations_and_tags.py` in fichero-server/tests/unit/search/ (to write)
+- Depends on: 3.2, 5.1
+- Size: M
+
+#### Step 5.4 — Facets count the whole result, and a count is a narrowing (#7207)
+- Behaviours: `search.kinds.facets-count-the-whole-result`
+- Tests: `test_search_facets_count_the_whole_result.py` in fichero-server/tests/unit/search/ (to write), `SearchFacetsHeaderTests.swift` in fichero/Tests/Unit/general/Views/Shell/ (to write)
+- Depends on: 5.1
+- Size: M
+
+#### Step 5.5 — A smart folder keeps each kind in its own field, edited in the Inspector (#7207, #4114)
+- Behaviours: `search.saved.each-kind-its-own-field`
+- Tests: `test_saved_search_keeps_each_kind.py` in fichero-server/tests/unit/search/ (to write), `SmartFolderKindsInspectorTests.swift` in fichero/Tests/Unit/general/Views/Inspector/ (to write)
+- Depends on: 4.4, 5.1
+- Size: M
+
+#### Step 5.6 — Every kind holds its budget at 50,000 pages (#7207)
+- Behaviours: `search.kinds.each-holds-its-budget`
+- Tests: `test_search_kinds_budget_perf.py` in fichero-server/tests/perf/ (to write)
+- Depends on: 1.3, 5.2, 5.3, 5.4
+- Size: S
+
 ## Behavior counts
 
-144 behaviors (2026-12-03, after section S for #7206 added 8 PARTIAL and 8 GAP): **17 OK, 48 PARTIAL, 58 GAP, 21 BROKEN.** On 2026-11-28, after the review: 128 (17 OK, 40 PARTIAL, 50 GAP, 21 BROKEN). Before the review: 84 (15 OK, 28 PARTIAL, 27 GAP, 14 BROKEN).
+150 behaviors (2026-12-03, after section T for #7207 added 1 PARTIAL and 5 GAP): **17 OK, 49 PARTIAL, 63 GAP, 21 BROKEN.** After section S for #7206 (8 PARTIAL and 8 GAP): 144 (17 OK, 48 PARTIAL, 58 GAP, 21 BROKEN). On 2026-11-28, after the review: 128 (17 OK, 40 PARTIAL, 50 GAP, 21 BROKEN). Before the review: 84 (15 OK, 28 PARTIAL, 27 GAP, 14 BROKEN).
 
 ## Redirect, not folded here
 
