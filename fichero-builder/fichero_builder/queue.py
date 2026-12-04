@@ -2823,6 +2823,22 @@ def velocity_when_due() -> None:
         journal.append("loop", state="velocity-error", detail=traceback.format_exc()[-1500:])
 
 
+PROFILE_AT: list = [0.0]  # when the load profile last ran (#6887)
+
+
+def profile_when_due() -> None:
+    """Once every 60 s: while the load is over load_profile.FLOOR, one row of the top processes in the state's load-profile.jsonl."""
+    from fichero_builder import load_profile
+
+    if _now() - PROFILE_AT[0] < 60:
+        return
+    PROFILE_AT[0] = _now()
+    try:
+        load_profile.capture(journal.STATE / "load-profile.jsonl")
+    except Exception:  # noqa: BLE001 - the profile never stops the tick
+        journal.append("loop", state="profile-error", detail=traceback.format_exc()[-1500:])
+
+
 def nightly_when_due(procs: Procs, chains: dict | None) -> None:
     """dev-workflows.run.nightly-build: at the freeze the integration head is the night's candidate and the nightly starts: its own
     process when `procs.nightly_spawn` is set (local.nightly.detached; a running one is adopted by pid each tick), else its own thread."""
@@ -3397,6 +3413,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
         except Exception:  # noqa: BLE001 - the watchdog never stops the tick
             journal.append("loop", state="watchdog-error", detail=traceback.format_exc()[-1500:])
         velocity_when_due()
+        profile_when_due()
     reconcile_when_due(procs, chains)
     uv_prune_when_due(procs, chains)
     worker_cli_when_due(procs, chains)
