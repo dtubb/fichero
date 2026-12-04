@@ -409,14 +409,14 @@ agree in the app".
 
 ## Open questions
 
-1. **Is the community question right, and are its three answers right?** *Proposal: as written;
+1. **Ruled** (manager 2026-11-30; the owner may change it): the proposal: as written; the owner may reword it at any time, and the rights slice may replace it. **Is the community question right, and are its three answers right?** *Proposal: as written;
    the wording is the maintainer's to change, and the rights slice may later replace it with
    something richer (Local Contexts labels).*
 2. **Answered** (this spec, answered 2026-10-03): Egress is asked once per project; the yes covers every send from it. **Does a yes cover later sends of the same kind to the same target?** *Answered 2026-10-03:
    egress is asked once per project; the yes covers every send from it.*
-3. **Remove shared objects at once, or keep them for the next job?** *Proposal: keep until no
+3. **Ruled** (manager 2026-11-30; the owner may change it): the proposal. **Remove shared objects at once, or keep them for the next job?** *Proposal: keep until no
    unfinished job names them; "remove everything when done" is a choice on the sheet, off by
    default on a machine we control, on by default on a cluster and on Hugging Face.*
-4. **Should a send be refused outright for a project that has not answered the community
+4. **Ruled** (manager 2026-11-30; the owner may change it): the proposal: yes, refused until the community question is answered. **Should a send be refused outright for a project that has not answered the community
    question?** *Proposal: yes; it is asked at the first send, so nobody is blocked for long.*
 5. **Answered** (design lead 2026-10-04, applying the spec's lean): Agreed as a hard rule: an agent can never say yes to sending a project's pages off the Mac. **An agent cannot say yes.** *Proposal: agreed as a hard rule.*

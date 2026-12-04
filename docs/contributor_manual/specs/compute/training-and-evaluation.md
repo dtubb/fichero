@@ -324,6 +324,15 @@ Every evaluation keeps, beside its totals, the material to see what went wrong:
   trains on, the trainer and the pages that count are `kg.teach.names-set-from-corrections`,
   `kg.teach.spacy-trained-on-this-mac` and `kg.teach.page-is-checked-for-names` (`kg/kg-confidence-and-provenance.md`,
   section K); this line is the row on the sheet.
+- `training.propose.tesseract-line-reader` — **[GAP]** (#5554; added 2026-11-30 from the milestone mapping; the prose is
+  in `distillation.md`, "Best practice the loop enforces") Tesseract's line reader is fine-tuned from line images and
+  their corrected text (tesstrain, starting from the language's data), on the CPU; the result is a model in the project
+  like any other. Not built: `git grep -i -E 'tesstrain|tesseract.*train'` over the engine and the app finds nothing.
+- `training.propose.apple-vision-given-words` — **[GAP]** (#5554; added 2026-11-30 from the milestone mapping; the same
+  prose) Apple Vision cannot be trained; it is taught the project's words: the project's names, places and terms are
+  passed to it as its custom-word list, the check pages measure whether the list helps, and the app says this reader is
+  given words, not trained. Not built: `git grep -i -E 'customWords|custom_words'` over the engine and the app finds
+  nothing.
 - `training.set.held-out-picked-across-folder` — **[GAP]** (#5441) Fichero picks the held-out pages across
   the folder — stratified by hand, page kind and sub-folder where known, at least two pages, a stated
   share — lists them on the sheet, lets the person swap one, and never picks a page any candidate trained
@@ -587,22 +596,22 @@ Every evaluation keeps, beside its totals, the material to see what went wrong:
 1. **Ruled 2026-10-10: measured per project** (in each model kind's unit). Was: **One noise band or one per kind?** CER points fit readers; layout and names use precision and
    recall. *Recommend:* one band per project expressed in the kind's unit (0.5 CER points for
    readers; 1 point of F1 or mAP50 for the rest, to be measured), one setting, one sentence.
-2. **Who picks the held-out pages?** Fichero's stratified pick against the person's own choice.
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: Fichero picks and shows, the person may swap, the pick is recorded on the card. **Who picks the held-out pages?** Fichero's stratified pick against the person's own choice.
    *Recommend:* Fichero picks and shows; the person may swap; the pick is recorded on the card so a
    later comparison uses the same pages.
 3. **Ruled 2026-10-10: Models.** Was: **Models or Training as the sidebar node's name?** The maintainer corrected 2026-10-04 that
    models do not generally live in the sidebar, and the wireframe says "under the project's Models".
    *Recommend:* keep one node, named Models, holding the project's trained models and their bases;
    downloaded models stay in Settings.
-4. **Which providers' fine-tuning accepts images?** TO CONFIRM. *Recommend:* offer text fine-tuning
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: text fine-tuning only until confirmed, and the row says so. **Which providers' fine-tuning accepts images?** TO CONFIRM. *Recommend:* offer text fine-tuning
    only until confirmed; the row says so.
-5. **Other Macs as a place.** Over Tailscale to the person's own Macs, when idle or on power.
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a target of kind `mac` in the one list. **Other Macs as a place.** Over Tailscale to the person's own Macs, when idle or on power.
    *Recommend:* treat a Mac as a target of kind `mac` in the one list
    (`compute.target.one-list`), reached by the same engine over the tailnet, with the
    `activity.throttle.power-heat-memory` rules on that Mac; file the issue.
-6. **Core ML conversion of Kraken.** Whether Kraken's reader converts cleanly is to be measured.
+6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: YOLO first (#5556), Kraken when measured. **Core ML conversion of Kraken.** Whether Kraken's reader converts cleanly is to be measured.
    *Recommend:* YOLO first (#5556), Kraken when measured.
-7. **Should the base's error rate run before Train by itself?** It costs an evaluation run.
+7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Should the base's error rate run before Train by itself?** It costs an evaluation run.
    *Recommend:* yes on this Mac for Kraken (seconds); a Measure button for vision models.
 
 ## Requests to other specs (for the manager to route; nothing edited there from here)
