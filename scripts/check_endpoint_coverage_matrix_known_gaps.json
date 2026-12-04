@@ -1,6 +1,4 @@
 {
-  "GET /api/terms/vocabulary": "the sources' own words (#7017): engine first, reached through the generated CLI and MCP; the Library view mode and the concordance that call it are not built",
-  "GET /api/terms/concordance": "the sources' own words (#7017): engine first, reached through the generated CLI and MCP; the Library view mode and the concordance that call it are not built",
   "GET /api/sync-folders/duplicates": "the dry run of the duplicate repair (#5495): engine first, reached through the generated CLI and MCP; the app's view of it is not built",
   "POST /api/sync-folders/duplicates/remove": "the duplicate repair (sync.remove_duplicates, #5495): engine first, reached through the generated CLI and MCP; the app's view of it is not built",
   "GET /api/iiif/iiif/lines/{document_id}": "served to IIIF viewers through a manifest's canvas annotations, not called by the app (#5326)",
@@ -323,6 +321,7 @@
   "POST /api/organize/orders": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
   "POST /api/organize/orders/{order_id}/place": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
   "POST /api/organize/sets": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
+  "POST /api/reading-at-scale/dry-run": "the read's dry run (#5398): engine first, reached through the generated CLI and MCP; the app's offer that calls it is not built yet",
   "POST /api/segments/ground-truth": "Mark regions as Ground Truth (#4947): engine, CLI and MCP first; the app's Mark as Ground Truth on a region is not built yet",
   "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": "Mark a reading as Ground Truth (#4947): engine, CLI and MCP first; the app's Mark as Ground Truth on a line is not built yet"
 }
