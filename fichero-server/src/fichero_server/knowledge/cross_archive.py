@@ -1,0 +1,68 @@
+"""Cross-archive candidates (`record.link.blocked-then-scored-on-context`). Pure: takes rows, reads nothing.
+
+Names from two archives are grouped into blocks by a shared key (spelling key, authority record id or
+transliteration key); only names inside one block are paired, and only across archives, so the work is one pass per
+block and never every pair. A pair is scored on shared context: years in common (within `YEAR_WINDOW`), places in
+common, roles in common and co-occurring people in common. Each shared item is named in the pair's evidence with the
+stretch it came from in each archive. The result is a list of proposals, best first; nothing is merged or written.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from itertools import combinations
+
+YEAR_WINDOW = 5
+WEIGHTS = {"year": 1.0, "place": 2.0, "role": 1.0, "person": 2.0}
+
+
+@dataclass(frozen=True)
+class ArchiveName:
+    archive: str
+    record_id: str
+    name: str
+    keys: frozenset[str]  # spelling, authority and transliteration keys, each prefixed by its kind
+    years: dict[int, str] = field(default_factory=dict)  # year -> stretch it was read in
+    places: dict[str, str] = field(default_factory=dict)
+    roles: dict[str, str] = field(default_factory=dict)
+    people: dict[str, str] = field(default_factory=dict)
+
+
+def block(names: list[ArchiveName]) -> dict[str, list[ArchiveName]]:
+    blocks: dict[str, list[ArchiveName]] = defaultdict(list)
+    for n in names:
+        for k in n.keys:
+            blocks[k].append(n)
+    return blocks
+
+
+def _shared(a: dict, b: dict) -> list[tuple]:
+    return [(v, a[v], b[v]) for v in a if v in b]
+
+
+def _shared_years(a: ArchiveName, b: ArchiveName) -> list[tuple]:
+    return [(ya, sa, b.years[yb]) for ya, sa in a.years.items() for yb in b.years if abs(ya - yb) <= YEAR_WINDOW]
+
+
+def score_pair(a: ArchiveName, b: ArchiveName) -> dict:
+    items = {"year": _shared_years(a, b), "place": _shared(a.places, b.places),
+             "role": _shared(a.roles, b.roles), "person": _shared(a.people, b.people)}
+    evidence = [{"kind": kind, "value": v, "stretch_a": sa, "stretch_b": sb}
+                for kind, rows in items.items() for v, sa, sb in rows]
+    score = sum(WEIGHTS[kind] * len(rows) for kind, rows in items.items())
+    return {"a": (a.archive, a.record_id), "b": (b.archive, b.record_id), "score": score, "evidence": evidence}
+
+
+def candidates(names: list[ArchiveName]) -> list[dict]:
+    seen: set[frozenset] = set()
+    out = []
+    for members in block(names).values():
+        for a, b in combinations(members, 2):
+            if a.archive == b.archive:
+                continue
+            pair = frozenset([(a.archive, a.record_id), (b.archive, b.record_id)])
+            if pair in seen:
+                continue
+            seen.add(pair)
+            out.append(score_pair(a, b))
+    return sorted(out, key=lambda c: -c["score"])
