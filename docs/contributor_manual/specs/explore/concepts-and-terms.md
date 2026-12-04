@@ -274,14 +274,21 @@ line; a loading state shows while the route answers; an error shows the engine's
 opening Words on a folder of read pages lists its terms, and a row's count equals the number of lines its
 concordance shows.
 
-- `terms.forms.variants-are-proposals` — **[GAP]** (#5032 → #7018) spellings, abbreviations and translations of a
+- `terms.forms.variants-are-proposals` — **[PARTIAL]** (#5032 → #7018) spellings, abbreviations and translations of a
   term are grouped by a labelled method into proposals; a group becomes one term only when a person accepts it, and
   an accepted grouping can be cut, which separates its counts. The Forms part shows each form as a crop of the
-  written word with its count and the state of its grouping. *Test (to write):* test_term_variants_are_proposals.py
-  (a planted term in three spellings is three rows until accepted, then one; cut gives three again).
-- `terms.forms.only-trusted-readings-make-a-term` — **[GAP]** (#6763 → #7018) a word read in the unsure or not-read
+  written word with its count and the state of its grouping. Built: the method `spelling-fold` (v1, labelled in
+  every proposal), the route `GET /api/terms/forms` (the proposals and their state), and the actions
+  `terms.forms.accept` and `terms.forms.cut` (a person only, undoable, stored in the library setting
+  `terms.forms`); the vocabulary and the concordance take `grouped` and then count an accepted group as its head.
+  Not built: the Forms part of the sheet with crops of the written word, and abbreviations and translations as
+  methods. *Test:* `search/test_term_variants_are_proposals.py` (a planted term in three spellings is three rows
+  until accepted, then one; cut gives three again; a proposal is not an acceptance).
+- `terms.forms.only-trusted-readings-make-a-term` — **[PARTIAL]** (#6763 → #7018) a word read in the unsure or not-read
   band never creates a row of the vocabulary and never proposes a form; it is counted as "too unsure to count" in
-  the strip. *Test (to write):* test_unsure_words_make_no_term.py.
+  the strip. Built: the vocabulary and the concordance answer `too_unsure_to_count`, and an unsure word makes no
+  row, is not centred and proposes no form. Not built: the "too unsure to count" strip in the app. *Test:*
+  `search/test_unsure_words_make_no_term.py`.
 - `terms.sheet.one-view-for-a-term-or-a-name` — **[GAP]** (#5032 → #7019) the attestation sheet is the Reader's
   rendition of a selected term and of a selected name, from one payload shape and one drawing: forms, concordance,
   when and where, who writes it about whom, company, slot. A part whose data the project does not have yet says
