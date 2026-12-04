@@ -310,6 +310,30 @@ class AppDatabase:
             )
         """)
 
+        # The agent-write policy engine's rules and audit trail (#4161): `llm/orchestration_policy.py`
+        # reads both at start and writes each change through, so a restart keeps them.
+        self.conn.execute("""
+            CREATE TABLE IF NOT EXISTS orchestration_rules (
+                id VARCHAR PRIMARY KEY,
+                name VARCHAR NOT NULL,
+                definition JSON NOT NULL,
+                enabled BOOLEAN NOT NULL,
+                created_at TIMESTAMP NOT NULL,
+                updated_at TIMESTAMP NOT NULL
+            )
+        """)
+        self.conn.execute("""
+            CREATE TABLE IF NOT EXISTS agent_write_audit (
+                id VARCHAR PRIMARY KEY,
+                actor VARCHAR NOT NULL,
+                action VARCHAR NOT NULL,
+                payload JSON NOT NULL,
+                decision VARCHAR NOT NULL,
+                rule_id VARCHAR,
+                created_at TIMESTAMP NOT NULL
+            )
+        """)
+
         # Named AI model/provider profiles (app-wide)
         self.conn.execute("""
             CREATE TABLE IF NOT EXISTS model_profiles (
@@ -2443,6 +2467,73 @@ class AppDatabase:
             )
             for row in rows
         ]
+
+    def save_orchestration_rule(
+        self, rule_id: str, *, name: str, definition: str, enabled: bool, created_at: datetime
+    ) -> None:
+        """Insert or replace one agent-write policy rule; `definition` is the whole rule as JSON."""
+        with self._lock:
+            self.conn.execute(
+                """
+                INSERT INTO orchestration_rules (id, name, definition, enabled, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET
+                    name = excluded.name,
+                    definition = excluded.definition,
+                    enabled = excluded.enabled,
+                    updated_at = excluded.updated_at
+                """,
+                [rule_id, name, definition, enabled, created_at, utc_now()],
+            )
+            self.conn.commit()
+
+    def list_orchestration_rule_definitions(self) -> list[str]:
+        """Every stored agent-write policy rule, as the JSON it was saved with."""
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT definition FROM orchestration_rules ORDER BY created_at, id"
+            ).fetchall()
+        return [row[0] for row in rows]
+
+    def delete_orchestration_rule(self, rule_id: str) -> None:
+        """Delete one agent-write policy rule."""
+        with self._lock:
+            self.conn.execute("DELETE FROM orchestration_rules WHERE id = ?", [rule_id])
+            self.conn.commit()
+
+    def save_agent_write_audit(
+        self,
+        record_id: str,
+        *,
+        actor: str,
+        action: str,
+        payload: str,
+        decision: str,
+        rule_id: str | None,
+        created_at: datetime,
+    ) -> None:
+        """Insert one agent write record, or store its new decision; `payload` is the whole record as JSON."""
+        with self._lock:
+            self.conn.execute(
+                """
+                INSERT INTO agent_write_audit (id, actor, action, payload, decision, rule_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET
+                    payload = excluded.payload,
+                    decision = excluded.decision,
+                    rule_id = excluded.rule_id
+                """,
+                [record_id, actor, action, payload, decision, rule_id, created_at],
+            )
+            self.conn.commit()
+
+    def list_agent_write_audit_payloads(self) -> list[str]:
+        """Every stored agent write record, as the JSON it was saved with."""
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT payload FROM agent_write_audit ORDER BY created_at, id"
+            ).fetchall()
+        return [row[0] for row in rows]
 
     def _delete_typed(
         self,

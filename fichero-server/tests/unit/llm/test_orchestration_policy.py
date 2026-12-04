@@ -7,6 +7,7 @@ from fichero_server.llm.orchestration_policy import (
     AgentWriteRequest,
     AgentWriteRecord,
     ApprovalState,
+    PolicyEngine,
     get_policy_engine,
 )
 
@@ -221,10 +222,8 @@ class TestPolicyEngine:
     """Test PolicyEngine."""
 
     def setup_method(self):
-        """Setup fresh engine for each test."""
-        import fichero_server.llm.orchestration_policy as op
-        op._policy_engine = None
-        self.engine = get_policy_engine()
+        """A fresh engine with no store for each test: the rules and records live in memory only."""
+        self.engine = PolicyEngine()
 
     def test_default_rules_exist(self):
         """Test default rules are initialized."""

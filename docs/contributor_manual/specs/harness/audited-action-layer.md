@@ -386,7 +386,7 @@ parallel pattern to keep.
 > reset-on-restart beneath the choke point undermines the audit/undo guarantees this spec makes,
 > even when `registry.invoke` itself is implemented correctly.
 
-- `audit.write-policy-durable` — **[BROKEN]** (#4161) the agent-write policy engine
+- `audit.write-policy-durable` — **[OK]** (#4161) the agent-write policy engine
   (`llm/orchestration_policy.py::PolicyEngine`) must persist its rules and its audit trail
   durably, not reset to factory defaults on every engine restart. Verified at HEAD:
   `PolicyEngine.__init__` still initializes `self._records: dict[str, AgentWriteRecord] = {}` —
@@ -394,7 +394,12 @@ parallel pattern to keep.
   `/api/policies/orchestration*` remain unusable as a real policy/audit surface across a
   restart. Not built. The maintainer's own call on this issue (2026-07-27): fix the 7 in-memory
   endpoints properly (DB-backed rules + durable audit) rather than delete them — the evaluation
-  logic itself is fine and stays.
+  logic itself is fine and stays. Was: the finding above (an in-process dict, not built) held
+  until 2026-12-02. Built: the engine's `AppDatabase` holds `orchestration_rules` and
+  `agent_write_audit`; the process-wide engine reads both when it is built and writes each rule
+  change, submitted write and decision through; the factory rules are stored once. Pinned:
+  `fichero-server/tests/unit/api/test_agent_write_policy_is_durable.py` (through the real routes,
+  with the `AppDatabase` closed and reopened).
 - `audit.write-path-is-thread-safe` — **[PARTIAL]** (#2508) every write should serialize
   through one locked connection, not race across a mixed direct/DBWriter model. Verified at
   HEAD, from the issue's own most recent finding (2026-07-30): Phases 0–4 of the fix are
@@ -576,7 +581,7 @@ Design content carried into this spec; files kept, not moved:
 
 ## Triaged from the backlog (2026-10-04)
 - `audit.research-source-actions` — **[GAP]** (#4435) the research source-create and browser-save mutations are audited actions with an inverse (`_invert_source_to_delete`), so they are undoable, not just logged.
-- `actions.no-residual-direct-mutations` — **[GAP]** (#4084) a generated audit lists every handler that mutates outside a registered action with ChangeSpec and inverse (or a stated non-invertible reason).
+- `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) a generated audit lists every handler that mutates outside a registered action with ChangeSpec and inverse (or a stated non-invertible reason). Built: `python fichero-server/scripts/audit_routes_outside_action_layer.py` (it reads the scan and the allowlist of `scripts/check_routes_use_action_layer.py`) prints every mutating route function under the whole `api/routes/` tree with no `registry.invoke(` in its own body, with the allowlist's class and reason or `[unreviewed]`; on 2026-12-04 it printed 342 of 566, 330 unreviewed. The issue's named handlers were checked with it: the external-authority setting, the authority link and the PyKEEN review create and decide routes are not in the list (they call the registry); `refresh_external_authority`, `train`, `delete_trained_model` and `verify_prediction` are, each allowlisted with its reason. Not built: the unreviewed handlers outside `kg/` and `entity/` are neither routed through an action nor given a reason. Pinned: `fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py::test_audit_lists_a_bare_handler_outside_the_two_guarded_packages`, `::test_audit_says_what_the_allowlist_says_about_a_reviewed_handler`, `::test_audit_of_the_real_tree_names_every_allowlisted_handler`.
 - `audit.cli-writes-go-over-http` — **[GAP]** (#2884) CLI corpus importers and writes run through the audited registry over HTTP, not in-process.
 - `audit.one-action-layer-all-surfaces` — **[GAP]** (#4166) CLI, AppleScript, MCP, Shortcuts, Spotlight and Siri are thin adapters over the one action registry, never parallel implementations (AppleScript run verbs exist, Shortcuts and Spotlight partial).
 - `audit.one-action-layer` — **[PARTIAL]** (#1848) every capability is one typed audited action reached by UI, chat tools, App Intents and tests; the spec's audit.* behaviours track the remaining gaps.

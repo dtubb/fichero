@@ -2,6 +2,10 @@
 
 Defines policy rules for AI agent write operations with human-in-the-loop
 approval workflows and audit logging.
+
+The process-wide engine (`get_policy_engine`) keeps its rules and its write records in the app
+database (`orchestration_rules`, `agent_write_audit`): it reads both when it is built and writes
+each change through (#4161). `PolicyEngine()` with no store holds them in memory only.
 """
 
 from __future__ import annotations
@@ -9,9 +13,16 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field
+
+if TYPE_CHECKING:
+    from fichero_server.db.app import AppDatabase
+
+#: The app setting that says the factory rules were stored once; with it set they are never stored again,
+#: so a rule the owner deleted stays deleted.
+RULES_SEEDED_SETTING = "orchestration_rules_seeded"
 
 
 class PolicyAction(str, Enum):
@@ -195,10 +206,47 @@ class AgentWriteRecord(BaseModel):
 class PolicyEngine:
     """Engine for evaluating agent write requests against policies."""
 
-    def __init__(self) -> None:
+    def __init__(self, store: AppDatabase | None = None) -> None:
+        self.store = store
         self._rules: list[PolicyRule] = []
         self._records: dict[str, AgentWriteRecord] = {}
-        self._init_default_rules()
+        if store is None:
+            self._init_default_rules()
+            return
+        if store.get_setting(RULES_SEEDED_SETTING) is None:
+            self._init_default_rules()
+            for rule in self._rules:
+                self._save_rule(rule)
+            store.set_setting(RULES_SEEDED_SETTING, "1")
+        else:
+            self._rules = [PolicyRule.model_validate_json(d) for d in store.list_orchestration_rule_definitions()]
+        self._rules.sort(key=lambda r: r.priority)
+        # ponytail: every record is held in memory and filtered there; page in SQL when the audit grows large.
+        for payload in store.list_agent_write_audit_payloads():
+            record = AgentWriteRecord.model_validate_json(payload)
+            self._records[record.id] = record
+
+    def _save_rule(self, rule: PolicyRule) -> None:
+        if self.store is not None:
+            self.store.save_orchestration_rule(
+                rule.id,
+                name=rule.name,
+                definition=rule.model_dump_json(),
+                enabled=rule.is_active,
+                created_at=rule.created_at,
+            )
+
+    def _save_record(self, record: AgentWriteRecord) -> None:
+        if self.store is not None:
+            self.store.save_agent_write_audit(
+                record.id,
+                actor=record.request.agent_id,
+                action=record.request.operation,
+                payload=record.model_dump_json(),
+                decision=record.state.value,
+                rule_id=record.policy_rule_id,
+                created_at=record.created_at,
+            )
 
     def _init_default_rules(self) -> None:
         """Initialize default policy rules."""
@@ -243,6 +291,7 @@ class PolicyEngine:
 
     def add_rule(self, rule: PolicyRule) -> None:
         """Add a new policy rule."""
+        self._save_rule(rule)
         self._rules.append(rule)
         # Sort by priority
         self._rules.sort(key=lambda r: r.priority)
@@ -271,6 +320,7 @@ class PolicyEngine:
         rule_dict.update(updates)
         rule_dict["id"] = rule_id  # Preserve ID
         new_rule = PolicyRule(**rule_dict)
+        self._save_rule(new_rule)
 
         # Replace in list
         self._rules = [r for r in self._rules if r.id != rule_id]
@@ -282,6 +332,8 @@ class PolicyEngine:
     def delete_rule(self, rule_id: str) -> bool:
         """Delete a policy rule."""
         initial_count = len(self._rules)
+        if self.store is not None:
+            self.store.delete_orchestration_rule(rule_id)
         self._rules = [r for r in self._rules if r.id != rule_id]
         return len(self._rules) < initial_count
 
@@ -325,12 +377,12 @@ class PolicyEngine:
             if rule:
                 record.auto_reject(rule.id, "Policy denied this operation")
 
+        self._save_record(record)
         self._records[record.id] = record
         return record
 
     def get_record(self, record_id: str) -> AgentWriteRecord | None:
         """Get a specific write record."""
-        return self._records.get(record_id)
         return self._records.get(record_id)
 
     def get_records(
@@ -376,6 +428,7 @@ class PolicyEngine:
             return None
 
         record.approve(approved_by, reason)
+        self._save_record(record)
         return record
 
     def reject_request(
@@ -392,6 +445,7 @@ class PolicyEngine:
             return None
 
         record.reject(rejected_by, reason)
+        self._save_record(record)
         return record
 
 
@@ -400,8 +454,11 @@ _policy_engine: PolicyEngine | None = None
 
 
 def get_policy_engine() -> PolicyEngine:
-    """Get or create the global policy engine."""
+    """The process-wide policy engine, built over the app database it stores its rules and records in."""
+    from fichero_server.db.app import get_app_db
+
     global _policy_engine
-    if _policy_engine is None:
-        _policy_engine = PolicyEngine()
+    store = get_app_db()
+    if _policy_engine is None or _policy_engine.store is not store:
+        _policy_engine = PolicyEngine(store)
     return _policy_engine
