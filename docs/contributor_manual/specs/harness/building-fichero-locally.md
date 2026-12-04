@@ -1449,6 +1449,7 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   Not built (2026-12-03, #6589): a floor. The size is never under min(4, the waiting steps not named in a red since
   their head changed); on 2026-12-03 it sat at 1 with 20 green steps waiting. Test: owed, in the builder's train queue
   tests (two reds, then six clean steps waiting: the next train takes four).
+  `[train].size_floor` (0 = off): when the size gives less than min(size_floor, eligible waiting steps), the train takes that many, one `size-floor` row per use; eligible = waiting in state train and not named in a train red since its head last changed, so a named step never rides in a floor train.
 - `local.train.second-train-on-the-first` [OK] (#6589; built 2026-11-26; the free build runner is the build lock's state (local.train.build-lock-first); the last five results are kept in the state dir with the size; it stops at its next run once the first train fails) — with `[train].overlap = 2` (default 1: one train at a time, as
   built) a second train starts while one runs when `[train].min_steps` steps wait, a runner for the Xcode build is
   free, and at least 4 of the last 5 trains were green. Its base is the first train's candidate. When the first lands
@@ -5388,7 +5389,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `LOAD_PER_CORE_MAX`, the swap in use (`sysctl -n vm.swapusage`) is under half `SWAP_MB_MAX` and today's spend is under
   `[spend].day_usd`; down when the waiting steps reach twice the slots, the load per core reaches twice
   `LOAD_PER_CORE_MAX` or the swap is over `SWAP_MB_MAX`. The count gates only new writer starts, so a lower one never
-  stops a running writer. One `capacity` row per change, its `reason` one of checks behind, load, swap, room or bounds;
+  stops a running writer. Steps waiting for a train count, against what the trains land: the pile (steps in state train, done, said-done or checking) over 2 h of landing (median minutes of the last 10 non-infra trains x the train size x their green share) lowers the writers by one and none goes up; under 1 h they may go up; one change per 20 minutes; with fewer than 10 trains the pile rule does not act. One `capacity` row per change, its `reason` one of pile, checks behind, load, swap, room or bounds;
   a swap that cannot be read holds the writers, with one `swap-unread` row a spell. Unset, the writers are
   `[queue] workers` as before. Tests:
   `fichero-builder/tests/test_loop_lane_set.py::test_writers_follow_the_checks_inside_lanes_max_and_the_day_cap_one_row_per_change`,
