@@ -77,6 +77,15 @@ def test_a_green_run_with_no_test_executed_is_not_run_naming_the_selection(state
     assert out["not_run"] and not out["ok"] and "FicheroTests/NoSuch" in out["stdout_tail"] and "matched no test" in out["stdout_tail"]
 
 
+@pytest.mark.parametrize("tail", ["** TEST SUCCEEDED **\n", "Executed 0 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"])
+def test_a_green_whole_run_with_no_test_executed_is_not_run(state, monkeypatch, tail):
+    """#6589: swift-tests is ok only when the log counts at least one executed test; a green run of the whole plan with 0 is NOT RUN."""
+    runs = []
+    _fake(monkeypatch, tail, True, runs)
+    out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))
+    assert out["not_run"] and not out["ok"] and check_tool.ZERO_TESTS in out["stdout_tail"]
+
+
 def test_the_count_adds_swift_testing_to_xctest_and_a_real_red_stays_red(state, monkeypatch):
     both = "Executed 0 tests, with 0 failures (0 unexpected)\n✔ Test run with 12 tests in 3 suites passed after 0.2 seconds.\n** TEST SUCCEEDED **"
     assert check_tool.swift_count(both, []) == (12, 0)
