@@ -436,7 +436,7 @@ class Procs:
     worker_cli: Callable[[], None] | None = None  # local.run.worker-cli-current: the worker's claude synced, its models probed; None = off
     deps: Callable[[], int] | None = None  # `builder deps` once (local.deps.weekly); None = [deps] off
     deps_cfg: object = None  # its deps.Cfg: the day and hour it runs
-    deps_lock: Callable[[], bool] | None = None  # deps.scan: the audit when a lock file changed since the last one (True = it ran); None = [deps].scan off
+    deps_lock: Callable[[], Callable[[], object] | None] | None = None  # deps.scan: a cheap stat check; the audit to run when a lock file changed, else None; None = [deps].scan off
     gh_watch: Callable[[], int] | None = None  # `builder github-watch` once (local.github.watch); None = [github_watch] off
     gh_watch_s: float = 600.0  # how often it runs
     model_of: Callable[[dict], str] = lambda lane: ""  # lane -> the model its worker should run on now ([models] role); "" = not known
@@ -2731,8 +2731,14 @@ def deps_when_due(procs: Procs, chains: dict | None) -> None:
 
     if (procs.deps is None and procs.deps_lock is None) or any(t.name == "deps" and t.is_alive() for t in BUILDS):
         return
-    if procs.deps_lock is not None and procs.deps_lock():
-        return  # a lock file changed: the audit ran now, and the weekly pass waits for its day
+    try:
+        audit = procs.deps_lock() if procs.deps_lock is not None else None
+    except Exception:  # noqa: BLE001 - an unreadable lock file is a row, never the loop's death
+        journal.append("deps", state="error", detail=traceback.format_exc()[-1000:])
+        audit = None
+    if audit is not None:  # a lock file changed: the audit alone now, in its own thread; the weekly pass waits for its day
+        spawn_deps(audit, chains)
+        return
     if procs.deps is None:
         return
     marker = journal.STATE / DEPS_LAST
@@ -2746,9 +2752,13 @@ def deps_when_due(procs: Procs, chains: dict | None) -> None:
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(time.strftime("%Y-%m-%d", time.localtime(now)) + "\n")
 
+    spawn_deps(procs.deps, chains)
+
+
+def spawn_deps(job, chains) -> None:
     def run_it():
         try:
-            procs.deps()
+            job()
         except Exception:  # noqa: BLE001 - a failed pass is a row, never the loop's death
             journal.append("deps", state="error", detail=traceback.format_exc()[-1000:])
     if chains is None:
@@ -2809,11 +2819,11 @@ def deps_job(root) -> Callable[[], int] | None:
     return (lambda: deps.main_run(root, out=lambda s: None)) if deps.load(root).enabled else None
 
 
-def deps_lock_job(root) -> Callable[[], bool] | None:
+def deps_lock_job(root) -> Callable[[], Callable[[], object] | None] | None:
     """deps.scan.vulnerabilities-weekly: the audit alone, when a lock file changed; None when [deps].scan is not true."""
     from fichero_builder import deps_weekly
 
-    return (lambda: deps_weekly.run_on_lock_change(root)) if deps_weekly.scan_on(root) else None
+    return (lambda: deps_weekly.lock_change_job(root)) if deps_weekly.scan_on(root) else None
 
 
 def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str], str]) -> Callable[[list], list]:

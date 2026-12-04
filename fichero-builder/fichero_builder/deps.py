@@ -103,9 +103,9 @@ def main_run(root, *, gh: str = "gh", dry: bool = False, out=print, run=subproce
         out(f"builder deps refuses: the land branch is {cfg.branch or 'unset'!r}; it never works on main")
         return 1
     r = _gh(gh, ["pr", "list", "--author", "app/dependabot", "--base", cfg.branch, "--state", "open", "--limit", "100",
-                 "--json", "number,title,body,url,headRefName,baseRefName"], root, run)
+                 "--json", "number,title,body,url,headRefName,baseRefName,createdAt"], root, run)
     rc = 0
-    prs = []
+    prs, left = [], []
     if r.returncode:
         out(f"builder deps: gh pr list failed: {r.stderr.strip()[-300:]}")
         rc = 0 if dry else 1
@@ -137,9 +137,11 @@ def main_run(root, *, gh: str = "gh", dry: bool = False, out=print, run=subproce
             action = "queued"
         journal.append("deps", pr=pr["number"], title=pr.get("title", "")[:200], url=pr.get("url", ""), state=action, detail=detail[:300])
         out(f"{action}: {line}")
+        if action != "merged":
+            left.append(pr)
     from fichero_builder import deps_weekly
     rules = tomllib.loads((Path(root) / "harness.toml").read_text())  # the five parts (deps.weekly.*): each off until its [deps] key is true
-    deps_weekly.run_parts(root, rules, deps_weekly.make_gh(gh, root, run), deps_weekly.make_sh(run), dry=dry, out=out)
+    deps_weekly.run_parts(root, rules, deps_weekly.make_gh(gh, root, run), deps_weekly.make_sh(run), dry=dry, out=out, prs=None if r.returncode else left)
     return rc
 
 

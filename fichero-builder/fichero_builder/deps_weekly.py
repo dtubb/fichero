@@ -72,12 +72,12 @@ def week() -> str:
 class Ctx:
     """What the parts share: the root, the `[deps]` table, one `gh(*args) -> stdout` (raises NotRun) and one `sh(argv, cwd) -> (rc, out)`."""
 
-    def __init__(self, root, rules: dict, gh, sh, state: dict, dry: bool = False):
+    def __init__(self, root, rules: dict, gh, sh, state: dict, dry: bool = False, prs=None):
         self.dry = dry
         self.root, self.rules, self.gh, self.sh, self.state = Path(root), rules, gh, sh, state
         self.cfg = rules.get("deps", {})
         self.branch = rules.get("land", {}).get("branch", "")
-        self._issues = self._prs = None
+        self._issues, self._prs = None, prs  # prs: the open Dependabot pull requests `builder deps` already read
         self.filed: list[int] = []
 
     def issues(self) -> list[dict]:
@@ -247,25 +247,20 @@ def xcode(c: Ctx) -> tuple[dict, dict]:
 # 4. backlog --------------------------------------------------------------------------------------------------------------
 
 def part_backlog(c: Ctx, out=print) -> dict:
-    from fichero_builder import deps, queue
+    from fichero_builder import queue
     old = sorted(((age_days(p["createdAt"]), p) for p in c.prs() if age_days(p["createdAt"]) > MAX_AGE_DAYS), key=lambda t: -t[0])
     done = c.state.setdefault("rebased", {})
     mine = set(done.get(week(), []))
     lines = []
-    for age, p in old:
-        checks = json.loads(c.gh("pr", "checks", str(p["number"]), "--required", "--json", "name,bucket") or "[]")
-        act, why = deps.decide({**p, "baseRefName": c.branch}, checks, c.branch)
+    for age, p in old:  # `builder deps` already landed what it may this run (the pull requests passed in are the ones left)
         if c.dry:
-            lines.append(f"#{p['number']} {age:.0f} d: would {act} ({why})")
-        elif act == "merge":
-            c.gh("pr", "merge", str(p["number"]), "--squash")
-            lines.append(f"#{p['number']} {age:.0f} d: landed")
+            lines.append(f"#{p['number']} {age:.0f} d: would ask Dependabot to rebase")
         elif p["number"] not in mine:
             c.gh("pr", "comment", str(p["number"]), "--body", "@dependabot rebase")
             mine.add(p["number"])
-            lines.append(f"#{p['number']} {age:.0f} d: rebase asked ({act}: {why})")
+            lines.append(f"#{p['number']} {age:.0f} d: rebase asked")
         else:
-            lines.append(f"#{p['number']} {age:.0f} d: rebase already asked this week ({act}: {why})")
+            lines.append(f"#{p['number']} {age:.0f} d: rebase already asked this week")
     done[week()] = sorted(mine)
     c.state["actions_outdated"] = sum(p.get("headRefName", "").startswith("dependabot/github_actions/") for p in c.prs())
     c.state["oldest_pr_days"] = max((age_days(p["createdAt"]) for p in c.prs()), default=0)
@@ -313,10 +308,10 @@ def part_scan(c: Ctx) -> dict:
 RUNNERS = {"python": part_python, "swift": part_swift, "support": part_support, "backlog": part_backlog, "scan": part_scan}
 
 
-def run_parts(root, rules: dict, gh, sh, *, only=PARTS, dry: bool = False, out=print) -> dict:
+def run_parts(root, rules: dict, gh, sh, *, only=PARTS, dry: bool = False, out=print, prs=None) -> dict:
     """{part: {status: ok|not run|off, counts, why, lines}}. `dry` reads and files nothing: each part is listed with what it would read."""
     st = load_state()
-    c = Ctx(root, rules, gh, sh, st, dry)
+    c = Ctx(root, rules, gh, sh, st, dry, prs)
     res = {}
     for name in only:
         if not dry and not c.cfg.get(name, False):
@@ -386,15 +381,24 @@ def scan_on(root) -> bool:
     return bool(f.is_file() and tomllib.loads(f.read_text()).get("deps", {}).get("scan", False))
 
 
-def run_on_lock_change(root, *, run=subprocess.run, out=lambda s: None) -> bool:
-    """The audit alone when a lock file differs from the last one seen (attempted, even when the scanner was not run: no retry every tick).
-    True when it ran."""
-    st = load_state()
+_STAMP: dict = {}  # root -> the (mtime_ns, size) of each lock file at the last look: a tick hashes only when one moved
+
+
+def lock_change_job(root, *, run=subprocess.run, out=lambda s: None):
+    """None when no lock file changed since the audit last saw them; else a callable that runs the audit alone and records what it saw
+    (attempted even when the scanner was not run: no retry every tick). The tick's check is a stat of three files."""
+    stamp = tuple((s.st_mtime_ns, s.st_size) if (s := (Path(root) / f).stat() if (Path(root) / f).is_file() else None) else None for f in LOCKS)
+    if _STAMP.get(str(root)) == stamp:
+        return None
     h = lock_hash(root)
-    if st.get("lock_seen") == h:
-        return False
-    run_parts(root, tomllib.loads((Path(root) / "harness.toml").read_text()), make_gh("gh", root, run), make_sh(run), only=("scan",), out=out)
-    st = load_state()
-    st["lock_seen"] = h
-    save_state(st)
-    return True
+    if load_state().get("lock_seen") == h:
+        _STAMP[str(root)] = stamp
+        return None
+
+    def audit():
+        run_parts(root, tomllib.loads((Path(root) / "harness.toml").read_text()), make_gh("gh", root, run), make_sh(run), only=("scan",), out=out)
+        st = load_state()
+        st["lock_seen"] = h
+        save_state(st)
+        _STAMP[str(root)] = stamp
+    return audit

@@ -130,7 +130,7 @@ def test_support_two_xcode_builds_is_an_alert_and_an_unread_runner_is_not_equal(
     assert res["counts"]["xcode_unread"] == 1 and res["counts"]["xcode_builds"] == 1 and any("air: not read" in x for x in res["lines"])
 
 
-def test_backlog_rebases_or_lands_once_and_alerts_once_a_day(root):
+def test_backlog_asks_a_rebase_once_and_alerts_once_a_day(root):
     def pr(n, d):
         return {"number": n, "title": "Bump x", "body": "Bumps x from 1.0 to 1.1", "headRefName": "dependabot/uv/x", "createdAt": iso(d), "url": "u"}
     world = World(prs=[pr(1, 9), pr(2, 8), pr(3, 2)])
@@ -138,7 +138,7 @@ def test_backlog_rebases_or_lands_once_and_alerts_once_a_day(root):
     assert res["counts"] == {"older_than_7_days": 2, "open": 3}
     assert len(ALERTS) == 1  # one alert for two pull requests
     go(root, world, only=("backlog",))
-    assert len(ALERTS) == 1 and len([c for c in world.calls if c[:2] == ("pr", "comment")]) == 2  # the same day: nothing asked or alerted again
+    assert len(ALERTS) == 1 and len([c for c in world.calls if c[:2] == ("pr", "comment")]) == 2 and not [c for c in world.calls if c[:2] == ("pr", "merge")]  # the same day: nothing asked or alerted again
     assert w.load_state()["oldest_pr_days"] > 8
 
 
@@ -157,9 +157,20 @@ def test_scan_finding_is_an_alert_and_one_issue(root):
 def test_scan_runs_again_when_a_lock_file_changes_and_only_then(root, monkeypatch):
     ran = []
     monkeypatch.setattr(w, "run_parts", lambda *a, **k: ran.append(k["only"]))
-    assert w.run_on_lock_change(root) is True and w.run_on_lock_change(root) is False
+    w._STAMP.clear()
+    job = w.lock_change_job(root)
+    assert job is not None and ran == []  # the tick only looks; the audit is the job's
+    job()
+    assert w.lock_change_job(root) is None and ran == [("scan",)]
     (root / w.LOCKS[0]).write_text("changed")
-    assert w.run_on_lock_change(root) is True and ran == [("scan",), ("scan",)]
+    assert w.lock_change_job(root) is not None
+
+
+def test_a_tick_hashes_nothing_while_the_lock_files_are_unmoved(root, monkeypatch):
+    w._STAMP.clear()
+    w.lock_change_job(root)()
+    monkeypatch.setattr(w, "lock_hash", lambda r: pytest.fail("hashed on a tick with no change"))
+    assert w.lock_change_job(root) is None
 
 
 def test_a_network_failure_is_not_run_with_the_reason_never_zero(root):
@@ -207,10 +218,16 @@ def test_console_panel_shows_last_run_counts_by_ecosystem_issues_and_oldest_age(
     assert 7 in p["issues"] and p["oldest_issue_days"] >= 4
 
 
-def test_the_loop_runs_the_audit_alone_on_a_lock_change_and_the_weekly_pass_waits(root):
+def test_the_loop_runs_the_audit_alone_in_its_own_thread_on_a_lock_change_and_the_weekly_pass_waits(root):
+    import threading
     ran = []
     procs = queue.Procs(start=None, alive=None, send=None, rebase=None, row=None, chain=None, landed=None, end_of=None, stop=None,
-                        deps=lambda: ran.append("weekly") or 0, deps_cfg=deps.load(root), deps_lock=lambda: ran.append("lock") or True)
+                        deps=lambda: ran.append("weekly") or 0, deps_cfg=deps.load(root),
+                        deps_lock=lambda: lambda: ran.append(("lock", threading.current_thread().name)))
     procs.now = lambda: datetime(2026, 11, 23, 10)
-    queue.deps_when_due(procs, None)
-    assert ran == ["lock"]
+    queue.BUILDS.clear()
+    queue.deps_when_due(procs, {})
+    for t in list(queue.BUILDS):
+        t.join(5)
+    queue.BUILDS.clear()
+    assert ran == [("lock", "deps")]
