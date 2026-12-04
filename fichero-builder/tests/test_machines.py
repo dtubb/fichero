@@ -95,6 +95,25 @@ def test_placement_is_lowest_running_over_declared_slots_then_load_per_core():
         assert machines.place(ms.values(), ROWS, "check", 1010.0)[0].name == "imac"
 
 
+def test_a_runner_declaring_no_slots_of_a_kind_is_never_placed_that_kind_and_is_named():
+    """A runner without Xcode declares build_slots = 0: a build never waits on it (take() would wait forever), it is named in why."""
+    doc = {**DOC, "machines": {**DOC["machines"], "imac": {**DOC["machines"]["imac"], "build_slots": 0}}}
+    ms = _ms(doc)
+    with machines.take(ms["m4air"], "build"):
+        m, why = machines.place(ms.values(), ROWS, "build", 1010.0)
+        assert m.name == "m4air" and "waits on m4air" in why and "imac declares no build slots" in why
+    only = {k: v for k, v in ms.items() if k != "m4air"}
+    m, why = machines.place(only.values(), ROWS, "build", 1010.0)
+    assert m is None and "imac declares no build slots" in why
+
+
+@pytest.mark.parametrize("bad", [-1, 1.5, "2", True])
+def test_a_negative_or_non_integer_slot_count_is_refused(bad):
+    doc = {**DOC, "machines": {**DOC["machines"], "imac": {**DOC["machines"]["imac"], "check_slots": bad}}}
+    with pytest.raises(ValueError, match=r"imac.*check_slots"):
+        machines.declared(doc)
+
+
 def test_a_runner_of_two_build_slots_runs_two_builds_and_a_third_waits_with_a_row():
     imac = _ms()["imac"]
     with machines.take(imac, "build", what="a"), machines.take(imac, "build", what="b"):

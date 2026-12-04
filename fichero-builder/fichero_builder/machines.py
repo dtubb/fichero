@@ -45,6 +45,8 @@ def declared(doc: dict) -> tuple[Machine, ...]:
             raise ValueError(f"[machines].{name}: role {e['role']!r} is not one of {ROLES}")
         if missing := [k for k in (*REQUIRED, *(("ssh",) if e["role"] == "runner" else ())) if k not in e]:
             raise ValueError(f"[machines].{name}: missing {', '.join(missing)}")
+        if bad := [k for k in ("check_slots", "build_slots", "checks_beside_build") if type(e[k]) is not int or e[k] < 0]:
+            raise ValueError(f"[machines].{name}: {', '.join(bad)} must be a whole number, 0 or more")
         out.append(Machine(name=name, role=e["role"], ssh=e.get("ssh", ""), spare=bool(e.get("spare", False)), **{k: e[k] for k in REQUIRED}))
     if not out:
         return ()
@@ -189,7 +191,7 @@ def _refused(m: Machine, row: dict | None, history, now: float) -> str:
 
 def place(machines, rows: dict, kind: str, now: float, history=(), exclude=(), land_load: float | None = None):
     """(machine, why) for a `kind` rung: the admitted runner with room and the lowest running / declared slots, ties by load / cores
-    of its row. A runner with no fresh row, unreachable, under min_free_gb or with swap grown over 5 min is skipped (named in why).
+    of its row. A runner that declares no slots of the kind, or with no fresh row, unreachable, under min_free_gb or with swap grown over 5 min is skipped (named in why).
     No runner with room: a check goes to the land Mac only when it is `spare`, has room and `land_load` (its load PER CORE) is under
     0.7; else to the least busy admitted runner, where take() waits. No runner admitted: (None, the reasons). Never a build on the
     land Mac."""
@@ -197,6 +199,9 @@ def place(machines, rows: dict, kind: str, now: float, history=(), exclude=(), l
     skipped, fit = [], []
     for m in ms:
         if m.role != "runner" or m.name in exclude:
+            continue
+        if not _slots(m, kind):  # take() would wait forever on it
+            skipped.append(f"{m.name} declares no {kind} slots")
             continue
         row = _row(m, rows, now)
         if why := _refused(m, row, history, now):
