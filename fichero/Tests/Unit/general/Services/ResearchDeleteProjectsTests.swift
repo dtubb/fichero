@@ -1,4 +1,5 @@
 @testable import Fichero
+import FicheroAPIClient
 import XCTest
 
 /// A failed project delete is shown, not swallowed (the same `error` surface a
