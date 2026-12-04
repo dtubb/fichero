@@ -330,6 +330,8 @@ def day_when_due(cfg: Cfg | None, r: Runners | None, now: datetime, alert: Calla
     daytime check still runs."""
     if cfg is None or r is None or r.day_check is None:
         return
+    if now.hour not in DAY_HOURS:
+        return
     rows = journal.read()
     if not (slot := day_slot(now, rows)) or running(journal.STATE) or night_open(rows, now) or day_check_open(rows, now):
         return
