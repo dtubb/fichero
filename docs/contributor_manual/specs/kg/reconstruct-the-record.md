@@ -224,7 +224,10 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
   shared context: overlapping dates, places in common, roles and co-occurring people, each named in the proposal's
   evidence with the stretch it came from. The work is one bounded query per block, never every pair
   (`kg/kg-store-and-query.md` section C). *Test (to write):* test_cross_archive_candidates.py (two archives of
-  made-up names: the shared-context pair outranks the same-name stranger).
+  made-up names: the shared-context pair outranks the same-name stranger). Built: `knowledge/cross_archive.py`
+  `candidates`, covered by that test (blocks by key, pairs across archives only, scores years within five, places,
+  roles and co-occurring people). Not built: the keys themselves (spelling, authority, transliteration) are supplied
+  by the caller, and no route or store query feeds it.
 - `record.link.same-as-joins-and-never-merges` — **[GAP]** (#5341 → #6984) an accepted cross-archive identity is a
   typed same-as link between two names that stay two records in their own archives. The neighbourhood, the tables
   and a path follow it and say they did; undoing it separates what it joined; a rejected pair is remembered. No
