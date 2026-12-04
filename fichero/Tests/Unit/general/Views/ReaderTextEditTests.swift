@@ -81,7 +81,7 @@ struct ReaderTextEditTests {
         #expect((json["readings"] as? [[String: Any]])?.first?["corrects_representation_id"] as? String == "r1")
     }
 
-    @Test("an edit across lines sends the person's words only: no machine fields, so the engine files it as the historian's correction (#6074)")
+    @Test("an edit across lines sends the person's words only, no machine fields: the historian's correction (#6074)")
     func batchReadingsCarryNoMachineFields() throws {
         let message = ReaderTextEdit.Message.editedMany(
             pageId: "p1", segmentId: "l1",
