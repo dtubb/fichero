@@ -79,6 +79,21 @@ def test_a_red_after_a_runner_change_is_retried_once_on_the_runner_that_is_back_
     assert row["first"] == "air:~/g" and row["retried"] == "imac:~/g" and row["ok"] is True
 
 
+
+def test_an_expected_red_on_base_runs_once_and_is_never_retried_on_a_second_runner(world, tmp_path):
+    """#6872: a base run's red is the expected result (the new test must fail on the old code): even after a runner change it is
+    never re-run elsewhere. The base runs start at the second runner (_runners_for_base): the Air runs it red, naming no test (a head
+    run's red like that is retried on the iMac as runner trouble)."""
+    ran, alerts, state = world
+    state["remote_res"] = {"air:~/g": RED}
+    check_tool.BASE_RUN[0] = True
+    try:
+        res = check_tool._run("pytest", ["x"], tmp_path, 5, CFG, remote=True)
+    finally:
+        check_tool.BASE_RUN[0] = False
+    assert res["ok"] is False and ran == ["air:~/g"], "one run"
+    assert not [r for r in journal.read() if r["event"] == "runner-retry"]
+
 def test_one_alert_per_outage_across_ladders_and_the_runner_back_answers_it(world, tmp_path):
     """speed batch 4 (manager 2026-11-03): 40 'unreachable' alerts in a day, one per ladder, while the iMac was off."""
     ran, alerts, state = world

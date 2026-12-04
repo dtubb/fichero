@@ -1033,8 +1033,9 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
             break
     if res is None:
         res = _local(name, argv, root, timeout_s, cfg, extra, cwd)
-    # the first choice did not run it, or its red names no test and no source error (#6589: runner trouble)
-    if runners and not res.get("ok") and (used != runners[0] or runner_trouble(res)) and _KEY[0] not in RED_STOOD:
+    # the first choice did not run it, or its red names no test and no source error (#6589: runner trouble); a base run's red is the
+    # expected result (the new test must fail on the old code) and is never re-run elsewhere (#6872)
+    if runners and not BASE_RUN[0] and not res.get("ok") and (used != runners[0] or runner_trouble(res)) and _KEY[0] not in RED_STOOD:
         for rem in runners:
             if rem == used:
                 continue
