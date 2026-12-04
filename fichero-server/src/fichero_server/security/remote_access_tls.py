@@ -250,7 +250,7 @@ def _generate_material(*, certificate_path: Path, key_path: Path, hosts: Sequenc
     if key_path.exists():
         private_key = serialization.load_pem_private_key(key_path.read_bytes(), password=None)
     else:
-        private_key = ec.generate_private_key(ec.SECP256R1())
+        private_key = ec.generate_private_key(ec.SECP384R1())
     subject = issuer = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, hosts[0])])
     certificate = (
         x509.CertificateBuilder()
@@ -261,7 +261,7 @@ def _generate_material(*, certificate_path: Path, key_path: Path, hosts: Sequenc
         .not_valid_before(datetime.now(timezone.utc) - timedelta(days=1))
         .not_valid_after(datetime.now(timezone.utc) + _MAX_CERT_AGE)
         .add_extension(_subject_alt_name(hosts), critical=False)
-        .sign(private_key, hashes.SHA256())
+        .sign(private_key, hashes.SHA384())
     )
 
     certificate_path.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
