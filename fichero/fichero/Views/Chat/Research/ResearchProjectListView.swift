@@ -117,10 +117,7 @@ struct ResearchProjectListView: View {
     }
 
     private func deleteProjects(_ projects: [ResearchProject]) async {
-        for project in projects {
-            try? await researchService.deleteProject(id: project.id)
-        }
-        let deletedIds = Set(projects.map(\.id))
+        let deletedIds = await researchService.deleteProjects(ids: projects.map(\.id))
         selectedProjectIds.subtract(deletedIds)
         researchService.selectedProjectId = selectedProjectIds.first
         projectsToDelete = []
