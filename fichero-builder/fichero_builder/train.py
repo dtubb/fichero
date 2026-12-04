@@ -544,6 +544,17 @@ def flaky_passed(since: float) -> None:
     _flaky_save(d)
 
 
+def swift_selection_label(sel: list[str] | None, files: list[str], cfg, contract: bool) -> str:
+    """The swift-tests rung row's `selection`: `no suite affected` for [] (0098c4a2's 5.2 s green read as a whole-suite pass),
+    `N suite(s)` for a list, `whole: <why>` for None."""
+    from fichero_builder import check_tool
+    if sel == []:
+        return "no suite affected"
+    if sel:
+        return f"{len(sel)} suite(s)"
+    return f"whole: {check_tool.swift_whole_why(files, cfg, contract) or f'more than {check_tool.SWIFT_SELECT_MAX} suites'}"
+
+
 def swift_judge(r: dict, out: str, base: str, target: str, run_base: Callable[[list[str]], dict]) -> tuple[bool, str, dict]:
     """A red swift-tests run on the candidate, judged on the base over the failing cases' suites ONLY (train-20261126-161601: no
     suite read from the names, the base re-ran the candidate's 296 suites for 865 s and the train timed out). No name read, a name
@@ -824,7 +835,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             types = check_tool.contract_types(repo, base, cand, files) if name == "swift-tests" else None
             sel = list(only) or (check_tool.swift_affected(tree, files, cfg, types) if name == "swift-tests" else None)
             if name == "swift-tests":
-                facts.last = {"selection": f"{len(sel)} suite(s)" if sel else f"whole: {check_tool.swift_whole_why(files, cfg, types is not None) or f'more than {check_tool.SWIFT_SELECT_MAX} suites'}"}
+                facts.last = {"selection": swift_selection_label(sel, files, cfg, types is not None)}
             if sel == []:
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, gui=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7)

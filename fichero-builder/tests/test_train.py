@@ -932,3 +932,13 @@ def test_a_check_that_did_not_run_is_held_not_red_for_every_rung(monkeypatch, tm
     monkeypatch.setattr(check_tool, "build", lambda *a, **k: {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: no runner image"})
     ok, out = rung("build", head)
     assert ok is None and "NOT RUN" in out
+
+
+def test_an_empty_swift_selection_is_labelled_no_suite_affected():
+    """The 5.2 s green swift-tests rung on 0098c4a2 read `whole: more than 150 suites` in the journal: no suite was affected."""
+    from fichero_builder import check_tool
+    cfg = check_tool.Config(swift_test_target="FicheroTests", swift_test_dir="fichero/Tests/Unit")
+    assert train.swift_selection_label([], ["fichero/fichero/A.swift"], cfg, False) == "no suite affected"
+    assert train.swift_selection_label(["FicheroTests/A", "FicheroTests/B"], [], cfg, False) == "2 suite(s)"
+    assert train.swift_selection_label(None, ["fichero/fichero/A.swift"], cfg, False) == "whole: more than 150 suites"
+    assert train.swift_selection_label(None, [], check_tool.Config(), False).startswith("whole: no [check].swift_test_target")
