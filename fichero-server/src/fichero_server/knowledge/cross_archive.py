@@ -12,7 +12,10 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from itertools import combinations
 
+from fichero_server.training.calibration import band_of
+
 YEAR_WINDOW = 5
+UNMEASURED = "reading not yet measured"
 WEIGHTS = {"year": 1.0, "place": 2.0, "role": 1.0, "person": 2.0}
 
 
@@ -26,6 +29,17 @@ class ArchiveName:
     places: dict[str, str] = field(default_factory=dict)
     roles: dict[str, str] = field(default_factory=dict)
     people: dict[str, str] = field(default_factory=dict)
+    #: Calibrated probability of each word the name was read from (None: a word not read). None: the hand has no fit.
+    words: tuple[float | None, ...] | None = None
+
+
+def cap_by_reading(confidence: float, words: tuple[float | None, ...] | None) -> dict:
+    """A name's or statement's confidence, never above the lowest calibrated probability of the words it rests on
+    (`record.confidence.capped-by-the-reading`). A word not read caps it at 0. With no fit for the hand, or no words, the
+    figure is returned as it is and marked `UNMEASURED`; nothing exempts it from a threshold."""
+    if not words:
+        return {"confidence": confidence, "reading": UNMEASURED}
+    return {"confidence": min([confidence] + [0.0 if w is None else w for w in words]), "reading": "capped"}
 
 
 def block(names: list[ArchiveName]) -> dict[str, list[ArchiveName]]:
@@ -53,7 +67,25 @@ def score_pair(a: ArchiveName, b: ArchiveName) -> dict:
     return {"a": (a.archive, a.record_id), "b": (b.archive, b.record_id), "score": score, "evidence": evidence}
 
 
+def sure_enough(name: ArchiveName) -> bool:
+    """False when a word the name was read from is in the unsure or not-read band. A hand with no fit (`words` None)
+    cannot be judged and stays in."""
+    return name.words is None or all(band_of(w) != "unsure" and w is not None for w in name.words)
+
+
+def search_terms(names: list[ArchiveName]) -> list[str]:
+    """The spellings that may seed a search (`record.confidence.unsure-readings-seed-nothing`), sorted."""
+    return sorted({n.name for n in names if sure_enough(n)})
+
+
+def proposals(names: list[ArchiveName]) -> dict:
+    """The candidate list and how many names were left out because of their reading."""
+    kept = [n for n in names if sure_enough(n)]
+    return {"candidates": candidates(kept), "left_out": len(names) - len(kept)}
+
+
 def candidates(names: list[ArchiveName]) -> list[dict]:
+    names = [n for n in names if sure_enough(n)]
     seen: set[frozenset] = set()
     out = []
     for members in block(names).values():
