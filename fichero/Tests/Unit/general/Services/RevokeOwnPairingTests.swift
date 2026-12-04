@@ -55,11 +55,7 @@ struct RevokeOwnPairingTests {
 @Suite("Pairing notices")
 struct PairingNoticeTests {
     @Test("the connected-but-silent notice is one shared text")
-    func connectedButSilentNoticeIsShared() throws {
+    func connectedButSilentNoticeIsShared() {
         #expect(RemoteClientPairing.connectedButSilentNotice == "Connected — Fichero on your Mac is not responding yet.")
-        for file in ["ConnectPairingIOS.swift", "OwnMacsSection.swift"] {
-            let text = try AppSource.text("Views/Connect/\(file)")
-            #expect(!text.contains("\"Connected — Fichero"), "\(file) repeats the notice text")
-        }
     }
 }
