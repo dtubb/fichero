@@ -1350,12 +1350,16 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   the other steps go on. Perf stays report-only: its row names the train and the steps whose diff touches the measured
   paths, and sends none back. With the train off both run per step, as before. Tests: `fichero-builder/tests/test_security_rung.py::test_with_the_train_on_a_step_runs_only_the_added_line_lints_and_a_scanner_finding_goes_to_the_step_that_added_the_line`, `fichero-builder/tests/test_perf_rung.py::test_with_the_train_on_perf_runs_once_on_the_candidate_and_sends_no_step_back`.
   Serves: reliable, fast.
+  Note (2026-12-03): `local.tip.watch-runs-everything` takes the scanners and perf from the train on the day the watch
+  is on and has caught a seeded break, and not before.
 - `local.train.red-goes-to-its-step` [OK] (#6589; built 2026-11-26; hosted CI's red cases go through the same search, as whole-tests) — a train red at whole-tests or guards on cases or guards that are
   green on its base is searched like `local.train.swift-search-not-bisect`, never bisected by prefix: each step whose
   diff touches the failing test's directory, its `[check.whole_tests]` prefix or the guard's inputs, newest first, runs
   alone on the land branch with only those cases or guards, and the first that fails one is sent back with their
   output; the rest go on. When none fails alone (two steps break it only together) the newest such step goes back with
   the output and the names of the others. Tests: `fichero-builder/tests/test_train.py::test_a_whole_tests_red_searches_the_steps_that_touch_it_with_only_the_failing_cases_and_sends_one_back`, `fichero-builder/tests/test_train.py::test_a_red_only_two_steps_make_together_sends_the_newest_back_naming_the_other`, `fichero-builder/tests/test_train.py::test_hosted_ci_red_cases_are_searched_on_the_local_runners_among_the_cleared_steps`. Serves: reliable.
+  Note (2026-12-03): the whole-tests and guards search holds the lane while it runs;
+  `local.train.red-is-proven-off-the-lane` replaces it when that line is built. The status here is unchanged until then.
 - `local.train.rungs-side-by-side` [OK] (#6589; built 2026-11-26; on with [train].side_by_side (default false); the unit tier runs in the Python chain too; both chains share the build runner's slots, not one runner each) — a train's rungs that need no Xcode build (whole-tests, guards,
   security, perf) start when the candidate is made and run while the build and the Swift tests run, each on a free
   runner; the train's wall time is the longest chain, not the sum (with the setting off the two chains still run, one after the other, each to its own first red, and every chain's red is searched for its step, so a guards or whole-tests red never hides behind a Swift red; nothing lands over any chain's red), and `local.train.time-limit` holds over all of
@@ -1441,12 +1445,18 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   time, and a red of six costs at most four more runs). After a train that is red, unresolved or timed out, `size` is
   halved (never under 1); after a green train it doubles, up to `max_steps`. The train's journal row carries `size`
   and the number left waiting. Tests: `fichero-builder/tests/test_train_queue.py::test_a_train_takes_at_most_size_steps_in_order_and_the_rest_wait`, `fichero-builder/tests/test_train_queue.py::test_the_train_size_and_the_last_results_survive_a_restart`, `fichero-builder/tests/test_train_queue.py::test_size_halves_after_a_red_train_and_doubles_after_a_green_one_up_to_max_steps`, `fichero-builder/tests/test_train_queue.py::test_a_red_train_halves_the_next_ones_size`. Serves: reliable, fast.
+  Not built (2026-12-03, #6589): a floor. The size is never under min(4, the waiting steps not named in a red since
+  their head changed); on 2026-12-03 it sat at 1 with 20 green steps waiting. Test: owed, in the builder's train queue
+  tests (two reds, then six clean steps waiting: the next train takes four).
 - `local.train.second-train-on-the-first` [OK] (#6589; built 2026-11-26; the free build runner is the build lock's state (local.train.build-lock-first); the last five results are kept in the state dir with the size; it stops at its next run once the first train fails) — with `[train].overlap = 2` (default 1: one train at a time, as
   built) a second train starts while one runs when `[train].min_steps` steps wait, a runner for the Xcode build is
   free, and at least 4 of the last 5 trains were green. Its base is the first train's candidate. When the first lands
   every step, the second's result stands and it lands after it; when the first sends a step back or ends any other way,
   the second is cancelled with one `train` row `cancelled: its base did not land` and its steps wait again, sent back
   to no worker. Never more than two. Tests: `fichero-builder/tests/test_train_queue.py::test_a_second_train_runs_on_the_firsts_candidate_and_lands_after_it`, `fichero-builder/tests/test_train.py::test_a_second_train_stops_at_its_next_run_once_its_base_train_failed`, `fichero-builder/tests/test_train_queue.py::test_when_the_first_train_sends_a_step_back_the_second_is_cancelled_and_its_steps_wait_again`, `fichero-builder/tests/test_train_queue.py::test_no_second_train_starts_unless_four_of_the_last_five_were_green`. Serves: fast.
+  Not built (2026-12-03, #6589): the rule counts per area once `local.train.areas-run-at-once` is on (4 of that area's
+  last 5 green), and a depth past two is built only if an area holds 4 of 5 green and still queues. The gate is not
+  lowered to raise the rate: at a 27% green share a second train is cancelled three times in four.
 - `local.train.speculative-cancel-is-no-result` [OK] (#6589; speed idea 4; built 2026-12-02) — a second train cancelled because its
   base did not land (`local.train.second-train-on-the-first`) is not a train result: it adds nothing to the last five results
   that `local.train.due-follows-the-green-share` reads and leaves the size of `local.train.size-follows-the-last-result`, so
@@ -1597,6 +1607,8 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   one step is the culprit, then once over the rest. One culprit's search never exceeds ceil(log2(n)) + 1 extra runs. A rest that
   is still red is searched again, at most 3 searches a train (`MAX_SEARCHES`), so a second culprit goes back in the same train;
   a rest still red after the third lands nothing and waits again as `unresolved`. The culprit goes back to its lane with the failing rung's output.
+  Note (2026-12-03): the prefix bisect holds the lane while it runs; `local.train.red-is-proven-off-the-lane` replaces it
+  when that line is built. The status here is unchanged until then.
 - `local.train.swift-tests-against-base` [OK] (#6589, #7095; built 2026-11-26) — the train's swift-tests rung is judged like
   red-on-base: when a candidate's Swift tests fail naming cases, the train's base runs them once per base sha (kept as
   `swift-base-<sha>.json` in the state dir), and the candidate is red only for the cases that fail on it and pass on the base; a
@@ -1634,6 +1646,8 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   one alert, never a runner failure and never retried. Tests:
   `fichero-builder/tests/test_speed_tests.py::test_every_only_testing_value_is_target_slash_suite_even_from_case_names`,
   `fichero-builder/tests/test_speed_tests.py::test_a_selector_the_test_plan_lacks_is_one_builder_error_alert_and_never_a_runner_retry`.
+  Note (2026-12-03): the Swift search holds the lane while it runs; `local.train.red-is-proven-off-the-lane` replaces it
+  when that line is built. The status here is unchanged until then.
 - `local.train.swift-affected-suites` [OK] (#6589; built 2026-11-26) — with `[check].swift_test_target` and `[check].swift_test_dir`
   set (unset: the whole suite, as before), the train's swift-tests run only the suites its Swift diff can affect: a changed test
   file's own suites, and for any other changed Swift file the test files named after its type or naming it; a changed non-Swift
@@ -5350,6 +5364,9 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `[queue] workers` as before. Tests:
   `fichero-builder/tests/test_loop_lane_set.py::test_writers_follow_the_checks_inside_lanes_max_and_the_day_cap_one_row_per_change`,
   `fichero-builder/tests/test_loop_lane_set.py::test_writers_go_down_on_swap_and_load_never_under_lanes_min_and_each_row_names_its_reason`.
+  Not built (2026-12-03, #6589): the steps waiting for a train count as waiting too, so the writers follow the landing
+  rate and not only the check slots: workers finished up to 9 steps an hour while 1.46 landed, and every waiting step
+  rebases. Test: owed, in the builder's lane-set tests (20 steps in state `train` move the writers down).
 - `local.flow.one-router` [OK] (#6589; built 2026-12-01; the manager's msg-6 and msg-7 2026-12-01) — one function,
   `check_tool.where`, decides where a command runs, and `check_tool.route` writes one `route` row per decision (kind,
   command, where, heavy, why). A light command (one test file, ruff, git) runs in place. A heavy one (swift build or test,
