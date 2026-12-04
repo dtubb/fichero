@@ -72,7 +72,9 @@ def _spy_chat(monkeypatch, project):
 
     monkeypatch.setattr(graph_rag.GraphAwareRetriever, "retrieve", retrieve)
     monkeypatch.setattr(chat, "_get_langchain_llm", lambda *a, **k: object())
-    monkeypatch.setattr(chat, "_chat_config", lambda *a, **k: None)
+    from fichero_server.llm import LLMConfig
+
+    monkeypatch.setattr(chat, "_chat_config", lambda *a, **k: LLMConfig(provider="apple", model="apple-intelligence"))
     monkeypatch.setattr(chat, "_ask", ask)
     monkeypatch.setattr(chat, "_chat_tools_enabled", lambda: False)
     return seen
