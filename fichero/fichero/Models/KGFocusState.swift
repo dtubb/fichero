@@ -29,6 +29,41 @@ final class KGFocusState {
         graphRevealRequestToken &+= 1
     }
 
+    /// Entities focused so far, oldest first, and the one shown now. Back and
+    /// Forward move ``historyIndex`` without recording; a new focus drops what
+    /// was ahead of it.
+    private(set) var focusHistory: [String] = []
+    private(set) var historyIndex = -1
+    var canGoBack: Bool { historyIndex > 0 }
+    var canGoForward: Bool { historyIndex >= 0 && historyIndex < focusHistory.count - 1 }
+
+    func goBack() {
+        guard canGoBack else { return }
+        historyIndex -= 1
+        applyHistoryEntry()
+    }
+
+    func goForward() {
+        guard canGoForward else { return }
+        historyIndex += 1
+        applyHistoryEntry()
+    }
+
+    private func applyHistoryEntry() {
+        let entityId = focusHistory[historyIndex]
+        focusedEntityId = entityId
+        focusedClaimId = nil
+        sourceDocumentId = nil
+        sourcePageLabel = nil
+    }
+
+    private func recordInHistory(_ entityId: String) {
+        if historyIndex >= 0, focusHistory[historyIndex] == entityId { return }
+        focusHistory.removeSubrange((historyIndex + 1)...)
+        focusHistory.append(entityId)
+        historyIndex = focusHistory.count - 1
+    }
+
     func focusEntity(
         entityId: String?,
         sourceDocumentId: String? = nil,
@@ -39,6 +74,7 @@ final class KGFocusState {
             || self.sourceDocumentId != sourceDocumentId
             || self.sourcePageLabel != sourcePageLabel
         else { return }
+        if let entityId { recordInHistory(entityId) }
         focusedEntityId = entityId
         focusedClaimId = nil
         self.sourceDocumentId = sourceDocumentId

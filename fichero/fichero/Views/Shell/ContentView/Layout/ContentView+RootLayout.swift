@@ -612,13 +612,17 @@ extension ContentView {
             .onChange(of: kgFocusState.sourcePageLabel) { _, _ in
                 handleKGFocusChanged()
             }
-            // "Show in Graph" from the inspector reveals the entity in the
-            // library-wide Entities table (#4705 increment 3: the KG sidebar
-            // mode/force-graph retired). The focus is already set by
-            // requestGraphReveal; we just navigate there.
+            // "Show in Graph" from the inspector shows the Reader's Graph lens, focused on the
+            // entity (requestGraphReveal set the focus). With no reading pane it opens the
+            // library-wide Entities table.
             .onChange(of: kgFocusState.graphRevealRequestToken) { _, _ in
-                sidebarMode = .library
-                sidebarSelectionState.selectedItemId = "entities-browser"
+                switch GraphRevealTarget.target(readingLeaves: activePaneList.leafIDs(of: .reading)) {
+                case .readerGraph(let leaf):
+                    windowState.paneViewRequests.byLeaf[leaf] = ReaderLens.graph.rawValue
+                case .entitiesTable:
+                    sidebarMode = .library
+                    sidebarSelectionState.selectedItemId = "entities-browser"
+                }
             }
             .onChange(of: viewDisplayMode) { _, newMode in
                 handleViewDisplayModeChange(newMode)
