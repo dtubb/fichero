@@ -139,7 +139,7 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
     try:
         res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side, resume, on_progress,
                          touches_app)
-        if any(r.get("name") == "swift-tests" and r.get("phase") == "train" for r in res.rungs):
+        if any(r.get("name") == "swift-tests" and r.get("phase") == "train" and not r.get("held") for r in res.rungs):  # it ran cases
             flaky_passed(t0)
         return res
     except OutOfTime as e:

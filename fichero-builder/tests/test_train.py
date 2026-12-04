@@ -1027,6 +1027,10 @@ def test_a_wide_swift_red_with_no_suite_read_runs_the_same_selection_once_on_the
 def test_a_mixed_train_whose_swift_rung_is_not_run_lands_the_rest_after_its_rungs_rerun_and_names_the_aside(tmp_path, monkeypatch):
     """dev-workflows.check.swift-tests-command (2026-12-04 09:39-12:19: six trains cancelled on a Swift NOT RUN, nothing landed, while
     most of their steps changed no app path): the app steps are set aside, the rest lands after its non-Swift rungs re-ran on it."""
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    train._flaky_save({"FicheroTests/A/a()": {"failed_at": 0, "passes": 2}})
+    flaky = train._flaky_file().read_text()
     runs = []
 
     def go(unit_red=(), app="a", heads="abc"):
@@ -1044,14 +1048,14 @@ def test_a_mixed_train_whose_swift_rung_is_not_run_lands_the_rest_after_its_rung
     assert (r.result, r.landed, r.again, r.aside, r.back, r.candidate) == ("green", ["l/b", "l/c"], ["l/a"], ["l/a"], {}, "b+c")
     assert runs == [("build", "a+b+c"), ("swift-tests", "a+b+c"), ("guards", "b+c"), ("unit", "b+c")], "no Swift rung on the rest"
     assert any("set aside" in x and "l/a" in x for x in r.bisect)
+    assert train._flaky_file().read_text() == flaky, "no Swift case ran: no flaky case passed one more train"
     r = go(unit_red={"b+c"})
     assert (r.result, r.landed, r.again, r.aside, r.back) == ("unresolved", [], ["l/a", "l/b", "l/c"], ["l/a"], {}), "red on the rest: all wait"
     r = go(app="abc")
     assert (r.result, r.landed, r.again, r.aside) == ("cancelled", [], ["l/a", "l/b", "l/c"], []), "every step an app step: cancelled as before"
     # the queue: the train row names the aside; the size memory and the recent results are untouched
     from test_train_queue import Trained
-    from fichero_builder import journal, queue
-    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    from fichero_builder import queue
     (tmp_path / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n')
     monkeypatch.setattr(queue, "TRAIN_SIZE", [3])
     monkeypatch.setattr(queue, "RECENT", ["red"])
