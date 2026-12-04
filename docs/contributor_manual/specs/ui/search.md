@@ -763,11 +763,11 @@ The two indexes are fast; nearly all of the time is what is done around them.
   Built: the scan a zero-hit word or a fuzzy search falls back to reads the passage text and metadata
   columns and no vector column; pinned: `fichero-server/tests/unit/search/test_zero_hit_query_reads_no_vectors.py`.
   Not built: the cases the scan serves are not in the index, so the scan still reads every passage's text.
-- `search.scale.vector-index-when-large` — **[GAP]** (#1833, → #6793) scanning every vector is right
+- `search.scale.vector-index-when-large` — **[PARTIAL]** (#1833, → #6793) scanning every vector is right
   at these sizes (214 ms for 296,458 rows) and exact. Past about 500,000 rows the table gets an
   approximate index, rebuilt when a tenth of the rows are new, and vectors are kept at half or quarter
   size (the int8 switch exists and is off). Not needed before the fixes above. Test to write:
-  test_vector_index_built_past_threshold.py in `fichero-server/tests/unit/db/`.
+  test_vector_index_built_past_threshold.py in `fichero-server/tests/unit/db/`. *Built:* `Database._ensure_vector_index` (called by `search_vectors`) builds an IVF_PQ index at 500,000 rows and again when more than a tenth of the rows are not in it; the index keeps each 16 dimensions as one byte. The int8 switch is unchanged. Not built: a background build (it runs inside the search that finds it due) and the 500,000-row perf test. Pinned at a lowered threshold by `fichero-server/tests/unit/db/test_vector_index_built_past_threshold.py`.
 - `search.adopt.keyword-now-meaning-when-ready` — **[GAP]** (#4302, → #6794) adopt: keyword results
   are shown at once and the pages found by meaning join when the model has loaded (7.5 s after an idle
   spell on the M1), instead of the whole search waiting; and a search never unloads a running reader.
