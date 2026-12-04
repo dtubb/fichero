@@ -1611,10 +1611,23 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `fichero-builder/tests/test_speed_tests.py::test_test_execute_failed_with_failing_cases_is_a_test_failure_naming_them_never_not_run`.
   Built 2026-12-02 (#7196): each kept base run records the suites it ran (`swift-base-<sha>-<selection>.json`); a later batch on the same base whose suites those runs cover reads their failing cases and runs no base.
   A whole-plan run is judged the same way (train-20261126-192626: xcodebuild's `Failing tests:` list says `Suite.case()`, no suite
-  was read, and the base never ran); with no suite read the base is never run and the red says `no case names, see tail`; the
+  was read, and the base never ran); with no suite read the base never runs the failing cases and the red says `no case names, see tail`; the
   lines that name the new cases are never cut from the rung's output. Tests:
   `fichero-builder/tests/test_train.py::test_a_whole_plan_swift_red_is_judged_on_the_bases_failing_suites_and_searched_never_bisected`,
   `fichero-builder/tests/test_train.py::test_a_swift_red_with_no_suite_read_from_its_names_never_runs_the_base`.
+  Built 2026-12-03 (train-20261203-214318: 126 suites selected, 475 names none of which read as a suite, the red stood unjudged and the
+  step was sent back, though no wide selection had passed on the base): when no suite is read from the names, or the run ended early,
+  the base runs the candidate's SAME selection once, when that selection is a list of at most 150 suites (never the whole plan, never
+  more suites than the candidate's) and the train's time left is more than the candidate's run took. Red there too is a base red: its
+  cases go to `base-reds.json`, no step is sent back, the train's result is `unresolved` and its size is unchanged. Green there: the
+  red stands and is searched as before. A base that could not run judges nothing. Test:
+  `fichero-builder/tests/test_train.py::test_a_wide_swift_red_with_no_suite_read_runs_the_same_selection_once_on_the_base_and_a_base_red_sends_no_step_back`.
+  A Swift run that ended early (more suites selected than Swift Testing's run line says ran, or more failing names than issues)
+  says so in the rung row: `selected`, `ran`, `cut_at_s`, `never_ran`. Only the cases that ran and failed (a `✘ Test ... failed`
+  or XCTest `Test Case '...' failed` line) count as `failures`; the other named cases never ran, and a run where more cases never
+  ran than ran is NOT RUN. Every `swift-tests` check row carries the `runner` it ran on. Tests:
+  `fichero-builder/tests/test_speed_tests.py::test_a_swift_run_cut_early_counts_only_the_cases_that_ran_and_says_selected_ran_and_cut_at`,
+  `fichero-builder/tests/test_speed_tests.py::test_the_swift_tests_check_row_names_its_runner`.
 - `local.train.swift-search-not-bisect` [OK] (#6589; built 2026-11-26; owner 2026-11-26: an 88-minute merge is not acceptable) — a
   train red at swift-tests on cases that pass on its base is never bisected by prefixes: each step that touches Swift, newest
   first, runs alone on the land branch with only those cases (`-only-testing`), and the first that fails one is sent back naming
@@ -1638,7 +1651,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   set (unset: the whole suite, as before), the train's swift-tests run only the suites its Swift diff can affect: a changed test
   file's own suites, and for any other changed Swift file the test files named after its type or naming it; a changed non-Swift
   build input (other than the project file, file lists, docs), or more than 150 suites (296 suites cost what the whole plan did), runs the whole suite; no affected suite is
-  green with that said. The base judge runs the same selection, kept per selection. The nightly runs the whole suite. The build for
+  green with that said, and its row's `selection` says `no suite affected`, never `whole` (test: `fichero-builder/tests/test_train.py::test_an_empty_swift_selection_is_labelled_no_suite_affected`). The base judge runs the same selection, kept per selection. The nightly runs the whole suite. The build for
   testing stays incremental in the runner's one kept DerivedData (`<gate>/derived`, never wiped per tree). Tests:
   `fichero-builder/tests/test_speed_tests.py::test_swift_affected_picks_the_suites_a_changed_type_can_reach_and_falls_back_to_everything`,
   `::test_a_second_build_reuses_the_same_derived_dir_and_never_a_fresh_one`,
