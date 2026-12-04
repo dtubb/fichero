@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import contextvars
+import json
 from dataclasses import dataclass
 import logging
 import math
@@ -37,9 +38,14 @@ _EMBED_SLICE = 64
 
 #: What a change of embedding model is estimated with (`embedding_change_plan`): a passage is about this many characters
 #: (`split_text_passages`), and a model reads about this many passages a second on an Apple-silicon Mac (an estimate, said
-#: as one; the run's own progress is the measure).
+#: as one). These are the rates measured on the 8 GB M1 at the engine's background priority (bge-m3: 0.6 to 1.6 a second);
+#: once a bulk call has embedded on this machine, `embed_rate.json` in the package holds its rate and replaces these.
+#: ponytail: e5-large was not measured; it takes bge-m3's figure until it is.
 EMBED_PASSAGE_CHARS = 432
-EMBED_PASSAGES_PER_SECOND = {"BAAI/bge-m3": 6.0, "intfloat/multilingual-e5-large": 10.0, "": 6.0}
+EMBED_PASSAGES_PER_SECOND = {"BAAI/bge-m3": 1.0, "intfloat/multilingual-e5-large": 1.0, "": 1.0}
+#: A call with fewer passages than this is a query or a single page, not a measure of bulk speed.
+EMBED_RATE_MIN_PASSAGES = 8
+EMBED_RATE_FILE = "embed_rate.json"
 
 # Default embedding model (FastEmbed - no scikit-learn dependency).
 #
@@ -1191,6 +1197,29 @@ class DatabaseEmbeddingMixin:
                 on_progress(min(start + batch_size, total), total)
         return embedded
 
+    def _kept_embed_rate(self, model_name: str) -> float | None:
+        """The passages a second this machine measured for `model_name` at its last bulk run, or None."""
+        try:
+            rate = json.loads((Path(str(self.path)).parent / EMBED_RATE_FILE).read_text(encoding="utf-8")).get(model_name)
+        except (OSError, ValueError, AttributeError):
+            return None
+        return float(rate) if isinstance(rate, (int, float)) and rate > 0 else None
+
+    def _record_embed_rate(self, model_name: str, passages: int, seconds: float) -> None:
+        """Keep the rate of a bulk call (`EMBED_RATE_MIN_PASSAGES` or more passages) for the next estimate."""
+        if passages < EMBED_RATE_MIN_PASSAGES or seconds <= 0:
+            return
+        from fichero_server.core.atomic_json import write_json_atomic
+
+        path = Path(str(self.path)).parent / EMBED_RATE_FILE
+        try:
+            kept = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            kept = {}
+        kept = kept if isinstance(kept, dict) else {}
+        kept[model_name] = round(passages / seconds, 3)
+        write_json_atomic(path, kept)
+
     def embedding_change_plan(self, to_model: str) -> dict[str, Any]:
         """What changing the project's embedding model would do, said before anything runs (#6122): the pages, entities and
         claims to embed again, a time estimate, and the cost (none: the model runs on this Mac)."""
@@ -1204,7 +1233,9 @@ class DatabaseEmbeddingMixin:
         pages = sum(1 for text in texts if text)
         passages = sum(max(1, len(text) // EMBED_PASSAGE_CHARS) for text in texts if text)
         entities, claims = len(self.all(KnowledgeEntity)), len(self.all(KnowledgeClaim))
-        rate = EMBED_PASSAGES_PER_SECOND.get(target.source_model_name, EMBED_PASSAGES_PER_SECOND[""])
+        rate = self._kept_embed_rate(target.source_model_name) or EMBED_PASSAGES_PER_SECOND.get(
+            target.source_model_name, EMBED_PASSAGES_PER_SECOND[""]
+        )
         return {
             "from_model": self._get_embedding_space().source_model_name, "to_model": target.source_model_name,
             "same": target == self._get_embedding_space(),
@@ -1409,9 +1440,12 @@ class DatabaseEmbeddingMixin:
         # forever. Two derivative workers doubled it. Same vectors out, same
         # order; only the peak is capped.)
         embeddings: list = []
+        started = time.monotonic()
         with leased_embedder(*self._embedder) as embedder:
             for start in range(0, len(formatted), _EMBED_SLICE):
                 embeddings.extend(embedder.embed(formatted[start : start + _EMBED_SLICE]))
+        if role == "passage":
+            self._record_embed_rate(model_name, len(formatted), time.monotonic() - started)
         return [_l2_normalize(_vector_to_list(e)) for e in embeddings]
 
     async def _embed_text_async(
