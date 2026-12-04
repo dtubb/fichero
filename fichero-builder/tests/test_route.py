@@ -162,7 +162,12 @@ def test_a_swift_test_run_goes_only_to_a_runner_whose_own_user_has_an_unlocked_g
     out = {"text": b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1\n"}
     monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
     row = check_tool.probe_runner("m4:~/g")
-    assert row["reachable"] and row["gui"] is False and "console user other" in row["gui_why"]
+    assert row["reachable"] and row["gui"] is True and "console user other" in row["gui_why"], \
+        "2026-12-03: a fast-switched background session of the ssh user is usable (the iMac ran 5,240 tests so)"
+    out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1 0\n"
+    assert check_tool.probe_runner("m4:~/g")["gui"] is False, "the ssh user has no GUI session at all (the Pro's fichero-worker)"
+    out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1 1\n"
+    assert check_tool.probe_runner("m4:~/g")["gui"] is True
     out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nowner owner 1\n"
     assert check_tool.probe_runner("m4:~/g")["gui"] is False, "the console is the ssh user's, but its screen is locked"
     out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nowner owner 0\n"
@@ -184,7 +189,8 @@ def test_a_swift_test_run_goes_only_to_a_runner_whose_own_user_has_an_unlocked_g
     cfg = replace(THREE, build_remote="m4:~/g", build_remotes=("m4:~/g", "air:~/g", "imac:~/g", "local"), swift_tests=("xcode" + "build",))
     routed = check_tool.routed(cfg, cfg.swift_tests, "swift-tests", gui=True)
     assert routed.build_remote == "imac:~/g"
-    assert check_tool._build_hosts(routed) == ("imac:~/g", "air:~/g", "local"), "the pick first; a runner whose row says locked is dropped"
+    assert check_tool._build_hosts(routed) == ("imac:~/g", "air:~/g"), \
+        "the pick first; a runner whose row says locked is dropped; \"local\" never while a runner is named (owner 2026-12-03)"
     assert check_tool.other_runner(routed) == "air:~/g", "the retry after one NOT RUN is the next Mac, never the same one"
     assert check_tool.other_runner(replace(cfg, build_remote="air:~/g")) == "m4:~/g", "the next one in the list that is not build_remote"
     assert [r for r in journal.read() if r["event"] == "route"][-1]["gui"] is True

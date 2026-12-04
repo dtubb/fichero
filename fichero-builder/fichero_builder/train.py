@@ -814,7 +814,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, gui=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7)
             r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
                  else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.unit(tree, files, cfg, everything=True))
-            if name == "swift-tests" and r.get("not_run") and "could not run the tests" in (r.get("stdout_tail") or ""):
+            if name == "swift-tests" and r.get("not_run") and scfg.build_remote and "could not run the tests" in (r.get("stdout_tail") or ""):
                 other = check_tool.other_runner(scfg)  # train-20261126-192626: one NOT RUN in the search ended the train; once more elsewhere
                 journal.append("train", id=tid, state="swift-not-run-retry", runner=other, detail=(r.get("stdout_tail") or "")[:200])
                 r = check_tool.swift_tests(tree, replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=()), sel or (), left())
@@ -824,6 +824,9 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 check_tool.drop_tree(repo, tree)
         if r.get("runner_down"):  # every build runner is unreachable: the train is held, never red (`ok` None says so)
             return None, r.get("held") or "no build runner reachable"
+        if name == "swift-tests" and r.get("not_run"):  # 2026-12-03: a Swift run that ran no case (no runner fits, the host could not
+            # launch, 0 tests) holds the train after its one retry elsewhere: no step is sent back, the train's size is unchanged
+            return None, r.get("stdout_tail") or "swift-tests not run"
         row = (r.get("results") or [{}])[0]
         out = (r.get("stdout_tail") or row.get("errors") or row.get("stdout_tail") or "")[-3000:]
         if name == "swift-tests" and not r.get("ok") and not r.get("not_run"):

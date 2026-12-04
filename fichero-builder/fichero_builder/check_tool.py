@@ -627,16 +627,18 @@ vm_stat | awk '/page size/ {ps=$8} /Pages (free|inactive|speculative)/ {sub(/\./
 df -g BASE | awk 'NR>1 {print $4}'
 df -g /tmp | awk 'NR>1 {print $4}'
 sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'
-echo $(stat -f %Su /dev/console) $(id -un) $(ioreg -n Root -d1 | grep -c 'CGSSessionScreenIsLocked.=Yes')
+echo $(stat -f %Su /dev/console) $(id -un) $(ioreg -n Root -d1 | grep -c 'CGSSessionScreenIsLocked.=Yes') $(launchctl print gui/$(id -u) >/dev/null 2>&1 && echo 1 || echo 0)
 """  # ponytail: no `"` before the closing triple quote: Python would take it as the string's end (2026-12-03 every runner unreachable)
 TMP_MIN_FREE_GB = 1.0  # the runner's own /tmp (pytest writes there); the gate dir's floor is [check].remote_min_free_gb
 
 
 def probe_runner(remote: str) -> dict:
     """One `runner` row's facts for a [check].remote entry: reachable, cores, 1-minute load, free memory, free disk of the gate dir
-    and of /tmp (GiB), swap in use (GiB, and in MB for the router; None when unread), one ssh. `gui`: the ssh user owns the console
-    and no screen is locked (a Swift test run needs it, manager 2026-12-01 13:05); None when unread. ponytail: a locked session of
-    another fast-switched user also counts as locked; per-session ioreg parsing when that costs a runner."""
+    and of /tmp (GiB), swap in use (GiB, and in MB for the router; None when unread), one ssh. `gui` (a Swift test run needs it,
+    manager 2026-12-01 13:05; corrected 2026-12-03): the ssh user has a GUI session (launchd's gui/<uid> domain) and it is not the
+    locked console: a fast-switched background session of the ssh user is usable while another user holds the console (the iMac ran
+    5,240 tests so on 2026-12-03 07:48); a user with no GUI session at all (the Pro's fichero-worker) is not. None when unread.
+    ponytail: the lock reading is the console's only; a launch probe (start a tiny test host) when that misleads."""
     host, _, base = remote.partition(":")
     r = _ssh(host, PROBE.replace("BASE", base or "."), 30, probe=True)
     vals = r.stdout.decode(errors="replace").split()
@@ -648,9 +650,11 @@ def probe_runner(remote: str) -> dict:
     gui, gui_why = None, "no GUI reading"
     if len(vals) > 8 and vals[8].isdigit():
         console, user, locked = vals[6], vals[7], int(vals[8])
-        gui = console == user and not locked
-        gui_why = (f"console user {console}, ssh user {user}" if console != user else "the screen is locked" if locked
-                   else "the ssh user's console is unlocked")
+        session = not (len(vals) > 9 and vals[9] == "0")  # an older probe printed no session reading: the console rule alone
+        gui = session and (console != user or not locked)
+        gui_why = (f"ssh user {user} has no GUI session" if not session
+                   else f"console user {console}, ssh user {user}: a background session of the ssh user" if console != user
+                   else "the screen is locked" if locked else "the ssh user's console is unlocked")
     return {"runner": remote, "reachable": True, "cores": cores, "load": load, "free_ram_gb": ram, "free_gb": disk, "free_tmp_gb": tmp,
             "swap_used_gb": swap, "swap_mb": None if swap is None else swap * 1024, "gui": gui, "gui_why": gui_why}
 
@@ -773,15 +777,24 @@ def routed(cfg: Config, argv, kind: str, gui: bool = False) -> Config:
     (heavy, the other held slots' runners last) as build_remote; build_remote itself when none fits; unchanged without one.
     ponytail: a routed runner builds in its own derived data under its gate dir, cold on its first build there.
     `gui` (the train's Swift tests, manager 2026-12-01 13:05): the pick needs its ssh user's console unlocked, and leads the failover
-    list, from which a runner whose latest row says its GUI session is not usable is dropped."""
+    list, from which a runner whose latest row says its GUI session is not usable is dropped.
+    local.flow.one-router (2026-12-03, six false reds from 0-test runs on the Pro): a host with no runner row is never kept; "local"
+    (this Mac) only when the list names no runner, `[check].local_fallback` is on and this Mac's own row (`localhost:...`) says gui
+    True. Nothing left: build_remote "" and no list, so swift_tests is NOT RUN (never red, never this Mac)."""
     if not cfg.build_remote:
         return cfg
     pick = route(argv, cfg, kind, busy=_owned(cfg), heavy_=True, otherwise=cfg.build_remote, gui=gui)
     if not gui:
         return replace(cfg, build_remote=pick) if pick else cfg
     rows = runner_rows()
-    hosts = tuple(h for h in ((pick,) if pick else ()) + _build_hosts(cfg) if h != pick and rows.get(h, {}).get("gui") is not False)
-    return replace(cfg, build_remote=pick or cfg.build_remote, build_remotes=((pick,) if pick else ()) + hosts, night_build_remotes=())
+    listed = _build_hosts(cfg)
+    here_ok = cfg.local_fallback and not any(h != "local" for h in listed) and any(
+        k.startswith("localhost:") and r.get("gui") is True for k, r in rows.items())
+
+    def keep(h: str) -> bool:
+        return here_ok if h == "local" else h in rows and rows[h].get("gui") is not False
+    hosts = ((pick,) if pick else ()) + tuple(h for h in listed if h != pick and keep(h))
+    return replace(cfg, build_remote=hosts[0] if hosts else "", build_remotes=hosts, night_build_remotes=())
 
 def run_routed(argv, root, cfg: Config) -> int:
     """`builder run -- <cmd>` (local.flow.one-router, manager msg-6): route() decides where; on a runner the tree is shipped, a
@@ -2701,6 +2714,18 @@ def _swift_here(root, cfg: Config, cmd: tuple, timeout_s: float | None) -> dict 
     return {"ok": r["ok"], "skipped": False, "results": [r]}
 
 
+COULD_NOT_RUN = re.compile(r"Could not launch [^\n]{0,120}|Launchd job spawn failed[^\n]{0,80}|\*\* TEST EXECUTE FAILED \*\*")
+
+
+def swift_count(log: str, names: list) -> tuple[int, int]:
+    """(tests executed, failed) from an xcodebuild test log: XCTest's last `Executed N tests, with F failures` plus Swift Testing's
+    last `Test run with N tests`; failed is at least the failing names read. 0 when neither total is printed."""
+    xc = re.findall(r"Executed (\d+) tests?, with (\d+) failures?", log)
+    st = re.findall(r"Test run with (\d+) tests?", log)
+    count = (int(xc[-1][0]) if xc else 0) + (int(st[-1]) if st else 0)
+    return count, max(int(xc[-1][1]) if xc else 0, len(names))
+
+
 def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None) -> dict:
     """The Swift unit tests (not a per-step rung; the merge train runs it once per train): `[check].swift_tests` with build-for-testing,
     then test-without-building, on `[check].build_remote` in the runner's one kept DerivedData. A test target that does not compile
@@ -2712,8 +2737,12 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     if not cfg.swift_tests:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].swift_tests", "results": []}
     hosts = _build_hosts(cfg)
+    if any(h != "local" for h in hosts):  # owner 2026-12-03: the app build and the Swift tests never run on this Mac while a runner is named
+        hosts = tuple(h for h in hosts if h != "local")
     if not hosts:
-        return not_run("no [check].build_remote: the Swift tests never run on the manager's Mac")
+        why = "no build runner fits the Swift tests (no runner row with a usable GUI session, see the route row); never this Mac"
+        _rung_alert("swift-tests", why)
+        return {**not_run(why), "held": why}
     if only and cfg.swift_test_target:
         asked, only = list(only), swift_selectors(only, cfg.swift_test_target)
         if not only:  # never the whole plan for a selection no name of which reads as a suite
@@ -2755,10 +2784,15 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         full = Path(row["log"]).read_text(errors="replace") if row.get("log") and Path(row["log"]).is_file() else out
     except OSError:
         full = out
-    ran = re.findall(r"Executed (\d+) tests?, with (\d+) failures?", out)
     names = failing_cases(full)
-    count, failed = (int(ran[-1][0]), int(ran[-1][1])) if ran else (int((re.findall(r"Test run with (\d+) tests?", out) or ["0"])[-1]), len(names))
+    count, failed = swift_count(full + "\n" + out, names)
     secs = round(time.time() - t0, 1)
+    if not names and not failed and (count == 0 or (not t["ok"] and COULD_NOT_RUN.search(full + "\n" + out))):
+        # dev-workflows.check.swift-tests-command (2026-12-03: six 0-test runs on the Pro read RED and sent three steps back): a run
+        # that executed no case, or could not launch its host and names no failing case, is NOT RUN, never red and never green
+        what = f"the selection {', '.join(only)[:200]} matched no test" if only and count == 0 and t["ok"] else \
+            f"{count} test(s) executed" + (f": {m.group(0)}" if (m := COULD_NOT_RUN.search(full + "\n" + out)) else "")
+        return not_run(f"the runner could not run the tests (not a test failure): {what}", out[-300:])
     journal.append("check", state="swift-tests", rung="swift-tests", ok=t["ok"], seconds=secs, tests=count, failures=failed,
                    suites=len(only) if only else "whole")  # the selection's size beside its time: SWIFT_SELECT_MAX is set from these
     head = f"swift-tests: {count} tests, {failed} failed, {secs} s"
