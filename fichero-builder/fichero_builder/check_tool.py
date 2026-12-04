@@ -3015,12 +3015,28 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         if m := COULD_NOT_RUN.search(full + "\n" + out):
             return not_run(f"the runner could not run the tests (not a test failure): {count} test(s) executed: {m.group(0)}", out[-300:])
         return not_run(ZERO_TESTS, out)  # the reason the velocity watchdog counts
+    # local.train.swift-tests-against-base (train-20261203-214318): a run cut early names cases in `Failing tests:` that never ran;
+    # only a `✘ Test ... failed` or XCTest `Test Case '...' failed` line is a case that ran and failed
+    run = re.findall(r"Test run with \d+ tests? in (\d+) suites? (?:passed|failed) after ([\d.]+) seconds?(?: with (\d+) issues?)?", full + "\n" + out)
+    ran_suites, cut_at, issues = (int(run[-1][0]), float(run[-1][1]), int(run[-1][2]) if run[-1][2] else None) if run else (None, None, None)
+    early = {}
+    if (only and ran_suites is not None and len(only) > ran_suites) or (issues is not None and failed > issues):
+        ran_failed = len(set(re.findall(r"✘ Test (?!run with )(.+?) failed after", full + "\n" + out))
+                         | set(re.findall(r"Test [Cc]ase '([^']+)' failed", full + "\n" + out)))
+        never_ran = max(0, len(names) - ran_failed)
+        if never_ran > count:
+            return not_run(f"the run ended early: {never_ran} of the named cases never ran, {count} test(s) executed", out[-300:])
+        failed = ran_failed
+        early = {"early": True, "selected": len(only) if only else "whole", "ran": ran_suites, "cut_at_s": cut_at, "never_ran": never_ran}
     journal.append("check", state="swift-tests", rung="swift-tests", ok=t["ok"], seconds=secs, tests=count, failures=failed, runner=host,
                    suites=len(only) if only else "whole")  # the selection's size beside its time: SWIFT_SELECT_MAX is set from these
     head = f"swift-tests: {count} tests, {failed} failed, {secs} s"
+    if early:
+        head = (f"swift-tests: {count} tests, {failed} failed, {early['never_ran']} never ran, {secs} s (ended early: {early['selected']} suites "
+                f"selected, {ran_suites} ran, cut at {cut_at} s)")
     if not t["ok"]:
         return {"ok": False, "skipped": False, "stdout_tail": f"RED: {head}\nfailing: {', '.join(names) or '(no test name read)'}\n" + out[-2000:],
-                "stderr_tail": row.get("stderr_tail") or "", "results": [row], "failing": names, "failures": failed}
+                "stderr_tail": row.get("stderr_tail") or "", "results": [row], "failing": names, "failures": failed, **early}
     return {"ok": True, "skipped": False, "stdout_tail": head, "stderr_tail": "", "results": [row]}
 
 
