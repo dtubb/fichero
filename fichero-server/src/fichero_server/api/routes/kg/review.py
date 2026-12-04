@@ -540,8 +540,16 @@ class LabelRow(BaseModel):
     summary="Accumulated human-labelled pairs for splink / PyKEEN training",
 )
 async def list_labels(
+    kind: Literal["pair", "name", "statement", "link", "all"] = "pair",
     db: Database = Depends(get_library_database),
 ) -> KGGraphListResponse:
+    if kind != "pair":
+        from dataclasses import asdict
+
+        from fichero_server.knowledge.decision_labels import decision_labels
+
+        found = decision_labels(db, None if kind == "all" else kind)
+        return KGGraphListResponse(items=[asdict(x) for x in found], count=len(found))
     rows = db.query(EntityMatchCandidate)
     out: list[LabelRow] = []
     for r in rows:
@@ -562,6 +570,20 @@ async def list_labels(
             decided_by=r.decided_by,
         ))
     return KGGraphListResponse(items=out, count=len(out))
+
+
+@router.get(
+    "/maker-priors",
+    response_model=KGGraphListResponse,
+    summary="Share of positive decisions per kind, maker and category",
+)
+async def list_maker_priors(
+    db: Database = Depends(get_library_database),
+) -> KGGraphListResponse:
+    from fichero_server.knowledge.decision_labels import decision_labels, maker_priors
+
+    rows = maker_priors(decision_labels(db))
+    return KGGraphListResponse(items=rows, count=len(rows))
 
 
 # Manual queueing — lets the inspector "Suggest merge" button create
