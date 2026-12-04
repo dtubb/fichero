@@ -159,19 +159,15 @@ def test_a_swift_test_run_goes_only_to_a_runner_whose_own_user_has_an_unlocked_g
     the console unlocked, its failover list drops a runner whose row says otherwise, and the one retry after a NOT RUN is another Mac."""
     import time
     from dataclasses import replace
-    out = {"text": b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1\n"}
+    out = {"text": b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1 1\ngui-launch 0 1\n"}
     monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
     row = check_tool.probe_runner("m4:~/g")
-    assert row["reachable"] and row["gui"] is True and "console user other" in row["gui_why"], \
-        "2026-12-03: a fast-switched background session of the ssh user is usable (the iMac ran 5,240 tests so)"
-    out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1 0\n"
+    assert row["reachable"] and row["gui"] is True and "console other" in row["gui_why"], \
+        "2026-12-04: the GUI host launched though the console is another user's (the iMac ran 5,240 tests so)"
+    out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1 0\ngui-launch 5 Bootstrap failed: 5: Input/output error\n"
     assert check_tool.probe_runner("m4:~/g")["gui"] is False, "the ssh user has no GUI session at all (the Pro's fichero-worker)"
     out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1 1\n"
-    assert check_tool.probe_runner("m4:~/g")["gui"] is True
-    out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nowner owner 1\n"
-    assert check_tool.probe_runner("m4:~/g")["gui"] is False, "the console is the ssh user's, but its screen is locked"
-    out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nowner owner 0\n"
-    assert check_tool.probe_runner("m4:~/g")["gui"] is True
+    assert check_tool.probe_runner("m4:~/g")["gui"] is None, "no launch reading: unknown, never True"
     out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\n"
     assert check_tool.probe_runner("m4:~/g")["gui"] is None, "no reading"
 
@@ -189,8 +185,88 @@ def test_a_swift_test_run_goes_only_to_a_runner_whose_own_user_has_an_unlocked_g
     cfg = replace(THREE, build_remote="m4:~/g", build_remotes=("m4:~/g", "air:~/g", "imac:~/g", "local"), swift_tests=("xcode" + "build",))
     routed = check_tool.routed(cfg, cfg.swift_tests, "swift-tests", gui=True)
     assert routed.build_remote == "imac:~/g"
-    assert check_tool._build_hosts(routed) == ("imac:~/g", "air:~/g"), \
-        "the pick first; a runner whose row says locked is dropped; \"local\" never while a runner is named (owner 2026-12-03)"
-    assert check_tool.other_runner(routed) == "air:~/g", "the retry after one NOT RUN is the next Mac, never the same one"
+    assert check_tool._build_hosts(routed) == ("imac:~/g",), \
+        "the pick first; a runner whose row says locked or unknown is dropped; \"local\" never while a runner is named (owner 2026-12-03)"
     assert check_tool.other_runner(replace(cfg, build_remote="air:~/g")) == "m4:~/g", "the next one in the list that is not build_remote"
     assert [r for r in journal.read() if r["event"] == "route"][-1]["gui"] is True
+
+
+RES = b"8\n2.5\n10.0\n50\n2\n1.0\n"
+
+
+def _fake_ssh(monkeypatch, out: dict, scripts: list | None = None):
+    def ssh(host, script, t, stdin=None, probe=False):
+        if scripts is not None:
+            scripts.append(script)
+        return subprocess.CompletedProcess([], 0, out["text"], b"")
+    monkeypatch.setattr(check_tool, "_ssh", ssh)
+
+
+def test_the_gui_probe_is_a_launch_a_host_that_launched_is_true_though_the_console_is_another_users(monkeypatch):
+    """local.flow.swift-tests-need-an-unlocked-gui (2026-12-04): the probe starts a tiny GUI host in the ssh user's launchd gui domain,
+    the way the test runner is spawned, and reads its answer; the console user is context, never the verdict."""
+    out = {"text": RES + b"dtubb owner 1 1\ngui-launch 0 1\n"}
+    _fake_ssh(monkeypatch, out)
+    row = check_tool.probe_runner("imac:~/g")
+    assert row["gui"] is True and "launched" in row["gui_why"] and "console dtubb" in row["gui_why"] and row["gui_at"] > 0
+    assert "launchctl bootstrap $d" in check_tool.GUI_LAUNCH and "GUILAUNCH" in check_tool.PROBE
+
+
+def test_a_gui_host_that_did_not_launch_is_false_with_the_reason_in_the_row(monkeypatch):
+    out = {"text": RES + b"owner owner 0 1\ngui-launch 5 Bootstrap failed: 5: Input/output error\n"}
+    _fake_ssh(monkeypatch, out)
+    row = check_tool.probe_runner("m4:~/g")
+    assert row["gui"] is False and "did not launch" in row["gui_why"] and "Input/output error" in row["gui_why"]
+    out["text"] = RES + b"owner owner 0 1\ngui-launch 0\n"
+    row = check_tool.probe_runner("m4:~/g")
+    assert row["gui"] is False and "no answer" in row["gui_why"], "launched but never answered: not a proof"
+
+
+def test_a_probe_with_no_launch_reading_is_unknown_never_true_and_alerts_once_after_30_min(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    out = {"text": RES + b"other owner 0 1\n"}
+    _fake_ssh(monkeypatch, out)
+    row = check_tool.probe_runner("m4:~/g")
+    assert row["gui"] is None and "unknown" in row["gui_why"], "the console line alone is no proof"
+    alerts = lambda: [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "rung-gui-probe"]  # noqa: E731
+    last = {**row, "gui_unknown_since": row["gui_unknown_since"] - 1700}
+    assert check_tool.probe_runner("m4:~/g", last=last)["gui"] is None and alerts() == [], "under 30 min: no alert"
+    last = {**row, "gui_unknown_since": row["gui_unknown_since"] - check_tool.GUI_UNKNOWN_ALERT_S}
+    again = check_tool.probe_runner("m4:~/g", last=last)
+    check_tool.probe_runner("m4:~/g", last=again)
+    assert len(alerts()) == 1 and "m4:~/g" in alerts()[0]["what"]
+    out["text"] = RES + b"other owner 0 1\ngui-launch 0 1\n"
+    assert "gui_unknown_since" not in check_tool.probe_runner("m4:~/g", last=again), "a proof ends the unknown spell"
+
+
+def test_a_fresh_gui_proof_is_reused_for_10_min_and_a_stale_one_is_launched_again(monkeypatch):
+    import time
+    out, scripts = {"text": RES + b"other owner 0 1\n"}, []
+    _fake_ssh(monkeypatch, out, scripts)
+    last = {"runner": "m4:~/g", "gui": True, "gui_why": "launched a GUI host", "gui_at": time.time() - 60}
+    row = check_tool.probe_runner("m4:~/g", last=last)
+    assert row["gui"] is True and row["gui_at"] == last["gui_at"] and "launchctl bootstrap" not in scripts[-1], "cached: no launch"
+    out["text"] = RES + b"other owner 0 1\ngui-launch 5 Bootstrap failed\n"
+    row = check_tool.probe_runner("m4:~/g", last={**last, "gui_at": time.time() - check_tool.GUI_PROOF_S - 1})
+    assert row["gui"] is False and "launchctl bootstrap" in scripts[-1], "stale: launched again"
+
+
+def test_a_stale_gui_row_is_probed_again_before_a_gui_rung_is_placed_and_unknown_routes_like_false(tmp_path, monkeypatch):
+    import time
+    from dataclasses import replace
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    old = time.time() - check_tool.GUI_PROOF_S - 60
+    journal.append("runner", **_row("imac:~/g", load=0.5, gui=True, gui_why="launched", gui_at=old))
+    journal.append("runner", **_row("m4:~/g", load=1.0, gui=True, gui_why="launched", gui_at=time.time()))
+    journal.append("runner", **_row("air:~/g", load=1.0, gui=None, gui_why="unknown", gui_at=time.time()))
+    probed = []
+
+    def probe(remote, last=None):
+        probed.append(remote)
+        return {**_row(remote, load=0.5), "gui": False, "gui_why": "the GUI host did not launch: x", "gui_at": time.time()}
+    monkeypatch.setattr(check_tool, "probe_runner", probe)
+    cfg = replace(THREE, build_remote="imac:~/g", build_remotes=("imac:~/g", "m4:~/g", "air:~/g"), swift_tests=("xcode" + "build",))
+    r = check_tool.routed(cfg, cfg.swift_tests, "swift-tests", gui=True)
+    assert probed == ["imac:~/g"], "only the stale row is probed again"
+    assert check_tool._build_hosts(r) == ("m4:~/g",), "the re-probed iMac failed; the unknown Air routes like False"
+    assert check_tool.runner_rows()["imac:~/g"]["gui"] is False, "the new proof is a runner row"

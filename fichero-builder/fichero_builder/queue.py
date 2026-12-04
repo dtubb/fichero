@@ -3392,7 +3392,8 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
             SLOT_WHY[0] = ("refused", str(e)[:200])
             journal.append("slots", state="slots-cfg-refused", slots=work.SLOTS[0], detail=f"[check] does not read: {e}"[:300])
         return work.SLOTS[0]
-    probe = probe or check_tool.probe_runner
+    fake = probe is not None  # a test's fake probe: the rows are there at once
+    probe = probe or (lambda n: check_tool.probe_runner(n, last=RUNNERS.get(n)))  # a GUI proof under GUI_PROOF_S is carried over
     t_now = now if now is not None else time.time()
 
     def run():
@@ -3410,13 +3411,13 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
             PROBED_AT[0] = t_now
             PROBING[0] = threading.Thread(target=run, daemon=True, name="runner-probe")
             PROBING[0].start()
-            if probe is not check_tool.probe_runner:
+            if fake:
                 PROBING[0].join()
         return 0
     if PROBING[0] is None or not PROBING[0].is_alive():
         PROBING[0] = threading.Thread(target=run, daemon=True, name="runner-probe")
         PROBING[0].start()
-        if probe is not check_tool.probe_runner:
+        if fake:
             PROBING[0].join()  # a test's fake probe: the rows are there at once
     n, why = check_tool.runner_slots(RUNNERS, cfg, now if now is not None else time.time(), tick_s)
     if SLOT_WHY[0] != (n, why):
