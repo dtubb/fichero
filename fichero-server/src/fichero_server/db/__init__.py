@@ -89,6 +89,11 @@ from fichero_server.core.duckdb_session import fetch_one
 
 logger = logging.getLogger(__name__)
 
+#: Past this many rows a vector table gets an approximate index (`_ensure_vector_index`); it is built again when more than
+#: this fraction of the rows are not in it.
+VECTOR_INDEX_MIN_ROWS = 500_000
+VECTOR_INDEX_REBUILD_FRACTION = 0.1
+
 T = TypeVar("T", bound=BaseModel)
 
 # Minimum content length to create embedding
@@ -6630,10 +6635,40 @@ class Database(DatabaseEmbeddingMixin):
 
         table = self.lance.open_table(table_name)
         self.assert_vector_table_model_compatible(table_name)
+        self._ensure_vector_index(table)
         query = table.search(query_vector)
         if where:
             query = query.where(where, prefilter=True)
         return query.limit(limit).to_list()
+
+    def _ensure_vector_index(self, table: Any) -> None:
+        """Past `VECTOR_INDEX_MIN_ROWS` rows, an approximate IVF_PQ index on the `vector` column (the vectors kept as
+        one-byte codes, 16 dimensions to a code), built again when more than `VECTOR_INDEX_REBUILD_FRACTION` of the rows
+        are not in it. Below the threshold the search scans every vector and is exact.
+
+        ponytail: checked per search from the table's metadata and built inside the search that finds it due; a background
+        build is the upgrade."""
+        try:
+            rows = table.count_rows()
+            if rows < VECTOR_INDEX_MIN_ROWS:
+                return
+            existing = [i for i in table.list_indices() if list(i.columns) == ["vector"]]
+            if existing and existing[0].num_unindexed_rows <= rows * VECTOR_INDEX_REBUILD_FRACTION:
+                return
+            from lancedb.index import IvfPq
+
+            dim = table.schema.field("vector").type.list_size
+            started = time.perf_counter()
+            with self._lance_lock:
+                table.create_index(
+                    "vector",
+                    config=IvfPq(num_partitions=max(2, int(rows**0.5)), num_sub_vectors=max(1, dim // 16),
+                                 distance_type="l2"),
+                    replace=True,
+                )
+            logger.info("built the vector index over %d rows in %.1fs", rows, time.perf_counter() - started)
+        except Exception as exc:  # noqa: BLE001 -- search still runs, exact and slower
+            logger.error("could not build the vector index (search stays exact): %s", exc)
 
     # =========================================================================
     # Embedding Convenience Methods
