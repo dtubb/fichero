@@ -274,3 +274,20 @@ def test_the_pile_against_what_the_trains_land_moves_the_writers_one_a_spell(sta
     assert queue.follow_capacity(state, 3, now=9000.0, **kw) == 3, "an empty pile, room: up one"
     queue.LANES_MAX[0] = 0
     assert queue.follow_capacity(state, 3, now=20000.0, **kw) == 0, "lanes_max unset: no pacing"
+
+
+def test_the_20_minute_hold_never_delays_the_swap_load_or_checks_downs(state, monkeypatch):
+    """With 10 trains in the journal and a pile change just made, swap over SWAP_MB_MAX still lowers the writers at once."""
+    monkeypatch.setattr(queue, "LANES_MAX", [4])
+    monkeypatch.setattr(queue, "LANES_MIN", [1])
+    monkeypatch.setattr(queue, "WRITERS", [3])
+    monkeypatch.setattr(queue, "PACE_LAST", [0.0])
+    monkeypatch.setattr(queue, "TRAIN_SIZE", [2])
+    monkeypatch.setattr(queue.budget, "swap_mb", lambda: 0.0)
+    (state / "harness.toml").write_text("[spend]\nday_usd = 100\n")
+    _trains(10)
+    _waiting_lanes(state, ["train"] * 10, queued=False)
+    kw = dict(slots=40, per_core=0.1, spent=0)
+    assert queue.follow_capacity(state, 3, now=5000.0, **kw) == 2, "pile: down one"
+    assert queue.follow_capacity(state, 3, now=5100.0, swap_mb=queue.budget.SWAP_MB_MAX + 1, **kw) == 1, "swap: down at once"
+    assert queue.PACE_LAST[0] == 5000.0, "only a pile or room change restarts the hold"

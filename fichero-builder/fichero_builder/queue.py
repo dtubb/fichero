@@ -3318,7 +3318,7 @@ def _pick_train(base_tid: str, touches_app: Callable[[dict, dict], bool] = lambd
     size = min(TRAIN_SIZE[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
     if TRAIN[0].size_floor:  # the floor: the memory's size never leaves green, cleared steps waiting (one named in a red rides alone or waits)
         eligible = [p for p in waiting if p[1].get("train_red_head") != p[1].get("head")]
-        floor = min(TRAIN[0].size_floor, len(eligible))
+        floor = min(TRAIN[0].size_floor, TRAIN[0].max_steps, len(eligible))
         if size < floor:
             journal.append("size-floor", size=floor, was=size, waiting=len(waiting), eligible=len(eligible),
                            detail=f"the size memory gave {size}; {len(eligible)} of {len(waiting)} waiting step(s) are eligible: the train takes {floor}")
@@ -3677,7 +3677,8 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
             slots = check_tool.load(check_tool.pinned_root(root)).parallel
         except (OSError, ValueError, TypeError, tomllib.TOMLDecodeError):  # count_slots wrote its own row: the writers hold
             return WRITERS[0]
-    waiting = sum(1 for x in load() for s in x["steps"] if s["state"] in CHECK_WAITING)
+    steps = [s["state"] for x in load() for s in x["steps"]]
+    waiting, pile = sum(1 for t in steps if t in CHECK_WAITING), sum(1 for t in steps if t in LAND_WAITING)
     per_core = os.getloadavg()[0] / (os.cpu_count() or 1) if per_core is None else per_core
     spent = watcher.spent_today(journal.read_cached(), time.strftime("%Y-%m-%d")) if spent is None else spent
     if swap_mb is None:
@@ -3688,13 +3689,11 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
     cap = float(watcher.table(root).get("day_usd", 0) or 0)
     now = time.time() if now is None else now
     rows = journal.read_cached()
-    pile = sum(1 for x in load() for s in x["steps"] if s["state"] in LAND_WAITING)
     pace = landing_rate(rows, TRAIN_SIZE[0] or TRAIN[0].max_steps)
     pile_h = pile / pace[0] if pace else None
-    if pace and now - PACE_LAST[0] < PACE_HOLD_S:
-        return WRITERS[0] or cur  # a change within PACE_HOLD_S ago: nothing moves
+    held = bool(pace) and now - PACE_LAST[0] < PACE_HOLD_S  # the pile and room rules wait; the checks, load and swap downs never do
     new, reason = cur, ""
-    if pile_h is not None and pile_h > 2:
+    if pile_h is not None and pile_h > 2 and not held:
         new, reason = cur - 1, f"pile: {pile} step(s) wait to land, {pile_h:.1f} h of what the trains land"
     elif waiting >= 2 * slots:
         new, reason = cur - 1, f"checks behind: {waiting} step(s) wait for {slots} check slot(s)"
@@ -3703,12 +3702,12 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
     elif swap_mb is not None and swap_mb > budget.SWAP_MB_MAX:
         new, reason = cur - 1, f"swap: {swap_mb:.0f} MB in use"
     elif (waiting < slots and per_core < LOAD_PER_CORE_MAX and swap_mb is not None and swap_mb < budget.SWAP_MB_MAX / 2
-          and (not cap or spent < cap) and (pile_h is None or pile_h < 1)):
+          and (not cap or spent < cap) and (pile_h is None or pile_h < 1) and not held):
         new, reason = cur + 1, f"room: {waiting} step(s) wait for {slots} check slot(s)"
     new = min(max(new, floor), LANES_MAX[0])
     if new != (WRITERS[0] or workers_n):
         reason = reason or f"bounds: [{floor}, {LANES_MAX[0]}]"
-        if pace:
+        if pace and reason.split(":")[0] in ("pile", "room"):
             PACE_LAST[0] = now
         journal.append("capacity", writers=new, was=WRITERS[0] or workers_n, reason=reason.split(":")[0], waiting=waiting, slots=slots,
                        pile=pile, landing_per_h=round(pace[0], 2) if pace else None,

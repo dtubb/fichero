@@ -785,9 +785,9 @@ def _waiting_n(tmp, n, red=()):
     queue.save(lanes)
 
 
-def test_the_size_floor_lifts_a_size_of_one_to_the_eligible_steps_and_off_it_does_nothing(world, monkeypatch):
+def test_the_size_floor_lifts_a_size_of_one_to_the_eligible_steps(world, monkeypatch):
     """local.train.size-follows-the-last-result: with [train].size_floor 4 a size memory of 1 and 20 eligible steps waiting gives a train
-    of 4; with 18 of the 20 named in a train red it takes the 2 eligible ones; floor 0: the size memory stands."""
+    of 4; a floor past max_steps is capped at max_steps."""
     tmp, clock = world
     _waiting_n(tmp, 20)
     queue.TRAIN[0] = train.Cfg(size_floor=4, max_steps=6)
@@ -814,3 +814,11 @@ def test_size_floor_off_keeps_the_memory_size(world):
     queue.TRAIN_SIZE[0] = 1
     _tid, spec, size, _left = queue._pick_train("")
     assert size == 1 and len(spec) == 1 and not [r for r in journal.read() if r["event"] == "size-floor"]
+
+
+def test_the_size_floor_is_capped_at_max_steps(world):
+    tmp, clock = world
+    _waiting_n(tmp, 20)
+    queue.TRAIN[0] = train.Cfg(size_floor=8, max_steps=6)
+    queue.TRAIN_SIZE[0] = 1
+    assert queue._pick_train("")[2] == 6
