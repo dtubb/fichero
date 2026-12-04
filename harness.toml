@@ -72,7 +72,7 @@ remote = ["imac:~/fichero-gate", "imac:~/fichero-gate2", "imac:~/fichero-gate3",
 # runs under pytest-xdist (--dist loadfile) where the venv has it: on a runner its cores minus pytest_runner_spare workers, here at most
 # pytest_workers. `builder machines sync <machine>` installs pytest-xdist into a runner venv (measure.TEST_PLUGINS).
 pytest_workers = 2
-pytest_runner_spare = 2
+pytest_runner_spare = 7  # manager 2026-12-03 22:45: 3 workers per rung (cores minus 7); 6 gates x 8 workers drove the M4 Air to load 22 and 2.2 GB swap, the iMac to 15
 # manager 2026-11-06 (the Pro at load 30 to 57 beside the owner's Xcode): "auto" sends every guard that names no git, subprocess, swiftlint
 # or xcodebuild to the first runner in ONE ssh batch (no heavy lock there); a red there is re-run here before it counts
 remote_guards = "auto"
