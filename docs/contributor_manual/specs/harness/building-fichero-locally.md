@@ -1625,6 +1625,10 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   passes on the base (a green base, or a base red only on other cases) leaves the red standing with its
   `RED: N case(s) fail on the candidate and pass on the base` head, searched as before. A base that could not run judges nothing. Test:
   `fichero-builder/tests/test_train.py::test_a_wide_swift_red_with_no_suite_read_runs_the_same_selection_once_on_the_base_and_a_base_red_sends_no_step_back`.
+  A base run that was itself cut early is a base that could not run: it is not kept as covering the selection and prunes nothing
+  from `base-reds.json` (kept as covering 126 suites when about 81 ran, a later narrow batch on that base would never run the base and
+  a base red in a suite that never ran would be blamed on a step). Test:
+  `fichero-builder/tests/test_train.py::test_a_base_run_that_was_itself_cut_early_is_not_kept_as_covering_the_selection`.
   A Swift run that ended early (more suites selected than Swift Testing's run line says ran, or more failing names than issues)
   says so in the rung row: `selected`, `ran`, `cut_at_s`, `never_ran`. Only the cases that ran and failed (a `✘ Test ... failed`
   or XCTest `Test Case '...' failed` line) count as `failures`; the other named cases never ran, and a run where more cases never
