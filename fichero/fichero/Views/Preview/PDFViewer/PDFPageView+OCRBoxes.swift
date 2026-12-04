@@ -66,7 +66,7 @@ extension PDFPageView.Coordinator {
             // A segment with its own shapes is drawn AS them -- outline, baseline, points -- as on an image.
             let shown = box.segmentId.flatMap { emphasis[$0] } ?? .rest
             if let shaped = PDFShapeAnnotations.make(
-                for: box, on: page, userName: Self.ocrBoxAnnotationName, emphasis: shown
+                for: box, on: page, scale: view.scaleFactor, userName: Self.ocrBoxAnnotationName, emphasis: shown
             ) {
                 shaped.forEach(page.addAnnotation)
                 continue
@@ -100,7 +100,7 @@ extension PDFPageView.Coordinator {
                 annotation.interiorColor = SelectionStyle.regionColour(look.hue, opacity: look.wash)
             }
             let border = PDFBorder()
-            border.lineWidth = look.width
+            border.lineWidth = SegmentHierarchy.onScreenWidth(look.width, zoom: view.scaleFactor)
             if uncertain {
                 border.style = .dashed
                 border.dashPattern = [3, 2]
@@ -114,7 +114,7 @@ extension PDFPageView.Coordinator {
         if let selected = owner.segmentEditing.selected {
             let marks = owner.segmentEditing.isEditing
                 ? PDFShapeAnnotations.handles(for: selected.box, on: page, scale: view.scaleFactor, userName: Self.ocrBoxAnnotationName)
-                : PDFShapeAnnotations.selectionOutline(for: selected.box, on: page, userName: Self.ocrBoxAnnotationName)
+                : PDFShapeAnnotations.selectionOutline(for: selected.box, on: page, scale: view.scaleFactor, userName: Self.ocrBoxAnnotationName)
             marks.forEach(page.addAnnotation)
         }
     }
