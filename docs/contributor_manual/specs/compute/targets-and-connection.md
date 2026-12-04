@@ -274,7 +274,7 @@ Where targets appear in Settings (`compute.target.lives-in-ai-settings`) moved t
 
 ### A Slurm cluster
 
-- `compute.secret.fichero-makes-the-key` — **[PARTIAL]** (#5238; ruled by the manager 2026-10-17: engine-folder storage replaces the Keychain, because the engine may be remote and the app's Keychain would be on the wrong Mac; `POST /api/hpc/clusters/{id}/key/make`, 409 if one exists; `GET .../key/public` shows the public half again; tests `fichero-server/tests/unit/api/test_routes_hpc.py` `TestMakeTheKey` and `TestThePrivateKeyStaysInTheEngineFolder`, `tests/unit/remote_read/test_ssh_second_factor.py`; the app's Add-a-cluster sheet is `AddClusterSheet`, parse-checked only) for an SSH target Fichero makes an Ed25519 key pair
+- `compute.secret.fichero-makes-the-key` — **[PARTIAL]** (#5238; ruled by the manager 2026-10-17: engine-folder storage replaces the Keychain, because the engine may be remote and the app's Keychain would be on the wrong Mac; `POST /api/hpc/clusters/{id}/key/make`, 409 if one exists; `GET .../key/public` shows the public half again; tests `fichero-server/tests/unit/api/test_routes_hpc.py` `TestMakeTheKey` and `TestThePrivateKeyStaysInTheEngineFolder`, `tests/unit/remote_read/test_ssh_second_factor.py`; the app's Add-a-cluster sheet is `AddClusterSheet`, parse-checked only) for an SSH target Fichero makes an Ed25519 key pair (the type of a new key by `crypto.ssh.key-type-by-capability`, its replacement by `crypto.ssh.replace-key`, `transport/cryptography-policy.md`)
   with the system `ssh-keygen` (`-N ''`: **no passphrase**). The private half is stored as a plain file, 0600, in a
   0700 folder `hpc-keys/<cluster>/` of the engine's state folder. It is readable by processes running as that person
   (the same exposure as `~/.ssh`); the cluster's second factor is what guards it. No route ever returns the private
@@ -299,7 +299,7 @@ Where targets appear in Settings (`compute.target.lives-in-ai-settings`) moved t
 - `compute.connect.ssh-in-process` — **[PARTIAL]** (#5238; ruled 2026-10-17) the engine runs the system's `ssh` as a
   subprocess (one ControlMaster connection, no new dependency; asyncssh ruled out), never from `~/.ssh`:
   the key is the one the app pushes into the engine's own state folder (`hpc-keys/<cluster>/id_ed25519`, mode
-  0600, under `FICHERO_BASE_PATH`), passed with `-i` and `IdentitiesOnly`. That folder is inside the app's
+  0600, under `FICHERO_BASE_PATH`; the file name by `crypto.ssh.key-type-by-capability`, and what `ssh` negotiated is reported by `crypto.ssh.test-connection-says-the-exchange`, `transport/cryptography-policy.md`), passed with `-i` and `IdentitiesOnly`. That folder is inside the app's
   container, so it works in the sandbox. The open connection's socket lives in `hpc-ssh` beside it (mode 0700, refused if a symlink or owned by another user); when that path is too long for a unix socket (about 100 bytes) it is a per-user `/tmp/fichero-ssh-<uid>` with the same checks, and a pre-created folder is refused, never used. *Existing data:* `SshShell` (`remote_read/slurm_target.py`) and the one
   argv builder `remote_jobs.build_ssh_command`, which is also what "show me what will run" displays. Not yet:
   a check against the SSH fixture in the sandboxed build. *Test:* `fichero-server/tests/unit/remote_read/test_ssh_second_factor.py`.

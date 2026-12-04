@@ -23,6 +23,7 @@ it. Spec-change: owner 2026-11-20.
   file there is what would bring it in. Acceptance: `.github/dependabot.yml` parses, is `version: 2`, and every entry has
   `target-branch: integration`, a weekly schedule and a `directory` that exists in the tree; a `swift` entry's directory holds a `Package.swift`.
   Test: `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_dependabot_yml_targets_integration_weekly_over_directories_that_exist` in fichero-server/tests/unit/scripts/.
+  What Dependabot does not read (the Xcode project's pins, the support package and its OpenSSL, the Xcode on each runner) is `deps.weekly.swift-pins-report`, `deps.weekly.support-package-and-openssl` and `deps.weekly.xcode-per-runner` (`harness/dependencies.md`).
 
 ## Security workflow
 

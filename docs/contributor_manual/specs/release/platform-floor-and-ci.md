@@ -84,6 +84,7 @@ Each claim below cites one of these by its letter. Read on 2026-11-28.
 | P2 | Wheels by platform for torch, onnxruntime, lancedb, cryptography, kreuzberg, pylance, kraken | PyPI JSON for each project, https://pypi.org/pypi/NAME/json |
 | P3 | PyTorch ends Intel macOS builds | pytorch/pytorch issue 114602, "macOS x86 builds / test deprecation" |
 | P4 | Briefcase on macOS; the Python it embeds | Briefcase documentation, macOS platform reference, https://briefcase.beeware.org/en/stable/reference/platforms/macOS/; beeware/Python-Apple-support, branch 3.12 |
+| P5 | Where the embedded OpenSSL comes from | the Briefcase support package (P4) carries its own OpenSSL build, so the engine's OpenSSL changes only with the support package; read weekly by `deps.weekly.support-package-and-openssl` (`harness/dependencies.md`); the floor is `crypto.tls.engine-openssl-floor` (`transport/cryptography-policy.md`) |
 | L1 | The engine's locked wheels | `fichero-server/uv.lock` at 6b86961fa5: every package's macOS wheel names for CPython 3.12, tabulated by architecture and minimum macOS |
 | L2 | The SDK | `SDKSettings.json` of the macOS 27.2 and iOS 27.2 SDKs in Xcode 27.2, and the SDK's `.swiftinterface` files |
 | L3 | A measured compile | `swiftc -typecheck -parse-as-library -target arm64-apple-macos15.0 fichero-server/bin/fm-bridge/FmBridge.swift` with Xcode 27.2: 51 errors; the same with `macos26.0`: 0 |
@@ -131,7 +132,7 @@ Read from the tree at 6b86961fa5:
 | `IPHONEOS_DEPLOYMENT_TARGET` | 27.0, in all 21 places | the same file |
 | `EXCLUDED_ARCHS` | `x86_64`, in 6 configurations | the same file |
 | The API client package | `.macOS("26.0")`, `.iOS("27.0")` | `fichero/fichero-api-client/Package.swift` lines 15 and 16 |
-| The engine bundle | `min_os_version = "15.0"`, `universal_build = false`, Python 3.12 | `fichero-server/pyproject.toml` lines 207 to 209 |
+| The engine bundle | `min_os_version = "15.0"`, `universal_build = false`, Python 3.12; its OpenSSL is 3.0.16 today and the floor is 3.5 (`crypto.tls.engine-openssl-floor`, `transport/cryptography-policy.md`) | `fichero-server/pyproject.toml` lines 207 to 209 |
 | The Foundation Models helper | `-target arm64-apple-macos26.0` | `fichero-server/bin/fm-bridge/build.sh` line 15; pinned by `scripts/check_swiftc_floor.py` line 24 |
 | The update feed | `minimumSystemVersion` 15.0 on every entry | `fichero/appcast.xml`; the default in `scripts/appcast_upsert.py` line 86 |
 | The guard | Mac 26.x, iOS 27.x | `scripts/check_xcode_config_invariants.py` line 116 |

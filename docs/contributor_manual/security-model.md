@@ -130,6 +130,24 @@ Every mutation through the action registry writes an `action_audit` row that rec
 
 An HMAC-keyed tamper-evidence chain across `action_audit` rows is shipped (#2127, `actions/audit_chain.py`): each row carries a chain sequence number and an HMAC over the previous row's hash, making undetected deletion or reordering of audit records infeasible.
 
+## Algorithms and rotation
+
+Which algorithm protects what, who controls it, and how each key Fichero makes is replaced is one spec:
+[specs/transport/cryptography-policy.md](./specs/transport/cryptography-policy.md). It holds the inventory
+(`crypto.inventory.one-table`), the check that refuses a new weak use (`crypto.policy.new-weak-use-fails`), the embedded
+engine's OpenSSL floor (`crypto.tls.engine-openssl-floor`), and the replacement of the sharing certificate
+(`crypto.cert.rotation-with-pin-rollover`), a sign-in key (`crypto.signin.rekey-over-a-session`), a cluster key
+(`crypto.ssh.replace-key`) and the update key (`crypto.update.key-rotation-rehearsed`). Nothing about an algorithm is
+stated here a second time.
+
+## Dependencies
+
+How the engine's packages, the Swift pins, the embedded Python with its OpenSSL, and the Xcode on each runner are kept
+current, scanned for known vulnerabilities and reported is one spec:
+[specs/harness/dependencies.md](./specs/harness/dependencies.md) (`deps.scan.vulnerabilities-weekly`,
+`deps.scan.known-vulnerability-is-a-step-that-day`, `deps.weekly.python-patch-and-minor`). Both specs are worked in
+the milestone "Security and dependencies", a standing track of [specs/build-order.md](./specs/build-order.md).
+
 ## Contributor Checklist
 
 - No mutation should bypass `registry.invoke`. Route handlers must not write to DuckDB directly.

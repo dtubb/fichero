@@ -1109,6 +1109,7 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
   minor bump waits (one row); a pull request against another base is left alone; a land branch named main refuses the run.
   `--dry-run` prints what it would do and changes nothing. The loop runs it once on `[deps].day` at or after `[deps].hour`
   (after Dependabot's Monday run) when `[deps].enabled = true`; absent, the job is off. Tests: `fichero-builder/tests/test_deps.py`.
+  The weekly pass beside it, the 7-day limits and the dry run's full list are `deps.weekly.python-patch-and-minor`, `deps.weekly.majors-one-step-each`, `deps.backlog.no-pr-older-than-7-days` and `deps.command.dry-run` (`harness/dependencies.md`).
 - `local.github.watch` [OK] (owner ruling 2026-11-25: watching GitHub is the builder's job, not a manager habit; built
   2026-11-25) — `builder github-watch` and a loop job every `[github_watch].every_s` (600) when `[github_watch].enabled = true`
   (absent, off), with the manager's gh only. The tests workflow on the land branch: its newest completed run (a cancelled one

@@ -299,7 +299,8 @@ evidence backs.
   already-stapled `$DMG_PATH`) — the correct order, today, in the scripts as checked in. PARTIAL,
   not OK, because no automated check pins this order; a future edit could reorder these steps (or
   a manual/partial release run could skip `notarize.sh`) with nothing to catch it before a
-  broken signature ships.
+  broken signature ships. Beside it: `crypto.update.two-checks` (`transport/cryptography-policy.md`), the signature and
+  the Developer ID team both checked before an update installs.
 - `release.update.appcast-item-insert-is-idempotent` — **[PARTIAL]** (#4901) re-running the appcast
   step for the SAME release must not append a duplicate item. An item's true identity is the
   triple (`sparkle:version`, `sparkle:shortVersionString`, channel) — NOT version+build alone,
