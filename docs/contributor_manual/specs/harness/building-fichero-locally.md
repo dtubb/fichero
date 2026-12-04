@@ -1618,9 +1618,12 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   Built 2026-12-03 (train-20261203-214318: 126 suites selected, 475 names none of which read as a suite, the red stood unjudged and the
   step was sent back, though no wide selection had passed on the base): when no suite is read from the names, or the run ended early,
   the base runs the candidate's SAME selection once, when that selection is a list of at most 150 suites (never the whole plan, never
-  more suites than the candidate's) and the train's time left is more than the candidate's run took. Red there too is a base red: its
-  cases go to `base-reds.json`, no step is sent back, the train's result is `unresolved` and its size is unchanged. Green there: the
-  red stands and is searched as before. A base that could not run judges nothing. Test:
+  more suites than the candidate's) and the train's time left is more than the candidate's run took. That run is judged case by case like
+  any base judge (kept per base sha and selection, green or red, and read back by later trains). A run cut early is compared on the
+  cases that ran and failed, on both the candidate and the base. When every such case fails on the base too, it is a base red: its
+  cases go to `base-reds.json`, no step is sent back, the train's result is `unresolved` and its size is unchanged. A case that
+  passes on the base (a green base, or a base red only on other cases) leaves the red standing with its
+  `RED: N case(s) fail on the candidate and pass on the base` head, searched as before. A base that could not run judges nothing. Test:
   `fichero-builder/tests/test_train.py::test_a_wide_swift_red_with_no_suite_read_runs_the_same_selection_once_on_the_base_and_a_base_red_sends_no_step_back`.
   A Swift run that ended early (more suites selected than Swift Testing's run line says ran, or more failing names than issues)
   says so in the rung row: `selected`, `ran`, `cut_at_s`, `never_ran`. Only the cases that ran and failed (a `✘ Test ... failed`
