@@ -55,3 +55,18 @@ def test_the_console_shows_the_last_days_peak(tmp_path, monkeypatch):
     monkeypatch.setattr(console.journal, "STATE", tmp_path)
     st = console.api_status([], [], now=now, commit=lambda wt: ("", 0))
     assert st["load_peak"]["load1"] == 80.0 and st["load_peak"]["by_cpu"][0]["prog"] == "python"
+
+
+def test_the_peak_is_parsed_once_until_the_file_changes(tmp_path, monkeypatch):
+    f = tmp_path / "load-profile.jsonl"
+    now = time.time()
+    rows = lp.top(PS, CWDS)
+    lp.sample(80.0, rows, f, now=now - 60)
+    calls = []
+    real = lp.json.loads
+    monkeypatch.setattr(lp.json, "loads", lambda s: (calls.append(1), real(s))[1])
+    assert lp.peak(f, now)["load1"] == 80.0
+    assert lp.peak(f, now)["load1"] == 80.0
+    assert len(calls) == 1, "an unchanged file is not parsed again"
+    lp.sample(90.0, rows, f, now=now - 30)
+    assert lp.peak(f, now)["load1"] == 90.0

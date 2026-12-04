@@ -71,10 +71,17 @@ def capture(path: Path) -> bool:
     return sample(load1, rows, path)
 
 
+_PARSED: dict = {}  # path -> ((mtime_ns, size), rows): the console's status call parses the file again only when it changed
+
+
 def peak(path: Path, now: float | None = None) -> dict | None:
     """The highest-load row of the last day in `path` (the current file only); None when there is none."""
     path, now = Path(path), time.time() if now is None else now
-    if not path.exists():
+    try:
+        st = path.stat()
+    except FileNotFoundError:
         return None
-    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-    return max((r for r in rows if now - r["ts"] <= DAY_S), key=lambda r: r["load1"], default=None)
+    key = (st.st_mtime_ns, st.st_size)
+    if (hit := _PARSED.get(str(path))) is None or hit[0] != key:
+        hit = _PARSED[str(path)] = (key, [json.loads(line) for line in path.read_text().splitlines() if line.strip()])
+    return max((r for r in hit[1] if now - r["ts"] <= DAY_S), key=lambda r: r["load1"], default=None)
