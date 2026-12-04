@@ -33,6 +33,10 @@ class CheckPair:
     source: str  # "match_candidate" or "entity_merge_audit"
     source_id: str
 
+    @property
+    def decision_id(self) -> str:
+        return f"{self.source}:{self.source_id}:{self.left_entity_id}:{self.right_entity_id}"
+
 
 def is_a_person(actor: str | None) -> bool:
     """A decision belongs to a person unless its actor is a machine one (`MACHINE_ACTORS`) or empty."""
@@ -114,3 +118,28 @@ def check_set(db, kind: str) -> list[CheckPair]:
         if (kind == PAIR_ACROSS) == across:
             out.append(CheckPair(**{**pair.__dict__, "kind": kind}))
     return sorted(out, key=lambda p: (str(p.decided_at), p.source_id))
+
+
+#: A figure of a kind is shown only after this many held-out decisions of it.
+MIN_HELD_OUT = 100
+NOT_ENOUGH = "not enough checked yet"
+
+
+def split_check_set(db, kind: str) -> dict[str, list[CheckPair]]:
+    """The set of `kind` cut by the project's hold-out draw: `train` (what a tagger, extractor, matcher, threshold or
+    prompt may use), `fit` (held out, for calibration) and `report` (held out, for every figure shown)."""
+    from fichero_server.training.held_out import decision_draw
+
+    out: dict[str, list[CheckPair]] = {"train": [], "fit": [], "report": []}
+    for pair in check_set(db, kind):
+        out[decision_draw(db, pair.decision_id) or "train"].append(pair)
+    return out
+
+
+def held_out_figure(db, kind: str) -> dict:
+    """What the app may show of `kind`: the report half when 100 decisions are held out, else only the line."""
+    parts = split_check_set(db, kind)
+    held = len(parts["fit"]) + len(parts["report"])
+    if held < MIN_HELD_OUT:
+        return {"kind": kind, "shown": False, "line": NOT_ENOUGH}
+    return {"kind": kind, "shown": True, "held_out": held, "report": parts["report"]}
