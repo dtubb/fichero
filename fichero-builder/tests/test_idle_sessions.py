@@ -132,6 +132,21 @@ def test_the_tick_row_counts_live_sessions_and_the_console_shows_them():
     assert st["live_sessions"] == 3 and "3 live session(s)" in st["lanes_note"]
 
 
+def test_a_step_blocked_with_no_handoff_writes_one_idle_kept_row_as_the_minutes_pass(world, monkeypatch):
+    make(world, ["1"], state="blocked")
+    lanes = queue.load()
+    now = queue._now()
+    lanes[0]["steps"][0]["blocked_at"] = now - 31 * 60
+    queue.save(lanes)
+    fake = Fake()
+    handles = {"l1": "proc-1"}
+    for later in (0, 60, 120, 600):
+        monkeypatch.setattr(queue, "_now", lambda later=later: now + later)
+        tick_all(fake, handles)
+    assert handles == {"l1": "proc-1"} and fake.stops == []
+    assert len(rows("idle-kept")) == 1
+
+
 def _tree(tmp):
     (tree := tmp / "wt").mkdir()
     (work := tmp / "work").mkdir()

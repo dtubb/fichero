@@ -1051,7 +1051,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             store(lane)
             return False
         age_h = (_now() - s["blocked_at"]) / 3600
-        if h is not None and age_h * 3600 >= IDLE_BLOCKED_S and _close_when_idle(lane, s, handles, procs, f"its step is blocked {age_h * 60:.0f} min"):
+        if h is not None and age_h * 3600 >= IDLE_BLOCKED_S and _close_when_idle(lane, s, handles, procs, "its step is blocked 30 min or more"):
             h = None
         if age_h < BLOCKED_H[0]:
             return False
