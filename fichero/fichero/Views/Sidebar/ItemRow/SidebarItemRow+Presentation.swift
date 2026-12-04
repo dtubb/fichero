@@ -5,7 +5,6 @@ extension SidebarItemRow {
     var rowContextMenu: some View {
         Group {
             chatWithScopeAction
-            compactTouchActions
 
             // Finder-style open affordances (#1685). "Open" selects the row in
             // this window; New Tab / New Window open a fresh window on the
@@ -329,32 +328,6 @@ extension SidebarItemRow {
                 }
             })
             Divider()
-        }
-    }
-
-    /// Touch-only affordances. Move-to-Folder stays gated because Mac already
-    /// has it through drag-and-drop; touch has no equivalent.
-    @ViewBuilder
-    private var compactTouchActions: some View {
-        if horizontalSizeClass == .compact,
-           case .document(let document) = item.itemType {
-            let folders = moveDestinationFolders(for: document) ?? []
-
-            if !folders.isEmpty {
-                Menu("Move to Folder") {
-                    ForEach(folders, id: \.id) { folder in
-                        Button(folder.name) {
-                            // Same executor as drag-drop (#3014) — store call +
-                            // error surfacing shared via moveDocumentToFolder.
-                            Task { await moveDocumentToFolder(documentId: document.id, folderId: folder.id) }
-                        }
-                    }
-                }
-            }
-
-            if !folders.isEmpty {
-                Divider()
-            }
         }
     }
 }

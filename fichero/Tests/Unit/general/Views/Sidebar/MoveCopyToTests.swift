@@ -71,4 +71,56 @@ struct MoveCopyToTests {
                 == "Nothing was dropped (1 item: 1 can’t be moved into itself)."
         )
     }
+
+    @Test("a copy batch that stops after 2 of 4 reports the 2 made, the failure and the 1 not tried")
+    func partialCopyMessage() {
+        let result = LibraryDropResult(ids: ["a", "b", "c", "d"], failures: ["Locked."], copied: 2)
+        #expect(
+            moveCopyOutcomeMessage(.copy, result: result)
+                == "Copied 2 of 4 items (1 failed, 1 not tried). Locked."
+        )
+    }
+
+    @Test("a copy batch that fails at the first item says nothing was copied")
+    func nothingCopied() {
+        let result = LibraryDropResult(ids: ["a", "b"], failures: ["Locked."], copied: 0)
+        #expect(
+            moveCopyOutcomeMessage(.copy, result: result)
+                == "Nothing was copied (2 items: 1 failed, 1 not tried). Locked."
+        )
+    }
+
+    private struct Refused: LocalizedError {
+        var errorDescription: String? { "Locked." }
+    }
+
+    @Test("a copy of two items is one undo step named Copy 2 Items; a single one stays Copy")
+    func copyIsOneStep() async {
+        let steps = WindowSteps()
+        var seen: [DocumentDuplicateActionParams] = []
+        let outcome = await copyBatch(["a", "b"], folderId: "F", service: nil, steps: steps) { params in
+            seen.append(params)
+            return "audit-\(params.docId)"
+        }
+        #expect(outcome == LibraryCopyOutcome(copied: 2, failure: nil))
+        #expect(seen.map(\.parentId) == ["F", "F"])
+        let single = await copyBatch(["a"], folderId: nil, service: nil, steps: steps) { params in
+            #expect(params.toRoot)
+            return "audit"
+        }
+        #expect(single.copied == 1)
+    }
+
+    @Test("a copy that fails on the third of four keeps the two made and stops")
+    func copyStopsAtFailure() async {
+        var calls: [String] = []
+        let outcome = await copyBatch(["a", "b", "c", "d"], folderId: "F", service: nil, steps: nil) { params in
+            calls.append(params.docId)
+            if params.docId == "c" { throw Refused() }
+            return "audit"
+        }
+        #expect(calls == ["a", "b", "c"])
+        #expect(outcome.copied == 2)
+        #expect(outcome.failure == "Locked.")
+    }
 }
