@@ -42,15 +42,8 @@ shrink-only, same contract as every other allowlist in this repo:
 A stale entry (no longer a real finding) or one missing `class`/`reason` is
 itself a failure. No automated write path — hand-edit only.
 
-`--audit` (#4084) prints the generated inventory instead of checking: every
-mutating route function under the WHOLE `api/routes/` tree with no
-`registry.invoke(` in its own body, each with what the allowlist says of it or
-`[unreviewed]`. It reads the same scan, so it cannot go stale; it always exits 0
-and gates nothing (only the two packages above are held to the rule).
-
 Run:
     python scripts/check_routes_use_action_layer.py
-    python scripts/check_routes_use_action_layer.py --audit
 """
 from __future__ import annotations
 
@@ -64,8 +57,6 @@ ROOTS = [
     pathlib.Path("fichero-server/src/fichero_server/api/routes/kg"),
     pathlib.Path("fichero-server/src/fichero_server/api/routes/entity"),
 ]
-#: What `--audit` walks: every route package, not only the two the check holds to the rule.
-AUDIT_ROOT = pathlib.Path("fichero-server/src/fichero_server/api/routes")
 ALLOWLIST_PATH = pathlib.Path("scripts/routes_action_layer_allowlist.json")
 
 _HTTP_METHODS = {"post", "put", "patch", "delete"}
@@ -146,10 +137,10 @@ def scan_file(path: pathlib.Path) -> tuple[int, list[dict]]:
     return len(route_fns), findings
 
 
-def scan_tree(roots: list[pathlib.Path] | None = None) -> tuple[int, list[dict]]:
+def scan_tree() -> tuple[int, list[dict]]:
     total_routes = 0
     all_findings: list[dict] = []
-    for root in ROOTS if roots is None else roots:
+    for root in ROOTS:
         for path in sorted(scan_rglob(root, "*.py")):
             if "__pycache__" in path.parts:
                 continue
@@ -243,26 +234,9 @@ def check() -> int:
     return 0
 
 
-def audit() -> int:
-    """Print every mutating route function under AUDIT_ROOT that calls no `registry.invoke(`."""
-    total_routes, findings = scan_tree([AUDIT_ROOT])
-    reviewed = {(e.get("file"), e.get("function")): e for e in _load_allowlist()}
-    for f in findings:
-        entry = reviewed.get((f["file"], f["function"]))
-        note = f"[{entry.get('class')}: {entry.get('reason')}]" if entry else "[unreviewed]"
-        print(f"{f['file']}:{f['line']} {f['function']} {note}")
-    print(
-        f"{len(findings)} of {total_routes} mutating handler(s) under {AUDIT_ROOT} "
-        f"call no `registry.invoke(` in their own body; {len(findings) - sum(1 for f in findings if (f['file'], f['function']) in reviewed)} unreviewed."
-    )
-    return 0
-
-
 def main(argv: list[str]) -> int:
-    if argv[1:] == ["--audit"]:
-        return audit()
     if len(argv) != 1:
-        print("usage: python scripts/check_routes_use_action_layer.py [--audit]", file=sys.stderr)
+        print("usage: python scripts/check_routes_use_action_layer.py", file=sys.stderr)
         return 2
     return check()
 
