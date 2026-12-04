@@ -201,6 +201,8 @@ def main(argv=None) -> int:
     hb.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     hb.add_argument("--tick", type=float, default=30.0), hb.add_argument("--ticks", type=int, default=3)
     hb.add_argument("--restart", metavar="ROOT", help="on a new stale alert also kill the loop (loop.pid, with its children) and start `builder loop --root ROOT`, once per silence")
+    stt = sub.add_parser("selftest", help="the builder's self-tests (tests/test_selftest.py) and a dry pass of the velocity check over the live journal and queue (no row, no alert); exit 1 on a red test or a broken rule")
+    stt.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     la = sub.add_parser("launchd", help="write the owner's three LaunchAgents (the loop and the console with KeepAlive, started at login; the heartbeat watchdog every 3 ticks); --load also loads them")
     la.add_argument("--root", default=str(Path.cwd())), la.add_argument("--state"), la.add_argument("--tick", type=float, default=30.0)
     la.add_argument("--port", type=int, default=8766, help="the console's port"), la.add_argument("--load", action="store_true", help="launchctl bootout + bootstrap each agent")
@@ -461,6 +463,21 @@ def main(argv=None) -> int:
             if a.restart:
                 print(f"loop restarted, pid {queue.restart_loop(a.restart, a.tick)}")
         return 1 if aid else 0
+    if a.cmd == "selftest":
+        import subprocess
+
+        from fichero_builder import queue, watchdog
+
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        home = Path(__file__).resolve().parent.parent
+        rc = subprocess.run([sys.executable, "-m", "pytest", str(home / "tests" / "test_selftest.py"), "-q", "-p", "no:cacheprovider"],
+                            cwd=home, env={**os.environ, "PYTHONPATH": str(home)}).returncode
+        queue._train_memory()
+        hits = watchdog.velocity(journal.read(), queue.load(), queue.TRAIN_SIZE[0], time.time())
+        for h in hits:
+            print(f"velocity: {h['metric']} {h['number']} (rule: {h['rule']})")
+        print(f"selftest: tests {'green' if rc == 0 else f'red (pytest exit {rc})'}, {len(hits)} velocity rule(s) broken")
+        return 1 if rc or hits else 0
     if a.cmd == "nightly-preflight":
         import tomllib
 

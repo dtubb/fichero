@@ -227,3 +227,20 @@ def test_the_console_shows_the_velocity_checks_last_run(tmp_path):
     st = console.api_status(rows, [], now=NOW, commit=lambda wt: ("", 0))
     assert st["velocity"] == {"ts": rows[-1]["ts"], "hits": [hit]}
     assert console.api_status([], [], now=NOW, commit=lambda wt: ("", 0))["velocity"] is None
+
+
+@pytest.mark.parametrize("rc, rows, want", [(0, [], 0), (1, [], 1), (0, "on-mac", 1)])
+def test_builder_selftest_runs_this_file_and_a_dry_velocity_pass_exit_one_on_a_red_or_a_hit(state, monkeypatch, capsys, rc, rows, want):
+    from fichero_builder import __main__ as cli
+
+    monkeypatch.setattr(queue, "MEMORY_READ", [True])
+    monkeypatch.setattr(queue, "TRAIN_SIZE", [0])
+    if rows:
+        journal.append("route", kind="swift-tests", where="local")
+    ran = []
+    monkeypatch.setattr(subprocess, "run", lambda argv, **kw: ran.append(argv) or subprocess.CompletedProcess(argv, rc))
+    assert cli.main(["selftest", "--state", str(journal.STATE)]) == want
+    assert ran and ran[0][1:3] == ["-m", "pytest"] and ran[0][3].endswith("tests/test_selftest.py")
+    assert not [r for r in journal.read() if r["event"] in ("velocity", "alert")], "a dry pass writes nothing"
+    out = capsys.readouterr().out
+    assert ("swift-on-this-mac 1" in out) == bool(rows)
