@@ -237,11 +237,13 @@ extension LibraryView {
         }
         windowState.dropErrorMessage = nil
         var failures: [String] = []
+        var message: String?
         if let parentId {
             // One batch per operation: a move or a copy of the whole drop is one undo step (#6543).
-            failures = await applyLibraryDrop(
+            let result = await applyLibraryDrop(
                 operation, draggedIds: ids, intoFolderId: parentId, library: library, steps: windowState.steps
-            ).failures
+            )
+            message = libraryDropOutcomeMessage(operation, result: result)
         } else {
             // The ROOT takes the move path directly: `moveDocument(_:toParent:)` accepts nil.
             for id in ids {
@@ -253,8 +255,7 @@ extension LibraryView {
             }
         }
         await documentStore.refresh()
-        if let message = libraryCellDropOutcomeMessage(attempted: ids.count, failures: failures) {
-            windowState.dropErrorMessage = message
-        }
+        message = message ?? libraryCellDropOutcomeMessage(attempted: ids.count, failures: failures)
+        if let message { windowState.dropErrorMessage = message }
     }
 }

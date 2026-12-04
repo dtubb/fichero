@@ -51,6 +51,11 @@ struct MoveCopyVerbs: Equatable {
 
 /// The words for what `applyLibraryDrop` did in a menu: nil when every item went, else what was refused or failed.
 func moveCopyOutcomeMessage(_ operation: MoveCopyOperation, result: LibraryDropResult) -> String? {
+    libraryDropOutcomeMessage(operation.dropOperation, result: result)
+}
+
+/// The same words for any drop or menu action on a folder: the pane drop and the menus report one way.
+func libraryDropOutcomeMessage(_ operation: SidebarDropOperation, result: LibraryDropResult) -> String? {
     var failed = result.failures.count
     var notTried = 0
     var applied = result.ids.count - failed
@@ -64,7 +69,7 @@ func moveCopyOutcomeMessage(_ operation: MoveCopyOperation, result: LibraryDropR
         applied = 0
     }
     guard let summary = sidebarDropOutcomeMessage(
-        applied: applied, failed: failed, notTried: notTried, skips: result.skips, verb: operation.dropVerb
+        applied: applied, failed: failed, notTried: notTried, skips: result.skips, verb: operation == .move ? .move : operation == .copy ? .copy : .drop
     ) else { return nil }
     return [summary, result.failures.first].compactMap { $0 }.joined(separator: " ")
 }

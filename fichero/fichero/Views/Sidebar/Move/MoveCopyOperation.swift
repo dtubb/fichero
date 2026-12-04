@@ -8,5 +8,4 @@ enum MoveCopyOperation: Equatable {
 
     var title: LocalizedStringKey { self == .move ? "Move To" : "Copy To" }
     var dropOperation: SidebarDropOperation { self == .move ? .move : .copy }
-    var dropVerb: SidebarDropVerb { self == .move ? .move : .copy }
 }
