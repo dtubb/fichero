@@ -59,7 +59,7 @@ private struct MoveCopyFolderMenu: View {
     Menu("Edit") {
         MoveCopyToMenu(
             target: ItemVerbsTarget(
-                ids: ["x"], documents: [], moveCopy: MoveCopyVerbs(ids: ["x"], folders: { folders }) { _, _ in }
+                ids: ["x"], documents: [], moveCopy: MoveCopyVerbs(ids: ["x"], folders: { folders }, run: { _, _ in })
             )
         )
     }
