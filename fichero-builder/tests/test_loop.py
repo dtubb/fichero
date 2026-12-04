@@ -122,7 +122,8 @@ def _alerts():
 def test_every_stop_is_an_alert_with_evidence_and_actions_and_retry_lands_it(state, tmp_path):
     """run.loop-alerts: the manager reads one row (what, evidence, actions) and answers with one verb."""
     lane(state)
-    fake = Fake(chains={"1.1": [{"ok": False, "kind": "error", "why": "the ladder could not start", "evidence": "/s/ladder-m1.json"}]})
+    could_not = {"ok": False, "kind": "error", "why": "the ladder could not start", "evidence": "/s/ladder-m1.json"}
+    fake = Fake(chains={"1.1": [could_not, dict(could_not)]})  # #6893: the first error is retried at once by its rule; the second is the alert
     queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
     (a,) = _alerts()
     assert a["lane"] == "m1" and a["step"] == "1.1" and "could not start" in a["what"] and a["evidence"] == "/s/ladder-m1.json"
@@ -3018,3 +3019,22 @@ def test_a_fix_rounds_head_is_carried_only_to_held_steps_of_its_own_stage(state)
     s[1]["head"], s[2]["state"], s[3]["state"] = "fixed", "held", "held"  # 1.2 was fixed; 1.3 (its stage) and 2.1 (the next) are held
     queue.carry_head(lane_["steps"], 1)
     assert s[2]["head"] == "fixed" and s[3]["head"] == "h2.1"
+
+
+def test_an_environment_red_is_retried_once_at_once_with_a_row_and_no_alert(state):
+    """local.scale.builder-answers-what-a-rule-can (#6893): a check that could not run (the runner's environment or the network) is run
+    once more at once, by the rule `environment-red-retries`; the same error again at that head is an alert, as before."""
+    lane(state)
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "error", "why": "the check could not run: ssh: connect to host imac timed out"}]})
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    assert steps()["1.1"]["state"] == "landed" and _alerts() == [], "the second run was green: nobody was asked"
+    assert [r["step"] for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "environment-red-retries"] == ["1.1"]
+
+
+def test_an_environment_red_twice_at_one_head_is_one_alert(state):
+    lane(state)
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "error", "why": "the check could not run: a"}, {"ok": False, "kind": "error", "why": "the check could not run: b"}]})
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    (a,) = _alerts()
+    assert "could not run: b" in a["what"] and steps()["1.1"]["state"] == "blocked"
+    assert len([r for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "environment-red-retries"]) == 1, "one retry, not two"

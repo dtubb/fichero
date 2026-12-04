@@ -1310,7 +1310,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             return procs.chain(lane, s, stage_cb)
         except Exception as e:  # noqa: BLE001 - one lane's bug is that lane's error, never the loop's death (2026-11-03: an AttributeError killed it on every ladder)
             journal.append("loop", state="lane-error", lane=lane["id"], step=s["step"], detail=traceback.format_exc()[-1500:])
-            return {"ok": False, "kind": "error", "why": f"{type(e).__name__}: {e}"}
+            return {"ok": False, "kind": "error", "why": f"{type(e).__name__}: {e}", "crash": True}  # the builder's bug: no environment retry
     if back is None and fut is None and s["state"] == "done" and not s.get("train_cleared") and train_on(procs) and procs.premerge is not None:
         told_at_done(lane, s, procs)
     if back is None and fut is None and s["state"] == "done" and s.get("train_cleared"):
@@ -1566,6 +1566,14 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         else:
             text = fix_text(s["step"], r["kind"], r.get("findings") or r["why"])
         send_fix(lane, s, text, r.get("findings") or r["why"], r["why"], procs, handles, move)
+        return True
+    judged = s.get("head") or s.get("checked_head", "")
+    if r.get("kind") == "error" and not r.get("crash") and lane.get("kind") != "external" and s.get("env_retry_head") != judged:
+        # #6893: a check that could not run (runner, network, fetch) is run once more at once by the rule; the same error again at that head
+        # is an alert as before: a worker cannot fix a runner
+        s["env_retry_head"] = judged
+        journal.append("auto", rule="environment-red-retries", lane=lane["id"], step=s["step"], detail=f"retried at once at {judged[:9]}: {r['why'][:200]}")
+        move(s, "done", f"environment red, retried at once: {r['why']}")
         return True
     # an external lane fixes its own reds: send-back (findings to its pane, its next done re-takes); park keeps the lane too
     acts = ("send-back", "retry", "park") if lane.get("kind") == "external" else ACTIONS

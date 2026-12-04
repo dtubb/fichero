@@ -62,7 +62,7 @@ def test_pausing_the_lane_changes_the_flag_and_nothing_else(state):  # noqa: F81
 
 def test_a_block_that_is_a_question_is_blocked_and_a_failed_check_after_the_fix_rounds_is_red(state):  # noqa: F811
     lane(state)
-    assert run(Fake(chains={"1.1": [{"ok": False, "kind": "error", "why": "rules file broken"}]})) == 0
+    assert run(Fake(chains={"1.1": [{"ok": False, "kind": "error", "why": "rules file broken"}] * 2})) == 0  # the first is retried at once (#6893)
     s = steps()["1.1"]
     assert s["state"] == "blocked" and queue.state_view(queue.load()[0], s)["state"] == "blocked"
     queue.save([])
