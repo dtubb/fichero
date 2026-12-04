@@ -4826,11 +4826,12 @@ scratch dirs in one morning. The journal is 46.6 MB and 83% of it is loop tick r
 - `local.perf.red-on-base-one-base-run` [OK] — the base tree runs every changed test file in one pytest command per
   runner and the result is read per file. Today `check_tool.red_on_base` runs one command per file. **Built** 2026-12-03:
   `check_tool.red_on_base` makes one base run per top-level package and reads each file's verdict from the run's per-file report line; a file the report does not list counts red
-  on base. Tests `fichero-builder/tests/test_red_on_base.py::test_three_changed_test_files_make_one_base_run`,
+  on base; a shared run with no report line runs each of its files alone. Tests `fichero-builder/tests/test_red_on_base.py::test_three_changed_test_files_make_one_base_run`,
   `fichero-builder/tests/test_red_on_base.py::test_each_files_verdict_is_read_from_the_one_runs_report`,
   `fichero-builder/tests/test_red_on_base.py::test_a_file_the_report_does_not_list_counts_red_on_base`,
   `fichero-builder/tests/test_red_on_base.py::test_two_top_level_packages_make_one_base_run_each`,
-  `fichero-builder/tests/test_red_on_base.py::test_the_per_file_report_names_each_files_outcome_from_a_real_pytest`. (#6589) → #6873
+  `fichero-builder/tests/test_red_on_base.py::test_the_per_file_report_names_each_files_outcome_from_a_real_pytest`,
+  `fichero-builder/tests/test_red_on_base.py::test_a_shared_run_with_no_report_runs_each_file_alone_and_a_passing_one_is_not_red`. (#6589) → #6873
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
 - `local.perf.guards-alongside-red-on-base` [GAP] — the guards rung runs at the same time as red-on-base (they read
   different scratch trees); the first red still ends the ladder. Test: an owed test in
