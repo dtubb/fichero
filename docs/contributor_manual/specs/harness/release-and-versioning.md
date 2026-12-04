@@ -7,6 +7,9 @@
 > the three stamps stay in agreement, and how a release reaches users. Grounded in the actual
 > scripts + configs, 2026-09-12. This spec is the map; the linked runbooks hold the operational
 > detail — it summarizes and points, it does not restate them.
+> Tags: **[OK]** built and tested · **[PARTIAL]** built, partly proven or partly wired · **[GAP]** intended, never
+> built · **[CONVENTION]** a rule or plan, nothing to build. Also: `release/platform-floor-and-ci.md` (its own Build
+> order).
 
 ## Intent
 
@@ -34,7 +37,7 @@ sub-number, `N = (count of existing v<DATE>* tags) + 1`):
 |-------|-------|------|-------|
 | App marketing version | `fichero/Configs/Version.xcconfig` → `MARKETING_VERSION` | `YYYY.MM.DD[.N][-beta]` (zero-padded, **UNQUOTED**) | The single source of the app version (#3234); `project.pbxproj` carries no version literals. `CURRENT_PROJECT_VERSION` is a plain increasing build integer. |
 | Engine version | `fichero-server/pyproject.toml` → briefcase `version` **and** `[project] version` | `YYYY.M.D[.N]` PEP 440 (**no** zero-pad; `-beta` → `bN`) | Both fields must match each other. |
-| OpenAPI schema version | all **three** `openapi.json` copies → `info.version` | = the engine version | Kept in sync by `fichero-server/scripts/sync_openapi_schema.sh` (which refuses a backwards move via `check_openapi_version_regression.py`, run only inside the sync, not as a standalone gate check). **No script yet verifies, as a standalone guardrail, that the three already-committed copies agree with each other** — `check_openapi_shadow_types.py` checks something unrelated (Swift types shadowing generated schema NAMES, not `info.version`). This cross-copy agreement checker is NOT YET BUILT; the rule above remains intent until it exists. |
+| OpenAPI schema version | all **three** `openapi.json` copies → `info.version` | = the engine version | Kept in sync by `fichero-server/scripts/sync_openapi_schema.sh` (which refuses a backwards move via `check_openapi_version_regression.py`, run only inside the sync). `scripts/check_openapi_version_current.py` fails when any committed copy's `info.version` differs from `pyproject.toml`, so the three copies agree with each other through it (`contract.version-tracks-code` in [`version-and-contract-integrity.md`](version-and-contract-integrity.md)). |
 
 **Zero-pad difference is intentional, not a bug:** the app date is zero-padded (`2026.09.08`) because
 Apple accepts it; the engine strips leading zeros (`2026.9.8`) because PEP 440 forbids them
@@ -49,12 +52,10 @@ Guardrails that enforce this (run in `verify_all`):
 - `scripts/check_engine_version_stamp.py` — the embed phase records what engine it actually embedded
   (`FicheroEmbeddedEngineVersion` / `FicheroExpectedEngineVersion` in `Info.plist`) and the app checks
   it against `/api/health` at launch, so a stale engine can't masquerade as current.
-- `scripts/check_openapi_shadow_types.py` — checks Swift types don't shadow generated OpenAPI
-  schema NAMES; it does **not** check that the three `openapi.json` copies' `info.version`
-  agree with each other. **A standalone gate check for that cross-copy `info.version`
-  agreement does not exist yet** (`check_openapi_version_regression.py` only guards against
-  going backward during a sync, and is not itself invoked by `verify_all`) — this is a real
-  gap, not yet built, corrected here after an earlier miscitation.
+- `scripts/check_openapi_version_current.py` — every committed `openapi.json` copy's `info.version` equals
+  `pyproject.toml` (`contract.version-tracks-code`, owned by
+  [`version-and-contract-integrity.md`](version-and-contract-integrity.md)). `check_openapi_shadow_types.py` checks
+  something else: Swift types that shadow generated schema names.
 
 ## The release lane (process)
 
@@ -319,6 +320,7 @@ evidence backs.
   `[PARTIAL]` rather than `[OK]`: `create-github-release.sh` itself is never run in CI (per that
   test file's own header), so this is proven at the pure-function level, not end-to-end against
   the real script.
+- `release.update.installs-from-applications-not-translocated` — **[GAP]** (#4901) Sparkle can
   download and cryptographically verify an update and still fail to install it if the running app
   is translocated (Gatekeeper's randomized, read-only path for an app launched without first
   being moved to `/Applications`) or otherwise sitting on a read-only volume. Verified: no
@@ -350,7 +352,7 @@ evidence backs.
   together they rule out every cause this review found evidence for or against, which is most of
   the realistic failure surface short of an actual translocated-app or Gatekeeper reproduction.
 
-**Pre-publish checks that would have caught this — proposed, not yet written,
+**Pre-publish checks that would have caught this — built (2026-09-27) as
 `scripts/check_sparkle_update_ready.py`:**
 - The live feed's newest `sparkle:version`, fetched live (not from a local copy), is strictly
   less than the build about to publish — catches `release.update.feed-is-current` going stale
@@ -434,6 +436,18 @@ while any box is open.
 - `release.lane.site-on-every-release` — **[OK]** Every release, the dev channel too, rebuilds the Fichero page on tubb.ca from the release tree, so the page names the newest release. Every GitHub release is a pre-release (owner 2026-11-27: every release is a dev release). Test: `fichero-server/tests/unit/scripts/test_release_scripts.py::test_publish_deploys_the_appcast_with_the_netlify_cli_after_writing_it_and_before_verifying`.
 - `release.lane.release-updates-main` — **[OK]** (owner 2026-11-16; done by hand on 2026-11-27 as #7099) once Publish is OK, `scripts/update-main.sh` updates main at the released sha: it pushes `release/<version>` at that sha, opens the PR into main (or reuses the open one), merges it with `--merge` and checks `git merge-base --is-ancestor <sha> origin/main`. main is protected, so nothing pushes to main and no `v*` tag is touched. A `release/<version>` already at another sha (a second release that day) is left alone, and `release/<version>-<build>` (CURRENT_PROJECT_VERSION) carries this one. A sha already in main is SKIPPED with nothing done. The run writes one "Main updated" row (OK, SKIPPED, or FAILED with the reason, texted); a FAILED one never fails the release. *Test:* `fichero-server/tests/unit/scripts/test_release_scripts.py::test_a_release_updates_main_by_a_release_branch_and_a_merged_pr_never_a_push_to_main`.
 - `release.lane.notarize-poll-failed-call-not-in-progress` — **[OK]** in `notarize.sh` a `notarytool info` call that fails or returns no status is never read as "In Progress": the poll switches to the App Store Connect API key, and gives up after 5 failed calls in a row. Test: `fichero-server/tests/unit/scripts/test_notarize_poll.py`.
+- `release.lane.size-ratchet-holds-the-published-dmg` — **[PARTIAL]** (#6164) the release-size ratchet
+  (`scripts/check_release_size_ratchet.py`) stops a release whose app or DMG grew past its best-ever size, before
+  notarization and upload. Built: `release-all.sh` runs it and refuses on a failure or a blind measure, but only when the
+  run builds the beta or release tier; the dev DMG's size is printed, not held. Every release is a dev release (owner
+  2026-11-27) and the morning release runs `--dev`, so no published DMG is held today. Acceptance: the DMG a run
+  publishes, dev included, is held, and a run that grows it stops before the publish. *Test:*
+  `fichero-server/tests/unit/scripts/test_check_release_size_ratchet.py` (the ratchet itself; the dev tier is not held).
+- `release.lane.no-script-pushes-main` — **[PARTIAL]** (#6142) main changes only through a merged PR
+  (`release.lane.release-updates-main`, `release.nightly.merge-by-pr`). Left: `scripts/merge-integration-to-main.sh`
+  ends by pushing main to origin and `scripts/nightly.sh` pushes a version stamp to main; nothing in `scripts/` or the
+  builder calls either. Acceptance: no script in the repository pushes main. *Test:* a check in
+  `fichero-server/tests/unit/scripts`, to write.
 
 ### Builds and disk (owner, 2026-11-19 and 2026-11-20, #6589)
 
@@ -502,6 +516,98 @@ Spec-change: owner 2026-11-20.
 - `release.update.announces-in-app-not-a-window` — **[GAP]** (#4433) an available update shows as a quiet in-app indicator, never a modal over the user's work (SparkleUpdater.swift uses the standard driver, no gentle reminders).
 - `release.verify-embedded-launch-local-signing` — **[GAP]** (#4333) scripts/verify_embedded_launch.sh packages the engine with ad-hoc signing (or a resolvable identity) instead of failing on a UUID-form identity's Team ID.
 - `release.mas.sandboxed-build` — **[GAP]** (#3340) a Mac App Store build is sandboxed on the app and the embedded engine with Sparkle stripped; only the entitlements foundation has landed, the MAS target and sandboxed-engine check are not wired.
+- `release.engine.torch-and-torchvision-match` — **[PARTIAL]** (#5494) the engine bundle carries torch and torchvision
+  at versions built for each other. Built: `fichero-server/pyproject.toml` pins `torchvision==0.29.0` to the bundle's
+  torch 2.14.0 (which arrives through pykeen), and `scripts/install_kraken_into_engine_bundle.py` refuses an install that
+  moves a distribution already in the bundle. Left: the pair is kept together by a comment; no check reads the bundle's
+  torch and torchvision versions and imports both. Acceptance: a bundle whose torchvision does not match its torch fails
+  the build. *Test:* `fichero-server/tests/unit/scripts/test_install_kraken_into_engine_bundle.py` (the refusal only).
+
+## Build order
+
+Cut in the 2026-12-03 milestone audit. Every behaviour above that is not [OK] is in one step; `release.scope.next-release`
+is a [CONVENTION] and owes none. `release/platform-floor-and-ci.md` is folded into this milestone as an Also and keeps
+its own Build order.
+
+### Stage 1 — the lane's guards hold what it publishes
+
+#### Step 1.1 — the published DMG is signed, size-held and signed for Sparkle after stapling (#4704, #6164, #4901)
+- Behaviours: `release.dmg-container-signed`, `release.lane.size-ratchet-holds-the-published-dmg`, `release.update.signature-made-after-stapling`
+- Tests: fichero-server/tests/unit/scripts/test_release_guard.py, fichero-server/tests/unit/scripts/test_check_release_size_ratchet.py
+- Size: M
+
+#### Step 1.2 — main changes only through a merged PR (#6142, #6665)
+- Behaviours: `release.lane.no-script-pushes-main`, `release.nightly.merge-by-pr`
+- Tests: fichero-server/tests/unit/scripts/test_release_scripts.py
+- Size: S
+
+#### Step 1.3 — the engine bundle's torch pair matches, and the local launch check signs ad hoc (#5494, #4333)
+- Behaviours: `release.engine.torch-and-torchvision-match`, `release.verify-embedded-launch-local-signing`
+- Tests: fichero-server/tests/unit/scripts/test_install_kraken_into_engine_bundle.py, fichero-server/tests/unit/packaging/test_engine_starts_without_unbundled_packages.py
+- Size: M
+
+### Stage 2 — an update reaches the user and installs
+
+#### Step 2.1 — the feed, the build number, the appcast item and the installer entitlement are checked after the deploy (#4901)
+- Behaviours: `release.update.feed-is-current`, `release.update.build-number-strictly-increases`, `release.update.appcast-item-insert-is-idempotent`, `release.update.sandboxed-installer-can-launch`
+- Tests: fichero-server/tests/unit/scripts/test_check_sparkle_update_ready.py, fichero-server/tests/unit/scripts/test_appcast_upsert.py
+- Size: M
+
+#### Step 2.2 — a translocated app asks to be moved, and an update is a quiet in-app line (#4901, #4433)
+- Behaviours: `release.update.installs-from-applications-not-translocated`, `release.update.announces-in-app-not-a-window`
+- Tests: fichero/Tests/Unit/general/App
+- Size: M
+
+#### Step 2.3 — an older build is proven to update to the new DMG before it publishes (#2582, #4901)
+- Behaviours: `release.update.an-update-is-proven-to-install-before-publishing`
+- Tests: fichero-server/tests/unit/scripts/test_check_sparkle_update_ready.py
+- Size: M
+
+### Stage 3 — the nightly runs by itself
+
+#### Step 3.1 — the one-command nightly is run end to end on the release Mac (#6665, #6585)
+- Behaviours: `release.nightly.one-command`, `release.nightly.verify-gates-the-build`, `release.nightly.testflight-where-signed`, `release.lane.morning-release-token-free`
+- Tests: fichero-builder/tests/test_release_run.py, fichero-server/tests/unit/scripts/test_release_guard.py
+- Size: M
+
+#### Step 3.2 — the nightly picks a Mac, sweeps to a floor and texts a red stage (#6726)
+- Behaviours: `release.nightly.reliable-publish`
+- Tests: fichero-builder/tests/test_release_run.py
+- Size: M
+
+### Stage 4 — builds and disk
+
+#### Step 4.1 — the release is the only build and holds the heavy lock (#6589)
+- Behaviours: `release.build.nightly-is-the-only-build`, `release.build.release-holds-the-heavy-lock`
+- Tests: fichero-builder/tests/test_release_run.py, fichero-builder/tests/test_heavy_lock.py
+- Size: M
+
+#### Step 4.2 — a published release's local files are deleted, and one engine build serves a Mac (#6589)
+- Behaviours: `release.build.local-artifacts-deleted-once-published`, `release.build.one-engine-build-per-mac`
+- Tests: fichero-builder/tests/test_release_run.py, fichero-server/tests/unit/scripts/test_release_scripts.py
+- Size: M
+
+#### Step 4.3 — a lane waits for disk, snapshots are thinned, leftovers pruned and folder sizes reported (#6589)
+- Behaviours: `release.build.disk-floor-before-a-lane-and-a-stage`, `release.build.snapshots-thinned-before-refusing`, `release.build.indexes-and-caches-pruned`, `release.build.nightly-report-lists-build-folders`
+- Tests: fichero-builder/tests/test_loop.py, fichero-builder/tests/test_measure.py, fichero-builder/tests/test_release_run.py
+- Size: M
+
+### Stage 5 — what the release is gated on
+
+#### Step 5.1 — the release bar: the three goals, sharing and the first-real-user gate (#5910, #4421)
+- Behaviours: `release.scope.three-goals`, `release.bar.sharing`, `release.gate.ready-for-first-real-user`
+- Tests: fichero-server/tests/unit/scripts/test_release_guard.py
+- Size: M
+
+#### Step 5.2 — the licence inventory is complete (#4610)
+- Behaviours: `release.license-hygiene`
+- Tests: fichero-server/tests/contracts/test_license_sync.py
+- Size: M
+
+#### Step 5.3 — the Mac App Store build sandboxes the app and the engine (#3340)
+- Behaviours: `release.mas.sandboxed-build`
+- Tests: fichero-server/tests/unit/scripts/test_check_mac_app_store_target.py, fichero-server/tests/unit/scripts/test_embed_phase_one_engine_for_dmg_and_mas_3982.py
+- Size: M
 
 ## Future (ideas, not scheduled)
 - (#4255) Trademark notice is in LICENSING.md:20; formal wordmark registration is an external legal step, not code.
