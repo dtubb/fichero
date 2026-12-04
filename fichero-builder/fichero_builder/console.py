@@ -20,7 +20,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import client, fleet, journal, load_profile, queue, review_page
+from fichero_builder import client, fleet, journal, load_profile, machines, queue, review_page
 
 ROOT = Path.cwd()  # set by main: the checkout whose harness.toml the verbs read
 TOKEN = secrets.token_urlsafe(24)
@@ -152,6 +152,7 @@ def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dic
         "waiting_for_train": [f"{x['id']}/{st['step']}" for x in lanes for st in queue.live_steps(x) if st["state"] == "train"],
         "open_questions": [{"lane": x["id"], "step": st["step"], "question": st["waiting"]}  # #6855: a worker asked and its step waits
                            for x in lanes for st in x["steps"] if st.get("waiting") and st["state"] == "blocked"],
+        "capacity": machines.capacity_line(rows),  # #6887: the latest `capacity` row's slots running / declared per Mac, "" without one
     }
 
 

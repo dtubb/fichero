@@ -461,6 +461,7 @@ function Machines({ st }) {
   const d = useApi("/api/machines", refetchKey(st));
   if (!d || !d.hosts) return html`<p class="muted">Machines: loading…</p>`;
   return html`<h2>Machines <span class="muted" style="font-weight:400">${d.slots_counted} slot(s) counted, ${d.parallel} at most</span></h2>
+    ${st.capacity ? html`<p class="muted">${st.capacity}</p>` : ""}
     <div class="wrap"><table><thead><tr><th>Host</th><th>Up</th><th>Gate dir</th><th>Cores</th><th>Load/core</th><th>Free RAM</th><th>Swap used</th><th>Free disk</th><th>Runs now</th><th>Slot</th></tr></thead><tbody>
     ${d.hosts.map(h => h.slots.map((s, i) => html`<tr class="row"><td>${i === 0 ? html`<b>${h.host}</b> <span class="muted">${h.in_use} of ${h.listed} in use</span>` : ""}</td>
       <td>${i === 0 ? html`<span class=${"pill " + (h.up ? "green" : "red")}>${h.up ? "up" : "down"}</span> <span class="muted">since <${Ago} ts=${h.since} /></span>` : ""}</td>

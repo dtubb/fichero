@@ -215,3 +215,35 @@ def test_a_short_wait_or_a_busy_pool_writes_no_idle_row():
     for h in held:
         h.__enter__()
     assert machines.idle_while_waiting(ms.values(), [{"what": "s", "since": 0.0, "why": ""}], 900.0) is None
+
+
+def test_the_loop_tick_writes_the_capacity_and_idle_rows_from_the_pinned_rules_and_nothing_without_role(tmp_path, monkeypatch):
+    """Items 6/7 wired: the loop's tick counts what waits (slot waiters plus `done` steps waiting for a check) into one capacity row
+    and, after 10 min with a runner idle, one idle-while-waiting row naming them. Rules without `role`: no row."""
+    from fichero_builder import queue
+    root = tmp_path / "r"
+    root.mkdir()
+    (root / "harness.toml").write_text('[check]\nremote = ["imac:~/g"]\n[machines]\nimac = { ssh = "imac", dir = "~/g", min_free_gb = 5 }\n')
+    assert queue.machines_tick(root, now=2000.0) is None and not journal.read()
+    (root / "harness.toml").write_text(
+        '[check]\nremote = ["imac:~/g"]\n[machines]\nimac = { role = "runner", ssh = "imac", cores = 8, ram_gb = 32, check_slots = 5,'
+        ' build_slots = 2, test_workers = 2, min_free_gb = 20, work_root = "/v", checks_beside_build = 5 }\n')
+    (tmp_path / "b1").write_text("brief 1")
+    queue.add("m1", "/w/m1", "1", str(tmp_path / "b1"), [7])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="done", head="h1", entered_at=1000.0)
+    queue.save(lanes)
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: {"imac:~/g": _row("imac:~/g", at=1990.0)})
+    queue.machines_tick(root, now=2000.0)
+    cap = [r for r in journal.read() if r["event"] == "capacity"]
+    idle = [r for r in journal.read() if r["event"] == "idle-while-waiting"]
+    assert len(cap) == 1 and cap[0]["waiting"] == 1 and cap[0]["macs"]["imac"]["check_slots"] == 5
+    assert len(idle) == 1 and "m1" in idle[0]["waited"] and idle[0]["idle"] == ["imac"] and "check" in idle[0]["why"]
+
+
+def test_the_status_text_carries_the_latest_capacity_line_and_none_without_a_row():
+    from fichero_builder import console
+    assert console.status([], [])["capacity"] == ""
+    row = {"event": "capacity", "ts": "2026-12-04T10:00:00", "waiting": 2,
+           "macs": {"imac": {"check": 1, "check_slots": 5, "build": 0, "build_slots": 2}}}
+    assert "imac 1/5" in console.status([row], [])["capacity"]
