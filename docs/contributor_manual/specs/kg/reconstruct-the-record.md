@@ -193,6 +193,10 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
   separately, per method and version. The inside-archive pair set and its scorer are `kg.teach.linking-set-and-scorer`;
   this line adds the cross-archive cut and the cluster measure. *Test (to write):* test_pairs_and_clusters_scorer.py
   (one giant cluster scores high pairwise recall and low B-cubed precision).
+  Built: `knowledge/pairs_and_clusters.py` `score_pairs_and_clusters` (pairwise and B-cubed figures per cut, for a
+  method and version, from the report half's `CheckPair` rows and the matcher's clusters), covered by
+  `fichero-server/tests/unit/kg/test_pairs_and_clusters_scorer.py`. Not built: a caller that reads the report half and
+  a matcher's clusters, and the report row.
 - `record.measure.statements-stand-on-their-stretch` — **[GAP]** (#5545 → #6981) the report gives, per extractor and
   version, the share of statements whose quoted stretch is on the page it names (after whitespace and diacritic
   normalisation), the share a person judged right, and the share that are a bare mention. *Test (to write):*
