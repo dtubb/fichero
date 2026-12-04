@@ -19,10 +19,12 @@ import importlib
 import contextlib
 import json
 import os
+import pwd
 import re
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -439,7 +441,7 @@ class Procs:
     model_of: Callable[[dict], str] = lambda lane: ""  # lane -> the model its worker should run on now ([models] role); "" = not known
     park_cleared: Callable[[dict], bool] = lambda lane: False  # lane -> its last park was a day cap that today's cap and spend clear
     watched: Callable[[dict], bool] = lambda lane: False  # lane -> a `builder run` watches its feed now (run_alive)
-    handoff_of: Callable[[dict], str] = lambda lane: ""  # lane -> its session's handoff file when newer than the session's last write, else ""
+    handoff_of: Callable[[dict], str] = lambda lane: ""  # lane -> its session's handoff text when newer than the session's last write, else ""
     builder_moved: Callable[[dict], str] = lambda lane: ""  # lane -> why its session's pinned builder code is behind the land branch's; "" = it is not
     premerge: Callable[[dict, str], list] | None = None  # (lane, head) -> [(waiting step key, [files])] its head conflicts with (merge-tree)
     # local.step.stacks-on-a-waiting-step: (lane, step, under head) -> '' or why: the step's work as commits under stack/<lane>/<step>
@@ -789,14 +791,14 @@ def _close_when_idle(lane: dict, s: dict, handles: dict, procs: Procs, why: str)
     stays open and one `idle-kept` row says why. True when it was closed."""
     if not CLOSE_IDLE[0] or lane["id"] not in handles or lane.get("kind") == "external":
         return False
-    if not (hf := procs.handoff_of(lane)):
+    if not (text := procs.handoff_of(lane)):
         if s.get("idle_kept") != why:
             s["idle_kept"] = why
             store(lane)
             journal.append("queue", lane=lane["id"], step=s["step"], state="idle-kept", detail=f"{why}, but its session wrote no handoff after its last write: it stays open")
         return False
     keep = journal.STATE / f"handoff-{lane['id']}-{s['step']}.md"  # the tree's HANDOFF.md is the next session's to rewrite
-    keep.write_text(Path(hf).read_text())
+    keep.write_text(text)
     s["handoff"] = str(keep)
     s.pop("idle_kept", None)
     _close_idle(lane, s, handles, procs, why)
@@ -4307,14 +4309,26 @@ def session_output(j, lane: dict, n: int = 20) -> str:
 
 
 def handoff_newer(j, lane: dict) -> str:
-    """local.flow.idle-sessions-close: the tree's HANDOFF.md when it was written after the session's last line in its run log
-    (`run-<lane>.log` in the workroot), else "" (no handoff, or no log to compare: the session stays open).
+    """local.flow.idle-sessions-close: the text of the tree's HANDOFF.md when it was written after the session's last line in its run
+    log (`run-<lane>.log` in the workroot), else "" (no handoff, or no log to compare: the session stays open).
+    SECURITY: the loop runs as the owner and the tree is the jailed worker's: the file is opened without following a link and read only
+    when it is a regular file owned by the jail user, so a link or hard link to an owner's file is never copied into a brief.
     ponytail: the run log's mtime stands for the session's last write; the session's own transcript would be exact."""
     try:
-        f = Path(lane["worktree"]) / "HANDOFF.md"
-        return str(f) if f.stat().st_mtime > (Path(j.workroot) / f"run-{lane['id']}.log").stat().st_mtime else ""
-    except OSError:
+        uid = pwd.getpwnam(j.user).pw_uid if getattr(j, "enabled", True) else os.getuid()
+        fd = os.open(Path(lane["worktree"]) / "HANDOFF.md", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except (OSError, KeyError):
         return ""
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != uid or st.st_nlink != 1:
+            return ""
+        try:
+            if st.st_mtime <= (Path(j.workroot) / f"run-{lane['id']}.log").stat().st_mtime:
+                return ""
+        except OSError:
+            return ""
+        return f.read().decode("utf-8", "replace")
 
 
 def worker_windows(j, name: str, with_command: bool = False) -> list:

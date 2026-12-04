@@ -3,6 +3,9 @@ train, cleared and waiting, parked, or blocked over 30 min) is closed once its h
 session starts from that handoff. With no such handoff the session stays open and one row says why. Processes are fakes."""
 from __future__ import annotations
 
+import getpass
+import os
+import types
 from pathlib import Path
 
 import pytest
@@ -35,7 +38,7 @@ def with_handoffs(tmp, fake, lanes):
     for lid in lanes:
         (f := tmp / f"HANDOFF-{lid}.md").write_text(f"HANDOFF of {lid}: item 2 is next\n")
         hand[lid] = str(f)
-    fake.procs.handoff_of = lambda lane: hand.get(lane["id"], "")
+    fake.procs.handoff_of = lambda lane: Path(hand[lane["id"]]).read_text() if lane["id"] in hand else ""
     return hand
 
 
@@ -127,3 +130,32 @@ def test_the_tick_row_counts_live_sessions_and_the_console_shows_them():
     from fichero_builder import console
     st = console.api_status([{"event": "loop", "state": "tick", "ts": "2026-12-04T10:00:00", "lanes": [], "busy": True, "sessions": 3}], [])
     assert st["live_sessions"] == 3 and "3 live session(s)" in st["lanes_note"]
+
+
+def _tree(tmp):
+    (tree := tmp / "wt").mkdir()
+    (work := tmp / "work").mkdir()
+    (work / "run-l1.log").write_text("x")
+    os.utime(work / "run-l1.log", (1, 1))
+    j = types.SimpleNamespace(user=getpass.getuser(), workroot=str(work), enabled=True)
+    return tree, j, {"id": "l1", "worktree": str(tree)}
+
+
+def test_the_handoff_read_is_the_tree_s_own_regular_file(tmp_path):
+    tree, j, lane = _tree(tmp_path)
+    (tree / "HANDOFF.md").write_text("item 2 is next\n")
+    assert queue.handoff_newer(j, lane) == "item 2 is next\n"
+
+
+def test_a_handoff_symlinked_out_of_the_tree_is_not_read(tmp_path):
+    tree, j, lane = _tree(tmp_path)
+    (secret := tmp_path / "owner-secret").write_text("token\n")
+    (tree / "HANDOFF.md").symlink_to(secret)
+    assert queue.handoff_newer(j, lane) == ""
+
+
+def test_a_handoff_not_owned_by_the_jail_user_is_not_read(tmp_path):
+    tree, j, lane = _tree(tmp_path)
+    (tree / "HANDOFF.md").write_text("item 2 is next\n")
+    j.user = "root"  # the file is this test's user's, not the jail user's: a hard link to another user's file looks like this
+    assert queue.handoff_newer(j, lane) == ""
