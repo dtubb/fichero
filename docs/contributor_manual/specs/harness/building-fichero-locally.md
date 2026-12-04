@@ -5463,14 +5463,21 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   under 8, a daily peak under 16, under 1.3 live worker sessions per writing lane. A worker's own pytest runs at most
   `[jail].test_workers` (default 2) workers under nice 10 and `taskpolicy -b`; every 60 s while the load is over 40 the
   top 15 processes by CPU and RSS go to `load-profile.jsonl` (5 MB, rotated) and the console names the day's peak; idle
-  sessions close (`local.flow.idle-sessions-close`). Gap: the targets are not yet measured. Tests:
-  `fichero-builder/tests/test_worker_test_cap.py`, `fichero-builder/tests/test_load_profile.py`.
+  sessions close (`local.flow.idle-sessions-close`). It runs no app build and no Swift test, whatever runner is down:
+  with no runner that fits, that rung is NOT RUN. A Python rung is placed on it only by a spare rule that is off in the
+  committed rules and, when on, needs a measured load / cores under 0.7. This narrows the "runs in place" of
+  `local.flow.one-router` for heavy rungs. The train's Swift tests already keep off it while a runner is named
+  (`local.flow.swift-tests-need-an-unlocked-gui`); the app build and the Python rungs do not. Gap: the targets are not
+  yet measured, and the no-build, no-Swift-test and spare rules are not built; their tests are owed in the builder's
+  route tests (no runner fits: a build is `not-run`, never routed in place; the spare rule off: no Python rung in
+  place). Tests: `fichero-builder/tests/test_worker_test_cap.py`, `fichero-builder/tests/test_load_profile.py`.
+  Serves: reliable.
 - `local.flow.idle-sessions-close` [GAP] (#6887; built behind `[loop].close_idle_sessions`, off) — a worker session with
   no step being written (its step in a train, cleared and waiting to land, parked, or blocked 30 min or more) is closed
   once the tree's HANDOFF.md is newer than the session's last write, and the step's next session starts with its brief
   then that handoff; with no newer handoff it stays open with one `idle-kept` row. The tick row counts the live sessions
   and the console shows them. Gap: off until the manager turns it on and reads the count. Tests:
-  `fichero-builder/tests/test_idle_sessions.py`.
+  `fichero-builder/tests/test_idle_sessions.py`. Serves: fast.
 
 ## Builder self-tests (owner 2026-12-03)
 
@@ -5576,24 +5583,13 @@ Runs that proved nothing:
   `fichero-builder/tests/test_swift_not_run.py::test_a_green_run_with_no_test_executed_is_not_run_naming_the_selection`,
   `::test_a_host_that_could_not_launch_and_ran_no_case_is_not_run_never_red`. Serves: reliable.
 
-The Mac that lands:
+The Mac that lands (`local.throughput.this-mac-lands` and `local.flow.idle-sessions-close` are defined once, with
+the check-slot lines above):
 
-- `local.throughput.this-mac-lands` [GAP] (#6887) — the Mac that lands runs git, the landing, the loop, the console and
-  the sessions. It runs no app build and no Swift test, whatever runner is down: with no runner that fits, that rung is
-  NOT RUN. A Python rung is placed on it only by a spare rule that is off in the committed rules and, when on, needs a
-  measured load / cores under 0.7. This narrows the "runs in place" of `local.flow.one-router` for heavy rungs. The
-  train's Swift tests already keep off it while a runner is named (`local.flow.swift-tests-need-an-unlocked-gui`); the
-  app build and the Python rungs do not. Test:
-  owed, in the builder's route tests (no runner fits: a build is `not-run`, never routed in place; the spare rule off:
-  no Python rung in place). Serves: reliable.
 - `local.throughput.idle-while-waiting-is-a-row` [GAP] (#6887) — a step that waits 10 minutes for a check slot or a
   train while a runner is under half of its cores busy writes one row naming the step, the runner and why the runner
   took no work. Test: owed, in the builder's placement tests (a waiting step beside an idle runner gives one row, and a
   second tick gives none). Serves: fast.
-- `local.flow.idle-sessions-close` [GAP] (#6589) — a worker session with no step being written is closed by the loop,
-  and its lane starts a session again from the handoff when it has a step. The Mac that lands held 25 sessions for 8
-  lanes at a load of 81 on 8 cores. Test: owed, in the builder's loop tests (a lane with no step to write: its session
-  is closed with one row; a new step starts one). Serves: fast.
 
 Keys and order:
 
