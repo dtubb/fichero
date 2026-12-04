@@ -658,7 +658,7 @@ the rest belong to `ai-settings.md` or maintainer triage (folded there, not rest
   not verified this pass; the provider-key surface and the actual capability are two different
   questions, and this behavior is the capability one.
 
-- `keys.key-never-in-logs` — **[OK]** (#4821) the app-supplied in-process key is never logged:
+- `keys.key-never-in-logs` — **[PARTIAL]** (#4821) the app-supplied in-process key is never logged:
   `supply_api_key` (`fichero-server/src/fichero_server/security/provider_keys.py:39-58`)
   logs only the provider name and the fact of supply, explicitly documented ("Never log the
   key") and pinned by
