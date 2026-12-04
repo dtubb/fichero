@@ -906,8 +906,10 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
                  else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.unit(tree, files, cfg, everything=True))
             ran_on = scfg.build_remote
-            if name == "swift-tests" and r.get("not_run") and not r.get("ok") and scfg.build_remote:  # the router found no runner: stays NOT RUN, never a host it dropped
-                other = check_tool.other_runner(scfg)  # train-20261126-192626: one NOT RUN in the search ended the train; once more elsewhere
+            if name == "swift-tests" and r.get("not_run") and not r.get("ok") and scfg.build_remote \
+                    and (other := check_tool.other_runner(scfg, check_tool.swift_faulted_today())):
+                # the router found no runner: stays NOT RUN, never a host it dropped. train-20261126-192626: one NOT RUN in the search
+                # ended the train; once more elsewhere, never on a runner that faulted today
                 journal.append("train", id=tid, state="swift-not-run-retry", runner=other, detail=(r.get("stdout_tail") or "")[:200])
                 r = check_tool.swift_tests(tree, replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=()), sel or (), left())
                 ran_on = other

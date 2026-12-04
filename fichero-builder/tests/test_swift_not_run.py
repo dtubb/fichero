@@ -195,3 +195,26 @@ def test_a_red_run_with_cases_clears_the_down_fact_but_counts_no_green(state, mo
     d = check_tool.swift_down()
     assert d["down"] is False and d["greens"] == 0, "a run with cases is back, but only a green counts toward the two"
 
+
+
+def test_the_retry_skips_a_runner_whose_last_swift_result_today_was_a_runner_fault(state, monkeypatch):
+    """2026-12-04 10:23: the one retry went to the iMac every time, whose owner-account gate could not build."""
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None):
+        return {"ok": False, "skipped": False, "remote_env_red": True, "results": [{"name": "test", "ok": False, "stderr_tail": "gate: no owner account"}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    two = replace(CFG, build_remote="m4:~/g", build_remotes=("m4:~/g", "imac:~/g"))
+    monkeypatch.setattr(check_tool, "by_idleness", lambda hosts, cfg: hosts)
+    assert check_tool.other_runner(two, check_tool.swift_faulted_today()) == "imac:~/g"
+    out = check_tool.swift_tests(state, replace(two, build_remote="imac:~/g", build_remotes=("imac:~/g",)))
+    assert out["not_run"] and "could not build" in out["stdout_tail"]
+    (row,) = [x for x in journal.read() if x.get("state") == "not-run" and x.get("rung") == "swift-tests"]
+    assert row["runner"] == "imac:~/g" and row["runner_fault"] is True
+    assert check_tool.swift_faulted_today() == {"imac:~/g"}
+    assert check_tool.other_runner(two, check_tool.swift_faulted_today()) == "", "no runner left to retry on"
+    journal.append("check", state="not-run", rung="swift-tests", runner="imac:~/g", reason="no -only-testing selector could be read")
+    assert check_tool.swift_faulted_today() == set(), "the last row of the day counts, and a selection's NOT RUN is no runner fault"
+    journal.append("check", state="not-run", rung="swift-tests", runner="m4:~/g", runner_fault=True, reason="hung")
+    seen = []
+    rung, base = _train_rung(state, monkeypatch, seen)
+    assert rung("swift-tests", base, only=["FicheroTests/A"])[0] is None
+    assert seen == ["imac:~/g"], "m4 faulted today: no retry on it"
