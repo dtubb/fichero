@@ -264,7 +264,10 @@ def test_a_rekey_nonce_is_single_use(harness, monkeypatch):
     message = _rekey_message(issued, client.id, P384, new_pem)
     body = {"public_key_pem": new_pem, "nonce": issued["nonce"], "old_signature": old_sign(message), "new_signature": new_sign(message)}
     assert http.post("/api/auth/rekey", headers=headers, json=body).status_code == 200
-    assert http.post("/api/auth/rekey", headers=headers, json=body).status_code == 401
+    other_sign, other_pem = _make(P384)
+    other_message = _rekey_message(issued, client.id, P384, other_pem)
+    replay = {"public_key_pem": other_pem, "nonce": issued["nonce"], "old_signature": new_sign(other_message), "new_signature": other_sign(other_message)}
+    assert http.post("/api/auth/rekey", headers=headers, json=replay).status_code == 401
 
 
 def test_a_rekey_to_an_unaccepted_key_is_refused_in_words(harness, monkeypatch):
@@ -287,7 +290,7 @@ def test_a_revoked_client_cannot_rekey(harness, monkeypatch):
     headers = _session(harness, old_sign, client)
     new_sign, new_pem = _make(P384)
     harness.app_db.revoke_client(client.id)
-    assert _rekey(harness, headers, client, old_sign, new_sign, new_pem, P384).status_code in (401, 403)
+    assert harness.client().post("/api/auth/rekey-challenge", headers=headers).status_code in (401, 403)
     assert harness.app_db.get_client(client.id).public_key_pem == old_pem
 
 

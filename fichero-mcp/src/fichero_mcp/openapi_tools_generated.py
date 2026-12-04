@@ -982,7 +982,7 @@ def fichero_auth_key_challenge(
     *,
     public_key_pem: Annotated[str, Field(description='Public Key Pem.')],
 ) -> Any:
-    'Key Challenge\n\n`multiuser.second-device-by-synced-key`: a nonce for any valid P-256 key, whether or not it is registered, so the\nanswer does not say who holds a key; the sign-in refuses an unknown one. Counted apart from client sign-ins.\n\nRoute: POST /api/auth/key-challenge (toolset `auth`; changes data, as the agent account when one exists).'
+    'Key Challenge\n\n`multiuser.second-device-by-synced-key`: a nonce for any key of an accepted algorithm, whether or not it is\nregistered, so the answer does not say who holds a key; the sign-in refuses an unknown one. Counted apart from\nclient sign-ins.\n\nRoute: POST /api/auth/key-challenge (toolset `auth`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/auth/key-challenge", json=_rt.body({"public_key_pem": public_key_pem}))
 
 
@@ -1072,6 +1072,23 @@ def fichero_auth_set_owner_password(
 ) -> Any:
     "Set Owner Password\n\nThe owner of THIS Mac chooses their password (`multiuser.turning-on-needs-an-owner-password`, #6565).\n\nFirst-run gives the owner a key and a random password nobody chose, and an owner who already has a key cannot\nregister another through first-run or migrate-owner, so the app had no way to ask for a password. Local only\n(the Unix socket), and only the local owner: the app's own start-up credential, or the owner's signed-in session.\nWorks with Multi-user off (the point) or on. The 8-character rule applies; audited before the change.\n\nRoute: POST /api/auth/owner-password (toolset `auth`; changes data, as the agent account when one exists)."
     return _rt.call("POST", "/api/auth/owner-password", json=_rt.body({"password": password}))
+
+
+def fichero_auth_rekey(
+    *,
+    new_signature: Annotated[str, Field(description='New Signature.')],
+    nonce: Annotated[str, Field(description='Nonce.')],
+    old_signature: Annotated[str, Field(description='Old Signature.')],
+    public_key_pem: Annotated[str, Field(description='Public Key Pem.')],
+) -> Any:
+    "Rekey\n\n`crypto.signin.rekey-over-a-session`: replace this client's key. The request must be signed by the old key and\nby the new one over a fresh nonce; the old key then no longer signs in. Audited before the swap. A refusal leaves\nthe old key in place.\n\nRoute: POST /api/auth/rekey (toolset `auth`; changes data, as the agent account when one exists)."
+    return _rt.call("POST", "/api/auth/rekey", json=_rt.body({"new_signature": new_signature, "nonce": nonce, "old_signature": old_signature, "public_key_pem": public_key_pem}))
+
+
+def fichero_auth_rekey_challenge(
+) -> Any:
+    'Rekey Challenge\n\n`crypto.signin.rekey-over-a-session`: a fresh nonce for the signed-in client to re-key against.\n\nRoute: POST /api/auth/rekey-challenge (toolset `auth`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/auth/rekey-challenge")
 
 
 def fichero_auth_list_sessions(
@@ -10099,6 +10116,8 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_auth_me", "auth", "GET", "/api/auth/me", fichero_auth_me),
     GeneratedTool("fichero_auth_migrate_owner", "auth", "POST", "/api/auth/migrate-owner", fichero_auth_migrate_owner),
     GeneratedTool("fichero_auth_set_owner_password", "auth", "POST", "/api/auth/owner-password", fichero_auth_set_owner_password),
+    GeneratedTool("fichero_auth_rekey", "auth", "POST", "/api/auth/rekey", fichero_auth_rekey),
+    GeneratedTool("fichero_auth_rekey_challenge", "auth", "POST", "/api/auth/rekey-challenge", fichero_auth_rekey_challenge),
     GeneratedTool("fichero_auth_list_sessions", "auth", "GET", "/api/auth/sessions", fichero_auth_list_sessions),
     GeneratedTool("fichero_auth_revoke_session", "auth", "POST", "/api/auth/sessions/{session_id}/revoke", fichero_auth_revoke_session),
     GeneratedTool("fichero_auth_sign_in", "auth", "POST", "/api/auth/sign-in", fichero_auth_sign_in),

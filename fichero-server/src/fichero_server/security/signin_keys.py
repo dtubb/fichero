@@ -38,11 +38,6 @@ def algorithm_of(pem: str) -> str | None:
     return None
 
 
-def sign_in_message_prefix(algorithm: str) -> str:
-    """P-256 keys keep the original message name so existing clients still sign in; the others name their algorithm."""
-    return "fichero-sign-in-v1" if algorithm == P256 else "fichero-sign-in-v2"
-
-
 def verify(algorithm: str, public_key_pem: str, message: bytes, signature: str) -> bool:
     """True when `signature` (base64) is a valid signature of `message` by this key, checked as `algorithm`."""
     from cryptography.exceptions import InvalidSignature

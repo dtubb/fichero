@@ -2053,7 +2053,7 @@ def register_generated_openapi_commands(
             }, {
                 "client": {'properties': {'kind': {'type': 'string', 'const': 'app', 'title': 'Kind', 'default': 'app'}, 'name': {'type': 'string', 'maxLength': 120, 'minLength': 1, 'title': 'Name'}, 'host': {'type': 'string', 'maxLength': 120, 'title': 'Host', 'default': ''}}, 'type': 'object', 'required': ['name'], 'title': 'FirstRunClient', 'x-cli-required': True},
                 "display_name": {'type': 'string', 'maxLength': 120, 'minLength': 1, 'title': 'Display Name', 'x-cli-required': True},
-                "public_key_pem": {'type': 'string', 'maxLength': 2000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
+                "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -2124,7 +2124,7 @@ def register_generated_openapi_commands(
                 "client": {'properties': {'kind': {'type': 'string', 'enum': ['app', 'device'], 'title': 'Kind', 'default': 'app'}, 'name': {'type': 'string', 'maxLength': 120, 'minLength': 1, 'title': 'Name'}, 'host': {'type': 'string', 'maxLength': 120, 'title': 'Host', 'default': ''}}, 'type': 'object', 'required': ['name'], 'title': 'InviteRedeemClient', 'x-cli-required': False},
                 "invite_token": {'type': 'string', 'minLength': 1, 'title': 'Invite Token', 'x-cli-required': True},
                 "new_password": {'type': 'string', 'minLength': 1, 'nullable': True, 'title': 'New Password', 'x-cli-required': False},
-                "public_key_pem": {'type': 'string', 'maxLength': 2000, 'minLength': 1, 'nullable': True, 'title': 'Public Key Pem', 'x-cli-required': False},
+                "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'nullable': True, 'title': 'Public Key Pem', 'x-cli-required': False},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -2153,7 +2153,7 @@ def register_generated_openapi_commands(
             payload = _build_json_payload({
                 "public_key_pem": public_key_pem,
             }, {
-                "public_key_pem": {'type': 'string', 'maxLength': 2000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
+                "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -2172,7 +2172,7 @@ def register_generated_openapi_commands(
                 "public_key_pem": public_key_pem,
                 "request_id": request_id,
             }, {
-                "public_key_pem": {'type': 'string', 'maxLength': 2000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
+                "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
                 "request_id": {'type': 'string', 'maxLength': 64, 'minLength': 1, 'title': 'Request Id', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
@@ -2321,7 +2321,7 @@ def register_generated_openapi_commands(
                 "public_key_pem": public_key_pem,
             }, {
                 "client": {'properties': {'kind': {'type': 'string', 'const': 'app', 'title': 'Kind', 'default': 'app'}, 'name': {'type': 'string', 'maxLength': 120, 'minLength': 1, 'title': 'Name'}, 'host': {'type': 'string', 'maxLength': 120, 'title': 'Host', 'default': ''}}, 'type': 'object', 'required': ['name'], 'title': 'FirstRunClient', 'x-cli-required': True},
-                "public_key_pem": {'type': 'string', 'maxLength': 2000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
+                "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -2341,6 +2341,43 @@ def register_generated_openapi_commands(
                 "password": {'type': 'string', 'minLength': 1, 'title': 'Password', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("rekey")
+    def auth_rekey_post(
+        ctx: typer.Context,
+        new_signature: str = typer.Option(..., '--new-signature', help='New Signature.'),
+        nonce: str = typer.Option(..., '--nonce', help='Nonce.'),
+        old_signature: str = typer.Option(..., '--old-signature', help='Old Signature.'),
+        public_key_pem: str = typer.Option(..., '--public-key-pem', help='Public Key Pem.'),
+    ) -> None:
+        """Rekey (POST /api/auth/rekey)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/auth/rekey"
+            params = None
+            payload = _build_json_payload({
+                "new_signature": new_signature,
+                "nonce": nonce,
+                "old_signature": old_signature,
+                "public_key_pem": public_key_pem,
+            }, {
+                "new_signature": {'type': 'string', 'maxLength': 6000, 'minLength': 1, 'title': 'New Signature', 'x-cli-required': True},
+                "nonce": {'type': 'string', 'maxLength': 200, 'minLength': 1, 'title': 'Nonce', 'x-cli-required': True},
+                "old_signature": {'type': 'string', 'maxLength': 6000, 'minLength': 1, 'title': 'Old Signature', 'x-cli-required': True},
+                "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("rekey-challenge")
+    def auth_rekey_challenge_post(
+        ctx: typer.Context,
+    ) -> None:
+        """Rekey Challenge (POST /api/auth/rekey-challenge)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/auth/rekey-challenge"
+            params = None
+            return client.request("POST", endpoint_path, params=params)
         invoke(ctx, op_call)
 
     @target_app.command("list-sessions")
@@ -2409,8 +2446,8 @@ def register_generated_openapi_commands(
             }, {
                 "client": {'properties': {'name': {'type': 'string', 'maxLength': 120, 'minLength': 1, 'title': 'Name'}, 'host': {'type': 'string', 'maxLength': 120, 'title': 'Host', 'default': ''}}, 'type': 'object', 'required': ['name'], 'title': 'DeviceClientBody', 'x-cli-required': True},
                 "nonce": {'type': 'string', 'maxLength': 200, 'minLength': 1, 'title': 'Nonce', 'x-cli-required': True},
-                "public_key_pem": {'type': 'string', 'maxLength': 2000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
-                "signature": {'type': 'string', 'maxLength': 2000, 'minLength': 1, 'title': 'Signature', 'x-cli-required': True},
+                "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
+                "signature": {'type': 'string', 'maxLength': 6000, 'minLength': 1, 'title': 'Signature', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)

@@ -3401,7 +3401,7 @@
           "auth"
         ],
         "summary": "Key Challenge",
-        "description": "`multiuser.second-device-by-synced-key`: a nonce for any valid P-256 key, whether or not it is registered, so the\nanswer does not say who holds a key; the sign-in refuses an unknown one. Counted apart from client sign-ins.",
+        "description": "`multiuser.second-device-by-synced-key`: a nonce for any key of an accepted algorithm, whether or not it is\nregistered, so the answer does not say who holds a key; the sign-in refuses an unknown one. Counted apart from\nclient sign-ins.",
         "operationId": "key_challenge_api_auth_key_challenge_post",
         "requestBody": {
           "content": {
@@ -3838,6 +3838,72 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SignInClient"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/rekey-challenge": {
+      "post": {
+        "tags": [
+          "auth",
+          "auth"
+        ],
+        "summary": "Rekey Challenge",
+        "description": "`crypto.signin.rekey-over-a-session`: a fresh nonce for the signed-in client to re-key against.",
+        "operationId": "rekey_challenge_api_auth_rekey_challenge_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/rekey": {
+      "post": {
+        "tags": [
+          "auth",
+          "auth"
+        ],
+        "summary": "Rekey",
+        "description": "`crypto.signin.rekey-over-a-session`: replace this client's key. The request must be signed by the old key and\nby the new one over a fresh nonce; the old key then no longer signs in. Audited before the swap. A refusal leaves\nthe old key in place.",
+        "operationId": "rekey_api_auth_rekey_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RekeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
                 }
               }
             }
@@ -62107,6 +62173,13 @@
           "engine_id": {
             "type": "string",
             "title": "Engine Id"
+          },
+          "algorithms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Algorithms"
           }
         },
         "type": "object",
@@ -75159,7 +75232,7 @@
           },
           "public_key_pem": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Public Key Pem"
           },
@@ -79256,7 +79329,7 @@
           },
           "public_key_pem": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "nullable": true,
             "title": "Public Key Pem"
@@ -80624,7 +80697,7 @@
         "properties": {
           "public_key_pem": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Public Key Pem"
           }
@@ -80639,7 +80712,7 @@
         "properties": {
           "public_key_pem": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Public Key Pem"
           },
@@ -80651,7 +80724,7 @@
           },
           "signature": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 6000,
             "minLength": 1,
             "title": "Signature"
           },
@@ -83408,7 +83481,7 @@
           },
           "public_key_pem": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Public Key Pem"
           }
@@ -85240,7 +85313,7 @@
         "properties": {
           "public_key_pem": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Public Key Pem"
           },
@@ -96112,6 +96185,42 @@
           "labelled_negative_pair"
         ],
         "title": "RejectResponse"
+      },
+      "RekeyRequest": {
+        "properties": {
+          "public_key_pem": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Public Key Pem"
+          },
+          "nonce": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Nonce"
+          },
+          "old_signature": {
+            "type": "string",
+            "maxLength": 6000,
+            "minLength": 1,
+            "title": "Old Signature"
+          },
+          "new_signature": {
+            "type": "string",
+            "maxLength": 6000,
+            "minLength": 1,
+            "title": "New Signature"
+          }
+        },
+        "type": "object",
+        "required": [
+          "public_key_pem",
+          "nonce",
+          "old_signature",
+          "new_signature"
+        ],
+        "title": "RekeyRequest"
       },
       "RelatedDocumentListResponse": {
         "properties": {
