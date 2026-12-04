@@ -5357,8 +5357,20 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   not the locked console: a fast-switched background session of the ssh user counts; a user with no GUI session (this Mac's worker
   user) does not. The failover list keeps only hosts with a runner row whose `gui` is not false; "local" only when the list names no
   runner, `[check].local_fallback` is on and this Mac's own `localhost:` row says `gui` true; none left is build_remote "" (NOT RUN).
-  Open: the probe does not yet launch a tiny test host to prove the session (brief item 2), nor cache that answer. Test:
+  Corrected 2026-12-04: the probe is a launch, not a console-user comparison. It bootstraps a tiny GUI host into the ssh user's
+  launchd `gui/<uid>` domain, the way the test runner is spawned, and the host asks AppKit for the screens. `gui` is true when
+  the host launched and answered; false, with the reason in `gui_why`, when it did not; unknown (no launch reading), never
+  true by default. The console user is context in `gui_why`, never the verdict. The row carries `gui_at`, the proof's time.
+  A proof stands 10 min per runner: the loop's probe carries it over, and the router launches again for an older one before
+  it places a GUI rung. Unknown routes like false: the failover list keeps only rows whose `gui` is true. An unknown spell of
+  30 min raises one alert (`rung-gui-probe`). For the app build and the Swift tests this Mac is never the fallback while a
+  runner is named. Test:
   `fichero-builder/tests/test_route.py::test_a_swift_test_run_goes_only_to_a_runner_whose_own_user_has_an_unlocked_gui_session`,
+  `::test_the_gui_probe_is_a_launch_a_host_that_launched_is_true_though_the_console_is_another_users`,
+  `::test_a_gui_host_that_did_not_launch_is_false_with_the_reason_in_the_row`,
+  `::test_a_probe_with_no_launch_reading_is_unknown_never_true_and_alerts_once_after_30_min`,
+  `::test_a_fresh_gui_proof_is_reused_for_10_min_and_a_stale_one_is_launched_again`,
+  `::test_a_stale_gui_row_is_probed_again_before_a_gui_rung_is_placed_and_unknown_routes_like_false`,
   `fichero-builder/tests/test_swift_not_run.py`.
 - `local.train.due-follows-the-green-share` [OK] (#6589; built 2026-12-01; speed idea 12) — a train's `min_steps` and
   `max_wait_min` are each scaled by 2**(1 - 2g), g the green share of the last five trains: all green halves them, half
