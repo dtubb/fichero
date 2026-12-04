@@ -149,7 +149,8 @@ struct StatusIslandMessageBudgetTests {
             resolve(backendWorkLabel: long),
         ] {
             #expect(message.text.count <= StatusIslandMessage.budget, Comment(rawValue: message.text))
-            #expect(message.text.hasSuffix("…"))
+            #expect(message.text.contains("…"))
+            #expect(!message.text.hasSuffix("…"))
         }
     }
 
