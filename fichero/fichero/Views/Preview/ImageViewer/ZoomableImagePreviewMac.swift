@@ -208,6 +208,10 @@ struct ZoomableImagePreview: View {
     /// `imagePreview.showBoundingBoxes` meant only the box beside a polygon, and a stored off there would blank
     /// every page of plain boxes (#5504's failure).
     @PaneOnlyStorage("imagePreview.showSegmentRectangles") var showBoundingBoxes = true
+    /// "Show Baselines": the baseline under each line's writing (`DocumentOverlay.show`). On, as before; per pane.
+    @PaneStorage("preview.baselinesEnabled") var baselinesEnabled = true
+    /// "Show Selection": the page's highlight of what is selected, the Reader's selection included. On, as before; per pane.
+    @PaneStorage("preview.selectionEnabled") var selectionEnabled = true
     /// "Shade by Reading Order": each line's strength along its region; off, every line is full strength. Per pane, applied
     /// at draw time (`Tone.shaded`), so the page redraws at once.
     @PaneOnlyStorage("imagePreview.shadeByReadingOrder") var shadeByOrder = true

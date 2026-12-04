@@ -172,6 +172,8 @@ extension ZoomableImagePreview {
             annotationsEnabled: $annotationsEnabled,
             regionsEnabled: $regionsEnabled,
             linesEnabled: $linesEnabled,
+            baselinesEnabled: $baselinesEnabled,
+            selectionEnabled: $selectionEnabled,
             inlineTextEnabled: $inlineTextEnabled,
             orderNumbersEnabled: $showOrderNumbers,
             boundingBoxesEnabled: $showBoundingBoxes,
