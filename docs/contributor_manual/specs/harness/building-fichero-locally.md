@@ -4815,32 +4815,52 @@ scratch dirs in one morning. The journal is 46.6 MB and 83% of it is loop tick r
   `fichero-builder/tests/test_dry_run.py::test_three_live_sessions_near_the_cap_keep_a_fourth_from_starting`,
   `fichero-builder/tests/test_dry_run.py::test_a_tick_parks_when_the_others_live_cost_and_its_own_reach_the_cap_and_the_own_file_goes_at_the_end`,
   `fichero-builder/tests/test_dry_run.py::test_a_stale_live_file_does_not_hold_back_a_start`. (#6589) → #6871
-- `local.perf.expected-red-runs-once` [BROKEN] — a red is run again on another runner only where the rung expects
+- `local.perf.expected-red-runs-once` [PARTIAL] — a red is run again on another runner only where the rung expects
   green; the base run of red-on-base is never retried, and the first reachable runner counts as the first. Today
-  `check_tool._run` retries any red whenever the first-listed runner did not run it. Test: an owed test in
-  fichero-builder/tests/test_remote_list.py. (#6589) → #6872
+  `check_tool._run` retries any red whenever the first-listed runner did not run it. **Built** 2026-12-03: `check_tool._run`
+  never retries a red of the base run (one run, one runner). Not built: the first reachable runner counting as the first, which contradicts
+  `fichero-builder/tests/test_remote_list.py::test_a_red_after_a_runner_change_is_retried_once_on_the_runner_that_is_back_and_a_green_there_counts`
+  (the manager's 2026-11-03 rule); a ruling is owed. Tests
+  `fichero-builder/tests/test_remote_list.py::test_an_expected_red_on_base_runs_once_and_is_never_retried_on_a_second_runner`. (#6589) → #6872
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
-- `local.perf.red-on-base-one-base-run` [GAP] — the base tree runs every changed test file in one pytest command per
-  runner and the result is read per file. Today `check_tool.red_on_base` runs one command per file. Test: an owed test
-  in fichero-builder/tests/test_build_check.py (three files, one command, a per-file verdict). (#6589) → #6873
+- `local.perf.red-on-base-one-base-run` [OK] — the base tree runs every changed test file in one pytest command per
+  runner and the result is read per file. Today `check_tool.red_on_base` runs one command per file. **Built** 2026-12-03:
+  `check_tool.red_on_base` makes one base run per top-level package and reads each file's verdict from the run's per-file report line; a file the report does not list counts red
+  on base; a shared run with no report line runs each of its files alone. Tests `fichero-builder/tests/test_red_on_base.py::test_three_changed_test_files_make_one_base_run`,
+  `fichero-builder/tests/test_red_on_base.py::test_each_files_verdict_is_read_from_the_one_runs_report`,
+  `fichero-builder/tests/test_red_on_base.py::test_a_file_the_report_does_not_list_counts_red_on_base`,
+  `fichero-builder/tests/test_red_on_base.py::test_two_top_level_packages_make_one_base_run_each`,
+  `fichero-builder/tests/test_red_on_base.py::test_the_per_file_report_names_each_files_outcome_from_a_real_pytest`,
+  `fichero-builder/tests/test_red_on_base.py::test_a_shared_run_with_no_report_runs_each_file_alone_and_a_passing_one_is_not_red`. (#6589) → #6873
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
 - `local.perf.guards-alongside-red-on-base` [GAP] — the guards rung runs at the same time as red-on-base (they read
   different scratch trees); the first red still ends the ladder. Test: an owed test in
   fichero-builder/tests/test_build_check.py. (#6589) → #6873
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
-- `local.perf.cheap-rungs-at-done` [GAP] — at a worker's DONE the loop runs pinned-checks, ready and diff-bound before
-  any chain starts; a red is told to the live session in the same tick, with no alert and no ladder slot. Test: an owed
-  test in fichero-builder/tests/test_loop.py (a DONE with a bad trailer gets its finding in the same tick). (#6589)
-  → #6874
+- `local.perf.cheap-rungs-at-done` [OK] — at a worker's DONE the loop runs pinned-checks, ready and diff-bound before
+  any chain starts; a red is told to the live session in the same tick, with no alert and no ladder slot. **Built**
+  2026-12-03: `run.predict_red`, called at the DONE in the watch tick, runs `check_tool.pinned_checks` and `diff_bound`
+  over the merge base, then the precheck (`ready` and the guards), ruff and the changed tests; the first red is told to
+  the session. Tests `fichero-builder/tests/test_dry_run.py::test_a_red_diff_bound_at_done_is_told_before_the_precheck_and_the_tests_run`,
+  `fichero-builder/tests/test_dry_run.py::test_a_pinned_checks_refusal_at_done_is_told_before_the_precheck_and_the_tests_run`,
+  `fichero-builder/tests/test_dry_run.py::test_the_prediction_runs_the_changed_test_files_and_a_red_one_is_told`. (#6589) → #6874
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
-- `local.perf.verdict-remembered` [GAP] — a ladder verdict is kept for its base, head, pinned copy and approvals; the
+- `local.perf.verdict-remembered` [OK] — a ladder verdict is kept for its base, head, pinned copy and approvals; the
   same four start no second ladder, and a DONE at an unchanged red head gets the old finding. Today
-  `check_tool.ladder_over` refuses only an empty range. Test: an owed test in fichero-builder/tests/test_loop.py.
-  (#6589) → #6875
+  `check_tool.ladder_over` refuses only an empty range. **Built** 2026-12-03:
+  `work.do_check` keeps the lane's last ladder file with its base, pinned copy and flags (`work._check_key`); a check of
+  the same three and the same tree, with no approval in either, returns the kept verdict with one `check` row marked
+  remembered and takes no ladder slot. A check that carries an approval runs the ladder. Tests
+  `fichero-builder/tests/test_work_verb.py::test_the_same_tree_twice_runs_the_ladder_once_and_a_message_only_amend_reuses_every_tree_rung`,
+  `fichero-builder/tests/test_work_verb.py::test_a_remembered_verdict_takes_no_ladder_slot`. (#6589) → #6875
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
-- `local.perf.rungs-keyed-by-tree` [GAP] — a rung that reads only the tree keeps its result by the tree's hash, so an
-  amend that changes only commit messages re-runs `ready` alone. Test: an owed test in
-  fichero-builder/tests/test_build_check.py (same tree, new sha, one rung runs). (#6589) → #6876
+- `local.perf.rungs-keyed-by-tree` [PARTIAL] — a rung that reads only the tree keeps its result by the tree's hash, so an
+  amend that changes only commit messages re-runs `ready` alone. **Built** 2026-12-03: a message-only amend reuses every
+  rung row of the same tree except `ready` and `guards` (`work.MESSAGE_RUNGS`: guards read commit messages, e.g.
+  scripts/check_spec_acceptance.py and scripts/check_agent_commits_authored_as_claude.py), and red-on-base too when its
+  `Already built` lines differ; so `ready` is not alone. A reused red row counts red and stops the ladder. Tests
+  `fichero-builder/tests/test_work_verb.py::test_the_same_tree_twice_runs_the_ladder_once_and_a_message_only_amend_reuses_every_tree_rung`,
+  `fichero-builder/tests/test_ladder_all_reds.py::test_a_reused_red_row_counts_red_and_stops_the_ladder_without_running`. (#6589) → #6876
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
 - `local.perf.pinned-checks-own-commits` [BROKEN] — pinned-checks judges the lane's own commits (from its merge base
   with the land branch), and a commit pushed by hand moves the pinned copy like a landing does. Today a base commit

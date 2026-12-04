@@ -441,3 +441,12 @@ def test_a_step_that_changes_only_swift_tests_defers_its_red_on_base_to_the_trai
     py.write_text("1\n")
     g("commit", "-qam", "test: a")
     assert check_tool.swift_only_new_tests(tmp_path, base, g("rev-parse", "HEAD"), on) == [], "a changed Python test owes its red"
+
+
+def test_a_reused_red_row_counts_red_and_stops_the_ladder_without_running(monkeypatch):
+    """local.perf.rungs-keyed-by-tree: a message-only amend reuses the red rows of the same tree too."""
+    ran = []
+    check_tool.REUSE[0] = {"diff-bound": {"name": "diff-bound", "ok": False, "stderr_tail": "over the bound", "reused": "h1"}}
+    out = check_tool.ladder(_rungs(ran, set()))
+    assert not out["ok"] and out["failed"] == "diff-bound" and ran == ["ready"]
+    assert out["rungs"][1]["cached"] is True
