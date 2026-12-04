@@ -3128,7 +3128,11 @@ def ladder(rungs: list) -> dict:
         if (prior := (REUSE[0] or {}).get(name)) is not None:  # green before the approve, for this exact head: not run again (dev-workflows.run.loop-needs-maintainer)
             out.append({**prior, "name": name, "cached": True})
             if prior.get("reused"):  # local.check.fix-round-reuses-verdicts: one rung row naming the head it was judged at
-                ACTIVITY(kind="check", key=_KEY[0], state="rung", rung=name, ok=True, reused=prior["reused"])
+                ACTIVITY(kind="check", key=_KEY[0], state="rung", rung=name, ok=bool(prior.get("ok")), reused=prior["reused"])
+            if not prior.get("ok"):  # a red of the same tree (local.perf.rungs-keyed-by-tree) is a red
+                reds.append(name)
+                if name not in CHEAP_RUNGS:
+                    break
             continue
         ACTIVITY(kind="check", key=_KEY[0], state="rung-start", rung=name, load=_load())
         t0 = time.time()
