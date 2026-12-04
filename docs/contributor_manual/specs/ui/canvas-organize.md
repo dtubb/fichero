@@ -507,6 +507,10 @@ The three reads (`relations`, `filed-order`, `entries`) leave out what sits on a
 count it in `withheld`, as every listing does (#5135/#5180); the API reference gives which counts are taken
 before that filter. Test:
 `fichero-server/tests/unit/security/test_a_page_deny_reaches_every_read.py::test_the_organize_listings_leave_out_a_denied_page`.
+The writes (`POST /api/organize/sets`, `POST /api/organize/orders`, `POST /api/organize/orders/{order_id}/place`)
+check the page each body id names with `write_check`, and a set or an order owner resolves to its folder, so a caller
+denied the page is refused (403). Test:
+`fichero-server/tests/unit/security/test_body_id_routes_check_their_documents_6320.py::test_the_organize_writes_refuse_a_denied_page`.
 
 ### B. The board
 

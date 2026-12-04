@@ -73,6 +73,8 @@ ID_PARAMS: dict[str, tuple[str, object]] = {
     **{name: (RECORD, ("ContentRepresentation",)) for name in (
         "representation_id", "representation_ids", "corrects_representation_id",
         "derived_from_representation_id", "read_id", "written_id",
+        # reading.ground_truth (#4947): the reading marked right or unmarked, resolved to its document.
+        "reading_id",
         # check.verdict (#5404): a corrected reading's new reading, which names the one checked.
         "replacement_id",
         # try.unadopt: the readings a cloud try's adoption made, retracted by id.
@@ -88,6 +90,9 @@ ID_PARAMS: dict[str, tuple[str, object]] = {
     "note_id": (RECORD, ("Note", "DocumentNote", "AgentNote")),
     "linked_note_ids": (RECORD, ("Note",)),
     **{name: (RECORD, ("CanvasItem", "CanvasLayout")) for name in ("item_id", "source_item_id", "target_item_id", "current_item_ids", "node_ids")},
+    # canvas-organize (#4192): a set is a CanvasItem in its folder; an item order's owner is a document (group or folder) or a set.
+    "set_id": (RECORD, ("CanvasItem",)),
+    "owner_id": (RECORD, ("Document", "CanvasItem")),
     "link_id": (RECORD, ("TypedLink", "LibraryItemLink")),
     "inclusion_id": (RECORD, ("ProjectInclusion",)),
     "citation_id": (RECORD, ("DocumentCitation",)),

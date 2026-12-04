@@ -186,6 +186,7 @@ BODY_IDS_CLEARED: dict[str, tuple] = {
     "/api/ingest/files": (VIA, "`_require_ingest_owner`: the ingest owner only", "_require_ingest_owner"),
     "/api/local-inference/profiles/validate": (NOT_DOC, "a model profile, not a document"),
     "/api/notes/{note_id}/links": (NOT_DOC, "links two note records and returns the ids; no document text comes back"),
+    "/api/training/offers/take": (NOT_DOC, "`step_id` is a recipe step and `model` a trained model: the take rewrites the recipe's card, no document is named"),
     "/api/pair/code": (VIA, "`_owner_for_pairing`: the owner only", "_owner_for_pairing"),
     "/api/search/saved/reorder": (NOT_DOC, "saved-search order: configuration"),
     "/api/chat/conversations/reorder": (NOT_DOC, "conversation order: configuration"),
