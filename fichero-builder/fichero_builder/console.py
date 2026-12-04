@@ -1356,6 +1356,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return _json(self, 200, json.loads((journal.STATE / "console-release.json").read_text()))
             except (OSError, ValueError):
                 return _json(self, 200, {"ts": None, "ahead": None, "commits": [], "tag": "", "prs": []})
+        if path == "/api/deps":  # deps.console.panel
+            from fichero_builder import deps_weekly
+            return _json(self, 200, deps_weekly.panel())
         if path == "/api/worktrees":
             return _json(self, 200, worktrees_cached(ROOT))
         if path == "/api/review":
