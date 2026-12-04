@@ -5363,7 +5363,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   true by default. The console user is context in `gui_why`, never the verdict. The row carries `gui_at`, the proof's time.
   A proof stands 10 min per runner: the loop's probe carries it over, and the router launches again for an older one before
   it places a GUI rung. Unknown routes like false: the failover list keeps only rows whose `gui` is true. An unknown spell of
-  30 min raises one alert (`rung-gui-probe`). For the app build and the Swift tests this Mac is never the fallback while a
+  30 min raises one alert (`rung-gui-probe`). For the Fichero build and the Swift tests this Mac is never the fallback while a
   runner is named. Test:
   `fichero-builder/tests/test_route.py::test_a_swift_test_run_goes_only_to_a_runner_whose_own_user_has_an_unlocked_gui_session`,
   `::test_the_gui_probe_is_a_launch_a_host_that_launched_is_true_though_the_console_is_another_users`,
