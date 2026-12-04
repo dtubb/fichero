@@ -411,7 +411,7 @@ network volume, 5,000 pages in one run (the 5,000 figures are the 2,000 figures 
   table above meets the import, memory and disk figures at 500 and 2,000 pages. *Not met:* the first thumbnail waits
   for the last file (`importer.resume.jobs-are-queued-with-each-batch`). *Built:* `fichero-server/tools/import_soak.py` drives
   a folder import and the two kills against these figures scaled to the pages run (unit-tested with a fake engine in
-  `test_import_soak.py`; no real-engine run is recorded here). *Not built:* the nightly run; the 100,000-file target of #4203 is not measured.
+  `test_import_soak.py`, which also fails when the CLI lacks a command the leg sends; no real-engine run is recorded here). *Not built:* the nightly run; the 100,000-file target of #4203 is not measured.
 - `importer.scale.a-linked-file-is-read-once` — **[PARTIAL]** (→ #6832; nearest #4203) a link import reads each file's
   bytes once and asks the disk about it a handful of times. Today each file is read three times and asked about 32
   times (measured on 100 files, 390 MB: 2.99 times the bytes read, 25.8 `stat`, 6.3 `lstat`, 3 opens per file):
@@ -694,8 +694,9 @@ second; the list answers one item.
 - Depends on: 1.1, 1.3
 - Size: M
 
-A script like `scripts/soak_run.py` for import only: 500 pages, a kill mid-import and one mid-thumbnails, checked
-against the budget in `importer.scale.five-thousand-pages-budget`. Its nightly run on the M4 is the manager's.
+`fichero-server/tools/import_soak.py` (built, #6864), on `scripts/soak_run.py`'s engine driver, for import only: 500
+pages, a kill mid-import and one mid-thumbnails, checked against the budget in
+`importer.scale.five-thousand-pages-budget`. Its nightly run on the M4 is the manager's.
 
 ### Stage 2 — Every way in works
 
