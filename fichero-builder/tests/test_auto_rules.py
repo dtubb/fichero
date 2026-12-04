@@ -28,6 +28,15 @@ def test_an_alert_a_rule_can_answer_is_answered_by_the_rule(state, rule, why):
     assert _answers()[aid]["rule"] == rule and _answers()[aid]["ok"]
 
 
+def test_an_outside_tree_move_is_answered_by_its_rule_and_a_second_step_seeing_it_adds_no_alert(state):
+    """#6893: the step goes on (the stray write was not in its tree); the move is one alert, answered by `outside-tree-moved`."""
+    moved = ["/w/jail-root: r1 clean -> r9 dirty 1"]
+    aid = queue.stray_alert("m1", "1.1", moved)
+    assert _answers()[aid]["rule"] == "outside-tree-moved"
+    assert queue.stray_alert("m1", "1.2", moved) == aid, "the same move seen by another step is that alert, not a new one"
+    assert len([r for r in journal.read() if r["event"] == "alert"]) == 1
+
+
 def test_the_hosted_ci_spend_warning_stays_open(state):
     aid = queue.alert("-", "s", "hosted CI has used 80 of its 100 minutes this month (80%): one alert", "ev", [])
     assert aid not in _answers()

@@ -107,8 +107,8 @@ def test_two_fix_rounds_then_blocked_with_the_row_file_and_the_cursor_stays(stat
 
 
 def test_an_error_in_the_chain_or_a_refused_landing_or_a_commitless_done_blocks_at_once(state):
-    lane(state)
-    assert run(Fake(chains={"1.1": [{"ok": False, "kind": "error", "why": "rules file broken"}]})) == 0
+    lane(state)  # #6893: a first error at a head is retried at once by the rule environment-red-retries; the second blocks
+    assert run(Fake(chains={"1.1": [{"ok": False, "kind": "error", "why": "rules file broken"}] * 2})) == 0
     assert steps()["1.1"]["state"] == "blocked" and "rules file broken" in steps()["1.1"]["why"]
     queue.save([])
     lane(state)
@@ -455,7 +455,7 @@ def test_a_landed_milestone_builds_no_dev_dmg(state):
 
 
 def test_a_question_stops_the_roll_on_and_the_next_milestone_is_not_taken(state):
-    fake = Fake(chains={"mb.1": [{"ok": False, "kind": "error", "why": "the ladder could not start"}]})
+    fake = Fake(chains={"mb.1": [{"ok": False, "kind": "error", "why": "the ladder could not start"}] * 2})  # the first is retried at once (#6893)
     taken = _feeding(fake, state, ["ma", "mb", "mc"])
     assert queue.run(fake.procs, workers_n=1, push=True, lanes_n=1, out=lambda s: None) == 0
     assert taken == ["ma", "mb"], "mb is blocked on a QUESTION: it holds the one lane"
@@ -507,7 +507,7 @@ def test_a_blocked_step_labels_its_issues_needs_your_decision_and_comments_the_q
     gh.write_text(f'#!/bin/sh\necho "$*" >> {__import__("shlex").quote(str(calls))}\n')
     gh.chmod(0o755)
     lane(state)
-    fake = Fake(chains={"1.1": [{"ok": False, "kind": "error", "why": "rules file broken"}]})
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "error", "why": "rules file broken"}] * 2})  # the first is retried at once (#6893)
     assert run(fake) == 0 and steps()["1.1"]["state"] == "blocked"
     assert not calls.exists(), "since the loop's alerts (2026-11-02) a block goes to the manager first: ask-owner puts it on GitHub"
     (a,) = [r for r in journal.read() if r["event"] == "alert"]

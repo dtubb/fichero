@@ -501,7 +501,7 @@ def stray_alert(lane_id: str, step: str, moved: list[str]) -> str:
     """One alert per move, not one per step that saw it: a move an open alert already names is a `stray-write-seen` row naming
     this step and that alert. Returns the alert id."""
     rows = journal.read()
-    answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
+    answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok") and r.get("rule") != "outside-tree-moved"}  # the rule's answer still names the move
     what = "a tree outside the step's own moved: " + "; ".join(moved)
     for r in reversed(rows):
         if r.get("event") == "alert" and r.get("id") not in answered and r.get("moves") == sorted(moved):
@@ -510,6 +510,7 @@ def stray_alert(lane_id: str, step: str, moved: list[str]) -> str:
     n = sum(1 for r in rows if r.get("event") == "alert") + 1
     aid = f"{lane_id.lstrip('-') or 'harness'}-{step}-{n}"
     journal.append("alert", id=aid, lane=lane_id, step=step, what=what[:300], evidence=str(journal.STATE / "journal.jsonl"), actions=[], moves=sorted(moved))
+    _answer_by_rule(aid, what)
     return aid
 
 
@@ -1358,7 +1359,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             return procs.chain(lane, s, stage_cb)
         except Exception as e:  # noqa: BLE001 - one lane's bug is that lane's error, never the loop's death (2026-11-03: an AttributeError killed it on every ladder)
             journal.append("loop", state="lane-error", lane=lane["id"], step=s["step"], detail=traceback.format_exc()[-1500:])
-            return {"ok": False, "kind": "error", "why": f"{type(e).__name__}: {e}"}
+            return {"ok": False, "kind": "error", "why": f"{type(e).__name__}: {e}", "crash": True}  # the builder's bug: no environment retry
     if back is None and fut is None and s["state"] == "done" and not s.get("train_cleared") and train_on(procs) and procs.premerge is not None:
         told_at_done(lane, s, procs)
     if back is None and fut is None and s["state"] == "done" and s.get("train_cleared"):
@@ -1563,6 +1564,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         # the lane's worker gets ONE fix round naming the files and the commits that touched them. A second conflict is an alert.
         s["conflict_rounds"] = s.get("conflict_rounds", 0) + 1
         text = fix_text(s["step"], "rebase", r.get("findings") or r["why"])
+        files = re.findall(r"(?m)^- (\S+)$", (r.get("findings") or "").split("Conflicting files:\n", 1)[-1].split("\nCommits on ", 1)[0]) if "Conflicting files:" in (r.get("findings") or "") else []
+        journal.append("auto", rule="rebase-conflict-to-worker", lane=lane["id"], step=s["step"],  # #6893: answered by the rule, no alert
+                       detail="the rebase conflict goes to the worker with its files: " + (", ".join(files) or r["why"][:200]))
         move(s, "red", r["why"])
         live = handles.get(lane["id"])
         if live is not None and procs.alive(live):
@@ -1595,10 +1599,19 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     if r.get("kind") in ("red", "not-ready", "refused") and not ask and capped and lane.get("kind") != "external":
         # local.speed.rounds-are-capped-per-step: the step's own count, kept across sessions and retries; only a manager's answer clears it
         every = "\n".join(f"round {i}: {f}" for i, f in enumerate(s.get("fix_findings", []), 1))
-        return block(s, f"fix rounds spent ({s['fix_rounds']} of [loop].max_rounds): {r['why']}\nladder log: {r.get('evidence', '')}\nevery finding:\n{every}\nlast: {r.get('findings', '')}".strip(), ACTIONS,
-                     evidence="", red=True)  # the question file above is the evidence: it lists every round
+        spent = f"fix rounds spent ({s['fix_rounds']} of [loop].max_rounds): {r['why']}"
+        block(s, f"{spent}\nladder log: {r.get('evidence', '')}\nevery finding:\n{every}\nlast: {r.get('findings', '')}".strip(), ACTIONS,
+              evidence="", red=True)  # the question file above is the evidence: it lists every round
+        # #6893: parked with that one alert, so the lane goes on to its next step; the alert's answer sends it again
+        _park(lane, s, spent)
+        journal.append("auto", rule="fix-rounds-spent-parks", lane=lane["id"], step=s["step"], detail=f"fix rounds spent: parked with one alert: {r['why'][:200]}")
+        store(lane)
+        return False
     if r.get("kind") in ("red", "not-ready", "refused") and not ask and s["rounds"] < ROUNDS and lane.get("kind") != "external":  # external: an alert
         move(s, "red", r["why"])  # the failed check is its own state with its rung; the fix brief below moves the step on
+        if (again := s.pop("retry_of", None)) and again == s.get("red_head"):
+            # #6893: a retried head red again is the worker's: its findings go back in a fix round, no new alert
+            journal.append("auto", rule="repeat-red-to-worker", lane=lane["id"], step=s["step"], detail=f"red again at the retried head {again[:9]}: the findings go to the worker")
         text = split_text(lane["id"], s["step"], r.get("findings") or "")
         if text:
             s["part2"] = f"{lane['id']}-part2"  # the next step's brief carries the note when this one lands
@@ -1606,6 +1619,14 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         else:
             text = fix_text(s["step"], r["kind"], r.get("findings") or r["why"])
         send_fix(lane, s, text, r.get("findings") or r["why"], r["why"], procs, handles, move)
+        return True
+    judged = s.get("head") or s.get("checked_head", "")
+    if r.get("kind") == "error" and not r.get("crash") and lane.get("kind") != "external" and s.get("env_retry_head") != judged:
+        # #6893: a check that could not run (runner, network, fetch) is run once more at once by the rule; the same error again at that head
+        # is an alert as before: a worker cannot fix a runner
+        s["env_retry_head"] = judged
+        journal.append("auto", rule="environment-red-retries", lane=lane["id"], step=s["step"], detail=f"retried at once at {judged[:9]}: {r['why'][:200]}")
+        move(s, "done", f"environment red, retried at once: {r['why']}")
         return True
     # an external lane fixes its own reds: send-back (findings to its pane, its next done re-takes); park keeps the lane too
     acts = ("send-back", "retry", "park") if lane.get("kind") == "external" else ACTIONS
@@ -1974,17 +1995,23 @@ def alert(lane_id: str, step: str, why: str, evidence: str, actions: list[str], 
     aid = f"{lane_id.lstrip('-') or 'harness'}-{step}-{n}"  # the console refuses an id that starts with "-": a lane named "-" made Dismiss do nothing
     extra = {"issues": issues} if issues else {}
     journal.append("alert", id=aid, lane=lane_id, step=step, what=(why.strip().splitlines() or [""])[0][:300], evidence=evidence, actions=actions, **extra)
-    for rule, pattern, detail in AUTO_RULES:  # an alert a rule can answer is answered by the rule, in the journal
+    _answer_by_rule(aid, why)
+    return aid
+
+
+def _answer_by_rule(aid: str, why: str) -> None:
+    """An alert a rule can answer is answered by the rule, in the journal (the first rule whose pattern matches)."""
+    for rule, pattern, detail in AUTO_RULES:
         if pattern.match(why.strip()):
             journal.auto_answer(aid, rule, "dismiss", detail)
             break
-    return aid
 
 
 # (rule, what-pattern, why a person is not needed): the alerts overnight 2026-12-01 that a rule answered 65-70% of
 AUTO_RULES = (
     ("hosted-ci", re.compile(r"hosted CI check \S+ at \S+ failed on its infrastructure|the merge train \S+ is red on hosted CI"), "hosted CI's own state: the train's steps wait again and the next run judges them"),
     ("runner-down", re.compile(r"the check runner \S+ is unreachable"), "the check ran on the next runner or here; the outage ends with a runner-back row"),
+    ("outside-tree-moved", re.compile(r"a tree outside the step's own moved: "), "the step went on (the stray write was not in its tree); the move stays in the journal and the same move is not alerted again"),
     ("watchdog", re.compile(r"watchdog (?!.*no live session)"), "the watchdog's alert names what it did; its second strike stops and retries by itself (an alert that says there was no session to nudge is a person's call)"),
 )
 
