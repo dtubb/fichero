@@ -8,10 +8,10 @@ floor, naming the version found.
 Usage:
     scripts/check_engine_openssl_floor.py [<Fichero Server.app> | <python executable>]
 
-With no argument it looks at the staged bundle under fichero-server/build; a machine with no stage prints
-"not run:" and exits 0 (the release preflight passes the stage explicitly and so fails on an absent one).
+With no argument it looks at the staged bundle under fichero-server/build. A missing bundle fails: a check that
+looked at nothing must not report success (#4382).
 
-Exit codes: 0 at or above the floor (or no stage and no argument), 1 below it, 2 the bundle's python could not be run.
+Exit codes: 0 at or above the floor, 1 below it, 2 no bundle, or the bundle's python could not be run.
 """
 
 from __future__ import annotations
@@ -44,14 +44,10 @@ def openssl_of(python: Path) -> tuple[tuple[int, int, int], str]:
 
 
 def main(argv: list[str]) -> int:
-    explicit = len(argv) > 1
-    target = Path(argv[1]) if explicit else STAGED_APP
+    target = Path(argv[1]) if len(argv) > 1 else STAGED_APP
     if not target.exists():
-        if explicit:
-            print(f"check_engine_openssl_floor: no bundle at {target}", file=sys.stderr)
-            return 2
-        print(f"check_engine_openssl_floor: not run: no staged bundle at {target}")
-        return 0
+        print(f"check_engine_openssl_floor: no bundle at {target}", file=sys.stderr)
+        return 2
     python = bundle_python(target)
     if python is None:
         print(f"check_engine_openssl_floor: no python found inside {target}", file=sys.stderr)

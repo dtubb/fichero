@@ -54,3 +54,9 @@ def test_this_interpreter_reads_a_real_version(capsys):
     code = floor.main(["x", __import__("sys").executable])
     assert code == (0 if ssl.OPENSSL_VERSION_INFO[:2] >= (3, 5) else 1)
 
+
+
+def test_no_staged_bundle_and_no_argument_is_an_error_not_a_pass(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(floor, "STAGED_APP", tmp_path / "absent.app")
+    assert floor.main(["x"]) == 2
+    assert "no bundle" in capsys.readouterr().err
