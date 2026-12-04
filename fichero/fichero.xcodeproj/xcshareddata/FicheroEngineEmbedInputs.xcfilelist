@@ -357,6 +357,8 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/_common.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/authorities.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/check_set.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/cross_archive.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/date_and_place.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/decision_labels.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/dedupe.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/entity_vectors.py
