@@ -7,7 +7,7 @@ from dataclasses import replace
 
 import pytest
 
-from fichero_builder import check_tool, journal, queue, train, watchdog
+from fichero_builder import check_tool, console, journal, queue, train, watchdog
 from test_train_queue import Trained, world  # noqa: F401 - the fixture
 
 CFG = check_tool.Config(swift_tests=("xb", "test"), build_remote="imac:~/g", build_remotes=("local", "localhost:~/g", "imac:~/g"),
@@ -219,3 +219,11 @@ def test_the_loop_runs_the_velocity_check_once_every_ten_minutes(world, monkeypa
         clock.t += dt
         queue.tick(t.fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
     assert sum(1 for r in journal.read() if r["event"] == "velocity") == 2
+
+
+def test_the_console_shows_the_velocity_checks_last_run(tmp_path):
+    hit = {"metric": "train-size-one", "number": 4, "rule": watchdog.RULES["train-size-one"]}
+    rows = [_at(1200, "velocity", hits=[]), _at(60, "velocity", hits=[hit])]
+    st = console.api_status(rows, [], now=NOW, commit=lambda wt: ("", 0))
+    assert st["velocity"] == {"ts": rows[-1]["ts"], "hits": [hit]}
+    assert console.api_status([], [], now=NOW, commit=lambda wt: ("", 0))["velocity"] is None
