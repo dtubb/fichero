@@ -365,3 +365,10 @@ def test_a_swift_run_cut_early_counts_only_the_cases_that_ran_and_says_selected_
     Fake(monkeypatch, tmp_path, [(0, ""), (65, EXECUTE_FAILED)])
     r = check_tool.swift_tests(tmp_path, _cfg(swift_tests=SWIFT))
     assert "early" not in r and "never_ran" not in r, "a run not cut early is unchanged"
+
+
+def test_the_swift_tests_check_row_names_its_runner(tmp_path, monkeypatch):
+    """Test-minutes per Mac are counted from the swift-tests rows; they had no `runner` (the route row had it)."""
+    Fake(monkeypatch, tmp_path, [(0, ""), (0, "Executed 4 tests, with 0 failures (0 unexpected) in 1.0")])
+    assert check_tool.swift_tests(tmp_path, _cfg(swift_tests=SWIFT))["ok"]
+    assert [x for x in journal.read() if x.get("state") == "swift-tests"][-1]["runner"] == "m4:/g"
