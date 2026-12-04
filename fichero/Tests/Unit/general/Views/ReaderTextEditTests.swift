@@ -81,6 +81,21 @@ struct ReaderTextEditTests {
         #expect((json["readings"] as? [[String: Any]])?.first?["corrects_representation_id"] as? String == "r1")
     }
 
+    @Test("an edit across lines sends the person's words only: no machine fields, so the engine files it as the historian's correction (#6074)")
+    func batchReadingsCarryNoMachineFields() throws {
+        let message = ReaderTextEdit.Message.editedMany(
+            pageId: "p1", segmentId: "l1",
+            readings: [.init(segmentId: "l1", text: "joined", basedOn: "r1")],
+            leftOut: [.init(segmentId: "l2", expectedVersion: 7)]
+        )
+        let params = try #require(ReaderTextEdit.newReadings(for: message))
+        let json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(params)) as? [String: Any])
+        let reading = try #require((json["readings"] as? [[String: Any]])?.first)
+        #expect(Set(reading.keys) == ["document_id", "segment_id", "kind", "content",
+                                      "corrects_representation_id", "expected_counting_id"])
+        #expect(reading["kind"] as? String == "transcription")
+    }
+
     @Test("a typed line is a NEW reading correcting the one typed over; the reply to the page is safe JSON")
     func newReadingAndReply() throws {
         let params = try #require(ReaderTextEdit.newReading(for: .edited(pageId: "p1", segmentId: "l1", text: "ܫܠܡܐ", basedOn: "r1")))
