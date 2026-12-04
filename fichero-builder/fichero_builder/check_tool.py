@@ -1777,11 +1777,42 @@ def _build_both(root, changed: list[str], cfg: Config) -> dict:
 def _build_one(root, changed: list[str], cfg: Config, cmd: tuple, name: str, local: tuple = ()) -> dict:
     """`cmd` on a runner; `local` (default `cmd`) when it runs here: the train's build-for-testing command has a relative derived dir and no
     package flag, which only a runner build rewrites."""
+    if cfg.machines:
+        return _build_placed(root, cfg, cmd, name)
     for i, h in enumerate(_build_hosts(cfg)):  # the first runner is the router's pick (local.flow.one-router); a failover follows the list
         c = replace(cfg, build_remote=h)
         if h != "local" and (r := _remote_build(root, routed(c, cmd, name) if i == 0 else c, cmd, name)) is not None and not r.get("remote_env_red"):
             return r  # an env-red there (not the code's) builds here, as before
     return _build_locked(root, changed, cfg, local or cmd, name)  # ponytail: the remote down under the owner's hold waits here, holding its slot
+
+
+def _build_placed(root, cfg: Config, cmd: tuple, name: str) -> dict:
+    """A build with declared machines (#6887, .one-heavy-per-machine): machines.place picks a runner (never the land Mac), one `route`
+    row says where and why, the build holds one build slot there (the train tries slot 0 first) and runs on that slot's gate dir under
+    that slot's remote lock. No runner admitted: NOT RUN with the reasons, never this Mac and never a red. A runner that does not
+    answer, or env-reds, is left out and the build placed again.
+    ponytail: _remote_build still holds this Mac's build_lock across the remote compile (one stable tree here), so builds stay serial
+    from this Mac until the stable tree is one per slot."""
+    exclude: tuple = ()
+    while True:
+        now = time.time()
+        m, why = machines_.place(cfg.machines, runner_rows(), "build", now, history=_runner_history(now), exclude=exclude)
+        journal.append("route", kind=name, cmd=shlex.join(map(str, cmd))[:300], heavy=True, gui=False,
+                       where=m.name if m else "not run", why=why[:300])
+        if m is None:
+            return {**not_configured(name, why), "name": name}
+        gates = [r for r in _runners(cfg) if r.partition(":")[0] == m.ssh]
+        if not gates:
+            return {**not_configured(name, f"no [check].remote gate dir on {m.ssh}"), "name": name}
+        with machines_.take(m, "build", what=f"{_KEY[0]} {name}", train=str(_KEY[0]).startswith("train ")) as i:
+            BUILD_SLOT[0] = i
+            try:
+                r = _remote_build(root, replace(cfg, build_remote=gates[i % len(gates)]), cmd, name)
+            finally:
+                BUILD_SLOT[0] = None
+        if r is not None and not r.get("remote_env_red"):
+            return r
+        exclude = (*exclude, m.name)
 
 
 def _remote_arg(path: str) -> str:
@@ -1933,7 +1964,8 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     shared = name in SHARED_DERIVED and not keep_git
     if shared and (name == "ui" or b[-1] in ("build", "build-for-testing", "test")):  # the products of an earlier build-for-testing change
         _built_set(cfg.build_remote, None)
-    lock = "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock"  # side by side: the iOS compile has its own lock file
+    lock = (f"build-slot-{BUILD_SLOT[0]}.lock" if BUILD_SLOT[0] is not None  # declared machines: the heavy lock is per build slot (#6887)
+            else "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock")  # side by side: the iOS compile has its own lock file
     script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}")
     log = journal.STATE / "build-logs" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{host}.log"
     r = run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], src, timeout_s or cfg.build_timeout_s, None,
@@ -2556,6 +2588,7 @@ _KEY = _PerThread("")  # the running ladder's key, for its rung rows
 HELD: set = set()  # the ladder slots held in this process now (work.ladder_slot adds and removes them): whose runner is busy
 HEAD_PICK: dict = {}  # ladder key -> [Event, runner]: red-on-base's head run's runner, set once it is chosen; the base runs put it last
 RED_STOOD: set = set()  # ladder keys whose retried red stood on another runner: the reds are the code's, so no more retries in that ladder
+BUILD_SLOT = _PerThread(None)  # the declared-machines build slot this thread holds (_build_placed): its remote lock file is that slot's
 SLOT = _PerThread(0)  # this thread's ladder slot (0 = `ladder`, 1 = `ladder-2`, ...): its first runner (_runners_for_slot); work.ladder_slot sets it
 REUSE = _PerThread(None)  # {rung name: its green row} from the SAME head, base and pinned copy: an approve resumes there, it does not start over
 
