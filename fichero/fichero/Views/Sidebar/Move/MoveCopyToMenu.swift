@@ -13,14 +13,15 @@ struct MoveCopyToMenu: View {
 
     private func picker(_ operation: MoveCopyOperation, _ verbs: MoveCopyVerbs) -> some View {
         Menu {
-            ForEach(verbs.folders.recent) { folder in
+            let folders = verbs.folders()
+            ForEach(folders.recent) { folder in
                 Button(folder.name) { verbs.run(operation, .folder(folder.id)) }
             }
-            if !verbs.folders.recent.isEmpty { Divider() }
-            ForEach(verbs.folders.tree) { node in
+            if !folders.recent.isEmpty { Divider() }
+            ForEach(folders.tree) { node in
                 MoveCopyFolderMenu(node: node) { verbs.run(operation, .folder($0)) }
             }
-            if !verbs.folders.tree.isEmpty { Divider() }
+            if !folders.tree.isEmpty { Divider() }
             Button("New Folder…") { verbs.run(operation, .newFolder) }
         } label: {
             Label(operation.title, systemImage: operation == .move ? "folder" : "folder.badge.plus")
@@ -58,7 +59,7 @@ private struct MoveCopyFolderMenu: View {
     Menu("Edit") {
         MoveCopyToMenu(
             target: ItemVerbsTarget(
-                ids: ["x"], documents: [], moveCopy: MoveCopyVerbs(ids: ["x"], folders: folders) { _, _ in }
+                ids: ["x"], documents: [], moveCopy: MoveCopyVerbs(ids: ["x"], folders: { folders }) { _, _ in }
             )
         )
     }
