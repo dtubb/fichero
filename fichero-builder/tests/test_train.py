@@ -57,7 +57,7 @@ def test_the_extra_runs_never_pass_ceil_log2_n_plus_one(n):
         assert r.extra_runs <= train.budget(n) and set(r.back) == {f"l/{culprit}"} and len(r.landed) == n - 1
 
 
-def test_two_culprits_are_both_sent_back_by_a_second_search_and_the_rest_lands():
+def test_two_culprits_land_nothing_unjudged():  # name kept: a second search now sends both back, and the rest lands
     r = World(bad={"b", "d"}).go(["a", "b", "c", "d"])
     assert set(r.back) == {"l/b", "l/d"} and r.landed == ["l/a", "l/c"] and r.result == "red" and not r.again
     assert r.extra_runs <= 2 * train.budget(4), "each culprit costs at most one bisect's runs"
