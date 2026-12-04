@@ -8,6 +8,8 @@ struct SourceShowSwitches {
     var wordBoxes: Binding<Bool>?
     var regions: Binding<Bool>?
     var lines: Binding<Bool>?
+    var baselines: Binding<Bool>?
+    var selection: Binding<Bool>?
     var inlineText: Binding<Bool>?
     var orderNumbers: Binding<Bool>?
     var boundingBoxes: Binding<Bool>?

@@ -54,6 +54,24 @@ struct DocumentOverlay: Equatable {
         for index in boxes.indices { boxes[index].tone = boxes[index].tone?.shaded(byOrder) }
     }
 
+    /// Show ▸ Baselines and Show ▸ Selection. Baselines off: no baseline is drawn, on a box or on a selection. Selection
+    /// off: nothing of the selection is drawn (no outline, no linked words, no dimming of the rest), except in Edit
+    /// Segments, where the selection's handles are the editing.
+    mutating func show(baselines: Bool, selection: Bool) {
+        if !baselines {
+            let keep = { (shape: SegmentShapes.Drawn) in shape.target != .baseline }
+            for index in boxes.indices { boxes[index].shapes = boxes[index].shapes.filter(keep) }
+            selectedShapes = selectedShapes.map { $0.filter(keep) }
+        }
+        if !selection, !isEditing {
+            selected = []
+            selectedSegmentIds = []
+            selectedShapes = []
+            selectedPoint = nil
+            linkedWashes = []
+        }
+    }
+
     /// The finest level drawn: read once per draw, not once per box. Only it sets its reading inline.
     var finestLevel: SegmentHierarchy.Level { SegmentHierarchy.finestLevel(boxes.map(\.kind)) }
 

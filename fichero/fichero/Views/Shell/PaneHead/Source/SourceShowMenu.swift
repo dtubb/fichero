@@ -26,6 +26,15 @@ struct SourceShowMenuContent: View {
             Toggle("Show Lines", isOn: lines)
                 .accessibilityIdentifier("previewShowLines")
         }
+        if let baselines = switches.baselines {
+            Toggle("Show Baselines", isOn: baselines)
+                .accessibilityIdentifier("previewShowBaselines")
+        }
+        if let selection = switches.selection {
+            Toggle("Show Selection", isOn: selection)
+                .help("Off, the page does not highlight what is selected in the Reader or elsewhere")
+                .accessibilityIdentifier("previewShowSelection")
+        }
         if let inlineText = switches.inlineText {
             Toggle("Show Text Inline", isOn: inlineText)
         }
@@ -61,8 +70,12 @@ struct SourceShowMenuContent: View {
 #Preview("Source show menu") {
     @Previewable @State var image = true
     @Previewable @State var lines = false
+    @Previewable @State var baselines = true
+    @Previewable @State var selection = true
     Menu("Metadata") {
-        SourceShowMenuContent(switches: SourceShowSwitches(image: $image, lines: $lines))
+        SourceShowMenuContent(switches: SourceShowSwitches(
+            image: $image, lines: $lines, baselines: $baselines, selection: $selection
+        ))
     }
     .padding()
 }
