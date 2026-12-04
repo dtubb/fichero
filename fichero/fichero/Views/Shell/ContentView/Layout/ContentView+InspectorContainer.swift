@@ -31,6 +31,16 @@ extension ContentView {
         // within the content section — visually near window centre at
         // typical sidebar widths (#2309).
         principalToolbarContent
+        // THE search item (#5024: ONE item; the native field carries its options in its magnifier menu; see
+        // ContentView+ToolbarSearch.swift). It rides the CONTENT column's trailing end, just left of the Inspector
+        // toggle, because that section is as wide as the window leaves it: in the Inspector column's section it
+        // was dropped whenever the Inspector was closed or narrow (owner 2026-12-03). iOS draws it in the
+        // content's bar (#6563).
+        #if os(macOS)
+        ToolbarItem(id: ContentToolbarID.search, placement: .primaryAction) {
+            toolbarSearchItem
+        }
+        #endif
     }
 
     /// Internal (not private): referenced from `mainContentView` in
@@ -90,18 +100,6 @@ extension ContentView {
                 inspectorToggleButton
             }
         }
-        // THE search item, right of the inspector toggle
-        // (Daniel, 2026-08-23 kept its position). ONE item
-        // (#5024): on the Mac the native field carries its
-        // options in its magnifier menu. iOS keeps the system
-        // item with the options loupe beside it (UIKit has no
-        // magnifier menu). See ContentView+ToolbarSearch.swift.
-        // iOS draws its search item in the content's bar, far right (#6563): this column has no bar there.
-        #if os(macOS)
-        ToolbarItem(id: ContentToolbarID.search, placement: .primaryAction) {
-            toolbarSearchItem
-        }
-        #endif
     }
 }
 

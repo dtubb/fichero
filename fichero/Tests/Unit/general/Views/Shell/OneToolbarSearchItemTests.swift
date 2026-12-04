@@ -174,17 +174,42 @@ struct OneToolbarSearchItemTests {
             encoding: .utf8
         )
         let builder = try #require(
-            source.components(separatedBy: "var inspectorColumnToolbarContent").dropFirst().first
+            source.components(separatedBy: "var detailToolbarContent").dropFirst().first?
+                .components(separatedBy: "referenced from `mainContentView`").first
         )
         let afterMac = try #require(
             builder.components(separatedBy: "#if os(macOS)").dropFirst().first
         )
-        let macBranch = try #require(afterMac.components(separatedBy: "#else").first)
+        let macBranch = try #require(afterMac.components(separatedBy: "#endif").first)
         #expect(macBranch.components(separatedBy: "ToolbarItem(").count - 1 == 1)
         #expect(macBranch.contains("ContentToolbarID.search,"))
         #expect(macBranch.contains("toolbarSearchItem"))
         #expect(!macBranch.contains("DefaultToolbarItem(kind: .search"))
         #expect(!macBranch.contains("searchOptions"))
+    }
+
+    /// The Inspector column's toolbar section is as wide as the Inspector, so a closed or narrow Inspector left
+    /// no room and dropped the field (owner 2026-12-03): the search item lives in the detail column's content,
+    /// and nothing in the inspector column's content may register it.
+    @Test("the search item is not in the inspector column's toolbar content")
+    func searchItemIsNotInTheInspectorColumn() throws {
+        let source = try String(
+            contentsOf: AppSource.root().appendingPathComponent(
+                "Views/Shell/ContentView/Layout/ContentView+InspectorContainer.swift"
+            ),
+            encoding: .utf8
+        )
+        let inspector = try #require(
+            source.components(separatedBy: "var inspectorColumnToolbarContent").dropFirst().first?
+                .components(separatedBy: "\nextension View").first
+        )
+        #expect(!inspector.contains("ContentToolbarID.search"))
+        #expect(!inspector.contains("toolbarSearchItem"))
+        let detail = try #require(
+            source.components(separatedBy: "var detailToolbarContent").dropFirst().first?
+                .components(separatedBy: "referenced from `mainContentView`").first
+        )
+        #expect(detail.contains("ContentToolbarID.search"))
     }
 
     /// The bar under the toolbar WAS `.searchScopes`; no live registration
