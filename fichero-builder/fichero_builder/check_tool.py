@@ -2700,6 +2700,14 @@ def swift_selectors(names, target: str) -> list[str]:
 NOT_IN_PLAN = re.compile(r"isn.t a member of the specified test plan or scheme")  # xcodebuild refusing a selector: the builder's error, not a runner's
 
 
+THIS_MAC = ("local", "localhost", "127.0.0.1")  # the build-runner names that are the manager's Mac (the Pro)
+
+
+def on_this_mac(runner: str) -> bool:
+    """A `[check]` runner entry that is the manager's Mac: `local`, or a gate dir over ssh to localhost."""
+    return runner.partition(":")[0] in THIS_MAC
+
+
 def _build_hosts(cfg: Config, hour: int | None = None) -> tuple:
     """The build runners in the order tried: between `[check].night_hours` the `night_build_remotes`, else `build_remotes`, else the single
     `build_remote`, else none, each ordered by `by_idleness` (load per core from the runners' latest rows). "local" is this Mac and keeps its place."""
@@ -2752,8 +2760,8 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     if not cfg.swift_tests:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].swift_tests", "results": []}
     hosts = _build_hosts(cfg)
-    if any(h != "local" for h in hosts):  # owner 2026-12-03: the app build and the Swift tests never run on this Mac while a runner is named
-        hosts = tuple(h for h in hosts if h != "local")
+    if any(not on_this_mac(h) for h in hosts):  # owner 2026-12-03: the app build and the Swift tests never run on this Mac while a runner is named
+        hosts = tuple(h for h in hosts if not on_this_mac(h))
     if not hosts:
         why = "no build runner fits the Swift tests (no runner row with a usable GUI session, see the route row); never this Mac"
         _rung_alert("swift-tests", why)

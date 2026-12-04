@@ -1,5 +1,5 @@
 """dev-workflows.runner-failover (owner 2026-12-01): the build runners are a list tried in order; the Swift tests never turn red because
-a runner is unreachable: the next runner takes them, then this Mac when allowed, else the train is held (cancelled, every step waits
+a runner is unreachable: the next runner takes them (never this Mac: test_selftest.py), else the train is held (cancelled, every step waits
 again) with one alert."""
 from __future__ import annotations
 
