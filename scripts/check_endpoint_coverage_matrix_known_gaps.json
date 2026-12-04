@@ -321,7 +321,7 @@
   "POST /api/organize/orders": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
   "POST /api/organize/orders/{order_id}/place": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
   "POST /api/organize/sets": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
-  "POST /api/reading-at-scale/dry-run": "the read's dry run (#5398): engine first, reached through the generated CLI and MCP; the app's offer that calls it is not built yet",
   "POST /api/segments/ground-truth": "Mark regions as Ground Truth (#4947): engine, CLI and MCP first; the app's Mark as Ground Truth on a region is not built yet",
-  "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": "Mark a reading as Ground Truth (#4947): engine, CLI and MCP first; the app's Mark as Ground Truth on a line is not built yet"
+  "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": "Mark a reading as Ground Truth (#4947): engine, CLI and MCP first; the app's Mark as Ground Truth on a line is not built yet",
+  "GET /api/kg/review/maker-priors": "the share of positive decisions per kind, maker and category (#6763): engine first, reached through the generated CLI and MCP; the app's view of it is not built"
 }

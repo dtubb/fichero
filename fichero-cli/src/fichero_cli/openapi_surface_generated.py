@@ -10932,12 +10932,16 @@ def register_generated_openapi_commands(
     def kg_list_labels_get(
         ctx: typer.Context,
         kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
+        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
     ) -> None:
         """Accumulated human-labelled pairs for splink / PyKEEN training (GET /api/kg/review/labels)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = "/api/kg/review/labels"
             params = {
                 "kind": kind,
+                "limit": limit,
+                "offset": offset,
             }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)

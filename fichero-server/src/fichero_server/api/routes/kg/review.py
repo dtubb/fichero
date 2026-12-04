@@ -541,6 +541,8 @@ class LabelRow(BaseModel):
 )
 async def list_labels(
     kind: Literal["pair", "name", "statement", "link", "all"] = "pair",
+    limit: int = Query(5000, ge=1, le=50000),
+    offset: int = Query(0, ge=0),
     db: Database = Depends(get_library_database),
 ) -> KGGraphListResponse:
     if kind != "pair":
@@ -549,7 +551,7 @@ async def list_labels(
         from fichero_server.knowledge.decision_labels import decision_labels
 
         found = decision_labels(db, None if kind == "all" else kind)
-        return KGGraphListResponse(items=[asdict(x) for x in found], count=len(found))
+        return KGGraphListResponse(items=[asdict(x) for x in found[offset : offset + limit]], count=len(found))
     rows = db.query(EntityMatchCandidate)
     out: list[LabelRow] = []
     for r in rows:

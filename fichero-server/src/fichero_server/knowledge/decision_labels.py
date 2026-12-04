@@ -31,15 +31,21 @@ class DecisionLabel:
     decided_at: datetime | None
 
 
-def _latest_person_decision(db, entity_type: str, row_id: str, state: str):
-    """The newest `MutationLog` row that set `curation_state` to `state` on this row, when a person made it."""
+def _latest_person_decisions(db, entity_type: str, decided: dict[str, str]) -> dict:
+    """For each row id in `decided` (id -> the state it is in now), the newest `MutationLog` row that set
+    `curation_state` to that state, when a person made it. One query for all the ids."""
     from fichero_server.models.knowledge import MutationLog
 
-    rows = [m for m in db.query(MutationLog, entity_id=row_id)
-            if m.entity_type == entity_type and "curation_state" in (m.changed_fields or [])
-            and (m.after_state or {}).get("curation_state") == state]
-    rows.sort(key=lambda m: str(m.created_at))
-    return rows[-1] if rows and is_a_person(rows[-1].created_by) else None
+    if not decided:
+        return {}
+    newest: dict[str, object] = {}
+    for m in db.query_in(MutationLog, "entity_id", list(decided)):
+        if (m.entity_type != entity_type or "curation_state" not in (m.changed_fields or [])
+                or (m.after_state or {}).get("curation_state") != decided.get(m.entity_id)):
+            continue
+        if m.entity_id not in newest or str(m.created_at) > str(newest[m.entity_id].created_at):
+            newest[m.entity_id] = m
+    return {k: m for k, m in newest.items() if is_a_person(m.created_by)}
 
 
 def _value(x):
@@ -64,18 +70,19 @@ def decision_labels(db, kind: str | None = None) -> list[DecisionLabel]:
     want = lambda k: kind in (None, k)  # noqa: E731
 
     if want(PAIR):
-        for c in db.query(EntityMatchCandidate):
-            if c.state in (PendingMatchState.accepted, PendingMatchState.rejected) and is_a_person(c.decided_by):
+        for c in db.query_in(EntityMatchCandidate, "state", [PendingMatchState.accepted, PendingMatchState.rejected]):
+            if is_a_person(c.decided_by):
                 out.append(DecisionLabel(
                     PAIR, c.id, "positive" if c.state == PendingMatchState.accepted else "negative",
                     str(_value(c.method)), str(_value(c.method)), c.score, c.decided_by, c.decided_at or c.created_at))
 
     if want(NAME):
-        for e in db.query(KnowledgeEntity):
-            if e.curation_state not in (EntityCurationState.verified, EntityCurationState.rejected):
-                continue
+        entities = db.query_in(KnowledgeEntity, "curation_state",
+                               [EntityCurationState.verified, EntityCurationState.rejected])
+        latest = _latest_person_decisions(db, "KnowledgeEntity", {e.id: e.curation_state.value for e in entities})
+        for e in entities:
             state = e.curation_state.value
-            m = _latest_person_decision(db, "KnowledgeEntity", e.id, state)
+            m = latest.get(e.id)
             if m is None:
                 continue
             maker = next((f"{s.name or ''}/{s.label or ''}" for s in e.attribution_chain
@@ -84,11 +91,11 @@ def decision_labels(db, kind: str | None = None) -> list[DecisionLabel]:
                                      str(_value(e.entity_type)), None, m.created_by, m.created_at))
 
     if want(STATEMENT):
-        for c in db.query(KnowledgeClaim):
-            if c.curation_state not in (ClaimCurationState.curated, ClaimCurationState.rejected):
-                continue
+        claims = db.query_in(KnowledgeClaim, "curation_state", [ClaimCurationState.curated, ClaimCurationState.rejected])
+        latest = _latest_person_decisions(db, "KnowledgeClaim", {c.id: c.curation_state.value for c in claims})
+        for c in claims:
             state = c.curation_state.value
-            m = _latest_person_decision(db, "KnowledgeClaim", c.id, state)
+            m = latest.get(c.id)
             if m is None:
                 continue
             maker = f"{c.provider}/{c.model}" if c.provider or c.model else "person"
@@ -97,8 +104,8 @@ def decision_labels(db, kind: str | None = None) -> list[DecisionLabel]:
                                      m.created_by, m.created_at))
 
     if want(LINK):
-        for link in db.query(TypedLink):
-            if (link.link_type in (SAME_AS, DIFFERENT_FROM) and link.from_kind == "entity" and link.to_kind == "uri"
+        for link in db.query_in(TypedLink, "link_type", [SAME_AS, DIFFERENT_FROM]):
+            if (link.from_kind == "entity" and link.to_kind == "uri"
                     and link.deleted_at is None and is_a_person(link.created_by)):
                 found = authority_of_uri(link.to_id)
                 if found is None:

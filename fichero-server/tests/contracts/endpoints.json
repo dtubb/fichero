@@ -7595,6 +7595,16 @@
             "name": "kind",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "type": "integer"
           }
         ],
         "request_model": null,
