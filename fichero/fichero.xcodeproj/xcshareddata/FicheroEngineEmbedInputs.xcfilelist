@@ -356,6 +356,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/kept_export.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/_common.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/authorities.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/check_set.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/dedupe.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/entity_vectors.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/graph.py
