@@ -111,6 +111,16 @@ def dir_mb(root: Path) -> float:
 
 
 class ImportEngine(sr.Engine):
+    def __init__(self, root: Path):
+        super().__init__(root)
+        # beta: the tier `/api/activity` is registered from, which the Resume after a kill needs
+        self.env.setdefault("FICHERO_FEATURE_TIER", "beta")
+
+    def resume_held(self) -> Any:
+        """The launch alert's Resume. ponytail: `sr.Engine.resume_held` sends `activity continue-after-quit`, a command the CLI
+        does not have; when scripts/soak_run.py (a pinned check file) is fixed, this override and the tier above move there."""
+        return self.cli("activity-api", "continue-after-quit", "--all")
+
     def drop(self, folder: Path) -> str:
         task = self.cli("ingest", "folder", "--path", str(folder), "--mode", "link")
         if not (task or {}).get("task_id"):

@@ -205,8 +205,7 @@ class Engine:
         self.socket = root / "engine.sock"
         self.library = root / "library" / "Soak.fichero"
         self.proc: subprocess.Popen | None = None
-        # beta: the tier `/api/activity` is registered from, which the Resume after a kill needs
-        self.env = {"FICHERO_FEATURE_TIER": "beta", **os.environ, "FICHERO_BASE_PATH": str(root / "state"), "FICHERO_UDS_PATH": str(self.socket),
+        self.env = {**os.environ, "FICHERO_BASE_PATH": str(root / "state"), "FICHERO_UDS_PATH": str(self.socket),
                     "PYTHONPATH": os.pathsep.join([str(REPO / "fichero-server/src"), str(REPO / "fichero-cli/src")])}
         sys.path.insert(0, str(REPO / "fichero-server/src"))
         from fichero_server.security.real_data_guard import refuse_real_base
@@ -243,7 +242,7 @@ class Engine:
 
     def resume_held(self) -> Any:
         """The launch alert's Resume: the restart holds the interrupted run, and nothing runs until this continues it."""
-        return self.cli("activity-api", "continue-after-quit", "--all")
+        return self.cli("activity", "continue-after-quit", "--all")
 
     def save_recipe(self, steps: str, place: str) -> None:
         """Save the project recipe the soak runs: the first of RECIPE_PURPOSES whose recipe has every step STEPS[steps] names."""
