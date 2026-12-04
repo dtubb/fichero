@@ -122,6 +122,18 @@ model's verdict never overrules it. Imported transcriptions (PAGE, ALTO, TEI) ar
   teacher and every measurement's reference are the ground-truth set of the kind, by the one rule, held-out pages never
   trained on. *Test:* `fichero-server/tests/unit/training/test_train_on_the_persons_corrections_5700.py`,
   `fichero-server/tests/unit/training/test_bakeoff_dataset_5894.py`.
+- `truth.measure.every-model-scored-per-step` — **[PARTIAL]** (#6749, #4947; ruled 2026-11-30, owner: ground truth scores
+  EVERY model that ran on a recipe step; built: the reading step; not built: the other steps' scorers) the engine answers,
+  for one recipe step, a table with one row per model that ran on that step's ground-truth pages (the pages the one rule
+  `made_by_a_person` marks, the same pages the bake-off reads). Each row has the error rate (CER, from the bake-off's own
+  scorer, `recipes/bakeoff.py` `_scored_row`; there is no second scorer), the speed (pages an hour, measured) and the
+  cost per 1000 pages (nothing for a model on this Mac, the price list for a hosted one). A model with no measurement on
+  these pages is listed with why and never given a figure. The table NAMES the cheapest model within the project's
+  noise band of the best (`recommend`, one rule; `training.regression.noise-band-one-number`) and PROPOSES it, in words;
+  it never changes the recipe by itself. A step with no scorer yet is refused naming the steps that have one.
+  *Test:* `fichero-server/tests/unit/recipes/test_step_table_6749.py` (a table of three models: each row's error rate,
+  speed and cost per 1000 pages; the cheapest within the band proposed; an unmeasured model listed with why; an unknown
+  step refused).
 - `truth.export.carries-provenance` — **[GAP]** (#4946, #4947; `source/formats-and-training.md` `source.train.ground-truth`
   owns the format) an exported training set or PAGE XML says which lines are ground truth and by whom. Not built: needs the export format decision in `source/formats-and-training.md`.
 

@@ -44,7 +44,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from fichero_server.recipes.assemble import APPLE_LINES_PIN, Answers, Card, Choice, _chosen, _rank_key, _refusal, in_period
-from fichero_server.recipes.cards import seed_cards
+from fichero_server.recipes.cards import all_seed_cards, seed_cards
 
 #: The recipe step this slice compares: the reader, the step with the most choice.
 STEP = "read-a-line"
@@ -545,6 +545,43 @@ def recommend(rows: list[dict[str, Any]], *, volume: int, noise_band: float) -> 
     return {"card": chosen["card"], "name": name, "cer": chosen["cer"], "local": bool(chosen.get("local")),
             "runs_on": chosen.get("runs_on"), "cost_per_page_usd": per_page, "cost_set_usd": set_cost,
             "within_noise_band_of": None if chosen is best else best["card"], "sentence": sentence}
+
+
+#: The recipe steps with a scorer: the reading step, by the evaluation's CER. ponytail: the line finders' table
+#: (`lines_result`) joins when it keeps its results on a model's card.
+SCORED_STEPS = (STEP,)
+#: The table's cost is said for this many pages.
+TABLE_PAGES = 1000
+
+
+def step_table(db: Any, library: Path, step: str) -> dict[str, Any]:
+    """One answer per recipe step (`truth.measure.every-model-scored-per-step`, #6749): a row for every model whose card
+    holds an evaluation on this project's ground-truth pages, scored by the bake-off's own `_scored_row` (error rate,
+    speed), with its cost for 1000 pages, and the cheapest model within the noise band named and proposed by `recommend`.
+    A model with an evaluation that did not measure is listed with why; a model never run on these pages is not a row."""
+    from fichero_server.recipes.project import read_noise_band
+    from fichero_server.training.evaluation import model_evaluations
+
+    if step not in SCORED_STEPS:
+        raise BakeoffRefused(f"no scorer for the step '{step}' yet: the steps scored are {', '.join(SCORED_STEPS)}")
+    pool = list({c.id: c for c in [*all_seed_cards(), *cloud_readers()]}.values())
+    truth = set(person_made_pages(db))
+    rows = []
+    for card in pool:
+        reader, model, provider = _reader_of(card)
+        if reader is None or model is None:
+            continue
+        kept = [e for e in model_evaluations(model, reader)
+                if (pages := [p for p in e.get("pages") or [] if isinstance(p, str)]) and truth.issuperset(pages)]
+        if not kept:
+            continue
+        cost = _cost(card, provider, model, TABLE_PAGES)
+        rows.append({"card": card.id, "name": reader_name(card), "reader": reader, "model": model, "runs_on": card.runs_on,
+                     "local": card.local, "cost_usd": cost, "cost_per_1000_usd": cost["value"], **_scored_row(kept[-1])})
+    rows.sort(key=lambda r: (r["cer"] is None, r["cer"] if r["cer"] is not None else 0.0, r["card"]))
+    band = read_noise_band(library)
+    return {"step": step, "pages": TABLE_PAGES, "noise_band": band, "rows": rows,
+            "proposal": recommend(rows, volume=TABLE_PAGES, noise_band=band["value"])}
 
 
 def result(db: Any, library: Path, bakeoff_id: str) -> dict[str, Any]:
