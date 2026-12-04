@@ -23,7 +23,7 @@ routes the app sends (`POST /api/actions/invoke`, `POST /api/actions/audit/undo`
 - `foundations.engine.move` [OK] — `document.move` changes the parent only; Undo returns it; a move into the item's own subtree is refused and changes nothing. Test: `fichero-server/tests/unit/api/test_foundation_basic_operations_7209.py::test_move_changes_the_parent_only_and_undo_returns_it`, `fichero-server/tests/unit/api/test_foundation_basic_operations_7209.py::test_move_into_its_own_subtree_is_refused_and_changes_nothing`.
 - `foundations.engine.import` [OK] — `POST /api/documents/import` makes one document under the named parent. Test: `fichero-server/tests/unit/api/test_foundation_basic_operations_7209.py::test_import_of_a_file_makes_one_document_under_the_parent`.
 - `foundations.engine.open` [OK] — a row and its children (in order) are read by id; a missing id answers 404. Test: `fichero-server/tests/unit/api/test_foundation_basic_operations_7209.py::test_open_reads_the_row_and_its_children_in_order`, `fichero-server/tests/unit/api/test_foundation_basic_operations_7209.py::test_open_a_missing_id_is_404`.
-- `foundations.engine.search` [OK] — an empty query lists recent documents and a named query answers 200. Test: `fichero-server/tests/unit/api/test_foundation_basic_operations_7209.py::test_search_with_an_empty_query_lists_recent_and_a_named_query_answers`.
+- `foundations.engine.search` [OK] — an empty query answers 200 with no results and a named query answers 200. Test: `fichero-server/tests/unit/api/test_foundation_basic_operations_7209.py::test_search_with_an_empty_query_answers_with_no_results_and_a_named_query_answers`.
 - `foundations.db.tree-sound` [OK] — after a run of every operation above there is no orphan `parent_id`, no duplicate id and no parent cycle. Test: `fichero-server/tests/unit/api/test_foundation_basic_operations_7209.py::test_a_run_of_every_basic_operation_leaves_no_orphan_duplicate_id_or_cycle`.
 - `foundations.db.wal-replay` [OK] — rows written before an unclean exit are present after the WAL replays, and an indexed lookup finds them (#5644). Test: `fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py::test_any_first_opener_rebuilds_after_a_crash`.
 - `foundations.db.nightly` [MISSING] — the engine suite, including the tree-sound test above, runs whole in the nightly gate (`scripts/gate verify-all`); no test proves that wiring.
@@ -47,7 +47,7 @@ and what is known broken, never "works".
 | import | tested, works | tested, works | untested | not run |
 | open | tested, works | tested, works | untested | not run |
 | undo | tested, works (each operation above) | tested, works | untested | not run |
-| search | tested (an empty query lists the recent documents; a named query answers 200; ranking not asserted) | untested | untested | not run |
+| search | tested (an empty query answers 200 with no results; a named query answers 200; ranking not asserted) | untested | untested | not run |
 | select | no engine operation | n/a | n/a | not run (unit tests exist) |
 
 Broken cells and where they are filed: sidebar rename and move are #7204 (not duplicated here). The generated-client
