@@ -1514,6 +1514,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         # the lane's worker gets ONE fix round naming the files and the commits that touched them. A second conflict is an alert.
         s["conflict_rounds"] = s.get("conflict_rounds", 0) + 1
         text = fix_text(s["step"], "rebase", r.get("findings") or r["why"])
+        files = re.findall(r"(?m)^- (\S+)$", (r.get("findings") or "").split("Conflicting files:\n", 1)[-1].split("\nCommits on ", 1)[0]) if "Conflicting files:" in (r.get("findings") or "") else []
+        journal.append("auto", rule="rebase-conflict-to-worker", lane=lane["id"], step=s["step"],  # #6893: answered by the rule, no alert
+                       detail="the rebase conflict goes to the worker with its files: " + (", ".join(files) or r["why"][:200]))
         move(s, "red", r["why"])
         live = handles.get(lane["id"])
         if live is not None and procs.alive(live):

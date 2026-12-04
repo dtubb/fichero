@@ -2166,6 +2166,8 @@ def test_a_conflict_with_no_live_session_starts_one_for_the_round(state):
     fix = open(started[1]).read()
     assert "brief 1.1" in fix and "Conflicting files" in fix and "ea876c50e" in fix
     assert steps()["1.1"]["state"] == "landed" and _alerts() == [], "the round resolved it: no alert"
+    (row,) = [r for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "rebase-conflict-to-worker"]
+    assert row["step"] == "1.1" and row["detail"].endswith(".github/workflows/tests.yml"), "#6893: one auto row names the rule and the conflict files"
 
 
 def test_a_conflict_the_round_resolved_resets_so_a_later_one_gets_its_own_round(state):
