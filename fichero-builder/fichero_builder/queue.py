@@ -1559,6 +1559,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         return False
     if r.get("kind") in ("red", "not-ready", "refused") and not ask and s["rounds"] < ROUNDS and lane.get("kind") != "external":  # external: an alert
         move(s, "red", r["why"])  # the failed check is its own state with its rung; the fix brief below moves the step on
+        if (again := s.pop("retry_of", None)) and again == s.get("red_head"):
+            # #6893: a retried head red again is the worker's: its findings go back in a fix round, no new alert
+            journal.append("auto", rule="repeat-red-to-worker", lane=lane["id"], step=s["step"], detail=f"red again at the retried head {again[:9]}: the findings go to the worker")
         text = split_text(lane["id"], s["step"], r.get("findings") or "")
         if text:
             s["part2"] = f"{lane['id']}-part2"  # the next step's brief carries the note when this one lands

@@ -3038,3 +3038,20 @@ def test_an_environment_red_twice_at_one_head_is_one_alert(state):
     (a,) = _alerts()
     assert "could not run: b" in a["what"] and steps()["1.1"]["state"] == "blocked"
     assert len([r for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "environment-red-retries"]) == 1, "one retry, not two"
+
+
+def test_a_red_again_at_the_head_a_retry_judged_goes_to_the_worker_with_a_row_and_no_alert(state):
+    """local.scale.builder-answers-what-a-rule-can (#6893): a retried head that is red again is the worker's: its findings go back
+    in a fix round, by the rule `repeat-red-to-worker`, and no new alert is raised."""
+    lane(state)  # reds 1 and 2 go back in fix rounds, red 3 is the per-session ROUNDS alert, red 4 is the retried head's
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "red", "why": f"red {n}", "findings": f"finding-{n} failed"} for n in range(1, 5)]})
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    (a,) = _open_alerts()
+    head = steps()["1.1"]["red_head"]
+    assert head, "the red recorded its head"
+    assert cli.main(["alert", a["id"], "retry", "--state", str(state / "s")]) == 0
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    assert any("finding-4" in t for t in fake.sent + [open(x).read() for x in [steps()["1.1"].get("resume_brief")] if x]), "the repeat's finding went to the worker"
+    assert len(_alerts()) == 1 and steps()["1.1"]["state"] == "landed"
+    (row,) = [r for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "repeat-red-to-worker"]
+    assert row["step"] == "1.1" and head[:9] in row["detail"]
