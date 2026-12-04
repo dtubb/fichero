@@ -228,6 +228,6 @@ for 10 minutes, five a minute, then locked; scrypt passwords; redirects re-check
 - Export containment (`security-review.finding.export-output-path-is-contained`): the owner ruled an editor may export
   (2026-11-01). Which folder an export may write to is not ruled: the library's export folder only, any folder the
   person granted, or any path with `overwrite` refused for engine files.
-- `NO_CALLER_CLEARED` (`test_every_id_param_reaches_its_document.py`) lists as OPEN routes that now check their caller:
+- **Answered** (manager 2026-11-30): not an owner question; the step that owns #6325 makes the test change. `NO_CALLER_CLEARED` (`test_every_id_param_reaches_its_document.py`) lists as OPEN routes that now check their caller:
   revoke invite and the local-clients routes (`_signed_in_owner`), revoke device (`_can_manage_device`), the entity-types
   routes (`_get_library_db(write=True)`). Clearing them is a test change for the step that owns #6325.
