@@ -4,10 +4,11 @@ import SwiftUI
 /// What the menus act on: the selection's ids, the folders to offer, and the one function that does it.
 struct MoveCopyVerbs: Equatable {
     var ids: [String]
-    var folders: MoveCopyFolders
+    /// Built when a menu opens, not when the pane redraws: walking the cached tree is not free.
+    var folders: @MainActor () -> MoveCopyFolders
     var run: @MainActor (MoveCopyOperation, MoveCopyDestination) -> Void
 
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.ids == rhs.ids && lhs.folders == rhs.folders }
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.ids == rhs.ids }
 
     /// The verbs for `ids` in `library`; `report` receives the words of a refusal or failure.
     @MainActor
@@ -16,10 +17,12 @@ struct MoveCopyVerbs: Equatable {
         report: @escaping @MainActor (String) -> Void
     ) -> MoveCopyVerbs {
         let libraryId = libraryUUID.uuidString
-        let documents = sidebarAllCachedDocuments(in: library.documentStore)
-        let folders = MoveCopyFolders.make(
-            documents: documents, recentIds: RecentMoveFolders.ids(libraryId: libraryId)
-        )
+        let folders: @MainActor () -> MoveCopyFolders = {
+            MoveCopyFolders.make(
+                documents: sidebarAllCachedDocuments(in: library.documentStore),
+                recentIds: RecentMoveFolders.ids(libraryId: libraryId)
+            )
+        }
         return MoveCopyVerbs(ids: ids, folders: folders) { operation, destination in
             Task { @MainActor in
                 let folderId: String
@@ -61,7 +64,7 @@ func moveCopyOutcomeMessage(_ operation: MoveCopyOperation, result: LibraryDropR
         applied = 0
     }
     guard let summary = sidebarDropOutcomeMessage(
-        applied: applied, failed: failed, notTried: notTried, skips: result.skips, verb: operation.pastTense
+        applied: applied, failed: failed, notTried: notTried, skips: result.skips, verb: operation.dropVerb
     ) else { return nil }
     return [summary, result.failures.first].compactMap { $0 }.joined(separator: " ")
 }
