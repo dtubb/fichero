@@ -134,6 +134,11 @@ class DocumentSource(BaseModel):
     document_name: str
     excerpt: str
     relevance_score: float
+    label: Optional[int] = None  # the "Document N" number the model was given for this source
+    kind: str = "page"  # "page" or "statement"
+    char_start: Optional[int] = None  # the passage a page is opened at
+    char_end: Optional[int] = None
+    claim_id: Optional[str] = None  # the statement a "statement" source is
 
 
 class ChatRequest(BaseModel):
@@ -470,7 +475,7 @@ def _build_rag_user_prompt(query: str, context_docs: list[dict]) -> str:
     context_parts = []
     for i, doc in enumerate(context_docs, 1):
         name = doc.get("name", "Unknown")
-        content = doc.get("content", "")[:1000]  # Limit content length
+        content = doc.get("content", "")
         context_parts.append(f"[Document {i}: {name}]\n{content}")
 
     context = "\n\n".join(context_parts)
@@ -490,8 +495,10 @@ def _build_chat_system_prompt(has_context: bool) -> str:
         "you rely on."
         if has_context
         else
-        "Answer the user's question concisely. If no supporting documents are "
-        "available, say you are answering from the user's prompt alone."
+        "No page in the project matches this question. If the question asks what the "
+        "project holds, say in one sentence that nothing in the project answers it; do "
+        "not list pages or repeat that sentence. Any other question: answer it "
+        "concisely and say you are answering from the user's prompt alone."
     )
     # Imported here: the prompt library (and what it reads) loads on the first chat, not at app start (#3950).
     from fichero_server.llm.prompts import compose_system_prompt
@@ -546,6 +553,9 @@ def _effective_scope(
 # Each turn is one human + one assistant message. Conservative default: keep the
 # last 10 turns (20 messages). Older turns are dropped to stay within context.
 MAX_HISTORY_TURNS = 10
+
+# The search's own floor (SearchRequest.min_score); a chat turn used to ask for everything (min_score 0).
+_CHAT_MIN_SCORE = 0.55
 
 
 def _build_history_messages(
@@ -899,6 +909,7 @@ async def _chat(request: ChatRequest, db: Database, ctx: ActionContext, may_read
             query=request.message,
             max_sources=request.max_sources,
             include_sources=request.include_sources,
+            min_score=_CHAT_MIN_SCORE,
             document_ids=effective_document_ids,
             graph_hops=request.graph_hops,
             max_kg_claims=request.max_kg_claims,
@@ -937,9 +948,7 @@ async def _chat(request: ChatRequest, db: Database, ctx: ActionContext, may_read
     llm = _get_langchain_llm(db, provider=request.provider, model=request.model)
     # The same choice, for the call's lane slot and its cost.
     config = _chat_config(db, provider=request.provider, model=request.model)
-    provider = request.provider or "auto"
-    model = request.model or "auto"
-    model_used = f"{provider}/{model}"
+    model_used = f"{config.provider}/{config.model}"
 
     if context_docs:
         user_prompt = _build_rag_user_prompt(request.message, context_docs)

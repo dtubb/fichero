@@ -70080,6 +70080,31 @@
           "relevance_score": {
             "type": "number",
             "title": "Relevance Score"
+          },
+          "label": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Label"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "default": "page"
+          },
+          "char_start": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Char Start"
+          },
+          "char_end": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Char End"
+          },
+          "claim_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Claim Id"
           }
         },
         "type": "object",
