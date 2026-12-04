@@ -44,9 +44,9 @@ def test_a_red_train_of_four_lands_three_and_sends_back_the_culprit_within_three
         assert f"swift-tests failed: {culprit}" in r.back[f"l/{culprit}"]["findings"]
         assert r.landed == [f"l/{h}" for h in "abcd" if h != culprit] and r.result == "red"
         assert r.extra_runs <= 3 == train.budget(4), (culprit, r.bisect)
-    w = World(bad={"c"})  # the first pass stops at the red rung; the bisect re-runs only it over prefixes, then it and the rungs after it over the rest
+    w = World(bad={"c"})  # each chain runs to its own first red; the bisect re-runs only the red rung over prefixes, then it and the rungs after it over the rest
     w.go(["a", "b", "c", "d"])
-    assert [n for n, _ in w.runs] == ["build", "swift-tests", "swift-tests", "swift-tests", "swift-tests", "unit"]
+    assert [n for n, _ in w.runs] == ["build", "swift-tests", "unit", "swift-tests", "swift-tests", "swift-tests", "unit"]
 
 
 @pytest.mark.parametrize("n", [1, 2, 3, 5, 8])
@@ -57,10 +57,83 @@ def test_the_extra_runs_never_pass_ceil_log2_n_plus_one(n):
         assert r.extra_runs <= train.budget(n) and set(r.back) == {f"l/{culprit}"} and len(r.landed) == n - 1
 
 
-def test_two_culprits_land_nothing_unjudged():
+def test_two_culprits_land_nothing_unjudged():  # name kept: a second search now sends both back, and the rest lands
     r = World(bad={"b", "d"}).go(["a", "b", "c", "d"])
-    assert set(r.back) == {"l/b"} and r.landed == [] and r.again == ["l/a", "l/c", "l/d"] and r.result == "unresolved"
-    assert r.extra_runs <= train.budget(4)
+    assert set(r.back) == {"l/b", "l/d"} and r.landed == ["l/a", "l/c"] and r.result == "red" and not r.again
+    assert r.extra_runs <= 2 * train.budget(4), "each culprit costs at most one bisect's runs"
+
+
+def test_a_rest_still_red_after_three_culprit_searches_lands_nothing_unjudged():
+    r = World(bad={"a", "b", "c", "d"}).go(["a", "b", "c", "d", "e"])
+    assert len(r.back) == train.MAX_SEARCHES and r.result == "unresolved" and not r.landed
+    assert len(r.again) == 2 and any("culprit searches made" in b for b in r.bisect)
+
+
+def test_a_flaky_swift_red_never_lands_over_a_guards_red_and_the_guard_culprit_is_named(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    flaked = []
+
+    def rung(name, cand, only=()):
+        if name == "swift-tests" and not only and not flaked:
+            flaked.append(1)
+            return False, "failing: NavTests.testBack()\n"
+        if name == "guards":
+            bad = "b" in cand.split("+")
+            return (not bad), ("failing: check_pair\n" if bad else "ok")
+        return True, "ok"
+    r = train.run_train([{"key": "l/a", "head": "a"}, {"key": "l/b", "head": "b"}], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                        rungs_for=lambda hs: ["build", "swift-tests", "guards"], tid="t", touches_swift=lambda h: True,
+                        touches=lambda name, h, names: h == "b")
+    assert set(r.back) == {"l/b"} and "red at guards" in r.back["l/b"]["why"], "the guard culprit is named"
+    assert r.landed == ["l/a"] and "l/b" not in r.landed
+
+
+def test_a_guards_red_standing_blocks_a_flaky_swift_clearing_when_no_step_is_found(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    seen = []
+
+    def rung(name, cand, only=()):
+        seen.append(name)
+        if name == "swift-tests" and len([n for n in seen if n == "swift-tests"]) == 1:
+            return False, "failing: NavTests.testBack()\n"
+        if name == "guards":
+            return False, "failing: check_pair\n"
+        return True, "ok"
+    r = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                        rungs_for=lambda hs: ["build", "swift-tests", "guards"], tid="t", touches_swift=lambda h: True,
+                        touches=lambda name, h, names: False)
+    assert r.landed == [] and r.result == "unresolved", "a flaky swift red clears only itself; the guards red stands"
+
+
+def test_the_flaky_recheck_runs_on_the_rest_merge_not_on_the_original_candidate(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    flaked = []
+    monkeypatch.setattr(train, "flaky_add", lambda cases, tid: flaked.append(cases))
+
+    def rung(name, cand, only=()):
+        if name == "guards":
+            bad = "b" in cand.split("+")
+            return (not bad), ("failing: check_pair\n" if bad else "ok")
+        if name == "swift-tests":  # red only on the rest a+c; green on a+b+c and on any step alone
+            return (cand != "a+c"), ("failing: NavTests.testBack()\n" if cand == "a+c" else "ok")
+        return True, "ok"
+    r = train.run_train([{"key": f"l/{h}", "head": h} for h in "abc"], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                        rungs_for=lambda hs: ["build", "guards", "swift-tests"], tid="t", touches_swift=lambda h: h == "c",
+                        touches=lambda name, h, names: h == "b")
+    assert set(r.back) == {"l/b"} and r.landed == [] and r.result == "unresolved" and not flaked, r.bisect
+
+
+def test_a_row_that_did_not_run_during_the_search_blames_nobody():
+    def rung(name, cand, only=()):
+        if only:
+            return None, "no build runner reachable"
+        return (len(cand.split("+")) < 2), "failing: X.y()\n"
+    r = train.run_train([{"key": f"l/{h}", "head": h} for h in "ab"], merge=lambda heads: ("+".join(heads), {}), rung=rung,
+                        rungs_for=lambda heads: ["swift-tests"], tid="t", touches_swift=lambda h: True)
+    assert r.back == {} and r.landed == [] and r.again == ["l/a", "l/b"] and r.result in ("timeout", "cancelled")
 
 
 def test_a_merge_conflict_drops_one_step_and_the_train_goes_on():
@@ -800,3 +873,62 @@ def test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_en
         cand, _bad = _merge([h])
         ok, _said = rung("guards", cand)
         assert ok and (set(seen[-1]) - {"GET /old"} == set(rows)) is kept, (rows, seen[-1])
+
+
+def _real_rung(monkeypatch, tmp_path, swift_results, routed=None):
+    """`real_runners`' rung over a one-commit repo, with every runner call replaced: `swift_tests` answers from `swift_results` in turn."""
+    import subprocess as sp
+    from fichero_builder import check_tool, jail, journal, land_tool
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r = tmp_path / f"r{len(list(tmp_path.glob('r*')))}"
+    r.mkdir()
+    sp.run(["git", "init", "-q", "-b", "integration", str(r)], check=True)
+    sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base"], check=True)
+    head = sp.run(["git", "-C", str(r), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    cfg = check_tool.Config(build_remote="imac:/g1", remotes=("imac:/g1", "air:/g"))
+    calls = []
+    monkeypatch.setattr(check_tool, "load", lambda pinned: cfg)
+    monkeypatch.setattr(jail, "load", lambda pinned: None)
+    monkeypatch.setattr(check_tool, "_jail_enter", lambda j: None)
+    monkeypatch.setattr(check_tool, "_jail_exit", lambda: None)
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tmp_path / "tree"))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool, "contract_types", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool, "swift_affected", lambda *a, **k: ["T/S"])
+    monkeypatch.setattr(check_tool, "routed", routed or (lambda c, *a, **k: c))
+    monkeypatch.setattr(land_tool, "resolve_branch", lambda repo, branch: head)
+
+    def swift_tests(tree, c, sel, left):
+        calls.append(c.build_remote)
+        return swift_results.pop(0)
+    monkeypatch.setattr(check_tool, "swift_tests", swift_tests)
+    merge, rung, _ = train.real_runners(r, "integration", "pin", "t")
+    return rung, head, calls
+
+
+def test_a_swift_run_that_did_not_run_is_retried_on_another_runner_and_a_second_not_run_is_held_never_red(monkeypatch, tmp_path):
+    """Any `not_run` row that is not ok (not only the 'could not run the tests' text) goes to the other runner once; a second one is held."""
+    not_run = {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: the runner's build tree is gone"}
+    rung, head, calls = _real_rung(monkeypatch, tmp_path, [dict(not_run), {"ok": True, "results": [{}], "stdout_tail": "ok"}])
+    ok, _ = rung("swift-tests", head)
+    assert ok is True and calls == ["imac:/g1", "air:/g"], "retried once on the other runner, whose green stands"
+    rung, head, calls = _real_rung(monkeypatch, tmp_path, [dict(not_run), dict(not_run)])
+    ok, out = rung("swift-tests", head)
+    assert ok is None and "NOT RUN" in out and calls == ["imac:/g1", "air:/g"], "still not run: held (None), never red"
+
+
+def test_a_not_run_swift_row_is_not_retried_on_a_runner_the_router_dropped(monkeypatch, tmp_path):
+    from dataclasses import replace
+    not_run = {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: no runner fits"}
+    rung, head, calls = _real_rung(monkeypatch, tmp_path, [dict(not_run), {"ok": True, "results": [{}]}],
+                                   routed=lambda c, *a, **k: replace(c, build_remote="", build_remotes=()))
+    ok, out = rung("swift-tests", head)
+    assert ok is None and "NOT RUN" in out and calls == [""], "one call, no retry on the raw [check].remote list"
+
+
+def test_a_check_that_did_not_run_is_held_not_red_for_every_rung(monkeypatch, tmp_path):
+    from fichero_builder import check_tool
+    rung, head, _ = _real_rung(monkeypatch, tmp_path, [])
+    monkeypatch.setattr(check_tool, "build", lambda *a, **k: {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: no runner image"})
+    ok, out = rung("build", head)
+    assert ok is None and "NOT RUN" in out
