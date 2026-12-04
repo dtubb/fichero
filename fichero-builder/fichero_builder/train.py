@@ -24,7 +24,7 @@ from typing import Callable
 
 RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
-        "swift_down_holds_app_only", "size_floor"}
+        "swift_down_holds_app_only", "size_floor", "by_area"}
 SWIFT_CHAIN = ("build", "swift-tests", "ui", "ui-smoke")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
 CAND: dict = {}  # tid -> its first candidate merge, once made: a second train's base (local.train.second-train-on-the-first)
 
@@ -42,6 +42,7 @@ class Cfg:
     side_by_side: bool = False  # local.train.rungs-side-by-side: the rungs with no app build run while the build and the Swift tests run
     swift_down_holds_app_only: bool = True  # local.train.swift-down-holds-app-steps: while Swift is down a train takes no app step
     size_floor: int = 0  # local.train.size-follows-the-last-result: a train takes at least this many eligible steps whatever the size memory says; 0 = off
+    by_area: bool = False  # local.train.one-area-per-train: a train carries steps of one area (docs, app, other), each with its own size memory
 
 
 def load(rules: dict) -> Cfg:
@@ -53,7 +54,8 @@ def load(rules: dict) -> Cfg:
               max_run_min=float(t.get("max_run_min", 30)), max_steps=int(t.get("max_steps", 6)), overlap=int(t.get("overlap", 1)),
               whole_tests=bool(t.get("whole_tests", False)), security_perf=bool(t.get("security_perf", False)),
               side_by_side=bool(t.get("side_by_side", False)), swift_down_holds_app_only=bool(t.get("swift_down_holds_app_only", True)),
-              size_floor=int(t.get("size_floor", 0)))
+              size_floor=int(t.get("size_floor", 0)),
+              by_area=bool(t.get("by_area", False)))
     if cfg.overlap not in (1, 2):
         raise ValueError("harness.toml [train]: overlap is 1 or 2 (never more than two trains)")
     if cfg.size_floor < 0:
@@ -66,6 +68,22 @@ def load(rules: dict) -> Cfg:
 def size_after(size: int, res: Result, cfg: Cfg) -> int:
     """The next train's size: unchanged after a base red (no step was to blame), else next_size."""
     return size if res.base_red else next_size(size, res.result, cfg)
+
+
+AREAS = ("docs", "app", "other")
+
+
+def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
+    """local.train.one-area-per-train: "docs" when every path is under docs/ or ends .md and none is a file a guard reads (a
+    [check.guard_inputs] entry naming a file, or a path under one); "app" when any path is under `build_paths`; else "other". A diff that
+    could not be read (None) or is empty is "app", the widest ladder. A guard input that is a directory does not make its docs non-docs:
+    the docs train runs the guards its diff touches."""
+    if not files:
+        return "app"
+    listed = {e.rstrip("/") for v in guard_inputs.values() for e in v if "." in e.rstrip("/").rsplit("/", 1)[-1]}
+    if all((f.startswith("docs/") or f.endswith(".md")) and not any(f == e or f.startswith(e + "/") for e in listed) for f in files):
+        return "docs"
+    return "app" if any(f.startswith(tuple(build_paths)) for f in files) and build_paths else "other"
 
 
 def next_size(size: int, result: str, cfg: Cfg) -> int:
@@ -729,9 +747,11 @@ def swift_changed(files: list[str], build_paths: tuple) -> bool:
     return bool(build_paths) and any(f.startswith(tuple(build_paths)) for f in files)
 
 
-def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False, ui_smoke: bool = False) -> list[str]:
+def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False, ui_smoke: bool = False, area: str = "") -> list[str]:
     """The rungs a train over `files` runs: the Swift build and tests when Swift changed, the UI pass when the segment editor did, the
     whole-tests dirs its steps owe when there are any, the UI smoke set (`ui_smoke`) beside the Swift build, the unit tier always, and with `scans` the security scanners and perf, last."""
+    if area == "docs":  # no build, Swift tests, UI, unit tier, security or perf: the guards its diff touches and the whole-tests dirs its paths map to
+        return [n for n in RUNG_ORDER if n == "guards" or (n == "whole-tests" and bool(whole))]
     swift = swift_changed(files, build_paths)
     return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n in ("build", "swift-tests") and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
             or (n == "whole-tests" and bool(whole)) or (n in ("security", "perf") and scans)]
@@ -817,7 +837,7 @@ def _writable(tree) -> None:
                 os.chmod(p, os.stat(p).st_mode | 0o666)
 
 
-def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | None = None, base: str = "", scans: bool = False):
+def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | None = None, base: str = "", scans: bool = False, area: str = ""):
     """(merge, rung, rungs_for) over the engine repo, as the ladder runs them: jailed, in a scratch tree of the candidate. `rung` carries
     `touches_swift(head)` for the Swift search; a swift-tests run is cut at `deadline`."""
     from fichero_builder import check_tool, jail, journal, land_tool
@@ -1058,7 +1078,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     def rungs_for(heads):
         heads_now[:] = list(heads)
         files = sorted({f for h in heads for f in _git(repo, "diff", "--name-only", f"{base}...{h}").stdout.split()})
-        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, check_tool._whole_tests(files, cfg), scans, bool(cfg.ui_smoke))
+        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, check_tool._whole_tests(files, cfg), scans, bool(cfg.ui_smoke), area)
         if "swift-tests" in names and cfg.swift_tests and cfg.swift_canary and "t" not in canary:  # beside the guards: a fit runner costs no wall time
             canary["t"] = threading.Thread(target=check_tool.swift_canaries, args=(repo, cfg), name=f"canary-{tid}")
             canary["t"].start()
