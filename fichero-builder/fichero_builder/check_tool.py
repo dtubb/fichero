@@ -3036,7 +3036,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
                 f"selected, {ran_suites} ran, cut at {cut_at} s)")
     if not t["ok"]:
         return {"ok": False, "skipped": False, "stdout_tail": f"RED: {head}\nfailing: {', '.join(names) or '(no test name read)'}\n" + out[-2000:],
-                "stderr_tail": row.get("stderr_tail") or "", "results": [row], "failing": names, "failures": failed, **early}
+                "stderr_tail": row.get("stderr_tail") or "", "results": [row], "failing": names, "failures": failed, "seconds": secs, **early}
     return {"ok": True, "skipped": False, "stdout_tail": head, "stderr_tail": "", "results": [row]}
 
 

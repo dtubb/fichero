@@ -57,6 +57,11 @@ def load(rules: dict) -> Cfg:
     return cfg
 
 
+def size_after(size: int, res: Result, cfg: Cfg) -> int:
+    """The next train's size: unchanged after a base red (no step was to blame), else next_size."""
+    return size if res.base_red else next_size(size, res.result, cfg)
+
+
 def next_size(size: int, result: str, cfg: Cfg) -> int:
     """local.train.size-follows-the-last-result (2026-11-26: trains of 4, 6 and 8 all failed; only trains of 1 were green): a train
     that is green (a dropped conflict included) doubles the size up to max_steps; red, unresolved, timed out or an error halves it."""
@@ -87,10 +92,15 @@ class Result:
     extra_runs: int = 0                          # rung runs beyond the first pass over the candidate
     result: str = ""                             # green | red | conflict | unresolved
     ci: dict = field(default_factory=dict)       # local.ci.train-lands-on-green-checks: the hosted checks of the candidate
+    base_red: bool = False                       # the land branch was red on the same Swift selection: the size is unchanged
 
 
 class OutOfTime(Exception):
     pass
+
+
+class BaseRed(OutOfTime):
+    """The candidate's Swift red is red on the base too over the same selection (swift_judge's `base_red`): the train stops unresolved."""
 
 
 CANCEL: dict = {}  # tid -> () -> reason ("" = go on): a second train stops at its next run once its base train failed
@@ -129,6 +139,10 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
 def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
     """The train's end on OutOfTime: `timeout` past the deadline, `cancelled` with a reason; every step not sent back waits again."""
     res = e.args[0]
+    if isinstance(e, BaseRed):
+        res.again, res.result, res.base_red = [s["key"] for s in steps if s["key"] not in res.back], "unresolved", True
+        res.bisect.append("the land branch is red on the same selection: no step is sent back")
+        return res
     res.again, res.result = [s["key"] for s in steps if s["key"] not in res.back], "timeout" if len(e.args) < 3 else "cancelled"
     res.bisect.append(f"stopped: past the train's time limit ({'%.0f' % (clock() - e.args[1])} s in)" if len(e.args) < 3
                       else f"cancelled {'%.0f' % (clock() - e.args[1])} s in: {e.args[2]}")
@@ -168,7 +182,7 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
             row = _row(rung, name, ok, out, round(clock() - t0, 1), phase, on)
             res.rungs.append(row)
             if ok is None:  # held: every build runner is down; the signal is the rung's own result, never the shared `rung.last`
-                raise OutOfTime(res, t_start, out)
+                raise (BaseRed if row.get("base_red") else OutOfTime)(res, t_start, out)
             if not ok:
                 return name, out
             if phase == "train" and on == cand and on_progress is not None:
@@ -257,9 +271,9 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             res.extra_runs += 1
             t0 = clock()
             ok, out = rung(name, c, only=sorted(new))
-            res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), "search", c))
+            res.rungs.append(row := _row(rung, name, ok, out, round(clock() - t0, 1), "search", c))
             if ok is None:  # held: no runner, never a red
-                raise OutOfTime(res, t_start, out)
+                raise (BaseRed if row.get("base_red") else OutOfTime)(res, t_start, out)
             res.bisect.append(f"{s['key']} alone, {f'the {len(new)} new case(s)' if new else 'the suites its diff affects'}: {'green' if ok else 'red'}")
             if not ok:
                 culprit = s
@@ -277,9 +291,9 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             res.extra_runs += 1
             t0 = clock()
             ok, out = rung(name, cur[0], only=sorted(new))
-            res.rungs.append(_row(rung, name, ok, out, round(clock() - t0, 1), "flaky", cur[0]))
+            res.rungs.append(row := _row(rung, name, ok, out, round(clock() - t0, 1), "flaky", cur[0]))
             if ok is None:
-                raise OutOfTime(res, t_start, out)
+                raise (BaseRed if row.get("base_red") else OutOfTime)(res, t_start, out)
             res.bisect.append(f"the {len(new)} new case(s) again on the full candidate: {'green: flaky' if ok else 'red'}")
             if ok:
                 flaky_add(sorted(new), tid)
@@ -555,14 +569,22 @@ def swift_selection_label(sel: list[str] | None, files: list[str], cfg, contract
     return f"whole: {check_tool.swift_whole_why(files, cfg, contract) or f'more than {check_tool.SWIFT_SELECT_MAX} suites'}"
 
 
-def swift_judge(r: dict, out: str, base: str, target: str, run_base: Callable[[list[str]], dict]) -> tuple[bool, str, dict]:
+def swift_judge(r: dict, out: str, base: str, target: str, run_base: Callable[[list[str]], dict], selection: list[str] | None = None,
+                time_left: float | None = None) -> tuple[bool | None, str, dict]:
     """A red swift-tests run on the candidate, judged on the base over the failing cases' suites ONLY (train-20261126-161601: no
     suite read from the names, the base re-ran the candidate's 296 suites for 865 s and the train timed out). No name read, a name
-    no suite can be read from, or no [check].swift_test_target: the base is never run and the red stands, `no case names, see tail`.
-    (ok, output, the rung row's facts: failures, base_selection, base_seconds)."""
+    no suite can be read from, or no [check].swift_test_target: the base never runs the failing cases and the red says `see tail`.
+    Then, or when the run was cut early (train-20261203-214318), the base runs the candidate's SAME `selection` once when it is a list
+    of at most SWIFT_SELECT_MAX suites and `time_left` is more than the candidate's run took: red there too is a base red (ok None,
+    `base_red`: no step is sent back); green there, or a base that could not run, leaves the red standing.
+    (ok, output, the rung row's facts: failures, base_selection, base_seconds, base_red)."""
+    from fichero_builder import check_tool
     failing = list(r.get("failing") or [])
     facts: dict = {"failures": int(r.get("failures") or len(failing))}
     suites = suites_of(failing, target) if failing and target else None
+    if (not suites or r.get("early")) and selection and len(selection) <= check_tool.SWIFT_SELECT_MAX \
+            and (time_left is None or time_left > float(r.get("seconds") or 0)):
+        return _same_selection_on_base(failing, out, base, run_base, list(selection), facts)
     if not suites:
         why = "no case names" if not failing else "no [check].swift_test_target" if not target else "a failing name names no suite"
         return False, f"swift-tests: {why}, see tail: the base is not run\n{out[-2800:]}", facts  # the first line survives: the search reads it
@@ -575,6 +597,31 @@ def swift_judge(r: dict, out: str, base: str, target: str, run_base: Callable[[l
             facts.update(base_seconds=round(time.time() - t0, 1), base_selection=f"{len(suites)} suite(s)")
     ok, said = against_base(failing, out, base, timed, suites)
     return ok, said, facts
+
+
+def _same_selection_on_base(failing: list[str], out: str, base: str, run_base: Callable[[list[str]], dict], selection: list[str],
+                            facts: dict) -> tuple[bool | None, str, dict]:
+    """swift_judge's one run of the candidate's own selection on the base (local.train.swift-tests-against-base, built 2026-12-03)."""
+    import hashlib
+    import json
+
+    from fichero_builder import journal
+    t0 = time.time()
+    b = run_base(selection)
+    facts.update(base_seconds=round(time.time() - t0, 1), base_selection=f"{len(selection)} suite(s)")
+    if b.get("ok"):
+        return False, f"swift-tests: no suite read from the failing names, see tail: green on the base {base[:9]} over the same {len(selection)} suite(s)\n{out[-2700:]}", facts
+    if b.get("not_run") or b.get("runner_down") or not (b.get("failing") or b.get("failures")):
+        return False, f"swift-tests: no suite read from the failing names, see tail: the base could not run the same {len(selection)} suite(s)\n{out[-2700:]}", facts
+    known = list(b.get("failing") or [])
+    base_reds_seen(known, selection, out, base)
+    journal.append("train", state="base-reds", base=base, cases=known[:50],
+                   detail=f"red on the base too over the candidate's {len(selection)} suite(s): {len(known)} failing case(s)"[:600])
+    sel = hashlib.sha256("\n".join(sorted(selection)).encode()).hexdigest()[:12]
+    journal.STATE.mkdir(parents=True, exist_ok=True)
+    (journal.STATE / f"swift-base-{base}-{sel}.json").write_text(json.dumps({"failing": known, "suites": sorted(selection)}))
+    return None, (f"swift-tests: red on the base {base[:9]} too over the same {len(selection)} suite(s) ({len(known)} failing there): "
+                  f"the land branch is red, no step is sent back\n{out[-2600:]}"), {**facts, "base_red": True}
 
 
 def _covered_known(folder, prefix: str, only) -> list[str] | None:
@@ -856,8 +903,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         row = (r.get("results") or [{}])[0]
         out = (r.get("stdout_tail") or row.get("errors") or row.get("stdout_tail") or "")[-3000:]
         if name == "swift-tests" and not r.get("ok") and not r.get("not_run"):
-            ok, said, said_facts = swift_judge(r, out, base, cfg.swift_test_target, lambda suites: swift_on(base, suites))
-            facts.last = {**getattr(facts, "last", {}), **said_facts}
+            ok, said, said_facts = swift_judge(r, out, base, cfg.swift_test_target, lambda suites: swift_on(base, suites), selection=sel, time_left=left())
+            facts.last = {**getattr(facts, "last", {}), **{k: r[k] for k in ("selected", "ran", "cut_at_s", "never_ran") if k in r}, **said_facts}
             return ok, said
         return bool(r.get("ok")), out
 

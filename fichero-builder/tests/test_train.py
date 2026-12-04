@@ -942,3 +942,48 @@ def test_an_empty_swift_selection_is_labelled_no_suite_affected():
     assert train.swift_selection_label(["FicheroTests/A", "FicheroTests/B"], [], cfg, False) == "2 suite(s)"
     assert train.swift_selection_label(None, ["fichero/fichero/A.swift"], cfg, False) == "whole: more than 150 suites"
     assert train.swift_selection_label(None, [], check_tool.Config(), False).startswith("whole: no [check].swift_test_target")
+
+
+def test_a_wide_swift_red_with_no_suite_read_runs_the_same_selection_once_on_the_base_and_a_base_red_sends_no_step_back(tmp_path, monkeypatch):
+    """train-20261203-214318: 126 suites selected, 475 failing names none of which reads as a suite; the base never ran, burn-1 was sent
+    back and the train size halved, though no wide Swift selection had passed on the land branch. With no suite read (or a run cut
+    early) the base runs the SAME selection once, when it is at most SWIFT_SELECT_MAX suites and the train has the time."""
+    import json
+
+    from fichero_builder import check_tool, journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    sel = [f"FicheroTests/S{i}Tests" for i in range(126)]
+    r = {"ok": False, "failing": [f"case {i} works" for i in range(475)], "failures": 60, "early": True, "seconds": 94.0}
+    ran = []
+
+    def base(result):
+        return lambda s: ran.append(s) or result
+    ok, said, facts = train.swift_judge(r, "tail", "b1", "FicheroTests", base({"ok": False, "failing": ["case 1 works"], "failures": 1}),
+                                        selection=sel, time_left=1000)
+    assert ok is None and ran == [sel] and facts["base_red"] and facts["base_selection"] == "126 suite(s)" and "base_seconds" in facts
+    assert "case 1 works" in json.loads((tmp_path / train.BASE_REDS).read_text())
+    assert any(x.get("state") == "base-reds" for x in journal.read())
+    ran.clear()
+    ok, said, facts = train.swift_judge(r, "tail", "b2", "FicheroTests", base({"ok": True}), selection=sel, time_left=1000)
+    assert ok is False and ran == [sel] and "green on the base" in said and not facts.get("base_red"), "green on the base: the red stands"
+    ran.clear()
+    ok, said, facts = train.swift_judge(r, "tail", "b3", "FicheroTests", base({"ok": False, "not_run": True}), selection=sel, time_left=1000)
+    assert ok is False and ran == [sel] and "could not run" in said and not facts.get("base_red"), "a base that could not run judges nothing"
+    ran.clear()
+    for s, left in ((sel + [f"FicheroTests/T{i}Tests" for i in range(check_tool.SWIFT_SELECT_MAX + 1 - len(sel))], 1000), (None, 1000), (sel, 50)):
+        ok, _said, _facts = train.swift_judge(r, "tail", "b4", "FicheroTests", base({"ok": False, "failing": ["x"]}), selection=s, time_left=left)
+        assert ok is False and ran == [], (s and len(s), left)
+    calls = []
+
+    def rung(name, cand, only=()):
+        calls.append((name, cand))
+        rung.last = {"base_red": True} if name == "swift-tests" else {}
+        return (None, "swift-tests: red on the base too") if name == "swift-tests" else (True, "ok")
+    rung.last = {}
+    res = train.run_train([{"key": f"l/{h}", "head": h} for h in "ab"], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                          rungs_for=lambda hs: ["build", "swift-tests"], tid="t", touches_swift=lambda h: True)
+    assert res.result == "unresolved" and not res.back and res.again == ["l/a", "l/b"] and res.base_red
+    assert [c for n, c in calls if n == "swift-tests"] == ["a+b"], "no step searched alone"
+    assert "no step is sent back" in res.bisect[-1]
+    cfg = train.Cfg(max_steps=6)
+    assert train.size_after(4, res, cfg) == 4 and train.size_after(4, train.Result(id="x", result="red"), cfg) == 2

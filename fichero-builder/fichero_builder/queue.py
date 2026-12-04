@@ -3409,7 +3409,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         if res.result != "cancelled":  # local.train.speculative-cancel-is-no-result: its base's own result is already counted
             RECENT.append(res.result)
             del RECENT[:-5]
-            TRAIN_SIZE[0] = train.next_size(size, res.result, TRAIN[0])
+            TRAIN_SIZE[0] = train.size_after(size, res, TRAIN[0])
             _train_memory(save_it=True)
         apply_train(res, spec)
     if base_tid:
