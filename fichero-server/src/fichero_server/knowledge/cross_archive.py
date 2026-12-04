@@ -12,6 +12,8 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from itertools import combinations
 
+from fichero_server.training.calibration import band_of
+
 YEAR_WINDOW = 5
 UNMEASURED = "reading not yet measured"
 WEIGHTS = {"year": 1.0, "place": 2.0, "role": 1.0, "person": 2.0}
@@ -65,7 +67,25 @@ def score_pair(a: ArchiveName, b: ArchiveName) -> dict:
     return {"a": (a.archive, a.record_id), "b": (b.archive, b.record_id), "score": score, "evidence": evidence}
 
 
+def sure_enough(name: ArchiveName) -> bool:
+    """False when a word the name was read from is in the unsure or not-read band. A hand with no fit (`words` None)
+    cannot be judged and stays in."""
+    return name.words is None or all(band_of(w) != "unsure" and w is not None for w in name.words)
+
+
+def search_terms(names: list[ArchiveName]) -> list[str]:
+    """The spellings that may seed a search (`record.confidence.unsure-readings-seed-nothing`), sorted."""
+    return sorted({n.name for n in names if sure_enough(n)})
+
+
+def proposals(names: list[ArchiveName]) -> dict:
+    """The candidate list and how many names were left out because of their reading."""
+    kept = [n for n in names if sure_enough(n)]
+    return {"candidates": candidates(kept), "left_out": len(names) - len(kept)}
+
+
 def candidates(names: list[ArchiveName]) -> list[dict]:
+    names = [n for n in names if sure_enough(n)]
     seen: set[frozenset] = set()
     out = []
     for members in block(names).values():
