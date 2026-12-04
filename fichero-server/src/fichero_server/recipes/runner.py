@@ -1820,7 +1820,7 @@ def _held_for_inputs(cards: list[dict[str, Any]], steps: list[dict[str, Any]], i
     before = list(zip(cards[:index], steps[:index]))
     waiting: dict[str, str] = {}
     if "takes" not in card:
-        groups = [before]
+        groups = [[cs] for cs in before]  # each earlier card holds the page on its own, as `_blocked` reads it
     else:  # per take, as `_blocked` reads it: a page waits for a take only when every step giving it held or failed the page
         groups = [[(c, s) for c, s in before if set(take.split("|")).intersection(c.get("gives") or ())] for take in card["takes"]]
     for givers in groups:
