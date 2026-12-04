@@ -1142,7 +1142,7 @@ async def list_background_jobs(
                 current=min(current, total) if total else current,
                 total=total,
                 # What is done, whatever its state: a failed row with nothing done is at 0, not 100 (#5615).
-                percent=(_recipe_bar_percent(recipe_statuses[row["id"]]) if row["id"] in recipe_statuses
+                percent=(_recipe_bar_percent(recipe_statuses[row["id"]], row["id"]) if row["id"] in recipe_statuses
                          else round(current * 100.0 / total, 1) if total and current else 0.0),
                 state=state,
                 reason=reason,
@@ -1338,21 +1338,32 @@ def _recipe_progress(status: dict[str, Any], pages: int) -> tuple[int, int]:
     return min(s["account"].pages_done for s in stages), total
 
 
-def _recipe_bar_percent(status: dict[str, Any]) -> float:
-    """A recipe run's bar (`activity.run.bar-never-goes-back`, #7208): (finished steps + the running step's pages done /
-    pages in all) over the number of steps. It only rises, and it claims no page count; the row's words name the step and
-    its own pages, which may restart per step."""
+_BAR_HIGH: dict[str, float] = {}  # run id -> the highest bar shown; a step put back to running for the next batch starts a new account
+
+
+def _recipe_bar_percent(status: dict[str, Any], run_id: Optional[str] = None) -> float:
+    """A recipe run's bar (`activity.run.bar-never-goes-back`, #7208): (finished steps + the working step's pages done /
+    pages in all) over the number of steps. A done, partial or skipped step is finished; any other state with an account
+    (running, paused, stopping, retrying) counts its fraction. It only rises: a step the runner puts back to running for
+    the next batch (its account then covers the new batch) never lowers what the run's row already showed. It claims no
+    page count; the row's words name the step and its own pages, which may restart per step."""
     steps = status["steps"]
     if not steps:
         return 0.0
     got = 0.0
     for step in steps:
         account = step.get("account")
-        if step.get("state") in ("done", "skipped"):
+        if step.get("state") in ("done", "partial", "skipped"):
             got += 1
-        elif step.get("state") == "running" and account is not None and account.pages_total:
+        elif account is not None and account.pages_total:
             got += min(account.pages_done, account.pages_total) / account.pages_total
-    return round(got * 100.0 / len(steps), 1)
+    bar = round(got * 100.0 / len(steps), 1)
+    if run_id is None:
+        return bar
+    if len(_BAR_HIGH) > 512 and run_id not in _BAR_HIGH:
+        _BAR_HIGH.pop(next(iter(_BAR_HIGH)))
+    _BAR_HIGH[run_id] = bar = max(bar, _BAR_HIGH.get(run_id, 0.0))
+    return bar
 
 
 def _recipe_pages_done(status: dict[str, Any]) -> int:

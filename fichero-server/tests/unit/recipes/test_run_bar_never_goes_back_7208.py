@@ -26,3 +26,21 @@ def test_the_bar_only_rises_while_a_three_step_run_goes_through_92_pages():
 def test_a_finished_run_reads_full_and_a_run_without_steps_reads_zero():
     assert _recipe_bar_percent({"steps": [_step("done", 92, 92)] * 3}) == 100.0
     assert _recipe_bar_percent({"steps": []}) == 0.0
+
+
+def test_a_partial_step_and_a_paused_step_never_lower_the_bar():
+    before_partial = _recipe_bar_percent({"steps": [_step("running", 91), _step("waiting")]})
+    after_partial = _recipe_bar_percent({"steps": [_step("partial", 91), _step("waiting")]})
+    assert after_partial >= before_partial
+    running = _recipe_bar_percent({"steps": [_step("running", 46), _step("waiting")]})
+    for state in ("paused", "stopping", "retrying"):
+        assert _recipe_bar_percent({"steps": [_step(state, 46), _step("waiting")]}) == running
+
+
+def test_a_step_put_back_to_running_for_the_next_batch_never_lowers_the_bar():
+    done = {"steps": [_step("done", 92, 92), _step("waiting")]}
+    assert _recipe_bar_percent(done, "run-b") == 50.0
+    next_batch = {"steps": [_step("running", 0, 10), _step("waiting")]}  # its account now covers the new batch's child
+    assert _recipe_bar_percent(next_batch, "run-b") == 50.0
+    assert _recipe_bar_percent({"steps": [_step("running", 5, 10), _step("waiting")]}, "run-b") == 50.0
+    assert _recipe_bar_percent({"steps": [_step("done", 10, 10), _step("running", 5, 10)]}, "run-b") == 75.0
