@@ -895,6 +895,7 @@ def _real_rung(monkeypatch, tmp_path, swift_results):
     monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
     monkeypatch.setattr(check_tool, "contract_types", lambda *a, **k: None)
     monkeypatch.setattr(check_tool, "swift_affected", lambda *a, **k: ["T/S"])
+    monkeypatch.setattr(check_tool, "routed", lambda c, *a, **k: c)
     monkeypatch.setattr(land_tool, "resolve_branch", lambda repo, branch: head)
 
     def swift_tests(tree, c, sel, left):
