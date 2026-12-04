@@ -127,11 +127,13 @@ def test_open_a_missing_id_is_404(client):
     assert client.get("/api/documents/not-there").status_code == 404
 
 
-def test_search_with_an_empty_query_lists_recent_and_a_named_query_answers(client, db):
+def test_search_with_an_empty_query_answers_with_no_results_and_a_named_query_answers(
+    client, db
+):
     _doc(db, "Findable", None, 0, DocType.file)
     r = client.post("/api/search", json={"query": ""})
     assert r.status_code == 200, r.text
-    assert "Findable" in r.text, "an empty query lists the recent documents"
+    assert r.json()["results"] == [], "an empty query returns no results"
     r = client.post("/api/search", json={"query": "Findable"})
     assert r.status_code == 200, r.text
 
