@@ -1659,7 +1659,15 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   set (unset: the whole suite, as before), the train's swift-tests run only the suites its Swift diff can affect: a changed test
   file's own suites, and for any other changed Swift file the test files named after its type or naming it; a changed non-Swift
   build input (other than the project file, file lists, docs), or more than 150 suites (296 suites cost what the whole plan did), runs the whole suite; no affected suite is
-  green with that said, and its row's `selection` says `no suite affected`, never `whole` (test: `fichero-builder/tests/test_train.py::test_an_empty_swift_selection_is_labelled_no_suite_affected`). The base judge runs the same selection, kept per selection. The nightly runs the whole suite. The build for
+  green with that said, and its row's `selection` says `no suite affected`, never `whole` (test: `fichero-builder/tests/test_train.py::test_an_empty_swift_selection_is_labelled_no_suite_affected`).
+  2026-12-04 (#6589; trains 003125, 050436, 060446-2, 085413, 132509 were green in 6-42 s over generated contract Swift with no Swift test
+  run): no affected suite is green only when the diff changes no `.swift` file under `[check].build_paths`; when it does, the rung runs
+  `[check].swift_smoke` (Fichero's: the contract and identity suites) on the routed runner and its `selection` says
+  `no suite affected: the smoke set, N suite(s)`; with no `swift_smoke` set it is held (NOT RUN), never green. A run that executed no
+  test is NOT RUN, never green. Tests: `fichero-builder/tests/test_train.py::test_an_empty_swift_selection_over_a_compiled_swift_file_runs_the_smoke_set`,
+  `::test_an_empty_swift_selection_with_no_compiled_swift_file_skips_the_rung`,
+  `::test_an_empty_swift_selection_over_compiled_swift_with_no_smoke_set_is_held_never_green`,
+  `fichero-builder/tests/test_swift_not_run.py::test_a_green_whole_run_with_no_test_executed_is_not_run`. The base judge runs the same selection, kept per selection. The nightly runs the whole suite. The build for
   testing stays incremental in the runner's one kept DerivedData (`<gate>/derived`, never wiped per tree). Tests:
   `fichero-builder/tests/test_speed_tests.py::test_swift_affected_picks_the_suites_a_changed_type_can_reach_and_falls_back_to_everything`,
   `::test_a_second_build_reuses_the_same_derived_dir_and_never_a_fresh_one`,
