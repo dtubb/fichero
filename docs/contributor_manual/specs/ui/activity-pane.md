@@ -725,11 +725,11 @@ view's per-step rates (decision 37); no second model.
 - `activity.run.failed-page-inline` — **[GAP]** (#7118) a failed page shows its error inline; selecting it offers Retry and Show Page,
   and its Tools list under it. Acceptance: a failed page row reads its reason on the row, and its selection offers exactly Retry and
   Show Page. *Not built:* no test yet.
-- `activity.pane.read-errors-shown` — **[GAP]** (2026-11-27 audit) the Recipes list and the bottom graphs read each project through `try?`
+- `activity.pane.read-errors-shown` — **[GAP]** (#7197, 2026-11-27 audit) the Recipes list and the bottom graphs read each project through `try?`
   (`ActivityRecipesView.read`, `ActivityPaneView.readHistoryEachMinute`), so a project whose read fails is left out with nothing shown.
   Acceptance: when a project's recipes or history read fails, the pane names that project and the failure on its status line instead of
   drawing the others as if complete. *Not built:* owed test, a stub service that throws for one of two projects.
-- `activity.pane.prefs-survive-one-bad-key` — **[GAP]** (2026-11-27 audit) `ActivityPanePrefs.store` decodes the whole prefs dictionary
+- `activity.pane.prefs-survive-one-bad-key` — **[GAP]** (#7197, 2026-11-27 audit) `ActivityPanePrefs.store` decodes the whole prefs dictionary
   with `try?` and falls back to empty, so one undecodable pane entry erases every pane's saved prefs on the next write. Acceptance:
   storing prefs for one key keeps the other keys when one stored entry cannot be decoded. *Not built:* owed test in the Activity pane prefs tests.
 - `activity.run.page-opens-in-source` — **[GAP]** (#7118) clicking a page row opens that page in Source, its segments shown as they
