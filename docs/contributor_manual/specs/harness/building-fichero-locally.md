@@ -3742,14 +3742,12 @@ on the measuring side. Machine: **M4** for everything in this section unless a r
   tests. Tests: `pipeline/tests/test_gh.py::test_every_write_goes_through_one_function_and_dry_run_writes_nothing`,
   `pipeline/tests/test_core.py` (its test `test_claimed_label_follows_the_state` is owed: not in that file today),
   `pipeline/tests/test_feeder.py::test_claimed_issues_are_skipped`.
-- `pipeline.github-actions` [PARTIAL] (#6116) — the Macs are the only gate: no GitHub workflow runs ruff, guards or
-  tests (owner ruling 2026-11-01; `ci.yml` was deleted after it had been disabled by hand and had never run on
-  integration). GitHub keeps only what needs nothing but GitHub, one workflow each: `close-fixed-issues.yml` runs
-  `close_fixed_issues.py --apply` after a push to integration (a `Part of #N` never closes); `issue-milestone.yml`
-  labels a new issue with no milestone `no-milestone` and one by an outside author `from-user`. Anything more on
-  GitHub needs a reason. Tests: a `test_workflows` pytest under `fichero-server/tests/unit/scripts/`, written with
-  Step 1.1 (the YAML is parsed and each workflow's trigger, condition and command are asserted; it also asserts
-  no workflow runs pytest, ruff or a guard script).
+- `pipeline.github-actions` [PARTIAL] (#6116) — GitHub workflows run tests, guards and scans (`tests.yml`, `guards.yml`,
+  `security.yml`): `github-ci.md` holds what each runs and what the builder reads from it (`ci.test-workflow`,
+  `ci.python-tiers`, `ci.actions-or-local`), and this line holds none of it. Two more workflows need nothing but
+  GitHub: `close-fixed-issues.yml` runs `close_fixed_issues.py --apply` after a push to integration (a `Part of #N`
+  never closes); `issue-milestone.yml` labels a new issue with no milestone `no-milestone` and one by an outside author
+  `from-user`. Was (until 2026-12-03): the Macs were the only gate and no workflow ran ruff, guards or tests.
   Phase 0 amendment (owner 2026-11-17/18, from the cut `pipeline.github-actions`): engine tests, guards and the security scans run on every lane push on GitHub's hosted runners (the repo is public); Mac builds run on a self-hosted runner limited to this repo's own branches, never fork pull requests.
 - `pipeline.resume-from-journal` [PARTIAL] (#6116) — the journal is append-only JSONL under `~/.local/state/pipeline/<checkout>/`; state
   is the journal replayed; an intent line precedes each side effect (commit, gh write, tell, worktree) and a done
