@@ -17,11 +17,31 @@ struct ReaderLinesView: View {
     #endif
     @Environment(SegmentService.self) private var segmentService: SegmentService?
     @Environment(WindowState.self) private var windowState: WindowState?
+    @Environment(ReadingOrderService.self) private var readingOrderService: ReadingOrderService?
+    /// The page's orders and the one the Reader follows (`reader.order.switchable`, #6576): the Segments pane's
+    /// store and picker, the choice kept per item (`ReaderLines.OrderMemory`).
+    @State private var orders: ReadingOrderStore?
+    @State private var sequence: [String] = []
+    @State private var pickedOrder: String?
 
     var body: some View {
         if let segmentService {
-            content(SegmentStore.shared(for: segmentService))
-                .task(id: documentId) { await SegmentStore.shared(for: segmentService).load(documentId: documentId) }
+            VStack(spacing: 0) {
+                if let orders, !orders.orders.isEmpty {
+                    ReadingOrderPicker(documentId: documentId, store: orders, selection: $pickedOrder)
+                    Divider()
+                }
+                content(SegmentStore.shared(for: segmentService))
+            }
+            .task(id: documentId) {
+                await SegmentStore.shared(for: segmentService).load(documentId: documentId)
+                await loadOrders(segmentService)
+            }
+            .task(id: orders?.orderId) {
+                guard let orders, let orderId = orders.orderId else { return }
+                ReaderLines.OrderMemory().remember(orderId, for: documentId)
+                sequence = await orders.fullSequence(opening: { _ in true })
+            }
         } else {
             PaneEmptyStateView(reason: "This window cannot read a page's lines.")
         }
@@ -29,7 +49,7 @@ struct ReaderLinesView: View {
 
     @ViewBuilder
     private func content(_ store: SegmentStore) -> some View {
-        let lines = ReaderLines.lines(documentId: documentId, store: store)
+        let lines = ReaderLines.ordered(ReaderLines.lines(documentId: documentId, store: store), by: sequence)
         if lines.isEmpty {
             PaneEmptyStateView(
                 reason: store.isLoading(documentId: documentId)
@@ -72,6 +92,16 @@ struct ReaderLinesView: View {
                 }
             }
         }
+    }
+
+    /// Read the page's orders and follow the one remembered for this item, else the page order.
+    private func loadOrders(_ segmentService: SegmentService) async {
+        guard let readingOrderService else { return }
+        let store = orders ?? ReadingOrderStore(transport: readingOrderService)
+        let working = SegmentStore.shared(for: segmentService).workingPass(documentId: documentId)?.id
+        try? await store.loadFollowing(documentId: documentId, workingPassId: working)
+        if let remembered = ReaderLines.OrderMemory().chosen(for: documentId) { try? await store.choose(remembered) }
+        orders = store
     }
 
     /// The focused Preview's selection on this page, as segment ids -- the Inspector's one resolution.
