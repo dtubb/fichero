@@ -1,6 +1,6 @@
 """A segment's representations, the ones a caller names (#4763).
 
-Spec: `segment-representations.md`. Behaviours `segment.read.representations`,
+Spec: `segments-and-geometry.md`, build order Stage 4 "Representations". Behaviours `segment.read.representations`,
 `segment.rep.honest-absence`, `segment.access.consumer-chooses`.
 
 No route of its own: `GET /api/segments/{segment_id}` (`segments.py`) takes `representations` and calls

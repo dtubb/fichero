@@ -5,7 +5,7 @@
 >
 > Design-led (Testing Constitution). The creative director owns this intent; tests enforce it; code makes them pass.
 > **Status: DRAFT — written 2026-12-01 by the spec audit of the source-model milestone's open issues, from the issues the owner's UX window session of 2026-11-10 filed (#6509 to #6523). Awaiting approval before tests or code.**
-> A companion to `segment-editor-crud.md` (DRAFT, 686 lines) and `panes.md`, which it does not change. It holds only the behaviours of that session that no spec line named; the ones a line already names are listed under "Already named elsewhere" and are not repeated here.
+> A companion to `segment-editor.md` (which holds the old CRUD spec) and `panes.md`, which it does not change. It holds only the behaviours of that session that no spec line named; the ones a line already names are listed under "Already named elsewhere" and are not repeated here.
 > Tags: **[OK]** built and tested · **[PARTIAL]** part built, or built and its test never run · **[GAP]** not built.
 
 ## Intent
@@ -24,10 +24,10 @@ Reused, not rebuilt: the item table and its actions (`segment.split`, `segment.u
 
 | Issue | The line that names it | Note |
 |---|---|---|
-| #6519 kind icons in the Segments grid, Inspector rows and Reader | `source.editor.kind-has-its-own-icon` (`segment-editor-crud.md`, Step 1.25) | that line names its test `SegmentKindIconTests.swift` as unwritten; the test on disk is `SegmentKindSymbolTests`, never run |
-| #6513 Paint tool | `source.editor.paint-fits-a-shape` (`segment-editor-crud.md`, Step 1.11) | engine fit first, then the brush, as the issue orders it |
+| #6519 kind icons in the Segments grid, Inspector rows and Reader | `source.editor.kind-has-its-own-icon` (`segment-editor.md`, Step 3.7 (was CRUD step 1.25)) | that line names its test `SegmentKindIconTests.swift` as unwritten; the test on disk is `SegmentKindSymbolTests`, never run |
+| #6513 Paint tool | `source.editor.paint-fits-a-shape` (`segment-editor.md`, Step 5.9 (was CRUD step 1.11)) | engine fit first, then the brush, as the issue orders it |
 | #6512 a segment's name | `source.metadata.a-segment-has-a-name` (`segment-metadata.md`) | Rename on the bar waits for it |
-| #6523 Show Bounding Box, kind icons, top path, region hue hash | `source.editor.switches-hide-their-own-layer` (`segment-editor.md`); `source.editor.kind-has-its-own-icon`, `source.editor.top-path-names-the-selection`, `source.editor.colour-by-region-shade-within-it` (`segment-editor-crud.md`) | the rest of #6523 is the Behaviors below |
+| #6523 Show Bounding Box, kind icons, top path, region hue hash | `source.editor.switches-hide-their-own-layer` (`segment-editor.md`); `source.editor.kind-has-its-own-icon`, `source.editor.top-path-names-the-selection`, `source.editor.colour-by-region-shade-within-it` (`segment-editor.md`) | the rest of #6523 is the Behaviors below |
 
 ## Behaviors
 
@@ -64,7 +64,7 @@ No engine change. The step first runs the session's six tests that were written 
 - Depends on: 1.1
 - Size: M
 
-Split and Edit Points as buttons need `segment-editor-crud.md` Steps 1.6 and 1.25; Rename needs the engine's segment name (#6512). Until each lands its button is shown grey. The shortcuts and the pair's words wait for the owner's answers below.
+Split and Edit Points as buttons need `segment-editor.md` Steps 5.6 and 5.7 (were CRUD steps 1.6 and 1.25); Rename needs the engine's segment name (#6512). Until each lands its button is shown grey. The shortcuts and the pair's words wait for the owner's answers below.
 
 ## Test matrix
 
@@ -84,8 +84,8 @@ Split and Edit Points as buttons need `segment-editor-crud.md` Steps 1.6 and 1.2
 
 Each line: the question, the options, the pick.
 
-1. **#6518, two regions can share a hue.** `source.editor.colour-by-region-shade-within-it` (Decisions, item 6 of `segment-editor-crud.md`) hashes the region's id into 12 slots, and says two regions on a page "rarely" share a hue; with five regions on a page two share one more often than not. Options: (a) keep the hash and widen the palette; (b) hash, then take the next free slot on the page; (c) give a region its hue when it is made and store it in the colour field #5200 adds. Pick: (c), since it is the only one where no two regions on a page share a hue and a delete recolours nothing; it changes Decision 6, so it needs the owner's word.
+1. **#6518, two regions can share a hue.** `source.editor.colour-by-region-shade-within-it` (item 6 of "Decisions on CRUD on every surface" in `segment-editor.md`) hashes the region's id into 12 slots, and says two regions on a page "rarely" share a hue; with five regions on a page two share one more often than not. Options: (a) keep the hash and widen the palette; (b) hash, then take the next free slot on the page; (c) give a region its hue when it is made and store it in the colour field #5200 adds. Pick: (c), since it is the only one where no two regions on a page share a hue and a delete recolours nothing; it changes Decision 6, so it needs the owner's word.
 2. **Ruled** (manager 2026-11-30; the owner may change it): (c). **#6509, regions drawn on another rendition.** The issue asks for Segments mode to flip to the rendition the regions were drawn on and for Read mode to say "Regions are on Crop · Show". `prep.preview-draws-segments-on-the-selected-rendition` (#6420, `image-preparation.md`) already says the Preview draws the segments on whichever rendition is selected, mapped through the engine's `frame_bbox`; that also answers the issue's question (the engine records the transform, in `frame_map`). The two disagree. Options: (a) #6420's mapping is the rule and #6509 closes into it; (b) #6509's flip and note are the rule; (c) mapping where the engine can follow the rendition, the note only where it cannot (`followed` false). Pick: (c).
-3. **Ruled** (manager 2026-11-30; the owner may change it): (a). **#6514, the shortcuts.** Show Withdrawn Readings, Split, Edit Points and Rename need chords. Options: (a) Split ⌥⌘S (already proposed in `segment-editor-crud.md` Step 1.6), Rename Return in the lists and no global chord, Edit Points ⌥⌘E, Show Withdrawn Readings none; (b) a chord for each. Pick: (a), each run through `MenuShortcutUniquenessTests` before it is kept.
+3. **Ruled** (manager 2026-11-30; the owner may change it): (a). **#6514, the shortcuts.** Show Withdrawn Readings, Split, Edit Points and Rename need chords. Options: (a) Split ⌥⌘S (already proposed in `segment-editor.md` Step 5.6 (was CRUD step 1.6)), Rename Return in the lists and no global chord, Edit Points ⌥⌘E, Show Withdrawn Readings none; (b) a chord for each. Pick: (a), each run through `MenuShortcutUniquenessTests` before it is kept.
 4. **Answered** (`segment-metadata.md` question 6, ruled manager 2026-11-30: "Part of the Text" everywhere), which is the pick here. **#6522, the words of the pair.** `segment-metadata.md` question 6 lists three wordings in use ("Page furniture", "Not Part of the Text", "Mark as Text"). Options: (a) Part of the Text / Not Part of the Text, as two ticked items; (b) one switch, "Part of the Text"; (c) keep Mark as Text / Not Part of the Text. Pick: (a) in menus and (b) in the Inspector, the same four words in both.
 5. **#6523, "lens menu".** The issue lists the lens menu among the session's changes and no issue or spec line says what changed. Options: (a) the owner or the session's notes say what it was, and it gets a line here; (b) it is the pane title menu of `source.editor.pane-title-says-what-is-showing` and needs no line. Pick: (a); no line was written from a guess.
