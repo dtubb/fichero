@@ -10931,10 +10931,25 @@ def register_generated_openapi_commands(
     @target_app.command("list-labels")
     def kg_list_labels_get(
         ctx: typer.Context,
+        kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
     ) -> None:
         """Accumulated human-labelled pairs for splink / PyKEEN training (GET /api/kg/review/labels)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = "/api/kg/review/labels"
+            params = {
+                "kind": kind,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("share-of-positive-decisions-per-kind-maker-and-category", hidden=True)
+    @target_app.command("list-maker-priors")
+    def kg_list_maker_priors_get(
+        ctx: typer.Context,
+    ) -> None:
+        """Share of positive decisions per kind, maker and category (GET /api/kg/review/maker-priors)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/kg/review/maker-priors"
             params = None
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
