@@ -5385,16 +5385,16 @@ The owner, 2026-12-03: tests on the builder, so we know it is working correctly.
 - `builder.selftest.swift-not-run-is-no-verdict` [OK] (built 2026-12-03) — a Swift test run that executed 0 tests is NOT
   RUN (reason `check_tool.ZERO_TESTS`, one `check` row `state=not-run`), and so is a run that timed out or whose runner's
   disk is full (`check_tool.runner_fault`): never a red or a green. In the train a NOT RUN Swift rung gives no verdict: the
-  train is cancelled, every step waits again, and no bisect starts. Tests:
+  train is cancelled, every step waits again, and no bisect starts. Tests (`fichero-builder/tests/test_selftest.py`):
   `test_an_xcodebuild_run_that_executed_no_test_is_not_run_never_red_or_green`,
   `test_a_runner_timeout_or_full_disk_is_not_run_not_a_red`,
   `test_a_not_run_swift_rung_holds_the_train_and_never_starts_a_bisect`.
 - `builder.selftest.train-size-leaves-one` [OK] (built 2026-12-03) — when the remembered train size is 1 and 4 or more
   steps wait for a train, the next train takes 2: one `train-size` row, and the train memory is saved. Test:
-  `test_the_train_size_never_stays_at_one_while_four_green_steps_wait`.
+  `fichero-builder/tests/test_selftest.py::test_the_train_size_never_stays_at_one_while_four_green_steps_wait`.
 - `builder.selftest.paused-lane-lands-cleared` [OK] (built 2026-12-03) — a paused lane's train-cleared step lands (the
   train is the verdict; no check runs), since a held cleared step also holds the later steps of its train in other lanes.
-  The pause still stops new steps and checks. Test: `test_a_paused_lane_still_lands_its_train_cleared_step`.
+  The pause still stops new steps and checks. Test: `fichero-builder/tests/test_selftest.py::test_a_paused_lane_still_lands_its_train_cleared_step`.
 - `builder.selftest.velocity-check` [OK] (built 2026-12-03) — every 10 min, beside the slow-work watchdog, the loop runs
   `watchdog.velocity_check`, code only, over the journal, the lanes and the remembered train size. It names each broken
   rule with its metric and number: a Swift build or test ran on this Mac in the last hour (`swift-on-this-mac`); a Swift
@@ -5404,7 +5404,7 @@ The owner, 2026-12-03: tests on the builder, so we know it is working correctly.
   last 6 h fell below half the rate of the 24 h before (`landed-rate`); more than 3 worker sessions are open with no step
   being written (`idle-sessions`). Each run writes one `velocity` row (its hits); when there are hits and their metrics
   differ from the last row's, one alert lists metric, number and rule for each. The console's "Velocity check" card shows
-  the last run. Tests: the `test_velocity_names_*` tests,
+  the last run. Tests (`fichero-builder/tests/test_selftest.py`): the `test_velocity_names_*` tests,
   `test_the_velocity_check_writes_a_row_each_run_and_alerts_once_per_new_set_of_rules`,
   `test_the_loop_runs_the_velocity_check_once_every_ten_minutes`, `test_the_console_shows_the_velocity_checks_last_run`.
 - `builder.selftest.command` [OK] (built 2026-12-03) — `builder selftest` runs pytest on
