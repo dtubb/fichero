@@ -102,3 +102,35 @@ def test_the_head_run_leaves_out_the_deselected_cases():
     finally:
         check_tool.DESELECT[0] = ()
     assert f"--deselect={OLD}" in code and "--deselect" not in check_tool.pytest_argv("/t", ["x.py"], check_tool.Config())[-1]
+
+
+def test_a_red_another_lane_listed_meanwhile_gets_no_second_issue_and_its_entries_stay(unit_env):
+    repo, cfg, _reds, _runs, gh = unit_env
+    f = journal.STATE / "known-reds.json"
+
+    def base(files):  # another lane, judged at the same time, lists this red and another while this ladder runs
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({OLD: {"file": "pkg/tests/test_old.py", "first_seen": "t", "issue": 777},
+                                 "pkg/tests/test_b.py::test_b": {"file": "pkg/tests/test_b.py", "first_seen": "t", "issue": 778}}))
+        return dict.fromkeys(files, True)
+    assert check_tool.unit(repo, ["pkg/src/pkg/a.py"], cfg, base=base)["ok"]
+    assert gh == [] and {k: v["issue"] for k, v in _listed().items()} == {OLD: 777, "pkg/tests/test_b.py::test_b": 778}
+
+
+def test_a_new_known_red_is_listed_under_the_lock_and_the_file_is_replaced_whole(unit_env, monkeypatch):
+    repo, cfg, _reds, _runs, gh = unit_env
+    held, replaced = [], []
+
+    def create(g, *a):
+        try:
+            with journal.Lock("known-reds", wait=False):
+                held.append(False)
+        except BlockingIOError:
+            held.append(True)
+        return "https://github.com/o/r/issues/901\n"
+    monkeypatch.setattr(steps, "_gh", create)
+    real = check_tool.os.replace
+    monkeypatch.setattr(check_tool.os, "replace", lambda a, b: (replaced.append(str(b)), real(a, b))[1])
+    assert check_tool.unit(repo, ["pkg/src/pkg/a.py"], cfg, base=lambda files: dict.fromkeys(files, True))["ok"]
+    assert held == [True], "the issue is filed while the list is locked, so two lanes never both file one"
+    assert replaced == [str(journal.STATE / "known-reds.json")] and _listed()[OLD]["issue"] == 901

@@ -2569,14 +2569,19 @@ def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True
 KNOWN_REDS = "known-reds.json"  # #6894: {pytest node id: {"issue", "first_seen", "file"}}, in the state dir
 
 
-def _known_reds(d: dict | None = None) -> dict:
-    """The known-reds list; with `d`, writes it."""
+def _known_reds(change=None) -> dict:
+    """The known-reds list. With `change` (a function that edits the dict in place), it is read, changed and written under the
+    `known-reds` lock: two ladders run at once in the chain threads. The file is replaced whole, so a read never sees half of it."""
     f = journal.STATE / KNOWN_REDS
-    if d is not None:
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps(d, indent=1, sort_keys=True))
-        return d
-    return json.loads(f.read_text()) if f.is_file() else {}
+    if change is None:
+        return json.loads(f.read_text()) if f.is_file() else {}
+    with journal.Lock("known-reds"):
+        d = json.loads(f.read_text()) if f.is_file() else {}
+        change(d)
+        tmp = f.with_name(f.name + ".tmp")
+        tmp.write_text(json.dumps(d, indent=1, sort_keys=True))
+        os.replace(tmp, f)
+    return d
 
 
 def _past_known_reds(run, changed: list[str], tracked: list[str], base, everything: bool) -> tuple[dict, list[str]]:
@@ -2606,15 +2611,20 @@ def _past_known_reds(run, changed: list[str], tracked: list[str], base, everythi
         red_on_base = base(sorted({files[c] for c in new})) if new and base else {}
         if any(not red_on_base.get(files[c]) for c in new):
             break
-        for c in new:
-            known[c] = {"file": files[c], "first_seen": time.strftime("%Y-%m-%dT%H:%M:%S"), "issue": _known_red_issue(c, files[c])}
-            journal.append("known-red", test=c, file=files[c], issue=known[c]["issue"])
+        def add(d, new=new, files=files):
+            for c in new:
+                if c not in d:  # another lane may have listed it since `known` was read: no second issue
+                    d[c] = {"file": files[c], "first_seen": time.strftime("%Y-%m-%dT%H:%M:%S"), "issue": _known_red_issue(c, files[c])}
+                    journal.append("known-red", test=c, file=files[c], issue=d[c]["issue"])
+        if new:
+            known = _known_reds(add)
         left_out += cases
     if everything and r.get("ok"):
-        for c in [c for c in known if c not in left_out]:
-            del known[c]
-            journal.append("known-red-ended", test=c, detail="green in the merge train's whole unit run")
-    _known_reds(known)
+        def end(d):
+            for c in [c for c in d if c not in left_out]:
+                del d[c]
+                journal.append("known-red-ended", test=c, detail="green in the merge train's whole unit run")
+        _known_reds(end)
     return r, left_out
 
 
