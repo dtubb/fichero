@@ -42967,6 +42967,18 @@
               "default": 0,
               "title": "Offset"
             }
+          },
+          {
+            "name": "priors",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Return the share of positive labels per kind, maker and category.",
+              "default": false,
+              "title": "Priors"
+            },
+            "description": "Return the share of positive labels per kind, maker and category."
           }
         ],
         "responses": {
@@ -42986,27 +42998,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/kg/review/maker-priors": {
-      "get": {
-        "tags": [
-          "knowledge-graph"
-        ],
-        "summary": "Share of positive decisions per kind, maker and category",
-        "operationId": "list_maker_priors_api_kg_review_maker_priors_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/KGGraphListResponse"
                 }
               }
             }

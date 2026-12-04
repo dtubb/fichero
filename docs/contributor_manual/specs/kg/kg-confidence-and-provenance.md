@@ -321,7 +321,7 @@ paid model was used).
   labels route (`GET /api/kg/review/labels`), `withdrawn` kept apart from `rejected`, the
   name, statement and link labels in the same export (`GET /api/kg/review/labels?kind=pair|name|
   statement|link|all`; `pair` is the default and unchanged), per-maker priors from the check set
-  (`GET /api/kg/review/maker-priors`). *Tests:*
+  (`GET /api/kg/review/labels?priors=true`; `kind` narrows it, `pair` and `all` both mean every kind). *Tests:*
   `fichero-server/tests/unit/kg/test_decisions_export_as_labels.py`,
   `fichero-server/tests/unit/kg/test_maker_priors_from_check_set.py`. Not built: their use by a
   fit or by `tune-names`.

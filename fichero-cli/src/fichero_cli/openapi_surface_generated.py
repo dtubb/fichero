@@ -10934,6 +10934,7 @@ def register_generated_openapi_commands(
         kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
         offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
+        priors: Optional[bool] = typer.Option(None, '--priors/--no-priors', help='Return the share of positive labels per kind, maker and category.'),
     ) -> None:
         """Accumulated human-labelled pairs for splink / PyKEEN training (GET /api/kg/review/labels)."""
         def op_call(client: FicheroClient) -> Any:
@@ -10942,19 +10943,8 @@ def register_generated_openapi_commands(
                 "kind": kind,
                 "limit": limit,
                 "offset": offset,
+                "priors": priors,
             }
-            return client.request("GET", endpoint_path, params=params)
-        invoke(ctx, op_call)
-
-    @target_app.command("share-of-positive-decisions-per-kind-maker-and-category", hidden=True)
-    @target_app.command("list-maker-priors")
-    def kg_list_maker_priors_get(
-        ctx: typer.Context,
-    ) -> None:
-        """Share of positive decisions per kind, maker and category (GET /api/kg/review/maker-priors)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = "/api/kg/review/maker-priors"
-            params = None
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 

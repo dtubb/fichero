@@ -5197,15 +5197,10 @@ def fichero_knowledge_graph_list_labels(
     kind: Annotated[Optional[str], Field(description='Kind')] = None,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
     offset: Annotated[Optional[int], Field(description='Offset')] = None,
+    priors: Annotated[Optional[bool], Field(description='Return the share of positive labels per kind, maker and category.')] = None,
 ) -> Any:
     'Accumulated human-labelled pairs for splink / PyKEEN training\n\nRoute: GET /api/kg/review/labels (toolset `knowledge-graph`; reads).'
-    return _rt.call("GET", "/api/kg/review/labels", params={"kind": kind, "limit": limit, "offset": offset})
-
-
-def fichero_knowledge_graph_list_maker_priors(
-) -> Any:
-    'Share of positive decisions per kind, maker and category\n\nRoute: GET /api/kg/review/maker-priors (toolset `knowledge-graph`; reads).'
-    return _rt.call("GET", "/api/kg/review/maker-priors")
+    return _rt.call("GET", "/api/kg/review/labels", params={"kind": kind, "limit": limit, "offset": offset, "priors": priors})
 
 
 def fichero_knowledge_graph_list_pairs(
@@ -10522,7 +10517,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_knowledge_graph_render_paragraph", "knowledge-graph", "POST", "/api/kg/render/paragraph", fichero_knowledge_graph_render_paragraph),
     GeneratedTool("fichero_knowledge_graph_candidates", "knowledge-graph", "GET", "/api/kg/review/graph-candidates", fichero_knowledge_graph_candidates),
     GeneratedTool("fichero_knowledge_graph_list_labels", "knowledge-graph", "GET", "/api/kg/review/labels", fichero_knowledge_graph_list_labels),
-    GeneratedTool("fichero_knowledge_graph_list_maker_priors", "knowledge-graph", "GET", "/api/kg/review/maker-priors", fichero_knowledge_graph_list_maker_priors),
     GeneratedTool("fichero_knowledge_graph_list_pairs", "knowledge-graph", "GET", "/api/kg/review/pairs", fichero_knowledge_graph_list_pairs),
     GeneratedTool("fichero_knowledge_graph_queue_pair", "knowledge-graph", "POST", "/api/kg/review/pairs", fichero_knowledge_graph_queue_pair),
     GeneratedTool("fichero_knowledge_graph_accept_pair", "knowledge-graph", "POST", "/api/kg/review/pairs/{pair_id}/accept", fichero_knowledge_graph_accept_pair),

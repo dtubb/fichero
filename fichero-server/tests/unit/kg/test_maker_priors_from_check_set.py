@@ -28,7 +28,7 @@ def test_the_prior_is_the_share_accepted_per_method(client, db):
     for i in range(4):
         _decide(db, "splink", 0.9, accept=i < 3)
     _decide(db, "embedding_cosine", 0.8, accept=False)
-    items = client.get("/api/kg/review/maker-priors").json()["items"]
+    items = client.get("/api/kg/review/labels?priors=true").json()["items"]
     assert items == [
         {"kind": "pair", "maker": "embedding_cosine", "category": "embedding_cosine", "labelled": 1, "positive": 0,
          "prior": 0.0},
@@ -37,7 +37,7 @@ def test_the_prior_is_the_share_accepted_per_method(client, db):
 
 
 def test_no_decisions_give_no_prior(client, db):
-    assert client.get("/api/kg/review/maker-priors").json()["items"] == []
+    assert client.get("/api/kg/review/labels?priors=true").json()["items"] == []
 
 
 def test_fit_needs_fifty_scored_rows():

@@ -7605,18 +7605,13 @@
             "name": "offset",
             "required": false,
             "type": "integer"
+          },
+          {
+            "name": "priors",
+            "required": false,
+            "type": "boolean"
           }
         ],
-        "request_model": null,
-        "response_model": "KGGraphListResponse"
-      },
-      {
-        "method": "GET",
-        "path": "/kg/review/maker-priors",
-        "operation_id": "list_maker_priors_api_kg_review_maker_priors_get",
-        "summary": "Share of positive decisions per kind, maker and category",
-        "path_params": [],
-        "query_params": [],
         "request_model": null,
         "response_model": "KGGraphListResponse"
       },
