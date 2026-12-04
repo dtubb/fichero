@@ -38,6 +38,9 @@ class Line:
     text: str
     date_jdn: int | None = None
     order: int = 0
+    #: The places (in the whitespace-split words of `text`) of the words the reading's calibrated bands put in `unsure` or
+    #: `not read`: they make no term (`terms.forms.only-trusted-readings-make-a-term`).
+    unsure: frozenset[int] = frozenset()
 
 
 # Signs Unicode files as punctuation that stand for a word in a source: Tironian et (#8184 item 9).
@@ -63,9 +66,10 @@ def normalise(word: str) -> str:
     return word[start:end]
 
 
-def words_of(text: str) -> list[tuple[str, str]]:
-    """(as written, key) of each word of the line that has a key, in text order."""
-    return [(token, key) for token in text.split() if (key := normalise(token))]
+def words_of(text: str, unsure: frozenset[int] = frozenset()) -> list[tuple[str, str, bool]]:
+    """(as written, key, read with confidence) of each word of the line that has a key, in text order; `unsure` holds the
+    places (in the whitespace-split words of `text`) of the words that are not."""
+    return [(token, key, i not in unsure) for i, token in enumerate(text.split()) if (key := normalise(token))]
 
 
 @lru_cache(maxsize=65536)
@@ -76,7 +80,7 @@ def _unspaced(key: str) -> bool:
     return not text_separates_words(key)
 
 
-def _unspaced_hits(words: list[list[tuple[str, str]]], keys: set[str]) -> dict[str, list[tuple[int, int, int, int]]]:
+def _unspaced_hits(words: list[list[tuple[str, str, bool]]], keys: set[str]) -> dict[str, list[tuple[int, int, int, int]]]:
     """Every occurrence of each unspaced key inside the runs of the tokenised lines `words` (`words_of` of each line):
     `{key: [(line index, run index, written start, written end), ...]}` in text order. One pass over the text: at each
     position of a run, the stretches as long as some key are looked up. A key does not overlap itself, and a stretch
@@ -85,7 +89,7 @@ def _unspaced_hits(words: list[list[tuple[str, str]]], keys: set[str]) -> dict[s
     hits: dict[str, list[tuple[int, int, int, int]]] = defaultdict(list)
     lengths = sorted({len(key) for key in keys})
     for li, line_words in enumerate(words):
-        for ri, (written, _key) in enumerate(line_words):
+        for ri, (written, _key, _sure) in enumerate(line_words):
             folded = unicodedata.normalize("NFC", written).lower()
             cuts = None  # folded offset -> written offset, built only when NFC or lower-casing changed the run
             if folded != written:
@@ -128,9 +132,12 @@ def _unevenness(used: list[int], dated: int) -> float | None:
 
 def vocabulary(
     lines: list[Line], *, sort: str = "count", descending: bool = True, min_count: int = 1, limit: int | None = None,
+    grouped: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Every term of `lines`: count, rate per thousand words read, documents using it, first and last attestation
-    (document date, as a Julian day number) and unevenness over the dated documents."""
+    (document date, as a Julian day number) and unevenness over the dated documents. `grouped` maps the spelling keys of the
+    accepted groupings to their term: those spellings are one row. A word read unsurely makes no row and is counted in
+    `too_unsure_to_count`."""
     if sort not in VOCABULARY_SORTS:
         raise ValueError(f"sort must be one of {', '.join(VOCABULARY_SORTS)}, not {sort!r}")
     counts: dict[str, int] = defaultdict(int)
@@ -138,9 +145,15 @@ def vocabulary(
     forms: dict[str, set[str]] = defaultdict(set)
     total_words = 0
     unspaced: set[str] = set()
-    words = [words_of(line.text) for line in lines]
+    too_unsure = 0
+    grouped = grouped or {}
+    words = [words_of(line.text, line.unsure) for line in lines]
     for line, line_words in zip(lines, words):
-        for written, key in line_words:
+        for written, key, sure in line_words:
+            if not sure:
+                too_unsure += 1
+                continue
+            key = grouped.get(key, key)
             total_words += 1
             if _unspaced(key):
                 unspaced.add(key)
@@ -150,6 +163,8 @@ def vocabulary(
             forms[key].add(written)
     for key, key_hits in _unspaced_hits(words, unspaced).items():
         for li, ri, start, end in key_hits:
+            if not words[li][ri][2]:
+                continue
             counts[key] += 1
             by_document[key][lines[li].document_id] += 1
             forms[key].add(words[li][ri][0][start:end])
@@ -180,6 +195,7 @@ def vocabulary(
     return {
         "words_read": total_words,
         "lines_read": len(lines),
+        "too_unsure_to_count": too_unsure,
         "term_count": len(rows),
         "terms": rows[:limit] if limit else rows,
         "waits_for": WAITS_FOR,
@@ -188,26 +204,34 @@ def vocabulary(
 
 def concordance(
     lines: list[Line], term: str, *, window: int = 6, sort: str = "order", descending: bool = False,
+    grouped: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Every occurrence of `term` in its line: the words `window` to the left, the term as written, the words to the right.
-    A row is one occurrence; its `segment_id` and `page_id` open the line and the page."""
+    A row is one occurrence; its `segment_id` and `page_id` open the line and the page. A term of an accepted grouping
+    (`grouped`) matches each of its spellings. An occurrence read unsurely is no row: it is counted in `too_unsure_to_count`."""
     if sort not in CONCORDANCE_SORTS:
         raise ValueError(f"sort must be one of {', '.join(CONCORDANCE_SORTS)}, not {sort!r}")
     key = normalise(term)
     if not key:
         raise ValueError("term is only punctuation")
-    tokenised = [words_of(line.text) for line in lines]
+    grouped = grouped or {}
+    key = grouped.get(key, key)
+    tokenised = [words_of(line.text, line.unsure) for line in lines]
     if _unspaced(key):  # (line, run, stretch of the run as written)
         hits = [(li, ri, (start, end)) for li, ri, start, end in _unspaced_hits(tokenised, {key})[key]]
     else:
         hits = [(li, ri, None) for li, line_words in enumerate(tokenised)
-                for ri, (_w, word_key) in enumerate(line_words) if word_key == key]
+                for ri, (_w, word_key, _s) in enumerate(line_words) if grouped.get(word_key, word_key) == key]
     rows = []
+    too_unsure = 0
     for li, i, stretch in hits:
         line = lines[li]
         words = tokenised[li]
-        left = [w for w, _ in words[max(0, i - window):i]]
-        right = [w for w, _ in words[i + 1:i + 1 + window]]
+        if not words[i][2]:
+            too_unsure += 1
+            continue
+        left = [w for w, _, _ in words[max(0, i - window):i]]
+        right = [w for w, _, _ in words[i + 1:i + 1 + window]]
         written = words[i][0]
         if stretch:  # the rest of the run stands each side of the term
             start, end = stretch
@@ -235,5 +259,13 @@ def concordance(
         rows = dated + [r for r in rows if r["date_jdn"] is None]
     else:
         rows.sort(key=lambda r: (r["order"], r["position"]), reverse=descending)
-    return {"term": key, "window": window, "count": len(rows), "rows": rows, "waits_for": ["the writer field (sort by writer)"]}
+    return {"term": key, "window": window, "count": len(rows), "too_unsure_to_count": too_unsure, "rows": rows, "waits_for": ["the writer field (sort by writer)"]}
+
+
+def unsure_places(bands: Any) -> frozenset[int]:
+    """The places of the words a reading's calibrated bands put in `unsure` or `not read`. A reading with no calibrated
+    bands (a person's, or a reader with no fit) has none: no figure says its words are unsure."""
+    if bands is None or not bands.calibrated:
+        return frozenset()
+    return frozenset(i for i, word in enumerate(bands.words) if word.band in ("unsure", "not read"))
 
