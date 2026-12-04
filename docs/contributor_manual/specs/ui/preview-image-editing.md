@@ -88,6 +88,10 @@ Surfaces: `ImageEditorView` (+`+Canvas`/`+Clipboard`/`+Popovers`/`+Toolbar`/`+Ty
 - `preview.edit.quarter-turns-are-lossless` — **[OK]** a 90/180/270-degree rotation is a
   lossless quarter-turn operation, not a lossy re-encode-and-rotate. Pinned:
   `test_image_edit_chains.py::TestQuarterTurnsAreLossless`.
+- `preview.edit.rotations-add-up` — **[PARTIAL]** (#7210) each Rotate turns the picture another 90 degrees and
+  four return the original; the preview route answers `Cache-Control: no-store`, since one URL shows a different
+  picture after every edit. Pinned: `test_routes_image_editing.py::TestFourRotationsReturnTheOriginal`. Not
+  confirmed: the app-side cause of "Rotate works once" (no Swift test could be run in this lane).
 
 ### B. Mounting — reached through the Preview surface's Edits facet
 

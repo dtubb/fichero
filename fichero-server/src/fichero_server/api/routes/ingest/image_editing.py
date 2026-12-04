@@ -1537,7 +1537,7 @@ async def preview_image(
     content, media_type = await asyncio.to_thread(
         _render_preview, db, document_id, apply_edits, page
     )
-    return Response(content=content, media_type=media_type)
+    return Response(content=content, media_type=media_type, headers={"Cache-Control": "no-store"})
 
 
 # ---------------------------------------------------------------------------
