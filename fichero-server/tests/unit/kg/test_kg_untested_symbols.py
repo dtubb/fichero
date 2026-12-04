@@ -34,7 +34,6 @@ from fichero_server.knowledge.paragraph import (
     ParagraphRenderResponse,
     ParagraphStyle,
 )
-from fichero_server.knowledge.probabilistic_scorer import ThresholdDecision
 from fichero_server.knowledge.pykeen_predictor import LinkPrediction, load_model, predict_for_subject
 from fichero_server.knowledge.triangulation import TripleKey, TripleSupport
 from fichero_server.models.knowledge import ClaimRelationType, KnowledgeClaimLink
@@ -258,17 +257,6 @@ def test_paragraph_models_set_defaults_and_validation():
     assert response.markers == []
     with pytest.raises(ValidationError):
         ParagraphRenderRequest(claim_ids=[], style=ParagraphStyle.list)
-
-
-def test_threshold_decision_repr_and_slots():
-    decision = ThresholdDecision("queue", 0.7321, "score in queue band")
-
-    assert decision.action == "queue"
-    assert decision.score == 0.7321
-    assert decision.reason == "score in queue band"
-    assert repr(decision) == "ThresholdDecision(queue, 0.732)"
-    with pytest.raises(AttributeError):
-        decision.__dict__  # dataclass with __slots__
 
 
 def test_link_prediction_record_fields():

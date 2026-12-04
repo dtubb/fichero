@@ -215,9 +215,8 @@ paid model was used).
   `EntityMatchCandidate.method`, `reason`, `score`. Not built: one meaning for `score` (it holds
   a cosine for one method and a string ratio for another, and its description offers "calibrated
   probability or cosine"); the confidence; the same fields on the merge's audit row (#1675).
-  `knowledge/probabilistic_scorer.py` (a 0.4, 0.4, 0.2 blend with 0.95 and 0.7 thresholds) is
-  called by nothing and is not a calibrated probability: it is retired or replaced by the fitted
-  matcher below, never wired as it stands.
+  The uncalibrated `knowledge/probabilistic_scorer.py` (a 0.4, 0.4, 0.2 blend) is deleted; the
+  fitted matcher below replaces it.
 - `kg.confidence.authority-link` — **[PARTIAL]** (#5123) a proposed link to an authority record
   carries how it was found and a confidence; a chosen link keeps the confidence it had when
   chosen. Built: `found_by` and a figure on each candidate
