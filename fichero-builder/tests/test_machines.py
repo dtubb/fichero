@@ -247,3 +247,15 @@ def test_the_status_text_carries_the_latest_capacity_line_and_none_without_a_row
     row = {"event": "capacity", "ts": "2026-12-04T10:00:00", "waiting": 2,
            "macs": {"imac": {"check": 1, "check_slots": 5, "build": 0, "build_slots": 2}}}
     assert "imac 1/5" in console.status([row], [])["capacity"]
+
+
+def test_the_land_mac_never_takes_the_swift_tests_with_machines_declared(tmp_path):
+    """local.throughput.this-mac-lands: with role entries, "local" is never kept for a build or Swift tests, even with
+    local_fallback on and this Mac's own row saying gui True; without them it is kept as today."""
+    from dataclasses import replace
+    journal.append("runner", **{**_row("localhost:~/g"), "gui": True})
+    alone = check_tool.Config(swift_tests=("xb", "test"), build_remote="local", build_remotes=("local",), local_fallback=True)
+    assert check_tool._build_hosts(check_tool.routed(alone, alone.swift_tests, "swift-tests", gui=True)) == ("local",)
+    on = replace(alone, machines=tuple(_ms().values()))
+    r = check_tool.routed(on, on.swift_tests, "swift-tests", gui=True)
+    assert check_tool._build_hosts(r) == () and r.build_remote == "", "NOT RUN, never this Mac"
