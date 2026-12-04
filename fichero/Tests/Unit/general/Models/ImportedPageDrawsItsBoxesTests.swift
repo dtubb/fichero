@@ -2533,7 +2533,7 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
         XCTAssertTrue(dashed.allSatisfy { $0.border?.style == .dashed }, "no reading: dashed, never hidden")
         var plain = box
         plain.shapes = []
-        XCTAssertNil(PDFShapeAnnotations.make(for: plain, on: page, userName: "fichero.ocr-box"), "a box stays a square")
+        XCTAssertNil(PDFShapeAnnotations.make(for: plain, on: page, scale: 1, userName: "fichero.ocr-box"), "a box stays a square")
     }
 
     /// Reshape on a PDF page (`source.editor.reshape`), end to end on the recorded Syriac line drawn on the
