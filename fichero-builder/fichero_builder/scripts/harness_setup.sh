@@ -152,7 +152,7 @@ cat <<MSG
   - install claude, uv, ruff, swiftlint ([check].since_guards) and gh? (gh is optional; without it the gh probe line stays UNPROVEN) for that user: they live in
     your home otherwise, which it cannot read. Create a venv under $WORKROOT and put its python in harness.toml [check] python
     (venv: uv sync --frozen --extra dev --no-install-project (no editable install of the tree: pytest must test the commit), plus pytest-asyncio/timeout/hypothesis, plus `uv pip install lxml==6.2.1` AS THE OWNER, run
-    from /: the venv is owner-owned. lxml is in the briefcase requires on purpose, not in [project] or uv.lock; the dev venv has 6.1.3)
+    from /: the venv is owner-owned. lxml is in the briefcase requires on purpose, not in [project]; the dev extra locks it in uv.lock, the dev venv has 6.2.1)
   - sign claude in as $WUSER (claude /login, or claude setup-token if the Keychain is locked); keep the token out of $WORKROOT
   - then: scripts/harness_setup.sh --probe, and the smoke test (one claude turn, one ladder on a throwaway commit)
 MSG
