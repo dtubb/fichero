@@ -198,13 +198,8 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
 
 ### B. Ground truth, kept apart
 
-<<<<<<< HEAD
-- `correct.truth.apart-and-attributed` — **[GAP]** (#5404, #4947) for every step, a person's correction is a record of
-  its own with the person, the time, the unit it corrects, the step and the model that was wrong (owner, 2026-12-08, the learning loop); the machine's output it corrects is left as it was; and
-=======
 - `correct.truth.apart-and-attributed` — **[PARTIAL]** (#5404, #4947) for every step, a person's correction is a record of
-  its own with the person, the time and the unit it corrects; the machine's output it corrects is left as it was; and
->>>>>>> 3901adfd33 (docs(spec): the step contract's truth, progress and held-out lines are PARTIAL (runner-audit-1))
+  its own with the person, the time, the unit it corrects, the step and the model that was wrong (owner, 2026-12-08, the learning loop); the machine's output it corrects is left as it was; and
   no model call, check or run writes one (`truth.mark.never-by-a-model`). Built for a line's reading
   (`source.reading.correct-a-line`, fichero-server/tests/unit/api/test_correct_a_line.py), for verdicts
   (`source.check.verdict-recorded`, fichero-server/tests/unit/check/test_check_to_spec.py
