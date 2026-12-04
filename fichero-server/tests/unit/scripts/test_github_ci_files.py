@@ -1,4 +1,5 @@
 """Spec: docs/contributor_manual/specs/harness/github-ci.md (ci.dependabot, ci.security-workflow, ci.test-workflow)."""
+import re
 from pathlib import Path
 
 import yaml
@@ -225,9 +226,13 @@ def test_a_run_the_builder_dispatches_for_a_sha_is_never_cancelled_and_only_push
     inputs = doc["on"]["workflow_dispatch"]["inputs"]
     assert inputs["head"]["default"] == "" and inputs["key"]["default"] == "", "a person's dispatch needs neither"
     conc = doc["concurrency"]
-    assert conc["group"] == "${{ github.event_name == 'workflow_dispatch' && format('tests-sha-{0}', inputs.head || github.sha) || format('tests-{0}', github.ref) }}"
+    assert conc["group"] == "${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/integration') && format('tests-sha-{0}', inputs.head || github.sha) || format('tests-{0}', github.ref) }}"
     assert conc["cancel-in-progress"] == "${{ github.event_name == 'push' && github.ref != 'refs/heads/integration' }}", (
         "integration: a running pass finishes (pushes come faster than a run ends)")
+    builder_run = next(s["run"] for s in doc["jobs"]["builder"]["steps"] if "run" in s)
+    lock = (ROOT / "fichero-server/uv.lock").read_text()
+    pinned = re.search(r'name = "ruff"\nversion = "([^"]+)"', lock).group(1)
+    assert f"--with ruff=={pinned}" in builder_run, "the builder tests call ruff: pinned to uv.lock's version"
     assert doc["run-name"] == "${{ inputs.key && format('tests {0}', inputs.key) || '' }}", "empty: GitHub's own name"
     for name in ("changes", "engine", "engine-macos", "contracts", "builder", "swift"):
         checkout = next(s for s in doc["jobs"][name]["steps"] if s.get("uses", "").startswith("actions/checkout"))
