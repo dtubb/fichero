@@ -189,7 +189,6 @@ BODY_IDS_CLEARED: dict[str, tuple] = {
     "/api/training/offers/take": (NOT_DOC, "`step_id` is a recipe step and `model` a trained model: the take rewrites the recipe's card, no document is named"),
     "/api/pair/code": (VIA, "`_owner_for_pairing`: the owner only", "_owner_for_pairing"),
     "/api/search/saved/reorder": (NOT_DOC, "saved-search order: configuration"),
-    "/api/training/offers/take": (NOT_DOC, "`step_id` is a step of the open library's own recipe and `model` a model id, neither a document; the take is looked up among that library's open offers (`training/cycle.py::take_offer`, read 2026-12-02)"),
     "/api/chat/conversations/reorder": (NOT_DOC, "conversation order: configuration"),
     "/api/kg/entity-curation/enrich/preview": (NOT_DOC, "`entity_id` is a knowledge entity; it fetches statements from Wikidata and writes nothing"),
     "/api/kg/predictions/heuristic": (VIA, "every route under /api/kg depends on `whole_library_reader_only`: refused (403) to a caller whose reads differ page by page", "whole_library_reader_only"),
