@@ -231,3 +231,17 @@ def test_the_loop_runs_the_audit_alone_in_its_own_thread_on_a_lock_change_and_th
         t.join(5)
     queue.BUILDS.clear()
     assert ran == [("lock", "deps")]
+
+
+def test_main_run_dry_reports_the_backlog_and_the_carried_packages_from_a_reachable_github(root):
+    pr = {"number": 5, "title": "Bump httpx from 0.27.0 to 0.27.2", "body": "", "headRefName": "dependabot/uv/x", "createdAt": iso(9), "url": "u",
+          "baseRefName": "integration"}
+    world = World(prs=[pr])
+
+    def run(argv, **kw):
+        out = world.gh(*argv[1:]) if argv[0] == "gh" else world.sh(argv, kw.get("cwd"))[1]
+        return subprocess.CompletedProcess(argv, 0, out, "")
+    lines = []
+    assert deps.main_run(root, dry=True, out=lines.append, run=run) == 0
+    text = "\n".join(lines)
+    assert "'older_than_7_days': 1, 'open': 1" in text and "'carried': 1" in text and world.mutations() == []

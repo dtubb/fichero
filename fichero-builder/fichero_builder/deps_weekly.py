@@ -72,8 +72,8 @@ def week() -> str:
 class Ctx:
     """What the parts share: the root, the `[deps]` table, one `gh(*args) -> stdout` (raises NotRun) and one `sh(argv, cwd) -> (rc, out)`."""
 
-    def __init__(self, root, rules: dict, gh, sh, state: dict, dry: bool = False, prs=None):
-        self.dry = dry
+    def __init__(self, root, rules: dict, gh, sh, state: dict, dry: bool = False, prs=None, merged=frozenset()):
+        self.dry, self.merged = dry, merged  # merged: pull requests `builder deps` landed this run (they leave the backlog, not the carried set)
         self.root, self.rules, self.gh, self.sh, self.state = Path(root), rules, gh, sh, state
         self.cfg = rules.get("deps", {})
         self.branch = rules.get("land", {}).get("branch", "")
@@ -91,9 +91,9 @@ class Ctx:
         if self._prs is None:
             self._prs = json.loads(self.gh("pr", "list", "--author", "app/dependabot", "--base", self.branch, "--state", "open", "--limit", "100",
                                            "--json", "number,title,body,url,headRefName,createdAt") or "[]")
-            for p in self._prs:
-                if not p.get("createdAt"):
-                    raise NotRun(f"pull request #{p.get('number')} has no createdAt")
+        for p in self._prs:
+            if not p.get("createdAt"):
+                raise NotRun(f"pull request #{p.get('number')} has no createdAt")
         return self._prs
 
     def file(self, key: str, title: str, body: str) -> tuple[int, bool]:
@@ -248,7 +248,8 @@ def xcode(c: Ctx) -> tuple[dict, dict]:
 
 def part_backlog(c: Ctx, out=print) -> dict:
     from fichero_builder import queue
-    old = sorted(((age_days(p["createdAt"]), p) for p in c.prs() if age_days(p["createdAt"]) > MAX_AGE_DAYS), key=lambda t: -t[0])
+    live = [p for p in c.prs() if p["number"] not in c.merged]
+    old = sorted(((age_days(p["createdAt"]), p) for p in live if age_days(p["createdAt"]) > MAX_AGE_DAYS), key=lambda t: -t[0])
     done = c.state.setdefault("rebased", {})
     mine = set(done.get(week(), []))
     lines = []
@@ -262,13 +263,13 @@ def part_backlog(c: Ctx, out=print) -> dict:
         else:
             lines.append(f"#{p['number']} {age:.0f} d: rebase already asked this week")
     done[week()] = sorted(mine)
-    c.state["actions_outdated"] = sum(p.get("headRefName", "").startswith("dependabot/github_actions/") for p in c.prs())
-    c.state["oldest_pr_days"] = max((age_days(p["createdAt"]) for p in c.prs()), default=0)
+    c.state["actions_outdated"] = sum(p.get("headRefName", "").startswith("dependabot/github_actions/") for p in live)
+    c.state["oldest_pr_days"] = max((age_days(p["createdAt"]) for p in live), default=0)
     if not c.dry and old and c.state.get("backlog_alert_day") != today():
         queue.alert("harness", "deps-backlog", f"{len(old)} dependency pull request(s) older than {MAX_AGE_DAYS} days, oldest #{old[0][1]['number']} at {old[0][0]:.0f} days",
                     "deps-weekly.json", [])
         c.state["backlog_alert_day"] = today()
-    return {"counts": {"older_than_7_days": len(old), "open": len(c.prs())}, "lines": lines}
+    return {"counts": {"older_than_7_days": len(old), "open": len(live)}, "lines": lines}
 
 
 # 5. scan -----------------------------------------------------------------------------------------------------------------
@@ -308,10 +309,10 @@ def part_scan(c: Ctx) -> dict:
 RUNNERS = {"python": part_python, "swift": part_swift, "support": part_support, "backlog": part_backlog, "scan": part_scan}
 
 
-def run_parts(root, rules: dict, gh, sh, *, only=PARTS, dry: bool = False, out=print, prs=None) -> dict:
+def run_parts(root, rules: dict, gh, sh, *, only=PARTS, dry: bool = False, out=print, prs=None, merged=frozenset()) -> dict:
     """{part: {status: ok|not run|off, counts, why, lines}}. `dry` reads and files nothing: each part is listed with what it would read."""
     st = load_state()
-    c = Ctx(root, rules, gh, sh, st, dry, prs)
+    c = Ctx(root, rules, gh, sh, st, dry, prs, merged)
     res = {}
     for name in only:
         if not dry and not c.cfg.get(name, False):
@@ -396,9 +397,11 @@ def lock_change_job(root, *, run=subprocess.run, out=lambda s: None):
         return None
 
     def audit():
-        run_parts(root, tomllib.loads((Path(root) / "harness.toml").read_text()), make_gh("gh", root, run), make_sh(run), only=("scan",), out=out)
-        st = load_state()
-        st["lock_seen"] = h
-        save_state(st)
-        _STAMP[str(root)] = stamp
+        try:
+            run_parts(root, tomllib.loads((Path(root) / "harness.toml").read_text()), make_gh("gh", root, run), make_sh(run), only=("scan",), out=out)
+            st = load_state()
+            st["lock_seen"] = h
+            save_state(st)
+        finally:
+            _STAMP[str(root)] = stamp  # seen even when the audit failed: the failure is one row, not one per tick
     return audit
