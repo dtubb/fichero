@@ -6211,6 +6211,77 @@ The steps of "Speed and cost", the yardstick first, then the cheapest. 12.6 and 
 - Depends on: 13.2
 - Size: M
 
+### Stage 14 — landing velocity (review of 2026-12-03)
+
+The steps of "Landing velocity", in the order the safety net needs: the self-tests first, then no false reds, then proof
+before boarding, then reds off the lane, then the tip watch, then areas at once. One step that edits the train logic is
+in flight at a time (`local.train.one-landing-logic-change-at-a-time`). 14.11 is built only if its measurements say so.
+
+#### Step 14.1 — the velocity report, the self-tests and the watchdog (#6589)
+- Behaviours: `local.throughput.velocity-is-reported`, `local.selftest.landing-machinery-has-tests`, `local.selftest.watchdog-alerts-on-a-broken-invariant`, `local.selftest.command`
+- Tests: fichero-builder/tests/test_watchdog.py, fichero-builder/tests/test_status_page.py, fichero-builder/tests/test_route.py
+- Size: M
+
+#### Step 14.2 — a run that proved nothing is NOT RUN, never red (#6589, #7188)
+- Behaviours: `local.train.runner-trouble-is-not-red`, `local.throughput.a-run-of-no-tests-is-not-run`
+- Tests: fichero-builder/tests/test_train.py, fichero-builder/tests/test_runner_failover_swift.py
+- Depends on: 14.1
+- Size: M
+
+#### Step 14.3 — the Mac that lands runs no heavy rung; idle runners and idle sessions are seen (#6887)
+- Behaviours: `local.throughput.this-mac-lands`, `local.throughput.idle-while-waiting-is-a-row`, `local.flow.idle-sessions-close`
+- Tests: fichero-builder/tests/test_route.py, fichero-builder/tests/test_heavy_lock.py, fichero-builder/tests/test_loop.py
+- Depends on: 14.1
+- Size: M
+
+#### Step 14.4 — velocity keys are off when committed; one train-logic step in flight (#6589)
+- Behaviours: `local.speed.velocity-keys`, `local.train.one-landing-logic-change-at-a-time`
+- Tests: fichero-builder/tests/test_train_queue.py, fichero-builder/tests/test_loop_lane_set.py
+- Depends on: 14.1
+- Size: S
+
+#### Step 14.5 — one area per train (#6589)
+- Behaviours: `local.train.one-area-per-train`
+- Tests: fichero-builder/tests/test_train_queue.py
+- Depends on: 14.2, 14.4
+- Size: M
+
+#### Step 14.6 — a step is proven alone before it boards (#6589, #6626)
+- Behaviours: `local.check.owed-rungs-proven-before-boarding`, `local.check.swift-proof-before-boarding`
+- Tests: fichero-builder/tests/test_train_queue.py, fichero-builder/tests/test_remote_build_path.py
+- Depends on: 14.3, 14.5
+- Size: M
+
+#### Step 14.7 — a train's Python rungs run at once (#6589)
+- Behaviours: `local.train.python-rungs-at-once`
+- Tests: fichero-builder/tests/test_train.py
+- Depends on: 14.5
+- Size: S
+
+#### Step 14.8 — a red train frees the lane and its steps are proven off it (#6589)
+- Behaviours: `local.train.red-is-proven-off-the-lane`
+- Tests: fichero-builder/tests/test_train.py, fichero-builder/tests/test_train_queue.py
+- Depends on: 14.6, 14.7
+- Size: M
+
+#### Step 14.9 — the hourly tip watch runs everything (#6600, #6890)
+- Behaviours: `local.tip.watch-runs-everything`
+- Tests: fichero-builder/tests/test_ci_train.py
+- Depends on: 14.1
+- Size: M
+
+#### Step 14.10 — one train per area at the same time (#6589)
+- Behaviours: `local.train.areas-run-at-once`
+- Tests: fichero-builder/tests/test_train_queue.py
+- Depends on: 14.8, 14.9
+- Size: M
+
+#### Step 14.11 — only if measured: Swift tests in shards, tests by reach (#6356)
+- Behaviours: `local.throughput.swift-tests-in-shards`, `local.check.tests-by-reach`
+- Tests: fichero-builder/tests/test_train.py
+- Depends on: 14.9, 14.10
+- Size: M
+
 ### From `dev-workflows.md` — Build order (history; Step headings demoted so `builder steps` files only this spec's steps)
 
 
