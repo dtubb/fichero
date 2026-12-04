@@ -3655,12 +3655,15 @@ CHEAP_RUNGS = ("ready", "guards", "contract-current", "since-guards")  # indepen
 
 
 def _carried(fn):
-    """`fn` for another thread, with this thread's value of every _PerThread (the ladder's key, slot, skips, reuse ...)."""
+    """`fn` for another thread, with this thread's value of every _PerThread (the ladder's key, slot, skips, reuse ...) and its
+    set of shipped remote copies, so the ladder's `_drop_remote` removes the copies `fn` ships."""
     state = [(p, p[0]) for p in globals().values() if isinstance(p, _PerThread)]
+    shipped = _MINE_ROOTS()
 
     def run():
         for p, v in state:
             p[0] = v
+        _MINE.roots = shipped
         return fn()
     return run
 
