@@ -138,7 +138,7 @@ Both issues are already on this milestone (#291); no new issues were needed.
   parent it is already in must issue NO write: every move is an audited action, and a phantom "moved"
   entry in a research library's record is worse than none. The guard lives in
   `DocumentStore.moveDocument`, so the drag, the Move To menu (it replaced the old Move to Folder menu) and the Library cell drop all
-  share it. Pinned (suite `DocumentStoreReorderOutcomeTests`, in `DocumentStoreOperationOutcomeTests.swift`, executed):
+  share it. Pinned (suite `DocumentStoreReorderOutcomeTests`, in `Tests/Unit/general/Models/DocumentStoreOperationOutcomeTests.swift`, executed):
   `DocumentStoreReorderOutcomeTests.testMovingADocumentIntoItsCurrentParentIssuesNoWrite`,
   `.testMovingARootDocumentToTheRootIssuesNoWrite`, and the control
   `.testMovingADocumentToAnotherParentStillAttemptsTheWrite`. Known limit: it trusts the
