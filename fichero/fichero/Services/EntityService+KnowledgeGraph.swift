@@ -81,8 +81,8 @@ extension EntityService {
         try await endpointData(
             path: "/api/kg/graph/path",
             queryItems: [
-                URLQueryItem(name: "source_entity_id", value: sourceEntityId),
-                URLQueryItem(name: "target_entity_id", value: targetEntityId)
+                URLQueryItem(name: "source", value: sourceEntityId),
+                URLQueryItem(name: "target", value: targetEntityId)
             ]
         )
     }
