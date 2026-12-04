@@ -1,3 +1,4 @@
+# ruff: noqa: F811
 """crypto.signin.algorithm-per-key and crypto.signin.rekey-over-a-session (#2403, #7214).
 
 Spec: docs/contributor_manual/specs/transport/cryptography-policy.md, "Sign-in keys". Every registered key records its
