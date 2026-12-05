@@ -1234,6 +1234,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                     return False
                 s.pop("disk_held", None)
                 THIN_EPISODE[0] = False  # the floor is met: the next low reading is a new episode
+            if s.get("rules_wait") == s.get("head", "") and DRAIN[0]:  # refused by newer rules, the re-exec is coming: no start, no row until then
+                return False
             if not claim(lane, s):  # sent in the file, under the queue lock, BEFORE the brief is read: `queue add` joins only a queued step
                 return True
             if h is None and s.get("handoff"):
@@ -1277,7 +1279,11 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             if rules_error(e):  # the loop's own old code: the step waits queued for the re-exec, never blocked
                 first = s.get("rules_wait") != s.get("head", "")
                 s["rules_wait"] = s.get("head", "")
-                move(s, "queued", f"rules newer than this code: {e}")
+                if first:
+                    move(s, "queued", f"rules newer than this code: {e}")
+                else:  # no follow helped: back to queued without a row per tick
+                    s["state"] = "queued"
+                    store(lane)
                 if first:  # one follow and one alert per head, not one per tick
                     got = _follow_now(getattr(procs, "root", "") or "")
                     alert(lane["id"], s["step"], f"the loop's code refuses the rules ({str(e)[:150]}); the step waits queued (follow: {got or 'none'})", str(journal.path()), [])

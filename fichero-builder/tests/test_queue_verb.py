@@ -863,8 +863,13 @@ def test_a_step_start_refused_by_newer_rules_stays_queued_never_blocked_with_one
     tries, follows = [], []
     fake.procs.start = lambda lane_, step: (tries.append(step["step"]), (_ for _ in ()).throw(ValueError("harness.toml [check].auto: unknown rules ['x'] (known: [])")))[1]
     monkeypatch.setattr(queue, "_follow_now", lambda root: follows.append(1) or "")
+    monkeypatch.setattr(queue, "DRAIN", [False])
+    queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)  # no follow helped: tried again, no row
+    monkeypatch.setattr(queue, "DRAIN", [True])  # a follow moved the code: the re-exec is coming
     for _ in range(3):
-        assert queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
-    assert len(tries) == 3 and steps()["1.1"]["state"] == "queued"
+        queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    assert len(tries) == 2 and steps()["1.1"]["state"] == "queued", "with DRAIN set, later ticks never call start"
     assert len(follows) == 1 and len([r for r in journal.read() if r["event"] == "alert"]) == 1
+    assert len([r for r in journal.read() if r["event"] == "queue" and r.get("step") == "1.1" and r.get("state") == "queued" and "rules newer" in r.get("detail", "")]) == 1
 
