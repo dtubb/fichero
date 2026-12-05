@@ -251,11 +251,11 @@ def requeue_lost_trains() -> list[str]:
                 st.pop("train_pos", None)
                 lost.setdefault(tid, []).append(f"{x['id']}/{st['step']}")
         freed = []
-        for x in lanes:  # a step held after a train's earlier steps rides again when that train is lost: nothing is left to wait for
+        cleared = {f"{x['id']}/{st['step']}": st.get("train_cleared") for x in lanes for st in x["steps"]}
+        for x in lanes:  # a step held after a train's earlier steps: when that train was lost, nothing is left to wait for
             for st in x["steps"]:
-                if (w := st.get("train_wait_land")) and w not in RESUME and st["state"] == "train":
-                    st.pop("train_wait_land")
-                    st.pop("train_after", None)
+                if (w := st.get("train_wait_land")) and st["state"] == "train" and (w in lost or not any(cleared.get(k) == w for k in st.get("train_after") or ())):
+                    st["train_after"] = []  # `manage` then drops the marks and has its chain rebase it onto origin
                     freed.append((x["id"], st["step"], w))
         if lost or freed:
             save(lanes)

@@ -546,10 +546,28 @@ def test_a_step_waiting_on_a_lost_train_joins_the_next_train(world):
     lanes[1]["steps"][0].update(state="train", train_wait_land="train-x", train_after=["l1/1"])
     queue.save(lanes)
     assert queue.requeue_lost_trains() == ["train-x"]
-    a, b = (x["steps"][0] for x in queue.load())
-    assert "train_wait_land" not in b and "train_after" not in b and b["state"] == "train"
+    b = queue.load()[1]["steps"][0]
+    assert b["train_after"] == [] and b["state"] == "train"
     rows = [r for r in journal.read() if r.get("state") == "train-requeued" and r.get("lane") == "l2"]
     assert len(rows) == 1
+    queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    b = queue.load()[1]["steps"][0]
+    assert "train_wait_land" not in b and b["state"] != "train", "the existing release path moves it to its rebase"
+
+
+def test_a_step_held_after_a_finished_train_stays_held_across_a_restart(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=9))
+    hs: dict = {}
+    for _ in range(3):
+        queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="done", train_cleared="train-x")
+    lanes[1]["steps"][0].update(state="train", train_wait_land="train-x", train_after=["l1/1"])
+    queue.save(lanes)
+    queue.requeue_lost_trains()
+    b = queue.load()[1]["steps"][0]
+    assert b["train_wait_land"] == "train-x" and b["train_after"] == ["l1/1"]
+    assert not [r for r in journal.read() if r.get("state") == "train-requeued"]
 
 
 def test_a_train_that_cannot_run_records_its_error_with_the_path_and_the_traceback(world):
