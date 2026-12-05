@@ -288,3 +288,35 @@ def test_the_gui_launch_probe_keeps_its_plist_and_proof_in_a_private_mktemp_dir_
     private = os.path.dirname(plist)
     assert private.startswith("/tmp/fichero.guiprobe.") and plist.endswith(".plist"), plist
     assert not os.path.exists(private), "the private dir is removed when the probe ends"
+
+
+def test_the_gui_launch_passes_a_source_name_holding_quote_amp_lt_as_one_program_argument_never_into_the_plist_or_script(tmp_path):
+    """The tree file name reaches the host only as the last ProgramArguments entry: a name holding `" & <` neither breaks nor forges
+    the plist, and the script text is the `js` constant unchanged. Played with a fake launchctl that keeps the plist it was given."""
+    import json
+    tree = tmp_path / "gate" / "build-tree"
+    tree.mkdir(parents=True)
+    name = 'a"&<b.swift'
+    (tree / name).write_text("// x\n")
+    bin_dir, kept = tmp_path / "bin", tmp_path / "kept.plist"
+    bin_dir.mkdir()
+    fake = bin_dir / "launchctl"
+    fake.write_text(f'#!/bin/sh\n[ "$1" = bootstrap ] || exit 0\ncp "$3" {kept}\necho 1 > "${{3%.plist}}.out"\n')
+    fake.chmod(0o755)
+    script = check_tool.GUI_LAUNCH.replace("TREEDIR", str(tmp_path / "gate"))
+    r = subprocess.run(["sh", "-c", script], env={"PATH": f"{bin_dir}:/usr/bin:/bin"}, capture_output=True, text=True, timeout=30)
+    assert r.stdout.split()[:3] == ["gui-launch", "0", "1"], r.stdout + r.stderr
+    got = json.loads(subprocess.run(["plutil", "-extract", "ProgramArguments", "json", "-o", "-", str(kept)],
+                                    capture_output=True, text=True, check=True).stdout)
+    assert got[:4] == ["/usr/bin/osascript", "-l", "JavaScript", "-e"] and len(got) == 6, got
+    assert got[4].startswith('ObjC.import("AppKit")') and "tree denied" in got[4]
+    assert got[5] == str(tree / name), "the name is the one argument after the script, byte for byte"
+    assert r.stdout.rstrip().endswith(str(tree / name)), "the path is echoed last, after the words the proof is read by"
+
+
+def test_a_source_path_that_says_tree_denied_after_the_real_answer_does_not_flag_the_runner():
+    """The answer is read by position (screens, `tree`, ok|denied); the echoed path comes last and cannot forge an earlier word."""
+    gui, why = check_tool._gui_proof(["gui-launch 0 1 tree ok /x/tree denied/y.swift"], "u", "u")
+    assert gui is True, why
+    gui, why = check_tool._gui_proof(["gui-launch 0 1 tree denied /x/y.swift"], "u", "u")
+    assert gui is False and "cannot read its build tree" in why
