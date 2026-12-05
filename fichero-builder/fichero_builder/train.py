@@ -24,7 +24,7 @@ from typing import Callable
 
 RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
-        "swift_down_holds_app_only", "size_floor", "by_area"}
+        "swift_down_holds_app_only", "size_floor", "by_area", "infra_is_not_red"}
 SWIFT_CHAIN = ("build", "swift-tests", "ui", "ui-smoke")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
 CAND: dict = {}  # tid -> its first candidate merge, once made: a second train's base (local.train.second-train-on-the-first)
 
@@ -43,6 +43,7 @@ class Cfg:
     swift_down_holds_app_only: bool = True  # local.train.swift-down-holds-app-steps: while Swift is down a train takes no app step
     size_floor: int = 0  # local.train.size-follows-the-last-result: a train takes at least this many eligible steps whatever the size memory says; 0 = off
     by_area: bool = False  # local.train.one-area-per-train: a train carries steps of one area (docs, app, other), each with its own size memory
+    infra_is_not_red: bool = False  # local.train.runner-trouble-is-not-red: a rung that proved nothing makes the train `infra`, never red
 
 
 def load(rules: dict) -> Cfg:
@@ -55,7 +56,7 @@ def load(rules: dict) -> Cfg:
               whole_tests=bool(t.get("whole_tests", False)), security_perf=bool(t.get("security_perf", False)),
               side_by_side=bool(t.get("side_by_side", False)), swift_down_holds_app_only=bool(t.get("swift_down_holds_app_only", True)),
               size_floor=int(t.get("size_floor", 0)),
-              by_area=bool(t.get("by_area", False)))
+              by_area=bool(t.get("by_area", False)), infra_is_not_red=bool(t.get("infra_is_not_red", False)))
     if cfg.overlap not in (1, 2):
         raise ValueError("harness.toml [train]: overlap is 1 or 2 (never more than two trains)")
     if cfg.size_floor < 0:
@@ -66,8 +67,8 @@ def load(rules: dict) -> Cfg:
 
 
 def size_after(size: int, res: Result, cfg: Cfg) -> int:
-    """The next train's size: unchanged after a base red (no step was to blame), else next_size."""
-    return size if res.base_red else next_size(size, res.result, cfg)
+    """The next train's size: unchanged after a base red (no step was to blame) or an infra or interrupted result, else next_size."""
+    return size if res.base_red or res.result in ("infra", "interrupted") else next_size(size, res.result, cfg)
 
 
 def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
@@ -116,6 +117,8 @@ class Result:
     ci: dict = field(default_factory=dict)       # local.ci.train-lands-on-green-checks: the hosted checks of the candidate
     base_red: bool = False                       # the land branch was red on the same Swift selection: the size is unchanged
     aside: list = field(default_factory=list)    # app steps set aside on a Swift NOT RUN while the rest landed: they wait again
+    runner: str = ""                             # infra: the runner whose rung proved nothing
+    why: str = ""                                # infra | interrupted: the reason, one line
 
 
 class OutOfTime(Exception):
@@ -130,12 +133,37 @@ class SwiftHeld(OutOfTime):
     """The swift-tests rung ran no case (NOT RUN, after its retry): a mixed train sets its app steps aside and lands the rest."""
 
 
+class Infra(OutOfTime):
+    """A rung proved nothing about the steps (not run, ran no case, lost its runner) and its retry on another runner did too: result `infra`."""
+
+
+NO_VERDICT = ("cancelled", "infra", "interrupted")  # results that say nothing about the steps: no size memory, no recent list, no ride
+INTERRUPT = threading.Event()  # set when the loop stops: the train ends `interrupted` at its next rung
+INFRA_WORDS = re.compile(r"no tests ran|collected 0 items|\b0 tests? (?:ran|executed)\b", re.I)
+
+
+def infra_of_build(row: dict) -> str:
+    """local.train.runner-trouble-is-not-red: a build row is red only on a non-zero exit, or a ratchet row naming a new warning
+    (`warnings_grew`); a red row that is neither (exit 0, or a tail saying BUILD SUCCEEDED with no reason of its own) is infra, with
+    the reason; "" = judge it as it stands."""
+    if row.get("ok") or row.get("timed_out") or row.get("warnings_grew"):
+        return ""
+    tail = f"{row.get('stdout_tail') or ''}\n{row.get('stderr_tail') or ''}"
+    if row.get("exit_code") == 0:
+        return "the build exited 0 and no warning ratchet row names a new warning"
+    if "BUILD SUCCEEDED" in tail and not row.get("errors"):
+        return f"the build says BUILD SUCCEEDED but the row is red (exit {row.get('exit_code')}) with no error line"
+    return ""
+
+
 CANCEL: dict = {}  # tid -> () -> reason ("" = go on): a second train stops at its next run once its base train failed
 
 
 def _stop(res, t_start, deadline, clock) -> None:
     if deadline is not None and clock() > deadline:
         raise OutOfTime(res, t_start)
+    if INTERRUPT.is_set():
+        raise OutOfTime(res, t_start, "interrupted")
     if (f := CANCEL.get(res.id)) and (why := f()):
         raise OutOfTime(res, t_start, why)
 
@@ -144,8 +172,9 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
               deadline: float | None = None, touches_swift: Callable[[str], bool] | None = None,
               on_candidate: Callable[[str], None] | None = None, touches: Callable[[str, str, frozenset], bool] | None = None,
               side_by_side: bool = False, resume: dict | None = None, on_progress: Callable[[str, str], None] | None = None,
-              touches_app: Callable[[str], bool] | None = None) -> Result:
-    """`steps`: [{key, head}] in queue order. `merge(heads) -> (candidate sha, {head: conflict text})`; `rung(name, candidate) ->
+              touches_app: Callable[[str], bool] | None = None, infra: bool = False) -> Result:
+    """`infra` ([train].infra_is_not_red): a rung row carrying `infra` (a reason) is run once more (`rung(name, on, retry=True)`, which goes to
+    another runner) and, if it again proves nothing, ends the train `infra`. `steps`: [{key, head}] in queue order. `merge(heads) -> (candidate sha, {head: conflict text})`; `rung(name, candidate) ->
     (ok, output)`, ok None = held: no runner (`rung(name, candidate, only=cases)` for a targeted Swift run); `rungs_for(heads) -> [rung names]`, in RUNG_ORDER.
     `deadline` (a clock value): no run starts past it, and the train ends `timeout` with every step waiting again. `touches_swift(head)`:
     a swift-tests red that names new cases looks for its step among the Swift steps only, newest first, never by prefixes.
@@ -158,7 +187,7 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
     t0 = time.time()
     try:
         res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side, resume, on_progress,
-                         touches_app)
+                         touches_app, infra)
         if any(r.get("name") == "swift-tests" and r.get("phase") == "train" and not r.get("held") for r in res.rungs):  # it ran cases
             flaky_passed(t0)
         return res
@@ -169,6 +198,14 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
 def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
     """The train's end on OutOfTime: `timeout` past the deadline, `cancelled` with a reason; every step not sent back waits again."""
     res = e.args[0]
+    if isinstance(e, Infra):
+        res.again, res.result, res.runner, res.why = [s["key"] for s in steps if s["key"] not in res.back], "infra", e.args[3], e.args[2]
+        res.bisect.append(f"infra: {e.args[2][:200]}: no step is sent back, the size and the recent results are as they were")
+        return res
+    if len(e.args) >= 3 and e.args[2] == "interrupted":
+        res.again, res.result, res.why = [s["key"] for s in steps if s["key"] not in res.back], "interrupted", "the loop stopped"
+        res.bisect.append(f"interrupted by a loop stop {'%.0f' % (clock() - e.args[1])} s in: the steps wait for the next train")
+        return res
     if isinstance(e, BaseRed):
         res.again, res.result, res.base_red = [s["key"] for s in steps if s["key"] not in res.back], "unresolved", True
         res.bisect.append("the land branch is red on the same selection: no step is sent back")
@@ -180,7 +217,7 @@ def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
 
 
 def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate=None, touches=None, side_by_side=False,
-               resume=None, on_progress=None, touches_app=None) -> Result:
+               resume=None, on_progress=None, touches_app=None, infra=False) -> Result:
     t_start = clock()
     res = Result(id=tid, steps=[s["key"] for s in steps])
     cand, conflicts = (resume["candidate"], dict(resume.get("conflicts", {}))) if resume else merge([s["head"] for s in steps])
@@ -210,6 +247,15 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
             t0 = clock()
             ok, out = rung(name, on)
             row = _row(rung, name, ok, out, round(clock() - t0, 1), phase, on)
+            if infra and ok is False and row.get("infra"):  # proved nothing: once more, on the next runner
+                res.rungs.append({**row, "retried": True})
+                _stop(res, t_start, deadline, clock)
+                t0 = clock()
+                ok, out = rung(name, on, retry=True)
+                row = _row(rung, name, ok, out, round(clock() - t0, 1), phase, on)
+                if ok is False and row.get("infra"):
+                    res.rungs.append(row)
+                    raise Infra(res, t_start, f"{name}: {row['infra']}", row.get("runner") or "")
             res.rungs.append(row)
             if ok is None:  # held: every build runner is down; the signal is the rung's own result, never the shared `rung.last`
                 raise (BaseRed if row.get("base_red") else SwiftHeld if name in ("swift-tests", "ui-smoke") else OutOfTime)(res, t_start, out)
@@ -835,9 +881,12 @@ def _writable(tree) -> None:
                 os.chmod(p, os.stat(p).st_mode | 0o666)
 
 
-def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | None = None, base: str = "", scans: bool = False, area: str = ""):
+def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | None = None, base: str = "", scans: bool = False, area: str = "",
+                 infra: bool = False):
     """(merge, rung, rungs_for) over the engine repo, as the ladder runs them: jailed, in a scratch tree of the candidate. `rung` carries
-    `touches_swift(head)` for the Swift search; a swift-tests run is cut at `deadline`."""
+    `touches_swift(head)` for the Swift search; a swift-tests run is cut at `deadline`. `infra` ([train].infra_is_not_red): every command of a
+    rung ends at `deadline` (its process group killed), no engine test falls back to this Mac, and a rung that proved nothing returns
+    False with `infra` and `runner` in its facts (`rung(.., retry=True)` is the second try, on a runner the first one did not use)."""
     from fichero_builder import check_tool, jail, journal, land_tool
     cfg = check_tool.load(pinned)
     REPO[0] = str(repo)
@@ -891,8 +940,16 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
 
     canary = {}  # local.check.swift-canary: the runners' canary threads, started with the train's first rung, joined before the Swift rung routes
 
-    def rung(name, cand, only=()):
+    def mark_infra(why: str, runner: str = "") -> None:
+        """The rung's row says it proved nothing; its runner is skipped (check_tool._DEAD) until the probe finds it back."""
+        facts.last = {**getattr(facts, "last", {}), "infra": why, "runner": runner}
+        for x in filter(None, runner.split(",")):
+            check_tool._DEAD[x] = time.time()
+
+    def rung(name, cand, only=(), retry=False):
         facts.last = {}
+        if infra:
+            check_tool.TRAIN_LIMIT.at, check_tool.TRAIN_LIMIT.no_local = deadline, True
         if name == "swift-tests" and "t" in canary:
             canary["t"].join()
         j = jail.load(pinned)
@@ -947,8 +1004,15 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 ran_on = other
         finally:
             check_tool._jail_exit()
+            check_tool.TRAIN_LIMIT.at, check_tool.TRAIN_LIMIT.no_local = None, False
             if tree:
                 check_tool.drop_tree(repo, tree)
+        if infra and name == "build" and (why := infra_of_build(next((x for x in r.get("results") or [] if not x.get("ok")), {}))):
+            mark_infra(why, r.get("remote") or "")
+            return False, f"{why}\n{(r.get('stdout_tail') or '')[-1500:]}"
+        if infra and name not in ("swift-tests", "ui-smoke") and (r.get("runner_down") or (r.get("not_run") and not r.get("ok"))):
+            mark_infra((r.get("stdout_tail") or r.get("held") or "the check did not run")[:200], r.get("runner") or r.get("remote") or "")
+            return False, (r.get("stdout_tail") or r.get("held") or "the check did not run")[-3000:]
         if name == "swift-tests" and r.get("not_run"):  # local.train.swift-down-holds-app-steps: the next trains take no app step
             check_tool.swift_down_set(ran_on, r.get("stdout_tail") or "swift-tests not run", tid)
         if r.get("runner_down"):  # every build runner is unreachable: the train is held, never red (`ok` None says so)
@@ -985,6 +1049,9 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         out = "\n".join((x.get("stdout_tail") or "") + (x.get("stderr_tail") or "") for x in r.get("runs") or [r])[-3000:]
         if r.get("ok"):
             return True, f"whole-tests: {len(dirs)} dir(s) green on the candidate"
+        if infra and (r.get("infra") or (not ci.failing(out) and INFRA_WORDS.search(out))):  # no runner answered, or it ran no case
+            mark_infra(("no check runner answered" if r.get("infra") else "the run executed no test") + f": {out[-160:]}", r.get("runner") or r.get("remote") or "")
+            return False, out
         failing = ci.failing(out)
         if not failing:
             return False, out  # no case named (a collection error): the red stands

@@ -149,6 +149,7 @@ def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dic
         "per_landing_today": per_landing(on),
         # local.train.console: a train is one row with its steps; the steps waiting for the next one beside it
         "trains": trains(rows),
+        "trains_today": {k: sum(1 for r in on if r.get("event") == "train" and r.get("result") == k) for k in ("infra", "interrupted", "red", "green")},  # infra and interrupted apart from reds
         "waiting_for_train": [f"{x['id']}/{st['step']}" for x in lanes for st in queue.live_steps(x) if st["state"] == "train"],
         "pace": pace(rows, lanes),  # local.flow.writers-follow-the-checks: the pile, what the trains land, the writers and why
         "swift_down": check_tool.swift_down(),  # local.train.swift-down-holds-app-steps: the runner, the reason; None when Swift is up

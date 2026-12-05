@@ -3482,6 +3482,13 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         return
     if DRAIN[0]:  # new builder code on disk (a follow): no train starts on the old code, so the re-exec comes when the running one ends
         return
+    if TRAIN[0].infra_is_not_red and (root_ := getattr(procs, "root", "") or ""):
+        if why := rules_problem(root_):  # no train, no row per attempt: one alert until the file loads
+            if RULES_ALERT[0] != why:
+                RULES_ALERT[0] = why
+                alert("-", "train", f"no merge train starts: harness.toml does not load: {why}", str(journal.path()), [])
+            return
+        RULES_ALERT[0] = ""
     _train_memory()
     first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive()
     base_tid = ""
@@ -3537,7 +3544,9 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         else:
             journal.append("train", id=tid, steps=res.steps, candidate=res.candidate, rungs=res.rungs, result=res.result, landed=res.landed,
                            back=res.back, again=res.again, bisect=res.bisect, extra_runs=res.extra_runs, seconds=round(_now() - t0, 1),
-                           size=size, left=left, **ar, **({"ci": res.ci} if res.ci else {}), **({"aside": res.aside} if res.aside else {}))
+                           size=size, left=left, **ar, **({"ci": res.ci} if res.ci else {}), **({"aside": res.aside} if res.aside else {}),
+                           **({"runner": res.runner, "reason": res.why} if res.result in ("infra", "interrupted") else {}))
+            infra_streak(res)
             if res.result == "timeout":  # owner 2026-11-26: a train never holds its steps past [train].max_run_min; one alert, they wait again
                 alert("-", "train", f"the merge train {tid} stopped after {TRAIN[0].max_run_min:g} min with no verdict; its {len(res.again)} step(s) "
                       f"wait for the next train ({(res.bisect or [''])[-1][:120]})", str(journal.path()), [])
@@ -3553,7 +3562,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         train.CANCEL.pop(tid, None)
         # local.train.speculative-cancel-is-no-result: its base's own result is already counted; a train that set its app steps aside on a
         # Swift NOT RUN says nothing about the size (dev-workflows.check.swift-tests-command)
-        if res.result != "cancelled" and not res.aside and not config_error:  # the loop's own rules error says nothing about the steps
+        if res.result not in train.NO_VERDICT and not res.aside and not config_error:  # the loop's own rules error says nothing about the steps
             sizes, recent = _mem(area)
             recent.append(res.result)
             del recent[:-5]
@@ -3576,6 +3585,34 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         TRAIN_THREAD[0].start()
 
 
+INFRA_LAST: dict = {}  # runner -> how many infra results in a row named it; a train that ran on it and proved something clears it
+RULES_ALERT: list = [""]  # the rules error the loop already alerted; "" = the rules load
+
+
+def infra_streak(res: train.Result) -> None:
+    """Two infra results in a row for one runner raise one alert naming it; check_tool._DEAD already skips it until its probe is green."""
+    if res.result != "infra" or not res.runner:
+        if res.result in ("green", "red", "conflict", "unresolved"):
+            INFRA_LAST.clear()
+        return
+    for r in filter(None, res.runner.split(",")):
+        INFRA_LAST[r] = INFRA_LAST.get(r, 0) + 1
+        if INFRA_LAST[r] == 2:
+            alert("-", "train", f"the runner {r} proved nothing in two trains in a row ({res.why[:160]}); it is skipped until its probe is green",
+                  str(journal.path()), [])
+
+
+def rules_problem(root) -> str:
+    """[train].infra_is_not_red: why harness.toml does not load ("" = it loads); a train starts only when it does, and the problem is alerted once."""
+    from fichero_builder import check_tool
+    try:
+        check_tool.load(root)
+        train.load(tomllib.loads((Path(root) / "harness.toml").read_text()))
+    except (ValueError, tomllib.TOMLDecodeError, OSError) as e:
+        return f"{type(e).__name__}: {e}"[:300]
+    return ""
+
+
 def apply_train(res: train.Result, spec: list) -> None:
     """The train's verdict onto its steps, under the queue lock: a cleared step goes back to `done` (its chain then rebases and lands it,
     in train order), a sent-back one gets its failure as `train_back` (the next tick sends it to the lane), an unjudged one waits again.
@@ -3588,7 +3625,7 @@ def apply_train(res: train.Result, spec: list) -> None:
                 key = f"{lane['id']}/{st['step']}"
                 if key not in heads or st["state"] != "train" or st.get("train_id") != res.id or st.get("head") != heads[key]:
                     continue
-                if res.result not in ("cancelled", "timeout", "error") and key not in res.aside:  # local.train.fair-boarding: a verdict is a ride
+                if res.result not in (*train.NO_VERDICT, "timeout", "error") and key not in res.aside:  # local.train.fair-boarding: a verdict is a ride
                     st["train_rides"] = st.get("train_rides", 0) + 1
                 ran = {d for r in res.rungs if r.get("name") == "whole-tests" and r.get("ok") for d in r.get("dirs") or ()}
                 if key in res.landed and (short := sorted(set(st.get("owed") or ()) - ran)):  # local.train.whole-tests-against-base
@@ -3765,7 +3802,7 @@ LANES_MIN: list = [1]  # [loop].lanes_min: the floor the writers never go under
 SWAP_UNREAD: list = [False]  # the swap could not be read last tick (one row a spell)
 CHECK_WAITING = ("done", "said-done", "checking")  # a step waiting for (or in) its check
 LAND_WAITING = (*CHECK_WAITING, "train")  # a step waiting to land: its check, a train or its landing
-INFRA_RESULTS = ("error", "rules-error", "cancelled", "timeout")  # a train that said nothing about the code
+INFRA_RESULTS = ("error", "rules-error", "cancelled", "timeout", "infra", "interrupted")  # a train that said nothing about the code
 PACE_TRAINS = 10  # the trains the landing rate is read from; fewer and the pile rule does not move the writers
 PACE_HOLD_S = 20 * 60  # at most one pile-rule change this often
 PACE_LAST: list = [0.0]
@@ -4054,6 +4091,14 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         retry_rules_blocked(out)
         if getattr(procs, "root", ""):  # presubmit judges with the live loop's checkout, whoever runs `builder done`
             (journal.STATE / "live-root").write_text(str(Path(procs.root).resolve()) + "\n")
+    if heartbeat and TRAIN[0].infra_is_not_red and threading.current_thread() is threading.main_thread():
+        def stop_loop(_sig, _frame):  # the running train ends `interrupted` at its next rung (its steps wait, the size memory is untouched)
+            train.INTERRUPT.set()
+            for t in (TRAIN_THREAD[0], SECOND.get("thread")):
+                if t is not None and t.is_alive():
+                    t.join(20)
+            raise SystemExit(0)
+        signal.signal(signal.SIGTERM, stop_loop)
     while True:
         if root:
             reload_rules(root)  # #6589
@@ -5034,7 +5079,8 @@ def real_procs(root) -> Procs:
     def train_run(spec, tid, base="", resume=None, area=""):
         pinned = work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch))
         deadline = time.time() + TRAIN[0].max_run_min * 60
-        merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=TRAIN[0].security_perf, area=area)
+        merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=TRAIN[0].security_perf, area=area,
+                                                    infra=TRAIN[0].infra_is_not_red)
         cicfg = ci.load(tomllib.loads((root / "harness.toml").read_text()))  # local.ci.*: read each train, so a change needs no restart
         hosted = ci.Hosted(cicfg, str(repo)) if cicfg.train != "off" else None
         base_sha = base or land_tool.resolve_branch(repo, branch)
@@ -5061,7 +5107,8 @@ def real_procs(root) -> Procs:
             res = ci.with_train(cicfg, hosted, tid, lambda on_candidate: ci.land_on_checks(train.run_train(
                 spec, merge=merge, rung=rung, rungs_for=lambda heads: ci.local_rungs(cicfg, rungs_for(heads)), tid=tid, deadline=deadline,
                 touches_swift=getattr(rung, "touches_swift", None), touches=getattr(rung, "touches", None), on_candidate=on_candidate,
-                side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress, touches_app=getattr(rung, "touches_app", None)), cicfg, hosted, base_sha, tell,
+                side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress, touches_app=getattr(rung, "touches_app", None),
+                infra=TRAIN[0].infra_is_not_red), cicfg, hosted, base_sha, tell,
                 run_local=lambda c: rung("unit", c), search=lambda r, cases: train.search(r, spec, cases, merge, rung, rung.touches)))
             if hosted is not None:
                 ci.daily(cicfg, tell)

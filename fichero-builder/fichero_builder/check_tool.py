@@ -415,6 +415,9 @@ def _kill_group(p, jailed) -> None:
         subprocess.run([jailed.sudo, "-n", "-u", jailed.user, "/bin/kill", "-KILL", "--", f"-{p.pid}"], capture_output=True, timeout=30)
 
 
+TRAIN_LIMIT = threading.local()  # .at: a train rung's thread must end every command by this clock value ([train].max_run_min); .no_local: no engine test falls back to this Mac
+
+
 def run_command(name: str, argv: list[str], cwd, timeout_s: float, env: dict | None = None, as_jail: bool = True, log=None) -> dict:
     """Run argv (own process group, killed whole on timeout) and return the typed result. While a ladder runs under a
     jail, everything but the engine's own git steps runs as the jailed user."""
@@ -432,6 +435,8 @@ def run_command(name: str, argv: list[str], cwd, timeout_s: float, env: dict | N
         err = str(e)
     else:
         deadline = time.time() + timeout_s
+        if (limit := getattr(TRAIN_LIMIT, "at", None)) is not None:  # the train's limit ends the rung's whole group, local or the ssh client
+            deadline = min(deadline, limit)
         while True:
             try:
                 out, err = p.communicate(timeout=max(0.1, min(2.0, deadline - time.time())))
@@ -1088,6 +1093,9 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
         if (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
             used = rem
             break
+    if res is None and getattr(TRAIN_LIMIT, "no_local", False):  # [train].infra_is_not_red: no runner answered, and this Mac never takes the run
+        return {"name": name, "argv": list(argv), "exit_code": None, "ok": False, "timed_out": False, "seconds": 0, "not_run": True, "infra": True,
+                "stdout_tail": "NOT RUN: no check runner answered: " + "; ".join(_DOWN[-3:]), "stderr_tail": "", "runner": ",".join(tried)}
     if res is None:
         res = _local(name, argv, root, timeout_s, cfg, extra, cwd)
     # the first choice did not run it, or its red names no test and no source error (#6589: runner trouble); a base run's red is the
