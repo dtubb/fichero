@@ -301,6 +301,7 @@ def aggregate_usage(entries: Iterable[dict[str, Any] | ModelCallUsage]) -> Usage
             unpriced_models.append(call.model)
 
     cost = sum(c.cost_usd or 0.0 for c in priced_calls) if priced_calls else None
+    all_priced = len(priced_calls) == len(calls)  # a call with no model id is unpriced yet has no name to list
     return UsageTotals(
         model_calls=len(calls),
         input_tokens=sum(c.input_tokens for c in calls),
@@ -308,8 +309,8 @@ def aggregate_usage(entries: Iterable[dict[str, Any] | ModelCallUsage]) -> Usage
         total_tokens=sum(c.total_tokens for c in calls),
         cache_read_tokens=sum(c.cache_read_tokens for c in calls),
         cost_usd=cost,
-        priced=bool(priced_calls) and not unpriced_models,
-        partially_priced=bool(priced_calls) and bool(unpriced_models),
+        priced=all_priced and bool(priced_calls),
+        partially_priced=bool(priced_calls) and not all_priced,
         estimated_tokens=any(c.estimated for c in calls),
         unpriced_models=unpriced_models,
         calls=calls,
