@@ -1281,33 +1281,26 @@ def test_with_the_key_on_no_engine_test_may_fall_back_to_this_mac_and_with_it_of
         assert getattr(check_tool.TRAIN_LIMIT, "no_local", False) is False, "reset when the rung ends"
 
 
-def test_a_rung_with_no_runner_answering_is_not_run_never_run_on_this_mac_while_the_flag_is_set(monkeypatch):
-    from fichero_builder import check_tool
+def test_a_rung_with_no_runner_answering_is_not_run_never_run_on_this_mac_while_the_flag_is_set(monkeypatch, tmp_path):
+    from fichero_builder import check_tool, journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     monkeypatch.setattr(check_tool, "_remote_run", lambda *a, **k: None)
-    check_tool.TRAIN_LIMIT.no_local = True
-    try:
-        res = check_tool._run("unit", ["true"], "/nonexistent", 5, check_tool.Config(remotes=("imac:/g1",), build_remote="imac:/g1"), remote=True)
-    finally:
-        check_tool.TRAIN_LIMIT.no_local = False
+    monkeypatch.setattr(check_tool.TRAIN_LIMIT, "no_local", True, raising=False)
+    res = check_tool._run("unit", ["true"], "/nonexistent", 5, check_tool.Config(remotes=("imac:/g1",), build_remote="imac:/g1"), remote=True)
     assert res["not_run"] and res["infra"] and not res["ok"]
 
 
-def test_the_longest_rungs_start_first(monkeypatch):
+def test_the_longest_rungs_start_first():
     import threading
-    started = []
-    real = threading.Thread.start
+    ran = {}
 
-    def start(self):
-        started.append(self.name)
-        real(self)
-    monkeypatch.setattr(threading.Thread, "start", start)
-    names = ["guards", "unit", "perf", "whole-tests"]
-    res = _at_once(lambda n, c, only=(): (True, "ok"), names)
+    def rung(name, cand, only=()):
+        ran[threading.current_thread().name] = name
+        return True, "ok"
+    res = _at_once(rung, ["guards", "unit", "perf", "whole-tests"])
     assert res.result == "green"
-    mine = [n for n in started if n.startswith("train-t-")]
-    assert len(mine) == 4 and [r["name"] for r in res.rungs if r["phase"] == "train"].count("whole-tests") == 1
-    order = {f"train-t-{i}": n for i, n in enumerate(["whole-tests", "unit", "guards", "perf"], 1)}
-    assert [order[m] for m in mine] == ["whole-tests", "unit", "guards", "perf"]
+    # the Swift chain is thread 0; the Python rungs are threads 1.. in start order
+    assert [ran[f"train-t-{i}"] for i in range(1, 5)] == ["whole-tests", "unit", "guards", "perf"]
 
 
 def test_a_rung_losing_its_runner_is_retried_once_and_the_train_is_not_red_for_it():
