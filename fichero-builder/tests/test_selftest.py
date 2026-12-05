@@ -117,6 +117,7 @@ def test_velocity_names_a_swift_run_that_executed_no_test(row):
 
 def test_velocity_names_steps_waiting_to_land_with_no_train_for_20_min():
     waiting = _lanes("train", train_since=NOW - 7200)
+    assert "train-stalled" not in _hits([_at(1800, "train", id="t1", result="green")], _lanes("train", train_since=NOW - 7200, owed_wait_until=NOW + 600)), "a deliberate owed-not-run wait is not a stall"
     assert _hits([_at(1800, "train", id="t1", result="green")], waiting)["train-stalled"] == 30
     assert "train-stalled" not in _hits([_at(600, "train", id="t1", result="green")], waiting)
     assert "train-stalled" not in _hits([_at(1800, "train", id="t1", result="green")], _lanes("train", train_since=NOW - 300))
