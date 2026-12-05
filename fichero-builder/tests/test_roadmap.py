@@ -140,3 +140,40 @@ def test_the_check_refuses_a_phase_that_lists_its_milestones_out_of_build_order(
     bad, _ = roadmap.check(phases(["b", "z", "a"], ["c"]), in_order=["a", "b", "c"], parked=["z"], on_github=None)
     assert bad == ["phase p0 lists 'a' after 'b': build-order.md puts it before"], "a Parked milestone has no place in the order"
     assert roadmap.check(phases(["a", "c"], ["b"]), ["a", "b", "c"], [], None)[0] == [], "a phase is a release box: only each list's own order is judged"
+
+
+def fake_repo(tmp_path):
+    specs = tmp_path / "docs/contributor_manual/specs"
+    (specs / "area").mkdir(parents=True)
+    (specs / "build-order.md").write_text(
+        "## In order\n\n1. `m1` — tier 1 · GAP 1 · BROKEN 0 · Spec: area/a.md · Also: area/c.md — text\n2. `m2` — tier 1 — text\n\n## Parked\n\n- `z`\n")
+    (specs / "area/a.md").write_text("> Milestone: m1\n\n- `a.one` **[GAP]** (#1) x\n- `a.two` [GAP] no issue\n- `a.three` [BROKEN] x\n- `a.four` [OK] x\n")
+    (specs / "area/b.md").write_text("> Milestone: nowhere\n")
+    (specs / "area/c.md").write_text("no milestone line, but build-order names it with Also\n")
+    (specs / "area/d.md").write_text("no milestone line at all\n")
+    return tmp_path
+
+
+def test_gaps_counts_each_break_of_the_chain(tmp_path):
+    root = fake_repo(tmp_path)
+    d = {"phases": [{"id": "p1", "exit": "x", "milestones": ["m1", "gone"], "planned": ["soon"], "lane_ids": ["lane-x"]}]}
+    issues = [{"number": 1, "milestone": "m1", "labels": []}, {"number": 2, "milestone": "m1", "labels": []},
+              {"number": 3, "milestone": "", "labels": []}, {"number": 4, "milestone": "Bugs - app", "labels": []}]
+    g = roadmap.gaps(root, d, ["m1", "m2"], ["z"], {"m1", "m2"}, issues, [{"id": "other", "steps": []}])
+    c = roadmap.report(g, [])["counts"]
+    assert set(c) == set(roadmap.KINDS)
+    assert g["spec-no-milestone"] == ["area/b.md: milestone 'nowhere' is not in build-order.md", "area/d.md: no `> Milestone:` line"]
+    assert g["milestone-no-phase"] == ["m2 (build-order.md, In order)"]
+    assert g["milestone-not-on-github"] == ["gone (phase p1)"] and c["milestone-planned-only"] == 1
+    assert g["issue-no-milestone"] == ["#3"] and g["issue-no-behaviour"] == ["#2 (m1)"], "an ops bucket owes no behaviour"
+    assert g["behaviour-no-issue"] == ["area/a.md: a.two [GAP] names no issue", "area/a.md: a.three [BROKEN] names no issue"]
+    assert g["phase-milestone-no-lane"] == ["m1 (phase p1)", "gone (phase p1)"]
+
+
+def test_a_milestone_with_a_lane_is_not_a_gap_and_unreadable_sources_are_unjudged(tmp_path):
+    root = fake_repo(tmp_path)
+    d = {"phases": [{"id": "p1", "exit": "x", "milestones": ["m1"]}]}
+    issues = [{"number": 1, "milestone": "m1", "labels": []}]
+    assert roadmap.gaps(root, d, ["m1"], [], None, issues, [{"id": "m1", "steps": []}])["phase-milestone-no-lane"] == []
+    g = roadmap.gaps(root, d, ["m1"], [], None, None, None)
+    assert g["milestone-not-on-github"] == g["issue-no-milestone"] == g["phase-milestone-no-lane"] == []
