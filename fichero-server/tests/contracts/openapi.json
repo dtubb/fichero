@@ -103884,6 +103884,14 @@
           "paired_devices": {
             "type": "integer",
             "title": "Paired Devices"
+          },
+          "engine_openssl": {
+            "type": "string",
+            "title": "Engine Openssl"
+          },
+          "engine_hybrid_key_exchange_available": {
+            "type": "boolean",
+            "title": "Engine Hybrid Key Exchange Available"
           }
         },
         "type": "object",
@@ -103894,7 +103902,9 @@
           "certificate_names",
           "tailnet_forward",
           "multiuser",
-          "paired_devices"
+          "paired_devices",
+          "engine_openssl",
+          "engine_hybrid_key_exchange_available"
         ],
         "title": "SharingHealth",
         "description": "What this engine is sharing, for `GET /api/health` (`sharing.health-reports-sharing`). No secrets."
