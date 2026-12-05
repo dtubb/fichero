@@ -1055,8 +1055,36 @@ each behaviour. Four of them are marked BLOCKED on the maintainer.
 
 ## Build order
 
-This file's own behaviours, each in one step. The slices of the "Slice plan" above build the behaviours that live in the
-slice files; their steps are in those files.
+Every open issue of the milestone has its step here, so `builder milestone source-model` places it (written out
+2026-12-05 from the Slice plan above, the slice files' behaviour lines and the list of the milestone's open issues of
+that day). How to read it:
+
+- **The order is the order of building**: the stages follow the Slice plan, foundation first, and inside a stage the
+  engine's steps come before the app's. Stage 0 is first by the owner's answer of 2026-12-01 (#5906 first). The new
+  steps carry no `Depends on` line: the queue takes them top to bottom.
+- **A step is its issues.** Its heading names three to five open issues of one area, and the step builds every
+  behaviour line those issues are cited on. Its `Behaviours` line names at most five of them (the build-order guard's
+  cap), the first line of each issue first; `Lines in` names the files that hold the rest. No step adds a behaviour:
+  each id is a line of the file named.
+- **`Tests`** are the files those lines name; where they name none the step writes the test first.
+- **Size** is M throughout: the steps were not sized one by one.
+- A slice file with a Build order of its own (`segment-metadata.md`, `segment-actions.md`, `ground-truth.md`,
+  `segments-bar-and-display.md`, `segment-editor-crud.md`) keeps it for the detail inside one of these steps.
+- The open issues with no step are under "For the owner" and "To the manager" at the end of this file.
+
+### Stage 0 — Risk to data, first (question 34 of `roadmap/questions.yaml`: #5906 comes first)
+
+#### Step 0.1 — Copy into a project leaves its source alone; the store survives a spilled query and stays small (#5906, #6272, #5395)
+- Behaviours: `source.copy.source-is-read-only`, `source.store.duckdb-spill-survives-a-query`, `source.words.packed-per-line`, `source.copy.copy-into-project-is-not-a-copy-between-projects`
+- Tests: fichero-server/tests/unit/transfer/test_a_copy_leaves_the_source_alone_5906.py
+- Lines in: `models-chains-and-projects.md`, `source-model.md`, `segments-and-geometry.md`
+- Size: M
+
+#### Step 0.2 — Linked originals stay reachable after a restart, and say why when they are not (#6307, #6308, #6306, #5966)
+- Behaviours: `engine.silent.originals-access-restored-after-update`, `engine.silent.originals-reason-is-one-of-three`, `engine.silent.originals-unreachable-shows-thumbnail`, `source.export.unreadable-image-fails-only-its-page`, `engine.silent.originals-one-press-reconnect`
+- Tests: tests/unit/api/test_display_404_names_why_unreachable_original.py, fichero-server/tests/unit/core/test_export_unreadable_image_5966.py, LaunchLoadOrderTests.swift, test_export_service.py
+- Lines in: `engine-silent-failures.md`, `models-chains-and-projects.md`
+- Size: M
 
 ### Stage 1 — The foundation
 
@@ -1065,11 +1093,262 @@ slice files; their steps are in those files.
 - Tests: fichero-server/tests/unit/api/test_segments_route.py, fichero-server/tests/unit/api/test_readings_across_split_and_merge.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
 - Size: S
 
-#### Step 1.2 — One line pass
-- Behaviours: `source.model.one-line-pass`
-- Tests: fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py
+#### Step 1.2 — One line pass, and every output comes into the page (#5489, #5488, #4932, #5490)
+- Behaviours: `source.model.one-line-pass`, `source.extract.statements-on-segments`, `source.statement.on-segment`, `source.extract.account-lines-are-rows`, `kg.prov.every-row-rests-on-a-stretch`
+- Tests: fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py, test_names_as_mentions.py
+- Lines in: `source-model.md`, `segments-and-geometry.md`, `kg/kg-confidence-and-provenance.md`
 - Depends on: 1.1
-- Size: S
+- Size: M
+
+#### Step 1.3 — Extracted data: every output declares its anchor, each fact has one home, a fact is corrected on the page (#5596, #5597, #5602)
+- Behaviours: `source.extract.every-output-declares-its-anchor`, `source.extract.one-fact-one-home`, `source.extract.corrected-in-place`, `source.extract.date-run-artifacts-taken-back`, `source.extract.places-one-home`
+- Tests: fichero-server/tests/unit/scripts/test_check_tool_outputs_declared.py, fichero-server/tests/unit/workflows/test_corrected_in_place.py
+- Lines in: `source-model.md`
+- Size: M
+
+#### Step 1.4 — Extracted data: a value cites its words; export and views read the one record (#5600, #5603, #5743)
+- Behaviours: `proto.entity.values-and-sources-as-on-a-node`, `source.format.names-in-every-tei`, `structured.view.saved-views-on-folders`, `source.extract.attributes-cite`, `source.extract.exported`
+- Tests: fichero-server/tests/unit/core/test_export_reads_the_record.py, test_entity_card_values_and_sources.py, test_dataset_query_views.py, test_attributes_cite.py
+- Lines in: `attributes-and-prototypes.md`, `formats-and-training.md`, `structured-data.md`, `source-model.md`
+- Size: M
+
+#### Step 1.5 — Tools run on segments, at any level (#5604, #5230, #5026)
+- Behaviours: `source.extract.run-on-any-level`, `source.tool.run-on-selection`, `source.tool.scope-is-a-segment-selection`, `source.extract.outputs-attach-at-their-level`, `source.tool.picture-is-optional-and-separate`
+- Tests: fichero-server/tests/unit/workflows/test_run_on_any_level_5604.py, fichero-server/tests/unit/workflows/test_a_tool_is_given_the_pages_reading.py
+- Lines in: `source-model.md`, `segments-and-geometry.md`
+- Size: M
+
+#### Step 1.6 — A page that failed, has no lines or was passed over says so (#5745, #5758, #5696, #6303)
+- Behaviours: `source.read.a-failed-page-says-why-in-words`, `source.read.line-with-no-writing-is-read`, `prep.a-mirrored-page-is-not-clear`, `prep.page.passed-over-renditions-are-shown`, `source.recipe.candidates-fallback-chain`
+- Tests: tests/unit/recipes/test_unread_lines_not_read_5758.py, fichero-server/tests/unit/recipes/test_candidates_fallback_chain.py, fichero-server/tests/unit/recipes/test_next_reader_for_a_hand_5758.py, test_a_failed_page_says_why_in_words.py
+- Lines in: `source-model.md`, `models-chains-and-projects.md`, `image-preparation.md`
+- Size: M
+
+#### Step 1.7 — Readers reuse a saved result, give the same answer twice and run as fast as the machine allows (#6330, #5901, #5854, #5931, #6127)
+- Behaviours: `source.read.vision-tools-reuse-a-saved-result`, `source.read.vision-empty-line-says-so`, `source.read.batch-of-one`, `source.read.threads-fit-the-machine`, `source.recipe.hosted-read-failure-fails-the-page`
+- Tests: fichero-server/tests/unit/llm/test_vision_empty_line_says_so_5901.py, fichero-server/tests/unit/llm/test_kraken_batch_bounded_5758.py, fichero-server/tests/unit/core/test_threads_fit_the_machine_5953.py, fichero-server/tests/unit/llm/test_kraken_two_pages_at_once.py
+- Lines in: `source-model.md`, `models-chains-and-projects.md`
+- Size: M
+
+### Stage 2 — Identity and storage (slices 1 to 6 and 8b)
+
+#### Step 2.1 — The segment seam's follow-ups, the lean read path and first-edit conversion (#4955, #4956, #4924)
+- Behaviours: `source.pass.nothing-drawable-never-covers`, `source.store.dense-page-reads-whole-in-bound`, `source.store.edit-converts-its-page-first`
+- Tests: fichero-server/tests/unit/api/test_pass_nothing_drawable_never_covers_to_spec.py, fichero-server/tests/perf/test_dense_page_whole_read_perf.py, fichero-server/tests/unit/api/test_store_edit_converts_its_page_first_to_spec.py, test_the_engine_serves_the_drawn_pass.py
+- Lines in: `segments-and-geometry.md`
+- Size: M
+
+#### Step 2.2 — Whole-project conversion, deleting a converted result, carrying facts across a match (#4998, #5066, #5165)
+- Behaviours: `source.convert.words-move-with-the-boxes`, `source.convert.a-converted-result-can-be-deleted`, `source.segment.carried-facts-say-where-from`, `source.segment.carry-from-the-review`
+- Tests: fichero-server/tests/unit/workflows/test_a_new_result_is_a_pass_at_once.py, fichero-server/tests/unit/maintenance/test_converted_box_origins.py, tests/unit/api/test_conversion_undo_and_refusals.py, CarriedFactsTests.swift
+- Lines in: `segments-and-geometry.md`, `segment-editor-crud.md`
+- Size: M
+
+#### Step 2.3 — The working pass is what every surface shows; one pass composed from several (#5077, #5425, #5450, #5232)
+- Behaviours: `source.pass.working`, `ui.preview.draws-a-pass-with-shapes`, `source.editor.orders.say-where-they-came-from`, `source.pass.compose-from-layers`, `reader.content-always-present`
+- Tests: tests/unit/models/test_counting_and_working_pass.py, fichero-server/tests/unit/api/test_an_import_has_no_rank_of_its_own.py, fichero/Tests/Unit/general/Models/WorkingPassRankingTests.swift, fichero-server/tests/unit/api/test_one_working_pass.py
+- Lines in: `segments-and-geometry.md`, `ui/preview-surface.md`, `segment-editor-crud.md`, `ui/reader-view.md`
+- Size: M
+
+### Stage 3 — Shapes, structure and links (slices 7 and 10)
+
+#### Step 3.1 — Several images of a page, the ladder and its structure, tables and forms as segments (#4926, #4927, #4928, #5168, #4615)
+- Behaviours: `source.segment.no-guessing-across-images`, `source.segment.physical-and-logical`, `source.metadata.check-mark-is-shown-or-retired`, `source.table.is-a-segment`, `geometry.review-word-boxes-on-ink`
+- Tests: fichero-server/tests/unit/api/test_gcps_on_another_image.py, SegmentCheckMarkTests.swift, test_transkribus_real_files.py
+- Lines in: `segments-and-geometry.md`, `segment-metadata.md`
+- Size: M
+
+#### Step 3.2 — One typed link, flows across passes, a segment reference that opens everywhere (#4931, #5091, #4930, #5090, #5164)
+- Behaviours: `source.link.typed`, `source.segment.flow`, `source.segment.reference-opens-on-every-device`, `source.link.end-is-entity`, `source.editor.draw-shapes`
+- Tests: fichero-server/tests/unit/api/test_typed_links.py, fichero-server/tests/unit/api/test_reading_orders.py, fichero-server/tests/unit/api/test_flows_that_could_continue_onto_a_page.py, test_document_derived_text.py
+- Lines in: `segments-and-geometry.md`, `segment-editor.md`
+- Size: M
+
+### Stage 4 — Readings and the apparatus (slices 8 and 14)
+
+#### Step 4.1 — Hands, campaigns and certainty; dates in any calendar; a researcher's marks (#4935, #4936, #4937, #5097)
+- Behaviours: `source.hand.attributed`, `source.date.on-segment`, `source.mark.any-level`, `source.certainty.damage-and-certainty-model`, `source.hand.not-provenance`
+- Tests: test_hands.py
+- Lines in: `readings-and-apparatus.md`, `source-model.md`
+- Size: M
+
+#### Step 4.2 — Readings shown: a line composed from its words, hands in the Inspector, a line's versions as a tree (#5433, #5161, #6492)
+- Behaviours: `source.reading.line-from-its-words`, `source.hand.assign-from-every-surface`, `source.reading.chains-and-runs-are-links`, `source.hand.mixed-selection-shows-mixed`, `source.metadata.other-readings-are-counted`
+- Tests: fichero-server/tests/unit/formats/test_a_line_reads_from_its_words.py, fichero-server/tests/unit/api/test_inspector_batch_actions_6082.py, fichero/Tests/Unit/general/Models/HandAssignmentTests.swift, test_hands.py
+- Lines in: `formats-and-training.md`, `readings-and-apparatus.md`, `segment-editor-crud.md`, `segment-metadata.md`
+- Size: M
+
+### Stage 5 — Language, script and direction (slice 9)
+
+#### Step 5.1 — The cascade and direction: per segment, above the line, the order lines run in, kept on import (#4938, #5087, #5173, #5006, #5517)
+- Behaviours: `source.lang.registries`, `source.dir.per-segment`, `source.dir.ttb-lr`, `source.dir.above-the-line`, `proto.value.one-resolver-with-language`
+- Tests: tests/unit/llm/test_direction_cascade.py, tests/unit/api/test_many_languages_per_page.py, fichero-server/tests/unit/api/test_a_line_without_letters_takes_its_pages_direction.py, fichero-server/tests/unit/llm/test_language_cascade_levels.py
+- Lines in: `languages-scripts-signs.md`, `attributes-and-prototypes.md`
+- Size: M
+
+#### Step 5.2 — Declared signs and sign lists; the project's language first; mojibake repair (#4939, #5708, #3077)
+- Behaviours: `source.sign.declared`, `source.lang.project-language-first`, `storage.mojibake-surface-only`, `source.sign.list-authority`, `source.sign.project-list`
+- Tests: fichero-server/tests/unit/api/test_declared_signs.py, fichero-server/tests/unit/workflows/test_names_read_in_the_projects_language_5708.py
+- Lines in: `languages-scripts-signs.md`, `build-notes-identity-and-storage.md`
+- Size: M
+
+### Stage 6 — Formats (slice 11)
+
+#### Step 6.1 — The format harness, TEI and MEI, a folder of pages with their PAGE or ALTO files; the test corpus and the survey's uncovered libraries (#4943, #4945, #5132, #5248, #4498)
+- Behaviours: `source.format.reuses-the-one-stream`, `source.format.round-trip-tei`, `source.format.package-folder`, `source.format.corpus-fills-the-missing-shapes`, `survey.box-libraries-commentary`
+- Tests: fichero-server/tests/unit/importers/test_pairing_ignores_case.py, fichero-server/tests/unit/importers/test_loose_files_dropped_together_pair.py, fichero-server/tests/unit/importers/test_folder_of_images_and_layout.py
+- Lines in: `formats-and-training.md`, `source-survey.md`
+- Size: M
+
+#### Step 6.2 — W3C, packages, columnar and geographic formats; Export Page As (#4946, #5126, #5125, #5162)
+- Behaviours: `source.format.round-trip-columnar`, `source.format.geo-in`, `source.geo.iiif-georef-in`, `source.format.export-page-as-offers-every-choice`, `source.format.w3c-in`
+- Tests: fichero-server/tests/unit/formats/test_iiif_georef.py, fichero-server/tests/unit/api/test_a_georeferencing_file_imports_as_a_pass.py
+- Lines in: `formats-and-training.md`, `maps-and-georeference.md`
+- Size: M
+
+### Stage 7 — The segment editor (slices 12, 13 and 13b)
+
+#### Step 7.1 — The speed trial (a hard gate), the app's one store of segments, redo (#4940, #5142, #4954, #4957, #5020)
+- Behaviours: `source.editor.smooth-when-dense`, `source.editor.overlay-moves-with-the-image`, `source.app.overlays-draw-from-the-seam`, `source.editor.redo-works`, `source.editor.highlight-on-its-box`
+- Tests: fichero/Tests/Unit/general/Views/Preview/DocumentBoxMappingTests.swift, fichero-server/tests/unit/api/test_segment_undo_refuses_after_others_edit.py, fichero-server/tests/unit/api/test_segment_redo_of_delete_translate_simplify.py, fichero/Tests/Unit/general/Models/RegionSelectionPerPaneTests.swift
+- Lines in: `segment-editor.md`
+- Size: M
+
+#### Step 7.2 — The editor in the Source view: one overlay, selection and handles, what is drawn at rest (#4941, #5215, #5207, #5236, #5288)
+- Behaviours: `source.editor.library-lists-segments`, `source.editor.selection-like-preview`, `source.editor.thin-by-default`, `source.editor.multi-selection-moves-together`, `layers.boxes.visible-with-order-numbers`
+- Tests: fichero-server/tests/unit/api/test_scoped_segment_listing.py, test_scoped_segment_listing.py
+- Lines in: `segment-editor.md`, `ui/layers-on-the-source.md`
+- Size: M
+
+#### Step 7.3 — Editor verbs: group and ungroup, rotate, a region's colour, a segment's name, paint (#5159, #6494, #5200, #6512, #6513)
+- Behaviours: `source.editor.join-group`, `source.editor.rotate-a-segment-as-one-action`, `source.editor.regions-in-colours`, `source.metadata.a-segment-has-a-name`, `source.editor.paint-fits-a-shape`
+- Tests: test_segment_name.py, test_paint_fits_a_shape.py, PaintToolTests.swift
+- Lines in: `segment-editor.md`, `segment-editor-crud.md`, `segment-metadata.md`
+- Size: M
+
+#### Step 7.4 — The Segments pane, named reading orders, the Compare view (#4942, #5160, #5900)
+- Behaviours: `source.segments-pane.exists`, `source.editor.orders.a-secondary-order-can-be-deleted`, `source.compare.pick`, `source.segments-pane.selection-shared`, `source.compare.segments-mode`
+- Tests: fichero/Tests/Unit/general/Models/SegmentsPaneTests.swift, fichero/Tests/Unit/general/Views/SegmentsPaneHostingTests.swift, test_reading_orders.py, ReadingOrderStoreTests.swift
+- Lines in: `segment-editor.md`, `segment-editor-crud.md`
+- Size: M
+
+#### Step 7.5 — What the Preview shows: the PDF page, one selection at every level, the path, kind icons (#6520, #6516, #6510, #6519)
+- Behaviours: `source.display.bounding-box-switch-works-on-a-pdf-page`, `source.select.one-selection-at-every-level`, `source.display.preview-path-ends-with-the-artefact`, `source.editor.kind-has-its-own-icon`
+- Tests: fichero/Tests/Unit/general/Models/BoxKeyIdentityTests.swift, fichero/Tests/Unit/general/Models/SegmentKindSymbolTests.swift, SegmentKindIconTests.swift
+- Lines in: `segments-bar-and-display.md`, `segment-editor-crud.md`
+- Size: M
+
+#### Step 7.6 — The Segments bar: every verb shown, the pair, the shortcuts, regions on another rendition (#6511, #6522, #6514, #6523, #6509)
+- Behaviours: `source.bar.every-verb-shown-grey-when-it-cannot-apply`, `source.display.the-pair-reads-alike`, `source.bar.new-buttons-and-switches-have-unique-shortcuts`, `source.display.withdrawn-readings-are-shown-on-request`, `prep.preview-draws-segments-on-the-selected-rendition`
+- Tests: fichero/Tests/Unit/general/Models/PreviewWorkModeToolsTests.swift, fichero/Tests/Unit/general/Models/ReadingTreeTests.swift, SegmentPartOfTextMenuTests.swift, PreviewBoxesOnRenditionTests.swift
+- Lines in: `segments-bar-and-display.md`, `image-preparation.md`
+- Size: M
+
+#### Step 7.7 — Editing a page by its text (slice 13b): retired and estimated words, every direction (#5001, #5154, #5190, #5212, #5147)
+- Behaviours: `reader.edit.content-is-editable-by-line`, `segment-editor.char-positions-on-the-reading-model`, `reader.edit.an-unchanged-word-keeps-its-box`, `reader.edit.an-added-word-is-estimated`, `source.textedit.every-direction`
+- Tests: fichero-server/tests/unit/api/test_reader_directions.py, fichero-server/tests/unit/api/test_a_line_without_letters_takes_its_pages_direction.py, fichero-server/tests/unit/api/test_vertical_pages_read_top_to_bottom.py
+- Lines in: `editable-reader.md`, `ui/segment-editor.md`, `segment-editor.md`
+- Size: M
+
+#### Step 7.8 — The line editor on the Segments strip and on the image; a font for each script (#5209, #5211, #5210)
+- Behaviours: `source.lineeditor.one-path`, `source.lineeditor.on-the-image`, `source.fonts.bundled`, `source.lineeditor.strip`, `source.fonts.per-script`
+- Tests: to write (these lines name no test file yet)
+- Lines in: `line-editor.md`, `languages-scripts-signs.md`
+- Size: M
+
+### Stage 8 — Maps and recordings (slice 15)
+
+#### Step 8.1 — Recordings and control points; any CRS to WGS 84; Mapwarper exchange; gazetteer authorities (#4933, #5124, #5122, #5123)
+- Behaviours: `source.geo.gcp-is-a-segment`, `source.geo.crs-stored-as-wgs84`, `source.geo.iiif-georef-out`, `source.geo.names-a-place`, `source.geo.gcp-corrected-alone`
+- Tests: fichero-server/tests/unit/api/test_a_control_point_has_a_place_on_the_earth.py, fichero-server/tests/unit/api/test_a_georeferencing_file_imports_as_a_pass.py, fichero-server/tests/unit/formats/test_iiif_georef.py, fichero-server/tests/unit/api/test_a_georeference_exports_from_the_library.py
+- Lines in: `maps-and-georeference.md`, `segments-and-geometry.md`
+- Size: M
+
+#### Step 8.2 — The map view, places over time, georeferencing in the app (#5120, #5127, #5169, #1755)
+- Behaviours: `source.geo.names-over-time`, `source.geo.gazetteer-candidates`, `source.geo.overlay-drawn-over-the-contemporary-map`, `source.geo.geometry-over-time`, `source.geo.map-view-georeference-overlay`
+- Tests: fichero-server/tests/unit/api/test_places_over_time.py, fichero-server/tests/unit/security/test_external_authority_reconciliation.py, fichero-server/tests/unit/api/test_gazetteer_candidates.py, MapOverlayTests.swift
+- Lines in: `maps-and-georeference.md`
+- Size: M
+
+### Stage 9 — Rights and access
+
+#### Step 9.1 — Rights, consent and access beside the permissions that exist; every id in a request is checked (#4953, #4958, #5182)
+- Behaviours: `source.rights.one-check`, `source.rights.every-id-in-a-request-is-checked`, `source.rights.claims-with-only-denied-evidence-are-hidden`, `source.rights.record`, `source.rights.who-acts`
+- Tests: fichero-server/tests/unit/security/test_rights_enforcement.py, fichero-server/tests/unit/security/test_holds_close_6320.py, fichero-server/tests/unit/api/test_rights_records.py
+- Lines in: `rights-and-access.md`
+- Size: M
+
+### Stage 10 — Models, chains and projects
+
+#### Step 10.1 — Models and training in the engine: training's gaps, a whole download, who can find lines, a reader on another server, Set Up read back whole (#5692, #5857, #5838, #5830, #5885)
+- Behaviours: `source.train.cost-before-training`, `source.model.partial-download-is-not-installed`, `source.find.step-names-who-can-do-it`, `source.onboard.reader-machine`, `source.project.setup-reads-back-whole`
+- Tests: fichero-server/tests/unit/llm/test_partial_download_is_not_installed_5857.py, fichero-server/tests/unit/recipes/test_start_offers_a_partial_reader_5857.py, fichero-server/tests/unit/recipes/test_saved_recipe_decodes_as_the_app_does_2026_10_19.py, fichero/fichero-api-client/Tests/FicheroAPIClientTests/DecodeErrorWordsTests.swift
+- Lines in: `models-chains-and-projects.md`
+- Size: M
+
+#### Step 10.2 — Each region read by the reader that fits it; the readers a person chose (#5802, #5829, #6121)
+- Behaviours: `source.onboard.stages.mixed-writing-per-region`, `source.onboard.stages.layout-forms`, `source.recipe.ready-names-each-reader`, `source.onboard.stages.step-names-its-model`, `source.onboard.auto.reader-per-material`
+- Tests: fichero-server/tests/unit/recipes/test_layout_forms_mixed_writing_model_links_5802.py, fichero/Tests/Unit/general/Models/IntoWhatRunsTests.swift, fichero-server/tests/unit/recipes/test_reader_per_material_to_spec.py, fichero-server/tests/unit/recipes/test_a_chosen_reader_replaces_the_reader_set_6121.py
+- Lines in: `models-chains-and-projects.md`
+- Size: M
+
+#### Step 10.3 — Set Up's compares and tries work and show their progress (#5727, #5837, #5855, #5856, #5808)
+- Behaviours: `source.try.compare-in-setup-works`, `source.onboard.stages.try-waiting-says-why`, `source.onboard.stages.try-progress-in-place`, `source.onboard.stages.compare-results-per-model`, `source.find.one-candidate-source`
+- Tests: fichero-server/tests/unit/recipes/test_compare_in_setup_works_5727.py, fichero-server/tests/unit/recipes/test_try_progress_in_place_5855.py, fichero/Tests/Unit/general/Models/StageTryProgressTests.swift, fichero-server/tests/unit/recipes/test_step_choices_on_the_plan.py
+- Lines in: `models-chains-and-projects.md`
+- Size: M
+
+#### Step 10.4 — Set Up's questions and Your Material (#5805, #5813, #5834, #5836, #5887)
+- Behaviours: `source.onboard.stages.kinds-are-open-ended`, `source.onboard.your-material-waits`, `source.onboard.list-sources-shown`, `source.onboard.material.which-hand`, `source.onboard.stages.shapes-overlap-needs-shapes`
+- Tests: fichero-server/tests/unit/recipes/test_open_ended_stage_questions_5805.py, fichero-server/tests/unit/recipes/test_no_material_refused_5813.py, fichero-server/tests/unit/recipes/test_hands_are_hands_5836.py, fichero-server/tests/unit/recipes/test_setup_samples_5668.py
+- Lines in: `models-chains-and-projects.md`
+- Size: M
+
+#### Step 10.5 — First launch, the Ready page and the estimate (#5828, #5801, #5840, #5886, #6260)
+- Behaviours: `source.onboard.first-launch-three-screens`, `source.onboard.ready-speaks-plainly`, `source.onboard.ready.grouped-sections`, `source.onboard.setup-sheet-has-the-projects-services`, `source.onboard.estimate-rows-are-per-step`
+- Tests: fichero-server/tests/unit/recipes/test_ready_speaks_plainly_5801.py, fichero/Tests/Unit/general/Views/Onboarding/FirstRunStepSelectionTests.swift, fichero/Tests/Unit/general/Views/Onboarding/SetUpSheetEnvironmentTests.swift
+- Lines in: `models-chains-and-projects.md`
+- Size: M
+
+#### Step 10.6 — Credits and training offered in Models, model rows, the filmstrip through a pinch (#5803, #5804, #5812, #6095)
+- Behaviours: `source.onboard.credits.link-source-and-licence`, `source.recipe.train-offered-once-ready`, `source.find.model-row-words`, `source.items.icon-filmstrip-holds-through-a-pinch`, `source.onboard.examples.one-document`
+- Tests: fichero-server/tests/unit/recipes/test_credits_and_examples_5803.py, fichero/Tests/Unit/general/Models/StageShowcaseTests.swift, fichero-server/tests/unit/recipes/test_model_row_words_5812.py, fichero/Tests/Unit/general/Models/ModelRowWordsTests.swift
+- Lines in: `models-chains-and-projects.md`
+- Size: M
+
+### Stage 11 — The catalogue
+
+#### Step 11.1 — Catalogue entries: concise, in their own language, priced before reading (#5968, #6169, #6277, #6275)
+- Behaviours: `catalogue.model-entry-is-concise`, `catalogue.folder-description-fields`, `catalogue.description-marker-is-in-its-own-language`, `source.recipe.catalogue-follows-new-material`, `catalogue.no-ai-analysis`
+- Tests: fichero-server/tests/unit/llm/test_catalogue_lint_5968.py, tests/unit/recipes/test_catalogue_stage_6087.py, tests/unit/recipes/test_catalogue_counts_its_folders_when_it_starts_6275.py, test_folder_description_marker_language.py
+- Lines in: `cataloguing.md`
+- Size: M
+
+#### Step 11.2 — Catalogue export in the archive's own template (#6282, #6267, #6270)
+- Behaviours: `catalogue.export.access-points-typed-by-the-graph`, `catalogue.fields-parse-risk`, `catalogue.table.date-edit-keeps-the-group`, `catalogue.export.new-optional-fields`, `catalogue.export.app-doors`
+- Tests: test_catalogue_access_points_typed.py (to write), test_catalogue_date_edit_group.py (to write), test_catalogue_stage_optional_fields.py (to write), CatalogueExportCommandTests.swift (to write)
+- Lines in: `catalogue-export.md`, `cataloguing.md`, `ui/catalogue-table.md`
+- Size: M
+
+### Stage 12 — Undeciphered scripts
+
+#### Step 12.1 — Marks and rival identifications, versioned sign lists, sign parts (#5329, #5330, #5331)
+- Behaviours: `decipher.mark.before-sign`, `decipher.list.several`, `decipher.parts.distribution-test`, `decipher.ident.is-a-judgement`, `decipher.list.versioned`
+- Tests: to write (these lines name no test file yet)
+- Lines in: `undeciphered-scripts.md`
+- Size: M
+
+#### Step 12.2 — Models that propose, sign-sequence analysis, known values and hypotheses (#5332, #5333, #5334)
+- Behaviours: `decipher.model.detect`, `decipher.seq.counts`, `decipher.known.values`, `decipher.model.classify`, `decipher.seq.ngrams`
+- Tests: to write (these lines name no test file yet)
+- Lines in: `undeciphered-scripts.md`
+- Size: M
+
+#### Step 12.3 — Seeing and correcting signs, a citable package, vector glyphs and 3D sources (#5339, #5335, #5366)
+- Behaviours: `decipher.see.correct-in-any-view`, `decipher.share.package`, `decipher.source.3d-and-rti`, `decipher.see.instance-sheet`, `decipher.share.publish`
+- Tests: to write (these lines name no test file yet)
+- Lines in: `undeciphered-scripts.md`
+- Size: M
 
 ## Behaviour tests
 
@@ -1347,3 +1626,52 @@ Each line: the question, the options, the pick. Lines 1 to 5 of the same kind, f
 4. **#5201 looks built.** `line-editor.md` says the Inspector's Edit… on the reading that counts is built (`InspectorReadingEdit`, with `InspectorEditReadingTests`). Options: (a) close after one look in the running app; (b) keep open. Pick: (a).
 5. **Issues whose titles still ask for a ruling.** #5067, #5078, #5090, #5097 and #5115 ask for a ruling, #4942 and #4953 say they are blocked on the maintainer, #3077 is held for confirmation, and #5232 opens with "Rule on". A spec line names each; this audit did not read whether each has since been answered. Options: (a) the manager brings them four at a time; (b) leave them until their slice is reached. Pick: (a) for #5078, #5067 and #5115, which other open issues build on; (b) for the rest.
 6. **Risk to data, already specified.** #5906 (copy into a project repoints the source pages; `source.copy.source-is-read-only`, PARTIAL), #5181 and #5182 (stores and knowledge-graph reads a page deny does not reach; `rights-and-access.md`) and #4498 (four cloud-backed libraries never surveyed for commentary; `survey.box-libraries-commentary`) each have a line and no build step ahead of feature work. Options: (a) move them ahead of the milestone's feature issues; (b) leave the order as it is. Pick: (a) for #5906, (b) for the others until the claims question of #4953 is answered.
+
+### For the owner, from the Build order of 2026-12-05
+
+The milestone had 199 open issues on 2026-12-05. 162 are in a step of the Build order, 20 are under "To the manager"
+below, and these 17 have no step until the line is answered. Each line: the question, the options, the pick.
+
+7. **Lines 1, 3 and 4 above are still open, so their issues have no step.** #6246 (line 1: a duplicate of #6282);
+   #5149, #5152, #5153, #5156, #5157, #5158 and #5163 (line 3: recorded as built, not yet seen in the running app);
+   #5201 (line 4, the same). Options and picks are on those lines.
+8. **Three issues ask for a ruling and nothing can be built before it** (line 5, pick (a)). #5067: does a pass keep a
+   reading of its own (`source.pass.keeps-its-own-text`)? #5078: the engine's language fact is a name, so the BCP 47
+   clause of `source.lang.registries` cannot be met. #5115: the Inspector has a Combine button and the spec says the
+   Inspector does not edit. Options: (a) the manager brings the three with their options; (b) each waits for its
+   slice. Pick: (a). The other issues of line 5 (#5090, #5097, #5232, #4942, #4953, #3077) are in the step of their
+   slice, as line 5 picked.
+9. **#6518, two regions can share a hue.** The question, its options and the pick are line 1 of "For the owner" in
+   `segments-bar-and-display.md`; it changes Decision 6 of `segment-editor-crud.md`, so it has no step until answered.
+10. **#5328 is the issue of a DRAFT spec (`undeciphered-scripts.md`), not of a behaviour.** Options: (a) close it when
+    the spec is approved, its work being #5329 to #5339 and #5366 (Stage 12); (b) close it now, the spec being
+    written. Pick: (a).
+11. **Three issues belong to specs whose milestone is not on GitHub.** #5381 (a public research site;
+    `export/public-site.md`, milestone `public-site`), #5380 (the project gazetteer and name list;
+    `kg/project-gazetteer-and-names.md`, milestone `project-gazetteer-and-names`) and #5107 (merge proposals nobody is
+    offered; `kg/kg-entities-and-statements.md`, milestone `kg-entities-and-statements`). No line of this set names
+    them. Options: (a) make each milestone and move the issue there; (b) move #5381 to `export-pipeline` and #5380
+    and #5107 to `kg-enrichment`; (c) leave them here with no step. Pick: (a).
+
+### To the manager (2026-12-05)
+
+The worker that wrote the Build order had no GitHub access. These are the changes to issues it could not make.
+
+**Move off this milestone** (20). Each issue's open behaviour lines are all in a spec that declares another
+milestone, and that milestone is on GitHub; none has a step here.
+
+| To milestone | Issues | The spec that holds their lines |
+|---|---|---|
+| `iiif` | #5323, #5324, #5325, #5326, #5327, #5671, #3177 | `iiif.md` (#5323 is the spec's own issue) |
+| `remote-compute` | #5554, #5556, #5971, #5710 | `compute/distillation.md`, `compute/training-and-evaluation.md`, `compute/jobs-and-fine-tuning.md` |
+| `ai-settings` | #5641 | `ai/local-runtimes.md` |
+| `historical-text-normalization` | #5543 | `historical-text-normalization.md` |
+| `recipe-designer` | #6284, #6294, #5806 | `recipe-designer.md`, `wide-onboarding.md` |
+| `reader-view` | #5290, #5155 | `ui/reader-view.md` |
+| `Library View` | #5675, #5709 | `finding-documents.md` |
+
+**Close, once the owner has answered** (not before): #6246 as a duplicate of #6282 (line 1); #5149, #5152, #5153,
+#5156, #5157, #5158, #5163 and #5201 once each is seen in the running app (lines 3 and 4).
+
+**`builder milestone` reads at most 200 issues** (`milestone.list_issues`, `--limit 200`); the milestone had 199
+open. Past 200 the rest are not read and get neither a step nor a question.
