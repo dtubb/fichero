@@ -751,6 +751,8 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
     row.update(gui=gui, gui_why=why, gui_at=now)
     if gui is not None:
         GUI_PROOFS[host] = {"gui": gui, "gui_why": why, "gui_at": now}
+    if gui is False:  # #6589: a failed GUI proof is the runner's alert; it holds back the UI tests only, never the Swift unit tests
+        _rung_alert("gui-probe", f"{remote}: {why}: UI tests do not go there")
     if gui is None:
         since = (last or {}).get("gui_unknown_since") if (last or {}).get("gui", False) is None else None
         row["gui_unknown_since"] = since or now
@@ -3605,7 +3607,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
             return {**not_run(why), "held": why}
         hosts = left
     if not hosts:
-        why = "no build runner fits the Swift tests (no runner row with a usable GUI session, see the route row); never this Mac"
+        why = "no build runner fits the Swift tests (no runner row fit, see the route row); never this Mac"
         _rung_alert("swift-tests", why)
         return {**not_run(why), "held": why}
     if only and cfg.swift_test_target:

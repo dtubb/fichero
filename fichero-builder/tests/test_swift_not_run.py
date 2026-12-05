@@ -577,3 +577,34 @@ def test_a_runner_fault_benches_every_slot_of_its_machine_for_two_hours_and_a_ca
     assert check_tool.swift_canary(state, CANARY_CFG, "imac:~/g")["fit"] is True
     assert check_tool.swift_down()["down"] is True, "a benched machine's canary does not end the down fact"
     assert check_tool.swift_benched(time.time() + check_tool.SWIFT_BENCH_S) == {}, "after two hours one real run may go there again"
+
+
+def test_no_runner_with_a_gui_proof_still_routes_the_swift_unit_tests_to_the_least_loaded_runner(state, monkeypatch):
+    """#6589 (2026-12-05 15:34, builder-live 9e04881eb0: every row `gui: false`, train cancelled, swift-down set): the unit tests need no screen."""
+    journal.append("runner", **_row("imac:~/g", load=6.0, gui=False, gui_why="the GUI host cannot read its build tree"))
+    journal.append("runner", **_row("m4:~/g", load=1.0, gui=False, gui_why="launched but gave no answer of a screen"))
+    r = check_tool.routed(CFG, CFG.swift_tests, "swift-tests")
+    assert r.build_remote == "m4:~/g"
+    runs = []
+    _fake(monkeypatch, "Executed 4 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **", True, runs)
+    out = check_tool.swift_tests(state, r)
+    assert out["ok"] and not out.get("not_run") and runs and runs[0][0] == "m4:~/g"
+    assert check_tool.swift_down() is None
+
+
+def test_the_ui_tests_wait_for_a_runner_with_a_gui_proof(state):
+    journal.append("runner", **_row("imac:~/g", gui=False, gui_why="denied"))
+    journal.append("runner", **_row("m4:~/g", gui=False, gui_why="no screen"))
+    assert check_tool._build_hosts(check_tool.routed(CFG, CFG.swift_tests, "ui-smoke", gui=True)) == ()
+    journal.append("runner", **_row("imac:~/g", gui=True, gui_why="launched"))
+    assert check_tool._build_hosts(check_tool.routed(CFG, CFG.swift_tests, "ui-smoke", gui=True)) == ("imac:~/g",)
+
+
+def test_a_failed_gui_proof_is_a_runner_alert_and_sets_no_swift_down(state, monkeypatch):
+    out = {"text": b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1 0\ngui-launch 0 1 tree denied /x/y.swift\n"}
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 0, out["text"], b""))
+    row = _probe("imac:~/g")
+    assert row["gui"] is False
+    alerts = [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "rung-gui-probe"]
+    assert len(alerts) == 1 and "imac:~/g" in alerts[0]["what"]
+    assert check_tool.swift_down() is None
