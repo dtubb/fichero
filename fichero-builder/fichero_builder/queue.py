@@ -343,10 +343,10 @@ def worker_slots(root, lanes_n: int) -> int:
 
 def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], waits: list[str] | None = None, kind: str = "worker",
         hold: bool | None = None, pane: str = "", maintainer: bool | None = None, role: str = "", milestone: str = "",
-        batch: bool = False, alone: bool = False) -> str:
+        batch: bool = False, alone: bool = False, triage_only: bool = False) -> str:
     """A step at the end of its lane (made when new); a step the lane has already keeps its state. `milestone` is the lane's place in the work tree.
     `batch` (queue add): a brief naming one issue joins the lane's next queued step as a new part while that step has fewer than
-    [queue].batch_max issues; `alone` keeps it a step of its own. Returns the step it joined, or ''."""
+    [queue].batch_max issues; `alone` keeps it a step of its own; `triage_only` marks a step that writes no code, ticked before the lanes that do (_green_first). Returns the step it joined, or ''."""
     with journal.Lock("queue"):
         lanes = load()
         lane = next((x for x in lanes if x["id"] == lane_id), None)
@@ -381,7 +381,7 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
             journal.append("queue", lane=lane_id, step=target["step"], state="part-added", detail=f"part {n} (#{issues[0]}) joined from {step}")
             return target["step"]
         lane["steps"].append({"step": step, "brief": str(brief), "issues": list(issues), "waits": list(waits or []), "state": "queued",
-                              "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
+                              "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now(), **({"triage_only": True} if triage_only else {})})
         save(lanes)
     journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}")
     return ""
@@ -1545,6 +1545,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             reconcile_landed(procs, lane, s, r["head"], chains)  # owner 2026-11-14: an issue closes when it is done
         elif left:
             journal.append("queue", lane=lane["id"], step=s["step"], state="issue-open", detail=", ".join(left))
+        burn_landed(procs, lane, s, r["head"], chains)
         return True
     if r.get("kind") == "already-landed" and lane.get("kind") == "external":  # #6466 (run.loop-already-landed): every commit is on origin already; the step IS landed
         # a worker lane's step with no commits over origin is never landed (#6589 2026-11-20: catalogue-1): it falls to the block below
@@ -2623,6 +2624,29 @@ def reconcile_landed(procs: Procs, lane: dict, step: dict, head: str, chains: di
         t.start()
 
 
+def burn_landed(procs: Procs, lane: dict, step: dict, head: str, chains: dict | None) -> None:
+    """dev-workflows.tool.burn: a burn-<milestone> step landed: its verdicts are applied (the loop has the GitHub token, the worker has none), then
+    burn-<N+1> is queued while the milestone has open issues nobody holds. Off the queue's loop, like the reconcile; a failure is a row."""
+    from fichero_builder import burn
+    root = getattr(procs, "root", "")
+    if not root or not lane["id"].startswith(burn.PREFIX) or burn.step_n(step["step"]) is None:
+        return
+
+    def run_it():
+        try:
+            workroot = tomllib.loads((Path(root) / "harness.toml").read_text())["jail"]["workroot"]
+            burn.apply_step(lane, step, head, root=root, workroot=workroot)
+            burn.continue_lane(lane, step["step"], root=root, workroot=workroot)
+        except Exception as e:  # noqa: BLE001 - the step has landed; a broken burn follow-up is a row, never a crash
+            journal.append("burn", lane=lane["id"], step=step["step"], state="failed", detail=str(e)[:300])
+    if chains is None:
+        run_it()
+    else:
+        t = threading.Thread(target=run_it, name="burn-landed", daemon=True)
+        BUILDS.append(t)
+        t.start()
+
+
 RECONCILE = "issue-reconcile.last"  # when the nightly issue reconcile last started (epoch seconds)
 
 
@@ -3019,9 +3043,10 @@ def manage(lane: dict, procs: Procs) -> bool:
 
 
 def _green_first(lane: dict) -> int:
-    """#6506: a lane whose cursor step is a fresh `done` (a worker's or its own) ticks before one whose step an alert retried."""
+    """#6506: a lane whose cursor step is a fresh `done` (a worker's or its own) ticks before one whose step an alert retried;
+    a triage-only burn step (no code, cheap) ticks right after those."""
     s = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else None
-    return 0 if s and s["state"] == "done" and not s.get("retry_of") else 1
+    return 0 if s and s["state"] == "done" and not s.get("retry_of") else 1 if s and s.get("triage_only") else 2
 
 
 CLEAN_KEPT: dict = {}  # (lane, path) -> the reason last written, so a kept tree is one row, not one a tick
