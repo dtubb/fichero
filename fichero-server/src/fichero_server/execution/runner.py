@@ -300,7 +300,7 @@ def reader_key(workflow: Workflow, request: ExecuteWorkflowRequest) -> str:
 
     nodes = [[n.get("id"), n.get("tool"), n.get("config")] for n in workflow.nodes]
     raw = json.dumps([nodes, request.provider_override, request.model_override], sort_keys=True, default=str)
-    return hashlib.sha1(raw.encode()).hexdigest()  # noqa: S324 -- a comparison key, not a secret
+    return hashlib.sha1(raw.encode(), usedforsecurity=False).hexdigest()
 
 
 def live_run_reading(db_path: str, workflow_id: str, documents: list[str] | None, reader: str, *,

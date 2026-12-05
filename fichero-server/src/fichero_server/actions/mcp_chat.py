@@ -50,7 +50,7 @@ async def _chat_tools_by_server(unavailable: dict[str, str] | None = None) -> li
 
 
 def _hash8(text: str) -> str:
-    return hashlib.sha1(text.encode()).hexdigest()[:8]  # noqa: S324 - a name disambiguator, not security
+    return hashlib.sha1(text.encode(), usedforsecurity=False).hexdigest()[:8]
 
 
 def tool_key(server: str, tool: str) -> str:
