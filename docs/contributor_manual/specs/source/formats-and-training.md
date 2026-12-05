@@ -577,6 +577,10 @@ Each format (one import and one export behaviour each)
   real third-party TEI file is vendored (the one found was CC BY-NC-SA, which cannot go into this
   repository's history), so TEI is the one format whose reader is tested only against our own
   output — the weakness a real file exposed three times in PAGE XML.
+- `source.format.tei-kept-header-parsed-safely` — **[OK]** (#6806, 2026-11-27 audit) the `<teiHeader>` a TEI page was read with
+  and is written back with is parsed by the one `safe_parser` (no entities, no DTD, no network): a stored header that
+  declares an entity is reported as not written, never expanded and never a crash. *Test:*
+  `tests/unit/formats/test_tei.py::TestDialectsAHandWrittenFileStandsInFor::test_a_stored_header_with_an_external_entity_does_not_read_the_file`.
 - `source.format.mei-in` · `source.format.mei-out` **[GAP]** (#4945)
 - `source.format.w3c-in` · `source.format.w3c-out` **[GAP]** (#4946)
 - `source.format.hocr-in` · `source.format.hocr-out` — **[OK]** (→ #4944), pinned by
