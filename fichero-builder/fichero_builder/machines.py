@@ -125,22 +125,24 @@ def take(m: Machine, kind: str, what: str = "", train: bool = False, poll_s: flo
     n = _slots(m, kind)
     order = range(n) if train else range(n - 1, -1, -1)
     lk, mark = None, None
-    while lk is None:
-        with _decide(m):
-            if _room(m, kind):
-                for i in order:
-                    with contextlib.suppress(BlockingIOError):
-                        lk = journal.Lock(_slot(m, kind, i), wait=False, what=what).__enter__()
-                        break
-        if lk is None:
-            if mark is None:
-                journal.append("slot-wait", machine=m.name, kind=kind, what=what)
-                mark = _waiting_dir() / f"{os.getpid()}-{threading.get_ident()}.json"
-                mark.parent.mkdir(parents=True, exist_ok=True)
-                mark.write_text(json.dumps({"what": what, "kind": kind, "machine": m.name, "since": time.time(), "pid": os.getpid()}))
-            time.sleep(poll_s)
-    if mark is not None:
-        mark.unlink(missing_ok=True)
+    try:
+        while lk is None:
+            with _decide(m):
+                if _room(m, kind):
+                    for i in order:
+                        with contextlib.suppress(BlockingIOError):
+                            lk = journal.Lock(_slot(m, kind, i), wait=False, what=what).__enter__()
+                            break
+            if lk is None:
+                if mark is None:
+                    journal.append("slot-wait", machine=m.name, kind=kind, what=what)
+                    mark = _waiting_dir() / f"{os.getpid()}-{threading.get_ident()}.json"
+                    mark.parent.mkdir(parents=True, exist_ok=True)
+                    mark.write_text(json.dumps({"what": what, "kind": kind, "machine": m.name, "since": time.time(), "pid": os.getpid()}))
+                time.sleep(poll_s)
+    finally:
+        if mark is not None:
+            mark.unlink(missing_ok=True)
     try:
         yield i
     finally:
