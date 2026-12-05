@@ -3324,7 +3324,7 @@ def swift_probe_tick(root, cfg: Config, now: float | None = None) -> None:
     except ValueError:
         since = now
     if now - since >= SWIFT_DOWN_ALERT_S and last < since:
-        _rung_alert("swift-down", f"Swift has been down since {d.get('since')} ({d.get('runner')}: {d.get('reason', '')[:150]}) and no probe has run: app steps wait for it")
+        _rung_alert("swift-down", f"Swift has been down since {d.get('since')} ({d.get('runner')}: {d.get('reason', '')[:150]}) and no probe has run: steps wait for it")
     t = _PROBE_TICK[0]
     if now - last >= SWIFT_PROBE_S and not (t and t.is_alive()) and build_lock_free(cfg):
         _PROBE_TICK[0] = threading.Thread(target=swift_probe, args=(root, cfg), name="swift-probe-tick", daemon=True)
