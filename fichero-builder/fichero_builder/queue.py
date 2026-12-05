@@ -2359,6 +2359,27 @@ def check_stall(now: float | None = None) -> str | None:
     return aid
 
 
+def machines_tick(root, now: float | None = None) -> None:
+    """#6887 items 6/7, with `[machines]` entries that declare role in the pinned rules: what waits (the slot waiters and the `done`
+    steps waiting for a check, as check_stall counts them) goes into the minute's `capacity` row and, waited 10 min beside an idle
+    runner, an `idle-while-waiting` row. A rules file that does not read is count_slots' to say; here it writes nothing."""
+    from fichero_builder import machines
+    try:
+        ms = check_tool.load(check_tool.pinned_root(root)).machines
+    except (OSError, ValueError, TypeError, tomllib.TOMLDecodeError):
+        return None
+    if not ms:
+        return None
+    t = time.time() if now is None else now
+    waiting = [{"what": w.get("what", ""), "since": w.get("since", t), "why": f"waits for a {w.get('kind')} slot on {w.get('machine')}"}
+               for w in machines.waiting()]
+    waiting += [{"what": f"{x['id']}/{s['step']}", "since": s.get("entered_at", t), "why": "waits for a check"} for x in load()
+                for s in x["steps"] if s["state"] == "done" and not never_checked(x, s) and not s.get("train_cleared")]
+    machines.capacity(ms, check_tool.runner_rows(), len(waiting), t, os.getloadavg()[2])
+    machines.idle_while_waiting(ms, waiting, t)
+    return None
+
+
 def restart_loop(root, tick_s: float = 30.0) -> int:
     """The watchdog's one restart per silence: the stale loop (loop.pid) and its children are killed, a new `builder loop` starts
     detached from the checkout's package, and loop.pid names it. A wedged tick never recovers by itself (2026-11-02)."""
@@ -3959,6 +3980,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
             reload_rules(root)  # #6589
             follow_capacity(root, workers_n, count_slots(root))
             check_stall()  # after the probe: it reads the runners' rows
+            machines_tick(root)
             publish_all(root, out)  # #6851
         if heartbeat:  # after a reboot the lanes' sessions come back in new panes (run.loop-launchd)
             for m in repane():

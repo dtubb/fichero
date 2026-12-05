@@ -33,7 +33,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, journal, runner_prep, steps
+from fichero_builder import actions, budget, client, journal, machines as machines_, runner_prep, steps
 
 
 @dataclass(frozen=True)
@@ -126,6 +126,7 @@ class Config:
     actions: tuple = ()                 # [check].actions: rungs a GitHub Actions run of the batch head may supply ("unit", "guards"); () = all on the Macs
     actions_timeout_s: float = 1500     # how long to wait for that run before the rung runs on the Macs
     engine_repo: str = ""               # the engine-owned repository check and land judge from: outside every home dir, readable by the jailed user ("" = the caller names one)
+    machines: tuple = ()                # [machines] entries that declare `role` (machines.declared): placement, slots, admission; () = routed as before
 
 
 def newer_code_knows(root, keys: list[str]) -> str:
@@ -150,7 +151,7 @@ def load(root) -> Config:
         return Config()
     doc = tomllib.loads(f.read_text())
     c = doc.get("check", {})
-    if unknown := sorted(set(c) - {x.name for x in fields(Config)} - {"test_env"}):  # fail closed (review 3, spec item 2)
+    if unknown := sorted(set(c) - {x.name for x in fields(Config)} - {"test_env"} | ({"machines"} & set(c))):  # fail closed (review 3, spec item 2)
         raise ValueError(f"harness.toml [check]: unknown keys {unknown}" + newer_code_knows(root, unknown))
     if unknown := sorted(set(doc) - KNOWN_TABLES):
         # forward compatible (manager 2026-11-02: a [machines] table stopped the running loop): the loop and the rules file can
@@ -192,7 +193,8 @@ def load(root) -> Config:
         parallel=max(1, int(c.get("parallel", d.parallel))), auto=_auto_rules(c.get("auto", ())),
         reuse_fix_verdicts=bool(c.get("reuse_fix_verdicts", d.reuse_fix_verdicts)), slots_from_runners=bool(c.get("slots_from_runners", d.slots_from_runners)), slots_per_runner=int(c.get("slots_per_runner", d.slots_per_runner)),
         runner_max_load=float(c.get("runner_max_load", d.runner_max_load)), runner_min_free_ram_gb=float(c.get("runner_min_free_ram_gb", d.runner_min_free_ram_gb)),
-        parallel_builds=bool(c.get("parallel_builds", d.parallel_builds)), parallel_swap_gb=float(c.get("parallel_swap_gb", d.parallel_swap_gb)))
+        parallel_builds=bool(c.get("parallel_builds", d.parallel_builds)), parallel_swap_gb=float(c.get("parallel_swap_gb", d.parallel_swap_gb)),
+        machines=machines_.declared(doc))
 
 
 # speed batch 1 (manager 2026-11-03): narrow rule classes the ladder resolves without a person, each opted in by name in
@@ -828,7 +830,8 @@ def routed(cfg: Config, argv, kind: str, gui: bool = False) -> Config:
     (this Mac) only when the list names no runner, `[check].local_fallback` is on and this Mac's own row (`localhost:...`) says gui
     True. Nothing left: build_remote "" and no list, so swift_tests is NOT RUN (never red, never this Mac).
     2026-12-04: a runner is kept only on a GUI launch proof (`gui` True; unknown routes like False), and a proof older than
-    GUI_PROOF_S is launched again (one `runner` row) before the rung is placed."""
+    GUI_PROOF_S is launched again (one `runner` row) before the rung is placed.
+    local.throughput.this-mac-lands: with `[machines]` role entries "local" is never kept (the land Mac takes no Swift tests)."""
     if not cfg.build_remote:
         return cfg
     pick = route(argv, cfg, kind, busy=_owned(cfg), heavy_=True, otherwise=cfg.build_remote, gui=gui)
@@ -842,7 +845,7 @@ def routed(cfg: Config, argv, kind: str, gui: bool = False) -> Config:
             rows = runner_rows()
     if pick and rows.get(pick, {}).get("gui") is not True:
         pick = ""
-    here_ok = cfg.local_fallback and not any(h != "local" for h in listed) and any(
+    here_ok = not cfg.machines and cfg.local_fallback and not any(h != "local" for h in listed) and any(  # the land Mac: never
         k.startswith("localhost:") and r.get("gui") is True for k, r in rows.items())
 
     def keep(h: str) -> bool:
@@ -993,7 +996,8 @@ def _gate_python(cfg: Config, gate: str) -> str:
     return cfg.remote_python or f"{gate}/venv/bin/python"
 
 
-def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, remote: str = "") -> dict | None:
+def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, remote: str = "", workers: int | None = None,
+                slot: int | None = None) -> dict | None:
     """The same pytest command on [check].remote over the shipped tree: local paths become the copy's, the interpreter the
     remote's, the env the rung's own keys (a fresh base dir there). None when the remote cannot be reached: one alert row,
     and the caller runs it here (progress never waits on that machine). ponytail: the remote runs the tests unjailed as the
@@ -1008,14 +1012,16 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
     sub = lambda x: str(x).replace(str(root), rdir)  # noqa: E731
     cmd = [py if a == _py(cfg) else sub(a) for a in argv]
     env = {k: sub(v) for k, v in _env(root, cfg, extra).items() if k not in ("HOME", "PATH", "TERM", cfg.base_path_env)}
-    env[WORKERS_ENV] = f"runner-{cfg.pytest_runner_spare}" if cfg.pytest_runner_spare >= 0 else "0"  # cores minus spare, read there
+    env[WORKERS_ENV] = (str(workers) if workers is not None  # a declared machine's test_workers per slot (#6887)
+                        else f"runner-{cfg.pytest_runner_spare}" if cfg.pytest_runner_spare >= 0 else "0")  # cores minus spare, read there
     kv = " ".join(shlex.quote(f"{k}={v}") for k, v in env.items())
     bp = f'{cfg.base_path_env}="$B" ' if cfg.base_path_env else ""
     # ponytail: the runner's own TMPDIR is NOT passed through env -i: the M4's Dev Disk name holds spaces, and builder tests
     # build shell lines from unquoted tmp paths (38 red under a spaced TMPDIR, 2026-11-16; #6589 item 14). Quote them first.
     script = (f'cd {shlex.quote(sub(cwd or root))} && B=$(mktemp -d) && env -i HOME="$HOME" PATH=/usr/bin:/bin {kv} {bp}'
               f'{shlex.join(cmd)}; rc=$?; rm -rf "$B"; exit $rc')
-    script = _remote_heavy(py, f"{rdir.rsplit('/', 1)[0]}/heavy.lock", script)  # the iMac's own lock
+    lock = f"check-slot-{slot}.lock" if slot is not None else "heavy.lock"  # declared machines: the heavy lock is per check slot (#6887)
+    script = _remote_heavy(py, f"{rdir.rsplit('/', 1)[0]}/{lock}", script)
     r = run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], root, timeout_s, None, as_jail=False)
     if r["exit_code"] == 255:  # ssh's own failure, never pytest's
         return _remote_down(cfg, r["stderr_tail"][-200:], remote)
@@ -1068,6 +1074,8 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
     (manager 2026-11-03: the iMac was off and the tests went red on the jail user's own home); nothing is told to a lane about it."""
     if not remote:
         return _local(name, argv, root, timeout_s, cfg, extra, cwd, log)
+    if cfg.machines:
+        return _run_placed(name, argv, root, timeout_s, cfg, extra, cwd, log)
     # local.flow.one-router: a head rung asks the router first; base runs take the runners after the head run's (_runners_for_base)
     pick = "" if BASE_RUN[0] else route(argv, cfg, name, busy=_owned(cfg), heavy_=True, otherwise="slot order")
     if not BASE_RUN[0] and (head := HEAD_PICK.get(_KEY[0])) is not None and not head[0].is_set():
@@ -1096,6 +1104,51 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
                     RED_STOOD.add(_KEY[0])  # 2026-11-27 18:34-18:38: six retries in four minutes, every one red again
                 return again if again.get("ok") else res
     return res
+
+
+def _runner_history(now: float, window_s: float = machines_.SWAP_WINDOW_S) -> list:
+    """The journal's `runner` rows of the last `window_s` seconds, each with its `at` (the swap trend machines.place reads)."""
+    out = []
+    for r in reversed(journal.read_cached(markers=(b'"event": "runner"',))):  # newest first: stop at the first row out of the window
+        if r.get("event") == "runner" and r.get("runner"):
+            at = time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))
+            if now - at > window_s:
+                break
+            out.append({**r, "at": at})
+    out.reverse()
+    return out
+
+
+def _land_load(cfg: Config) -> float | None:
+    """This (the land) Mac's 15-minute load per declared core. ponytail: the spec reads 10 min; getloadavg gives 1, 5 and 15."""
+    land = next((m for m in cfg.machines if m.role == "land"), None)
+    return os.getloadavg()[2] / max(1, land.cores) if land else None
+
+
+def _run_placed(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, log=None) -> dict:
+    """An engine pytest rung with declared machines (#6887): machines.place picks the machine, one `route` row says where and why,
+    the rung holds one check slot there and runs on that slot's gate dir with the machine's test_workers. No machine admitted: NOT
+    RUN with the reasons, never a red and never this Mac. A runner that does not answer is left out and the rung placed again."""
+    exclude: tuple = ()
+    while True:
+        now = time.time()
+        m, why = machines_.place(cfg.machines, runner_rows(), "check", now, history=_runner_history(now), exclude=exclude,
+                                 land_load=_land_load(cfg))
+        journal.append("route", kind=name, cmd=shlex.join(map(str, argv))[:300], heavy=True, gui=False,
+                       where=m.name if m else "not run", why=why[:300])
+        if m is None:
+            return {**not_configured(name, why), "name": name}
+        with machines_.take(m, "check", what=f"{_KEY[0]} {name}") as i:
+            if m.role == "land":
+                return _local(name, argv, root, timeout_s, replace(cfg, pytest_workers=m.test_workers), extra, cwd, log)
+            gates = [r for r in _runners(cfg) if r.partition(":")[0] == m.ssh]
+            if not gates:
+                return {**not_configured(name, f"no [check].remote gate dir on {m.ssh}"), "name": name}
+            res = _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, remote=gates[i % len(gates)], workers=m.test_workers,
+                              slot=i)
+        if res is not None:
+            return res
+        exclude = (*exclude, m.name)
 
 
 NAMES_A_TEST = re.compile(r"::test_|\bFAILED\b")
@@ -1729,11 +1782,42 @@ def _build_both(root, changed: list[str], cfg: Config) -> dict:
 def _build_one(root, changed: list[str], cfg: Config, cmd: tuple, name: str, local: tuple = ()) -> dict:
     """`cmd` on a runner; `local` (default `cmd`) when it runs here: the train's build-for-testing command has a relative derived dir and no
     package flag, which only a runner build rewrites."""
+    if cfg.machines:
+        return _build_placed(root, cfg, cmd, name)
     for i, h in enumerate(_build_hosts(cfg)):  # the first runner is the router's pick (local.flow.one-router); a failover follows the list
         c = replace(cfg, build_remote=h)
         if h != "local" and (r := _remote_build(root, routed(c, cmd, name) if i == 0 else c, cmd, name)) is not None and not r.get("remote_env_red"):
             return r  # an env-red there (not the code's) builds here, as before
     return _build_locked(root, changed, cfg, local or cmd, name)  # ponytail: the remote down under the owner's hold waits here, holding its slot
+
+
+def _build_placed(root, cfg: Config, cmd: tuple, name: str) -> dict:
+    """A build with declared machines (#6887, .one-heavy-per-machine): machines.place picks a runner (never the land Mac), one `route`
+    row says where and why, the build holds one build slot there (the train tries slot 0 first) and runs on that slot's gate dir under
+    that slot's remote lock. No runner admitted: NOT RUN with the reasons, never this Mac and never a red. A runner that does not
+    answer, or env-reds, is left out and the build placed again.
+    ponytail: _remote_build still holds this Mac's build_lock across the remote compile (one stable tree here), so builds stay serial
+    from this Mac until the stable tree is one per slot."""
+    exclude: tuple = ()
+    while True:
+        now = time.time()
+        m, why = machines_.place(cfg.machines, runner_rows(), "build", now, history=_runner_history(now), exclude=exclude)
+        journal.append("route", kind=name, cmd=shlex.join(map(str, cmd))[:300], heavy=True, gui=False,
+                       where=m.name if m else "not run", why=why[:300])
+        if m is None:
+            return {**not_configured(name, why), "name": name}
+        gates = [r for r in _runners(cfg) if r.partition(":")[0] == m.ssh]
+        if not gates:
+            return {**not_configured(name, f"no [check].remote gate dir on {m.ssh}"), "name": name}
+        with machines_.take(m, "build", what=f"{_KEY[0]} {name}", train=str(_KEY[0]).startswith("train ")) as i:
+            BUILD_SLOT[0] = i
+            try:
+                r = _remote_build(root, replace(cfg, build_remote=gates[i % len(gates)]), cmd, name)
+            finally:
+                BUILD_SLOT[0] = None
+        if r is not None and not r.get("remote_env_red"):
+            return r
+        exclude = (*exclude, m.name)
 
 
 def _remote_arg(path: str) -> str:
@@ -1885,7 +1969,8 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     shared = name in SHARED_DERIVED and not keep_git
     if shared and (name == "ui" or b[-1] in ("build", "build-for-testing", "test")):  # the products of an earlier build-for-testing change
         _built_set(cfg.build_remote, None)
-    lock = "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock"  # side by side: the iOS compile has its own lock file
+    lock = (f"build-slot-{BUILD_SLOT[0]}.lock" if BUILD_SLOT[0] is not None  # declared machines: the heavy lock is per build slot (#6887)
+            else "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock")  # side by side: the iOS compile has its own lock file
     script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}")
     log = journal.STATE / "build-logs" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{host}.log"
     r = run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], src, timeout_s or cfg.build_timeout_s, None,
@@ -2508,6 +2593,7 @@ _KEY = _PerThread("")  # the running ladder's key, for its rung rows
 HELD: set = set()  # the ladder slots held in this process now (work.ladder_slot adds and removes them): whose runner is busy
 HEAD_PICK: dict = {}  # ladder key -> [Event, runner]: red-on-base's head run's runner, set once it is chosen; the base runs put it last
 RED_STOOD: set = set()  # ladder keys whose retried red stood on another runner: the reds are the code's, so no more retries in that ladder
+BUILD_SLOT = _PerThread(None)  # the declared-machines build slot this thread holds (_build_placed): its remote lock file is that slot's
 SLOT = _PerThread(0)  # this thread's ladder slot (0 = `ladder`, 1 = `ladder-2`, ...): its first runner (_runners_for_slot); work.ladder_slot sets it
 REUSE = _PerThread(None)  # {rung name: its green row} from the SAME head, base and pinned copy: an approve resumes there, it does not start over
 
@@ -3570,14 +3656,40 @@ def rung_not_run(r: dict) -> bool:
 CHEAP_RUNGS = ("ready", "guards", "contract-current", "since-guards")  # independent of each other and of the tests: all report in one pass; `unit` is not one: it pushes the head to GitHub, so only a ladder green so far (security included) reaches it
 
 
-def ladder(rungs: list) -> dict:
+def _carried(fn):
+    """`fn` for another thread, with this thread's value of every _PerThread (the ladder's key, slot, skips, reuse ...) and its
+    set of shipped remote copies, so the ladder's `_drop_remote` removes the copies `fn` ships."""
+    state = [(p, p[0]) for p in globals().values() if isinstance(p, _PerThread)]
+    shipped = _MINE_ROOTS()
+
+    def run():
+        for p, v in state:
+            p[0] = v
+        _MINE.roots = shipped
+        return fn()
+    return run
+
+
+def ladder(rungs: list, together: tuple = ()) -> dict:
     """Run (name, callable) rungs in order. A red stops the ladder, except that the cheap independent rungs (CHEAP_RUNGS) that
     follow a red cheap rung still run, so the worker gets every one of their findings in one fix brief (throughput review
     2026-11-24: 14 of 58 check reds were a later rung failing after the worker fixed an earlier one). `failed` is the first red,
-    `also_failed` the other cheap reds."""
+    `also_failed` the other cheap reds. `together` (dev-workflows.pool.parallel-gate, #6887): at the first of these rungs that runs,
+    the later ones (not skipped, not reused) start on their own threads and are joined at their turn; a red that stops the ladder
+    drops their results (the ladder still waits for them: they work in its tree)."""
+    pool = ThreadPoolExecutor(max_workers=len(together)) if together else None
+    try:
+        return _ladder(rungs, together, pool)
+    finally:
+        if pool:
+            pool.shutdown(wait=True)
+
+
+def _ladder(rungs: list, together: tuple, pool) -> dict:
     out = []
     reds: list[str] = []
-    for name, fn in rungs:
+    ahead: dict = {}  # name -> (start time, future) of a together-rung started early
+    for at, (name, fn) in enumerate(rungs):
         if reds and name not in CHEAP_RUNGS:
             continue
         if name in SKIP_RUNGS[0]:
@@ -3592,9 +3704,18 @@ def ladder(rungs: list) -> dict:
                 if name not in CHEAP_RUNGS:
                     break
             continue
-        ACTIVITY(kind="check", key=_KEY[0], state="rung-start", rung=name, load=_load())
-        t0 = time.time()
-        r = {"name": name, **fn()}
+        if pool and name in together and name not in ahead:
+            for n, f in rungs[at + 1:]:
+                if n in together and n not in SKIP_RUNGS[0] and (REUSE[0] or {}).get(n) is None:
+                    ACTIVITY(kind="check", key=_KEY[0], state="rung-start", rung=n, load=_load())
+                    ahead[n] = (time.time(), pool.submit(_carried(f)))
+        if name in ahead:
+            t0, pending = ahead.pop(name)
+            r = {"name": name, **pending.result()}
+        else:
+            ACTIVITY(kind="check", key=_KEY[0], state="rung-start", rung=name, load=_load())
+            t0 = time.time()
+            r = {"name": name, **fn()}
         # every rung row: its own wall time and the machine's load at its start and end (manager 2026-11-04: the ladder-time report
         # had no load and no wall time for the multi-result rungs)
         ACTIVITY(kind="check", key=_KEY[0], state="rung", rung=name, ok=bool(r.get("ok")), not_run=rung_not_run(r), seconds=r.get("seconds"),
@@ -4029,17 +4150,40 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
     tree = _scratch_tree(root, head, pinned, cfg, data_from_head=tuple(guard_data), stricter_from_head=stricter, since=since)
     own = _scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=since)  # the pytest rungs: head as it will land; a runner makes its own
     rebuilt = []
+    busy = {"running": 0, "remaking": False}  # together rungs share the trees: remake waits for the other rung to leave them
+    cond = threading.Condition()
 
     def remake():
         nonlocal tree, own
-        drop_tree(root, tree)
-        drop_tree(root, own)
-        tree = _scratch_tree(root, head, pinned, cfg, data_from_head=tuple(guard_data), stricter_from_head=stricter, since=since)
-        own = _scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=since)
-        seen.pop("security", None)  # the scan of the old tree is not reused
+        with cond:
+            busy["remaking"] = True
+            cond.wait_for(lambda: busy["running"] == 0)
+        try:
+            drop_tree(root, tree)
+            drop_tree(root, own)
+            tree = _scratch_tree(root, head, pinned, cfg, data_from_head=tuple(guard_data), stricter_from_head=stricter, since=since)
+            own = _scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=since)
+            seen.pop("security", None)  # the scan of the old tree is not reused
+        finally:
+            with cond:
+                busy["remaking"] = False
+                cond.notify_all()
+
+    def counted(fn):
+        def run():
+            with cond:
+                cond.wait_for(lambda: not busy["remaking"])
+                busy["running"] += 1
+            try:
+                return fn()
+            finally:
+                with cond:
+                    busy["running"] -= 1
+                    cond.notify_all()
+        return run
 
     def once_more(name, fn):  # the lambdas read the new trees
-        return lambda: rebuild_once(rebuilt, name, fn, remake, head)
+        return lambda: rebuild_once(rebuilt, name, counted(fn), remake, head)
     try:
         ok_pin = {"name": "pinned-checks", "argv": [], "exit_code": 0, "ok": True, "timed_out": False, "seconds": 0,
                   "stdout_tail": (noted + "\n" if noted else "") + f"checks from the pinned copy over {head}", "stderr_tail": ""}
@@ -4073,7 +4217,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             ("build", lambda: build(tree, build_names(root, since, head), cfg)),
             ("ui", lambda: ui(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
             ("perf", lambda: perf(tree, since, [f for _s, _m, f in _changes(root, since, head)], cfg)),
-        ], cfg, lambda: tree)])
+        ], cfg, lambda: tree)], together=("red-on-base", "guards") if cfg.machines else ())  # declared machines: on different slots at once (#6887)
     finally:
         drop_tree(root, tree)
         drop_tree(root, own)
