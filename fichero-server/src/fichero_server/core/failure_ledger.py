@@ -97,7 +97,7 @@ def degraded(now: float | None = None) -> list[Degraded]:
     now = time.time() if now is None else now
     with _LOCK:
         return [
-            Degraded(hashlib.sha1(key.encode()).hexdigest()[:12], e.area, _reason(e), e.count, time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(e.first_at)))
+            Degraded(hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()[:12], e.area, _reason(e), e.count, time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(e.first_at)))
             for key, e in list(_ENTRIES.items())  # a snapshot: a re-entrant note() may add a key mid-loop
             if e.tripped and now - e.last_at <= QUIET_S
         ]

@@ -84,10 +84,10 @@ def folders_below(db: Any, folder_id: str) -> list[Any]:
 
 def coverage(leaves: list[Any]) -> str:
     """A digest of what a folder covers: each node under it and its reading, so any added or changed page changes it."""
-    h = hashlib.sha1()
+    h = hashlib.sha1(usedforsecurity=False)
     for doc in sorted(leaves, key=lambda d: d.id):
         h.update(doc.id.encode())
-        h.update(hashlib.sha1((doc.page_content or "").encode()).digest())
+        h.update(hashlib.sha1((doc.page_content or "").encode(), usedforsecurity=False).digest())
     return h.hexdigest()
 
 
@@ -200,7 +200,7 @@ def _read_the_trees(db: Any, folder_ids: list[str], memo: dict) -> None:
                     under[c.parent_id][0].append(c.id)
                 else:
                     text = c.page_content or ""
-                    under[c.parent_id][1].append((c.id, hashlib.sha1(text.encode()).digest(), bool(text.strip())))
+                    under[c.parent_id][1].append((c.id, hashlib.sha1(text.encode(), usedforsecurity=False).digest(), bool(text.strip())))
         level = [c for f in level for c in under[f][0] if c not in under]
     described = memo.setdefault("catalogue_described", {})
     wanted = [f for f in under if f not in described]
@@ -221,7 +221,7 @@ def _folder_state(db: Any, folder_id: str, memo: dict) -> str | None:
         pages += own
     old = memo["catalogue_described"][folder_id]
     if old is not None:
-        h = hashlib.sha1()
+        h = hashlib.sha1(usedforsecurity=False)
         for page, digest, _ in sorted(pages):
             h.update(page.encode())
             h.update(digest)
