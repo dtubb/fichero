@@ -117,7 +117,7 @@ Every open line names its test, and none of the test files exists yet unless the
   Test: `test_check_engine_openssl_floor.py` in `fichero-server/tests/unit/scripts/`.
 - `crypto.tls.engine-negotiates-hybrid` [OK] (#7213) — the engine, as server and as client, completes a TLS 1.3
   handshake when both ends are limited to X25519MLKEM768. On an OpenSSL without it the test fails; it is never
-  skipped. Test: `test_tls_hybrid_key_exchange.py` in `fichero-server/tests/integration/` (on the dev venv's OpenSSL 3.5;
+  skipped. Test: `fichero-server/tests/integration/test_tls_hybrid_key_exchange.py` (on the dev venv's OpenSSL 3.5;
   the shipped bundle is still on 3.0.16 until `crypto.tls.engine-openssl-floor` is met). Its peer is the openssl CLI 3.5 or newer,
   skipped with a stated reason when absent; the version case in the same file never skips.
 - `crypto.tls.sharing-reports-key-exchange` [PARTIAL] (#7213) — the sharing report and Settings › Sharing say, for each
@@ -137,8 +137,8 @@ Every open line names its test, and none of the test files exists yet unless the
   with SHA-384. A host that already has P-256 material keeps working unchanged until it is rotated
   (`crypto.cert.rotation-with-pin-rollover`); nothing is regenerated on upgrade, because that would break every
   recorded pin (`sharing.certificate-pinned`, `source/sharing-two-macs.md`). Tests:
-  `test_remote_access_tls_p384.py` in `fichero-server/tests/unit/security/`; the CLI pin path
-  `fichero-cli/tests/test_pairing_pins_a_p384_host.py`; the app pin path `RemoteCertificatePinningP384Tests.swift`.
+  `fichero-server/tests/unit/security/test_remote_access_tls_p384.py`; the CLI pin path
+  `fichero-cli/tests/test_pairing_pins_a_p384_host.py`; the app pin path `fichero/Tests/Unit/general/Transport/RemoteCertificatePinningP384Tests.swift`.
 - `crypto.cert.rotation-with-pin-rollover` [GAP] (#7214) — the host replaces its certificate key on request. Before
   it does, it announces the next pin over the signed-in connection; for a stated window a device accepts the old pin
   or the next one, and after the window only the new one. A device that was away for the whole window is told to
