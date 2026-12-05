@@ -3256,6 +3256,16 @@ after its one retry on another runner, as held: none is sent back. A train whose
   phase's `planned` milestones are listed as notes. The ETA's groups are its phases once it reads. PyYAML is an optional
   dependency (`roadmap`), imported lazily; without it the verb refuses with a `roadmap` row. Tests:
   `fichero-builder/tests/test_roadmap.py`.
+- `local.roadmap.strict-check` [OK] (owner 2026-12-03, one system step 1) (`roadmap.py` `gaps`) — `builder roadmap check` also reports
+  the chain roadmap phase → build-order milestone → spec → spec behaviour → GitHub issue → queue lane as a number per kind
+  (`--json` gives `counts`, the rows behind them and `unjudged`; each run writes a `roadmap`/`gaps` journal row with the counts, so the
+  console can show them shrinking): `spec-no-milestone` (no `> Milestone:` line or one build-order.md does not name, and not a
+  `Spec:`/`Also:` path there), `milestone-no-phase`, `milestone-not-on-github`, `milestone-planned-only` (a phase's `planned:` names,
+  counted, no longer a note), `issue-no-milestone`, `issue-no-behaviour` (an open issue no behaviour bullet owns; ops buckets owe none),
+  `behaviour-no-issue` (a `[GAP]`/`[BROKEN]` bullet naming no issue) and `phase-milestone-no-lane` (the current phase's milestone with
+  no queue lane by its id, slug or `milestone`, and not in the phase's `lane_ids`). It never refuses work: the gap counts change no exit
+  code; a source that cannot be read (GitHub, the queue) is named unjudged and its kinds count nothing. Test:
+  `fichero-builder/tests/test_roadmap.py`.
 - `local.loop.feed-by-phase` [OK] (master plan section 10 step 4) — with `[loop].from_roadmap`, the feed (`[loop].feed_milestones`)
   takes only the current phase's milestones, in build-order, each as its own lane (`builder milestone --enqueue`'s plan, 3 to 5
   issues a step), and those lanes are ticked. One slot rotates (owner 2026-11-28) through `roadmap.yaml`'s `rotate:` lanes
