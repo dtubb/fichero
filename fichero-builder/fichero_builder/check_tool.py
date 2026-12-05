@@ -2831,7 +2831,7 @@ def ui(root, changed: list[str], cfg: Config) -> dict:
     return {"ok": r["ok"] or not enforce, "skipped": False, "enforced": enforce, "stdout_tail": "\n".join(lines), "stderr_tail": "", "results": [row]}
 
 
-def ui_smoke(root, cfg: Config, timeout_s: float | None = None) -> dict:
+def ui_smoke(root, cfg: Config, timeout_s: float | None = None, only: tuple | list = ()) -> dict:
     """#7205: the train's UI smoke set, `[check].ui_smoke` as `-only-testing:` on a runner whose ssh user's console is unlocked
     (`routed(gui=True)`). No such runner, or a run that executed no case, is NOT RUN with `held`: never green. A launch that could not
     start the tests is tried once more; a red is red. The whole rung, retry included, stays inside `[check].ui_smoke_budget_s`."""
@@ -2851,7 +2851,8 @@ def ui_smoke(root, cfg: Config, timeout_s: float | None = None) -> dict:
         _rung_alert("ui-smoke", why)
         return not_run(why, held=True)
     host = hosts[0]
-    argv = (*cfg.build[:-1], *(f"-only-testing:{t}" for t in cfg.ui_smoke), "test")
+    ids = tuple(t for t in cfg.ui_smoke if any(t.rpartition("/")[2] in o for o in only)) or cfg.ui_smoke  # a search runs the suites of the failing cases
+    argv = (*cfg.build[:-1], *(f"-only-testing:{t}" for t in ids), "test")
     t0, budget = time.time(), float(min(cfg.ui_smoke_budget_s, timeout_s or cfg.ui_smoke_budget_s))
     said = ""
     for attempt in (1, 2):

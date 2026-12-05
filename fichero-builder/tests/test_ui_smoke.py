@@ -2,6 +2,7 @@
 unlocked (check_tool.routed gui=True); no such runner is NOT RUN (held, never green); one retry for a flaky launch."""
 from __future__ import annotations
 
+import subprocess
 from dataclasses import replace
 
 import pytest
@@ -107,3 +108,48 @@ def test_a_ui_smoke_red_searches_the_swift_steps_alone_never_by_prefix_and_none_
     seen.clear()
     r = run(lambda cand: cand == "a+b+c")  # only together
     assert not r.back and r.result == "unresolved" and not any("prefix" in b for b in r.bisect) and "a" not in [c for n, c in seen if n == "ui-smoke"]
+
+
+def _train_rung(tmp_path, monkeypatch, calls, base_failing, cand_failing=("UI.A/testB",)):
+    """The real train rung over a fake ui_smoke: red on the candidate, and on the base with `base_failing`."""
+    r = tmp_path / "r"
+    r.mkdir(parents=True)
+
+    def g(*a):
+        return subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()
+    (r / "harness.toml").write_text('[check]\nui_smoke = ["FicheroUITests/A"]\nbuild_remote = "imac:~/g"\n')
+    g("init", "-q", "-b", "integration")
+    g("add", ".")
+    g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    pinned = tmp_path / "pinned"
+    subprocess.run(["git", "clone", "-q", str(r), str(pinned)], check=True)
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+
+    def smoke(tree, cfg, timeout_s=None, only=()):
+        calls.append(tuple(only))
+        failing = list(cand_failing if len(calls) == 1 else base_failing)
+        return {"ok": not failing, "skipped": False, "stdout_tail": "RED: ui-smoke", "stderr_tail": "", "results": [], "failing": failing}
+    monkeypatch.setattr(check_tool, "ui_smoke", smoke)
+    return train.real_runners(r, "integration", str(pinned), "t-1", base=base)[1], base
+
+
+def test_a_ui_smoke_case_red_on_the_base_too_holds_the_train_and_a_green_base_leaves_the_red(tmp_path, monkeypatch):
+    calls = []
+    rung, base = _train_rung(tmp_path, monkeypatch, calls, ["UI.A/testB", "UI.C/testD"])
+    ok, said = rung("ui-smoke", base)
+    assert ok is None and "red on the base" in said and "no step is sent back" in said and len(calls) == 2
+    assert rung.facts.last.get("base_red") is True, "the train reads it as a BaseRed"
+    calls.clear()
+    rung, base = _train_rung(tmp_path / "2", monkeypatch, calls, [])
+    assert rung("ui-smoke", base)[0] is False and len(calls) == 2
+    calls.clear()
+    rung, base = _train_rung(tmp_path / "3", monkeypatch, calls, ["UI.Z/testZ"])
+    assert rung("ui-smoke", base)[0] is False, "the base's red is another case: the candidate's red stands"
+
+
+def test_a_search_run_of_ui_smoke_covers_only_the_suites_of_the_failing_cases(state, monkeypatch):
+    runs = []
+    _fake(monkeypatch, [(True, GREEN)], runs)
+    check_tool.ui_smoke(state, CFG, 900, ["FicheroUITests.SidebarRenameUITests/testX"])
+    assert [a for a in runs[0][1] if a.startswith("-only-testing:")] == ["-only-testing:FicheroUITests/SidebarRenameUITests"]
