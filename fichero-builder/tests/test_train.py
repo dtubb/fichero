@@ -1334,3 +1334,54 @@ def test_with_the_key_off_the_python_rungs_run_one_after_another():
     res = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: ["guards", "whole-tests", "unit"], tid="t")
     assert res.result == "green" and peak[0] == 1
     assert train.load({}).python_at_once is False and train.load({"train": {"python_at_once": True}}).python_at_once is True
+
+
+def _whole_tests_world(fail_times):
+    """whole-tests is red `fail_times` times on the full candidate (naming one timing case), green for the case alone."""
+    state = {"full": 0}
+
+    def rung(name, cand, only=()):
+        if name == "whole-tests" and "+" in cand:  # the full candidate, not one step alone
+            state["full"] += 1
+            if state["full"] <= fail_times:
+                return False, "RED: 1 case(s)\nfailing: tests/test_history_index.py::test_quick\n"
+        return True, "ok"
+    return rung
+
+
+def _run_whole(rung, touching=True):
+    return train.run_train([{"key": "l/a", "head": "a"}, {"key": "l/b", "head": "b"}], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                           rungs_for=lambda hs: ["whole-tests"], tid="t3", touches_swift=lambda h: False, touches=lambda n, h, new: touching)
+
+
+def test_a_whole_tests_red_no_step_causes_alone_is_run_once_more_and_lands_with_one_flaky_row(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    r = _run_whole(_whole_tests_world(1))
+    assert r.result == "green" and r.landed == ["l/a", "l/b"] and not r.back
+    rows = [x for x in journal.read() if x.get("event") == "flaky"]
+    assert len(rows) == 1 and rows[0]["cases"] == ["tests/test_history_index.py::test_quick"] and rows[0]["rung"] == "whole-tests"
+    assert train.flaky_seen([]) == set(), "a pytest case is not put in the Swift base-red memory"
+
+
+def test_a_whole_tests_red_that_fails_twice_is_not_flaky(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    r = _run_whole(_whole_tests_world(2), touching=False)
+    assert r.result == "unresolved" and not r.landed and not [x for x in journal.read() if x.get("event") == "flaky"]
+
+
+def test_a_red_row_tail_lists_every_failed_case_capped_at_twenty():
+    out = "RED\nfailing: " + ", ".join(f"t.py::c{i:02d}" for i in range(25)) + "\n" + "x" * 3000
+    row = train._row(lambda *a: None, "whole-tests", False, out, 1.0, "train", "c")
+    assert row["tail"].startswith("failing: t.py::c00") and "t.py::c19" in row["tail"] and "c20" not in row["tail"].split("\n")[0]
+    assert "(+5 more)" in row["tail"]
+
+
+def test_a_red_that_named_every_culprit_and_landed_the_rest_keeps_the_size(tmp_path):
+    cfg = train.Cfg(max_steps=6)
+    assert train.next_size(4, "red-landed", cfg) == 4 and train.next_size(4, "unresolved", cfg) == 2
+    assert train.next_size(4, "timeout", cfg) == 2 and train.next_size(4, "green", cfg) == 6
+    landed = train.Result(id="t", result="red", landed=["l/a"], back={"l/b": {}})
+    assert train.verdict(landed) == "red-landed" and train.size_after(4, landed, cfg) == 4
+    assert train.verdict(train.Result(id="t", result="red", back={"l/b": {}})) == "red" and train.verdict(train.Result(id="t", result="unresolved")) == "unresolved"

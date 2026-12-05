@@ -3525,7 +3525,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     base_tid = ""
     if first:  # local.train.second-train-on-the-first: one more, on the running train's candidate, only when the trains are mostly green
         if (TRAIN[0].overlap < 2 or (SECOND.get("thread") and SECOND["thread"].is_alive()) or not (cand := train.CAND.get(FIRST_TID[0]))
-                or sum(1 for r in _mem(FIRST_AREA[0])[1][-5:] if r in ("green", "conflict")) < 4 or not procs.build_free()):
+                or sum(1 for r in _mem(FIRST_AREA[0])[1][-5:] if r in ("green", "conflict", "red-landed")) < 4 or not procs.build_free()):
             return
         base_tid = FIRST_TID[0]
     with journal.Lock("queue"):
@@ -3595,7 +3595,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         # Swift NOT RUN says nothing about the size (dev-workflows.check.swift-tests-command)
         if res.result not in train.NO_VERDICT and not res.aside and not config_error:  # the loop's own rules error says nothing about the steps
             sizes, recent = _mem(area)
-            recent.append(res.result)
+            recent.append(train.verdict(res))
             del recent[:-5]
             sizes[0] = train.size_after(size, res, TRAIN[0])
             _train_memory(save_it=True)
