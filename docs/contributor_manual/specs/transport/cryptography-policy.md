@@ -128,11 +128,12 @@ Every open line names its test, and none of the test files exists yet unless the
 
 ### The sharing certificate
 
-- `crypto.cert.new-hosts-p384` [GAP] (#7214) — a sharing certificate made for a host that has none is P-384, signed
+- `crypto.cert.new-hosts-p384` [OK] (#7214) — a sharing certificate made for a host that has none is P-384, signed
   with SHA-384. A host that already has P-256 material keeps working unchanged until it is rotated
   (`crypto.cert.rotation-with-pin-rollover`); nothing is regenerated on upgrade, because that would break every
-  recorded pin (`sharing.certificate-pinned`, `source/sharing-two-macs.md`). Test (to write):
-  `test_remote_access_tls_p384.py` in `fichero-server/tests/unit/security/`.
+  recorded pin (`sharing.certificate-pinned`, `source/sharing-two-macs.md`). Tests:
+  `test_remote_access_tls_p384.py` in `fichero-server/tests/unit/security/`; the CLI pin path
+  `fichero-cli/tests/test_pairing_pins_a_p384_host.py`; the app pin path `RemoteCertificatePinningP384Tests.swift`.
 - `crypto.cert.rotation-with-pin-rollover` [GAP] (#7214) — the host replaces its certificate key on request. Before
   it does, it announces the next pin over the signed-in connection; for a stated window a device accepts the old pin
   or the next one, and after the window only the new one. A device that was away for the whole window is told to
@@ -332,7 +333,7 @@ lines name, in the spec given.
 
 #### Step 1.3 — a new host's certificate is P-384 (#7214)
 - Behaviours: `crypto.cert.new-hosts-p384`
-- Tests: fichero-server/tests/unit/security/ test_remote_access_tls_p384 (to write)
+- Tests: fichero-server/tests/unit/security/ test_remote_access_tls_p384
 - Size: S
 
 #### Step 1.4 — the sharing report says which exchange each device used (#7214)
