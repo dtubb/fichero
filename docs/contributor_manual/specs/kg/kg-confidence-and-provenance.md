@@ -475,12 +475,14 @@ paid model was used).
   `_external_authority_candidates`); the geocoder asks the outside service only behind the same
   egress check (`media/geo.py`). *Test:*
   `fichero-server/tests/unit/security/test_external_authority_reconciliation.py`.
-- `kg.authority.per-type-and-per-source-consent` — **[GAP]** (#4757, #4758) the opt-in is per
+- `kg.authority.per-type-and-per-source-consent` — **[PARTIAL]** (#4757, #4758) the opt-in is per
   authority and per name type (a project may look places up and never people: a name in a
   private archive is itself sensitive), a candidate is only offered from an authority that
   holds that type (a person is never matched to a place record), and the run summary says what
-  was sent where. Today one switch covers all, and `_external_authority_candidates` compares
-  names with no regard to type.
+  was sent where. Built: `_external_authority_candidates` skips a snapshot whose own `type`
+  (`place`, `geographic`, `personal`, `corporate`) is not the entity's type; a snapshot with
+  another or no type is still offered. Not built: the opt-in is still one switch for all, and
+  the run summary. *Test:* `fichero-server/tests/unit/api/test_gazetteer_candidates.py`.
 - `kg.authority.fetchers` — **[PARTIAL]** (#5123) built: search of Wikidata, VIAF and the
   Library of Congress into `AuthoritySnapshot` rows; Wikidata statements by SPARQL or JSON-LD
   (`knowledge/wikidata_enrich.py`). Not built: any fetcher for GeoNames, Getty TGN, Pleiades or

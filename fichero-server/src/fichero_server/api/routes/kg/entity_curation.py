@@ -925,6 +925,15 @@ class CandidatePair(BaseModel):
 #: than a name meeting one of many aliases (Pleiades lists `Paris` among Lutetia's fifteen names).
 MATCH_CONFIDENCE = {"name": 1.0, "alias": 0.5}
 
+#: What a snapshot's own `type` says it holds (a gazetteer's `place`, VIAF's `nametype`): a candidate is not offered to an entity of
+#: another type. A snapshot whose type is not listed here (Wikidata's `datatype`, none) is not excluded.
+SNAPSHOT_TYPE_HOLDS = {
+    "place": {EntityType.location},
+    "geographic": {EntityType.location},
+    "personal": {EntityType.person},
+    "corporate": {EntityType.organization},
+}
+
 
 def _external_authority_candidates(
     db: Database, entity_id: str
@@ -953,6 +962,8 @@ def _external_authority_candidates(
     rejected = {link.to_id for link in same_as_links(db, entity.id, DIFFERENT_FROM)} - chosen
     rows = []
     for snapshot in db.query(AuthoritySnapshot):
+        if entity.entity_type not in SNAPSHOT_TYPE_HOLDS.get((snapshot.type or "").casefold(), set(EntityType)):
+            continue
         label = snapshot.label.casefold()
         if name == label:
             found_by = "name"
