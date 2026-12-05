@@ -35,7 +35,7 @@ def test_a_red_build_check_prints_every_error_and_the_log_and_removes_its_scratc
     assert rc == 1 and "ext at fffffffff: BUILD RED" in msg
     assert "Foo.swift:12:5: error: cannot find 'visionIsUnknown'" in msg and "log: /s/build-logs/build-1.log" in msg
     assert calls == [("/scratch", ["fichero/"])], "the build paths are the change: it always compiles"
-    assert seen[0] == ("fetch", "ext-check") and ("git", ("worktree", "remove", "--force", "/scratch")) in seen
+    assert seen[0] == ("fetch", "ext-check") and ("git", ("worktree", "remove", "--force", "--force", "/scratch")) in seen
     (row,) = [r for r in journal.read() if r["event"] == "build-check"]
     assert row["ok"] is False and row["head"] == "f" * 40 and row["log"] == "/s/build-logs/build-1.log"
 
