@@ -5800,7 +5800,7 @@ Running at once:
 
 The landed tip:
 
-- `local.tip.watch-runs-everything` [OK] (#6589, #6600, #6890; `[tip].every_min`, 0 = off, committed off; `[train].security_perf = "tip"` is refused while it is 0; the real runners path is not yet proven on the machines) — every hour, every rung runs in full on the landed tip: the
+- `local.tip.watch-runs-everything` [OK] (#6589, #6600, #6890; `[tip].every_min`, 0 or no `[tip]` table = off; `[train].security_perf = "tip"` is refused while it is 0; the real runners path is not yet proven on the machines) — every hour, every rung runs in full on the landed tip: the
   whole suite, every guard, the scanners and perf on hosted Linux and one runner slot, and the app build and the Swift
   tests on a build runner when one is free. A red tip is bisected over the landings since the last green tip, one fix
   step is filed for the landing that made it red, and that landing's area boards nothing until the tip is green. The
