@@ -120,10 +120,12 @@ Every open line names its test, and none of the test files exists yet unless the
   skipped. Test: `test_tls_hybrid_key_exchange.py` in `fichero-server/tests/integration/` (on the dev venv's OpenSSL 3.5;
   the shipped bundle is still on 3.0.16 until `crypto.tls.engine-openssl-floor` is met). Its peer is the openssl CLI 3.5 or newer,
   skipped with a stated reason when absent; the version case in the same file never skips.
-- `crypto.tls.sharing-reports-key-exchange` [GAP] (#7214) — the sharing report and Settings › Sharing say, for each
+- `crypto.tls.sharing-reports-key-exchange` [PARTIAL] (#7213) — the sharing report and Settings › Sharing say, for each
   connected device, whether its connection used the hybrid exchange, in words ("post-quantum key exchange" or
-  "classical key exchange"), from what the TLS layer negotiated, never from a version guess. Test (to write):
-  `test_sharing_report_key_exchange.py` in `fichero-server/tests/unit/security/`.
+  "classical key exchange"), from what the TLS layer negotiated, never from a version guess. Built: the report's `engine_openssl` and
+  `engine_hybrid_key_exchange_available` (what the engine can do: Python 3.12 cannot read the group of an accepted
+  connection). Still to build: the per-device sentence. Test: `test_sharing_report_key_exchange.py` in
+  `fichero-server/tests/unit/security/`.
 - `crypto.tls.sharing-requires-hybrid` [GAP] (#7214) — staged, after the floor has shipped and the report has shown
   hybrid connections in use: a sharing connection that does not use the hybrid exchange is refused, and the device
   shows why in words and what to update. *needs-your-decision:* the date it turns on (open question 1). Until that
@@ -341,7 +343,7 @@ lines name, in the spec given.
 
 #### Step 1.4 — the sharing report says which exchange each device used (#7214)
 - Behaviours: `crypto.tls.sharing-reports-key-exchange`
-- Tests: fichero-server/tests/unit/security/ test_sharing_report_key_exchange (to write)
+- Tests: fichero-server/tests/unit/security/ test_sharing_report_key_exchange
 - Depends on: 1.2
 - Size: M
 
