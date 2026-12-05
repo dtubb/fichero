@@ -593,6 +593,8 @@ def api_status(rows: list[dict], lanes: list[dict], now: float | None = None, co
     st["last_review"] = {k: reviews[-1].get(k) for k in ("ts", "sha", "ok", "detail")} if reviews else None
     st["heartbeat"] = ticks[-1]["ts"] if ticks else None
     vel = next((r for r in reversed(rows) if r.get("event") == "velocity"), None)
+    from fichero_builder import tip_watch
+    st["tip"] = tip_watch.status_lines(now, rows)  # last green tip and its age, the open escape, escapes in 7 days
     st["velocity"] = {"ts": vel["ts"], "hits": vel.get("hits", [])} if vel else None  # the velocity check's last run (builder.selftest)
     st["loop_on"] = bool(ticks) and now - time.mktime(time.strptime(ticks[-1]["ts"], "%Y-%m-%dT%H:%M:%S")) <= LOOP_STALE_S
     st["console"] = [r for r in rows if r.get("event") == "console" and not (r.get("who") == "auto" and r.get("verb") == "refresh")][-20:]  # #6504: the person's actions, not the timer's

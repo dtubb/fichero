@@ -40,7 +40,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, remote_lane, train, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, remote_lane, tip_watch, train, watcher, work, worker_cli
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -60,6 +60,8 @@ CLOSE_IDLE: list = [False]  # [loop].close_idle_sessions: an idle session is clo
 IDLE_BLOCKED_S = 30 * 60  # a blocked step this old holds no session
 BLOCKED_H: list = [4.0]  # [loop].blocked_hours: a blocked step this old is retried once in a fresh session, then parked (#6466)
 _now = time.time  # the tests set the clock
+TIP: list = [tip_watch.Cfg()]  # [tip]: the landed-tip watch (local.tip.watch-runs-everything); re-read at every tick
+TIP_THREAD: list = [None]
 TRAIN: list = [train.Cfg()]  # [train]: the merge train (local.train.*); re-read at every tick
 AUTO_SEND_BACKS = 3  # an external lane's red check is sent back by the loop this many times a batch, then it is an alert
 FIX = ("Step {step}: the {kind} did not pass. Fix it on this branch with new commit(s), under the same rules.\n\n{findings}\n\n"
@@ -453,6 +455,7 @@ class Procs:
     watched: Callable[[dict], bool] = lambda lane: False  # lane -> a `builder run` watches its feed now (run_alive)
     handoff_of: Callable[[dict], str] = lambda lane: ""  # lane -> its session's handoff text when newer than the session's last write, else ""
     builder_moved: Callable[[dict], str] = lambda lane: ""  # lane -> why its session's pinned builder code is behind the land branch's; "" = it is not
+    tip_env: Callable[[], tip_watch.Env] | None = None  # the tip watch's runners and queue edits ([tip].every_min)
     area_of: Callable[[str], str] | None = None  # (head) -> "docs" | "app" | "other" by its diff against the land branch ([train].by_area); None = "app"
     premerge: Callable[[dict, str], list] | None = None  # (lane, head) -> [(waiting step key, [files])] its head conflicts with (merge-tree)
     # local.step.stacks-on-a-waiting-step: (lane, step, under head) -> '' or why: the step's work as commits under stack/<lane>/<step>
@@ -3505,8 +3508,10 @@ def _choose_area(waiting: list, base_tid: str, procs: Procs) -> tuple[str, list]
     min_steps, no max_wait); an area passed over by 3 trains boards next; after an app train an "other" step that waits boards; else
     the area whose oldest step has waited longest. The other areas start as `due` says, each by its own recent results."""
     groups: dict = {}
+    held = tip_watch.held_areas()  # an open tip-watch escape: that area boards nothing until the tip is green
     for p in waiting:
-        groups.setdefault(_area(procs, p[1]), []).append(p)
+        if (area := _area(procs, p[1])) not in held:
+            groups.setdefault(area, []).append(p)
     if base_tid and FIRST_AREA[0]:  # a second train rides the first one's candidate: the same area
         groups = {a: g for a, g in groups.items() if a == FIRST_AREA[0]}
     ready = {a: g for a, g in groups.items() if a == "docs" or AREA_SKIPS.get(a, 0) >= 3 or (a == "other" and LAST_AREA[0] == "app" and not base_tid)
@@ -3607,6 +3612,41 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
                 st.pop("train_base", None)
         save(lanes)
     return tid, spec, size, left, area
+
+
+def front_step(kind: str, culprit: dict, text: str) -> str:
+    """A step at the front of the culprit's lane (`fix`: the tip is red; `revert`: it stayed red), boarding before the lane's queued work.
+    Returns the step's name, "" when the lane is not known."""
+    with journal.Lock("queue"):
+        lanes = load()
+        lane = next((x for x in lanes if x["id"] == culprit.get("lane")), None)
+        if lane is None:
+            return ""
+        name = f"tip-{kind}-{culprit.get('step', '')}"
+        if any(s["step"] == name for s in lane["steps"]):
+            return name
+        brief = journal.STATE / f"brief-{lane['id']}-{name}.txt"
+        brief.write_text(text)
+        lane["steps"].insert(lane["cursor"], {"step": name, "brief": str(brief), "issues": [], "waits": [], "state": "queued",
+                                              "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
+        save(lanes)
+    journal.append("queue", lane=lane["id"], step=name, state="queued", detail=f"the tip watch: {kind} for {culprit.get('step', '')}")
+    return name
+
+
+def tip_tick(procs: Procs) -> None:
+    """local.tip.watch-runs-everything: every [tip].every_min one watch cycle on a thread; nothing with the key at 0."""
+    if procs.tip_env is None or (TIP_THREAD[0] is not None and TIP_THREAD[0].is_alive()) or not tip_watch.wake(TIP[0], _now()):
+        return
+    cfg = TIP[0]
+
+    def run():
+        try:
+            tip_watch.cycle(cfg, procs.tip_env())
+        except Exception:  # noqa: BLE001 - a watch error is a row; the next cycle tries again
+            journal.append("loop", state="tip-watch-error", detail=traceback.format_exc()[-1500:])
+    TIP_THREAD[0] = threading.Thread(target=run, name="tip-watch", daemon=True)
+    TIP_THREAD[0].start()
 
 
 def train_when_due(procs: Procs, chains: dict | None) -> None:
@@ -3812,6 +3852,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
     busy = False
     DISK_HELD.clear()
     PARKED.clear()
+    tip_tick(procs)
     for lane in sorted(filter(_ours, load()), key=_green_first):
         try:
             if manage(lane, procs):
@@ -4134,6 +4175,10 @@ def reload_rules(root) -> None:
         TRAIN[0] = train.load(tomllib.loads(f.read_text()))
     except (ValueError, tomllib.TOMLDecodeError) as e:  # the running loop keeps the last good [train] and says so
         journal.append("loop", state="train-cfg-refused", detail=str(e)[:300])
+    try:
+        TIP[0] = tip_watch.load(tomllib.loads(f.read_text()))
+    except (ValueError, tomllib.TOMLDecodeError) as e:
+        journal.append("loop", state="tip-cfg-refused", detail=str(e)[:300])
     try:
         load_cfg(root)
     except (ValueError, tomllib.TOMLDecodeError) as e:  # the running loop keeps the last good [queue] and says so
@@ -4907,6 +4952,7 @@ def real_procs(root) -> Procs:
     mdl = models.load(root)
     load_cfg(root)
     TRAIN[0] = train.load(rules)  # a bad [train] refuses the start
+    TIP[0] = tip_watch.load(rules)
     models.for_role(mdl, "builder")  # a missing builder role still refuses the start; its model is read live at each start (model_for)
     reviewer = models.for_role(mdl, "reviewer").model
     reviewer_fast = models.for_role(mdl, "reviewer_fast").model if "reviewer_fast" in mdl else reviewer
@@ -4927,7 +4973,7 @@ def real_procs(root) -> Procs:
                                      last_step=bool(step) and lane.get("kind") != "external" and bool(lane.get("steps")) and step is lane["steps"][-1],
                                      train=TRAIN[0].enabled,  # a merge train runs the build and ui rungs once for many steps
                                      owe_whole=TRAIN[0].enabled and TRAIN[0].whole_tests,  # and, with [train].whole_tests, the whole-tests dirs
-                                     owe_scans=TRAIN[0].enabled and TRAIN[0].security_perf,  # and, with [train].security_perf, the scanners and perf
+                                     owe_scans=TRAIN[0].enabled and (TRAIN[0].security_perf or TRAIN[0].scans_at_tip),  # and, with [train].security_perf, the scanners and perf
                                      stack_base=(step or {}).get("stack_base", "") if (step or {}).get("stacked_on") else "",
                                      hold_review=bool(PER_STAGE[0] and lane.get("kind") != "external" and not (step or {}).get("stacked_on") and not (step or {}).get("part2") and not TRAIN[0].enabled))
 
@@ -5242,7 +5288,7 @@ def real_procs(root) -> Procs:
     def train_run(spec, tid, base="", resume=None, area=""):
         pinned = work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch))
         deadline = time.time() + TRAIN[0].max_run_min * 60
-        merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=TRAIN[0].security_perf, area=area,
+        merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=tip_watch.scans_on_train(TRAIN[0].security_perf, TRAIN[0].scans_at_tip), area=area,
                                                     infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once)
         cicfg = ci.load(tomllib.loads((root / "harness.toml").read_text()))  # local.ci.*: read each train, so a change needs no restart
         hosted = ci.Hosted(cicfg, str(repo)) if cicfg.train != "off" else None
@@ -5297,7 +5343,9 @@ def real_procs(root) -> Procs:
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",
                  workroot=str(rules.get("jail", {}).get("workroot", "")), blob=blob, root=str(root), jail_gh=bool(rules.get("jail", {}).get("gh")),
                  inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)), stage_review=stage_review, step_files=step_files,
-                 touches_app=touches_app)
+                 touches_app=touches_app,
+                 tip_env=lambda: tip_watch.real_env(repo, branch, work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch)),
+                                                    TIP[0].every_min * 60, load, front_step, lambda m: alert("-", "tip", m, str(journal.path()), [])))
 
 
 PRESUBMIT_TIMEOUT_S = 1200
