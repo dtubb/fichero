@@ -84,10 +84,10 @@
     "reason": "ssh-keygen key types offered for a cluster key, limited by what the cluster's ssh makes"
   },
   {
-    "file": "fichero-server/src/fichero_server/security/signin_keys.py",
-    "pattern": "ed25519",
+    "file": "fichero-server/src/fichero_server/security/remote_access_tls.py",
+    "pattern": "SECP256R1",
     "count": 1,
-    "reason": "the sign-in key algorithms the server accepts, P-256 and P-384 beside ML-DSA-65"
+    "reason": "the certificate key curve for remote access (P-256 or P-384), chosen for client compatibility"
   },
   {
     "file": "fichero-server/tests/signed_in.py",
@@ -117,24 +117,6 @@
     "file": "fichero-server/tests/unit/scripts/test_check_crypto_policy.py",
     "pattern": "SECP256R1",
     "count": 1,
-    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
-  },
-  {
-    "file": "fichero-server/tests/unit/security/test_remote_access_tls_p384.py",
-    "pattern": "SECP256R1",
-    "count": 1,
-    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
-  },
-  {
-    "file": "fichero-server/tests/unit/security/test_sign_in_key_algorithms.py",
-    "pattern": "SECP256R1",
-    "count": 1,
-    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
-  },
-  {
-    "file": "fichero-server/tests/unit/security/test_sign_in_key_algorithms.py",
-    "pattern": "ed25519",
-    "count": 3,
     "reason": "a test fixture or a digest the test compares against, not a shipped signature"
   },
   {
