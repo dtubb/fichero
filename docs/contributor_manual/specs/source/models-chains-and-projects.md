@@ -5089,23 +5089,23 @@ Ruled 2026-10-01 (former questions 1-4):
   are marked "too close to call". Below the minimum it still runs and says its result is only
   indicative.
 
-5. **Where does the flagship's measurement come from?** It needs real pages of historical Spanish letters,
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Where does the flagship's measurement come from?** It needs real pages of historical Spanish letters,
    notarial and administrative records with ground truth that can be published. *Recommend:* the app's two
    heaviest users' corrected pages, measured privately, with the published `measurements.yaml`
    pointing at public IIIF pages of comparable material (or stating "private: N pages"), so no
    unpublished archive page leaves.
-6. **The catalogue's home.** *Recommend:* a `fichero-recipes` repository under the project's own
+6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. Creating the repository and the Zenodo mirror is the owner's act. **The catalogue's home.** *Recommend:* a `fichero-recipes` repository under the project's own
    GitHub organisation, mirrored to Zenodo by release, as HTR-United does for training sets.
-7. **Where the carbon figures come from.** There is no agreed per-page figure for cloud models.
+7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a small vendored table with sources, cloud "unknown", always labelled an estimate. **Where the carbon figures come from.** There is no agreed per-page figure for cloud models.
    *Recommend:* a small vendored table, like the price list, of chip power draws, GPU ratings and
    grid figures, with its sources cited; cloud "unknown" unless a provider publishes a figure;
    always labelled an estimate, and last but one in the ranking order, so a guess never outranks
    a measurement or a price.
-8. **The volume limits** (500 dollars, 30 days) at which a candidate is shown but not chosen.
+8. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: engine constants, shown in the explanation. **The volume limits** (500 dollars, 30 days) at which a candidate is shown but not chosen.
    *Recommend:* keep them as engine constants for now, shown in the explanation ("not chosen:
    about 7,500 dollars for 500,000 pages"), rather than a budget setting; revisit if people ask
    for a budget.
-9. **Two-page spreads: split into page documents, or mark page regions?** (#5452, #5427) Ruled so
+9. **Ruled** (manager 2026-11-30; the owner may change it): (b), the recommendation: page regions; the photograph stays one document. **Two-page spreads: split into page documents, or mark page regions?** (#5452, #5427) Ruled so
    far (2026-10-04): **a notebook corpus is not split**; its whole photographs stay the pages, and its
    recipe has no split step (Preview's one-page view, #5427, covers seeing one side). Open, with two
    options:
@@ -5122,28 +5122,28 @@ Ruled 2026-10-01 (former questions 1-4):
    Whichever is chosen, a split run on a spread that already has lines carries them over
    (`source.split.carries-readings-over`).
 
-10. **Keep arranged: arranged by what?** (#5480) Options: (a) the **project's structure**, the
+10. **Ruled** (manager 2026-11-30; the owner may change it): (a), the recommendation, for the first build. **Keep arranged: arranged by what?** (#5480) Options: (a) the **project's structure**, the
     folder mirrors the project's own folders in the sidebar (a document moved in the project moves
     its files); (b) **date**, year then month, from the document's date or, lacking one, the file's;
     (c) **a written rule**, a path pattern over metadata fields (`{collection}/{year}/{box}/{item}`).
     *Recommend (a)* for the first build: it needs no new setting, the person already arranges the
     project, and the folder then reads like the sidebar; (c) later as the Inspector's way to change
     it, with (b) as one shipped pattern.
-11. **Keep arranged: files moved by hand, and file names.** *Recommend:* a file the person moves by
+11. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Keep arranged: files moved by hand, and file names.** *Recommend:* a file the person moves by
     hand stays where they put it and is recorded as placed by hand (Fichero never fights the
     person; Arrange Again offers to bring it back); files are renamed only to resolve a clash
     (`name 2.jpg`), never to a scheme, until a rule asks for one.
-12. **The five new purposes** (Statements, Translate or normalise, Gather quotations, Catalogue my
+12. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: all five are added. **The five new purposes** (Statements, Translate or normalise, Gather quotations, Catalogue my
     sources, Tables and forms; section 7b screen 2). *Recommend:* add all five as purposes (each is
     a reason someone starts a project, and checkboxes make extra purposes cheap); keep image
     clean-up, reading order, check, export and train as jobs on How it will be done, not purposes.
-13. **Hands.** No job tells hands apart today. *Recommend:* register a `tell-hands-apart` job (a
+13. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: setup does not mention hands until a `tell-hands-apart` job is registered. **Hands.** No job tells hands apart today. *Recommend:* register a `tell-hands-apart` job (a
     region or line property, with the topic's sentence) before setup offers it; until then setup
     does not mention hands.
-14. **Which jobs get a details screen** (section 7b screen 5). *Recommend* the five named (entity
+14. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the five named. **Which jobs get a details screen** (section 7b screen 5). *Recommend* the five named (entity
     kinds, translate or normalise, gazetteer, catalogue fields, table columns), each only when its
     job is ticked; everything else defaults and is changed in the Inspector.
-15. **The default location** (#5482). *Recommend:* `~/Documents/Fichero/<name>.fichero`, the folder
+15. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **The default location** (#5482). *Recommend:* `~/Documents/Fichero/<name>.fichero`, the folder
     made if missing, so projects sit together and inside the folder the sandbox already asks for;
     Choose… for anywhere else.
 
@@ -5161,7 +5161,7 @@ Ruled 2026-10-01 (former questions 1-4):
     Kurrent, Copperplate; others as their own lists grow), each with the Hugging Face tags it maps to;
     anything typed is kept as typed, and Not sure is an answer.
 
-19. **One translation language for readings and for statements, or two** (#7162, 2026-11-28). Open. The Translate stage
+19. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: one saved value, asked once, read by both Steps. **One translation language for readings and for statements, or two** (#7162, 2026-11-28). Open. The Translate stage
     already asks "Into which language?" for a page's reading; the owner's direction adds a translation language for names
     and statements. *Recommend:* one saved value, asked once, read by both Steps
     (`source.onboard.translation-language-is-asked`); a project that wants its readings in one language and its statements

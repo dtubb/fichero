@@ -169,12 +169,12 @@ should export.
 
 ## Open questions
 
-1. **Retire the narrative catalogue, or keep it as an optional, labelled "description by a model"?**
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation (one path): retired from the catalogue; prose is written from statements by the knowledge graph's paragraphs. **Retire the narrative catalogue, or keep it as an optional, labelled "description by a model"?**
    Recommendation: retire it from the catalogue; the knowledge graph's readable summaries
    (`kg/kg-readable-representation.md`) are where prose belongs, written from claims.
-2. **Which prototypes ship first?** Recommendation: `letter`, `notarial-record` (sale, will,
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Which prototypes ship first?** Recommendation: `letter`, `notarial-record` (sale, will,
    contract), `diary-entry`, `map`, `photograph`, from the five real projects.
-3. **Controlled vocabularies:** a project's own lists first, with mappings to Getty AAT for kinds of
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a project's own lists, AAT optional. **Controlled vocabularies:** a project's own lists first, with mappings to Getty AAT for kinds of
    document where a project wants them. Recommendation: own lists, AAT optional.
 
 ## Future (ideas, not scheduled)

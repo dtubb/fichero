@@ -641,10 +641,10 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
 
 ## Open questions for the owner
 
-1. **Window or pane first?** Recommended: the pane kind first (Activity's own rule, `activity.window.views-are-panes`),
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the pane kind first. **Window or pane first?** Recommended: the pane kind first (Activity's own rule, `activity.window.views-are-panes`),
    with the window as that pane plus the Inspector; the Settings button opens the window.
-2. **Does the HF monthly cap stay in Settings with the cloud caps, or move with the token?** Recommended: stays (a cap is
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: it stays; the window shows it read-only. **Does the HF monthly cap stay in Settings with the cloud caps, or move with the token?** Recommended: stays (a cap is
    a preference); the window shows it read-only on the Hugging Face Jobs row.
-3. **Delete a model that a step's default names?** Recommended: refuse with the step named and offer Choose for….
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation, and "delete anyway" stays as built (#6588): offered only behind the confirmation that names the steps, beside Choose for…. **Delete a model that a step's default names?** Recommended: refuse with the step named and offer Choose for….
    Built so far (engine, #6588): the delete answers 409 naming the steps and deletes with `?confirm=true`; Choose for… is
    not built. The question stays open for the owner: whether "delete anyway" stays offered beside Choose for….

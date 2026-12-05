@@ -207,36 +207,36 @@ Segments heading   Reading: Claude transcription · not promoted     Promoted: K
 **Questions for the owner.** Each has a recommendation; the lines above are written to the recommendation and
 change with the answer.
 
-1. **Is "best" the same thing as "promoted"?** The ruling speaks of the page's chosen default (best, bold) and of
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: yes, one thing. **Is "best" the same thing as "promoted"?** The ruling speaks of the page's chosen default (best, bold) and of
    promoting. *Recommended: yes, one thing.* The bold entry is the promoted one, Promote… is the only way to move
    it, and the engine's `is_best` is that one fact. Two marks that differ (a best that is not what exports read)
    would be a third state to explain.
-2. **Where is the shown choice kept?** *Recommended: in the app, per window and page,* lasting while the window is
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: in the app, per window and page. **Where is the shown choice kept?** *Recommended: in the app, per window and page,* lasting while the window is
    open and saved with a workspace; the engine keeps only what is promoted and takes the shown pair as parameters
    on each read. The other way, the engine keeping a shown choice per page, makes two windows and two people follow
    each other, which is today's fault.
-3. **What does a line show when the shown reading has no text for it?** *Recommended: no text, with a faint "not
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **What does a line show when the shown reading has no text for it?** *Recommended: no text, with a faint "not
    in this reading" mark.* Showing the promoted text there would mix two readings on one page with no way to tell
    them apart.
-4. **Do renditions stay a third choice, or fold into Layout?** *Recommended: they stay,* shown only where a page has
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: they stay. **Do renditions stay a third choice, or fold into Layout?** *Recommended: they stay,* shown only where a page has
    more than the original, and the interim always-shown menu goes. One image carries many layouts, and the lines
    are drawn on whichever image is shown, so folding would list every layout once per image.
-5. **Do the Reader and Segments carry the two menus, or only the label?** *Recommended: the Reader's head mounts the
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Do the Reader and Segments carry the two menus, or only the label?** *Recommended: the Reader's head mounts the
    same two menus* (it has the Pass menu today) *and the Segments view names the shown pair in its heading with
    Promote…,* gaining the menus only if question 10 moves them to the bottom bar.
-6. **Picking another layout: what happens to the reading shown?** *Recommended: the page shows that layout's best
+6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Picking another layout: what happens to the reading shown?** *Recommended: the page shows that layout's best
    reading, else its newest, and the Reading title changes with it.* A line reading belongs to one layout and
    cannot be drawn on another without Align to Layout….
-7. **Does an import count for Latest?** The ruling says the last step run. *Recommended: yes, the last step run or
+7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: yes, the last step run or import. **Does an import count for Latest?** The ruling says the last step run. *Recommended: yes, the last step run or
    import,* so a file imported after the last run is not at the top without the tag.
-8. **Align to Layout… when the counts differ.** Today the alignment needs the same number of lines of text as lines
+8. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the refusal is kept, never a partial fit. **Align to Layout… when the counts differ.** Today the alignment needs the same number of lines of text as lines
    on the page and declines otherwise. *Recommended: keep the refusal, in words with both counts, and never a
    partial fit;* and the aligned reading is never promoted by the alignment.
-9. **What does Promote… mean for a page reading?** No action promotes a page's reading as a whole today.
+9. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **What does Promote… mean for a page reading?** No action promotes a page's reading as a whole today.
    *Recommended: a page has one promoted layout and one promoted reading, and the reading may be a page reading;*
    exports and the next steps then read the page text, and the lines keep their own readings unpromoted. Promoting a
    line reading requires its layout to be the promoted one.
-10. **Head or bottom bar?** *Recommended: the Source head now, as ruled 2026-11-28;* if the view choosers review's
+10. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the Source head, as ruled 2026-11-28; one component whichever bar holds it. **Head or bottom bar?** *Recommended: the Source head now, as ruled 2026-11-28;* if the view choosers review's
     question 1 is answered for the bottom bar, the same one component moves there and no second one is made.
 
 **Issues to file.** The worker holds no tracker access; the pipeline files one issue per build-order step (1.33 to
@@ -690,5 +690,5 @@ The window test last, on the engine harness, its three cases in the order a pers
 
 ## Open questions
 
-1. The proposed chords (⌥⌘A outside the Reader, ⌥⌘N, ⌥⇧⌘N, Edit Shape's free chord, Split's ⌥⌘S, Run next step's ⌥⌘⏎) stand only if `MenuShortcutUniquenessTests` and the system-chord audit accept them; a collision picks another chord, never a second meaning for one.
-2. Whether Edit Shape stays a tool-bar state or becomes handles that appear on any single selection with no tool at all (recommended later, once a drag on a selected shape is told apart from a pan).
+1. **Ruled** (manager 2026-11-30; the owner may change it): as written: each chord stands only if `MenuShortcutUniquenessTests` and the system-chord audit accept it. The proposed chords (⌥⌘A outside the Reader, ⌥⌘N, ⌥⇧⌘N, Edit Shape's free chord, Split's ⌥⌘S, Run next step's ⌥⌘⏎) stand only if `MenuShortcutUniquenessTests` and the system-chord audit accept them; a collision picks another chord, never a second meaning for one.
+2. **Ruled** (manager 2026-11-30; the owner may change it): it stays a tool-bar state; handles on any selection are later, as recommended. Whether Edit Shape stays a tool-bar state or becomes handles that appear on any single selection with no tool at all (recommended later, once a drag on a selected shape is told apart from a pan).

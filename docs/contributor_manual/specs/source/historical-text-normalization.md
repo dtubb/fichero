@@ -453,7 +453,7 @@ a specific behavior above beyond this cross-reference, pending their own design 
 2. **Answered** (design lead 2026-10-04, applying the spec's lean): Yes, merge them into one delivery, since both need anyascii. Should #3323 (cross-script entity variants) and #3326 (transliteration/romanization) merge
    into one delivery, since both need `anyascii` for related ends? (Raised as `histnorm.
    transliteration.romanization` above.)
-3. Backfilling `date_original`/`date_jdn` onto EXISTING documents via the (unwired) `date_extract`
+3. **Ruled** (manager 2026-11-30; the owner may change it): no backfill is built or run. If one is wanted it is an explicit, scan-first action that the owner signs off before it touches a real library, as #3077 was. Backfilling `date_original`/`date_jdn` onto EXISTING documents via the (unwired) `date_extract`
    tool — an explicit, opt-in run the maintainer chooses, never automatic — needs the same kind
    of sign-off #3077 (unicode path backfill) required before touching real library data
    (constraint 3).

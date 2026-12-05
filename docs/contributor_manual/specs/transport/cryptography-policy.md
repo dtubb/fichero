@@ -455,12 +455,12 @@ issues' spec lines name, in the spec given.
 
 ## Open questions for the owner (collected, not waited on)
 
-1. **The date `crypto.tls.sharing-requires-hybrid` turns on.** Recommended: one release after the first release whose
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **The date `crypto.tls.sharing-requires-hybrid` turns on.** Recommended: one release after the first release whose
    bundle meets `crypto.tls.engine-openssl-floor`, and only when the sharing report has shown hybrid connections on
    the owner's own devices. Until answered, Step 5.1 is not started.
-2. **If no Python 3.12 support package carries OpenSSL 3.5:** may the engine move to a newer Python line, or to a
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a rebuilt 3.12 package first. **If no Python 3.12 support package carries OpenSSL 3.5:** may the engine move to a newer Python line, or to a
    support package rebuilt with a newer OpenSSL? The cached 3.13 and 3.14 packages carry 3.0.18, so a newer line
    alone does not answer it today. Recommended: a rebuilt 3.12 package first (the engine's wheels are pinned to 3.12,
    `release/platform-floor-and-ci.md`), a newer line only when its wheels exist.
 3. **How often the build and runner Macs' SSH keys rotate, and who runs it** (`crypto.ops.runner-ssh-keys-rotated`).
-4. **The pin rollover window** (`crypto.cert.rotation-with-pin-rollover`). Recommended: 30 days, shown in the app.
+4. **Ruled** (manager 2026-11-30; the owner may change it): 30 days, shown in the app. **The pin rollover window** (`crypto.cert.rotation-with-pin-rollover`). Recommended: 30 days, shown in the app.

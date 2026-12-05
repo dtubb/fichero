@@ -130,28 +130,28 @@ takeover regression shared with every other sidebar mode.
 
 ## Open questions for the creative director
 
-1. **What can a trigger watch, beyond a folder?** Today `file_watcher.py` only watches
+1. **Ruled** (manager 2026-11-30; the owner may change it): a folder only (what `file_watcher.py` does). A trigger on an in-app event is a distinct future kind with its own issue (#2360, #2361), not this node type. **What can a trigger watch, beyond a folder?** Today `file_watcher.py` only watches
    filesystem paths (`watchdog`). Should a trigger ever watch an in-app event (new ingest,
    a KG update — memory already floats "watched entities trigger on new ingest", #2360/
    #2361, OPEN) as the same node type, or is that a distinct future kind?
    **Recommendation:** keep triggers filesystem-only for now; treat entity-watch as a
    separate future node type rather than widening `TriggerConfig`.
-2. **Does an unattended run ever need confirmation before it acts?** A schedule can run a
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: no gate; the audit trail and the failure surface carry it. A paid step still obeys the spending caps. **Does an unattended run ever need confirmation before it acts?** A schedule can run a
    workflow that writes to the library with nobody watching. **Recommendation:** no
    confirmation gate (breaks "unattended"); rely on the audit trail (once wired,
    `automation.audit-trail`) plus a real failure surface (next question) so a bad run is
    visible after the fact, not blocked before it.
-3. **Where does a failed unattended run surface to the user?** Today a failed run sits in
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation (one path): in Activity. **Where does a failed unattended run surface to the user?** Today a failed run sits in
    `ScheduleRun`/`TriggerExecution` rows, visible only if the user opens that schedule's
    detail view. **Recommendation:** surface failures in Activity (the existing run-history
    surface for interactive runs, #1474/#1830) rather than inventing a second failure feed
    for automation specifically.
-4. **Where does run history live once `modes-to-panes.md` lands — Reader, or Activity, or
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Where does run history live once `modes-to-panes.md` lands — Reader, or Activity, or
    both?** `automation.run-history.rendition` is a GAP either way; this spec can't resolve
    it alone. **Recommendation:** Reader shows the selected schedule/trigger's own run
    list (per `modes-to-panes.md`'s per-node rendition rule); Activity keeps the
    cross-node aggregate view. Not both authoring the same data independently.
-5. **Should Automation be promoted from dev to beta now, or after #4705 increment 4
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: held until #4705's automation increment lands. **Should Automation be promoted from dev to beta now, or after #4705 increment 4
    retires the placeholder?** Promoting while the dead-end regression is live means a beta
    user can hit it. **Recommendation:** hold #255 until #4705's automation increment
    lands, not in parallel.
@@ -159,7 +159,7 @@ takeover regression shared with every other sidebar mode.
    priority since a human is waiting on it?** **Recommendation:** background QoS for
    schedule/trigger-initiated runs; normal priority for `trigger_now` (a human clicked
    it) — mirrors interactive vs. background elsewhere in the app.
-7. **Is a single dev-tier flag enough, or does Automation need its own per-schedule
+7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: no second toggle. **Is a single dev-tier flag enough, or does Automation need its own per-schedule
    enable/disable beyond pause/resume?** **Recommendation:** no — pause/resume already
    covers "off for one item"; a second toggle would violate "no needless toggles."
 8. **Answered** (design lead 2026-10-04, applying the spec's lean): Yes, the same audited action layer with no carve-out. **Should trigger/schedule creation go through the one-audited-action-layer as a

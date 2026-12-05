@@ -564,28 +564,28 @@ route move first).
 
 ## Open questions
 
-1. **One stack per window, or one per person per project?** Answered provisionally: per
+1. **Ruled** (manager 2026-11-30; the owner may change it): per window, as the Decision section has it; #5658 records it. **One stack per window, or one per person per project?** Answered provisionally: per
    window (see "Decision"). Waiting for the maintainer on #5658.
-2. **The helper's own stack, or the system window manager?** The system manager is shared with
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the helper owns one `UndoManager` per window. **The helper's own stack, or the system window manager?** The system manager is shared with
    text fields' typing (INFERRED), so project steps and typing would interleave.
    **Recommendation: the helper owns one `UndoManager` per window**, published as a
    scene-focused value, and the Edit menu picks between it and typing by focus as it does
    today. The mounted test in `undo.window.own-stack` settles the INFERRED sharing.
-3. **Header, or a body field?** **Recommendation: the `X-Fichero-Audit-Ids` header** for the
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the `X-Fichero-Audit-Ids` header. **Header, or a body field?** **Recommendation: the `X-Fichero-Audit-Ids` header** for the
    160 silent routes. It is one change in the action layer, the response bodies stay the same,
    and it handles routes that write more than one row. Keep `audit_id` in the bodies that
    already have it. Move the 24 bypassing routes onto their actions in the same slice.
    The engine sends the header as recommended (2026-12-01), a comma-separated string, not yet
    declared in the contract; whether it stays is still the maintainer's to rule.
-4. **Should app settings have undo?** AI defaults, MCP servers, HPC clusters and model profiles
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: not through the engine record. **Should app settings have undo?** AI defaults, MCP servers, HPC clusters and model profiles
    are app preferences, not project data. **Recommendation:** not through the engine record.
    Settings forms use the system's field undo, and deleting a configured cluster or server
    asks first. They stay on the one-way list.
-5. **The always-there project's history list.** Once Command-Z leaves `AuditStore.undoLast()`,
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the window's project, with a picker. **The always-there project's history list.** Once Command-Z leaves `AuditStore.undoLast()`,
    should the history list show every open project, or the window's project?
    **Recommendation:** the window's project, with a project picker. That is where a person
    looks for "what did I change here".
-6. **How far a batch goes.** Should a select-all delete of 500 items be one step?
+6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: one step, through an engine batch action. **How far a batch goes.** Should a select-all delete of 500 items be one step?
    **Recommendation: yes**, but through an engine batch action (one row) once more than a
    handful of items are involved, so that the forward change is one call and not 500.
 

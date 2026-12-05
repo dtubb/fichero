@@ -480,7 +480,7 @@ one); a direction outside the list; setting a value on a `legacy:` segment.
 - `source.dir.per-segment`: `rtl` on a region is inherited by its lines; `alternating` set on a
   region is reported for each line; with nothing set, `Arab` gives `rtl` at level
   `derived-from-script`.
-- `source.dir.logical-order-stored` **[OK]**: a reading with Arabic and digits is stored and returned
+- Test note for `source.dir.logical-order-stored` (the behaviour and its tag live in `languages-scripts-signs.md`; this is the engine detail): a reading with Arabic and digits is stored and returned
   byte for byte in reading order.
 - Equal answers with `resolve_language` on an old library, in all four policy modes.
 

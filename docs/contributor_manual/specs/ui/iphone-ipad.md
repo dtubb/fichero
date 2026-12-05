@@ -450,17 +450,17 @@ paging. The screens, in order:
    cache with its own size, privacy and staleness rules; nothing is built.
 2. Reading on the device with Apple's text recognition (`ios.read.on-device`): wanted for captures waiting in the queue,
    or is "the Mac reads" the whole story?
-3. Several projects of one Mac open at once on the iPad (#2498), or one at a time as on the phone?
-4. The item's page is remembered for the window while the app runs (`ios.item.page-is-remembered-per-window`). Is that
+3. **Ruled** (manager 2026-11-30; the owner may change it): one at a time first, as on the phone; #2498 stays open for the iPad. Several projects of one Mac open at once on the iPad (#2498), or one at a time as on the phone?
+4. **Ruled** (manager 2026-11-30; the owner may change it): as the spec line has it (`ios.item.page-is-remembered-per-window`). The item's page is remembered for the window while the app runs (`ios.item.page-is-remembered-per-window`). Is that
    right, or should every item open on Source?
-5. Segments on the phone: look and select only at first, with the drawing tools left to the Mac and the iPad
+5. **Ruled** (manager 2026-11-30; the owner may change it): yes, as the spec line has it (`ios.item.segments-own-their-gestures`): look and select on the phone; drawing is the Mac's and the iPad's. Segments on the phone: look and select only at first, with the drawing tools left to the Mac and the iPad
    (`ios.item.segments-own-their-gestures`)?
-6. With the sideways swipe given to the pages, the next and previous item are two buttons
+6. **Ruled** (manager 2026-11-30; the owner may change it): two buttons, as the spec line has it (`ios.item.next-and-previous-item`). With the sideways swipe given to the pages, the next and previous item are two buttons
    (`ios.item.next-and-previous-item`). On the iPad the sideways swipe turns the page (#6559) and up/down flips
    renditions (#6573); should the phone's Source page use up/down for the next item instead of buttons?
-7. A compact iPad window (Slide Over, a narrow Split View) uses the iPhone's drill-down
+7. **Ruled** (manager 2026-11-30; the owner may change it): agreed, as the spec line has it (`ios.nav.phone-in-every-orientation`). A compact iPad window (Slide Over, a narrow Split View) uses the iPhone's drill-down
    (`ios.nav.phone-in-every-orientation`). Agreed, or should the iPad always keep panes?
-8. On the phone's sidebar each project lists its top-level folders, one level, under its name
+8. **Ruled** (manager 2026-11-30; the owner may change it): as the spec line has it (`ios.nav.sidebar-drills`). On the phone's sidebar each project lists its top-level folders, one level, under its name
    (`ios.nav.sidebar-drills`). Or should a project be one row that pushes its top level?
 
 ## Build order

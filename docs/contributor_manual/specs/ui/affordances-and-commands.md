@@ -32,7 +32,7 @@
 These are the owner's to settle. Until one is answered, the behaviours below hold its recommendation
 as the default.
 
-**Q1. Where do the Reader's density icons live?** The Reader's Options were ruled into its bottom bar
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which the behaviours below already hold. **Q1. Where do the Reader's density icons live?** The Reader's Options were ruled into its bottom bar
 (`reader.content.options-in-the-bottom-bar`, a menu). The owner now asks for small visible icons.
 *Recommendation:* keep ONE bar, the bottom bar. Its left end is a group of small show/hide toggles
 (regions, lines, words, and one "more kinds" pop-up); its right end is four value buttons that show
@@ -55,7 +55,7 @@ Options menu keeps what is rare (Neighbouring Pages, Notes, Readings). Nothing i
    a value button always shows its value; "Mixed" when the lines differ; dimmed with a reason when no page
 ```
 
-**Q2. How dense is a row of the segment outline?** *Recommendation:* a row shows a value glyph only
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which the behaviours below already hold. **Q2. How dense is a row of the segment outline?** *Recommendation:* a row shows a value glyph only
 where the segment DIFFERS from its parent (a right-to-left line in a left-to-right region, a region
 turned 90°, a line in another script or language); an inherited value is not repeated. Each glyph is a
 small menu button. The page's own values are in the outline's head row. The show/hide toggles are the
@@ -82,7 +82,7 @@ same group as the Reader's, in the outline's bottom bar beside its filter. No mo
    ⌘↑ ⌘↓ move · Tab ⇧Tab in and out of a region · ↑ ↓ select · Return rename (Q3)
 ```
 
-**Q3. Which keys move a row when the outline has focus?** The owner leans to ⌘↑ / ⌘↓ (move) and
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which the behaviours below already hold. **Q3. Which keys move a row when the outline has focus?** The owner leans to ⌘↑ / ⌘↓ (move) and
 Tab / ⇧Tab (in and out of a region). Three things already hold those keys: `segment-editor.md`'s key
 map gives ⌘↑ / ⌘↓ to "up to parent / down to first child" and Tab / ⇧Tab to "next / previous in
 reading order" on the page; the 2026-11-08 chord audit gives ⌘↑ to Go › Enclosing Folder; and the
@@ -93,35 +93,35 @@ items Move Up / Move Down show ⌥⌘↑ / ⌥⌘↓ (unique app-wide, already b
 both places; ⌘↑ / ⌘↓ are the outline's focus-only keys, the way the list's own `onKeyPress` handlers scope
 its keys to the focused list. The alternative is one chord only (⌥⌘↑ / ⌥⌘↓) and no ⌘↑ / ⌘↓.
 
-**Q4. A Segment menu, or Edit › Segments ▸?** The brief allows either; `menus.edit.segments-submenu`
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which the behaviours below already hold. **Q4. A Segment menu, or Edit › Segments ▸?** The brief allows either; `menus.edit.segments-submenu`
 was ruled on 2026-11-08 (Edit › Segments ▸), while `segment-editor.md`'s key map says "a Segment menu".
 *Recommendation:* keep Edit › Segments ▸. One more top-level menu would make ten, and the verbs act on a
 selection, which is Edit's rule (`menus-and-commands.md`, Review 2026-11-08, grouping rule 1).
 
-**Q5. An action that cannot apply: greyed or absent?**
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which the behaviours below already hold. **Q5. An action that cannot apply: greyed or absent?**
 `source.editor.segment-verbs-are-the-same-everywhere` says absent; `menus.disabled-says-why` says
 disabled with a reason. *Recommendation:* both, by place. The MENU BAR never drops an item: it is
 disabled and says why, so the menu is a stable map and Help › Search finds it. A CONTEXT MENU shows
 only what applies to what was clicked, except a verb the person would expect there (Paste, Delete, Run
 Recipe…), which stays, disabled, with its reason.
 
-**Q6. Is a command palette built?** *Recommendation:* not now. On macOS, Help › Search already finds
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which the behaviours below already hold. **Q6. Is a command palette built?** *Recommendation:* not now. On macOS, Help › Search already finds
 and runs every menu-bar item by name; a complete menu bar is the palette. Revisit when a command has
 no sensible menu home.
 
-**Q7. A run that fails minutes after it started: an alert?** The rule (settled) is that a failed or
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which the behaviours below already hold. **Q7. A run that fails minutes after it started: an alert?** The rule (settled) is that a failed or
 refused action shows an alert. *Recommendation:* a refusal or failure the person is waiting on (the
 click's own answer: Start refused, a delete failed) is an alert on that window. A run that fails later
 shows an alert on the window that started it when that window is still open; when it is closed, a
 system notification that opens Activity at the failed row. Activity's red row is the record in both
 cases, never the only sign.
 
-**Q8. A control with three or more states: a cycler or a pop-up?** *Recommendation:* two states is a
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which the behaviours below already hold. **Q8. A control with three or more states: a cycler or a pop-up?** *Recommendation:* two states is a
 toggle whose label or tooltip names the state it is in; three or more is a pop-up menu button that
 shows the current value and lists every state. A click-to-cycle control stays only where each state
 is labelled on the control itself and the last click returns to the first state.
 
-**Q9. The canvas's density group.** *Recommendation:* the same idiom as the Reader's bottom bar: a
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which the behaviours below already hold. **Q9. The canvas's density group.** *Recommendation:* the same idiom as the Reader's bottom bar: a
 left group of show/hide toggles (Links, Sets, Proposals, Labels), a right group of value buttons
 (Arrange By ▾, zoom percentage ▾ with Zoom to Fit), and the tools of `canvas-organize.md` in the head.
 
@@ -138,27 +138,27 @@ left group of show/hide toggles (Links, Sets, Proposals, Labels), a right group 
    a folder opens with every card in view (#7110); "3 cards off-screen ▸" appears when a pan hides any
 ```
 
-**Q10. Previous / Next in Order, at the top of the outline.** The audit found the outline's second
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which the behaviours below already hold. **Q10. Previous / Next in Order, at the top of the outline.** The audit found the outline's second
 up-and-down pair is not a second Move pair: it steps the SELECTION through the order
 (`Views/Components/ReadingOrderPicker.swift:62-67`), and reads as Move Up / Move Down. *Recommendation:*
 remove it with the move buttons (settled, #7111): ↑ and ↓ already select the previous and next row. The
 alternative keeps the pair with a label ("Select Next") and adds the two to the menu bar, where
 neither is today (no "Next in Order" under `App/Menus`).
 
-**Q11. Does an unpinned pane show its path?** `panes.chrome.breadcrumb-only-when-pinned` ([OK]) shows
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which the behaviours below already hold. **Q11. Does an unpinned pane show its path?** `panes.chrome.breadcrumb-only-when-pinned` ([OK]) shows
 the path on the Mac only when the pane is pinned; the rulings of 2026-11-28 make the path a place to
 act on a container. *Recommendation:* show the path in every pane head that shows a container or a
 thing inside one (Items, Source, Reader, Segments), pinned or not; the pin keeps its own glyph. This
 changes an [OK] line's acceptance, so it is the owner's to rule; until then the path's new behaviours
 apply wherever the path is shown.
 
-**Q12. Does a path component take a drop?** The Finder's path bar does: a drop on a component moves the
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which the behaviours below already hold. **Q12. Does a path component take a drop?** The Finder's path bar does: a drop on a component moves the
 dragged items into that folder. A comment in the code already says "droppable"
 (`Views/Shell/PaneHead/PaneHead.swift:43-45`) and nothing does it. *Recommendation:* yes, with the
 sidebar's grammar (plain is move, ⌥ is copy, ⌘⌥ is alias) and its highlight; not specced as a behaviour
 until ruled.
 
-**Q13. One name for deleting an order.** "Delete This Order…" (the picker) and "Delete Pass" (the
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which the behaviours below already hold. **Q13. One name for deleting an order.** "Delete This Order…" (the picker) and "Delete Pass" (the
 Inspector's Making section) run the same deletion. *Recommendation:* "Delete This Order…" in both, and
 the Making section says which pass the order came from in its confirmation.
 

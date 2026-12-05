@@ -18,31 +18,31 @@
 
 Each has a recommendation. The sketches use letters for icons; the icon table gives the SF Symbol for each.
 
-1. **One Metadata list for rows and shapes, or two?** *Recommendation: one list.* A field switched on shows on the
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: one list. **One Metadata list for rows and shapes, or two?** *Recommendation: one list.* A field switched on shows on the
    outline row and on the shape; the shape draws its icons only for the selected and the hovered segment, so a page of
    300 lines is not covered in badges. The Source pane keeps its own layer switches (regions, lines, order numbers) in
    its own bar's Metadata button.
-2. **What is on by default?** *Recommendation:* the kind icon, the order number, "not part of the text", a doubtful
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **What is on by default?** *Recommendation:* the kind icon, the order number, "not part of the text", a doubtful
    reading and "made or edited by hand". Everything else is off until chosen.
-3. **Where does a segment's name live?** No name is stored today; the row reads "Region 2" from the order
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a `name` column, versioned like `kind`. **Where does a segment's name live?** No name is stored today; the row reads "Region 2" from the order
    (`SegmentsPane.swift:163-177`). *Recommendation:* a `name` column on the segment, versioned like `kind`, so a rename
    is one audited edit with undo, and an imported name (a PAGE `@id` is not a name) is never invented.
-4. **Tags and notes: new columns, or the records that already point at a segment?** An annotation already targets a
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation (build on what exists): the annotation and comment records are reused. **Tags and notes: new columns, or the records that already point at a segment?** An annotation already targets a
    segment and carries tags and text; a comment already anchors to one. *Recommendation:* reuse them; the row shows a
    tag icon and a note icon with a count, and the Inspector lists them.
-5. **The check mark (`mark_state`: ticked, crossed, struck).** It is stored and settable through the API, the MCP tool
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: shown, and returned by the API. **The check mark (`mark_state`: ticked, crossed, struck).** It is stored and settable through the API, the MCP tool
    and the CLI; no screen reads it. *Recommendation:* show it (an icon on the row, a menu in the Inspector) and return
    it from the API; if it has no use, retire the column instead. Which?
-6. **One word for "not part of the text".** The same flag is "Page furniture" in the Inspector, "Not Part of the Text"
+6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: "Part of the Text" everywhere. **One word for "not part of the text".** The same flag is "Page furniture" in the Inspector, "Not Part of the Text"
    in the row menu and "left out" in the recipe step. *Recommendation:* "Part of the Text" (on or off) everywhere, with
    the step's reason beside it ("off the page", "bleed-through").
-7. **Does a region's type decide it?** *Recommendation:* typing a region stamp, picture, damage or blank proposes
+7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the type proposes, the flag stays the one truth. **Does a region's type decide it?** *Recommendation:* typing a region stamp, picture, damage or blank proposes
    "not part of the text" for it and its lines; the flag stays the one truth and a person can turn it back.
-8. **A new pane's choice.** The choice is kept per pane (owner 2026-11-28). *Recommendation:* a new Segments pane
+8. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **A new pane's choice.** The choice is kept per pane (owner 2026-11-28). *Recommendation:* a new Segments pane
    starts from the last choice made in any Segments pane, then goes its own way.
-9. **Strokes.** No stroke is stored and nothing makes one. *Recommendation:* no build step until the Pencil trace has
+9. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: no build step. **Strokes.** No stroke is stored and nothing makes one. *Recommendation:* no build step until the Pencil trace has
    a spec of its own; this file lists the level so it is not forgotten.
-10. **The same move in the other panes.** The Source bar's "What to show" menu and the Activity pane's column chooser
+10. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation (one path): both become the Metadata button. **The same move in the other panes.** The Source bar's "What to show" menu and the Activity pane's column chooser
     are the same idea under other buttons. *Recommendation:* both become the Metadata button
     (`source.metadata.no-pane-keeps-a-second-what-to-show`).
 
