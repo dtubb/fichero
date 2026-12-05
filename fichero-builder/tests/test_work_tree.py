@@ -336,6 +336,41 @@ def test_a_head_holding_another_lanes_unlanded_commits_is_refused_before_its_che
     assert queue.other_heads("kg") == [("training/1b", training)] and queue.other_heads("training") == []
 
 
+def test_a_commit_that_is_already_in_origin_is_no_lanes_but_one_in_neither_origin_nor_its_own_lane_is_still_flagged(tmp_path):
+    """2026-12-05 17:42, 17:48: two steps were refused for 3 commits of another lane's step (nsa-fix-1) that origin/integration already
+    held: each step, and nsa-fix-1's stale head, had rebased them in."""
+    import subprocess as sp
+
+    from fichero_builder import work
+    r = tmp_path / "r"
+    r.mkdir()
+    g = lambda *a: sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+
+    def commit(name):
+        (r / name).write_text(name), g("add", "."), g("commit", "-qm", f"feat: {name}")
+    (r / "base.txt").write_text("0\n")
+    g("init", "-q", "-b", "integration"), g("add", "."), g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    g("checkout", "-qb", "nsa", base)  # nsa-fix-1's head: the landed commit, rebased in, and its own unlanded one
+    commit("probe.py"), commit("nsa.py")
+    nsa = g("rev-parse", "HEAD")
+    g("checkout", "-qb", "landing", base)
+    commit("probe.py")  # the same patch, a new sha: it landed
+    g("update-ref", "refs/remotes/origin/integration", "HEAD")
+    landed = "origin/integration"
+    for name in ("one", "two"):  # two steps whose heads both hold the landed commit
+        g("checkout", "-qb", name, landed)
+        commit(f"{name}.py")
+        head = g("rev-parse", "HEAD")
+        assert [c for _k, c in work.foreign_commits(str(r), base, head, [("nsa/1", nsa)], landed)] == [], name
+        assert [c.split(" ", 1)[1] for _k, c in work.foreign_commits(str(r), base, head, [("nsa/1", nsa)])] == ["feat: probe.py"], "without origin it is matched"
+    g("checkout", "-qb", "carrier", base)
+    commit("probe.py"), commit("nsa.py")  # a commit in neither origin nor this lane
+    carrier = g("rev-parse", "HEAD")
+    hits = work.foreign_commits(str(r), base, carrier, [("nsa/1", nsa)], landed)
+    assert [(k, c.split(" ", 1)[1]) for k, c in hits] == [("nsa/1", "feat: nsa.py")]
+
+
 @pytest.mark.parametrize("merged", [True, False])
 def test_a_lane_branch_left_from_an_old_batch_is_deleted_and_the_tree_made_when_it_is_merged_else_the_add_fails_as_before(tmp_path, monkeypatch, merged):
     """2026-11-27 11:17: runner-reliability's new tree could not be made: "a branch named 'lane-runner-reliability' already exists",
