@@ -5406,6 +5406,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   green share) lowers the writers by one and none goes up; under 1 h they may go up; one pile or room change per 20 minutes (the checks, load
   and swap downs are never held by it); with
   fewer than 10 trains the pile rule does not act. Tests: `fichero-builder/tests/test_loop_lane_set.py::test_the_pile_against_what_the_trains_land_moves_the_writers_one_a_spell`, `fichero-builder/tests/test_loop_lane_set.py::test_the_20_minute_hold_never_delays_the_swap_load_or_checks_downs`.
+  `builder status` and the console's Now page show the steps waiting to land, the landing rate and the writers with the last `capacity` reason (`pace`). Test: `fichero-builder/tests/test_status_page.py::test_status_reports_the_pile_the_landing_rate_and_the_writers_with_the_last_capacity_reason`.
 - `local.flow.one-router` [OK] (#6589; built 2026-12-01; the manager's msg-6 and msg-7 2026-12-01) — one function,
   `check_tool.where`, decides where a command runs, and `check_tool.route` writes one `route` row per decision (kind,
   command, where, heavy, why). A light command (one test file, ruff, git) runs in place. A heavy one (swift build or test,
