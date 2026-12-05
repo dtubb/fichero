@@ -3562,8 +3562,15 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
     app = {f"{x['id']}/{s['step']}" for x, s in waiting if touches_app(x, s)} if down else set()
     held = app if down and down.get("down") else set()  # down: no app step boards, and none holds another back by train_after
     after = _after_no_cycle(waiting)
+    held_waiting = [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" in held and not after.get(f"{p[0]['id']}/{p[1]['step']}", set()) & keys]
     waiting = _under_first([(x, s) for x, s in waiting if f"{x['id']}/{s['step']}" not in held
                             and not (after.get(f"{x['id']}/{s['step']}", set()) - held) & keys])  # it merges after the step it conflicts with
+    # local.train.swift-down-probe-train (2026-12-05 10:44-14:35: 18 steps waited, every one an app step or after one, and only a train
+    # carrying an app step runs Swift): the oldest app step boards alone as a probe, on a timer or when nothing else can board
+    if held_waiting and not base_tid and (why := check_tool.swift_probe_train_due(TRAIN[0].swift_probe_min, len(waiting), len(held_waiting))):
+        tid, spec = _board(held_waiting[:1], base_tid)
+        check_tool.swift_probe_train_boarded(tid, spec[0]["key"], why)
+        return tid, spec, 1, len(held) - 1 + len(waiting), ""
     area, seen = "", []
     if TRAIN[0].by_area:
         seen, was = list(waiting), [s.get("train_area_head") for _x, s in waiting]
@@ -3598,6 +3605,12 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
         first = next((p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" in app), None)
         waiting = ([first] if first else []) + [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" not in app]
     waiting, left = waiting[:size], len(waiting) - min(size, len(waiting))  # the rest wait for the next train
+    tid, spec = _board(waiting, base_tid)
+    return tid, spec, size, left, area
+
+
+def _board(waiting: list, base_tid: str) -> tuple[str, list]:
+    """A new train id; the steps `waiting` take its seats (`train_id`, `train_pos`). (tid, the train's spec)."""
     tid = "train-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(_now())) + ("-2" if base_tid else "")
     spec = [{"key": f"{x['id']}/{s['step']}", "head": s["head"]} for x, s in waiting]
     with journal.Lock("queue"):
@@ -3611,7 +3624,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
             else:
                 st.pop("train_base", None)
         save(lanes)
-    return tid, spec, size, left, area
+    return tid, spec
 
 
 def front_step(kind: str, culprit: dict, text: str) -> str:

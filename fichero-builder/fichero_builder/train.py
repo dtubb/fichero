@@ -24,7 +24,7 @@ from typing import Callable
 
 RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
-        "swift_down_holds_app_only", "size_floor", "by_area", "infra_is_not_red", "python_at_once"}
+        "swift_down_holds_app_only", "swift_probe_min", "size_floor", "by_area", "infra_is_not_red", "python_at_once"}
 SWIFT_CHAIN = ("build", "swift-tests", "ui", "ui-smoke")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
 LONGEST_FIRST = ("whole-tests", "unit", "guards", "security", "perf")  # local.train.python-rungs-at-once: with fewer slots than rungs the longest rungs start first
 CAND: dict = {}  # tid -> its first candidate merge, once made: a second train's base (local.train.second-train-on-the-first)
@@ -43,6 +43,7 @@ class Cfg:
     scans_at_tip: bool = False  # [train].security_perf = "tip" (local.tip.watch-runs-everything): steps owe the scanners and perf to the tip watch, not the train
     side_by_side: bool = False  # local.train.rungs-side-by-side: the rungs with no app build run while the build and the Swift tests run
     swift_down_holds_app_only: bool = True  # local.train.swift-down-holds-app-steps: while Swift is down a train takes no app step
+    swift_probe_min: float = 20  # local.train.swift-down-probe-train: while Swift is down, the oldest app step boards alone as a probe this often
     size_floor: int = 0  # local.train.size-follows-the-last-result: a train takes at least this many eligible steps whatever the size memory says; 0 = off
     by_area: bool = False  # local.train.one-area-per-train: a train carries steps of one area (docs, app, other), each with its own size memory
     infra_is_not_red: bool = False  # local.train.runner-trouble-is-not-red: a rung that proved nothing makes the train `infra`, never red
@@ -59,7 +60,7 @@ def load(rules: dict) -> Cfg:
               whole_tests=bool(t.get("whole_tests", False)), security_perf=t.get("security_perf", False) in (True, "train"),
               scans_at_tip=t.get("security_perf") == "tip",
               side_by_side=bool(t.get("side_by_side", False)), swift_down_holds_app_only=bool(t.get("swift_down_holds_app_only", True)),
-              size_floor=int(t.get("size_floor", 0)),
+              size_floor=int(t.get("size_floor", 0)), swift_probe_min=float(t.get("swift_probe_min", 20)),
               by_area=bool(t.get("by_area", False)), infra_is_not_red=bool(t.get("infra_is_not_red", False)),
               python_at_once=bool(t.get("python_at_once", False)))
     if t.get("security_perf", False) not in (True, False, "train", "tip"):

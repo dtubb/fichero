@@ -3440,6 +3440,33 @@ def swift_probe(root, cfg: Config) -> dict:
     return rec
 
 
+def _swift_down_since(d: dict, now: float) -> float:
+    try:
+        return time.mktime(time.strptime(d.get("since", ""), "%Y-%m-%dT%H:%M:%S"))
+    except ValueError:
+        return now
+
+
+def swift_probe_train_due(minutes: float, boardable: int, held: int, now: float | None = None) -> str:
+    """local.train.swift-down-probe-train: why the next train is a probe, "" when it is not. While Swift is down and `held` app steps wait:
+    `boardable` 0 is a probe with no timer; else one when `minutes` have passed since the down time or the last probe (the base probe's
+    record counts, and so does a train probe's)."""
+    now = time.time() if now is None else now
+    d = swift_down() or {}
+    if not d.get("down") or held <= 0:
+        return ""
+    if boardable <= 0:
+        return "nothing else can board"
+    last = max(_swift_down_since(d, now), _state_json_read(SWIFT_PROBE, {}).get("at", 0.0))
+    return "swift_probe_min passed" if now - last >= minutes * 60 else ""
+
+
+def swift_probe_train_boarded(tid: str, key: str, why: str) -> None:
+    """The oldest app step `key` boards train `tid` alone as the probe: one `swift-probe` row, and the time kept for the next probe's timer."""
+    _state_json_write(SWIFT_PROBE, {"at": time.time(), "ran": False, "ok": False, "why": f"train {tid} carries {key}"})
+    journal.append("swift-probe", kind="train", train=tid, step=key, why=why)
+
+
 def swift_probe_tick(root, cfg: Config, now: float | None = None) -> None:
     """Each loop tick while Swift is down: a probe in the background when the last one is SWIFT_PROBE_S old (none running), and one alert
     when the down fact is older than SWIFT_DOWN_ALERT_S and no probe has run since it began."""
@@ -3448,10 +3475,7 @@ def swift_probe_tick(root, cfg: Config, now: float | None = None) -> None:
     if not d.get("down") or not cfg.swift_tests:
         return
     last = _state_json_read(SWIFT_PROBE, {}).get("at", 0.0)
-    try:
-        since = time.mktime(time.strptime(d.get("since", ""), "%Y-%m-%dT%H:%M:%S"))
-    except ValueError:
-        since = now
+    since = _swift_down_since(d, now)
     if now - since >= SWIFT_DOWN_ALERT_S and last < since:
         _rung_alert("swift-down", f"Swift has been down since {d.get('since')} ({d.get('runner')}: {d.get('reason', '')[:150]}) and no probe has run: steps wait for it")
     t = _PROBE_TICK[0]
