@@ -114,6 +114,9 @@ class Config:
     ui: dict = field(default_factory=dict)  # [check.ui]: enforce (report-only until three green runs)
     swift_test_target: str = ""         # the Swift unit-test target ("" = the train runs the whole suite): with it, `swift_affected` picks
     swift_test_dir: str = ""            # the suites under this dir the train's Swift diff can affect, as -only-testing:<target>/<suite>
+    swift_canary: tuple = ("AppSourceTests",)  # local.check.swift-canary: the small suite a runner runs, against its kept products, to prove its test host connects
+    swift_canary_limit_s: int = 180     # the hard limit of that run: its process group is killed there
+    swift_canary_max_age_min: int = 30  # a runner's canary older than this is run again before a train routes its Swift rung
     swift_smoke: tuple = ()             # the suite ids the train runs when a diff compiles Swift but no suite is affected (#6589)
     swift_tests: tuple = ()             # the build tool's argv up to the action (project, scheme, destination, -testPlan fichero): `swift_tests()` appends build-for-testing, then test-without-building
     rungs: tuple = ()                   # [check].rungs: the rungs to run, in this order, by name (RUNGS and the [[check.rung]] names); () = every RUNGS rung
@@ -177,6 +180,8 @@ def load(root) -> Config:
         build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s),
         build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())),
+        swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
+        swift_canary_max_age_min=int(c.get("swift_canary_max_age_min", d.swift_canary_max_age_min)),
         remote=(c["remote"][0] if c["remote"] else "") if isinstance(c.get("remote"), list) else c.get("remote", d.remote),
         remotes=tuple(c["remote"]) if isinstance(c.get("remote"), list) else d.remotes, remote_python=c.get("remote_python", d.remote_python),
         pytest_workers=int(c.get("pytest_workers", d.pytest_workers)), pytest_runner_spare=int(c.get("pytest_runner_spare", d.pytest_runner_spare)),
@@ -1766,20 +1771,30 @@ def _build_env_red(host: str, name: str, why: str) -> None:
 BUILT_FOR_TESTING = "built-for-testing.json"
 
 
-def _built_read() -> dict:
-    f = journal.STATE / BUILT_FOR_TESTING
+def _state_json_read(name: str, empty):
+    """A JSON state file of the state dir, `empty` when it is absent or unreadable."""
+    f = journal.STATE / name
     try:
-        return json.loads(f.read_text()) if f.is_file() else {}
+        return json.loads(f.read_text()) if f.is_file() else empty
     except ValueError:
-        return {}
+        return empty
+
+
+def _state_json_write(name: str, d) -> None:
+    """Atomically replace a JSON state file (a tmp file per process and thread, then a rename)."""
+    f = journal.STATE / name
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(d))
+    tmp.replace(f)
+
+
+def _built_read() -> dict:
+    return _state_json_read(BUILT_FOR_TESTING, {})
 
 
 def _built_write(d: dict) -> None:
-    f = journal.STATE / BUILT_FOR_TESTING
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(d))
-    tmp.replace(f)
+    _state_json_write(BUILT_FOR_TESTING, d)
 
 
 def built_for_testing(runner: str, sha: str) -> str:
@@ -3010,16 +3025,11 @@ SWIFT_UP_GREENS = 2  # local.train.swift-down-holds-app-steps: green Swift runs 
 def swift_down() -> dict | None:
     """local.train.swift-down-holds-app-steps: `swift-down.json` in the state dir, {down, since, runner, reason, train, greens}: down
     while a train's Swift rung was NOT RUN after its retry, then recovering (down False) until SWIFT_UP_GREENS green runs; None after."""
-    f = journal.STATE / "swift-down.json"
-    return json.loads(f.read_text()) if f.is_file() else None
+    return _state_json_read("swift-down.json", None)
 
 
 def _swift_down_write(d: dict) -> None:
-    f = journal.STATE / "swift-down.json"
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(d))
-    tmp.replace(f)
+    _state_json_write("swift-down.json", d)
 
 
 def swift_down_set(runner: str, reason: str, by: str) -> None:
@@ -3045,6 +3055,92 @@ def swift_down_ran(ok: bool, runner: str) -> None:
     _swift_down_write({**d, "down": False, "greens": greens})
 
 
+SWIFT_CANARY = "swift-canary.json"
+_CANARY_LOCK = threading.Lock()
+SWIFT_CANARY_DOWN_S = 900  # while Swift is down, or a runner's last Swift run was NOT RUN, its canary repeats this often
+HUNG = re.compile(r"hung before establishing connection[^\n]{0,80}|Test runner exited before starting test execution[^\n]{0,40}")
+
+
+def swift_canary_read() -> dict:
+    """local.check.swift-canary: {runner: {fit, why, at, cases}} from `swift-canary.json` in the state dir; fit None = unknown."""
+    return _state_json_read(SWIFT_CANARY, {})
+
+
+def swift_canary_unfit() -> dict:
+    """{runner: why} for every runner whose last canary said unfit. Unknown and fit runners are not in it."""
+    return {h: r.get("why", "") for h, r in swift_canary_read().items() if r.get("fit") is False}
+
+
+def swift_canary_due(host: str, cfg: Config, now: float | None = None) -> bool:
+    """No canary yet, one older than `swift_canary_max_age_min`, or (older than SWIFT_CANARY_DOWN_S) while Swift is down or the runner's
+    last Swift run today was NOT RUN for a runner fault, or its last canary said unfit."""
+    now = time.time() if now is None else now
+    rec = swift_canary_read().get(host) or {}
+    at = rec.get("at")
+    if at is None or now - at >= cfg.swift_canary_max_age_min * 60:
+        return True
+    return now - at >= SWIFT_CANARY_DOWN_S and (rec.get("fit") is False or bool((swift_down() or {}).get("down")) or host in swift_faulted_today())
+
+
+def swift_canary(root, cfg: Config, host: str) -> dict:
+    """local.check.swift-canary: one small named suite (`[check].swift_canary`) with test-without-building against `host`'s kept products,
+    hard-limited to `swift_canary_limit_s`, through `_remote_build` like every Swift run (build lock, the runner's heavy lock). At least one case run = fit, failing cases or not;
+    hung, could not launch, ran no case or the limit hit = unfit, with the reason; no kept products = unknown (fit None). The result is
+    evidence about the runner only: no Swift rung of any step, no green, no red. A fit run while Swift is down ends the down fact."""
+    kept = _built_read().get(host) or {}
+    xt = kept.get("xctestrun", "")
+    out = {"runner": host, "fit": None, "why": "no kept products: the first real run decides", "at": time.time(), "cases": 0}
+    if xt and cfg.swift_canary and cfg.swift_test_target and cfg.swift_tests:
+        dest = [a for i, a in enumerate(cfg.swift_tests) if a == "-destination" or (i and cfg.swift_tests[i - 1] == "-destination")]
+        cmd = (cfg.swift_tests[0], "-xctestrun", xt, *dest, *(f"-only-testing:{cfg.swift_test_target}/{x}" for x in cfg.swift_canary), "test-without-building")
+        lim, t0 = int(cfg.swift_canary_limit_s), time.time()
+        # the same path as every Swift run: the build lock and the runner's one-heavy-job lock, so no build runs beside it
+        r = _remote_build(root, replace(cfg, build_remote=host), cmd, "test", reuse=False, timeout_s=lim)
+        row = ((r or {}).get("results") or [{}])[0]
+        said = "\n".join(row.get(k) or "" for k in ("stdout_tail", "stderr_tail", "errors"))
+        count, failed = swift_count(said, [])
+        out.update(cases=count, failed=failed, seconds=round(time.time() - t0, 1))
+        if (_built_read().get(host) or {}) != kept:  # a build took its turn first and replaced the products this ran against: says nothing of the host
+            out.update(why="a build changed the runner's kept products while the canary waited: the first real run decides")
+        elif r is None:
+            out.update(fit=False, why="the runner could not be reached")
+        elif count > 0:
+            out.update(fit=True, why="")
+        elif row.get("timed_out"):
+            out.update(fit=False, why=f"the canary hit its {lim} s limit" + (f": {m.group(0)}" if (m := HUNG.search(said)) else ""))
+        else:
+            m = HUNG.search(said) or COULD_NOT_RUN.search(said)
+            out.update(fit=False, why=f"the test host did not run a case: {m.group(0) if m else said.strip()[-200:] or 'no output'}")
+    with _CANARY_LOCK:  # the runners' canaries finish in parallel threads: one read-modify-write at a time
+        _state_json_write(SWIFT_CANARY, {**swift_canary_read(), host: out})
+    journal.append("check", state="swift-canary", rung="swift-canary", runner=host, fit=out["fit"], why=out["why"], cases=out["cases"])
+    if out["fit"] is False:
+        _rung_alert(f"swift-canary-{time.strftime('%Y-%m-%d')}-{host.partition(':')[0]}", f"the Swift canary says {host} is unfit: {out['why']}")
+    elif out["fit"]:
+        swift_down_ran(False, host)  # a case ran there: the down fact ends (it counts toward no green and is no Swift rung)
+    return out
+
+
+_CANARY_TICK: list = [None]
+
+
+def swift_canary_tick(root, cfg: Config) -> None:
+    """Each loop tick: while Swift is down, the canary of each runner that is due (every SWIFT_CANARY_DOWN_S) runs in the background;
+    a fit one ends the down fact. One at a time."""
+    t = _CANARY_TICK[0]
+    if (swift_down() or {}).get("down") and cfg.swift_tests and cfg.swift_canary and not (t and t.is_alive()):
+        _CANARY_TICK[0] = threading.Thread(target=swift_canaries, args=(root, cfg), name="swift-canary-tick", daemon=True)
+        _CANARY_TICK[0].start()
+
+
+def swift_canaries(root, cfg: Config, force: bool = False) -> dict:
+    """The canary on every Swift runner whose last one is due (all, with `force`), the runners in parallel. {runner: record}."""
+    hosts = tuple(h for h in _build_hosts(cfg) if not on_this_mac(h))
+    due = [h for h in hosts if force or swift_canary_due(h, cfg)]
+    with ThreadPoolExecutor(max(1, len(due))) as pool:
+        return dict(zip(due, pool.map(lambda h: swift_canary(root, cfg, h), due)))
+
+
 def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None) -> dict:
     """The Swift unit tests (not a per-step rung; the merge train runs it once per train): `[check].swift_tests` with build-for-testing,
     then test-without-building, on `[check].build_remote` in the runner's one kept DerivedData. A test target that does not compile
@@ -3060,6 +3156,11 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     hosts = _build_hosts(cfg)
     if any(not on_this_mac(h) for h in hosts):  # owner 2026-12-03: the app build and the Swift tests never run on this Mac while a runner is named
         hosts = tuple(h for h in hosts if not on_this_mac(h))
+    if hosts and (bad := {h: w for h, w in swift_canary_unfit().items() if h in hosts}):  # local.check.swift-canary: held before any build-for-testing
+        hosts = tuple(h for h in hosts if h not in bad)
+        if not hosts:
+            why = "no Swift runner passed its canary: " + "; ".join(f"{h}: {w}" for h, w in bad.items())
+            return {**not_run(why), "held": why}
     if not hosts:
         why = "no build runner fits the Swift tests (no runner row with a usable GUI session, see the route row); never this Mac"
         _rung_alert("swift-tests", why)

@@ -871,8 +871,12 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
 
     facts = threading.local()
 
+    canary = {}  # local.check.swift-canary: the runners' canary threads, started with the train's first rung, joined before the Swift rung routes
+
     def rung(name, cand, only=()):
         facts.last = {}
+        if name == "swift-tests" and "t" in canary:
+            canary["t"].join()
         j = jail.load(pinned)
         if j is not None:
             j.require()
@@ -1043,5 +1047,9 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     def rungs_for(heads):
         heads_now[:] = list(heads)
         files = sorted({f for h in heads for f in _git(repo, "diff", "--name-only", f"{base}...{h}").stdout.split()})
-        return names_for(files, tuple(cfg.build_paths), check_tool.ui_required, check_tool._whole_tests(files, cfg), scans)
+        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, check_tool._whole_tests(files, cfg), scans)
+        if "swift-tests" in names and cfg.swift_tests and cfg.swift_canary and "t" not in canary:  # beside the guards: a fit runner costs no wall time
+            canary["t"] = threading.Thread(target=check_tool.swift_canaries, args=(repo, cfg), name=f"canary-{tid}")
+            canary["t"].start()
+        return names
     return merge, rung, rungs_for

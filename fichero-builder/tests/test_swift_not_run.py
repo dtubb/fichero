@@ -227,3 +227,103 @@ def test_the_retry_skips_a_runner_whose_last_swift_result_today_was_a_runner_fau
     rung, base = _train_rung(state, monkeypatch, seen)
     assert rung("swift-tests", base, only=["FicheroTests/A"])[0] is None
     assert seen == ["imac:~/g"], "m4 faulted today: no retry on it"
+
+
+CANARY_CFG = replace(CFG, swift_tests=("xb", "-destination", "d", "test"), swift_test_target="FicheroTests", build_remotes=("m4:~/g", "imac:~/g"),
+                     swift_canary_limit_s=180)
+
+
+def _canary_run(monkeypatch, tail: str, timed_out: bool = False, code: int = 0, during=None):
+    """A fake `_remote_build` (the one path every Swift run takes, under the build lock and the runner's heavy lock)."""
+    calls = []
+
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None):
+        calls.append((cfg.build_remote, name, reuse, timeout_s, " ".join(cmd)))
+        if during:
+            during()
+        return {"ok": code == 0, "skipped": False, "results": [{"name": "test", "ok": code == 0, "exit_code": code, "timed_out": timed_out,
+                                                                 "stdout_tail": tail, "stderr_tail": ""}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    return calls
+
+
+def test_a_runner_whose_test_host_never_connects_is_unfit_and_the_swift_rung_is_held_before_any_build(state, monkeypatch):
+    """local.check.swift-canary (2026-12-04, four trains, 116 min on a runner whose test host hung)."""
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    calls = _canary_run(monkeypatch, "The test runner hung before establishing connection.", timed_out=True, code=-9)
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is False and "180 s limit" in out["why"] and "hung before establishing connection" in out["why"]
+    assert calls[0][:4] == ("m4:~/g", "test", False, 180), "through _remote_build, hard-limited"
+    assert "-xctestrun /d/x.xctestrun" in calls[0][4] and "-only-testing:FicheroTests/AppSourceTests" in calls[0][4] and calls[0][4].endswith("test-without-building")
+    runs = []
+    _fake(monkeypatch, "", True, runs)
+    hold = replace(CANARY_CFG, build_remotes=("m4:~/g",), build_remote="m4:~/g")
+    res = check_tool.swift_tests(state, hold)
+    assert res["not_run"] and res.get("held") and "canary" in res["stdout_tail"] and runs == [], "no build-for-testing started"
+    assert [x for x in journal.read() if x.get("rung") == "swift-canary"][-1]["fit"] is False
+    assert check_tool.swift_down() is None, "the canary is no Swift rung: it sets no fact by itself"
+
+
+def test_a_canary_with_eight_cases_and_one_failed_keeps_the_runner_fit_and_ends_the_down_fact(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    check_tool.swift_down_set("m4:~/g", "hung", "t-1")
+    _canary_run(monkeypatch, "Test Case '-[FicheroTests.AppSourceTests testA]' failed (0.1 seconds).\nExecuted 8 tests, with 1 failure (0 unexpected)\n** TEST FAILED **", code=65)
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is True and out["cases"] == 8 and check_tool.swift_canary_unfit() == {}
+    d = check_tool.swift_down()
+    assert d["down"] is False and d["greens"] == 0, "back, but the canary counts as no green and no Swift rung"
+
+
+def test_an_unfit_runner_is_checked_again_after_15_minutes_and_a_pass_clears_down(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    _canary_run(monkeypatch, "Could not launch FicheroTests", code=65)
+    check_tool.swift_down_set("m4:~/g", "hung", "t-1")
+    assert check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")["fit"] is False
+    at = check_tool.swift_canary_read()["m4:~/g"]["at"]
+    assert not check_tool.swift_canary_due("m4:~/g", CANARY_CFG, at + 14 * 60)
+    assert check_tool.swift_canary_due("m4:~/g", CANARY_CFG, at + 15 * 60)
+    _canary_run(monkeypatch, "Executed 8 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **")
+    check_tool.swift_canaries(state, CANARY_CFG, force=True)
+    assert check_tool.swift_canary_read()["m4:~/g"]["fit"] is True and check_tool.swift_down()["down"] is False
+
+
+def test_a_build_that_replaced_the_kept_products_meanwhile_leaves_the_runner_unknown_not_unfit(state, monkeypatch):
+    """The canary waits for the same locks as a build; a build that went first changed the products it was to run against."""
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    _canary_run(monkeypatch, "The test runner hung before establishing connection.", timed_out=True, code=-9,
+                during=lambda: check_tool._built_set("m4:~/g", {"sha": "s2", "xctestrun": "/d/y.xctestrun"}))
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is None and check_tool.swift_canary_unfit() == {}
+
+
+def test_no_kept_products_is_unknown_and_the_runner_is_used(state, monkeypatch):
+    calls = _canary_run(monkeypatch, "")
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is None and calls == [] and check_tool.swift_canary_unfit() == {}
+
+
+def test_the_canary_starts_with_the_trains_rungs_and_the_swift_rung_waits_for_it(tmp_path, monkeypatch):
+    """A fit runner adds no train time: the check runs beside the guards, the Swift rung only joins it."""
+    import threading
+    import time
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False: cfg)
+    monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
+    monkeypatch.setattr(train, "names_for", lambda *a, **k: ["guards", "swift-tests"])
+    order = []
+    release = threading.Event()
+
+    def canaries(root, cfg, force=False):
+        order.append("canary-start")
+        release.wait(5)
+        order.append("canary-done")
+    monkeypatch.setattr(check_tool, "swift_canaries", canaries)
+    monkeypatch.setattr(check_tool, "swift_tests", lambda tree, cfg, only=(), timeout_s=None: order.append("swift") or {"ok": True, "results": []})
+    rung, rungs_for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)[1:]
+    assert rungs_for([base]) == ["guards", "swift-tests"]
+    time.sleep(0.2)
+    assert order == ["canary-start"], "started with the train, before any rung"
+    threading.Timer(0.3, release.set).start()
+    rung("swift-tests", base, only=["FicheroTests/A"])
+    assert order == ["canary-start", "canary-done", "swift"], "the Swift rung is routed after the canary ended"
