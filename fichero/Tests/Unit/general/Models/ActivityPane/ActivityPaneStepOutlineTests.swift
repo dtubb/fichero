@@ -13,7 +13,7 @@ struct ActivityPaneStepOutlineTests {
     private func threeFileRun(_ phases: [ActivityMonitorRow.Phase], runPhase: ActivityMonitorRow.Phase) -> ActivityMonitorRow {
         let files = zip(["a", "b", "c"], phases).map { Fix.page("read-\($0)", $1, doc: $0) }
         var run = Fix.row("run", runPhase, kind: .run, name: "Read letters", children: [
-            Fix.row("read", runPhase, kind: .step, name: "Read", done: phases.filter { $0 == .done }.count, total: 3, children: files)
+            Fix.row("read", runPhase, kind: .step, name: "Read", children: files, done: phases.filter { $0 == .done }.count, total: 3)
         ])
         run.stepsDone = runPhase == .done ? 1 : 0
         run.stepsTotal = 1
