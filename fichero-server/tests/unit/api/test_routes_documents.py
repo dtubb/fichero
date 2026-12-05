@@ -1590,6 +1590,13 @@ class TestGetDocumentParent:
 
 
 class TestDocumentPrototypes:
+    def test_research_folder_prototype_is_labelled_research_folder(self, client):
+        response = client.get("/api/classifications?dimension=document_prototype")
+
+        assert response.status_code == 200
+        labels = {row["key"]: row["label"] for row in response.json()["items"]}
+        assert labels["research_workspace"] == "Research Folder"
+
     @pytest.mark.parametrize(
         "prototype_key",
         ["letter", "book", "folder", "room", "research_workspace"],
