@@ -1235,3 +1235,86 @@ def test_an_unknown_rule_name_starts_no_train_and_alerts_once_over_three_turns(t
         queue.train_when_due(t.fake.procs, None)
     assert len(alerts) == 1 and "no-such-class" in alerts[0][2] and not t.trains, "one alert, no train, no row per attempt"
     assert not [x for x in journal.read() if x["event"] == "train"]
+
+
+# local.train.python-rungs-at-once: [train].python_at_once
+
+def _at_once(rung, names, **kw):
+    return train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: list(names), tid="t",
+                           python_at_once=True, **kw)
+
+
+def test_five_python_rungs_of_a_minute_finish_in_under_ninety_seconds_on_five_slots():
+    import threading
+    import time as _t
+    names = ["guards", "whole-tests", "unit", "security", "perf"]
+    barrier = threading.Barrier(5, timeout=5)  # all five are in flight together, or the barrier breaks
+
+    def rung(name, cand, only=()):
+        barrier.wait()
+        return True, "ok"
+    t0 = _t.time()
+    res = _at_once(rung, names)
+    assert res.result == "green" and sorted(r["name"] for r in res.rungs) == sorted(names)
+    assert _t.time() - t0 < 5, "five rungs of 60 s on five slots: one rung's time, not the sum"
+
+
+def test_two_red_rungs_are_both_in_the_train_row_and_in_the_one_fix_brief():
+    res = _at_once(lambda n, c, only=(): (n not in ("guards", "unit"), f"{n} red"), ["guards", "whole-tests", "unit"])
+    assert sorted(r["name"] for r in res.rungs if not r["ok"] and r["phase"] == "train") == ["guards", "unit"]
+    brief = res.back["l/a"]["findings"]
+    assert "guards red" in brief and "unit red" in brief, brief
+
+
+def test_no_rung_row_has_runner_localhost_with_every_runner_up_or_two_slots_up():
+    import threading
+    import time as _t
+    from fichero_builder import check_tool
+    for slots in (5, 2):
+        sem, seen = threading.Semaphore(slots), []
+
+        def rung(name, cand, only=(), sem=sem, seen=seen):
+            with sem:
+                seen.append(getattr(check_tool.TRAIN_LIMIT, "no_local", False))
+                _t.sleep(0.05)
+            return True, "ok"
+        res = _at_once(rung, ["guards", "whole-tests", "unit", "security", "perf"])
+        assert res.result == "green" and len(res.rungs) == 5 and not any(r.get("runner") == "localhost" for r in res.rungs)
+
+
+def test_the_longest_rungs_start_first():
+    order = []
+    res = _at_once(lambda n, c, only=(): (order.append(n) or True, "ok"), ["guards", "unit", "perf", "whole-tests"])
+    assert res.result == "green" and order[0] == "whole-tests"
+
+
+def test_a_rung_losing_its_runner_is_retried_once_and_the_train_is_not_red_for_it():
+    w = InfraWorld(infra_runners=())
+    calls = []
+
+    def rung(name, cand, only=(), retry=False):
+        calls.append((name, retry))
+        w.rung_facts.last = {"infra": "lost its runner", "runner": "air:/g"} if (name == "unit" and not retry) else {}
+        return (False, "NOT RUN") if (name == "unit" and not retry) else (True, "ok")
+    w.rung_facts = type("F", (), {"last": {}})()
+    rung.facts = w.rung_facts
+    res = train.run_train([{"key": "l/a", "head": "a"}], merge=w.merge, rung=rung, rungs_for=lambda hs: ["guards", "unit"], tid="t", infra=True, python_at_once=True)
+    assert res.result == "green" and ("unit", False) in calls and ("unit", True) in calls and calls.count(("unit", True)) == 1
+
+
+def test_with_the_key_off_the_python_rungs_run_one_after_another():
+    import threading
+    live, peak, lock = [0], [0], threading.Lock()
+
+    def rung(name, cand, only=()):
+        with lock:
+            live[0] += 1
+            peak[0] = max(peak[0], live[0])
+        import time as _t
+        _t.sleep(0.03)
+        with lock:
+            live[0] -= 1
+        return True, "ok"
+    res = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: ["guards", "whole-tests", "unit"], tid="t")
+    assert res.result == "green" and peak[0] == 1
+    assert train.load({}).python_at_once is False and train.load({"train": {"python_at_once": True}}).python_at_once is True

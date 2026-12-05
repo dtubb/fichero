@@ -24,8 +24,9 @@ from typing import Callable
 
 RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
-        "swift_down_holds_app_only", "size_floor", "by_area", "infra_is_not_red"}
+        "swift_down_holds_app_only", "size_floor", "by_area", "infra_is_not_red", "python_at_once"}
 SWIFT_CHAIN = ("build", "swift-tests", "ui", "ui-smoke")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
+LONGEST_FIRST = ("whole-tests", "unit", "guards", "security", "perf")  # local.train.python-rungs-at-once: with fewer slots than rungs the longest rungs start first
 CAND: dict = {}  # tid -> its first candidate merge, once made: a second train's base (local.train.second-train-on-the-first)
 
 
@@ -44,6 +45,7 @@ class Cfg:
     size_floor: int = 0  # local.train.size-follows-the-last-result: a train takes at least this many eligible steps whatever the size memory says; 0 = off
     by_area: bool = False  # local.train.one-area-per-train: a train carries steps of one area (docs, app, other), each with its own size memory
     infra_is_not_red: bool = False  # local.train.runner-trouble-is-not-red: a rung that proved nothing makes the train `infra`, never red
+    python_at_once: bool = False  # local.train.python-rungs-at-once: each rung with no app build runs on its own runner slot at the same time
 
 
 def load(rules: dict) -> Cfg:
@@ -56,7 +58,8 @@ def load(rules: dict) -> Cfg:
               whole_tests=bool(t.get("whole_tests", False)), security_perf=bool(t.get("security_perf", False)),
               side_by_side=bool(t.get("side_by_side", False)), swift_down_holds_app_only=bool(t.get("swift_down_holds_app_only", True)),
               size_floor=int(t.get("size_floor", 0)),
-              by_area=bool(t.get("by_area", False)), infra_is_not_red=bool(t.get("infra_is_not_red", False)))
+              by_area=bool(t.get("by_area", False)), infra_is_not_red=bool(t.get("infra_is_not_red", False)),
+              python_at_once=bool(t.get("python_at_once", False)))
     if cfg.overlap not in (1, 2):
         raise ValueError("harness.toml [train]: overlap is 1 or 2 (never more than two trains)")
     if cfg.size_floor < 0:
@@ -172,8 +175,9 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
               deadline: float | None = None, touches_swift: Callable[[str], bool] | None = None,
               on_candidate: Callable[[str], None] | None = None, touches: Callable[[str, str, frozenset], bool] | None = None,
               side_by_side: bool = False, resume: dict | None = None, on_progress: Callable[[str, str], None] | None = None,
-              touches_app: Callable[[str], bool] | None = None, infra: bool = False) -> Result:
-    """`infra` ([train].infra_is_not_red): a rung row carrying `infra` (a reason) is run once more (`rung(name, on, retry=True)`, which goes to
+              touches_app: Callable[[str], bool] | None = None, infra: bool = False, python_at_once: bool = False) -> Result:
+    """`python_at_once`: every rung outside SWIFT_CHAIN is its own thread, longest first, beside the Swift chain; a red in one never stops the others,
+    and every red is named in the findings of the step sent back. `infra` ([train].infra_is_not_red): a rung row carrying `infra` (a reason) is run once more (`rung(name, on, retry=True)`, which goes to
     another runner) and, if it again proves nothing, ends the train `infra`. `steps`: [{key, head}] in queue order. `merge(heads) -> (candidate sha, {head: conflict text})`; `rung(name, candidate) ->
     (ok, output)`, ok None = held: no runner (`rung(name, candidate, only=cases)` for a targeted Swift run); `rungs_for(heads) -> [rung names]`, in RUNG_ORDER.
     `deadline` (a clock value): no run starts past it, and the train ends `timeout` with every step waiting again. `touches_swift(head)`:
@@ -187,7 +191,7 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
     t0 = time.time()
     try:
         res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side, resume, on_progress,
-                         touches_app, infra)
+                         touches_app, infra, python_at_once)
         if any(r.get("name") == "swift-tests" and r.get("phase") == "train" and not r.get("held") for r in res.rungs):  # it ran cases
             flaky_passed(t0)
         return res
@@ -217,7 +221,7 @@ def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
 
 
 def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate=None, touches=None, side_by_side=False,
-               resume=None, on_progress=None, touches_app=None, infra=False) -> Result:
+               resume=None, on_progress=None, touches_app=None, infra=False, python_at_once=False) -> Result:
     t_start = clock()
     res = Result(id=tid, steps=[s["key"] for s in steps])
     cand, conflicts = (resume["candidate"], dict(resume.get("conflicts", {}))) if resume else merge([s["head"] for s in steps])
@@ -271,14 +275,16 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
         13 of 26 batches landed nothing). local.train.rungs-side-by-side: with `side_by_side` the chains run at once; a chain past the
         deadline ends the train."""
         chains = [[n for n in names if n in SWIFT_CHAIN], [n for n in names if n not in SWIFT_CHAIN]]
-        reds, late = [None, None], []
+        if python_at_once:  # ponytail: LONGEST_FIRST is a fixed order; the upgrade is the journal's median seconds per rung
+            chains[1:] = [[n] for n in sorted((n for n in names if n not in SWIFT_CHAIN), key=lambda n: LONGEST_FIRST.index(n) if n in LONGEST_FIRST else len(LONGEST_FIRST))]
+        reds, late = [None] * len(chains), []
 
         def go(i):
             try:
                 reds[i] = run(chains[i], on, phase)
             except OutOfTime as e:
                 late.append(e)
-        if side_by_side:
+        if side_by_side or python_at_once:
             ts = [threading.Thread(target=go, args=(i,), name=f"train-{tid}-{i}") for i, c in enumerate(chains) if c]
             [t.start() for t in ts]
             [t.join() for t in ts]
@@ -317,7 +323,11 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
         res.landed, res.result = [s["key"] for s in keep], "conflict" if conflicts else "green"
         return res
     res.result = "red"
-    return _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, touches_swift, touches, reds_of)
+    res = _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, touches_swift, touches, reds_of)
+    if python_at_once and len(reds) > 1:  # every first-pass red is in the one fix brief of a step sent back
+        for b in res.back.values():
+            b["findings"] += "".join(f"\n\n{n} was red too on the train candidate:\n{o}" for n, o, _ in reds if f"{n} on the train candidate:" not in b["findings"] and f"red at {n}" not in b["findings"])
+    return res
 
 
 MAX_SEARCHES = 3  # culprit searches one train makes: the first red, then a rest that is still red, then once more
@@ -882,7 +892,7 @@ def _writable(tree) -> None:
 
 
 def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | None = None, base: str = "", scans: bool = False, area: str = "",
-                 infra: bool = False):
+                 infra: bool = False, python_at_once: bool = False):
     """(merge, rung, rungs_for) over the engine repo, as the ladder runs them: jailed, in a scratch tree of the candidate. `rung` carries
     `touches_swift(head)` for the Swift search; a swift-tests run is cut at `deadline`. `infra` ([train].infra_is_not_red): every command of a
     rung ends at `deadline` (its process group killed), no engine test falls back to this Mac, and a rung that proved nothing returns
@@ -948,7 +958,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
 
     def rung(name, cand, only=(), retry=False):
         facts.last = {}
-        if infra:
+        if infra or python_at_once:
             check_tool.TRAIN_LIMIT.at, check_tool.TRAIN_LIMIT.no_local = deadline, True
         if name == "swift-tests" and "t" in canary:
             canary["t"].join()
