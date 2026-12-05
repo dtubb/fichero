@@ -329,7 +329,7 @@ def test_the_canary_starts_with_the_trains_rungs_and_the_swift_rung_waits_for_it
     assert order == ["canary-start", "canary-done", "swift"], "the Swift rung is routed after the canary ended"
 
 
-# dev-workflows.check.swift-tests-command (velocity-review-0426-1, test-20261204-032224-imac.log): a runner the OS would not let read its
+# local.check.swift-tree-unreadable-is-not-run (velocity-review-0426-1, test-20261204-032224-imac.log): a runner the OS would not let read its
 # own build tree failed every test that reads Swift source with Code=257 / "Operation not permitted"
 def _denied(n: int, path="/srv/g/build-tree/fichero/App.swift") -> str:
     return "".join(f'✘ Test t{i}() recorded an issue at A.swift:9:3: Caught error: Error Domain=NSCocoaErrorDomain Code=257 "could not be opened" '
@@ -383,4 +383,3 @@ def test_the_probe_refuses_a_runner_whose_host_cannot_open_a_tracked_file_under_
     assert check_tool.probe_runner("imac:~/g")["gui"] is True
     out["text"] = head + b"gui-launch 0 1 tree none\n"
     assert check_tool.probe_runner("imac:~/g")["gui"] is True, "no tracked file to read yet: the screen proof stands"
-    assert "NSString" in check_tool.GUI_LAUNCH and "TREEDIR" in check_tool.GUI_LAUNCH

@@ -655,10 +655,13 @@ GUILAUNCH
 # Its plist and proof sit in a fresh `mktemp -d` dir (mode 700), never at a guessable shared /tmp path another account could forge.
 GUI_LAUNCH = r"""l=fichero.guiprobe.$$; t=$(mktemp -d /tmp/fichero.guiprobe.XXXXXX) || exit 0; p=$t/p; d=gui/$(id -u)
 src=$(cd TREEDIR/build-tree && f=$(find . -name '*.swift' -print -quit) && [ -n "$f" ] && echo "$PWD/${f#./}")
-printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>%s</string><key>ProgramArguments</key><array><string>/usr/bin/osascript</string><string>-l</string><string>JavaScript</string><string>-e</string><string>ObjC.import("AppKit"); $.NSApplication.sharedApplication; var f="%s"; var s=f?$.NSString.stringWithContentsOfFileEncodingError(f,4,null):null; $.NSScreen.screens.count+(f?(s.isNil()?" tree denied "+f:" tree ok"):" tree none")</string></array><key>RunAtLoad</key><true/><key>StandardOutPath</key><string>%s.out</string><key>StandardErrorPath</key><string>%s.err</string></dict></plist>' $l "$src" $p $p > $p.plist
+# the file name is data: an extra ProgramArguments entry read as argv[0], never spliced into the plist or the script (a name may hold " & <)
+js='ObjC.import("AppKit"); function run(argv) { $.NSApplication.sharedApplication; var f = argv[0] || ""; var s = f ? $.NSString.stringWithContentsOfFileEncodingError(f, 4, null) : null; return $.NSScreen.screens.count + (f ? (s.isNil() ? " tree denied" : " tree ok") : " tree none"); }'
+plutil -create xml1 $p.plist && plutil -insert Label -string $l $p.plist && plutil -insert RunAtLoad -bool true $p.plist && plutil -insert StandardOutPath -string $p.out $p.plist && plutil -insert StandardErrorPath -string $p.err $p.plist && plutil -insert ProgramArguments -array $p.plist
+for a in /usr/bin/osascript -l JavaScript -e "$js" "$src"; do plutil -insert ProgramArguments -string "$a" -append $p.plist; done
 launchctl bootstrap $d $p.plist 2>$p.err; rc=$?; i=0
 while [ $rc = 0 ] && [ ! -s $p.out ] && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done
-launchctl bootout $d/$l >/dev/null 2>&1; echo gui-launch $rc $(cat $p.out $p.err 2>/dev/null | tr '\n' ' '); rm -rf "$t"
+launchctl bootout $d/$l >/dev/null 2>&1; echo gui-launch $rc $(cat $p.out $p.err 2>/dev/null | tr '\n' ' ') "$src"; rm -rf "$t"
 """
 GUI_PROOF_S = 600  # a GUI launch proof stands this long per runner; an older one is launched again before a GUI rung is placed
 GUI_UNKNOWN_ALERT_S = 1800  # a runner whose GUI probe could not run this long: one alert
@@ -677,7 +680,7 @@ def _gui_proof(lines: list, user: str, console: str) -> tuple:
         return False, f"the GUI host did not launch {where}: rc {rc}: {said[:200] or 'no message'}"
     if not said.split()[:1] or not said.split()[0].isdigit() or int(said.split()[0]) < 1:
         return False, f"the GUI host launched {where} but gave no answer of a screen: {said[:200] or 'no answer in 10 s'}"
-    if "tree denied" in said:  # the host answered but the OS would not let it read a tracked source under the gate tree
+    if said.split()[1:3] == ["tree", "denied"]:  # the host answered but the OS would not let it read a tracked source under the gate tree (best effort: read as osascript, not as the test host)
         return False, f"the GUI host {where} cannot read its build tree: {said.partition('tree denied')[2].strip()[:200]}: Operation not permitted"
     return True, f"launched a GUI host {where}: {said.split()[0]} screen(s)"
 
@@ -3124,7 +3127,7 @@ NO_READ_MIN = 5  # fewer permission-denied issues than this stay red, whatever t
 
 
 def unreadable_tree(log: str, runner: str) -> str:
-    """local.flow.swift-tests-need-an-unlocked-gui: "runner: path" of one sample when at least half of the issues a Swift run recorded
+    """local.check.swift-tree-unreadable-is-not-run: "runner: path" of one sample when at least half of the issues a Swift run recorded
     (and at least NO_READ_MIN) are "Operation not permitted" / Code=257 on a path under the runner's gate dir (the OS would not let the
     test host read its own tree: test-20261204-032224-imac.log, 11 of 11); "" otherwise. Read from the whole log, not its tail."""
     gate = runner.partition(":")[2].removeprefix("~/").strip("/")
