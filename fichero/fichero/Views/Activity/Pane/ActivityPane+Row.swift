@@ -55,6 +55,12 @@ extension ActivityPane {
         row.inView > 0 && row.phase == .waiting
     }
 
+    /// The pages done by the runs the table lists, as their own rows read (80 of 90 reads 80): the footer's figure
+    /// (`activity.run.footer-counts-its-runs`, #7224), never the history's finished-job count, which can read 0 beside them.
+    static func pagesDoneByRuns(_ rows: [ActivityMonitorRow]) -> Int {
+        rows.filter { $0.kind == .run }.reduce(0) { $0 + $1.done }
+    }
+
     /// The status bar's figures for it: "3 for the page in view · 212 more"; nil when nothing is in view.
     static func inViewFigures(_ rows: [ActivityMonitorRow]) -> String? {
         let waiting = rows.filter { $0.phase == .waiting && $0.blockedBy == nil }

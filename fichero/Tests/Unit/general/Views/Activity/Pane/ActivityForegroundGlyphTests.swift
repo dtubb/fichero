@@ -41,3 +41,16 @@ struct ActivityForegroundGlyphTests {
         #expect(PageInView.items(shown: nil, in: order).isEmpty)
     }
 }
+
+/// `activity.run.footer-counts-its-runs` (#7224, #7118): the footer's pages done are the listed runs' own, a 3-file run at
+/// mid-step and at the end.
+struct ActivityFooterPagesDoneTests {
+    @Test("a run's rows read 80 of 90, the footer counts 80, not the history's 0")
+    func footerMatchesRows() {
+        let row = ActivityMonitorRow(id: "run:1", kind: .run, libraryId: nil, runRowID: nil, runThreadId: nil, jobId: nil, name: "Run",
+                                 projectName: nil, phase: .running, reason: nil, workingOn: nil, done: 80, total: 90, started: nil,
+                                 seconds: nil, costUsd: nil, tokens: 0, errors: 0, model: nil, isLive: true, children: nil)
+        #expect(ActivityPane.pagesDoneByRuns([row]) == 80)
+        #expect(ActivityPane.pagesDoneByRuns([]) == 0)
+    }
+}
