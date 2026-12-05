@@ -31,6 +31,7 @@ _BLOCKED_NETWORKS = [
     ipaddress.ip_network("169.254.0.0/16"),
     ipaddress.ip_network("0.0.0.0/8"),
     ipaddress.ip_network("::1/128"),
+    ipaddress.ip_network("::/128"),
     ipaddress.ip_network("::ffff:0:0/96"),
     ipaddress.ip_network("fc00::/7"),
     ipaddress.ip_network("fe80::/10"),
@@ -51,6 +52,7 @@ async def is_internal_ip(hostname: str | None) -> bool:
     if not hostname:
         return False
 
+    hostname = hostname.rstrip(".")  # "metadata.google.internal." is the same host
     if hostname.lower() in _CLOUD_METADATA_HOSTS:
         return True
 

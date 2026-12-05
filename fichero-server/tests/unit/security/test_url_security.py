@@ -76,3 +76,12 @@ def test_is_safe_url_userinfo_gate():
 )
 def test_is_internal_ip_literals(host, expected):
     assert asyncio.run(is_internal_ip(host)) is expected
+
+
+@pytest.mark.parametrize(
+    "host",
+    ["::", "metadata.google.internal.", "METADATA.GOOGLE.INTERNAL.", "169.254.169.254."],
+)
+def test_unspecified_address_and_rooted_metadata_hosts_are_internal(host):
+    """`::` (the IPv6 any-address reaches the local host) and a metadata name with a trailing root dot are blocked."""
+    assert asyncio.run(is_internal_ip(host)) is True
