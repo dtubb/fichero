@@ -102,14 +102,14 @@ def test_the_count_adds_swift_testing_to_xctest_and_a_real_red_stays_red(state, 
 def test_the_probe_counts_a_background_session_of_the_ssh_user_as_usable(monkeypatch):
     out = {"text": b""}
     monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
-    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nuser dtubb 0 1\ngui-launch 0 1\n"
+    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nuser owner 0 1\ngui-launch 0 1\n"
     row = check_tool.probe_runner("imac:~/g")
     assert row["gui"] is True and "console user" in row["gui_why"], "the iMac: two console sessions, tests ran over ssh"
-    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nuser dtubb 1 1\ngui-launch 0 2\n"
+    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nuser owner 1 1\ngui-launch 0 2\n"
     assert check_tool.probe_runner("imac:~/g")["gui"] is True, "another user's locked console does not lock the ssh user's session"
-    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\ndtubb dtubb 1 1\ngui-launch 0\n"
+    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nowner owner 1 1\ngui-launch 0\n"
     assert check_tool.probe_runner("imac:~/g")["gui"] is False, "the GUI host never answered"
-    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\ndaniel fichero-worker 0 0\ngui-launch 125 Bootstrap failed: 125: Domain does not support specified action\n"
+    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nbuilder fichero-worker 0 0\ngui-launch 125 Bootstrap failed: 125: Domain does not support specified action\n"
     row = check_tool.probe_runner("localhost:~/g")
     assert row["gui"] is False and "did not launch" in row["gui_why"], "the Pro's worker user"
     assert "launchctl print gui/" in check_tool.PROBE
@@ -374,7 +374,7 @@ def test_fewer_than_five_permission_issues_stay_red_and_a_path_outside_the_gate_
 
 
 def test_the_probe_refuses_a_runner_whose_host_cannot_open_a_tracked_file_under_the_gate_tree(monkeypatch):
-    head = b"10\n2.5\n10.0\n50\n2\n1.0\nuser dtubb 0 1\n"
+    head = b"10\n2.5\n10.0\n50\n2\n1.0\nuser owner 0 1\n"
     monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
     out = {"text": head + b"gui-launch 0 1 tree denied /g/build-tree/A.swift\n"}
     row = check_tool.probe_runner("imac:~/g")
