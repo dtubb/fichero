@@ -3270,6 +3270,11 @@ after its one retry on another runner, as held: none is sent back. A train whose
   no queue lane by its id, slug or `milestone`, and not in the phase's `lane_ids`). It never refuses work: the gap counts change no exit
   code; a source that cannot be read (GitHub, the queue) is named unjudged and its kinds count nothing. Test:
   `fichero-builder/tests/test_roadmap.py`.
+- `local.roadmap.code-areas` [OK] (owner 2026-12-03, one system step 2) (`roadmap.py` `code_area_gaps`) — `specs/code-areas.yaml` maps each code
+  area (engine packages, view folders, the MCP server, the CLI, the builder) to the specs that own it. `builder roadmap check`
+  counts `code-area-no-spec` (an area whose `specs:` is empty or names a file that is gone) and `code-area-unmapped` (a directory under a
+  `roots:` entry that no area names, or a missing map file); `builder roadmap areas` prints one `Spec: <area>` title per area with no spec,
+  for intake to file in the owner's milestone for spec-fable. Test: `fichero-builder/tests/test_roadmap.py`.
 - `local.loop.feed-by-phase` [OK] (master plan section 10 step 4) — with `[loop].from_roadmap`, the feed (`[loop].feed_milestones`)
   takes only the current phase's milestones, in build-order, each as its own lane (`builder milestone --enqueue`'s plan, 3 to 5
   issues a step), and those lanes are ticked. One slot rotates (owner 2026-11-28) through `roadmap.yaml`'s `rotate:` lanes
