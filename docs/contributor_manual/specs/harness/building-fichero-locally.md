@@ -1446,9 +1446,9 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   time, and a red of six costs at most four more runs). After a train that is red, unresolved or timed out, `size` is
   halved (never under 1); after a green train it doubles, up to `max_steps`. The train's journal row carries `size`
   and the number left waiting. Tests: `fichero-builder/tests/test_train_queue.py::test_a_train_takes_at_most_size_steps_in_order_and_the_rest_wait`, `fichero-builder/tests/test_train_queue.py::test_the_train_size_and_the_last_results_survive_a_restart`, `fichero-builder/tests/test_train_queue.py::test_size_halves_after_a_red_train_and_doubles_after_a_green_one_up_to_max_steps`, `fichero-builder/tests/test_train_queue.py::test_a_red_train_halves_the_next_ones_size`. Serves: reliable, fast.
-  Not built (2026-12-03, #6589): a floor. The size is never under min(4, the waiting steps not named in a red since
-  their head changed); on 2026-12-03 it sat at 1 with 20 green steps waiting. Test: owed, in the builder's train queue
-  tests (two reds, then six clean steps waiting: the next train takes four).
+  Built (#6589): `[train].size_floor` (0 = off). When the size gives less than min(size_floor, max_steps, eligible waiting steps),
+  the train takes that many from the eligible ones, with one `size-floor` row; eligible = waiting in state `train` and not
+  named in a train red since its head last changed. Tests: `fichero-builder/tests/test_train_queue.py::test_the_size_floor_lifts_a_size_of_one_to_the_eligible_steps`, `fichero-builder/tests/test_train_queue.py::test_the_size_floor_never_forces_a_red_named_step_into_a_train`, `fichero-builder/tests/test_train_queue.py::test_the_size_floor_is_capped_at_max_steps`.
 - `local.train.second-train-on-the-first` [OK] (#6589; built 2026-11-26; the free build runner is the build lock's state (local.train.build-lock-first); the last five results are kept in the state dir with the size; it stops at its next run once the first train fails) — with `[train].overlap = 2` (default 1: one train at a time, as
   built) a second train starts while one runs when `[train].min_steps` steps wait, a runner for the Xcode build is
   free, and at least 4 of the last 5 trains were green. Its base is the first train's candidate. When the first lands
@@ -5394,9 +5394,11 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `[queue] workers` as before. Tests:
   `fichero-builder/tests/test_loop_lane_set.py::test_writers_follow_the_checks_inside_lanes_max_and_the_day_cap_one_row_per_change`,
   `fichero-builder/tests/test_loop_lane_set.py::test_writers_go_down_on_swap_and_load_never_under_lanes_min_and_each_row_names_its_reason`.
-  Not built (2026-12-03, #6589): the steps waiting for a train count as waiting too, so the writers follow the landing
-  rate and not only the check slots: workers finished up to 9 steps an hour while 1.46 landed, and every waiting step
-  rebases. Test: owed, in the builder's lane-set tests (20 steps in state `train` move the writers down).
+  Built (#6589): steps waiting for a train count, against what the trains land. The pile (steps in state `train`, `done`,
+  `said-done` or `checking`) over 2 h of landing (median minutes of the last 10 non-infra trains x the train size x their
+  green share) lowers the writers by one and none goes up; under 1 h they may go up; one pile or room change per 20 minutes (the checks, load
+  and swap downs are never held by it); with
+  fewer than 10 trains the pile rule does not act. Tests: `fichero-builder/tests/test_loop_lane_set.py::test_the_pile_against_what_the_trains_land_moves_the_writers_one_a_spell`, `fichero-builder/tests/test_loop_lane_set.py::test_the_20_minute_hold_never_delays_the_swap_load_or_checks_downs`.
 - `local.flow.one-router` [OK] (#6589; built 2026-12-01; the manager's msg-6 and msg-7 2026-12-01) — one function,
   `check_tool.where`, decides where a command runs, and `check_tool.route` writes one `route` row per decision (kind,
   command, where, heavy, why). A light command (one test file, ruff, git) runs in place. A heavy one (swift build or test,
