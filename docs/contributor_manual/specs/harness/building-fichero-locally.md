@@ -5654,8 +5654,8 @@ Keys and order:
 Boarding and proof:
 
 - `local.train.one-area-per-train` [OK] (#6589) — a train boards steps of one area: docs (a diff of only docs, specs
-  and Markdown), no-build (engine, builder, scripts; no path under the app build paths) or Swift (any step that touches
-  the app). A docs-only step boards alone and at once, and its train runs only the docs guards and the docs contract
+  and Markdown), no-build (engine, builder, scripts; no path under the build paths) or Swift (any step that touches
+  a build path). A docs-only step boards alone and at once, and its train runs only the docs guards and the docs contract
   tests. Each area keeps its own size and its own last five results. 76 rides of docs, engine and builder steps shared
   a Swift train's red in the window. Tests: `fichero-builder/tests/test_train_queue.py::test_two_app_two_other_and_one_docs_step_make_three_trains_docs_first_none_mixed`, `fichero-builder/tests/test_train_queue.py::test_a_docs_step_alone_starts_a_train_at_once_and_its_rungs_hold_no_build_unit_or_perf`, `fichero-builder/tests/test_train_queue.py::test_a_red_app_train_leaves_the_other_and_docs_size_and_recent_list_unchanged`, `fichero-builder/tests/test_train_queue.py::test_an_old_train_memory_file_loads_with_its_size_kept_and_is_copied_to_the_other_areas_once`, `fichero-builder/tests/test_train_queue.py::test_with_app_steps_arriving_every_turn_an_other_step_still_boards_within_three_trains`, `fichero-builder/tests/test_train_queue.py::test_an_area_passed_over_by_three_trains_boards_next`, `fichero-builder/tests/test_train_queue.py::test_a_step_that_waits_not_yet_due_has_its_area_saved_and_its_diff_read_once`, `fichero-builder/tests/test_train_queue.py::test_the_console_counts_waiting_and_landed_per_hour_by_area`, `fichero-builder/tests/test_train.py::test_a_diff_is_docs_only_when_every_path_is_docs_and_none_is_a_file_a_guard_reads`. Serves: fast.
 - `local.check.owed-rungs-proven-before-boarding` [GAP] (#6589) — before a step boards, the guard selection and the
