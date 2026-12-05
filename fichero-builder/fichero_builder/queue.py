@@ -3510,8 +3510,8 @@ def _choose_area(waiting: list, base_tid: str, procs: Procs) -> tuple[str, list]
     groups: dict = {}
     held = tip_watch.held_areas()  # an open tip-watch escape: that area boards nothing until the tip is green
     for p in waiting:
-        if _area(procs, p[1]) not in held:
-            groups.setdefault(_area(procs, p[1]), []).append(p)
+        if (area := _area(procs, p[1])) not in held:
+            groups.setdefault(area, []).append(p)
     if base_tid and FIRST_AREA[0]:  # a second train rides the first one's candidate: the same area
         groups = {a: g for a, g in groups.items() if a == FIRST_AREA[0]}
     ready = {a: g for a, g in groups.items() if a == "docs" or AREA_SKIPS.get(a, 0) >= 3 or (a == "other" and LAST_AREA[0] == "app" and not base_tid)
@@ -3615,10 +3615,8 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
 
 
 def front_step(kind: str, culprit: dict, text: str) -> str:
-    """A step at the front of the culprit's lane (`fix`: the tip is red; `revert`: it stayed red), boarding before the lane's queued work;
-    "all" returns the lanes. Returns the step's name, "" when the lane is not known."""
-    if kind == "all":
-        return load()
+    """A step at the front of the culprit's lane (`fix`: the tip is red; `revert`: it stayed red), boarding before the lane's queued work.
+    Returns the step's name, "" when the lane is not known."""
     with journal.Lock("queue"):
         lanes = load()
         lane = next((x for x in lanes if x["id"] == culprit.get("lane")), None)
@@ -3638,10 +3636,7 @@ def front_step(kind: str, culprit: dict, text: str) -> str:
 
 def tip_tick(procs: Procs) -> None:
     """local.tip.watch-runs-everything: every [tip].every_min one watch cycle on a thread; nothing with the key at 0."""
-    if TIP[0].every_min <= 0 or procs.tip_env is None or (TIP_THREAD[0] is not None and TIP_THREAD[0].is_alive()):
-        return
-    st = tip_watch.read()
-    if _now() - st.get("watched_at", 0) < TIP[0].every_min * 60 and not st.get("not_run") and not st.get("escape"):
+    if procs.tip_env is None or (TIP_THREAD[0] is not None and TIP_THREAD[0].is_alive()) or not tip_watch.wake(TIP[0], _now()):
         return
     cfg = TIP[0]
 
@@ -5350,7 +5345,7 @@ def real_procs(root) -> Procs:
                  inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)), stage_review=stage_review, step_files=step_files,
                  touches_app=touches_app,
                  tip_env=lambda: tip_watch.real_env(repo, branch, work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch)),
-                                                    TIP[0].every_min * 60, front_step, lambda m: alert("-", "tip", m, str(journal.path()), [])))
+                                                    TIP[0].every_min * 60, load, front_step, lambda m: alert("-", "tip", m, str(journal.path()), [])))
 
 
 PRESUBMIT_TIMEOUT_S = 1200

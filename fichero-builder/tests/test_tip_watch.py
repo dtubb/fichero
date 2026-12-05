@@ -32,6 +32,7 @@ class Fake:
 
 
 def test_a_seeded_break_is_named_in_one_cycle_with_an_escape_row_and_its_area_held():
+    tip_watch.write({"last_green": "g0"})
     f = Fake(results=[Rung("unit", True, runner="imac"), Rung("whole-tests", False, ("t::a",), "imac")])
     assert tip_watch.cycle(ON, f.env(), now=1000) == "escape"
     esc = next(r for r in f.rows if r["event"] == "escape")
@@ -94,5 +95,46 @@ def test_a_fix_not_green_in_120_min_boards_a_revert_first_and_alerts_once():
     assert tip_watch.cycle(ON, f.env(), now=121 * 60) == "waiting" and len(f.reverts) == 1
     assert tip_watch.cycle(ON, f.env(), now=130 * 60) == "waiting" and len(f.reverts) == 1
     assert len([a for a in f.alerts if "revert" in a]) == 1
-    f.results = [Rung("unit", True, runner="imac")]  # the tip turns green: the area is free
+    f.results, f.tip_sha = [Rung("unit", True, runner="imac")], "t2"  # a fix landed and the tip turns green: the area is free
     assert tip_watch.cycle(ON, f.env(), now=140 * 60) == "green" and tip_watch.held_areas() == set()
+
+
+def test_an_open_escape_runs_no_rung_while_the_tip_has_not_moved_and_a_localhost_green_does_not_close_it():
+    tip_watch.write({"last_green": "g0"})
+    f = Fake(results=[Rung("unit", False, ("t::a",), "imac")])
+    tip_watch.cycle(ON, f.env(), now=0)
+    runs = f.runs
+    assert tip_watch.cycle(ON, f.env(), now=3600 * 5) == "waiting" and f.runs == runs  # same sha: nothing to run
+    f.tip_sha, f.results = "t2", [Rung("unit", True, runner="localhost")]
+    assert tip_watch.cycle(ON, f.env(), now=3600 * 6) == "waiting" and tip_watch.held_areas() == {"app"}
+    assert tip_watch.read()["escape"]
+
+
+def test_wake_honours_the_interval_after_a_not_run_and_the_revert_clock_without_running_a_rung():
+    f = Fake(results=[Rung("build", None, why="no slot")])
+    tip_watch.cycle(ON, f.env(), now=1000)
+    assert not tip_watch.wake(ON, 1000 + 60) and tip_watch.wake(ON, 1000 + 3600) and not tip_watch.wake(Cfg(0), 1e9)
+    g = Fake(results=[Rung("unit", False, ("c",), "imac")])
+    tip_watch.write({})
+    tip_watch.cycle(ON, g.env(), now=10_000)
+    assert not tip_watch.wake(ON, 10_000 + 3000) and tip_watch.wake(ON, 10_000 + 121 * 60 - 3600 + 3600)
+
+
+def test_no_last_green_files_the_escape_against_the_tip_without_a_bisect():
+    f = Fake(results=[Rung("unit", False, ("c",), "imac")])
+    env = f.env()
+    env.bisect = lambda *a: pytest.fail("the whole history is not bisected")
+    assert tip_watch.cycle(ON, env, now=1) == "escape"
+    assert tip_watch.read()["escape"]["landings_exposed"] == ["t1"]
+
+
+def test_first_red_finds_the_break_seeded_in_the_third_of_five_landings_and_the_step_is_named_from_the_message():
+    landings, probes = ["l1", "l2", "l3", "l4", "l5"], []
+
+    def red(x):
+        probes.append(x)
+        return landings.index(x) >= 2
+
+    assert tip_watch.first_red(landings, red) == 2 and len(probes) <= 3
+    assert tip_watch.step_of("train: merge of lane/s3-fix and s3", ["s3", "s3-fix", "s9"]) == "s3-fix"
+    assert tip_watch.step_of("unrelated", ["s3"]) == ""

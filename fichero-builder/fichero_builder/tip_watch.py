@@ -4,6 +4,8 @@ logic is tested with fakes and the real env (`real_env`) is the one that uses th
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,7 +70,9 @@ def read() -> dict:
 
 def write(d: dict) -> None:
     state_file().parent.mkdir(parents=True, exist_ok=True)
-    state_file().write_text(json.dumps(d, indent=1))
+    tmp = state_file().with_suffix(".tmp")  # the main thread reads this file (held_areas): never a half-written one
+    tmp.write_text(json.dumps(d, indent=1))
+    os.replace(tmp, state_file())
 
 
 def degraded(st: dict | None = None) -> bool:
@@ -86,6 +90,42 @@ def held_areas(st: dict | None = None) -> set:
     return {e["area"]} if e.get("area") else set()
 
 
+def first_red(landings: list, is_red: Callable[[str], bool]) -> int:
+    """Index of the first landing for which `is_red` holds, taking every later landing as red too (a break stays until fixed); binary search."""
+    lo, hi = 0, len(landings) - 1
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if is_red(landings[mid]):
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+
+
+def step_of(message: str, steps: list) -> str:
+    """The queue step (name, longest first) a landing's commit message names; "" when none."""
+    return next((n for n in sorted(steps, key=len, reverse=True) if n and n in message), "")
+
+
+def counted(rungs: list) -> list:
+    """A result from this Mac is no result: NOT RUN."""
+    for r in rungs:
+        if r.runner == "localhost":
+            r.ok, r.why = None, f"{r.name} ran on localhost: not counted"
+    return rungs
+
+
+def wake(cfg: Cfg, now: float) -> bool:
+    """Whether the loop should start a cycle now: the interval has passed, or an open escape's revert clock has run out. Starts no rung by itself."""
+    if cfg.every_min <= 0:
+        return False
+    st = read()
+    if now - st.get("watched_at", 0) >= cfg.every_min * 60:
+        return True
+    e = st.get("escape")
+    return bool(e) and not e.get("revert") and now - e["at"] >= FIX_MIN * 60
+
+
 def _red(rs: list) -> list:
     return [r for r in rs if r.ok is False]
 
@@ -96,7 +136,7 @@ def cycle(cfg: Cfg, env: Env, now: float | None = None, st: dict | None = None) 
     st = read() if st is None else st
     if cfg.every_min <= 0:
         return "off"
-    out = _open_escape(env, st, now)
+    out = _open_escape(cfg, env, st, now)
     if out:
         write(st)
         return out
@@ -104,10 +144,7 @@ def cycle(cfg: Cfg, env: Env, now: float | None = None, st: dict | None = None) 
     if tip == st.get("watched") and not st.get("not_run"):
         return "unmoved"
     st["watched"], st["watched_at"] = tip, now
-    rungs = env.run_all(tip, st.get("last_green", ""))
-    for r in rungs:
-        if r.runner == "localhost":  # nothing of the watch runs on this Mac
-            r.ok, r.why = None, f"{r.name} ran on localhost: not counted"
+    rungs = counted(env.run_all(tip, st.get("last_green", "")))
     env.row("tip-watch", sha=tip, rungs=[{"rung": r.name, "ok": r.ok, "runner": r.runner, "why": r.why} for r in rungs])
     if lost := [r for r in rungs if r.ok is None]:  # NOT RUN: last-green does not move; retried next cycle
         st["not_run"] = st.get("not_run", 0) + 1
@@ -132,7 +169,10 @@ def cycle(cfg: Cfg, env: Env, now: float | None = None, st: dict | None = None) 
         write(st)
         return "not-run"
     rung = still[0]
-    found = env.bisect(st.get("last_green", ""), tip, rung.name)
+    if st.get("last_green"):
+        found = env.bisect(st["last_green"], tip, rung.name)
+    else:  # no green tip to search from: the whole history is not probed rung by rung; the escape is filed against the tip
+        found = {"step": "", "lane": "", "area": "", "landing": tip, "exposed": [tip]}
     esc = {"step": found.get("step", ""), "rung": rung.name, "cases": list(rung.cases), "landings_exposed": list(found.get("exposed", [])),
            "area": found.get("area", ""), "lane": found.get("lane", ""), "sha": tip, "at": now, "landing": found.get("landing", "")}
     env.hold(esc["area"])
@@ -145,22 +185,26 @@ def cycle(cfg: Cfg, env: Env, now: float | None = None, st: dict | None = None) 
     return "escape"
 
 
-def _open_escape(env: Env, st: dict, now: float) -> str:
-    """While an escape is open: green on the tip closes it and frees the area; 120 min without green boards the revert, once."""
+def _open_escape(cfg: Cfg, env: Env, st: dict, now: float) -> str:
+    """While an escape is open: 120 min without green boards the revert, once (checked on every call); the rungs run again only when the tip moved
+    past the escape's sha and the interval has passed, and a full green closes the escape and frees the area."""
     esc = st.get("escape")
     if not esc:
         return ""
+    if now - esc["at"] >= FIX_MIN * 60 and not esc.get("revert"):
+        esc["revert"] = env.revert_step({"step": esc["step"], "lane": esc["lane"], "landing": esc.get("landing", "")}, esc.get("fix", ""))
+        env.alert(f"the tip is still red {FIX_MIN:.0f} min after the escape in {esc['step']}: the revert of that landing boards first as {esc['revert']}")
+        env.row("escape-revert", step=esc["step"], revert=esc["revert"])
     tip = env.tip()
-    rungs = env.run_all(tip, st.get("last_green", ""))
+    if tip == esc["sha"] or now - st.get("watched_at", 0) < cfg.every_min * 60:  # nothing landed since, or not due: no rung runs
+        return "waiting"
+    st["watched_at"] = now
+    rungs = counted(env.run_all(tip, st.get("last_green", "")))
     if rungs and all(r.ok for r in rungs):
         env.row("escape-closed", sha=tip, step=esc["step"])
         st.update(last_green=tip, green_at=now, not_run=0, watched=tip)
         st.pop("escape")
         return "green"
-    if now - esc["at"] >= FIX_MIN * 60 and not esc.get("revert"):
-        esc["revert"] = env.revert_step({"step": esc["step"], "lane": esc["lane"], "landing": esc.get("landing", "")}, esc.get("fix", ""))
-        env.alert(f"the tip is still red {FIX_MIN:.0f} min after the escape in {esc['step']}: the revert of that landing boards first as {esc['revert']}")
-        env.row("escape-revert", step=esc["step"], revert=esc["revert"])
     return "waiting"
 
 
@@ -186,9 +230,10 @@ def _age_s(row: dict, now: float) -> float:
         return 0.0
 
 
-def real_env(repo, branch: str, pinned: str, deadline_s: float, lanes_front: Callable, tell: Callable) -> Env:
+def real_env(repo, branch: str, pinned: str, deadline_s: float, lanes: Callable[[], list], front_step: Callable, tell: Callable) -> Env:
     """The env over the runners: every rung of train.RUNG_ORDER through `train.real_runners` (never this Mac: `infra` makes check_tool.TRAIN_LIMIT
-    forbid the local fallback), each cut at one cycle; a rung that raises or proves nothing is NOT RUN.
+    forbid the local fallback), each cut at one cycle; a rung that proves nothing, runs out of time or fails to start is NOT RUN. A green rung's runner is known only when the rung names it
+    (facts carry one for infra); the localhost rule is exact for fakes and for rungs that name theirs.
     ponytail: the rungs run over last-green...tip as a train's would, not over an empty base; a base that is gone falls to the whole tip."""
     from fichero_builder import journal, land_tool, train
 
@@ -201,7 +246,7 @@ def real_env(repo, branch: str, pinned: str, deadline_s: float, lanes_front: Cal
             if facts.get("infra"):
                 return Rung(name, None, (), facts.get("runner", ""), str(facts["infra"])[:200])
             return Rung(name, bool(ok), tuple(sorted(train.cases(out))) if not ok else (), facts.get("runner", ""))
-        except train.OutOfTime as e:
+        except (train.OutOfTime, subprocess.SubprocessError, OSError) as e:
             return Rung(name, None, (), "", f"{type(e).__name__}: {e}"[:200])
 
     def tip() -> str:
@@ -213,16 +258,10 @@ def real_env(repo, branch: str, pinned: str, deadline_s: float, lanes_front: Cal
     def bisect(last: str, tipsha: str, name: str) -> dict:
         r = train._git(repo, "rev-list", "--first-parent", "--reverse", f"{last}..{tipsha}" if last else tipsha)
         landings = r.stdout.split()
-        lo, hi = 0, len(landings) - 1
-        while lo < hi:  # the first landing red at the rung
-            mid = (lo + hi) // 2
-            if run(landings[mid], name, last).ok is False:
-                hi = mid
-            else:
-                lo = mid + 1
-        sha = landings[lo] if landings else tipsha
+        sha = landings[first_red(landings, lambda x: run(x, name, last).ok is False)] if landings else tipsha
         msg = train._git(repo, "log", "-1", "--format=%B", sha).stdout
-        step, lane = next(((s["step"], x["id"]) for x in lanes_front("all") for s in x["steps"] if s["step"] and s["step"] in msg), ("", ""))
+        step = step_of(msg, [s["step"] for x in lanes() for s in x["steps"]])
+        lane = next((x["id"] for x in lanes() for s in x["steps"] if s["step"] == step), "") if step else ""
         files = train._git(repo, "diff", "--name-only", f"{sha}^", sha).stdout.split()
         from fichero_builder import check_tool
         chk = check_tool.load(pinned)
@@ -233,11 +272,11 @@ def real_env(repo, branch: str, pinned: str, deadline_s: float, lanes_front: Cal
         pass  # the hold is the `escape` in the state file: queue._choose_area reads held_areas()
 
     def file_fix(c: dict, name: str, cases: tuple) -> str:
-        return lanes_front("fix", c, f"The tip is red at {name} after the landing of {c.get('step') or 'an unknown step'}. Failing cases: {', '.join(cases)}.\n"
+        return front_step("fix", c, f"The tip is red at {name} after the landing of {c.get('step') or 'an unknown step'}. Failing cases: {', '.join(cases)}.\n"
                            "Fix them; the change lands through the train like any step.\n")
 
     def revert_step(c: dict, fix: str) -> str:
-        return lanes_front("revert", c, f"The fix {fix or '(none)'} did not make the tip green in {FIX_MIN:.0f} min. Revert the landing {c.get('landing', '')[:12]} "
+        return front_step("revert", c, f"The fix {fix or '(none)'} did not make the tip green in {FIX_MIN:.0f} min. Revert the landing {c.get('landing', '')[:12]} "
                            f"({c.get('step', '')}) with `git revert`; the revert lands through the train.\n")
 
     return Env(tip=tip, run_all=run_all, rerun=lambda sha, name: run(sha, name), bisect=bisect, hold=hold, file_fix=file_fix,

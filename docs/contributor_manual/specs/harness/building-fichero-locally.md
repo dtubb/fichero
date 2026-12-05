@@ -5805,7 +5805,7 @@ The landed tip:
   tests on a build runner when one is free. A red tip is bisected over the landings since the last green tip, one fix
   step is filed for the landing that made it red, and that landing's area boards nothing until the tip is green. The
   scanners and perf leave the train only on the day the watch is on and has caught a seeded break. Tests: `fichero-builder/tests/test_tip_watch.py`. Serves: reliable.
-  Built: `[tip].every_min` (0 or no `[tip]` table = off); `[train].security_perf = "tip"` is refused while it is 0; two cycles with no full result put the scanners back on the train; the area hold applies to `[train].by_area` trains. Not built: the real-runner path is not yet proven on the machines, and hosted jobs are not used.
+  Built: `[tip].every_min` (0 or no `[tip]` table = off); `[train].security_perf = "tip"` is refused while it is 0; two cycles with no full result put the scanners back on the train; the area hold applies to `[train].by_area` trains. Not built: the real-runner path (`real_env`: the rungs on runners, the bisect probes, the step named from a commit message) is not yet proven on the machines and has no test beyond the pure `first_red` and `step_of`; with no last green tip the escape is filed against the tip, not bisected; hosted jobs are not used.
 
 Reporting and self-tests:
 
