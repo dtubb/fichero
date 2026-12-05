@@ -7,7 +7,7 @@ import SwiftUI
 struct KGGraphFindBar: View {
     let entities: [Components.Schemas.KnowledgeEntity]
     @Environment(KGFocusState.self) private var kgFocusState
-    @Environment(EntityService.self) private var entityService
+    @Environment(EntityService.self) private var entityService: EntityService?
     @State private var query = ""
     @State private var chain: [String]?
     @State private var chainError: String?
@@ -24,7 +24,7 @@ struct KGGraphFindBar: View {
     }
 
     private func connect() async {
-        guard let ends = chainEnds else { return }
+        guard let ends = chainEnds, let entityService else { return }
         chainError = nil
         do {
             let data = try await entityService.kgGraphPath(from: ends.from, to: ends.current)
@@ -71,7 +71,7 @@ struct KGGraphFindBar: View {
                     .onSubmit { if let first = found.first { pick(first.id) } }
             }
             Button("How Are These Connected") { Task { await connect() } }
-                .disabled(chainEnds == nil)
+                .disabled(chainEnds == nil || entityService == nil)
                 .help("Draws the shortest chain from the previous name to this one")
             if let chain {
                 if chain.isEmpty {

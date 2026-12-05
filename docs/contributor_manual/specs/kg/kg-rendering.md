@@ -221,15 +221,25 @@ Three rules follow, and most of what is wrong today breaks one of them.
   select the statement's first entity (`KGTimelineView.handleTap`, `KGMapView` pin tap); the
   timeline picks the nearest mark by date alone, so a tap in an empty stretch still selects
   something.
+  Was: that "Today" sentence describes the code before #6776; the timeline no longer selects on
+  an empty stretch, and both views now also request the statement's page.
+  Built: a timeline tap chooses the nearest mark within 14 points (`KGMarkHit.nearestIndex`) and
+  chooses nothing in an empty stretch, then selects the statement's first entity and requests
+  its source page through `ClaimSourceNavigationState` (`KGTimelineView.handleTap`); the map pin
+  tap requests the page the same way. Not built: a test of the navigation request itself; only
+  the mark choice is tested.
+  Tests: `fichero/Tests/Unit/general/Views/Library/KGTimelineMarkOpensItsStatementTests.swift`.
 - `kg.render.view-names-say-what-they-are` — **[PARTIAL]** (#5037, #6776) the Graph view's help text
   names a web renderer the view no longer uses, and the Map view's help text says "a visual
   canvas" for what is a geographic map (`KGSurfaceTab.helpText`).
+  Built: the Graph help text names no web renderer and the Map help text does not say "canvas".
+  Tests: `fichero/Tests/Unit/general/Views/Library/KGTimelineMarkOpensItsStatementTests.swift`::namesAndHelp.
 - `kg.render.views-are-one-click-in-the-reader` — **[PARTIAL]** (#5037, #6776) Graph, Timeline and
   Map are offered where the Reader's other views are chosen, under the same names everywhere.
   Built: the Reader's view chooser lists them (`ReaderLens`, `ReadingPaneView.readerSelector`),
-  and the View menu's Add View items do too. Not the same names: the chooser says "Node Graph"
-  where the menu says "Graph" (`ReaderLens.title`, `KGSurfaceTab.title`). Not checked on
-  iPhone in a running app.
+  and the View menu's Add View items do too. The chooser says "Graph" and "Map", the same as
+  `KGSurfaceTab.title` for those two. Not checked on iPhone in a running app.
+  Tests: `fichero/Tests/Unit/general/Views/Library/KGTimelineMarkOpensItsStatementTests.swift`::namesAndHelp, `fichero/Tests/Unit/general/Views/Reader/ReaderLensInventoryTests.swift`.
 
 ### E. Searching the graph
 
