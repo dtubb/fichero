@@ -126,7 +126,7 @@ class AskpassServer:
             try:
                 prompt = json.loads(conn.makefile("r").readline())["prompt"]
                 conn.sendall((json.dumps({"answer": self.broker.ask(prompt, timeout=self.timeout)}) + "\n").encode())
-            except (SecondFactorRefused, ValueError, KeyError, OSError):
+            except (SecondFactorRefused, ValueError, KeyError, TypeError, OSError):
                 pass  # the helper reads an empty reply as a refusal
 
     def env(self) -> dict[str, str]:
