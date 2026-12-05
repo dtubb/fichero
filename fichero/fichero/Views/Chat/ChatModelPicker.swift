@@ -72,34 +72,33 @@ struct ChatModelPicker: View, Equatable {
     @ViewBuilder
     private var picker: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if choices.isEmpty {
-                        VStack(spacing: 8) {
-                            Text("No models available. Add a provider in AI Settings.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, 12)
-                        }
+            List {
+                if choices.isEmpty {
+                    Text("No models available. Add a provider in AI Settings.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12)
                         .frame(maxWidth: .infinity, minHeight: 180)
-                    }
-                    ForEach(choices) { choice in
-                        SharedModelRow(
-                            choice: choice,
-                            isCurrent: choice.provider == selectedProvider
-                                && choice.model == selectedModel
-                        ) {
-                            // Provider first, then model — the same write order
-                            // the old Menu used.
-                            selectedProvider = choice.provider
-                            selectedModel = choice.model
-                            isPresented = false
-                        }
-                    }
+                        .listRowSeparator(.hidden)
                 }
-                .padding(.vertical, 6)
+                ForEach(choices) { choice in
+                    SharedModelRow(
+                        choice: choice,
+                        isCurrent: choice.provider == selectedProvider
+                            && choice.model == selectedModel
+                    ) {
+                        // Provider first, then model — the same write order
+                        // the old Menu used.
+                        selectedProvider = choice.provider
+                        selectedModel = choice.model
+                        isPresented = false
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                }
             }
+            .listStyle(.plain)
             .frame(maxHeight: 320)
             #if os(macOS)
             Divider()
