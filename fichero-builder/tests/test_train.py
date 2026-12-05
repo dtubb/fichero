@@ -875,7 +875,7 @@ def test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_en
         assert ok and (set(seen[-1]) - {"GET /old"} == set(rows)) is kept, (rows, seen[-1])
 
 
-def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, **cfg_kw):
+def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, real_kw=None, **cfg_kw):
     """`real_runners`' rung over a one-commit repo, with every runner call replaced: `swift_tests` answers from `swift_results` in turn."""
     import subprocess as sp
     from fichero_builder import check_tool, jail, journal, land_tool
@@ -902,7 +902,7 @@ def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, **cfg_kw):
         calls.append(c.build_remote)
         return swift_results.pop(0)
     monkeypatch.setattr(check_tool, "swift_tests", swift_tests)
-    merge, rung, _ = train.real_runners(r, "integration", "pin", "t")
+    merge, rung, _ = train.real_runners(r, "integration", "pin", "t", **(real_kw or {}))
     return rung, head, calls
 
 
@@ -1235,3 +1235,102 @@ def test_an_unknown_rule_name_starts_no_train_and_alerts_once_over_three_turns(t
         queue.train_when_due(t.fake.procs, None)
     assert len(alerts) == 1 and "no-such-class" in alerts[0][2] and not t.trains, "one alert, no train, no row per attempt"
     assert not [x for x in journal.read() if x["event"] == "train"]
+
+
+# local.train.python-rungs-at-once: [train].python_at_once
+
+def _at_once(rung, names, **kw):
+    return train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: list(names), tid="t",
+                           python_at_once=True, **kw)
+
+
+def test_five_python_rungs_of_a_minute_finish_in_under_ninety_seconds_on_five_slots():
+    import threading
+    import time as _t
+    names = ["guards", "whole-tests", "unit", "security", "perf"]
+    barrier = threading.Barrier(5, timeout=5)  # all five are in flight together, or the barrier breaks
+
+    def rung(name, cand, only=()):
+        barrier.wait()
+        return True, "ok"
+    t0 = _t.time()
+    res = _at_once(rung, names)
+    assert res.result == "green" and sorted(r["name"] for r in res.rungs) == sorted(names)
+    assert _t.time() - t0 < 5, "five rungs of 60 s on five slots: one rung's time, not the sum"
+
+
+def test_two_red_rungs_are_both_in_the_train_row_and_in_the_one_fix_brief():
+    res = _at_once(lambda n, c, only=(): (n not in ("guards", "unit"), f"{n} red"), ["guards", "whole-tests", "unit"])
+    assert sorted(r["name"] for r in res.rungs if not r["ok"] and r["phase"] == "train") == ["guards", "unit"]
+    brief = res.back["l/a"]["findings"]
+    assert "guards red" in brief and "unit red" in brief, brief
+
+
+def test_with_the_key_on_no_engine_test_may_fall_back_to_this_mac_and_with_it_off_one_may(monkeypatch, tmp_path):
+    from fichero_builder import check_tool
+    for key, expect in ((True, True), (False, False)):
+        seen = []
+
+        def unit(tree, files, cfg, everything=False, seen=seen):
+            seen.append(getattr(check_tool.TRAIN_LIMIT, "no_local", False))
+            return {"ok": True, "results": [{}], "stdout_tail": "ok"}
+        rung, head, _ = _real_rung(monkeypatch, tmp_path, [], real_kw={"python_at_once": key})
+        monkeypatch.setattr(check_tool, "unit", unit)
+        ok, _out = rung("unit", head)
+        assert ok is True and seen == [expect], (key, seen)
+        assert getattr(check_tool.TRAIN_LIMIT, "no_local", False) is False, "reset when the rung ends"
+
+
+def test_a_rung_with_no_runner_answering_is_not_run_never_run_on_this_mac_while_the_flag_is_set(monkeypatch, tmp_path):
+    from fichero_builder import check_tool, journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(check_tool, "_remote_run", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool.TRAIN_LIMIT, "no_local", True, raising=False)
+    res = check_tool._run("unit", ["true"], "/nonexistent", 5, check_tool.Config(remotes=("imac:/g1",), build_remote="imac:/g1"), remote=True)
+    assert res["not_run"] and res["infra"] and not res["ok"]
+
+
+def test_the_longest_rungs_start_first():
+    import threading
+    ran = {}
+
+    def rung(name, cand, only=()):
+        ran[threading.current_thread().name] = name
+        return True, "ok"
+    res = _at_once(rung, ["guards", "unit", "perf", "whole-tests"])
+    assert res.result == "green"
+    # the Swift chain is thread 0; the Python rungs are threads 1.. in start order
+    assert [ran[f"train-t-{i}"] for i in range(1, 5)] == ["whole-tests", "unit", "guards", "perf"]
+
+
+def test_a_rung_losing_its_runner_is_retried_once_and_the_train_is_not_red_for_it():
+    import threading
+    w = InfraWorld(infra_runners=())
+    calls = []
+
+    def rung(name, cand, only=(), retry=False):
+        calls.append((name, retry))
+        w.rung_facts.last = {"infra": "lost its runner", "runner": "air:/g"} if (name == "unit" and not retry) else {}
+        return (False, "NOT RUN") if (name == "unit" and not retry) else (True, "ok")
+    w.rung_facts = threading.local()  # as real_runners keeps it: the guards and unit rungs run at once
+    rung.facts = w.rung_facts
+    res = train.run_train([{"key": "l/a", "head": "a"}], merge=w.merge, rung=rung, rungs_for=lambda hs: ["guards", "unit"], tid="t", infra=True, python_at_once=True)
+    assert res.result == "green" and ("unit", False) in calls and ("unit", True) in calls and calls.count(("unit", True)) == 1
+
+
+def test_with_the_key_off_the_python_rungs_run_one_after_another():
+    import threading
+    live, peak, lock = [0], [0], threading.Lock()
+
+    def rung(name, cand, only=()):
+        with lock:
+            live[0] += 1
+            peak[0] = max(peak[0], live[0])
+        import time as _t
+        _t.sleep(0.03)
+        with lock:
+            live[0] -= 1
+        return True, "ok"
+    res = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: ["guards", "whole-tests", "unit"], tid="t")
+    assert res.result == "green" and peak[0] == 1
+    assert train.load({}).python_at_once is False and train.load({"train": {"python_at_once": True}}).python_at_once is True

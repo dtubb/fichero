@@ -5105,7 +5105,7 @@ def real_procs(root) -> Procs:
         pinned = work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch))
         deadline = time.time() + TRAIN[0].max_run_min * 60
         merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=TRAIN[0].security_perf, area=area,
-                                                    infra=TRAIN[0].infra_is_not_red)
+                                                    infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once)
         cicfg = ci.load(tomllib.loads((root / "harness.toml").read_text()))  # local.ci.*: read each train, so a change needs no restart
         hosted = ci.Hosted(cicfg, str(repo)) if cicfg.train != "off" else None
         base_sha = base or land_tool.resolve_branch(repo, branch)
@@ -5133,7 +5133,7 @@ def real_procs(root) -> Procs:
                 spec, merge=merge, rung=rung, rungs_for=lambda heads: ci.local_rungs(cicfg, rungs_for(heads)), tid=tid, deadline=deadline,
                 touches_swift=getattr(rung, "touches_swift", None), touches=getattr(rung, "touches", None), on_candidate=on_candidate,
                 side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress, touches_app=getattr(rung, "touches_app", None),
-                infra=TRAIN[0].infra_is_not_red), cicfg, hosted, base_sha, tell,
+                infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once), cicfg, hosted, base_sha, tell,
                 run_local=lambda c: rung("unit", c), search=lambda r, cases: train.search(r, spec, cases, merge, rung, rung.touches)))
             if hosted is not None:
                 ci.daily(cicfg, tell)
