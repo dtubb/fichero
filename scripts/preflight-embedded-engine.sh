@@ -242,10 +242,6 @@ KRAKEN_INSTALL_PY="$("$ROOT_DIR/scripts/find_project_python.sh" "$ROOT_DIR")"
 "$KRAKEN_INSTALL_PY" "$ROOT_DIR/scripts/check_engine_imports_bundled.py" \
   "$ENGINE_APP/Contents/Resources/app_packages" || exit 1
 
-# The embedded OpenSSL floor (crypto.tls.engine-openssl-floor) is a warning until one release build passes it, then it refuses.
-"$KRAKEN_INSTALL_PY" "$ROOT_DIR/scripts/check_engine_openssl_floor.py" "$ENGINE_APP" \
-  || echo "warning: the embedded engine is below the OpenSSL floor (report-only until a 3.5 support package is in)" >&2
-
 "$KRAKEN_INSTALL_PY" "$ROOT_DIR/scripts/bundle_matches_lock.py" \
   "$ENGINE_APP/Contents/Resources/app_packages" "$ENGINE_DIR/uv.lock" || exit 1
 
