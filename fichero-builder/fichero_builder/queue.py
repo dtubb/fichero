@@ -3411,10 +3411,10 @@ def _save_areas(seen: list) -> None:
         save(lanes)
 
 
-def _pick_train(base_tid: str, procs: Procs) -> tuple | None:
+def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
     """The steps the next train takes, with their `train_id` set: (tid, spec, size, left, area); None when none is due. `area` is ""
     with `[train].by_area` off."""
-    touches_app = procs.touches_app
+    touches_app = procs.touches_app if procs else (lambda lane, step: True)
     waiting = _under_first([(x, s) for x, s in _waiting_for_train() if not s.get("train_id") and not s.get("train_wait_land")])  # a step another train holds is not taken twice; a held one is rebased first
     keys = {f"{x['id']}/{s['step']}" for x, s in waiting}
     # local.train.swift-down-holds-app-steps (2026-12-04 09:39-12:19: six trains cancelled on a Swift NOT RUN, each carrying an app step)

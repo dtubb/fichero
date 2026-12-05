@@ -854,7 +854,7 @@ def test_the_size_floor_lifts_a_size_of_one_to_the_eligible_steps(world):
     _waiting_n(tmp, 20)
     queue.TRAIN[0] = train.Cfg(size_floor=4, max_steps=6)
     queue.TRAIN_SIZE[0] = 1
-    _tid, spec, size, left = queue._pick_train("")
+    _tid, spec, size, left, _area = queue._pick_train("")
     assert (size, len(spec), left) == (4, 4, 16)
     row = next(r for r in journal.read() if r["event"] == "size-floor")
     assert (row["was"], row["size"], row["eligible"]) == (1, 4, 20)
@@ -865,7 +865,7 @@ def test_the_size_floor_never_forces_a_red_named_step_into_a_train(world):
     _waiting_n(tmp, 20, red=range(2, 20))
     queue.TRAIN[0] = train.Cfg(size_floor=4, max_steps=6)
     queue.TRAIN_SIZE[0] = 1
-    _tid, spec, size, _left = queue._pick_train("")
+    _tid, spec, size, _left, _area = queue._pick_train("")
     assert size == 2 and {x["key"] for x in spec} == {"f0/1", "f1/2"}
 
 
@@ -874,7 +874,7 @@ def test_size_floor_off_keeps_the_memory_size(world):
     _waiting_n(tmp, 3)
     queue.TRAIN[0] = train.Cfg(size_floor=0, max_steps=6, min_steps=3)
     queue.TRAIN_SIZE[0] = 1
-    _tid, spec, size, _left = queue._pick_train("")
+    _tid, spec, size, _left, _area = queue._pick_train("")
     assert size == 1 and len(spec) == 1 and not [r for r in journal.read() if r["event"] == "size-floor"]
 
 
