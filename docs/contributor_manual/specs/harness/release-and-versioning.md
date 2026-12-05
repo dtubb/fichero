@@ -129,7 +129,7 @@ The logic lives in `scripts/release_guard.py` (one subcommand per point) so it i
   TestFlight, then the publish if requested); the run still exits non-zero. *Test:* `fichero-server/tests/unit/scripts/test_release_guard.py`.
 - `release.lane.mac-testflight-exports-then-altool` — **[OK]** the Mac TestFlight step exports with
   `destination` `export` into a local directory (log `mac-export.log`), then uploads the pkg with `xcrun altool
-  --upload-package` and the App Store Connect key variables (log `mac-upload.log`); a non-zero exit or no
+  --upload-package` and the ASC key variables (`APP_STORE_CONNECT_KEY_ID`, `_ISSUER_ID`, `_KEY_PATH`) (log `mac-upload.log`); a non-zero exit or no
   `UPLOAD SUCCEEDED` line fails the step naming the log, and the pkg is deleted after a good upload. The iOS step keeps
   its single `exportArchive` upload (`exportArchive` with destination `upload` stalled three times on the 1.16 GB pkg,
   2026-12-05). *Test:*
