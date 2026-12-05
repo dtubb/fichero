@@ -3264,8 +3264,8 @@ after its one retry on another runner, as held: none is sent back. A train whose
   (`--json` gives `counts`, the rows behind them and `unjudged`; each run writes a `roadmap`/`gaps` journal row with the counts, so the
   console can show them shrinking): `spec-no-milestone` (no `> Milestone:` line or one build-order.md does not name, and not a
   `Spec:`/`Also:` path there), `milestone-no-phase`, `milestone-not-on-github`, `milestone-planned-only` (a phase's `planned:` names,
-  counted, no longer a note), `issue-no-milestone`, `issue-no-behaviour` (an open issue no behaviour bullet owns; ops buckets owe none),
-  `behaviour-no-issue` (a behaviour bullet tagged gap or broken that names no issue) and `phase-milestone-no-lane` (the current phase's milestone with
+  counted and still noted), `issue-no-milestone`, `issue-no-behaviour` (an open issue no behaviour bullet owns; ops buckets owe none),
+  `behaviour-no-issue` (a behaviour bullet tagged gap or broken that names no open issue; the same rules as `issue_reconcile.link_audit`) and `phase-milestone-no-lane` (the current phase's milestone with
   no queue lane by its id, slug or `milestone`, and not in the phase's `lane_ids`). It never refuses work: the gap counts change no exit
   code; a source that cannot be read (GitHub, the queue) is named unjudged and its kinds count nothing. Test:
   `fichero-builder/tests/test_roadmap.py`.
