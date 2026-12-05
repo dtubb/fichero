@@ -109,11 +109,12 @@ Every open line names its test, and none of the test files exists yet unless the
 
 ### Transport
 
-- `crypto.tls.engine-openssl-floor` [GAP] (#7213) — the embedded engine's OpenSSL is 3.5 or newer, and the release
+- `crypto.tls.engine-openssl-floor` [PARTIAL] (#7213) — the embedded engine's OpenSSL is 3.5 or newer, and the release
   check refuses a bundle below it, naming the version it found. The floor lives here; `deps.weekly.support-package-and-openssl`
   (`harness/dependencies.md`) watches for a support package that meets it. Open question 2 says what is asked if no
-  Python 3.12 package carries it. Test (to write): `test_check_engine_openssl_floor.py` in
-  `fichero-server/tests/unit/scripts/`.
+  Python 3.12 package carries it. Built: `scripts/check_engine_openssl_floor.py`, run by `preflight-embedded-engine.sh`
+  as a warning until one release build passes it (the support package is still 3.0.16, so the floor is not met).
+  Test: `test_check_engine_openssl_floor.py` in `fichero-server/tests/unit/scripts/`.
 - `crypto.tls.engine-negotiates-hybrid` [GAP] (#7213) — the engine, as server and as client, completes a TLS 1.3
   handshake when both ends are limited to X25519MLKEM768. On an OpenSSL without it the test fails; it is never
   skipped. Test (to write): `test_tls_hybrid_key_exchange.py` in `fichero-server/tests/integration/`.
@@ -322,7 +323,7 @@ lines name, in the spec given.
 
 #### Step 1.1 — the embedded engine's OpenSSL is 3.5 or newer (#7213)
 - Behaviours: `crypto.tls.engine-openssl-floor`
-- Tests: fichero-server/tests/unit/scripts/ test_check_engine_openssl_floor (to write)
+- Tests: fichero-server/tests/unit/scripts/ test_check_engine_openssl_floor
 - Size: M
 
 #### Step 1.2 — the engine completes a handshake limited to the hybrid exchange (#7213)
