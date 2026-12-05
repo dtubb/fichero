@@ -334,7 +334,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
     # owner 2026-11-27: which rules this run started on, provably (the feed's rules.json is rewritten every tick): on the worker row,
     # and on a refusal's line (the run log, which the session output keeps)
     started_on = {"rules": str(rules or Path(root) / "harness.toml"), "day_usd": spend.day_usd,
-                  "prices": hashlib.sha1(json.dumps(spend.prices, sort_keys=True).encode()).hexdigest()[:12]}
+                  "prices": hashlib.sha1(json.dumps(spend.prices, sort_keys=True).encode(), usedforsecurity=False).hexdigest()[:12]}
     bad = watcher.refusals(spend, kind, model, provider)
     if bad:
         for b in bad:

@@ -5469,7 +5469,7 @@ def trees(paths: list) -> dict:
         g = [land_tool.GIT, "-c", "safe.directory=*", "-C", p]
         head = subprocess.run(g + ["rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or "unreadable"
         st = subprocess.run(g + ["status", "--porcelain"], capture_output=True, text=True).stdout
-        out[p] = f"{head[:12]} {'clean' if not st else 'dirty ' + hashlib.sha1(st.encode()).hexdigest()[:8]}"
+        out[p] = f"{head[:12]} {'clean' if not st else 'dirty ' + hashlib.sha1(st.encode(), usedforsecurity=False).hexdigest()[:8]}"
     return out
 
 
