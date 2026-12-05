@@ -2556,11 +2556,98 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
                 + ": the change owes a red")):
             return x  # a data-only edit to an existing test excuses no source change (review 2026-11-02)
         here = here_f.result() if here_f else _skipped("red-on-base")
+        if not here.get("ok") and not here.get("timed_out"):
+            here = _judge_head_red(here, base, head_tree or root, files, also_green, cfg, timeout_s, since, sha)
         return {**here, "name": "red-on-base", **({"stdout_tail": "approved by the manager: " + "; ".join(approved) + "\n" + here.get("stdout_tail", "")} if approved else {})}
     finally:
         pool.shutdown(wait=True)
         HEAD_PICK.pop(_KEY[0], None)
         drop_tree(root, base)
+
+
+BASE_REDS_FILE = "pytest-base-reds.json"  # {pytest id: {"first_seen", "line", "base"}}; the train's base-reds.json is Swift only and is never written here
+
+
+def _failing_ids(row: dict) -> list[str]:
+    """The failing test ids pytest's own `FAILED|ERROR path::case` summary lines name, over every run of a row."""
+    from . import ci
+    return ci.failing("\n".join(x.get("stdout_tail") or "" for x in row.get("runs") or [row]))
+
+
+def _no_case_exit(row: dict) -> bool:
+    """A non-zero exit whose pytest summary counts passes only: no FAILED or ERROR line and no failed/error count (the known-broken
+    footer, an rm_rf warning). A collection error or a run with no summary at all is NOT this: it is a red."""
+    out = (row.get("stdout_tail") or "") + (row.get("stderr_tail") or "")
+    return bool(re.search(r"\b\d+ passed\b", out)) and not re.search(r"^(?:FAILED|ERROR) |\b\d+ (?:failed|errors?)\b|ERROR collecting", out, re.M)
+
+
+def _keep_base_reds(ids: list[str], since: str, line: str) -> None:
+    with journal.Lock("base-reds"):
+        f = journal.STATE / BASE_REDS_FILE
+        try:
+            d = json.loads(f.read_text())
+        except (OSError, ValueError):
+            d = {}
+        for c in ids:
+            d.setdefault(c, {"first_seen": time.time(), "line": line, "base": since})
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(d, indent=1))
+
+
+def _judge_head_red(here: dict, base, head_tree, files: list[str], whole: tuple, cfg: Config, timeout_s: float, since: str, sha: str) -> dict:
+    """A red head run judged by its failing test ids (never the output tail). Exit non-zero with no failing id: rerun once, then NOT RUN
+    with the exit status. Failing ids that all fail on base too (the base run is the ids themselves, on the base tree) are a `base-red`
+    row and base-reds.json, and the head runs again without them, so a head-only failure behind them still shows. Any head-only id is a
+    plain red naming N on head, M of them on base, the ids: no approve action.
+    ponytail: the ids of a whole-tests dir run are relative to its package, so the base run finds none of them and they stay head-only."""
+    left_out: list[str] = []
+    seen: list[str] = []
+    on_base: set[str] = set()
+    try:
+        for _ in range(10):  # each round leaves out more base reds; a suite of more is not this rung's to clear
+            ids = _failing_ids(here)
+            if not ids:
+                if not _no_case_exit(here):
+                    return here
+                journal.append("check", state="retry", rung="red-on-base", detail=f"pytest exit {here.get('exit_code')} with no failing case: re-run once")
+                here = green_runs(head_tree, files, whole, cfg, timeout_s)
+                ids = _failing_ids(here)
+                if here.get("ok") and not ids:
+                    break
+                if not ids:
+                    if not _no_case_exit(here):
+                        return here
+                    why = f"pytest exited {here.get('exit_code')} twice with no failing test case (a banner or a warning is not a result)"
+                    journal.append("check", state="not-run", rung="red-on-base", reason="no failing case", detail=why)
+                    return {**here, "ok": True, "not_run": True, "skipped": False, "stdout_tail": f"NOT RUN: {why}", "stderr_tail": ""}
+            seen += [i for i in ids if i not in seen]
+            BASE_RUN[0] = True
+            try:
+                b = pytest_rung(base, ids, cfg, timeout_s)
+            finally:
+                BASE_RUN[0] = False
+            now = set(_failing_ids(b))
+            on_base |= {i for i in ids if i in now}
+            if any(i not in now for i in ids):
+                only = [i for i in seen if i not in on_base]
+                return {**here, "ok": False, "stderr_tail": f"{len(seen)} failing on head, {len(on_base)} of them failing on base; head only: "
+                        + ", ".join(only[:10]) + (f" (+{len(only) - 10} more)" if len(only) > 10 else "")}
+            left_out += ids
+            DESELECT[0] = tuple(left_out)
+            here = green_runs(head_tree, files, whole, cfg, timeout_s)
+            if here.get("ok"):
+                break
+        else:
+            return {**here, "ok": False, "stderr_tail": f"{len(seen)} failing on head, {len(on_base)} of them failing on base: still red after 10 rounds"}
+    finally:
+        DESELECT[0] = ()
+    if on_base:
+        cases = sorted(on_base)
+        journal.append("base-red", head=sha, base=since, cases=cases, detail="failing on the base too: not this step")
+        _keep_base_reds(cases, since, "fails on base and head")
+        here = {**here, "stdout_tail": f"base-red: {len(cases)} failing on head, all {len(cases)} failing on base too (not this step): {', '.join(cases[:10])}\n"
+                + (here.get("stdout_tail") or "")}
+    return here
 
 
 ALREADY_BUILT = re.compile(r"^Already built:?\s*#\d+\s+(\S+?)::\w+", re.M | re.I)
