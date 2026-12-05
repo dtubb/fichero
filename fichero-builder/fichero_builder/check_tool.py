@@ -704,13 +704,6 @@ def _fresh_proof(host: str, last: dict | None, now: float) -> dict | None:
     return max(found, key=lambda p: p["gui_at"]) if found else None
 
 
-def reap_shortcut_runners(host: str) -> tuple[int, int]:
-    """(counted, killed) BackgroundShortcutRunner processes of `host`'s ssh user; over SHORTCUT_RUNNERS_MAX they are all killed (-9, that
-    account's own only). (0, 0) when the host does not answer."""
-    r = _ssh(host, REAP_SHORTCUTS, 30, probe=True)
-    return _shortcut_counts(r.stdout.decode(errors="replace").splitlines())
-
-
 def _shortcut_counts(lines: list) -> tuple[int, int]:
     line = next((ln.split() for ln in lines if ln.startswith("shortcut-runners")), [])
     return (int(line[1]), int(line[2])) if len(line) == 3 and line[1].isdigit() and line[2].isdigit() else (0, 0)
@@ -894,14 +887,13 @@ def routed(cfg: Config, argv, kind: str, gui: bool = False) -> Config:
     if not cfg.build_remote:
         return cfg
     pick = route(argv, cfg, kind, busy=_owned(cfg), heavy_=True, otherwise=cfg.build_remote, gui=gui)
-    _reap_before_placing({pick, *_build_hosts(cfg)} - {"", "local"})
     if not gui:
         return replace(cfg, build_remote=pick) if pick else cfg
     rows = runner_rows()
     listed = _build_hosts(cfg)
     for h in {pick, *listed} - {"", "local"}:  # a GUI proof older than GUI_PROOF_S is launched again before the rung is placed
         if h in rows and time.time() - (rows[h].get("gui_at") or rows[h]["at"]) >= GUI_PROOF_S:
-            journal.append("runner", **{**probe_runner(h, last=rows[h]), "runner": h, "host": h.partition(":")[0]})
+            journal.append("runner", **{**probe_runner(h, last=rows[h], max_load=cfg.runner_max_load), "runner": h, "host": h.partition(":")[0]})
             rows = runner_rows()
     if pick and rows.get(pick, {}).get("gui") is not True:
         pick = ""
@@ -912,19 +904,6 @@ def routed(cfg: Config, argv, kind: str, gui: bool = False) -> Config:
         return here_ok if h == "local" else h in rows and rows[h].get("gui") is True  # unknown routes like False
     hosts = ((pick,) if pick else ()) + tuple(h for h in listed if h != pick and keep(h))
     return replace(cfg, build_remote=hosts[0] if hosts else "", build_remotes=hosts, night_build_remotes=())
-
-def _reap_before_placing(names: set) -> None:
-    """2026-12-05: before a Swift or GUI rung is placed, each host with a runner row has its account's BackgroundShortcutRunner storm
-    killed (reap_shortcut_runners); a kill is one more `runner` row per gate dir of that host carrying `reaped_shortcut_runners`."""
-    rows = runner_rows()
-    for host in sorted({n.partition(":")[0] for n in names if n in rows}):
-        counted, killed = reap_shortcut_runners(host)
-        if killed:
-            for n, r in rows.items():
-                if n.partition(":")[0] == host:
-                    journal.append("runner", **{k: v for k, v in r.items() if k not in ("event", "ts", "at")}, shortcut_runners=0,
-                                   reaped_shortcut_runners=killed)
-
 
 def run_routed(argv, root, cfg: Config) -> int:
     """`builder run -- <cmd>` (local.flow.one-router, manager msg-6): route() decides where; on a runner the tree is shipped, a

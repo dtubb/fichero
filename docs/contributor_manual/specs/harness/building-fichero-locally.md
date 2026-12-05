@@ -5544,17 +5544,13 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
 - `local.flow.shortcut-runner-storm-is-reaped` [OK] (#6589; built 2026-12-05; 11:10-12:00 the iMac ran at load 500-750 on 10 cores with
   the CPU 15-20% idle, from 39 and 42 macOS `BackgroundShortcutRunner` processes under two accounts, and every imac gate was refused
   for 50 minutes) — (1) the GUI launch proof is per ssh target (user and host), not per gate dir: one launch within 10 min answers
-  for every gate dir of that account, in the probe and in the router's re-probe. (2) Each runner probe, and the router before it
-  places a Swift or GUI rung on a host, counts the ssh user's own `BackgroundShortcutRunner` processes (`pgrep -u <its uid>`, never
-  another user's); over 4 it kills them all with `kill -9` and the `runner` row carries `reaped_shortcut_runners: N` (the count
-  seen stays in `shortcut_runners`). (3) The probe reads the CPU's idle share (`cpu_idle_pct`); a reachable runner whose load per core
-  is over `[check].runner_max_load` while its CPU is over 15% idle carries `load_suspect: true`, and the velocity report names it
+  for every gate dir of that account, in the probe and in the router's re-probe. (2) Each runner probe (the loop's, every tick, and the router's re-probe of a stale proof) counts the ssh user's own `BackgroundShortcutRunner` processes (`pgrep -u <its uid>`, never another user's); over 4 it kills them all with `kill -9` and the `runner` row carries `reaped_shortcut_runners: N` (the count seen stays in `shortcut_runners`). (3) The probe reads the CPU's idle share (`cpu_idle_pct`); a reachable runner whose load per core
+  is over `[check].runner_max_load` (the configured value, in the loop, the router's re-probe and the remote lane) while its CPU is over 15% idle carries `load_suspect: true`, and the velocity report names it
   (`load-suspect:<runner>`, the load per core as its number), so a storm is one line. Tests:
   `fichero-builder/tests/test_shortcut_runners.py::test_the_probe_counts_the_accounts_runners_kills_over_four_and_marks_a_loaded_idle_runner_load_suspect`,
   `::test_four_runners_are_left_alone_and_a_busy_cpu_is_real_load_not_suspect`,
   `::test_one_gui_launch_answers_for_every_gate_dir_of_one_account`,
-  `::test_a_rung_is_placed_only_after_the_hosts_storm_is_reaped_and_the_runner_rows_say_so`,
-  `::test_the_velocity_report_names_a_load_suspect_runner`. Serves: reliable.
+    `::test_the_velocity_report_names_a_load_suspect_runner`. Serves: reliable.
 - `local.train.due-follows-the-green-share` [OK] (#6589; built 2026-12-01; speed idea 12) — a train's `min_steps` and
   `max_wait_min` are each scaled by 2**(1 - 2g), g the green share of the last five trains: all green halves them, half
   green keeps them, all red doubles them; `min_steps` stays within [1, max_steps]. Test:
