@@ -90,4 +90,22 @@ extension ResearchService {
             throw ServiceError.unexpectedResponse
         }
     }
+
+    /// Delete several projects, one request each. A failure sets `error` (the same
+    /// surface a failed create uses) and the rest are still tried. Returns the ids
+    /// the engine actually deleted, so a caller clears only those from its selection.
+    @discardableResult
+    func deleteProjects(ids: [String]) async -> Set<String> {
+        var deleted: Set<String> = []
+        for id in ids {
+            do {
+                try await deleteProject(id: id)
+                deleted.insert(id)
+            } catch {
+                self.error = error.localizedDescription
+                logger.error("deleteProject failed: \(error.localizedDescription)")
+            }
+        }
+        return deleted
+    }
 }
