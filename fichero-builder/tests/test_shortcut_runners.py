@@ -74,3 +74,13 @@ def test_the_velocity_report_names_a_load_suspect_runner():
             {"ts": ts, "event": "runner", "runner": "m4:~/g1", "reachable": True, "cores": 10, "load": 1.0, "load_suspect": False}]
     hits = {h["metric"]: h for h in watchdog.velocity(rows, [], 0, now)}
     assert list(hits) == ["load-suspect:imac:~/g1"] and hits["load-suspect:imac:~/g1"]["number"] == 62.0
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _no_proof_left_over():
+    check_tool.GUI_PROOFS.clear()
+    yield
+    check_tool.GUI_PROOFS.clear()
