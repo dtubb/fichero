@@ -5636,13 +5636,8 @@ Runs that proved nothing:
   `fichero-builder/tests/test_swift_not_run.py::test_a_green_run_with_no_test_executed_is_not_run_naming_the_selection`,
   `::test_a_host_that_could_not_launch_and_ran_no_case_is_not_run_never_red`. Serves: reliable.
 
-The Mac that lands (`local.throughput.this-mac-lands` and `local.flow.idle-sessions-close` are defined once, with
-the check-slot lines above):
-
-- `local.throughput.idle-while-waiting-is-a-row` [GAP] (#6887) — a step that waits 10 minutes for a check slot or a
-  train while a runner is under half of its cores busy writes one row naming the step, the runner and why the runner
-  took no work. Test: owed, in the builder's placement tests (a waiting step beside an idle runner gives one row, and a
-  second tick gives none). Serves: fast.
+The Mac that lands: `local.throughput.this-mac-lands`, `local.flow.idle-sessions-close` and
+`local.throughput.idle-while-waiting-is-a-row` are defined once, with the check-slot lines above.
 
 Keys and order:
 
