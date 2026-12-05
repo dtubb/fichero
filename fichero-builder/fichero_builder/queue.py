@@ -1274,7 +1274,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                     s["session"] = "kept"
                 procs.send(lane, Path(brief_of(s)).read_text())  # a send-back or a fix round writes it (review 2026-11-02: the finding never reached a live session)
         except (RuntimeError, OSError, ValueError, KeyError) as e:  # a refusal is a row, never a traceback
-            if isinstance(e, ValueError) and RULES_NEWER.search(str(e)):  # the loop's own old code: the step waits for the re-exec, never blocks
+            if rules_error(e) and s.get("rules_retry") != s.get("head", ""):  # the loop's own old code: the step waits once per head for the re-exec
+                s["rules_retry"] = s.get("head", "")
                 move(s, "queued", f"rules newer than this code: {e}")
                 _follow_now(getattr(procs, "root", "") or "")
                 return True
@@ -3409,7 +3410,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             try:
                 res = procs.train_run(spec, tid, **kw)
             except ValueError as e:
-                if not (RULES_NEWER.search(str(e)) or str(e).startswith("harness.toml")):  # check_tool.load's refusals all name the file
+                if not rules_error(e):
                     raise
                 # local.speed.train-follows-code-on-a-rules-error: the rules do not load (an unknown key, a bad value): the landed builder code
                 # is followed now, whatever [loop].follow_min_s says, and the train starts once more; a second failure is the one alert below
@@ -3417,7 +3418,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 journal.append("train", id=tid, steps=[x["key"] for x in spec], result="rules-error", detail=str(e)[:300], followed=followed)
                 res = procs.train_run(spec, tid, **kw)
         except Exception as e:  # noqa: BLE001 - a train that cannot run is a row and an alert; its steps wait again
-            config_error = isinstance(e, ValueError) and bool(RULES_NEWER.search(str(e)) or str(e).startswith("harness.toml"))
+            config_error = rules_error(e)
             # 2026-11-28: "PermissionError: [Errno 1] Operation not permitted" said neither where nor what: the row has both now
             journal.append("train", id=tid, steps=[x["key"] for x in spec], result="error", detail=f"{type(e).__name__}: {e}"[:500],
                            path=str(getattr(e, "filename", "") or ""), traceback=traceback.format_exc()[-3000:])
@@ -4083,6 +4084,11 @@ FOLLOW_MIN_S = 1800.0  # [loop].follow_min_s
 
 
 RULES_NEWER = re.compile(r"unknown keys|unknown rules|rules file refused")  # "unknown rules": [check].auto (alerts 1938-1948)
+
+
+def rules_error(e: BaseException) -> bool:
+    """The loop's own fault, not a step's: the rules do not load with this code (check_tool.load's refusals all name the file)."""
+    return isinstance(e, ValueError) and bool(RULES_NEWER.search(str(e)) or str(e).startswith("harness.toml"))
 
 
 def retry_rules_blocked(out=print) -> list[str]:

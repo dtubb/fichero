@@ -854,3 +854,19 @@ def test_workers_zero_starts_nothing_while_other_counts_keep_one_per_lane(tmp_pa
     for n, lanes, want in ((0, 3, 0), (1, 3, 3), (4, 2, 4)):
         (tmp_path / "harness.toml").write_text(f"[queue]\nworkers = {n}\n")
         assert queue.worker_slots(tmp_path, lanes) == want
+
+
+def test_a_step_start_refused_by_newer_rules_goes_back_to_queued_once_per_head_then_blocks(state, monkeypatch):
+    """2026-12-02: a start refused "unknown rules" blocked the step; now it waits once for the follow, and a second refusal blocks."""
+    lane(state)
+    fake = Fake()
+    tries = []
+
+    def start(lane_, step):
+        tries.append(step["step"])
+        raise ValueError("harness.toml [check].auto: unknown rules ['x'] (known: [])")
+    fake.procs.start = start
+    monkeypatch.setattr(queue, "_follow_now", lambda root: "")
+    assert run(fake) == 0
+    assert tries == ["1.1", "1.1"] and steps()["1.1"]["state"] == "blocked"
+    assert [r for r in journal.read() if r["event"] == "queue" and r.get("step") == "1.1" and r.get("state") == "queued"]
