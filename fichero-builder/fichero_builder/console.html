@@ -583,7 +583,9 @@ function Roadmap() {
         series=${[{ name: "days to zero (50%)", values: made.map(m => toDay(m.p50.all) == null ? null : toDay(m.p50.all) + Math.round((Date.parse(d.today) - Date.parse(m.day)) / 864e5)), color: "var(--orange)" }]} />`}
     </div>
     <table><tr><th>milestone</th><th>open</th><th>reaches zero</th></tr>
-      ${rows.map(([g, e]) => html`<tr class="row"><td class=${g === "all" ? "" : "mono"}>${g === "all" ? html`<b>The whole backlog</b>` : g}</td><td>${e.open}</td><td>${rng(e[win])}</td></tr>`)}</table>`;
+      ${rows.map(([g, e]) => html`<tr class="row"><td class=${g === "all" ? "" : "mono"}>${g === "all" ? html`<b>The whole backlog</b>` : g}</td><td>${e.open}</td><td>${rng(e[win])}</td></tr>`)}</table>
+    ${d.burn && Object.keys(d.burn).length > 0 && html`<h3>Burn-down</h3><table><tr><th>milestone</th><th>open</th><th>closed this week</th><th>verdicts</th></tr>
+      ${Object.entries(d.burn).map(([m, b]) => html`<tr class="row"><td class="mono">${m}</td><td>${b.open}</td><td>${b.closed_week}</td><td>${Object.entries(b.verdicts).map(([k, n]) => `${k} ${n}`).join(", ") || "none yet"}</td></tr>`)}</table>`}`;
 }
 
 // builder-console.history.all-time-index: the builder's history from the index; 30 days by default, 90 days and All a click away

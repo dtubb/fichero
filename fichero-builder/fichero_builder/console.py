@@ -1036,7 +1036,7 @@ ROADMAP_S = 3600
 def roadmap_refresh() -> None:
     """One read of the issues and the page's data; the day's first one also writes an `eta` row (each group's 14-day median date),
     so the page can show how the estimate moved."""
-    from fichero_builder import eta
+    from fichero_builder import burn, eta
     try:
         today = time.strftime("%Y-%m-%d")
         rows = journal.read_cached()
@@ -1045,10 +1045,12 @@ def roadmap_refresh() -> None:
             groups = roadmap.groups(roadmap.load(ROOT))
         except roadmap.Missing:
             groups = {}
-        v = eta.view(eta.fetch(ROOT), today, rows, groups)
+        issues = eta.fetch(ROOT)
+        v = eta.view(issues, today, rows, groups)
+        v["burn"] = burn.counts(issues, rows, today, queue.load())  # the per-milestone burn-down: open, closed this week, verdicts
         if not any(r.get("event") == "eta" and str(r.get("ts", ""))[:10] == today for r in rows):
             p50 = {g: e["14"]["p50"] for g, e in v["estimates"].items()}
-            journal.append("eta", p50=p50, line=eta.line(v["estimates"]))
+            journal.append("eta", p50=p50, line=eta.line(v["estimates"]), burn=burn.line(v["burn"]))
             v["made"].append({"day": today, "p50": p50})
         _ROADMAP.update(at=time.time(), data=v, error="")
     except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as e:

@@ -873,3 +873,15 @@ def test_a_step_start_refused_by_newer_rules_stays_queued_never_blocked_with_one
     assert len(follows) == 1 and len([r for r in journal.read() if r["event"] == "alert"]) == 1
     assert len([r for r in journal.read() if r["event"] == "queue" and r.get("step") == "1.1" and r.get("state") == "queued" and "rules newer" in r.get("detail", "")]) == 1
 
+
+
+def test_a_landed_burn_steps_issues_never_reach_the_old_reconcile_closer(state):
+    """dev-workflows.tool.burn: the verdicts settle a burn batch; the CLOSE/KEEP reconcile would close or comment on an owner issue."""
+    queue.add("burn-m1", "/w/m1", "burn-1", str(state / "b1.1"), [7, 8])
+    fake = Fake()
+    seen = []
+    fake.procs.reconcile = lambda the_lane, step, head: (seen.append(step["step"]), [])[1]
+    assert run(fake) == 0
+    assert steps()["burn-1"]["state"] == "landed" and seen == []
+    queue.add("m2", "/w/m2", "1.1", str(state / "b1.1"), [7])
+    assert run(fake) == 0 and seen == ["1.1"], "a non-burn lane still reconciles"

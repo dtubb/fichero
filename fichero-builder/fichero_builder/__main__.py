@@ -304,6 +304,9 @@ def main(argv=None) -> int:
     w.add_argument("--root", default=str(Path.cwd())), w.add_argument("--session", default="harness")
     w.add_argument("--tick", type=float, default=30.0)
     w.add_argument("--state", help="where the journal, patches, ladder and verdicts live (default: the owner's journal dir)")
+    bn = sub.add_parser("burn", help="the burn-down: `add <milestone>` makes the lane burn-<milestone> with its [loop].only entry and first step (spec-1 when the milestone has no spec in the builder's format, else burn-1); `add '(none)'` is the pass over issues with no milestone; `owner` lists the awaiting-owner issues; `counts` prints each burn milestone's open and closed-this-week counts and verdicts")
+    bn.add_argument("what", choices=["add", "owner", "counts"]), bn.add_argument("milestone", nargs="?", default="")
+    bn.add_argument("--root", default=str(Path.cwd())), bn.add_argument("--gh", default="gh"), bn.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     st = sub.add_parser("steps", help="file one issue per build-order step of an APPROVED spec under its milestone; a second run updates")
     st.add_argument("--spec", required=True), st.add_argument("--gh", default="gh"), st.add_argument("--dry-run", action="store_true")
     st.add_argument("--state", help="where the journal lives (default: the owner's journal dir)")
@@ -322,6 +325,10 @@ def main(argv=None) -> int:
             return 2
         return check_tool.run_routed(args[2:], Path.cwd(), check_tool.load(check_tool.pinned_root(Path.cwd())))
     a = ap.parse_args(args)
+    if a.cmd == "burn":
+        from fichero_builder import burn
+
+        return burn.main(a)
     if a.cmd == "milestone":
         import tomllib
 
