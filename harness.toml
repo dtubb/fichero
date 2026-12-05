@@ -79,10 +79,6 @@ remote_guards = "auto"
 guards_by_diff = true  # owner 2026-11-26: a step runs only the guards its diff can affect; the train and the nightly run all
 swift_test_target = "FicheroTests"  # the train runs only the Swift suites its diff can affect (the nightly runs the whole plan)
 swift_test_dir = "fichero/Tests/Unit"
-# #7205: the train's UI smoke set (sidebar rename, drag-to-move, select, SearchWithInspectorClosedUITests, a pane split) as -only-testing ids, run
-# with the Swift build on a runner whose ssh user's console is unlocked; none such = NOT RUN (held, never green). Within ui_smoke_budget_s.
-# ui_smoke = ["FicheroUITests/SidebarRenameUITests", "FicheroUITests/SidebarDragToMoveUITests", "FicheroUITests/SidebarSelectUITests", "FicheroUITests/SearchWithInspectorClosedUITests", "FicheroUITests/PaneSplitUITests"]
-# ui_smoke_budget_s = 600
 # manager 2026-11-06 t88: the build rung on the M1 Air (its own derived data under ~/fichero-gate), so the Pro stays the owner's; the Air
 # unreachable, or a red there that names no Swift source error, builds here as before
 # runner failover (owner 2026-12-01): the Swift tests and the build rung try these in order; "local" is this Mac, only with local_fallback;
