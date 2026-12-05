@@ -3922,7 +3922,7 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
             journal.append("slots", state="slots-cfg-refused", slots=work.SLOTS[0], detail=f"[check] does not read: {e}"[:300])
         return work.SLOTS[0]
     fake = probe is not None  # a test's fake probe: the rows are there at once
-    probe = probe or (lambda n: check_tool.probe_runner(n, last=RUNNERS.get(n)))  # a GUI proof under GUI_PROOF_S is carried over
+    probe = probe or (lambda n: check_tool.probe_runner(n, last=RUNNERS.get(n), max_load=cfg.runner_max_load))  # a GUI proof under GUI_PROOF_S is carried over
     t_now = now if now is not None else time.time()
 
     def run():

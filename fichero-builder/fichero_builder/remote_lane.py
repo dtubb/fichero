@@ -75,7 +75,7 @@ _LOCK = ("import fcntl,sys\nf=open(sys.argv[1],'a')\ntry:\n fcntl.flock(f,fcntl.
 def unfit(ssh, cfg: Cfg, host: str) -> str:
     """'' when a session may start on `host`, else why not: the check path's own runner rules (check_tool.probe_runner + runner_unfit: load per
     core against [check].runner_max_load, free memory, disk, /tmp, swap) and, one ssh more, whether the runner's heavy lock is held."""
-    row = check_tool.probe_runner(f"{target(cfg, host)}:{cfg.gate}")
+    row = check_tool.probe_runner(f"{target(cfg, host)}:{cfg.gate}", max_load=cfg.check.runner_max_load)
     if why := check_tool.runner_unfit(row, cfg.check):
         return why
     gate = cfg.gate if cfg.gate.startswith("/") else '"$HOME"' + cfg.gate[1:]

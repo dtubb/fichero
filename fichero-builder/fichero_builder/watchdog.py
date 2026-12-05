@@ -154,6 +154,7 @@ RULES = {
     "train-size-one": "the train size is 1 with 4+ steps waiting",
     "runner-idle": "an iMac or M4 Air runner had under 30% of its cores busy over the hour while 5+ steps wait for checks or trains",
     "landed-rate": "steps landed per hour over the last 6 h fell below half the rate of the 24 h before",
+    "load-suspect": "a runner's load per core is over runner_max_load while its CPU is over 15% idle (a spinning-process storm, not work)",
     "idle-sessions": "more than 3 worker sessions are open with no step being written",
 }
 IDLE_RUNNERS = ("imac", "m4")  # the runner hosts whose idleness is judged (`imac:...`, `m4:...`)
@@ -191,6 +192,13 @@ def velocity(rows: list[dict], lanes: list[dict], train_size: int, now: float) -
         for name, busy in sorted(per.items()):
             if (mean := sum(busy) / len(busy)) < 0.3:
                 hit(f"runner-idle:{name}", round(mean, 2), "runner-idle")
+    latest: dict = {}
+    for r in hour:
+        if r.get("event") == "runner" and r.get("runner"):
+            latest[r["runner"]] = r  # file order: the last one wins
+    for name, r in sorted(latest.items()):
+        if r.get("load_suspect"):
+            hit(f"load-suspect:{name}", round(float(r["load"]) / max(1, int(r["cores"])), 1), "load-suspect")
     landed = [now - _ts(r["ts"]) for r in rows if r.get("event") == "queue" and r.get("state") == "landed"]
     recent, before = sum(1 for a in landed if a <= 6 * 3600) / 6, sum(1 for a in landed if 6 * 3600 < a <= 30 * 3600) / 24
     if before and recent < before / 2:
