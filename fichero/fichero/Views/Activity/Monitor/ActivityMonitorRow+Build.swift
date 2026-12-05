@@ -14,7 +14,7 @@ extension ActivityMonitorRow {
         let steps = tree?.children.map { node($0, run: run, library: library) } ?? []
         // A run seen only as a node of the job tree says what the engine said (waiting is waiting, not Running; #5958).
         let phase = run.engineState.map { Phase(engineState: $0) } ?? Phase(run.status)
-        return ActivityMonitorRow(
+        var row = ActivityMonitorRow(
             id: run.id,
             kind: .run,
             libraryId: run.libraryId,
@@ -44,6 +44,11 @@ extension ActivityMonitorRow {
             ended: tree?.finishedAt ?? run.completedAt ?? Self.endFromStart(run.timestamp, seconds: tree?.seconds),
             startedBy: tree?.startedBy
         )
+        // What it works on ("letter.jpg", "3 files") and its progress in steps, the engine's (`activity.run.outline-current-row`).
+        row.ranOnText = tree?.target
+        row.stepsDone = tree?.stepsDone ?? 0
+        row.stepsTotal = tree?.stepsTotal ?? 0
+        return row
     }
 
     /// A job of its own from `GET /api/activity/jobs` that is not a workflow
@@ -152,6 +157,7 @@ extension ActivityMonitorRow {
         row.fileName = node.fileName
         row.started = node.startedAt
         row.ended = node.finishedAt
+        row.ranOnText = isStep ? node.target : nil
         return row
     }
 

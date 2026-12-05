@@ -97,6 +97,11 @@ struct ActivityMonitorRow: Identifiable, Equatable {
     /// The one progress line of a recipe run (`activity.pane.row-says-what-ran-on-what`): "Read ✓ → Names ▶ 3/12"; empty
     /// for a row with no stages.
     var trail = ""
+    /// A run's steps done of all, from the engine's tree (`activity.run.outline-current-row`, #7224); 0 of 0 when unknown.
+    var stepsDone = 0
+    /// The "12 done" row that folds a step's finished files (`activity.run.outline-current-row`).
+    var isFoldOfDone = false
+    var stepsTotal = 0
     /// What went wrong and what to do (`activity.pane.failure-with-its-fix-in-the-row`): shown in the row, its first action
     /// the row's one button.
     var failure: ActivityJob.Failure?

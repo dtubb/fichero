@@ -183,6 +183,8 @@ extension ActivityPane {
     /// The Steps cell: the trail of a recipe run, else "12 of 40" while it has counts.
     static func progressLine(_ row: ActivityMonitorRow) -> String {
         if !row.trail.isEmpty { return row.trail }
+        // A run says its progress in Steps (`activity.run.outline-current-row`, #7224, #7118).
+        if row.kind == .run, row.stepsTotal > 0 { return "\(row.stepsDone) of \(row.stepsTotal) steps" }
         // One item counts nothing: "0 of 1" and "1 of 1" only repeat the state glyph (#6588).
         guard row.total > 1, !row.looksWaiting else { return row.ranOnText ?? "" }
         return "\(row.done) of \(row.total)"
