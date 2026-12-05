@@ -1117,6 +1117,23 @@ def item_states(db: "Database") -> dict[str, str]:
     return states
 
 
+def _name_what_runs_work_on(node: dict[str, Any]) -> list[str]:
+    """A run's and a step's `target` (its one file by name, else "N files"), `items` (the distinct files under it) and a run's
+    `steps_done` / `steps_total` (`activity.run.tree-steps-pages-tools`, #7224, #7118); returns the file names under `node`."""
+    names: list[str] = []
+    for child in node["children"]:
+        names += _name_what_runs_work_on(child)
+    if node["kind"] not in RUN_KINDS:
+        names = [node["display_name"] or node["subject"] or node["id"]]
+    names = list(dict.fromkeys(names))
+    node["items"] = len(names)
+    node["target"] = names[0] if len(names) == 1 else f"{len(names)} files" if names else None
+    steps = [c for c in node["children"] if c["kind"] == "workflow-step"]
+    node["steps_total"] = len(steps)
+    node["steps_done"] = sum(1 for c in steps if c["state"] == "done")
+    return names
+
+
 def tree(db: "Database", job_id: str) -> dict[str, Any] | None:
     """A job and its descendants, each with the pages under it done and in all
     (`activity.jobs-are-a-tree`: "progress ... roll[s] up the tree")."""
@@ -1342,6 +1359,7 @@ def tree(db: "Database", job_id: str) -> dict[str, Any] | None:
 
     root = nodes[job_id]
     roll(root)
+    _name_what_runs_work_on(root)
     for node in (
         nodes.values()
     ):  # absolute times, as the engine recorded them (#5561, never "now")
