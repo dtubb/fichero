@@ -790,7 +790,7 @@ def _app_world(world, names, app, cfg):
 def test_while_swift_is_down_a_train_takes_only_the_steps_with_no_app_path_and_the_app_steps_keep_their_place(world):
     """local.train.swift-down-holds-app-steps (2026-12-04 09:39-12:19: six trains in a row carried an app step and were cancelled on a
     Swift NOT RUN; the two trains with no app step landed in 5-6 min)."""
-    t = _app_world(world, ["1", "2", "3", "4", "5"], {"1", "2"}, train.Cfg(min_steps=3))
+    t = _app_world(world, ["1", "2", "3", "4", "5", "6"], {"1", "2", "6"}, train.Cfg(min_steps=3))
     check_tool.swift_down_set("m4:~/g", "the test runner hung before establishing connection", "train-0")
     queue.train_when_due(t.fake.procs, None)
     assert t.trains == [["l3/3", "l4/4", "l5/5"]] and [n for n, _c in t.rungs] == ["unit"], "one train of the three, no build or Swift rung"
@@ -803,10 +803,13 @@ def test_while_swift_is_down_a_train_takes_only_the_steps_with_no_app_path_and_t
     queue.TRAIN[0] = train.Cfg(min_steps=1)
     queue.train_when_due(t.fake.procs, None)
     assert t.trains[-1] == ["l2/2"], "the app step that waited longest boards first (l1/1 went as the probe)"
+    n, probes = len(t.trains), len([r for r in journal.read() if r["event"] == "swift-probe"])
     queue.TRAIN[0] = train.Cfg(min_steps=1, swift_down_holds_app_only=False)
     check_tool.swift_down_set("m4:~/g", "hung", "train-9")
     queue.train_when_due(t.fake.procs, None)
-    assert t.trains[-1] == ["l2/2"], "[train].swift_down_holds_app_only = false: the pick is as before"
+    assert len(t.trains) == n + 1, "a new train started while the fact is down"
+    assert len([r for r in journal.read() if r["event"] == "swift-probe"]) == probes, "the opt-out boards it as before: no probe row"
+    assert t.trains[-1] == ["l6/6"], "[train].swift_down_holds_app_only = false: the pick is as before"
 
 
 def test_a_step_waiting_behind_an_app_step_boards_while_swift_is_down(world):

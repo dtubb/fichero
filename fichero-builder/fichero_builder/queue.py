@@ -3562,7 +3562,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
     app = {f"{x['id']}/{s['step']}" for x, s in waiting if touches_app(x, s)} if down else set()
     held = app if down and down.get("down") else set()  # down: no app step boards, and none holds another back by train_after
     after = _after_no_cycle(waiting)
-    held_waiting = [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" in held and not after.get(f"{p[0]['id']}/{p[1]['step']}", set()) & keys]
+    held_waiting = [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" in held and not p[1].get('stacked_on') and not after.get(f"{p[0]['id']}/{p[1]['step']}", set()) & keys]
     waiting = _under_first([(x, s) for x, s in waiting if f"{x['id']}/{s['step']}" not in held
                             and not (after.get(f"{x['id']}/{s['step']}", set()) - held) & keys])  # it merges after the step it conflicts with
     # local.train.swift-down-probe-train (2026-12-05 10:44-14:35: 18 steps waited, every one an app step or after one, and only a train
