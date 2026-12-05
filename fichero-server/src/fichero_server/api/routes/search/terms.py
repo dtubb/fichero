@@ -173,6 +173,52 @@ def concordance(
     return ConcordanceResponse(kind=kind, level=level, **body)
 
 
+class WhenPeriod(BaseModel):
+    period: int
+    state: str
+    documents: int
+    words_read: int
+    words_unsure: int
+    count: int | None = None
+    rate_per_thousand: float | None = None
+    lines: TermLines
+
+
+class WhenAndWhereResponse(BaseModel):
+    kind: str
+    level: str | None = None
+    term: str
+    periods: list[WhenPeriod]
+    undated_documents: int
+    waits_for: dict[str, str]
+
+
+@router.get("/when-and-where", response_model=WhenAndWhereResponse, operation_id="terms_when_and_where")
+@off_loop
+def when_and_where(
+    http: Request,
+    term: str = Query(..., min_length=1),
+    folder_id: str = Query(""),
+    kind: str = Query("transcription"),
+    level: str | None = Query(None),
+    db: Database = Depends(get_library_database),
+    library_path: str = Depends(require_library_path),
+) -> WhenAndWhereResponse:
+    """A term's use by year of the document date as a rate per thousand words read; each year is present, absent in
+    pages read with confidence, unknown, or has no pages held. Unknown and no-pages years carry no count."""
+    from fichero_server.models import DocType, Document
+    from fichero_server.search import terms
+
+    lines = _lines(db, http, library_path, folder_id, kind, level)
+    scope = documents_under(db, folder_id or None)
+    held = [(d.id, d.date_jdn) for d in db.query_in(Document, "id", sorted(scope)) if d.doc_type == DocType.file]
+    try:
+        body = terms.when_and_where(lines, held, term, grouped=term_forms.head_of(db))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return WhenAndWhereResponse(kind=kind, level=level, **body)
+
+
 class FormMethod(BaseModel):
     name: str
     version: int

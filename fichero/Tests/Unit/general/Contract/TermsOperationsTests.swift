@@ -108,4 +108,22 @@ struct TermsOperationsTests {
         #expect(forms.proposals.count == 1)
         #expect(forms.forms[0].state == "proposed")
     }
+
+    @Test("loadWhenAndWhere reads GET /api/terms/when-and-where and keeps the four states apart")
+    func whenAndWhereDecodes() async throws {
+        defer { TermsMockURLProtocol.requestHandler = nil }
+        let json = """
+        {"kind":"transcription","term":"viuda","undated_documents":0,"waits_for":{"place":"a place on documents"},
+         "periods":[
+          {"period":1700,"state":"present","documents":1,"words_read":5,"words_unsure":0,"count":2,
+           "rate_per_thousand":400.0,"lines":{"term":"viuda"}},
+          {"period":1702,"state":"no_pages_held","documents":0,"words_read":0,"words_unsure":0,"lines":{"term":"viuda"}}]}
+        """
+        let service = makeService(json: json, expectedPath: "/api/terms/when-and-where")
+        let body = try await service.loadWhenAndWhere(term: "viuda")
+        #expect(body.periods[0].state == "present")
+        #expect(body.periods[1].state == "no_pages_held")
+        #expect(body.periods[1].count == nil)
+        #expect(body.periods[1].ratePerThousand == nil)
+    }
 }

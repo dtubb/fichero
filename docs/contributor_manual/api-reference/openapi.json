@@ -14623,6 +14623,81 @@
         }
       }
     },
+    "/api/terms/when-and-where": {
+      "get": {
+        "tags": [
+          "terms",
+          "terms"
+        ],
+        "summary": "When And Where",
+        "description": "A term's use by year of the document date as a rate per thousand words read; each year is present, absent in\npages read with confidence, unknown, or has no pages held. Unknown and no-pages years carry no count.",
+        "operationId": "terms_when_and_where",
+        "parameters": [
+          {
+            "name": "term",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Term"
+            }
+          },
+          {
+            "name": "folder_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Folder Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "transcription",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "Level"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhenAndWhereResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/terms/forms": {
       "get": {
         "tags": [
@@ -123957,6 +124032,97 @@
           "on_correction"
         ],
         "title": "WhatRunsByItself"
+      },
+      "WhenAndWhereResponse": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "level": {
+            "type": "string",
+            "nullable": true,
+            "title": "Level"
+          },
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/WhenPeriod"
+            },
+            "type": "array",
+            "title": "Periods"
+          },
+          "undated_documents": {
+            "type": "integer",
+            "title": "Undated Documents"
+          },
+          "waits_for": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Waits For"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "term",
+          "periods",
+          "undated_documents",
+          "waits_for"
+        ],
+        "title": "WhenAndWhereResponse"
+      },
+      "WhenPeriod": {
+        "properties": {
+          "period": {
+            "type": "integer",
+            "title": "Period"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "documents": {
+            "type": "integer",
+            "title": "Documents"
+          },
+          "words_read": {
+            "type": "integer",
+            "title": "Words Read"
+          },
+          "words_unsure": {
+            "type": "integer",
+            "title": "Words Unsure"
+          },
+          "count": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Count"
+          },
+          "rate_per_thousand": {
+            "type": "number",
+            "nullable": true,
+            "title": "Rate Per Thousand"
+          },
+          "lines": {
+            "$ref": "#/components/schemas/TermLines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "state",
+          "documents",
+          "words_read",
+          "words_unsure",
+          "lines"
+        ],
+        "title": "WhenPeriod"
       },
       "WhyOfDefault": {
         "properties": {

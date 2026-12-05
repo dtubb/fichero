@@ -13605,6 +13605,37 @@
         ],
         "request_model": null,
         "response_model": "VocabularyResponse"
+      },
+      {
+        "method": "GET",
+        "path": "/terms/when-and-where",
+        "operation_id": "terms_when_and_where",
+        "summary": "When And Where",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "folder_id",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "level",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "term",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "request_model": null,
+        "response_model": "WhenAndWhereResponse"
       }
     ],
     "topics": [

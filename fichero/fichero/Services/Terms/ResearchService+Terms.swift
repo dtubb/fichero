@@ -62,4 +62,18 @@ extension ResearchService {
         guard case .ok(let okResponse) = response else { throw ServiceError.unexpectedResponse }
         return try okResponse.body.json
     }
+
+    /// A term's use by year as a rate per thousand words read; each year is present, absent in pages read with
+    /// confidence, unknown, or has no pages held (the last two carry no count).
+    func loadWhenAndWhere(
+        term: String,
+        folderId: String = "",
+        kind: String = "transcription"
+    ) async throws -> Components.Schemas.WhenAndWhereResponse {
+        let response = try await client.api.termsWhenAndWhere(
+            .init(query: .init(term: term, folderId: folderId, kind: kind))
+        )
+        guard case .ok(let okResponse) = response else { throw ServiceError.unexpectedResponse }
+        return try okResponse.body.json
+    }
 }

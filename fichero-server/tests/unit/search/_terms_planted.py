@@ -5,7 +5,7 @@ from pathlib import Path
 
 import fichero_server.api.main  # noqa: F401  (registers every action)
 from fichero_server.actions.registry import ActionContext, registry
-from fichero_server.models import DocType, Document, FileType, Status
+from fichero_server.models import Artifact, ContentRepresentation, DocType, Document, FileType, Status
 
 PERSON = ActionContext(actor="historian", library_path=None, is_bootstrap=True)
 
@@ -45,3 +45,17 @@ def plant(db, tmp_path: Path, pages=None) -> tuple[str, dict[str, str]]:
         registry.invoke(db, "format.import", {"document_id": doc.id, "path": str(xml)}, PERSON)
         ids[name] = doc.id
     return folder.id, ids
+
+
+def read_by_kraken(db, document_id: str, text: str, confidence: float) -> None:
+    """Give the line `text` a Kraken reading with one confidence figure for every character."""
+    for rep in db.query_in(ContentRepresentation, "document_id", [document_id]):
+        if rep.content != text:
+            continue
+        made_by = Artifact(document_id=document_id, artifact_type="transcription", provider="kraken", model="reader-x",
+                           content=text)
+        db.save(made_by)
+        db.save(rep.model_copy(update={"char_confidences": [confidence] * len(text), "producer_model": "reader-x",
+                                       "derived_from_artifact_id": made_by.id}))
+        return
+    raise AssertionError(f"no reading of {text!r}")

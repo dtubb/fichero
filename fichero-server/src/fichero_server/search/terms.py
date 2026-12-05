@@ -269,6 +269,70 @@ def concordance(
     }
 
 
+#: The four states of a period: the first two have a rate, the last two have no count at all.
+STATES = ("present", "absent_read_with_confidence", "unknown", "no_pages_held")
+# ponytail: place and archive wait for those fields on documents; the periods are calendar years of the document date.
+WHEN_AND_WHERE_WAITS_FOR = {"place": "a place on documents", "archive": "an archive on documents"}
+
+
+def when_and_where(
+    lines: list[Line], held: list[tuple[str, int | None]], term: str, *, grouped: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Use of `term` by calendar year of the document date (`terms.sheet.when-and-where-in-four-states`,
+    `explore.corpus.word-use-over-time`). `held` is every page of the set as (document id, date). A year from the first to
+    the last dated page is `present` (the term stands in words read with confidence), `absent_read_with_confidence` (words
+    were read with confidence and none is the term), `unknown` (pages are held but no word of them was read with
+    confidence) or `no_pages_held`. Only the first two have a count and a rate per thousand words read; the others have
+    None, never 0. `words_unsure` is the count of words of that year read unsurely."""
+    from fichero_server.histdate import jdn_to_gregorian
+
+    key = normalise(term)
+    if not key:
+        raise ValueError("term has no letters or digits")
+    grouped = grouped or {}
+    key = grouped.get(key, key)
+    year_of = lambda jdn: jdn_to_gregorian(jdn)[0]  # noqa: E731
+    dated = {doc: year_of(jdn) for doc, jdn in held if jdn is not None}
+    documents: dict[int, int] = defaultdict(int)
+    for year in dated.values():
+        documents[year] += 1
+    read: dict[int, int] = defaultdict(int)
+    unsure: dict[int, int] = defaultdict(int)
+    count: dict[int, int] = defaultdict(int)
+    for line in lines:
+        year = dated.get(line.document_id)
+        if year is None:
+            continue
+        for _written, word_key, sure in words_of(line.text, line.unsure):
+            if not sure:
+                unsure[year] += 1
+                continue
+            read[year] += 1
+            if grouped.get(word_key, word_key) == key:
+                count[year] += 1
+    periods = []
+    for year in range(min(documents), max(documents) + 1) if documents else []:
+        state = ("no_pages_held" if not documents[year] else "unknown" if not read[year]
+                 else "present" if count[year] else "absent_read_with_confidence")
+        counted = state in ("present", "absent_read_with_confidence")
+        periods.append({
+            "period": year,
+            "state": state,
+            "documents": documents[year],
+            "words_read": read[year],
+            "words_unsure": unsure[year],
+            "count": count[year] if counted else None,
+            "rate_per_thousand": round(count[year] * 1000 / read[year], 4) if counted else None,
+            "lines": {"term": key},
+        })
+    return {
+        "term": key,
+        "periods": periods,
+        "undated_documents": sum(1 for _doc, jdn in held if jdn is None),
+        "waits_for": WHEN_AND_WHERE_WAITS_FOR,
+    }
+
+
 def unsure_places(bands: Any) -> frozenset[int]:
     """The places of the words a reading's calibrated bands put in `unsure` or `not read`. A reading with no calibrated
     bands (a person's, or a reader with no fit) has none: no figure says its words are unsure."""

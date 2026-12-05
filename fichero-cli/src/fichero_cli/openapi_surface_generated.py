@@ -19655,6 +19655,26 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("when-and-where")
+    def terms_when_and_where_get(
+        ctx: typer.Context,
+        folder_id: Optional[str] = typer.Option(None, '--folder-id', help='Folder Id.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
+        level: Optional[str] = typer.Option(None, '--level', help='Level.'),
+        term: str = typer.Option(..., '--term', help='Term.'),
+    ) -> None:
+        """When And Where (GET /api/terms/when-and-where)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/terms/when-and-where"
+            params = {
+                "folder_id": folder_id,
+                "kind": kind,
+                "level": level,
+                "term": term,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     target_app = existing_apps.get('topics')
     if target_app is None:
         target_app = typer.Typer(help='Generated OpenAPI commands for topics endpoints.', no_args_is_help=True)

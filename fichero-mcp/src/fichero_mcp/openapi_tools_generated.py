@@ -9302,6 +9302,17 @@ def fichero_terms_vocabulary(
     return _rt.call("GET", "/api/terms/vocabulary", params={"descending": descending, "folder_id": folder_id, "kind": kind, "level": level, "limit": limit, "min_count": min_count, "sort": sort})
 
 
+def fichero_terms_when_and_where(
+    *,
+    folder_id: Annotated[Optional[str], Field(description='Folder Id')] = None,
+    kind: Annotated[Optional[str], Field(description='Kind')] = None,
+    level: Annotated[Optional[str], Field(description='Level')] = None,
+    term: Annotated[str, Field(description='Term')],
+) -> Any:
+    "When And Where\n\nA term's use by year of the document date as a rate per thousand words read; each year is present, absent in\npages read with confidence, unknown, or has no pages held. Unknown and no-pages years carry no count.\n\nRoute: GET /api/terms/when-and-where (toolset `terms`; reads)."
+    return _rt.call("GET", "/api/terms/when-and-where", params={"folder_id": folder_id, "kind": kind, "level": level, "term": term})
+
+
 def fichero_topics_list(
 ) -> Any:
     'List Topics\n\nEvery topic and every recipe job, each explained once.\n\nRoute: GET /api/topics (toolset `topics`; reads).'
@@ -11082,6 +11093,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_terms_concordance", "terms", "GET", "/api/terms/concordance", fichero_terms_concordance),
     GeneratedTool("fichero_terms_forms", "terms", "GET", "/api/terms/forms", fichero_terms_forms),
     GeneratedTool("fichero_terms_vocabulary", "terms", "GET", "/api/terms/vocabulary", fichero_terms_vocabulary),
+    GeneratedTool("fichero_terms_when_and_where", "terms", "GET", "/api/terms/when-and-where", fichero_terms_when_and_where),
     GeneratedTool("fichero_topics_list", "topics", "GET", "/api/topics", fichero_topics_list),
     GeneratedTool("fichero_topics_get", "topics", "GET", "/api/topics/{topic_id}", fichero_topics_get),
     GeneratedTool("fichero_training_trained_model_cycle", "training", "GET", "/api/training/cycle", fichero_training_trained_model_cycle),

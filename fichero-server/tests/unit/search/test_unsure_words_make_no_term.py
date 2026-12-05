@@ -4,29 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from fichero_server.models import Artifact, ContentRepresentation
 from fichero_server.training import evaluation
-from tests.unit.search._terms_planted import plant
+from tests.unit.search._terms_planted import plant, read_by_kraken as _read_by_kraken
 
 pytestmark = pytest.mark.source_model
 
 PAGES = {"q1": (None, ["viuda de Juan", "bruja o hechicera", "viuda"])}
 FIT = {"fitted": True, "method": "temperature", "small_sample": False, "fitted_at": "2026-11-29T10:00:00+00:00",
        "word": {"mapping": {"method": "temperature", "temperature": 1.0}, "report": {"ece": 0.04}}}
-
-
-def _read_by_kraken(db, document_id: str, text: str, confidence: float) -> None:
-    """Give the line `text` a Kraken reading with one confidence figure for every character."""
-    for rep in db.query_in(ContentRepresentation, "document_id", [document_id]):
-        if rep.content != text:
-            continue
-        made_by = Artifact(document_id=document_id, artifact_type="transcription", provider="kraken", model="reader-x",
-                           content=text)
-        db.save(made_by)
-        db.save(rep.model_copy(update={"char_confidences": [confidence] * len(text), "producer_model": "reader-x",
-                                       "derived_from_artifact_id": made_by.id}))
-        return
-    raise AssertionError(f"no reading of {text!r}")
 
 
 def _get(client, path: str, **params) -> dict:
