@@ -856,18 +856,15 @@ def test_workers_zero_starts_nothing_while_other_counts_keep_one_per_lane(tmp_pa
         assert queue.worker_slots(tmp_path, lanes) == want
 
 
-def test_a_step_start_refused_by_newer_rules_goes_back_to_queued_once_per_head_then_blocks(state, monkeypatch):
-    """2026-12-02: a start refused "unknown rules" blocked the step; now it waits once for the follow, and a second refusal blocks."""
+def test_a_step_start_refused_by_newer_rules_stays_queued_never_blocked_with_one_follow_and_one_alert(state, monkeypatch):
+    """2026-12-02: a start refused "unknown rules" blocked the step; it now waits queued, however many ticks the old code lives."""
     lane(state)
     fake = Fake()
-    tries = []
+    tries, follows = [], []
+    fake.procs.start = lambda lane_, step: (tries.append(step["step"]), (_ for _ in ()).throw(ValueError("harness.toml [check].auto: unknown rules ['x'] (known: [])")))[1]
+    monkeypatch.setattr(queue, "_follow_now", lambda root: follows.append(1) or "")
+    for _ in range(3):
+        assert queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    assert len(tries) == 3 and steps()["1.1"]["state"] == "queued"
+    assert len(follows) == 1 and len([r for r in journal.read() if r["event"] == "alert"]) == 1
 
-    def start(lane_, step):
-        tries.append(step["step"])
-        raise ValueError("harness.toml [check].auto: unknown rules ['x'] (known: [])")
-    fake.procs.start = start
-    monkeypatch.setattr(queue, "_follow_now", lambda root: "")
-    assert run(fake) == 0
-    assert tries == ["1.1", "1.1"] and steps()["1.1"]["state"] == "blocked"
-    assert [r for r in journal.read() if r["event"] == "queue" and r.get("step") == "1.1" and r.get("state") == "queued"]
-    assert queue.retry_rules_blocked(lambda m: None) == ["m1"] and steps()["1.1"]["state"] == "queued", "the re-exec retries it once more"

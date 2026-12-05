@@ -1274,10 +1274,13 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                     s["session"] = "kept"
                 procs.send(lane, Path(brief_of(s)).read_text())  # a send-back or a fix round writes it (review 2026-11-02: the finding never reached a live session)
         except (RuntimeError, OSError, ValueError, KeyError) as e:  # a refusal is a row, never a traceback
-            if rules_error(e) and s.get("rules_wait") != s.get("head", ""):  # the loop's own old code: the step waits once per head for the re-exec
-                s["rules_wait"] = s.get("head", "")  # its own marker: retry_rules_blocked keeps its one retry after the re-exec
+            if rules_error(e):  # the loop's own old code: the step waits queued for the re-exec, never blocked
+                first = s.get("rules_wait") != s.get("head", "")
+                s["rules_wait"] = s.get("head", "")
                 move(s, "queued", f"rules newer than this code: {e}")
-                _follow_now(getattr(procs, "root", "") or "")
+                if first:  # one follow and one alert per head, not one per tick
+                    got = _follow_now(getattr(procs, "root", "") or "")
+                    alert(lane["id"], s["step"], f"the loop's code refuses the rules ({str(e)[:150]}); the step waits queued (follow: {got or 'none'})", str(journal.path()), [])
                 return True
             return block(s, f"the step could not start: {e}")
         lane["session_step"], lane["session_head"] = s["step"], procs.head_of(lane)  # what an adopting loop checks (items: step and head must match)
