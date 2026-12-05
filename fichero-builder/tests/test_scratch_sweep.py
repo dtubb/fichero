@@ -120,3 +120,23 @@ def test_the_daily_sweep_runs_at_the_start_and_then_daily_whether_the_loop_is_bu
     assert late.exists(), "within the day: no second sweep"
     scratch.daily(root, force=True)
     assert not late.exists(), "the loop's start sweeps whatever the mark says"
+
+
+def test_a_check_tree_is_locked_so_another_users_worktree_prune_cannot_drop_its_git(tmp_path):
+    """The 2026-12-02 nightly: a check tree lost its admin dir mid-run ("not a git repository"). A worktree made by `_make_tree` is locked, so
+    `git worktree prune` keeps it even when its directory cannot be seen; `drop_tree` still removes it."""
+    from fichero_builder import check_tool
+    from fichero_builder.runner_prep import TreeSpec
+    repo, dest = tmp_path / "repo", tmp_path / "check-tree-x"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "b"], check=True)
+    sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    dest.mkdir()
+    check_tool._make_tree(TreeSpec(repo=str(repo), sha=sha, dest=str(dest)))
+    hidden = tmp_path / "hidden"
+    dest.rename(hidden)  # what a prune sees of a tree it cannot read: no such directory
+    subprocess.run(["git", "-C", str(repo), "worktree", "prune"], check=True)
+    assert len(list((repo / ".git" / "worktrees").iterdir())) == 1, "the locked worktree survived the prune"
+    hidden.rename(dest)
+    check_tool.drop_tree(str(repo), str(dest))
+    assert not dest.exists() and not list((repo / ".git" / "worktrees").iterdir()) if (repo / ".git" / "worktrees").exists() else not dest.exists()

@@ -3609,7 +3609,9 @@ def _make_tree(sp) -> None:
     tree, root, sha = sp.dest, sp.repo, sp.sha
     # no repo hook runs as the owner. A whole checkout at load 100 with Defender scanning every write took over git's default 60 s and
     # was killed (2026-11-07: 'reset died of signal 9', then an empty reason): the checkout gets SCRATCH_CHECKOUT_S
-    r = _git(root, "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", "-q", tree, sha, timeout_s=SCRATCH_CHECKOUT_S)
+    r = _git(root, "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", "--lock", "-q", tree, sha, timeout_s=SCRATCH_CHECKOUT_S)
+    # --lock: a `git worktree prune` run by another user (a landing's, as the loop's user) cannot see into a tree it may not read and
+    # would drop its admin dir mid-run ("not a git repository", the 2026-12-02 nightly); a locked worktree is never pruned
     if not r["ok"] and "Permission denied" in r["stderr_tail"]:
         # 2026-11-11: the manager's `builder done` cannot add a worktree to the worker's clone (its .git/worktrees is the jail user's):
         # a shared clone instead, every new file the invoking user's, the objects by alternates, the remote refs the checks diff against
@@ -3693,6 +3695,20 @@ def new_route_gap_files(root, since: str, head: str, cfg: Config, pinned) -> tup
     return tuple(out)
 
 
+def rebuild_once(rebuilt: list, name: str, fn, remake, head: str) -> dict:
+    """#6589 rule check-tree-rebuilt, shared by the ladder and `verify-all`: a red that says the check tree is `not a git repository` is
+    the tree's, not the code's: `remake()` makes the trees again and the rung runs once more, one `recover` row; once per `rebuilt` list."""
+    r = fn()
+    if r.get("ok") or rebuilt or NOT_A_REPO not in json.dumps(r, default=str):
+        return r
+    rebuilt.append(name)
+    remake()
+    again = fn()
+    journal.append("recover", rule="check-tree-rebuilt", rung=name, head=head, ok=bool(again.get("ok")),
+                   detail="the check tree was not a git repository: both trees made again and the rung run once more")
+    return again
+
+
 def drop_tree(root, tree: str) -> None:
     """Remove a scratch tree, a worktree of `root` or a shared clone (2026-11-11): git forgets it, then the directory goes."""
     if not tree:
@@ -3704,7 +3720,7 @@ def drop_tree(root, tree: str) -> None:
     if os.path.isdir(os.path.join(tree, ".git")):  # a clone: not a worktree of root; its own dir holds everything
         shutil.rmtree(tree, ignore_errors=True)
         return
-    _git(root, "worktree", "remove", "--force", tree)
+    _git(root, "worktree", "remove", "--force", "--force", tree)  # twice: a locked worktree (_make_tree) goes only with the second
     shutil.rmtree(tree, ignore_errors=True)
 
 
@@ -3859,25 +3875,16 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
     own = _scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=since)  # the pytest rungs: head as it will land; a runner makes its own
     rebuilt = []
 
-    def once_more(name, fn):
-        """#6589 rule check-tree-rebuilt: a red that says the check tree is `not a git repository` is the tree's, not the code's: both
-        scratch trees are made again and the rung runs once more, one `recover` row; once per ladder (the lambdas read the new trees)."""
-        def go():
-            nonlocal tree, own
-            r = fn()
-            if r.get("ok") or rebuilt or NOT_A_REPO not in json.dumps(r, default=str):
-                return r
-            rebuilt.append(name)
-            drop_tree(root, tree)
-            drop_tree(root, own)
-            tree = _scratch_tree(root, head, pinned, cfg, data_from_head=tuple(guard_data), stricter_from_head=stricter, since=since)
-            own = _scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=since)
-            seen.pop("security", None)  # the scan of the old tree is not reused
-            again = fn()
-            journal.append("recover", rule="check-tree-rebuilt", rung=name, head=head, ok=bool(again.get("ok")),
-                           detail="the check tree was not a git repository: both trees made again and the rung run once more")
-            return again
-        return go
+    def remake():
+        nonlocal tree, own
+        drop_tree(root, tree)
+        drop_tree(root, own)
+        tree = _scratch_tree(root, head, pinned, cfg, data_from_head=tuple(guard_data), stricter_from_head=stricter, since=since)
+        own = _scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=since)
+        seen.pop("security", None)  # the scan of the old tree is not reused
+
+    def once_more(name, fn):  # the lambdas read the new trees
+        return lambda: rebuild_once(rebuilt, name, fn, remake, head)
     try:
         ok_pin = {"name": "pinned-checks", "argv": [], "exit_code": 0, "ok": True, "timed_out": False, "seconds": 0,
                   "stdout_tail": (noted + "\n" if noted else "") + f"checks from the pinned copy over {head}", "stderr_tail": ""}
@@ -3961,6 +3968,6 @@ def run_tests(root, head: str, pinned, paths: list[str], jail_required: bool = T
         return {**green_runs(tree, list(paths), (), cfg, 3600), "name": "tests"}
     finally:
         _jail_exit()
-        _git(root, "worktree", "remove", "--force", tree)
+        _git(root, "worktree", "remove", "--force", "--force", tree)
         if _SHIPPED or _DOWN:
             _drop_remote(cfg)
