@@ -649,6 +649,7 @@ df -g /tmp | awk 'NR>1 {print $4}'
 sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'
 echo $(stat -f %Su /dev/console) $(id -un) $(ioreg -n Root -d1 | grep -c 'CGSSessionScreenIsLocked.=Yes') $(launchctl print gui/$(id -u) >/dev/null 2>&1 && echo 1 || echo 0)
 GUILAUNCH
+REAPSHORTCUTS
 """  # ponytail: no `"` before the closing triple quote: Python would take it as the string's end (2026-12-03 every runner unreachable)
 # local.flow.swift-tests-need-an-unlocked-gui (2026-12-04): a tiny GUI host, bootstrapped into the ssh user's launchd gui domain as
 # the test runner is (its failure reads "Launchd job spawn failed"), asks AppKit for the screens; one line `gui-launch <rc> <answer>`.
@@ -663,6 +664,15 @@ launchctl bootstrap $d $p.plist 2>$p.err; rc=$?; i=0
 while [ $rc = 0 ] && [ ! -s $p.out ] && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done
 launchctl bootout $d/$l >/dev/null 2>&1; echo gui-launch $rc $(cat $p.out $p.err 2>/dev/null | tr '\n' ' ') "$src"; rm -rf "$t"
 """
+# 2026-12-05: macOS BackgroundShortcutRunner processes (WorkflowKit) piled up to 40 under one account and spun the iMac to load 500-750;
+# the probe counts the ssh user's own (pgrep -u its uid: never another user's) and over SHORTCUT_RUNNERS_MAX kills them all. One line
+# `shortcut-runners <counted> <killed>`, then `cpu-idle <percent>` (the `load_suspect` reading).
+SHORTCUT_RUNNERS_MAX = 4
+REAP_SHORTCUTS = (r"""n=$(pgrep -u $(id -u) -x BackgroundShortcutRunner | wc -l | tr -d ' '); k=0
+if [ "$n" -gt SHORTMAX ]; then pgrep -u $(id -u) -x BackgroundShortcutRunner | xargs kill -9 >/dev/null 2>&1; k=$n; fi
+echo shortcut-runners $n $k
+top -l 2 -s 1 | awk '/CPU usage/ {v=$7} END {sub(/%/, "", v); print "cpu-idle", v}'""").replace("SHORTMAX", str(SHORTCUT_RUNNERS_MAX))
+IDLE_SUSPECT_PCT = 15  # a runner over runner_max_load a core while its CPU is over this idle is `load_suspect`: load that is not work
 GUI_PROOF_S = 600  # a GUI launch proof stands this long per runner; an older one is launched again before a GUI rung is placed
 GUI_UNKNOWN_ALERT_S = 1800  # a runner whose GUI probe could not run this long: one alert
 TMP_MIN_FREE_GB = 1.0  # the runner's own /tmp (pytest writes there); the gate dir's floor is [check].remote_min_free_gb
@@ -685,7 +695,34 @@ def _gui_proof(lines: list, user: str, console: str) -> tuple:
     return True, f"launched a GUI host {where}: {said.split()[0]} screen(s)"
 
 
-def probe_runner(remote: str, last: dict | None = None) -> dict:
+GUI_PROOFS: dict = {}  # ssh target (user@host) -> its newest GUI proof {gui, gui_why, gui_at}: one launch answers for every gate dir of that account
+
+
+def _fresh_proof(host: str, last: dict | None, now: float) -> dict | None:
+    """The GUI proof under GUI_PROOF_S old that stands for `host` (the ssh user's account): this process's own or `last`'s, the newer."""
+    found = [p for p in (GUI_PROOFS.get(host), last) if p and p.get("gui") is not None and now - (p.get("gui_at") or 0) < GUI_PROOF_S]
+    return max(found, key=lambda p: p["gui_at"]) if found else None
+
+
+def reap_shortcut_runners(host: str) -> tuple[int, int]:
+    """(counted, killed) BackgroundShortcutRunner processes of `host`'s ssh user; over SHORTCUT_RUNNERS_MAX they are all killed (-9, that
+    account's own only). (0, 0) when the host does not answer."""
+    r = _ssh(host, REAP_SHORTCUTS, 30, probe=True)
+    return _shortcut_counts(r.stdout.decode(errors="replace").splitlines())
+
+
+def _shortcut_counts(lines: list) -> tuple[int, int]:
+    line = next((ln.split() for ln in lines if ln.startswith("shortcut-runners")), [])
+    return (int(line[1]), int(line[2])) if len(line) == 3 and line[1].isdigit() and line[2].isdigit() else (0, 0)
+
+
+def load_suspect(row: dict, max_load: float) -> bool:
+    """A reachable runner row over `max_load` a core while its CPU is over IDLE_SUSPECT_PCT idle: the load is not work (a spinning-thread storm)."""
+    idle = row.get("cpu_idle_pct")
+    return bool(row.get("reachable")) and idle is not None and idle > IDLE_SUSPECT_PCT and row["load"] / max(1, row["cores"]) > max_load
+
+
+def probe_runner(remote: str, last: dict | None = None, max_load: float | None = None) -> dict:
     """One `runner` row's facts for a [check].remote entry: reachable, cores, 1-minute load, free memory, free disk of the gate dir
     and of /tmp (GiB), swap in use (GiB, and in MB for the router; None when unread), one ssh.
     `gui` (a Swift test run needs it; local.flow.swift-tests-need-an-unlocked-gui, 2026-12-04): proved by a launch (GUI_LAUNCH), never
@@ -694,8 +731,9 @@ def probe_runner(remote: str, last: dict | None = None) -> dict:
     time; `last` (this runner's previous row) with a proof under GUI_PROOF_S old is carried over without a launch."""
     host, _, base = remote.partition(":")
     now = time.time()
-    cached = bool(last) and last.get("gui") is not None and now - (last.get("gui_at") or 0) < GUI_PROOF_S
-    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH.replace("TREEDIR", base or ".")), 30, probe=True)
+    proof = _fresh_proof(host, last, now)  # per host and account, not per gate dir (2026-12-05: six launches every 5 min on one account)
+    cached = proof is not None
+    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH.replace("TREEDIR", base or ".")).replace("REAPSHORTCUTS", REAP_SHORTCUTS), 30, probe=True)
     text = r.stdout.decode(errors="replace")
     vals = text.split()
     try:
@@ -705,11 +743,21 @@ def probe_runner(remote: str, last: dict | None = None) -> dict:
     swap = float(vals[5]) if len(vals) > 5 and vals[5].replace(".", "", 1).isdigit() else None  # swap used, GiB
     row = {"runner": remote, "reachable": True, "cores": cores, "load": load, "free_ram_gb": ram, "free_gb": disk, "free_tmp_gb": tmp,
            "swap_used_gb": swap, "swap_mb": None if swap is None else swap * 1024}
+    lines = text.splitlines()
+    counted, killed = _shortcut_counts(lines)
+    idle = next((ln.split()[1] for ln in lines if ln.startswith("cpu-idle") and len(ln.split()) == 2), "")
+    row["cpu_idle_pct"] = float(idle) if idle.replace(".", "", 1).isdigit() else None
+    row["shortcut_runners"] = counted
+    if killed:
+        row["reaped_shortcut_runners"] = killed
+    row["load_suspect"] = load_suspect(row, Config().runner_max_load if max_load is None else max_load)
     if cached:
-        return {**row, "gui": last["gui"], "gui_why": last.get("gui_why", ""), "gui_at": last["gui_at"]}
+        return {**row, "gui": proof["gui"], "gui_why": proof.get("gui_why", ""), "gui_at": proof["gui_at"]}
     console, user = (vals[6], vals[7]) if len(vals) > 7 and not vals[6].startswith("gui-launch") else ("", "")
     gui, why = _gui_proof(text.splitlines(), user, console)
     row.update(gui=gui, gui_why=why, gui_at=now)
+    if gui is not None:
+        GUI_PROOFS[host] = {"gui": gui, "gui_why": why, "gui_at": now}
     if gui is None:
         since = (last or {}).get("gui_unknown_since") if (last or {}).get("gui", False) is None else None
         row["gui_unknown_since"] = since or now
@@ -846,6 +894,7 @@ def routed(cfg: Config, argv, kind: str, gui: bool = False) -> Config:
     if not cfg.build_remote:
         return cfg
     pick = route(argv, cfg, kind, busy=_owned(cfg), heavy_=True, otherwise=cfg.build_remote, gui=gui)
+    _reap_before_placing({pick, *_build_hosts(cfg)} - {"", "local"})
     if not gui:
         return replace(cfg, build_remote=pick) if pick else cfg
     rows = runner_rows()
@@ -863,6 +912,19 @@ def routed(cfg: Config, argv, kind: str, gui: bool = False) -> Config:
         return here_ok if h == "local" else h in rows and rows[h].get("gui") is True  # unknown routes like False
     hosts = ((pick,) if pick else ()) + tuple(h for h in listed if h != pick and keep(h))
     return replace(cfg, build_remote=hosts[0] if hosts else "", build_remotes=hosts, night_build_remotes=())
+
+def _reap_before_placing(names: set) -> None:
+    """2026-12-05: before a Swift or GUI rung is placed, each host with a runner row has its account's BackgroundShortcutRunner storm
+    killed (reap_shortcut_runners); a kill is one more `runner` row per gate dir of that host carrying `reaped_shortcut_runners`."""
+    rows = runner_rows()
+    for host in sorted({n.partition(":")[0] for n in names if n in rows}):
+        counted, killed = reap_shortcut_runners(host)
+        if killed:
+            for n, r in rows.items():
+                if n.partition(":")[0] == host:
+                    journal.append("runner", **{k: v for k, v in r.items() if k not in ("event", "ts", "at")}, shortcut_runners=0,
+                                   reaped_shortcut_runners=killed)
+
 
 def run_routed(argv, root, cfg: Config) -> int:
     """`builder run -- <cmd>` (local.flow.one-router, manager msg-6): route() decides where; on a runner the tree is shipped, a

@@ -11,6 +11,11 @@ import pytest
 
 from fichero_builder import check_tool, console, journal, train, watchdog
 
+
+def _probe(*a, **k):
+    check_tool.GUI_PROOFS.clear()  # these tests probe one host again expecting a new launch; a stood proof is in test_shortcut_runners
+    return check_tool.probe_runner(*a, **k)
+
 CFG = check_tool.Config(swift_tests=("xb", "test"), build_remote="imac:~/g", build_remotes=("imac:~/g", "m4:~/g", "local"),
                         remote="imac:~/g", remotes=("imac:~/g", "m4:~/g"), local_fallback=True)
 BUILT = {"ok": True, "skipped": False, "results": [{"name": "test", "ok": True, "exit_code": 0, "stdout_tail": "** TEST BUILD SUCCEEDED **", "stderr_tail": ""}]}
@@ -103,14 +108,14 @@ def test_the_probe_counts_a_background_session_of_the_ssh_user_as_usable(monkeyp
     out = {"text": b""}
     monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
     out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nuser owner 0 1\ngui-launch 0 1\n"
-    row = check_tool.probe_runner("imac:~/g")
+    row = _probe("imac:~/g")
     assert row["gui"] is True and "console user" in row["gui_why"], "the iMac: two console sessions, tests ran over ssh"
     out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nuser owner 1 1\ngui-launch 0 2\n"
-    assert check_tool.probe_runner("imac:~/g")["gui"] is True, "another user's locked console does not lock the ssh user's session"
+    assert _probe("imac:~/g")["gui"] is True, "another user's locked console does not lock the ssh user's session"
     out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nowner owner 1 1\ngui-launch 0\n"
-    assert check_tool.probe_runner("imac:~/g")["gui"] is False, "the GUI host never answered"
+    assert _probe("imac:~/g")["gui"] is False, "the GUI host never answered"
     out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nbuilder fichero-worker 0 0\ngui-launch 125 Bootstrap failed: 125: Domain does not support specified action\n"
-    row = check_tool.probe_runner("localhost:~/g")
+    row = _probe("localhost:~/g")
     assert row["gui"] is False and "did not launch" in row["gui_why"], "the Pro's worker user"
     assert "launchctl print gui/" in check_tool.PROBE
 
@@ -377,12 +382,12 @@ def test_the_probe_refuses_a_runner_whose_host_cannot_open_a_tracked_file_under_
     head = b"10\n2.5\n10.0\n50\n2\n1.0\nuser owner 0 1\n"
     monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
     out = {"text": head + b"gui-launch 0 1 tree denied /g/build-tree/A.swift\n"}
-    row = check_tool.probe_runner("imac:~/g")
+    row = _probe("imac:~/g")
     assert row["gui"] is False and "cannot read" in row["gui_why"] and "/g/build-tree/A.swift" in row["gui_why"]
     out["text"] = head + b"gui-launch 0 1 tree ok\n"
-    assert check_tool.probe_runner("imac:~/g")["gui"] is True
+    assert _probe("imac:~/g")["gui"] is True
     out["text"] = head + b"gui-launch 0 1 tree none\n"
-    assert check_tool.probe_runner("imac:~/g")["gui"] is True, "no tracked file to read yet: the screen proof stands"
+    assert _probe("imac:~/g")["gui"] is True, "no tracked file to read yet: the screen proof stands"
 
 
 def _probe_world(monkeypatch, result):
