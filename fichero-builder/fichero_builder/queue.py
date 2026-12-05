@@ -1099,8 +1099,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     if s["state"] == "train" and s.get("train_wait_land") and not _pending(s.get("train_after") or ()):
         # the steps it conflicted with in its train landed (or left the train): its chain rebases it onto origin, then it rides again
         dropped = _stuck(s.get("train_after") or ())  # a step that cannot move holds nothing: one row names it (2026-12-04: a paused lane held three steps)
-        for k in ("train_wait_land", "train_after", "train_since", "premerged", "train_wait_since", "train_wait_told"):
-            s.pop(k, None)
+        _release_held(s)
         move(s, "done", "the steps it conflicted with in its train are no longer waiting: rebased onto origin and checked again"
              + "".join(f"; dropped {k}, which cannot move: {why}" for k, why in dropped.items()))
         return True
@@ -2219,14 +2218,18 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
         if action == "dispatch":  # #6500: the loop runs this lane from now on, as [loop].dispatch would
             lane["dispatch"] = True
             save(lanes)
-        unasked = None
-        if action == "resume":  # the paused-DONE alert's answer: `builder queue resume` (2026-12-03: it answered ok and left builder-fixes paused)
+        unasked, holders = None, []
+        if action == "resume" and s["state"] == "train" and s.get("train_wait_land"):
+            # the held-step alert: resume the paused lanes the step waits for, not its own lane
+            holders = [x for x in lanes if x.get("paused") and x["id"] in {k.split("/")[0] for k in s.get("train_after") or ()}]
+            unasked = [n for h in holders for n in resume_lane(h)]
+            save(lanes)
+        elif action == "resume":  # the paused-DONE alert's answer: `builder queue resume` (2026-12-03: it answered ok and left builder-fixes paused)
             unasked = resume_lane(lane)
             save(lanes)
         if action == "release":  # held-step alert: stop waiting, rebase onto origin and check again
             if s["state"] == "train" and s.get("train_wait_land"):
-                for k in ("train_wait_land", "train_after", "train_since", "premerged", "train_wait_since", "train_wait_told"):
-                    s.pop(k, None)
+                _release_held(s)
                 s.update(state="done", why="released by the manager from the held-step alert: rebased onto origin and checked again", entered_at=_now())
                 journal.append("queue", lane=a["lane"], step=a["step"], state="done", detail=s["why"])
                 save(lanes)
@@ -2308,7 +2311,8 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
             lane["paused"] = False
             save(lanes)
     if unasked is not None:
-        resumed(a["lane"], unasked, gh, cwd)
+        for lane_id in [h["id"] for h in holders] or [a["lane"]]:
+            resumed(lane_id, unasked if lane_id == (holders[0]["id"] if holders else a["lane"]) else [], gh, cwd)
     if action == "ask-owner":
         ask(s["issues"], f"{a['lane']} {a['step']}", f"{a['what']} (evidence: {a['evidence']})", gh=gh, cwd=cwd)
     if action in ("send-back", "park") and lane is not None and lane.get("kind") == "external":  # the lane fixes it: tell it how to come back
@@ -3263,6 +3267,15 @@ def _a_cycle(after: dict) -> list:
     return []
 
 
+HELD_KEYS = ("train_wait_land", "train_after", "train_since", "premerged", "train_wait_since", "train_wait_told")
+
+
+def _release_held(s: dict) -> None:
+    """Drop the marks of a step held by train_wait_land; the caller moves it to `done`, so its chain rebases it onto origin and checks it again."""
+    for k in HELD_KEYS:
+        s.pop(k, None)
+
+
 def _cannot_move(x: dict, st: dict) -> str:
     """Why this step can move no further by itself, '' when it can: blocked or parked, or waiting for a train in a paused lane with
     no clearance and no train carrying it. A cleared step in a paused lane lands, so it is not here."""
@@ -3440,7 +3453,10 @@ def _size_by_hand() -> None:
         journal.append("queue", lane="-", step="-", state="train-size-refused", detail="the train-size file did not hold a whole number")
         return
     f.unlink(missing_ok=True)
-    was = TRAIN_SIZE[0]
+    if n < 1:
+        journal.append("queue", lane="-", step="-", state="train-size-refused", detail=f"the train-size file held {n}: a size is 1 or more")
+        return
+    was = TRAIN_SIZE[0]  # ponytail: a second `queue train-size` between the read above and this unlink is lost; an area not yet in AREA_MEM takes it from TRAIN_SIZE when first read
     TRAIN_SIZE[0] = n
     for sizes, _recent in AREA_MEM.values():
         sizes[0] = n

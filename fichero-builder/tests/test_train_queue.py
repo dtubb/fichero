@@ -1125,3 +1125,27 @@ def test_train_size_sets_the_next_trains_size_in_the_running_loop_and_a_train_re
 
 def test_train_size_refuses_a_size_below_one(world):
     assert queue.main(types.SimpleNamespace(action="train-size", size=0)) == 1 and not (journal.STATE / "train-size").exists()
+
+
+def test_the_held_alerts_resume_unpauses_the_holder_lane_not_the_held_steps_own(world):
+    tmp, clock = world
+    _held(world, {"state": "done", "head": "h1", "train_cleared": "train-x"}, paused=True)
+    lanes = queue.load()
+    lanes[1]["paused"] = True
+    queue.save(lanes)
+    clock.t += 3 * 3600
+    queue.held_alert()
+    (a,) = [r for r in journal.read() if r["event"] == "alert"]
+    rc, out = queue.answer(a["id"], "resume")
+    assert rc == 0, out
+    after = queue.load()
+    assert after[0]["paused"] is False and after[1]["paused"] is True
+
+
+def test_a_train_size_file_below_one_is_refused_by_the_loop(world):
+    t = Trained(*world, ["1"], cfg=train.Cfg(max_steps=4))
+    queue.TRAIN_SIZE[0] = 2
+    journal.STATE.mkdir(parents=True, exist_ok=True)
+    queue.train_size_file().write_text("0\n")
+    queue._size_by_hand()
+    assert queue.TRAIN_SIZE[0] == 2 and not queue.train_size_file().exists()
