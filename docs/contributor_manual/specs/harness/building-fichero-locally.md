@@ -1599,6 +1599,16 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `builder queue hold-trains` leaves a `hold-trains` file in the state dir: no new train starts and the running one finishes;
   `release-trains` removes it, so a hand landing or a restart need not cut a batch. Test:
   `fichero-builder/tests/test_train_queue.py::test_hold_trains_lets_the_running_train_finish_and_starts_no_new_one`.
+  A step held by `train_wait_land` is not held by a step that cannot move: one blocked or parked, or waiting for a train in a paused
+  lane with no clearance and no train carrying it. Such a blocker counts as landed for the release, which rebases the held step
+  onto origin and checks it again, with one `queue` row naming each dropped blocker and why. A step held longer than 2 h raises one
+  alert naming what it waits for, with the actions `resume` and `release` (release rebases it at once); the paused-DONE alert
+  names the steps that wait behind it. Tests:
+  `fichero-builder/tests/test_train_queue.py::test_a_step_held_behind_a_step_that_cannot_move_is_released_with_one_row_naming_it`,
+  `fichero-builder/tests/test_train_queue.py::test_a_step_held_behind_a_cleared_step_in_a_paused_lane_keeps_waiting`,
+  `fichero-builder/tests/test_train_queue.py::test_a_step_held_past_two_hours_raises_one_alert_naming_the_chain`,
+  `fichero-builder/tests/test_train_queue.py::test_the_held_alerts_release_rebases_the_step`,
+  `fichero-builder/tests/test_check_stall.py::test_the_paused_done_alert_names_what_waits_behind_it`.
   The scratch sweep also runs at the loop's start and then daily whether a lane is busy or not, over the scratch dirs a day old
   that no running process names (`when_idle` never ran on a loop that is never idle). A lane whose new tree meets "a branch named
   'lane-<id>' already exists" deletes that branch as the worker when origin's land branch holds it in full, with one
