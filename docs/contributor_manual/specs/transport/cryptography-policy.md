@@ -115,9 +115,11 @@ Every open line names its test, and none of the test files exists yet unless the
   Python 3.12 package carries it. Built: `scripts/check_engine_openssl_floor.py`, run by `preflight-embedded-engine.sh`
   as a warning until one release build passes it (the support package is still 3.0.16, so the floor is not met).
   Test: `test_check_engine_openssl_floor.py` in `fichero-server/tests/unit/scripts/`.
-- `crypto.tls.engine-negotiates-hybrid` [GAP] (#7213) — the engine, as server and as client, completes a TLS 1.3
+- `crypto.tls.engine-negotiates-hybrid` [OK] (#7213) — the engine, as server and as client, completes a TLS 1.3
   handshake when both ends are limited to X25519MLKEM768. On an OpenSSL without it the test fails; it is never
-  skipped. Test (to write): `test_tls_hybrid_key_exchange.py` in `fichero-server/tests/integration/`.
+  skipped. Test: `test_tls_hybrid_key_exchange.py` in `fichero-server/tests/integration/` (on the dev venv's OpenSSL 3.5;
+  the shipped bundle is still on 3.0.16 until `crypto.tls.engine-openssl-floor` is met). Its peer is the openssl CLI 3.5 or newer,
+  skipped with a stated reason when absent; the version case in the same file never skips.
 - `crypto.tls.sharing-reports-key-exchange` [GAP] (#7214) — the sharing report and Settings › Sharing say, for each
   connected device, whether its connection used the hybrid exchange, in words ("post-quantum key exchange" or
   "classical key exchange"), from what the TLS layer negotiated, never from a version guess. Test (to write):
@@ -328,7 +330,7 @@ lines name, in the spec given.
 
 #### Step 1.2 — the engine completes a handshake limited to the hybrid exchange (#7213)
 - Behaviours: `crypto.tls.engine-negotiates-hybrid`
-- Tests: fichero-server/tests/integration/ test_tls_hybrid_key_exchange (to write)
+- Tests: fichero-server/tests/integration/ test_tls_hybrid_key_exchange
 - Depends on: 1.1
 - Size: S
 
