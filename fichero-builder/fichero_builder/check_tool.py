@@ -1224,7 +1224,7 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file
     """The engine-shaped command (cwd = the tree root, the pinned `-c`), or with `package` a whole-tests run: its own
     pytest from that package dir, `-c <package>/pyproject.toml` only when it exists, the package dir FIRST on the path
     (so `from tests import x` finds its own `tests`), and only the plugins installed for it. `per_file` (red-on-base's one
-    base run, #6873): no `-x`, collection errors do not stop the run, and the last stdout line is `FILE-RESULTS {json}`
+    base run, #6873) and a whole-tests run (`package`; the train's row lists every failed case): no `-x`, collection errors do not stop the run, and the last stdout line is `FILE-RESULTS {json}`
     naming each given file "failed" (a failed test or collection error) or "passed"; a file that ran nothing is left out."""
     pkg = Path(root) / package if package else None
     conf = (pkg / "pyproject.toml" if _has(root, f"{package}/pyproject.toml") else None) if pkg else (Path(root) / cfg.pytest_config if cfg.pytest_config else None)
@@ -1236,7 +1236,7 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file
     if pkg:
         paths.insert(0, str(pkg))
         plugins = [x for p in cfg.pytest_plugins if importlib.util.find_spec(p) for x in ("-p", p)]
-    args = ["-q", "-p", "no:cacheprovider", *(["--continue-on-collection-errors"] if per_file else ["-x"]), *cfgfile, *plugins,
+    args = ["-q", "-p", "no:cacheprovider", *(["--continue-on-collection-errors"] if per_file else [] if package else ["-x"]), *cfgfile, *plugins,
             *(f"--deselect={c}" for c in DESELECT[0]), *files]
     # review 5 N5 + review 6 R1: `python -I` (no PYTHONPATH, no cwd); the tree's folders go in RIGHT AFTER the site-packages
     # directory: after it, so a planted src/pluggy.py shadows no installed package, and before what its .pth files add,
