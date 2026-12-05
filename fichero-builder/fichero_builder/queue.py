@@ -2218,11 +2218,16 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
         if action == "dispatch":  # #6500: the loop runs this lane from now on, as [loop].dispatch would
             lane["dispatch"] = True
             save(lanes)
-        unasked, holders = None, []
+        unasked, resumes = None, []
         if action == "resume" and s["state"] == "train" and s.get("train_wait_land"):
             # the held-step alert: resume the paused lanes the step waits for, not its own lane
             holders = [x for x in lanes if x.get("paused") and x["id"] in {k.split("/")[0] for k in s.get("train_after") or ()}]
-            unasked = [n for h in holders for n in resume_lane(h)]
+            if not holders:
+                why = f"no paused lane holds {a['lane']}/{a['step']}; use release"
+                journal.append("alert-answer", id=alert_id, action=action, ok=False, detail=why)
+                return 1, f"REFUSED: {why}"
+            resumes = [(h["id"], resume_lane(h)) for h in holders]
+            unasked = []
             save(lanes)
         elif action == "resume":  # the paused-DONE alert's answer: `builder queue resume` (2026-12-03: it answered ok and left builder-fixes paused)
             unasked = resume_lane(lane)
@@ -2311,8 +2316,8 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
             lane["paused"] = False
             save(lanes)
     if unasked is not None:
-        for lane_id in [h["id"] for h in holders] or [a["lane"]]:
-            resumed(lane_id, unasked if lane_id == (holders[0]["id"] if holders else a["lane"]) else [], gh, cwd)
+        for lane_id, asked in resumes or [(a["lane"], unasked)]:
+            resumed(lane_id, asked, gh, cwd)
     if action == "ask-owner":
         ask(s["issues"], f"{a['lane']} {a['step']}", f"{a['what']} (evidence: {a['evidence']})", gh=gh, cwd=cwd)
     if action in ("send-back", "park") and lane is not None and lane.get("kind") == "external":  # the lane fixes it: tell it how to come back
@@ -3267,12 +3272,9 @@ def _a_cycle(after: dict) -> list:
     return []
 
 
-HELD_KEYS = ("train_wait_land", "train_after", "train_since", "premerged", "train_wait_since", "train_wait_told")
-
-
 def _release_held(s: dict) -> None:
     """Drop the marks of a step held by train_wait_land; the caller moves it to `done`, so its chain rebases it onto origin and checks it again."""
-    for k in HELD_KEYS:
+    for k in ("train_wait_land", "train_after", "train_since", "premerged", "train_wait_since", "train_wait_told"):
         s.pop(k, None)
 
 
@@ -3456,7 +3458,7 @@ def _size_by_hand() -> None:
     if n < 1:
         journal.append("queue", lane="-", step="-", state="train-size-refused", detail=f"the train-size file held {n}: a size is 1 or more")
         return
-    was = TRAIN_SIZE[0]  # ponytail: a second `queue train-size` between the read above and this unlink is lost; an area not yet in AREA_MEM takes it from TRAIN_SIZE when first read
+    was = TRAIN_SIZE[0]  # a second `queue train-size` between the read above and this unlink is lost; an area not yet in AREA_MEM takes it from TRAIN_SIZE when first read
     TRAIN_SIZE[0] = n
     for sizes, _recent in AREA_MEM.values():
         sizes[0] = n

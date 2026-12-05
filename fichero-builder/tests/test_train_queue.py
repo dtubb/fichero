@@ -1149,3 +1149,14 @@ def test_a_train_size_file_below_one_is_refused_by_the_loop(world):
     queue.train_size_file().write_text("0\n")
     queue._size_by_hand()
     assert queue.TRAIN_SIZE[0] == 2 and not queue.train_size_file().exists()
+
+
+def test_the_held_alerts_resume_is_refused_when_no_holder_lane_is_paused(world):
+    tmp, clock = world
+    _held(world, {"state": "train", "head": "h1", "train_id": "train-y"}, paused=False)
+    clock.t += 3 * 3600
+    queue.held_alert()
+    (a,) = [r for r in journal.read() if r["event"] == "alert"]
+    rc, out = queue.answer(a["id"], "resume")
+    assert rc == 1 and "use release" in out
+    assert not [r for r in journal.read() if r.get("state") == "resume"], "no resume row for a lane that was never paused"

@@ -1603,7 +1603,10 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   lane with no clearance and no train carrying it. Such a blocker counts as landed for the release, which rebases the held step
   onto origin and checks it again, with one `queue` row naming each dropped blocker and why. A step held longer than 2 h raises one
   alert naming what it waits for, with the actions `resume` and `release` (release rebases it at once); the paused-DONE alert
-  names the steps that wait behind it. Tests:
+  names the steps that wait behind it. `resume` on the held-step alert unpauses the paused lanes the step waits for (its own lane
+  is left as it is); with none paused it is refused with a row, and `release` is the answer. Tests:
+  `fichero-builder/tests/test_train_queue.py::test_the_held_alerts_resume_unpauses_the_holder_lane_not_the_held_steps_own`,
+  `fichero-builder/tests/test_train_queue.py::test_the_held_alerts_resume_is_refused_when_no_holder_lane_is_paused`,
   `fichero-builder/tests/test_train_queue.py::test_a_step_held_behind_a_step_that_cannot_move_is_released_with_one_row_naming_it`,
   `fichero-builder/tests/test_train_queue.py::test_a_step_held_behind_a_cleared_step_in_a_paused_lane_keeps_waiting`,
   `fichero-builder/tests/test_train_queue.py::test_a_step_held_past_two_hours_raises_one_alert_naming_the_chain`,
@@ -1612,7 +1615,8 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `builder queue train-size <n>` leaves a `train-size` file in the state dir; the running loop reads it at its next tick, sets the
   next train's size (every area's) to `n`, writes train-memory.json and removes the file, with one `train-size` row. Editing
   train-memory.json by hand has no effect on a running loop: it reads that file once per process and writes it after every train.
-  Tests:
+  The loop refuses a `train-size` file below 1 with a `train-size-refused` row. Tests:
+  `fichero-builder/tests/test_train_queue.py::test_a_train_size_file_below_one_is_refused_by_the_loop`,
   `fichero-builder/tests/test_train_queue.py::test_train_size_sets_the_next_trains_size_in_the_running_loop_and_a_train_result_does_not_undo_it`,
   `fichero-builder/tests/test_train_queue.py::test_train_size_refuses_a_size_below_one`.
   The scratch sweep also runs at the loop's start and then daily whether a lane is busy or not, over the scratch dirs a day old
