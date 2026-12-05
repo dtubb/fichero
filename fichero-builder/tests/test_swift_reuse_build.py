@@ -79,3 +79,28 @@ def test_the_remote_build_keeps_the_xctestrun_and_a_later_build_drops_it(repo, m
     assert check_tool.built_for_testing("m4:~/g", sha) == XT, "running the built tests leaves the products alone"
     check_tool._remote_build(root, cfg, ("xcodebuild", "-derivedDataPath", "d", "build"), "build", reuse=False)
     assert check_tool.built_for_testing("m4:~/g", sha) == ""
+
+
+def test_a_trains_local_fallback_build_runs_the_plain_build_command(repo, monkeypatch):
+    root, _sha = repo
+    monkeypatch.setattr(check_tool, "_KEY", ["train t1"])
+    cfg = replace(CFG, build=("xb", "-derivedDataPath", "/abs/derived", "-disableAutomaticPackageResolution", "build"), build_paths=("fichero/",), build_remotes=("m4:~/g",))
+    ran = []
+    monkeypatch.setattr(check_tool, "_remote_build", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool, "_build_locked", lambda root, changed, cfg, cmd, name="build": ran.append(cmd) or {"ok": True, "results": []})
+    assert check_tool.build(root, ["fichero/a.swift"], cfg)["ok"]
+    assert ran == [cfg.build]
+
+
+def test_the_warning_ratchet_skips_a_build_for_testing_run(repo, monkeypatch):
+    root, _sha = repo
+    monkeypatch.setattr(check_tool, "_stable_build_tree", lambda r, c: str(r))
+    monkeypatch.setattr(check_tool, "_ssh", lambda h, s, *a, **k: type("P", (), {"returncode": 0, "stderr": b"", "stdout": b"/g" if "pwd" in s else b""})())
+    monkeypatch.setattr(check_tool, "run_command", lambda name, argv, *a, **k: {"ok": True, "exit_code": 0, "timed_out": False, "seconds": 1, "stdout_tail": "", "stderr_tail": ""})
+    seen = []
+    monkeypatch.setattr(check_tool, "_warning_ratchet", lambda *a, **k: seen.append(a))
+    cfg = replace(CFG, build_remote="m4:~/g")
+    check_tool._remote_build(root, cfg, (*SWIFT, "-derivedDataPath", "d", "build-for-testing"), "build", reuse=False)
+    assert seen == []
+    check_tool._remote_build(root, cfg, ("xcodebuild", "-derivedDataPath", "d", "build"), "build", reuse=False)
+    assert len(seen) == 1, "a plain app build still goes through the ratchet"

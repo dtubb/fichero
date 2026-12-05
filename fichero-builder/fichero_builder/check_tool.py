@@ -1667,7 +1667,7 @@ def build(root, changed: list[str], cfg: Config) -> dict:
     if cfg.build_ios and _side_by_side(cfg):
         return _build_both(root, changed, cfg)
     cfg = replace(cfg, parallel_builds=False)  # in order: both builds under the one lock pair
-    mac = _build_one(root, changed, cfg, _mac_build_cmd(cfg), "build")
+    mac = _build_one(root, changed, cfg, _mac_build_cmd(cfg), "build", tuple(cfg.build))
     if not mac["ok"] or not cfg.build_ios:
         return mac
     ios = _build_one(root, changed, cfg, tuple(cfg.build_ios), "build-ios")  # #7183: an iOS-only error is caught at the train, not at the release
@@ -1713,18 +1713,20 @@ def _build_both(root, changed: list[str], cfg: Config) -> dict:
             _stable_build_tree(root, ios_cfg)
         with ThreadPoolExecutor(max_workers=1) as pool:
             pending = pool.submit(ios)
-            mac = _build_one(root, changed, unlocked, _mac_build_cmd(cfg), "build")
+            mac = _build_one(root, changed, unlocked, _mac_build_cmd(cfg), "build", tuple(cfg.build))
             other = pending.result()
     first = mac if not mac["ok"] else other
     return {**first, "ok": mac["ok"] and other["ok"], "results": [*mac["results"], *other["results"]]}
 
 
-def _build_one(root, changed: list[str], cfg: Config, cmd: tuple, name: str) -> dict:
+def _build_one(root, changed: list[str], cfg: Config, cmd: tuple, name: str, local: tuple = ()) -> dict:
+    """`cmd` on a runner; `local` (default `cmd`) when it runs here: the train's build-for-testing command has a relative derived dir and no
+    package flag, which only a runner build rewrites."""
     for i, h in enumerate(_build_hosts(cfg)):  # the first runner is the router's pick (local.flow.one-router); a failover follows the list
         c = replace(cfg, build_remote=h)
         if h != "local" and (r := _remote_build(root, routed(c, cmd, name) if i == 0 else c, cmd, name)) is not None and not r.get("remote_env_red"):
             return r  # an env-red there (not the code's) builds here, as before
-    return _build_locked(root, changed, cfg, cmd, name)  # ponytail: the remote down under the owner's hold waits here, holding its slot
+    return _build_locked(root, changed, cfg, local or cmd, name)  # ponytail: the remote down under the owner's hold waits here, holding its slot
 
 
 def _remote_arg(path: str) -> str:
@@ -1896,7 +1898,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _build_env_red(host, name, (r.get("stderr_tail") or "")[-200:])
         return {"ok": False, "skipped": False, "remote_env_red": True, "remote": host, "results": [r]}  # the row stays: its stderr says why
     r["remote"] = host
-    if r["ok"] and name in WARNING_PLATFORMS and not keep_git:
+    if r["ok"] and name in WARNING_PLATFORMS and not keep_git and b[-1] != "build-for-testing":  # the baseline counts the app only; the test target is not in it
         _warning_ratchet(Path(src), host, bundle, name, r)
     journal.append("check", state="build-remote", rung=name, runner=host, ok=r["ok"], seconds=r.get("seconds"))
     if r["ok"] and shared and b[-1] == "build-for-testing":
