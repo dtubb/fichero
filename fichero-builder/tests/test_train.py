@@ -875,7 +875,7 @@ def test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_en
         assert ok and (set(seen[-1]) - {"GET /old"} == set(rows)) is kept, (rows, seen[-1])
 
 
-def _real_rung(monkeypatch, tmp_path, swift_results, routed=None):
+def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, **cfg_kw):
     """`real_runners`' rung over a one-commit repo, with every runner call replaced: `swift_tests` answers from `swift_results` in turn."""
     import subprocess as sp
     from fichero_builder import check_tool, jail, journal, land_tool
@@ -885,7 +885,7 @@ def _real_rung(monkeypatch, tmp_path, swift_results, routed=None):
     sp.run(["git", "init", "-q", "-b", "integration", str(r)], check=True)
     sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base"], check=True)
     head = sp.run(["git", "-C", str(r), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
-    cfg = check_tool.Config(build_remote="imac:/g1", remotes=("imac:/g1", "air:/g"))
+    cfg = check_tool.Config(build_remote="imac:/g1", remotes=("imac:/g1", "air:/g"), **cfg_kw)
     calls = []
     monkeypatch.setattr(check_tool, "load", lambda pinned: cfg)
     monkeypatch.setattr(jail, "load", lambda pinned: None)
@@ -932,3 +932,189 @@ def test_a_check_that_did_not_run_is_held_not_red_for_every_rung(monkeypatch, tm
     monkeypatch.setattr(check_tool, "build", lambda *a, **k: {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: no runner image"})
     ok, out = rung("build", head)
     assert ok is None and "NOT RUN" in out
+
+
+def test_a_base_run_that_was_itself_cut_early_is_not_kept_as_covering_the_selection(tmp_path, monkeypatch):
+    """Review of #6589: a base run cut early was kept as having run all 126 suites, so a later narrow batch on that base never ran the
+    base (a base red in a suite that never ran was blamed on a step) and base-reds.json lost the cases that never ran. An early base
+    judges nothing: no kept run, no pruning, the candidate's red stands."""
+    import json
+
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    (tmp_path / train.BASE_REDS).write_text(json.dumps({"S100Tests/kept()": {"first_seen": 1.0, "line": "", "base": "b0"}}))
+    sel = [f"FicheroTests/S{i}Tests" for i in range(126)]
+    r = {"ok": False, "failing": [f"case {i} works" for i in range(475)], "ran_failing": ["case 1 works"], "failures": 1, "early": True,
+         "seconds": 94.0}
+    ok, said, facts = train.swift_judge(r, "tail", "b7", "FicheroTests",
+                                        lambda s: {"ok": False, "early": True, "failing": ["case 1 works"], "ran_failing": ["case 1 works"]},
+                                        selection=sel, time_left=1000)
+    assert ok is False and "the base could not run" in said and not facts.get("base_red")
+    assert not list(tmp_path.glob("swift-base-b7-*.json")), "an early base run is never kept as covering the selection"
+    assert "S100Tests/kept()" in json.loads((tmp_path / train.BASE_REDS).read_text()), "a case in a suite that never ran keeps its entry"
+
+
+def test_an_empty_swift_selection_is_labelled_no_suite_affected():
+    """The 5.2 s green swift-tests rung on 0098c4a2 read `whole: more than 150 suites` in the journal: no suite was affected."""
+    from fichero_builder import check_tool
+    cfg = check_tool.Config(swift_test_target="FicheroTests", swift_test_dir="fichero/Tests/Unit")
+    assert train.swift_selection_label([], ["fichero/fichero/A.swift"], cfg, False) == "no suite affected"
+    assert train.swift_selection_label(["FicheroTests/A", "FicheroTests/B"], [], cfg, False) == "2 suite(s)"
+    assert train.swift_selection_label(None, ["fichero/fichero/A.swift"], cfg, False) == "whole: more than 150 suites"
+    assert train.swift_selection_label(None, [], check_tool.Config(), False).startswith("whole: no [check].swift_test_target")
+
+
+def test_a_wide_swift_red_with_no_suite_read_runs_the_same_selection_once_on_the_base_and_a_base_red_sends_no_step_back(tmp_path, monkeypatch):
+    """train-20261203-214318: 126 suites selected, 475 failing names none of which reads as a suite; the base never ran, burn-1 was sent
+    back and the train size halved, though no wide Swift selection had passed on the land branch. With no suite read (or a run cut
+    early) the base runs the SAME selection once, when it is at most SWIFT_SELECT_MAX suites and the train has the time."""
+    import json
+
+    from fichero_builder import check_tool, journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    sel = [f"FicheroTests/S{i}Tests" for i in range(126)]
+    ran_failing = [f"case {i} works" for i in range(60)]
+    r = {"ok": False, "failing": [f"case {i} works" for i in range(475)], "ran_failing": ran_failing, "failures": 60, "early": True,
+         "seconds": 94.0}
+    ran = []
+
+    def base(result):
+        return lambda s: ran.append(s) or result
+    ok, said, facts = train.swift_judge(r, "tail", "b1", "FicheroTests",
+                                        base({"ok": False, "failing": [f"case {i} works" for i in range(475)], "ran_failing": ran_failing,
+                                              "failures": 60}), selection=sel, time_left=1000)
+    assert ok is None and ran == [sel] and facts["base_red"] and facts["base_selection"] == "126 suite(s)" and "base_seconds" in facts
+    assert "case 1 works" in json.loads((tmp_path / train.BASE_REDS).read_text())
+    assert any(x.get("state") == "base-reds" for x in journal.read())
+    ran.clear()
+    ok, said, facts = train.swift_judge(r, "tail", "b1", "FicheroTests", base({"ok": True}), selection=sel, time_left=1000)
+    assert ok is None and ran == [] and facts["base_red"], "the base's kept run is read back: a later train on that base runs no base"
+    ok, said, facts = train.swift_judge(r, "tail", "b5", "FicheroTests", base({"ok": False, "failing": ["case 1 works"], "failures": 1}),
+                                        selection=sel, time_left=1000)
+    assert ok is False and ran == [sel] and not facts.get("base_red"), "one base red never hides the candidate's 59 new reds"
+    assert "RED: 59 case(s) fail on the candidate and pass on the base" in said and "case 474 works" not in said.split("\n")[1]
+    ran.clear()
+    ok, said, facts = train.swift_judge({**r, "failing": ["FooTests/a()"], "ran_failing": ["FooTests/a()"]}, "tail", "b6", "FicheroTests",
+                                        base({"ok": False, "failing": ["BarTests/b()"]}), selection=sel, time_left=1000)
+    assert ok is False and said.startswith("RED: 1 case(s) fail on the candidate and pass on the base"), "early with suites read: 192626"
+    ran.clear()
+    ok, said, facts = train.swift_judge(r, "tail", "b2", "FicheroTests", base({"ok": True}), selection=sel, time_left=1000)
+    assert ok is False and ran == [sel] and "RED: 60 case(s)" in said and not facts.get("base_red"), "green on the base: the red stands"
+    assert (tmp_path / [f.name for f in tmp_path.glob("swift-base-b2-*.json")][0]).exists(), "a green base run is kept too"
+    ran.clear()
+    ok, said, facts = train.swift_judge(r, "tail", "b3", "FicheroTests", base({"ok": False, "not_run": True}), selection=sel, time_left=1000)
+    assert ok is False and ran == [sel] and "the run ended early, see tail: the base could not run" in said and not facts.get("base_red")
+    ran.clear()
+    for s, left in ((sel + [f"FicheroTests/T{i}Tests" for i in range(check_tool.SWIFT_SELECT_MAX + 1 - len(sel))], 1000), (None, 1000), (sel, 50)):
+        ok, _said, _facts = train.swift_judge(r, "tail", "b4", "FicheroTests", base({"ok": False, "failing": ["x"]}), selection=s, time_left=left)
+        assert ok is False and ran == [], (s and len(s), left)
+    calls = []
+
+    def rung(name, cand, only=()):
+        calls.append((name, cand))
+        rung.last = {"base_red": True} if name == "swift-tests" else {}
+        return (None, "swift-tests: red on the base too") if name == "swift-tests" else (True, "ok")
+    rung.last = {}
+    res = train.run_train([{"key": f"l/{h}", "head": h} for h in "ab"], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                          rungs_for=lambda hs: ["build", "swift-tests"], tid="t", touches_swift=lambda h: True)
+    assert res.result == "unresolved" and not res.back and res.again == ["l/a", "l/b"] and res.base_red
+    assert [c for n, c in calls if n == "swift-tests"] == ["a+b"], "no step searched alone"
+    assert "no step is sent back" in res.bisect[-1]
+    cfg = train.Cfg(max_steps=6)
+    assert train.size_after(4, res, cfg) == 4 and train.size_after(4, train.Result(id="x", result="red"), cfg) == 2
+
+
+def test_a_mixed_train_whose_swift_rung_is_not_run_lands_the_rest_after_its_rungs_rerun_and_names_the_aside(tmp_path, monkeypatch):
+    """dev-workflows.check.swift-tests-command (2026-12-04 09:39-12:19: six trains cancelled on a Swift NOT RUN, nothing landed, while
+    most of their steps changed no app path): the app steps are set aside, the rest lands after its non-Swift rungs re-ran on it."""
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    train._flaky_save({"FicheroTests/A/a()": {"failed_at": 0, "passes": 2}})
+    flaky = train._flaky_file().read_text()
+    runs = []
+
+    def go(unit_red=(), app="a", heads="abc"):
+        runs.clear()
+
+        def rung(name, cand, only=()):
+            runs.append((name, cand))
+            if name == "swift-tests":
+                return None, "swift-tests: NOT RUN: the test runner hung"
+            return not (name == "unit" and cand in unit_red), f"{name} on {cand}"
+        return train.run_train([{"key": f"l/{h}", "head": h} for h in heads], merge=lambda hs: ("+".join(hs), {}), rung=rung, tid="t",
+                               rungs_for=lambda hs: (["build", "swift-tests"] if any(h in app for h in hs) else []) + ["guards", "unit"],
+                               touches_app=lambda h: h in app)
+    r = go()
+    assert (r.result, r.landed, r.again, r.aside, r.back, r.candidate) == ("green", ["l/b", "l/c"], ["l/a"], ["l/a"], {}, "b+c")
+    assert runs == [("build", "a+b+c"), ("swift-tests", "a+b+c"), ("guards", "b+c"), ("unit", "b+c")], "no Swift rung on the rest"
+    assert any("set aside" in x and "l/a" in x for x in r.bisect)
+    assert train._flaky_file().read_text() == flaky, "no Swift case ran: no flaky case passed one more train"
+    r = go(unit_red={"b+c"})
+    assert (r.result, r.landed, r.again, r.aside, r.back) == ("unresolved", [], ["l/a", "l/b", "l/c"], ["l/a"], {}), "red on the rest: all wait"
+    r = go(app="abc")
+    assert (r.result, r.landed, r.again, r.aside) == ("cancelled", [], ["l/a", "l/b", "l/c"], []), "every step an app step: cancelled as before"
+    # the queue: the train row names the aside; the size memory and the recent results are untouched
+    from test_train_queue import Trained
+    from fichero_builder import queue
+    (tmp_path / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n')
+    monkeypatch.setattr(queue, "TRAIN_SIZE", [3])
+    monkeypatch.setattr(queue, "RECENT", ["red"])
+    monkeypatch.setattr(queue, "MEMORY_READ", [True])
+    monkeypatch.setattr(queue, "CYCLES_SEEN", set())
+    t = Trained(tmp_path, lambda: 1000.0, ["1", "2", "3"], cfg=train.Cfg(min_steps=3))
+    lanes = queue.load()
+    for i, x in enumerate(lanes):
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=100 + i)
+    queue.save(lanes)
+    t.fake.procs.train_run = lambda spec, tid: train.run_train(
+        spec, merge=lambda hs: ("+".join(hs), {}), tid=tid, touches_app=lambda h: h == "h1",
+        rung=lambda name, cand, only=(): ((None, "NOT RUN") if name == "swift-tests" else (True, "ok")),
+        rungs_for=lambda hs: (["build", "swift-tests"] if "h1" in hs else []) + ["unit"])
+    queue.train_when_due(t.fake.procs, None)
+    (row,) = [x for x in journal.read() if x["event"] == "train" and x.get("result")]
+    assert (row["result"], row["landed"], row["again"], row["aside"]) == ("green", ["l2/2", "l3/3"], ["l1/1"], ["l1/1"])
+    assert queue.TRAIN_SIZE == [3] and queue.RECENT == ["red"]
+
+
+def _commit_file(repo, path: str) -> str:
+    import subprocess as sp
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    (repo / path).write_text("x\n")
+    sp.run(["git", "-C", str(repo), "add", path], check=True)
+    sp.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", path], check=True)
+    return sp.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _empty_selection_rung(monkeypatch, tmp_path, path, **cfg_kw):
+    """`real_runners`' swift-tests rung over a candidate that adds `path`, with no suite affected; (ok, out, row, the selections run)."""
+    from fichero_builder import check_tool
+    rung, _head, _ = _real_rung(monkeypatch, tmp_path, [], build_paths=("fichero/",), **cfg_kw)
+    monkeypatch.setattr(check_tool, "swift_affected", lambda *a, **k: [])
+    ran = []
+
+    def swift_tests(tree, c, sel, left):
+        ran.append(list(sel))
+        return {"ok": True, "results": [{}], "stdout_tail": "swift-tests: 9 tests, 0 failed"}
+    monkeypatch.setattr(check_tool, "swift_tests", swift_tests)
+    cand = _commit_file(tmp_path / "r0", path)
+    ok, out = rung("swift-tests", cand)
+    return ok, out, train._row(rung, "swift-tests", ok, out, 1.0, "train", cand), ran
+
+
+def test_an_empty_swift_selection_over_a_compiled_swift_file_runs_the_smoke_set(monkeypatch, tmp_path):
+    """#6589 (trains 003125, 050436, 060446-2, 085413, 132509): a diff of generated contract Swift that no test names selected no
+    suite, and the rung was green in 6-42 s with no Swift test run. It runs [check].swift_smoke instead."""
+    smoke = ("FicheroTests/ContractCompatibilityTests", "FicheroTests/AppEngineContractTests")
+    ok, _out, row, ran = _empty_selection_rung(monkeypatch, tmp_path, "fichero/client/ContractIdentity.generated.swift", swift_smoke=smoke)
+    assert ran == [list(smoke)] and ok is True
+    assert row["selection"] == "no suite affected: the smoke set, 2 suite(s)"
+
+
+def test_an_empty_swift_selection_with_no_compiled_swift_file_skips_the_rung(monkeypatch, tmp_path):
+    ok, out, row, ran = _empty_selection_rung(monkeypatch, tmp_path, "fichero/README.md", swift_smoke=("FicheroTests/ContractCompatibilityTests",))
+    assert ran == [] and ok is True and "no Swift test suite" in out and row["selection"] == "no suite affected"
+
+
+def test_an_empty_swift_selection_over_compiled_swift_with_no_smoke_set_is_held_never_green(monkeypatch, tmp_path):
+    ok, out, _row, ran = _empty_selection_rung(monkeypatch, tmp_path, "fichero/client/ContractIdentity.generated.swift")
+    assert ran == [] and ok is None and "[check].swift_smoke" in out

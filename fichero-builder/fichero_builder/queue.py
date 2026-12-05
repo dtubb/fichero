@@ -458,6 +458,7 @@ class Procs:
     # local.speed.one-review-per-stage: (lane, the held steps of one stage in order) -> {ok, text}: ONE review of their whole range; None = per-step reviews
     stage_review: Callable[[dict, list], dict] | None = None
     step_files: Callable[[dict, dict], list] = lambda lane, step: []  # (lane, step) -> the files the step's own commits touch
+    touches_app: Callable[[dict, dict], bool] = lambda lane, step: True  # (lane, step) -> its diff has a [check].build_paths file; unread = True
 
 
 QUIET = ("queued", "blocked", "landed", "parked")  # a step state in which the lane's own worker is not moving its tree
@@ -3300,11 +3301,17 @@ def _follow_now(root) -> str:
     return got
 
 
-def _pick_train(base_tid: str) -> tuple | None:
+def _pick_train(base_tid: str, touches_app: Callable[[dict, dict], bool] = lambda lane, step: True) -> tuple | None:
     """The steps the next train takes, with their `train_id` set: (tid, spec, size, left); None when none is due."""
     waiting = _under_first([(x, s) for x, s in _waiting_for_train() if not s.get("train_id") and not s.get("train_wait_land")])  # a step another train holds is not taken twice; a held one is rebased first
     keys = {f"{x['id']}/{s['step']}" for x, s in waiting}
-    waiting = _under_first([(x, s) for x, s in waiting if not set(_after_no_cycle(waiting).get(f"{x['id']}/{s['step']}", ())) & keys])  # it merges after the step it conflicts with
+    # local.train.swift-down-holds-app-steps (2026-12-04 09:39-12:19: six trains cancelled on a Swift NOT RUN, each carrying an app step)
+    down = check_tool.swift_down() if TRAIN[0].swift_down_holds_app_only else None
+    app = {f"{x['id']}/{s['step']}" for x, s in waiting if touches_app(x, s)} if down else set()
+    held = app if down and down.get("down") else set()  # down: no app step boards, and none holds another back by train_after
+    after = _after_no_cycle(waiting)
+    waiting = _under_first([(x, s) for x, s in waiting if f"{x['id']}/{s['step']}" not in held
+                            and not (after.get(f"{x['id']}/{s['step']}", set()) - held) & keys])  # it merges after the step it conflicts with
     if not (any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], RECENT[-5:])) \
             or (base_tid and len(waiting) < TRAIN[0].min_steps):
         return None
@@ -3317,6 +3324,9 @@ def _pick_train(base_tid: str) -> tuple | None:
     # (bug-7077, nav-3, unresolved again and again) while training 1b, seg-select-1, 0.3, seg-batch-6 and 3.1 waited 3-5 h. The fewest
     # rides first, then the longest wait; a stacked step still follows its base
     waiting = _under_first(sorted(waiting, key=lambda p: (p[1].get("train_rides", 0), p[1].get("train_since", 0))))
+    if app and not held:  # Swift is back, recovering: the first app step boards first, the other app steps wait for the next trains
+        first = next((p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" in app), None)
+        waiting = ([first] if first else []) + [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" not in app]
     waiting, left = waiting[:size], len(waiting) - min(size, len(waiting))  # the rest wait for the next train
     tid = "train-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(_now())) + ("-2" if base_tid else "")
     spec = [{"key": f"{x['id']}/{s['step']}", "head": s["head"]} for x, s in waiting]
@@ -3325,7 +3335,6 @@ def _pick_train(base_tid: str) -> tuple | None:
         for i, (x, s) in enumerate(waiting):
             st = next(y for z in lanes if z["id"] == x["id"] for y in z["steps"] if y["step"] == s["step"])
             st["train_id"], st["train_pos"] = tid, i
-            st["train_rides"] = st.get("train_rides", 0) + 1
             st.pop("train_due", None)
             if base_tid:
                 st["train_base"] = base_tid  # it lands only after every step of that train
@@ -3364,7 +3373,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         RESUME.pop(tid)
         spec, size, left = resume["steps"], len(resume["steps"]), 0
         journal.append("train", state="train-resumed", id=tid, steps=[x["key"] for x in spec], detail=f"{tid} starts again on its candidate")
-    elif (pick := _pick_train(base_tid)) is None:
+    elif (pick := _pick_train(base_tid, procs.touches_app)) is None:
         return
     else:
         tid, spec, size, left = pick
@@ -3392,7 +3401,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         else:
             journal.append("train", id=tid, steps=res.steps, candidate=res.candidate, rungs=res.rungs, result=res.result, landed=res.landed,
                            back=res.back, again=res.again, bisect=res.bisect, extra_runs=res.extra_runs, seconds=round(_now() - t0, 1),
-                           size=size, left=left, **({"ci": res.ci} if res.ci else {}))
+                           size=size, left=left, **({"ci": res.ci} if res.ci else {}), **({"aside": res.aside} if res.aside else {}))
             if res.result == "timeout":  # owner 2026-11-26: a train never holds its steps past [train].max_run_min; one alert, they wait again
                 alert("-", "train", f"the merge train {tid} stopped after {TRAIN[0].max_run_min:g} min with no verdict; its {len(res.again)} step(s) "
                       f"wait for the next train ({(res.bisect or [''])[-1][:120]})", str(journal.path()), [])
@@ -3406,10 +3415,12 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 res = train.Result(id=tid, steps=res.steps, again=list(res.steps), result="cancelled")
         TRAIN_DONE[tid] = res
         train.CANCEL.pop(tid, None)
-        if res.result != "cancelled":  # local.train.speculative-cancel-is-no-result: its base's own result is already counted
+        # local.train.speculative-cancel-is-no-result: its base's own result is already counted; a train that set its app steps aside on a
+        # Swift NOT RUN says nothing about the size (dev-workflows.check.swift-tests-command)
+        if res.result != "cancelled" and not res.aside:
             RECENT.append(res.result)
             del RECENT[:-5]
-            TRAIN_SIZE[0] = train.next_size(size, res.result, TRAIN[0])
+            TRAIN_SIZE[0] = train.size_after(size, res, TRAIN[0])
             _train_memory(save_it=True)
         apply_train(res, spec)
     if base_tid:
@@ -3440,6 +3451,8 @@ def apply_train(res: train.Result, spec: list) -> None:
                 key = f"{lane['id']}/{st['step']}"
                 if key not in heads or st["state"] != "train" or st.get("train_id") != res.id or st.get("head") != heads[key]:
                     continue
+                if res.result not in ("cancelled", "timeout", "error") and key not in res.aside:  # local.train.fair-boarding: a verdict is a ride
+                    st["train_rides"] = st.get("train_rides", 0) + 1
                 ran = {d for r in res.rungs if r.get("name") == "whole-tests" and r.get("ok") for d in r.get("dirs") or ()}
                 if key in res.landed and (short := sorted(set(st.get("owed") or ()) - ran)):  # local.train.whole-tests-against-base
                     st.pop("train_id", None)
@@ -4682,6 +4695,12 @@ def real_procs(root) -> Procs:
         prev = next((x["head"] for x in reversed(lane["steps"][:i]) if x.get("head")), "") or land_tool.resolve_branch(repo, branch)
         return work.lane_diff(repo, prev, step["head"], "--name-only").split()
 
+    def touches_app(lane, step):
+        """local.train.swift-down-holds-app-steps: the step's diff over the land branch has a [check].build_paths file; unread is True."""
+        r = subprocess.run([land_tool.GIT, "-c", "safe.directory=*", "-C", str(repo), "diff", "--no-ext-diff", "--name-only",
+                            f"{land_tool.resolve_branch(repo, branch) or f'origin/{branch}'}...{step.get('head') or ''}"], capture_output=True, text=True)
+        return r.returncode != 0 or not step.get("head") or train.swift_changed(r.stdout.split(), tuple(rules.get("check", {}).get("build_paths", ())))
+
     def landed(lane, head, push):
         r = subprocess.run(landed_argv(root, lane["id"], head, push), cwd=str(pkg), capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(pkg)})
         return r.returncode, (r.stdout + r.stderr)[-2000:]
@@ -4862,7 +4881,7 @@ def real_procs(root) -> Procs:
             res = ci.with_train(cicfg, hosted, tid, lambda on_candidate: ci.land_on_checks(train.run_train(
                 spec, merge=merge, rung=rung, rungs_for=lambda heads: ci.local_rungs(cicfg, rungs_for(heads)), tid=tid, deadline=deadline,
                 touches_swift=getattr(rung, "touches_swift", None), touches=getattr(rung, "touches", None), on_candidate=on_candidate,
-                side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress), cicfg, hosted, base_sha, tell,
+                side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress, touches_app=getattr(rung, "touches_app", None)), cicfg, hosted, base_sha, tell,
                 run_local=lambda c: rung("unit", c), search=lambda r, cases: train.search(r, spec, cases, merge, rung, rung.touches)))
             if hosted is not None:
                 ci.daily(cicfg, tell)
@@ -4886,7 +4905,8 @@ def real_procs(root) -> Procs:
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",
                  workroot=str(rules.get("jail", {}).get("workroot", "")), blob=blob, root=str(root), jail_gh=bool(rules.get("jail", {}).get("gh")),
-                 inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)), stage_review=stage_review, step_files=step_files)
+                 inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)), stage_review=stage_review, step_files=step_files,
+                 touches_app=touches_app)
 
 
 PRESUBMIT_TIMEOUT_S = 1200

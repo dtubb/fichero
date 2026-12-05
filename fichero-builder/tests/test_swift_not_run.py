@@ -9,7 +9,7 @@ from dataclasses import replace
 
 import pytest
 
-from fichero_builder import check_tool, journal, train
+from fichero_builder import check_tool, console, journal, train, watchdog
 
 CFG = check_tool.Config(swift_tests=("xb", "test"), build_remote="imac:~/g", build_remotes=("imac:~/g", "m4:~/g", "local"),
                         remote="imac:~/g", remotes=("imac:~/g", "m4:~/g"), local_fallback=True)
@@ -77,6 +77,15 @@ def test_a_green_run_with_no_test_executed_is_not_run_naming_the_selection(state
     assert out["not_run"] and not out["ok"] and "FicheroTests/NoSuch" in out["stdout_tail"] and "matched no test" in out["stdout_tail"]
 
 
+@pytest.mark.parametrize("tail", ["** TEST SUCCEEDED **\n", "Executed 0 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"])
+def test_a_green_whole_run_with_no_test_executed_is_not_run(state, monkeypatch, tail):
+    """#6589: swift-tests is ok only when the log counts at least one executed test; a green run of the whole plan with 0 is NOT RUN."""
+    runs = []
+    _fake(monkeypatch, tail, True, runs)
+    out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))
+    assert out["not_run"] and not out["ok"] and check_tool.ZERO_TESTS in out["stdout_tail"]
+
+
 def test_the_count_adds_swift_testing_to_xctest_and_a_real_red_stays_red(state, monkeypatch):
     both = "Executed 0 tests, with 0 failures (0 unexpected)\n✔ Test run with 12 tests in 3 suites passed after 0.2 seconds.\n** TEST SUCCEEDED **"
     assert check_tool.swift_count(both, []) == (12, 0)
@@ -106,8 +115,8 @@ def test_the_probe_counts_a_background_session_of_the_ssh_user_as_usable(monkeyp
     assert "launchctl print gui/" in check_tool.PROBE
 
 
-def test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_sends_nobody_back(tmp_path, monkeypatch):
-    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+def _repo(tmp_path):
+    """A land branch with the test's rules, and a pinned clone of it: (repo, pinned, base sha)."""
     r = tmp_path / "r"
     r.mkdir()
 
@@ -121,6 +130,12 @@ def test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_s
     base = g("rev-parse", "HEAD")
     pinned = tmp_path / "pinned"
     subprocess.run(["git", "clone", "-q", str(r), str(pinned)], check=True)
+    return r, pinned, base
+
+
+def test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_sends_nobody_back(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
     seen = []
     monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False: cfg)
     monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
@@ -139,3 +154,76 @@ def test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_s
                           rungs_for=lambda h: ["unit", "swift-tests"], tid="t1")
     assert res.result == "cancelled" and res.again == ["a", "b"] and not res.back, "no step goes back; the train's steps wait again"
     assert not any("prefix" in b or "alone" in b for b in res.bisect), "a held rung starts no bisect"
+
+
+def _train_rung(tmp_path, monkeypatch, seen):
+    """The real train rung over a fake swift_tests that is NOT RUN on every runner, as the M4 hang and the iMac's gate were."""
+    r, pinned, base = _repo(tmp_path)
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False: cfg)
+    monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
+
+    def swift(tree, cfg, only=(), timeout_s=None):
+        seen.append(cfg.build_remote)
+        return {"ok": False, "skipped": False, "not_run": True, "results": [],
+                "stdout_tail": "NOT RUN: the runner could not run the tests (not a test failure): The test runner hung before establishing connection"}
+    monkeypatch.setattr(check_tool, "swift_tests", swift)
+    return train.real_runners(r, "integration", str(pinned), "t-1", base=base)[1], base
+
+
+def test_the_swift_down_fact_is_set_by_the_train_and_cleared_by_a_run_with_one_case(state, monkeypatch):
+    """local.train.swift-down-holds-app-steps (2026-12-04 09:39-12:19: six trains cancelled on a Swift NOT RUN, nothing landed)."""
+    real = check_tool.swift_tests
+    rung, base = _train_rung(state, monkeypatch, [])
+    assert check_tool.swift_down() is None
+    assert rung("swift-tests", base, only=["FicheroTests/A"])[0] is None
+    down = check_tool.swift_down()
+    assert down["down"] is True and down["runner"] == "m4:~/g" and "hung before establishing connection" in down["reason"] and down["train"] == "t-1"
+    assert len([x for x in journal.read() if x.get("event") == "swift-down"]) == 1
+    assert console.status([], [])["swift_down"]["runner"] == "m4:~/g", "builder status shows it"
+    watchdog.velocity_check([], [], 0, 0.0, alert=lambda s: "")
+    assert [x for x in journal.read() if x.get("event") == "velocity"][-1]["swift_down"]["reason"] == down["reason"], "so does the velocity row"
+    rung("swift-tests", base, only=["FicheroTests/A"])
+    assert len([x for x in journal.read() if x.get("event") == "swift-down"]) == 1, "one row while it stays down"
+    monkeypatch.setattr(check_tool, "swift_tests", real)
+    runs = []
+    _fake(monkeypatch, "Executed 1 test, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **", True, runs)
+    assert check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))["ok"]
+    up = check_tool.swift_down()
+    assert up["down"] is False and up["greens"] == 1, "back, recovering: one green so far"
+    assert [x["runner"] for x in journal.read() if x.get("event") == "swift-up"] == ["imac:~/g"]
+    check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))
+    assert check_tool.swift_down() is None, "two greens: the fact is gone"
+
+
+def test_a_red_run_with_cases_clears_the_down_fact_but_counts_no_green(state, monkeypatch):
+    check_tool.swift_down_set("m4:~/g", "hung", "t-1")
+    runs = []
+    _fake(monkeypatch, "Test Case '-[FicheroTests.ATests testB]' failed (0.1 seconds).\nExecuted 4 tests, with 1 failure (0 unexpected)\n** TEST FAILED **",
+          False, runs)
+    check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))
+    d = check_tool.swift_down()
+    assert d["down"] is False and d["greens"] == 0, "a run with cases is back, but only a green counts toward the two"
+
+
+
+def test_the_retry_skips_a_runner_whose_last_swift_result_today_was_a_runner_fault(state, monkeypatch):
+    """2026-12-04 10:23: the one retry went to the iMac every time, whose owner-account gate could not build."""
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None):
+        return {"ok": False, "skipped": False, "remote_env_red": True, "results": [{"name": "test", "ok": False, "stderr_tail": "gate: no owner account"}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    two = replace(CFG, build_remote="m4:~/g", build_remotes=("m4:~/g", "imac:~/g"))
+    monkeypatch.setattr(check_tool, "by_idleness", lambda hosts, cfg: hosts)
+    assert check_tool.other_runner(two, check_tool.swift_faulted_today()) == "imac:~/g"
+    out = check_tool.swift_tests(state, replace(two, build_remote="imac:~/g", build_remotes=("imac:~/g",)))
+    assert out["not_run"] and "could not build" in out["stdout_tail"]
+    (row,) = [x for x in journal.read() if x.get("state") == "not-run" and x.get("rung") == "swift-tests"]
+    assert row["runner"] == "imac:~/g" and row["runner_fault"] is True
+    assert check_tool.swift_faulted_today() == {"imac:~/g"}
+    assert check_tool.other_runner(two, check_tool.swift_faulted_today()) == "", "no runner left to retry on"
+    journal.append("check", state="not-run", rung="swift-tests", runner="imac:~/g", reason="no -only-testing selector could be read")
+    assert check_tool.swift_faulted_today() == set(), "the last row of the day counts, and a selection's NOT RUN is no runner fault"
+    journal.append("check", state="not-run", rung="swift-tests", runner="m4:~/g", runner_fault=True, reason="hung")
+    seen = []
+    rung, base = _train_rung(state, monkeypatch, seen)
+    assert rung("swift-tests", base, only=["FicheroTests/A"])[0] is None
+    assert seen == ["imac:~/g"], "m4 faulted today: no retry on it"

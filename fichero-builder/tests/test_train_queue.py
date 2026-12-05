@@ -7,7 +7,7 @@ import types
 
 import pytest
 
-from fichero_builder import journal, queue, train
+from fichero_builder import check_tool, journal, queue, train
 from test_queue_verb import Fake
 
 
@@ -689,3 +689,87 @@ def test_a_resumed_train_counts_the_whole_tests_dirs_that_ran_before_the_restart
     queue.train_when_due(t.fake.procs, None)
     assert all(x["steps"][0]["state"] == "done" for x in queue.load())
     assert not [r for r in journal.read() if r.get("state") == "owed-not-run"]
+
+
+def _app_world(world, names, app, cfg):
+    """Steps `names` wait in state `train`; the ones in `app` change a [check].build_paths file. Swift rungs run only for a train with one."""
+    t = Trained(*world, names, cfg=cfg)
+    lanes = queue.load()
+    for i, x in enumerate(lanes):
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=100 + i)
+    queue.save(lanes)
+    t.fake.procs.touches_app = lambda lane, step: step["step"] in app
+
+    def run_train(spec, tid):
+        t.trains.append([x["key"] for x in spec])
+        return train.run_train(spec, merge=t.merge, rung=t.rung, tid=tid,
+                               rungs_for=lambda hs: (["build", "swift-tests"] if any(h[1:] in app for h in hs) else []) + ["unit"])
+    t.fake.procs.train_run = run_train
+    return t
+
+
+def test_while_swift_is_down_a_train_takes_only_the_steps_with_no_app_path_and_the_app_steps_keep_their_place(world):
+    """local.train.swift-down-holds-app-steps (2026-12-04 09:39-12:19: six trains in a row carried an app step and were cancelled on a
+    Swift NOT RUN; the two trains with no app step landed in 5-6 min)."""
+    t = _app_world(world, ["1", "2", "3", "4", "5"], {"1", "2"}, train.Cfg(min_steps=3))
+    check_tool.swift_down_set("m4:~/g", "the test runner hung before establishing connection", "train-0")
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l3/3", "l4/4", "l5/5"]] and [n for n, _c in t.rungs] == ["unit"], "one train of the three, no build or Swift rung"
+    s1, s2 = (x["steps"][0] for x in queue.load()[:2])
+    assert (s1["state"], s1["train_since"], s2["state"], s2["train_since"]) == ("train", 100, "train", 101), "the app steps keep their place"
+    assert "train_id" not in s1 and "train_id" not in s2
+    queue.train_when_due(t.fake.procs, None)
+    assert len(t.trains) == 1, "two app steps alone: no train while Swift is down"
+    check_tool.swift_down_ran(True, "imac:~/g")  # back, recovering: one app step per train, first
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains[-1] == ["l1/1"], "the app step that waited longest boards first, alone among the app steps"
+    queue.TRAIN[0] = train.Cfg(min_steps=1, swift_down_holds_app_only=False)
+    check_tool.swift_down_set("m4:~/g", "hung", "train-9")
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains[-1] == ["l2/2"], "[train].swift_down_holds_app_only = false: the pick is as before"
+
+
+def test_a_step_waiting_behind_an_app_step_boards_while_swift_is_down(world):
+    """2026-12-04: train_after put reconstruct 1.1 behind kg-confidence 3.1, an app step that could not land."""
+    t = _app_world(world, ["1", "2"], {"1"}, train.Cfg(min_steps=1))
+    lanes = queue.load()
+    lanes[1]["steps"][0]["train_after"] = ["l1/1"]
+    queue.save(lanes)
+    check_tool.swift_down_set("m4:~/g", "hung", "train-0")
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l2/2"]]
+    t.fake.procs.touches_app = lambda lane, step: True  # a diff that cannot be read is an app step
+    lanes = queue.load()
+    lanes[1]["steps"][0].update(state="train", train_since=200)
+    lanes[1]["steps"][0].pop("train_id", None)
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, None)
+    assert len(t.trains) == 1
+
+
+def test_a_cancelled_train_leaves_train_rides_unchanged(world):
+    """local.train.fair-boarding, 2026-12-04: scale-1, builder-batch/1 and base-red-7211 showed 7 to 8 rides after six cancelled trains
+    while three fix steps never boarded. A ride counts only when the train reaches a verdict on the step."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=1))
+    lanes = queue.load()
+    for i, x in enumerate(lanes):
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=100 + i)
+    queue.save(lanes)
+    outcome = {}
+
+    def run_train(spec, tid):
+        keys = [x["key"] for x in spec]
+        return train.Result(id=tid, steps=keys, again=keys, **outcome)
+    t.fake.procs.train_run = run_train
+
+    def rides():
+        return [x["steps"][0].get("train_rides", 0) for x in queue.load()]
+    for result in ("cancelled", "timeout", "error"):
+        outcome.update(result=result)
+        queue.train_when_due(t.fake.procs, None)
+        assert rides() == [0, 0, 0], result
+    outcome.update(result="unresolved", aside=["l1/1"])
+    queue.TRAIN_SIZE[0] = 3  # the timeout and the error halved it
+    queue.train_when_due(t.fake.procs, None)
+    assert rides() == [0, 1, 1], "a verdict counts a ride; a step set aside adds none"

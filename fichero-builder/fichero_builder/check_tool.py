@@ -114,6 +114,7 @@ class Config:
     ui: dict = field(default_factory=dict)  # [check.ui]: enforce (report-only until three green runs)
     swift_test_target: str = ""         # the Swift unit-test target ("" = the train runs the whole suite): with it, `swift_affected` picks
     swift_test_dir: str = ""            # the suites under this dir the train's Swift diff can affect, as -only-testing:<target>/<suite>
+    swift_smoke: tuple = ()             # the suite ids the train runs when a diff compiles Swift but no suite is affected (#6589)
     swift_tests: tuple = ()             # the build tool's argv up to the action (project, scheme, destination, -testPlan fichero): `swift_tests()` appends build-for-testing, then test-without-building
     rungs: tuple = ()                   # [check].rungs: the rungs to run, in this order, by name (RUNGS and the [[check.rung]] names); () = every RUNGS rung
     rung: tuple = ()                    # [[check.rung]]: {name, argv, timeout_s}: a rung that runs argv in the scratch tree, green on exit 0
@@ -175,7 +176,7 @@ def load(root) -> Config:
         max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
         build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s),
         build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
-        always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir),
+        always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())),
         remote=(c["remote"][0] if c["remote"] else "") if isinstance(c.get("remote"), list) else c.get("remote", d.remote),
         remotes=tuple(c["remote"]) if isinstance(c.get("remote"), list) else d.remotes, remote_python=c.get("remote_python", d.remote_python),
         pytest_workers=int(c.get("pytest_workers", d.pytest_workers)), pytest_runner_spare=int(c.get("pytest_runner_spare", d.pytest_runner_spare)),
@@ -2846,12 +2847,22 @@ def contract_types(repo, base: str, head: str, changed: list[str]) -> set | None
     return names
 
 
-def other_runner(cfg: Config) -> str:
-    """Another build runner than [check].build_remote, for one retry (a `[check].remote` entry); the same one when there is no other."""
+def other_runner(cfg: Config, skip: frozenset | set = frozenset()) -> str:
+    """Another build runner than [check].build_remote, for one retry (a `[check].remote` entry); the same one when there is no other.
+    `skip` (swift_faulted_today): runners left out; "" when every other runner is skipped (local.train.swift-down-holds-app-steps)."""
     hosts = _build_hosts(cfg)
     if len(hosts) > 1:  # [check].build_remotes: the first runner of the list that is not build_remote (a routed one may be second)
-        return next(h for h in hosts if h != cfg.build_remote)
-    return next((r for r in _runners(cfg) if r != cfg.build_remote), cfg.build_remote)
+        return next((h for h in hosts if h != cfg.build_remote and h not in skip), "")
+    return next((r for r in _runners(cfg) if r != cfg.build_remote and r not in skip), "" if skip else cfg.build_remote)
+
+
+def swift_faulted_today() -> set:
+    """The runners whose last swift-tests check row today is NOT RUN for a runner fault (`runner_fault`, set by swift_tests)."""
+    today, last = time.strftime("%Y-%m-%d"), {}
+    for r in journal.read():
+        if r.get("event") == "check" and r.get("rung") == "swift-tests" and r.get("runner") and r.get("ts", "").startswith(today):
+            last[r["runner"]] = r.get("state") == "not-run" and bool(r.get("runner_fault"))
+    return {h for h, fault in last.items() if fault}
 
 
 def swift_whole_why(changed: list[str], cfg: Config, contract: bool = False) -> str:
@@ -2942,12 +2953,55 @@ def swift_count(log: str, names: list) -> tuple[int, int]:
     return count, max(int(xc[-1][1]) if xc else 0, len(names))
 
 
+SWIFT_UP_GREENS = 2  # local.train.swift-down-holds-app-steps: green Swift runs after a down spell before the app steps board as usual
+
+
+def swift_down() -> dict | None:
+    """local.train.swift-down-holds-app-steps: `swift-down.json` in the state dir, {down, since, runner, reason, train, greens}: down
+    while a train's Swift rung was NOT RUN after its retry, then recovering (down False) until SWIFT_UP_GREENS green runs; None after."""
+    f = journal.STATE / "swift-down.json"
+    return json.loads(f.read_text()) if f.is_file() else None
+
+
+def _swift_down_write(d: dict) -> None:
+    f = journal.STATE / "swift-down.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(d))
+    tmp.replace(f)
+
+
+def swift_down_set(runner: str, reason: str, by: str) -> None:
+    """Swift is down: the train `by`'s swift-tests rung ended NOT RUN on `runner` after its retry. One `swift-down` row per spell."""
+    if (d := swift_down()) and d.get("down"):
+        return
+    reason = reason.removeprefix("NOT RUN: ").strip()[:300]
+    _swift_down_write({"down": True, "since": time.strftime("%Y-%m-%dT%H:%M:%S"), "runner": runner, "reason": reason, "train": by, "greens": 0})
+    journal.append("swift-down", runner=runner, reason=reason, train=by)
+
+
+def swift_down_ran(ok: bool, runner: str) -> None:
+    """A Swift run on `runner` executed at least one case: a down fact turns to recovering (one `swift-up` row), and each green counts
+    toward SWIFT_UP_GREENS, when the fact is removed."""
+    if (d := swift_down()) is None:
+        return
+    if d.get("down"):
+        journal.append("swift-up", runner=runner, ok=ok, was=d.get("runner"), since=d.get("since"))
+    greens = (0 if d.get("down") else int(d.get("greens", 0))) + (1 if ok else 0)
+    if greens >= SWIFT_UP_GREENS:
+        (journal.STATE / "swift-down.json").unlink(missing_ok=True)
+        return
+    _swift_down_write({**d, "down": False, "greens": greens})
+
+
 def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None) -> dict:
     """The Swift unit tests (not a per-step rung; the merge train runs it once per train): `[check].swift_tests` with build-for-testing,
     then test-without-building, on `[check].build_remote` in the runner's one kept DerivedData. A test target that does not compile
     is RED with the compiler errors; failing tests are RED naming them. No runner, or one that cannot run it, is a not-run row (never green)."""
-    def not_run(why: str, detail: str = "") -> dict:
-        journal.append("check", state="not-run", rung="swift-tests", reason=why, detail=detail[-300:])
+    host = ""  # the runner it ran on, once one is chosen; `fault`: the runner's fault, not the selection's (swift_faulted_today)
+
+    def not_run(why: str, detail: str = "", fault: bool = False) -> dict:
+        journal.append("check", state="not-run", rung="swift-tests", reason=why, detail=detail[-300:], runner=host, **({"runner_fault": True} if fault else {}))
         return {"ok": False, "skipped": False, "not_run": True, "stdout_tail": f"NOT RUN: {why}\n{detail[-300:]}".strip(), "stderr_tail": "", "results": []}
 
     if not cfg.swift_tests:
@@ -2977,9 +3031,9 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         _rung_alert("swift-tests", why)
         return {**not_run("every build runner is unreachable", ", ".join(hosts)), "runner_down": True, "held": why}
     if b.get("remote_env_red"):
-        return not_run("the runner could not build (not a compile error)", b["results"][0].get("stderr_tail") or "")
+        return not_run("the runner could not build (not a compile error)", b["results"][0].get("stderr_tail") or "", fault=True)
     if not b["ok"] and (why := runner_fault(b["results"][0])):
-        return not_run(why, b["results"][0].get("stderr_tail") or "")
+        return not_run(why, b["results"][0].get("stderr_tail") or "", fault=True)
     if not b["ok"]:
         row = b["results"][0]
         return {"ok": False, "skipped": False, "stdout_tail": "RED: the test target does not compile\n" + (row.get("errors") or row.get("stdout_tail") or "")[-3000:],
@@ -2987,7 +3041,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     left = None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0))
     t = on(host, (*base, *(f"-only-testing:{x}" for x in only), "test-without-building"), left)
     if t is None:
-        return not_run("the build runner became unreachable")
+        return not_run("the build runner became unreachable", fault=True)
     said = "\n".join((x.get("stderr_tail") or "") + (x.get("stdout_tail") or "") for x in t.get("results") or [])
     if NOT_IN_PLAN.search(said):  # no runner can run what the builder asked for: one alert, never a retry on another runner
         what = next((ln for ln in said.splitlines() if NOT_IN_PLAN.search(ln)), "")[-300:]
@@ -2995,11 +3049,11 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         return {"ok": False, "skipped": False, "builder_error": True, "stdout_tail": f"BUILDER ERROR: an -only-testing selector the test plan lacks\n{what}",
                 "stderr_tail": "", "results": t.get("results") or []}
     if t.get("remote_env_red"):
-        return not_run("the runner could not run the tests (not a test failure)", t["results"][0].get("stderr_tail") or "")
+        return not_run("the runner could not run the tests (not a test failure)", t["results"][0].get("stderr_tail") or "", fault=True)
     row = t["results"][0]
     out = (row.get("stdout_tail") or "")
     if not t["ok"] and (why := runner_fault(row)):
-        return not_run(why, row.get("stderr_tail") or out)
+        return not_run(why, row.get("stderr_tail") or out, fault=True)
     try:  # the names from the whole log: the tail cut the top of a long `Failing tests:` list (2026-11-26 14:16: 0 names read of 40)
         full = Path(row["log"]).read_text(errors="replace") if row.get("log") and Path(row["log"]).is_file() else out
     except OSError:
@@ -3013,14 +3067,33 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         if only and count == 0 and t["ok"]:
             return not_run(f"the runner could not run the tests (not a test failure): the selection {', '.join(only)[:200]} matched no test", out[-300:])
         if m := COULD_NOT_RUN.search(full + "\n" + out):
-            return not_run(f"the runner could not run the tests (not a test failure): {count} test(s) executed: {m.group(0)}", out[-300:])
-        return not_run(ZERO_TESTS, out)  # the reason the velocity watchdog counts
+            return not_run(f"the runner could not run the tests (not a test failure): {count} test(s) executed: {m.group(0)}", out[-300:], fault=True)
+        return not_run(ZERO_TESTS, out, fault=True)  # the reason the velocity watchdog counts
+    # local.train.swift-tests-against-base (train-20261203-214318): a run cut early names cases in `Failing tests:` that never ran;
+    # only a `✘ Test ... failed` or XCTest `Test Case '...' failed` line is a case that ran and failed
+    run = re.findall(r"Test run with \d+ tests? in (\d+) suites? (?:passed|failed) after ([\d.]+) seconds?(?: with (\d+) issues?)?", full + "\n" + out)
+    ran_suites, cut_at, issues = (int(run[-1][0]), float(run[-1][1]), int(run[-1][2]) if run[-1][2] else None) if run else (None, None, None)
+    early = {}
+    if (only and ran_suites is not None and len(only) > ran_suites) or (issues is not None and failed > issues):
+        ran_failing = sorted({x.strip('"') for x in re.findall(r"✘ Test (?!run with )(.+?) failed after", full + "\n" + out)}
+                             | set(re.findall(r"Test [Cc]ase '([^']+)' failed", full + "\n" + out)))
+        ran_failed = len(ran_failing)
+        never_ran = max(0, len(names) - ran_failed)
+        if never_ran > count:
+            return not_run(f"the run ended early: {never_ran} of the named cases never ran, {count} test(s) executed", out[-300:])
+        failed = ran_failed
+        early = {"early": True, "selected": len(only) if only else "whole", "ran": ran_suites, "cut_at_s": cut_at, "never_ran": never_ran,
+                 "ran_failing": ran_failing}
     journal.append("check", state="swift-tests", rung="swift-tests", ok=t["ok"], seconds=secs, tests=count, failures=failed, runner=host,
                    suites=len(only) if only else "whole")  # the selection's size beside its time: SWIFT_SELECT_MAX is set from these
+    swift_down_ran(bool(t["ok"]), host)  # it executed cases: Swift is up
     head = f"swift-tests: {count} tests, {failed} failed, {secs} s"
+    if early:
+        head = (f"swift-tests: {count} tests, {failed} failed, {early['never_ran']} never ran, {secs} s (ended early: {early['selected']} suites "
+                f"selected, {ran_suites} ran, cut at {cut_at} s)")
     if not t["ok"]:
         return {"ok": False, "skipped": False, "stdout_tail": f"RED: {head}\nfailing: {', '.join(names) or '(no test name read)'}\n" + out[-2000:],
-                "stderr_tail": row.get("stderr_tail") or "", "results": [row], "failing": names, "failures": failed}
+                "stderr_tail": row.get("stderr_tail") or "", "results": [row], "failing": names, "failures": failed, "seconds": secs, **early}
     return {"ok": True, "skipped": False, "stdout_tail": head, "stderr_tail": "", "results": [row]}
 
 
