@@ -97,3 +97,9 @@ def test_the_per_file_report_names_each_files_outcome_from_a_real_pytest(tmp_pat
     assert json.loads(last.removeprefix(check_tool.FILE_RESULT_PREFIX)) == {
         "t/test_red.py": "failed", "t/test_green.py": "passed", "t/test_broken.py": "failed"}
     assert check_tool.tail("x\n" * 50 + last).splitlines()[-1] == last, "tail keeps the report line whole"
+
+
+def test_a_whole_tests_run_does_not_stop_at_its_first_failure_but_a_named_files_run_does(tmp_path):
+    cfg = Config(python=sys.executable)
+    assert "-x" in check_tool.pytest_argv(tmp_path, ["t.py"], cfg)[-1]
+    assert "-x" not in check_tool.pytest_argv(tmp_path, ["pkg/tests"], cfg, package="pkg")[-1]
