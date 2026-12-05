@@ -1771,20 +1771,30 @@ def _build_env_red(host: str, name: str, why: str) -> None:
 BUILT_FOR_TESTING = "built-for-testing.json"
 
 
-def _built_read() -> dict:
-    f = journal.STATE / BUILT_FOR_TESTING
+def _state_json_read(name: str, empty):
+    """A JSON state file of the state dir, `empty` when it is absent or unreadable."""
+    f = journal.STATE / name
     try:
-        return json.loads(f.read_text()) if f.is_file() else {}
+        return json.loads(f.read_text()) if f.is_file() else empty
     except ValueError:
-        return {}
+        return empty
+
+
+def _state_json_write(name: str, d) -> None:
+    """Atomically replace a JSON state file (a tmp file per process and thread, then a rename)."""
+    f = journal.STATE / name
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(d))
+    tmp.replace(f)
+
+
+def _built_read() -> dict:
+    return _state_json_read(BUILT_FOR_TESTING, {})
 
 
 def _built_write(d: dict) -> None:
-    f = journal.STATE / BUILT_FOR_TESTING
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(d))
-    tmp.replace(f)
+    _state_json_write(BUILT_FOR_TESTING, d)
 
 
 def built_for_testing(runner: str, sha: str) -> str:
@@ -3015,16 +3025,11 @@ SWIFT_UP_GREENS = 2  # local.train.swift-down-holds-app-steps: green Swift runs 
 def swift_down() -> dict | None:
     """local.train.swift-down-holds-app-steps: `swift-down.json` in the state dir, {down, since, runner, reason, train, greens}: down
     while a train's Swift rung was NOT RUN after its retry, then recovering (down False) until SWIFT_UP_GREENS green runs; None after."""
-    f = journal.STATE / "swift-down.json"
-    return json.loads(f.read_text()) if f.is_file() else None
+    return _state_json_read("swift-down.json", None)
 
 
 def _swift_down_write(d: dict) -> None:
-    f = journal.STATE / "swift-down.json"
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(d))
-    tmp.replace(f)
+    _state_json_write("swift-down.json", d)
 
 
 def swift_down_set(runner: str, reason: str, by: str) -> None:
@@ -3058,11 +3063,7 @@ HUNG = re.compile(r"hung before establishing connection[^\n]{0,80}|Test runner e
 
 def swift_canary_read() -> dict:
     """local.check.swift-canary: {runner: {fit, why, at, cases}} from `swift-canary.json` in the state dir; fit None = unknown."""
-    f = journal.STATE / SWIFT_CANARY
-    try:
-        return json.loads(f.read_text()) if f.is_file() else {}
-    except ValueError:
-        return {}
+    return _state_json_read(SWIFT_CANARY, {})
 
 
 def swift_canary_unfit() -> dict:
@@ -3083,42 +3084,35 @@ def swift_canary_due(host: str, cfg: Config, now: float | None = None) -> bool:
 
 def swift_canary(root, cfg: Config, host: str) -> dict:
     """local.check.swift-canary: one small named suite (`[check].swift_canary`) with test-without-building against `host`'s kept products,
-    hard-limited to `swift_canary_limit_s` (the remote process group is killed there). At least one case run = fit, failing cases or not;
+    hard-limited to `swift_canary_limit_s`, through `_remote_build` like every Swift run (build lock, the runner's heavy lock). At least one case run = fit, failing cases or not;
     hung, could not launch, ran no case or the limit hit = unfit, with the reason; no kept products = unknown (fit None). The result is
     evidence about the runner only: no Swift rung of any step, no green, no red. A fit run while Swift is down ends the down fact."""
-    rec = _built_read().get(host) or {}
-    xt = rec.get("xctestrun", "")
+    kept = _built_read().get(host) or {}
+    xt = kept.get("xctestrun", "")
     out = {"runner": host, "fit": None, "why": "no kept products: the first real run decides", "at": time.time(), "cases": 0}
     if xt and cfg.swift_canary and cfg.swift_test_target and cfg.swift_tests:
         dest = [a for i, a in enumerate(cfg.swift_tests) if a == "-destination" or (i and cfg.swift_tests[i - 1] == "-destination")]
-        argv = [cfg.swift_tests[0], "-xctestrun", xt, *dest, *(f"-only-testing:{cfg.swift_test_target}/{x}" for x in cfg.swift_canary), "test-without-building"]
-        lim = int(cfg.swift_canary_limit_s)
-        script = f"set -m; {shlex.join(argv)} & p=$!; (sleep {lim}; kill -9 -$p) & k=$!; wait $p; rc=$?; kill $k; exit $rc"
-        h, _, gate = host.partition(":")
-        where = _remote_arg(gate or ".")
-        t0 = time.time()
-        r = run_command("swift-canary", ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", h, f"cd {where} && bash -c {shlex.quote(script)}"],
-                        root, lim + 30, None, as_jail=False, log=journal.STATE / "build-logs" / f"canary-{time.strftime('%Y%m%d-%H%M%S')}-{h}.log")
-        said = (r.get("stdout_tail") or "") + "\n" + (r.get("stderr_tail") or "")
+        cmd = (cfg.swift_tests[0], "-xctestrun", xt, *dest, *(f"-only-testing:{cfg.swift_test_target}/{x}" for x in cfg.swift_canary), "test-without-building")
+        lim, t0 = int(cfg.swift_canary_limit_s), time.time()
+        # the same path as every Swift run: the build lock and the runner's one-heavy-job lock, so no build runs beside it
+        r = _remote_build(root, replace(cfg, build_remote=host), cmd, "test", reuse=False, timeout_s=lim)
+        row = ((r or {}).get("results") or [{}])[0]
+        said = "\n".join(row.get(k) or "" for k in ("stdout_tail", "stderr_tail", "errors"))
         count, failed = swift_count(said, [])
         out.update(cases=count, failed=failed, seconds=round(time.time() - t0, 1))
-        if count > 0:
+        if (_built_read().get(host) or {}) != kept:  # a build took its turn first and replaced the products this ran against: says nothing of the host
+            out.update(why="a build changed the runner's kept products while the canary waited: the first real run decides")
+        elif r is None:
+            out.update(fit=False, why="the runner could not be reached")
+        elif count > 0:
             out.update(fit=True, why="")
-        elif r["exit_code"] == 255:
-            out.update(fit=False, why="the runner could not be reached by ssh")
-        elif r.get("timed_out") or time.time() - t0 >= lim:
+        elif row.get("timed_out"):
             out.update(fit=False, why=f"the canary hit its {lim} s limit" + (f": {m.group(0)}" if (m := HUNG.search(said)) else ""))
         else:
             m = HUNG.search(said) or COULD_NOT_RUN.search(said)
             out.update(fit=False, why=f"the test host did not run a case: {m.group(0) if m else said.strip()[-200:] or 'no output'}")
     with _CANARY_LOCK:  # the runners' canaries finish in parallel threads: one read-modify-write at a time
-        d = swift_canary_read()
-        d[host] = out
-        f = journal.STATE / SWIFT_CANARY
-        f.parent.mkdir(parents=True, exist_ok=True)
-        tmp = f.with_suffix(f".{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(d))
-        tmp.replace(f)
+        _state_json_write(SWIFT_CANARY, {**swift_canary_read(), host: out})
     journal.append("check", state="swift-canary", rung="swift-canary", runner=host, fit=out["fit"], why=out["why"], cases=out["cases"])
     if out["fit"] is False:
         _rung_alert(f"swift-canary-{time.strftime('%Y-%m-%d')}-{host.partition(':')[0]}", f"the Swift canary says {host} is unfit: {out['why']}")
@@ -3143,13 +3137,8 @@ def swift_canaries(root, cfg: Config, force: bool = False) -> dict:
     """The canary on every Swift runner whose last one is due (all, with `force`), the runners in parallel. {runner: record}."""
     hosts = tuple(h for h in _build_hosts(cfg) if not on_this_mac(h))
     due = [h for h in hosts if force or swift_canary_due(h, cfg)]
-    out = {}
-    ts = [threading.Thread(target=lambda h=h: out.__setitem__(h, swift_canary(root, cfg, h)), name=f"canary-{h}") for h in due]
-    for t in ts:
-        t.start()
-    for t in ts:
-        t.join()
-    return out
+    with ThreadPoolExecutor(max(1, len(due))) as pool:
+        return dict(zip(due, pool.map(lambda h: swift_canary(root, cfg, h), due)))
 
 
 def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None) -> dict:

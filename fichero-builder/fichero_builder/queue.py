@@ -4970,7 +4970,7 @@ def real_procs(root) -> Procs:
                  drop_index=drop_index, premerge=premerge, deps=deps_job(root), deps_cfg=deps_cfg(root), deps_lock=deps_lock_job(root), gh_watch=gh_watch_job(root)[0], gh_watch_s=gh_watch_job(root)[1], uv_prune=(lambda: as_worker("uv cache prune")) if rules.get("jail", {}).get("user") else None, worker_cli=worker_cli_job(root, rules, mdl), rebase=lambda lane: work.do_rebase(ns(lane), branch), row=row, chain=chain,
                  stack_hold=lambda lane, step, under: work.stack_hold(ns(lane), step["step"], under),
                  build_free=lambda: check_tool.build_lock_free(check_tool.load(root)),
-                 swift_canary=lambda: check_tool.swift_canary_tick(repo, check_tool.load(check_tool.pinned_root(root))),
+                 swift_canary=lambda: (check_tool.swift_down() or {}).get("down") and check_tool.swift_canary_tick(repo, check_tool.load(check_tool.pinned_root(root))),
                  stack_resume=lambda lane, step, under: work.stack_resume(ns(lane), step["step"], under),
                  ahead_of_origin=lambda lane: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch) > 0, adopt=lambda lane: adopt_session(jail.load(root), lane), attach=attach,
                  head_of=lambda lane: lane_head(lane["worktree"]),

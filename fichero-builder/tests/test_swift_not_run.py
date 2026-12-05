@@ -233,13 +233,17 @@ CANARY_CFG = replace(CFG, swift_tests=("xb", "-destination", "d", "test"), swift
                      swift_canary_limit_s=180)
 
 
-def _canary_run(monkeypatch, tail: str, timed_out: bool = False, code: int = 0):
+def _canary_run(monkeypatch, tail: str, timed_out: bool = False, code: int = 0, during=None):
+    """A fake `_remote_build` (the one path every Swift run takes, under the build lock and the runner's heavy lock)."""
     calls = []
 
-    def run(name, argv, cwd, timeout_s, env=None, as_jail=True, log=None):
-        calls.append((name, argv[-1], timeout_s))
-        return {"ok": code == 0, "exit_code": code, "timed_out": timed_out, "stdout_tail": tail, "stderr_tail": ""}
-    monkeypatch.setattr(check_tool, "run_command", run)
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None):
+        calls.append((cfg.build_remote, name, reuse, timeout_s, " ".join(cmd)))
+        if during:
+            during()
+        return {"ok": code == 0, "skipped": False, "results": [{"name": "test", "ok": code == 0, "exit_code": code, "timed_out": timed_out,
+                                                                 "stdout_tail": tail, "stderr_tail": ""}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
     return calls
 
 
@@ -249,8 +253,8 @@ def test_a_runner_whose_test_host_never_connects_is_unfit_and_the_swift_rung_is_
     calls = _canary_run(monkeypatch, "The test runner hung before establishing connection.", timed_out=True, code=-9)
     out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
     assert out["fit"] is False and "180 s limit" in out["why"] and "hung before establishing connection" in out["why"]
-    assert calls[0][2] <= 180 + 30 and "-xctestrun /d/x.xctestrun" in calls[0][1] and "-only-testing:FicheroTests/AppSourceTests" in calls[0][1]
-    assert "kill -9 -$p" in calls[0][1], "the remote process group is killed at the limit"
+    assert calls[0][:4] == ("m4:~/g", "test", False, 180), "through _remote_build, hard-limited"
+    assert "-xctestrun /d/x.xctestrun" in calls[0][4] and "-only-testing:FicheroTests/AppSourceTests" in calls[0][4] and calls[0][4].endswith("test-without-building")
     runs = []
     _fake(monkeypatch, "", True, runs)
     hold = replace(CANARY_CFG, build_remotes=("m4:~/g",), build_remote="m4:~/g")
@@ -281,6 +285,15 @@ def test_an_unfit_runner_is_checked_again_after_15_minutes_and_a_pass_clears_dow
     _canary_run(monkeypatch, "Executed 8 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **")
     check_tool.swift_canaries(state, CANARY_CFG, force=True)
     assert check_tool.swift_canary_read()["m4:~/g"]["fit"] is True and check_tool.swift_down()["down"] is False
+
+
+def test_a_build_that_replaced_the_kept_products_meanwhile_leaves_the_runner_unknown_not_unfit(state, monkeypatch):
+    """The canary waits for the same locks as a build; a build that went first changed the products it was to run against."""
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    _canary_run(monkeypatch, "The test runner hung before establishing connection.", timed_out=True, code=-9,
+                during=lambda: check_tool._built_set("m4:~/g", {"sha": "s2", "xctestrun": "/d/y.xctestrun"}))
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is None and check_tool.swift_canary_unfit() == {}
 
 
 def test_no_kept_products_is_unknown_and_the_runner_is_used(state, monkeypatch):
