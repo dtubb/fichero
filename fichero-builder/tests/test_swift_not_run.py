@@ -327,3 +327,60 @@ def test_the_canary_starts_with_the_trains_rungs_and_the_swift_rung_waits_for_it
     threading.Timer(0.3, release.set).start()
     rung("swift-tests", base, only=["FicheroTests/A"])
     assert order == ["canary-start", "canary-done", "swift"], "the Swift rung is routed after the canary ended"
+
+
+# dev-workflows.check.swift-tests-command (velocity-review-0426-1, test-20261204-032224-imac.log): a runner the OS would not let read its
+# own build tree failed every test that reads Swift source with Code=257 / "Operation not permitted"
+def _denied(n: int, path="/srv/g/build-tree/fichero/App.swift") -> str:
+    return "".join(f'✘ Test t{i}() recorded an issue at A.swift:9:3: Caught error: Error Domain=NSCocoaErrorDomain Code=257 "could not be opened" '
+                   f'UserInfo={{NSFilePath={path}, NSUnderlyingError=Error Domain=NSPOSIXErrorDomain Code=1 "Operation not permitted"}}\n' for i in range(n))
+
+
+def _real(n: int) -> str:
+    return "".join(f"✘ Test r{i}() recorded an issue at B.swift:2:1: Expectation failed: (a → 1) == (b → 2)\n" for i in range(n))
+
+
+def test_a_run_whose_issues_are_all_permission_denied_in_the_gate_tree_is_not_run_naming_runner_and_path(state, monkeypatch):
+    runs = []
+    log = _denied(11) + "Executed 11 tests, with 11 failures (0 unexpected)\n** TEST FAILED **\n"
+    _fake(monkeypatch, log, False, runs)
+    out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))
+    assert out["not_run"] and not out["ok"] and not out.get("failing")
+    assert "the runner cannot read its build tree" in out["stdout_tail"] and "imac:~/g" in out["stdout_tail"] and "App.swift" in out["stdout_tail"]
+    row = [r for r in journal.read() if r.get("state") == "not-run"][-1]
+    assert row["runner"] == "imac:~/g" and row["runner_fault"] is True
+    assert "imac:~/g" in check_tool.swift_faulted_today(), "the train's retry skips it"
+    alerts = [r for r in journal.read() if r.get("event") == "alert"]
+    assert len(alerts) == 1
+    _fake(monkeypatch, log, False, runs)
+    check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))
+    assert len([r for r in journal.read() if r.get("event") == "alert"]) == 1, "one alert per runner per day"
+
+
+def test_two_permission_errors_among_forty_issues_stay_red(state, monkeypatch):
+    runs = []
+    log = _denied(2) + _real(38) + "Executed 40 tests, with 40 failures (0 unexpected)\n** TEST FAILED **\n"
+    _fake(monkeypatch, log, False, runs)
+    out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))
+    assert not out.get("not_run") and not out["ok"] and out["stdout_tail"].startswith("RED")
+
+
+def test_fewer_than_five_permission_issues_stay_red_and_a_path_outside_the_gate_tree_does_not_count(state, monkeypatch):
+    runs = []
+    _fake(monkeypatch, _denied(4) + "Executed 4 tests, with 4 failures (0 unexpected)\n** TEST FAILED **\n", False, runs)
+    assert not check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",))).get("not_run")
+    _fake(monkeypatch, _denied(9, "/etc/other/x.swift") + "Executed 9 tests, with 9 failures (0 unexpected)\n** TEST FAILED **\n", False, runs)
+    assert not check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",))).get("not_run")
+
+
+def test_the_probe_refuses_a_runner_whose_host_cannot_open_a_tracked_file_under_the_gate_tree(monkeypatch):
+    head = b"10\n2.5\n10.0\n50\n2\n1.0\nuser dtubb 0 1\n"
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
+    out = {"text": head + b"gui-launch 0 1 tree denied /g/build-tree/A.swift\n"}
+    row = check_tool.probe_runner("imac:~/g")
+    assert row["gui"] is False and "cannot read" in row["gui_why"] and "/g/build-tree/A.swift" in row["gui_why"]
+    out["text"] = head + b"gui-launch 0 1 tree ok\n"
+    assert check_tool.probe_runner("imac:~/g")["gui"] is True
+    out["text"] = head + b"gui-launch 0 1 tree none\n"
+    assert check_tool.probe_runner("imac:~/g")["gui"] is True, "no tracked file to read yet: the screen proof stands"
+    assert "NSString" in check_tool.GUI_LAUNCH and "TREEDIR" in check_tool.GUI_LAUNCH

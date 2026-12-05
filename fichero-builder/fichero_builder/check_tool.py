@@ -654,7 +654,8 @@ GUILAUNCH
 # the test runner is (its failure reads "Launchd job spawn failed"), asks AppKit for the screens; one line `gui-launch <rc> <answer>`.
 # Its plist and proof sit in a fresh `mktemp -d` dir (mode 700), never at a guessable shared /tmp path another account could forge.
 GUI_LAUNCH = r"""l=fichero.guiprobe.$$; t=$(mktemp -d /tmp/fichero.guiprobe.XXXXXX) || exit 0; p=$t/p; d=gui/$(id -u)
-printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>%s</string><key>ProgramArguments</key><array><string>/usr/bin/osascript</string><string>-l</string><string>JavaScript</string><string>-e</string><string>ObjC.import("AppKit"); $.NSApplication.sharedApplication; $.NSScreen.screens.count</string></array><key>RunAtLoad</key><true/><key>StandardOutPath</key><string>%s.out</string><key>StandardErrorPath</key><string>%s.err</string></dict></plist>' $l $p $p > $p.plist
+src=$(cd TREEDIR/build-tree && f=$(find . -name '*.swift' -print -quit) && [ -n "$f" ] && echo "$PWD/${f#./}")
+printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>%s</string><key>ProgramArguments</key><array><string>/usr/bin/osascript</string><string>-l</string><string>JavaScript</string><string>-e</string><string>ObjC.import("AppKit"); $.NSApplication.sharedApplication; var f="%s"; var s=f?$.NSString.stringWithContentsOfFileEncodingError(f,4,null):null; $.NSScreen.screens.count+(f?(s.isNil()?" tree denied "+f:" tree ok"):" tree none")</string></array><key>RunAtLoad</key><true/><key>StandardOutPath</key><string>%s.out</string><key>StandardErrorPath</key><string>%s.err</string></dict></plist>' $l "$src" $p $p > $p.plist
 launchctl bootstrap $d $p.plist 2>$p.err; rc=$?; i=0
 while [ $rc = 0 ] && [ ! -s $p.out ] && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done
 launchctl bootout $d/$l >/dev/null 2>&1; echo gui-launch $rc $(cat $p.out $p.err 2>/dev/null | tr '\n' ' '); rm -rf "$t"
@@ -676,6 +677,8 @@ def _gui_proof(lines: list, user: str, console: str) -> tuple:
         return False, f"the GUI host did not launch {where}: rc {rc}: {said[:200] or 'no message'}"
     if not said.split()[:1] or not said.split()[0].isdigit() or int(said.split()[0]) < 1:
         return False, f"the GUI host launched {where} but gave no answer of a screen: {said[:200] or 'no answer in 10 s'}"
+    if "tree denied" in said:  # the host answered but the OS would not let it read a tracked source under the gate tree
+        return False, f"the GUI host {where} cannot read its build tree: {said.partition('tree denied')[2].strip()[:200]}: Operation not permitted"
     return True, f"launched a GUI host {where}: {said.split()[0]} screen(s)"
 
 
@@ -689,7 +692,7 @@ def probe_runner(remote: str, last: dict | None = None) -> dict:
     host, _, base = remote.partition(":")
     now = time.time()
     cached = bool(last) and last.get("gui") is not None and now - (last.get("gui_at") or 0) < GUI_PROOF_S
-    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH), 30, probe=True)
+    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH.replace("TREEDIR", base or ".")), 30, probe=True)
     text = r.stdout.decode(errors="replace")
     vals = text.split()
     try:
@@ -3115,6 +3118,22 @@ def runner_fault(row: dict) -> str:
     return ""
 
 
+ISSUE_LINE = re.compile(r"recorded an issue|: error: ")
+NO_READ = re.compile(r"Operation not permitted|Code=257")
+NO_READ_MIN = 5  # fewer permission-denied issues than this stay red, whatever their share
+
+
+def unreadable_tree(log: str, runner: str) -> str:
+    """local.flow.swift-tests-need-an-unlocked-gui: "runner: path" of one sample when at least half of the issues a Swift run recorded
+    (and at least NO_READ_MIN) are "Operation not permitted" / Code=257 on a path under the runner's gate dir (the OS would not let the
+    test host read its own tree: test-20261204-032224-imac.log, 11 of 11); "" otherwise. Read from the whole log, not its tail."""
+    gate = runner.partition(":")[2].removeprefix("~/").strip("/")
+    issues = [ln for ln in log.splitlines() if ISSUE_LINE.search(ln)]
+    paths = [m.group(0) for ln in issues if NO_READ.search(ln) and (m := re.search(r"/[^\s\"'},]+", ln.partition("NSFilePath=")[2] or ln))]
+    hits = [p for p in paths if not gate or f"/{gate}/" in p or p.endswith(f"/{gate}")]
+    return f"{runner}: {hits[0]}" if len(hits) >= NO_READ_MIN and len(hits) * 2 >= len(issues) else ""
+
+
 NOT_IN_PLAN = re.compile(r"isn.t a member of the specified test plan or scheme")  # xcodebuild refusing a selector: the builder's error, not a runner's
 
 
@@ -3368,6 +3387,9 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         full = Path(row["log"]).read_text(errors="replace") if row.get("log") and Path(row["log"]).is_file() else out
     except OSError:
         full = out
+    if not t["ok"] and (sample := unreadable_tree(full, host)):  # the runner's fault: the train's retry, hold and one alert a day
+        _rung_alert(f"swift-tree-{time.strftime('%Y-%m-%d')}-{host.partition(':')[0]}", f"{host} cannot read its build tree: the Swift tests do not go there today")
+        return not_run("the runner cannot read its build tree", sample, fault=True)
     names = failing_cases(full)
     count, failed = swift_count(full + "\n" + out, names)
     secs = round(time.time() - t0, 1)
