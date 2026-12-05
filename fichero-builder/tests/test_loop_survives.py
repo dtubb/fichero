@@ -247,3 +247,17 @@ def test_a_retry_of_a_done_step_with_no_check_behind_it_during_a_drain_is_not_se
     aid = queue.alert("m1", s["step"], "no check behind it", "/e", ["retry"])
     assert queue.answer(aid, "retry")[0] == 0
     assert queue.load()[0]["steps"][0]["state"] == "queued", "without a drain the old path stands"
+
+
+def test_a_send_back_of_a_done_step_during_a_drain_still_goes_to_a_session(state, monkeypatch):
+    from test_loop import lane as mk_lane
+    mk_lane(state)
+    lanes = queue.load()
+    s = lanes[0]["steps"][0]
+    s.update(state="done", head="")
+    s.pop("checked_head", None)
+    queue.save(lanes)
+    aid = queue.alert("m1", s["step"], "the manager wants it changed", "/e", ["send-back"])
+    monkeypatch.setattr(queue, "DRAIN", [True])
+    assert queue.answer(aid, "send-back", text="change it")[0] == 0
+    assert queue.load()[0]["steps"][0]["state"] == "queued", "only a retry stays done during a drain"

@@ -2230,7 +2230,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
                 moved, head_ = head_, now
             again = "done" if action == "approve" or (action == "retry" and head_) else "queued"
             said = f"{a.get('what', '')}\n{s.get('why', '')}"
-            if again == "queued" and DRAIN[0] and s["state"] == "done" and not head_:  # a drain starts no check: the step stays done, not sent to a session
+            if action == "retry" and again == "queued" and DRAIN[0] and s["state"] == "done" and not head_:  # a drain starts no check: the step stays done, not sent to a session
                 again = "done"
             s.update(state=again, rounds=0, restarts=0, why="")
             if s.get("fix_rounds", 0) >= MAX_ROUNDS[0]:  # only a manager's answer to the cap's alert sends a capped step again
