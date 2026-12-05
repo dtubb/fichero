@@ -327,8 +327,8 @@ class TestDialectsAHandWrittenFileStandsInFor:
     def test_a_milestone_written_before_its_block_keeps_the_blocks_first_text(self):
         page = tei.read_pages(self._tei('<div><lb n="1"/><ab>first words <lb n="2"/>second line</ab></div>'))[0]
         lines = [s for s in page.segments if s.kind == "line"]
-        assert [l.readings[0][1] for l in lines] == ["first words", "second line"]
-        assert all(l.parent_ref for l in lines)
+        assert [ln.readings[0][1] for ln in lines] == ["first words", "second line"]
+        assert all(ln.parent_ref for ln in lines)
 
     def test_empty_milestones_are_not_lines(self):
         page = tei.read_pages(self._tei('<div><lb/><lb/><ab>one <lb/>two</ab></div>'))[0]
