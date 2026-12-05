@@ -57,6 +57,7 @@ final class SidebarWorkspaceNodeTests: XCTestCase {
         let definition = registry.definitions.first { $0.id == "workspace" }
         XCTAssertNotNil(definition)
         XCTAssertEqual(definition?.menuCategory, .aiTools)
+        XCTAssertEqual(definition?.name, "Research Folder")
         XCTAssertEqual(definition?.icon, "square.grid.2x2")
     }
 
@@ -91,7 +92,7 @@ final class SidebarWorkspaceNodeTests: XCTestCase {
             "creation targets the current window's library, falling back to global"
         )
         XCTAssertTrue(
-            source.contains("documentStore.createWorkspace(name: \"New Workspace\", parentId: parentId)"),
+            source.contains("documentStore.createWorkspace(name: \"New Research Folder\", parentId: parentId)"),
             "placement must be a parameter on the SAME createWorkspace call, not a second code path"
         )
         XCTAssertTrue(

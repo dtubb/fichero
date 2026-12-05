@@ -364,7 +364,7 @@ _BUILTIN_DOCUMENT_PROTOTYPE_SEEDS: tuple[dict[str, Any], ...] = (
     },
     {
         "key": _RESEARCH_WORKSPACE_PROTOTYPE_KEY,
-        "label": "Research Workspace",
+        "label": "Research Folder",
         "color": "#0A84FF",
         "parent_key": _FOLDER_PROTOTYPE_KEY,
         "attributes": {

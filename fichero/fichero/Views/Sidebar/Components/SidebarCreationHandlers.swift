@@ -71,7 +71,7 @@ extension SidebarView {
 
         Task {
             do {
-                let workspace = try await library.documentStore.createWorkspace(name: "New Workspace", parentId: parentId)
+                let workspace = try await library.documentStore.createWorkspace(name: "New Research Folder", parentId: parentId)
                 rebuildCaches()
                 // Select only — same as `createFolder(_:)`'s completion below;
                 // no `sidebarMode` override, so it browses like any folder.

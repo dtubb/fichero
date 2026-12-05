@@ -4,7 +4,7 @@ import SwiftUI
 //
 // The 2026-08-23 chrome: [X : chat icon : lens] [conversation crumb with the
 // jump-bar switcher] [+/pin], and the ONE bottom bar — new chat, model,
-// grounding indicator, Save as Workspace.
+// grounding indicator, Keep in Research Folder….
 
 extension ChatView {
     /// Explicitly typed (the reader's type-checker rule applied here).
@@ -94,14 +94,14 @@ extension ChatView {
             Button {
                 saveAsWorkspace()
             } label: {
-                Label("Save as Workspace", systemImage: "square.and.arrow.down")
+                Label("Keep in Research Folder…", systemImage: "square.and.arrow.down")
             }
             .buttonStyle(.borderless)
             .controlSize(.small)
             .disabled(backendConversationId == nil)
             .help(backendConversationId == nil
-                  ? "Send a message first, then save this chat as a workspace"
-                  : "Save this chat as a reusable workspace node")
+                  ? "Send a message first, then keep this chat in a research folder"
+                  : "Keep this chat in a research folder")
             .accessibilityIdentifier("chatSaveAsWorkspace")
         }
     }
