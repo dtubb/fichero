@@ -91,3 +91,19 @@ def test_the_train_runs_ui_smoke_with_swift_when_configured_and_holds_on_not_run
                           rung=lambda name, cand, only=(): (None, "NOT RUN: x") if name == "ui-smoke" else (True, "ok"),
                           rungs_for=lambda h: ["unit", "ui-smoke"], tid="t1")
     assert res.result == "cancelled" and res.again == ["a"] and not res.back
+
+
+def test_a_ui_smoke_red_searches_the_swift_steps_alone_never_by_prefix_and_none_alone_sends_none_back():
+    seen = []
+
+    def run(bad):
+        def rung(name, cand, only=()):
+            seen.append((name, cand))
+            return (not (name == "ui-smoke" and bad(cand)), "RED: ui-smoke: 3 tests, 1 failed" if name == "ui-smoke" and bad(cand) else "ok")
+        return train.run_train([{"key": f"l/{h}", "head": h} for h in "abc"], merge=lambda heads: ("+".join(heads), {}), rung=rung,
+                               rungs_for=lambda heads: ["unit", "ui-smoke"], tid="t", touches_swift=lambda h: h in {"b", "c"})
+    r = run(lambda cand: cand == "c" or cand == "a+b+c")  # c fails alone
+    assert set(r.back) == {"l/c"} and "a" not in [c for n, c in seen if n == "ui-smoke"] and not any("prefix" in b for b in r.bisect), "no prefix run"
+    seen.clear()
+    r = run(lambda cand: cand == "a+b+c")  # only together
+    assert not r.back and r.result == "unresolved" and not any("prefix" in b for b in r.bisect) and "a" not in [c for n, c in seen if n == "ui-smoke"]

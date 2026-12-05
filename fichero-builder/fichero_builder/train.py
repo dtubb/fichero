@@ -241,7 +241,7 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
         if bad:
             raise
         res.aside, res.candidate = [s["key"] for s in aside], c
-        res.bisect.append(f"swift-tests not run: {', '.join(res.aside)} set aside; the rest runs again on its own candidate")
+        res.bisect.append(f"swift-tests or ui-smoke not run: {', '.join(res.aside)} set aside; the rest runs again on its own candidate")
         if on_candidate is not None:
             on_candidate(c)
         rest_reds = reds_of([n for n in rungs_for([s["head"] for s in rest]) if n not in SWIFT_CHAIN], c, "rest")
@@ -332,8 +332,8 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             if ok:
                 flaky_add(sorted(new), tid)
                 return "flaky", {}, None, True
-        if culprit is None and (name == "swift-tests" or not touching):
-            res.bisect.append(f"no {'Swift ' if name == 'swift-tests' else ''}step alone fails the new {'cases' if name != 'guards' else 'guard reds'}: "
+        if culprit is None and (name in ("swift-tests", "ui-smoke") or not touching):
+            res.bisect.append(f"no {'Swift ' if name in ('swift-tests', 'ui-smoke') else ''}step alone fails the new {'cases' if name != 'guards' else 'guard reds'}: "
                               "they come from the steps together; none is sent back")
             return "none", {}, None, True
         if culprit is None:  # only two (or more) together break it: the newest goes back, naming the others
@@ -352,7 +352,7 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             if backs:
                 res.bisect.append(f"security: sent back {', '.join(backs)}; the rest go on")
                 return "back", backs, None, False
-        if name == "swift-tests" and touches_swift is not None:  # never a prefix bisect on Swift (train-20261126-192626)
+        if name in ("swift-tests", "ui-smoke") and touches_swift is not None:  # never a prefix bisect on Swift (the UI smoke set is a UI build and run per prefix) (train-20261126-192626)
             return find(name, tail, new, touches_swift)
         if name in ("whole-tests", "guards") and new and touches is not None:
             return find(name, tail, new, lambda h: touches(name, h, new))
