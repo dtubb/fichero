@@ -226,7 +226,7 @@ def place(machines, rows: dict, kind: str, now: float, history=(), exclude=(), l
 
 
 def _last(event: str) -> dict | None:
-    rows = [r for r in journal.read_cached(markers=(f'"event": "{event}"'.encode(),)) if r.get("event") == event]
+    rows = [r for r in journal.read_cached(markers=(f'"event": "{event}"'.encode(),)) if r.get("event") == event and (event != "capacity" or "macs" in r)]
     return rows[-1] if rows else None
 
 
@@ -255,7 +255,7 @@ def capacity(machines, rows: dict, waiting_n: int, now: float, land_load: float 
 
 def capacity_line(rows) -> str:
     """The status text's line from the latest `capacity` row: `imac 1/5+0/2 ...` (checks+builds running / declared); "" when none."""
-    last = next((r for r in reversed(rows) if r.get("event") == "capacity"), None)
+    last = next((r for r in reversed(rows) if r.get("event") == "capacity" and "macs" in r), None)  # the writers' capacity rows carry none
     if last is None:
         return ""
     macs = ", ".join(f"{n} {v['check']}/{v['check_slots']}+{v['build']}/{v['build_slots']}" for n, v in last["macs"].items())

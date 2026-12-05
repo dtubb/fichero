@@ -142,10 +142,17 @@ def test_the_m4_air_never_holds_a_build_and_three_check_slots_at_once():
     m4 = _ms()["m4air"]
     with machines.take(m4, "check"), machines.take(m4, "check"), machines.take(m4, "build"):
         assert not machines.room(m4, "check"), "two checks beside a build: no third"
-        t = threading.Thread(target=lambda: machines.take(m4, "check", poll_s=0.05).__enter__(), daemon=True)
+        release = threading.Event()
+
+        def waiter():  # ends with the test: a waiter left polling takes a slot in a later test's state dir (journal.STATE is global)
+            with machines.take(m4, "check", poll_s=0.05):
+                release.wait(5)
+        t = threading.Thread(target=waiter, daemon=True)
         t.start()
         time.sleep(0.3)
         assert (machines.running(m4, "check"), machines.running(m4, "build")) == (2, 1)
+    release.set()
+    t.join(5)
     m4b = _ms()["m4air"]
     with machines.take(m4b, "check"), machines.take(m4b, "check"), machines.take(m4b, "check"):
         assert not machines.room(m4b, "build"), "three checks running: no build beside them"
@@ -331,3 +338,9 @@ def test_runner_history_keeps_the_window_and_stops_at_the_first_old_row(monkeypa
     monkeypatch.setattr(journal, "read_cached", lambda **_k: rows)
     got = check_tool._runner_history(t, 300)
     assert [r["ts"] for r in got] == ["2026-12-05T09:58:00", "2026-12-05T09:59:30"]
+
+
+def test_the_status_line_skips_the_writers_capacity_rows_that_carry_no_macs():
+    rows = [{"event": "capacity", "waiting": 1, "macs": {"imac": {"check": 1, "check_slots": 5, "build": 0, "build_slots": 2}}},
+            {"event": "capacity", "writers": 3, "was": 4, "reason": "pile"}]
+    assert machines.capacity_line(rows) == "slots (checks+builds): imac 1/5+0/2; 1 waiting"
