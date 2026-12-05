@@ -3709,7 +3709,7 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
         if pace and reason.split(":")[0] in ("pile", "room"):
             PACE_LAST[0] = now
         journal.append("capacity", writers=new, was=WRITERS[0] or workers_n, reason=reason.split(":")[0], waiting=waiting, slots=slots,
-                       pile=pile, landing_per_h=round(pace[0], 2) if pace else None,
+                       pile=pile, landing_per_h=round(pace, 2) if pace else None,
                        per_core=round(per_core, 2), swap_mb=None if swap_mb is None else round(swap_mb), spent=round(spent, 2), cap=cap,
                        detail=f"writers {WRITERS[0] or workers_n} -> {new}: {reason}")
     WRITERS[0] = new
