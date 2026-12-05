@@ -22,7 +22,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import journal
+from fichero_builder import issue_reconcile, journal
 
 BATCH = 50
 SAMPLE = 0.1
@@ -303,10 +303,8 @@ def plan(root, gh: str = "gh") -> dict:
     """Read everything, decide, write the plan file and one `triage-bulk` plan row; changes nothing on GitHub."""
     rules = tomllib.loads((Path(root) / "harness.toml").read_text())
     repo, branch = rules["check"]["engine_repo"], rules["land"]["branch"]
-    js = "number,title,labels,milestone"
-    norm_rows = lambda rows: [{**r, "labels": [lb["name"] for lb in r.get("labels") or []], "milestone": (r.get("milestone") or {}).get("title") or ""} for r in rows]  # noqa: E731
-    issues = norm_rows(json.loads(_gh(gh, root, "issue", "list", "--state", "open", "--limit", "20000", "--json", js) or "[]"))
-    closed = norm_rows(json.loads(_gh(gh, root, "issue", "list", "--state", "closed", "--limit", "20000", "--json", js) or "[]"))
+    issues = issue_reconcile.issue_rows("open", "number,title,labels,milestone", 20000, gh=gh, cwd=root)
+    closed = issue_reconcile.issue_rows("closed", "number,title,labels,milestone", 20000, gh=gh, cwd=root)
     decided = classify(issues, closed, fixes_by_issue(repo, f"origin/{branch}"), left_open(journal.read_cached()), spec_citations(root))
     done = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") == "closed"}
     p = {"made": time.strftime("%Y-%m-%dT%H:%M:%S"), "decisions": [d for d in decided if d["issue"] not in done]}

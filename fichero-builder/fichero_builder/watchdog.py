@@ -176,7 +176,7 @@ def velocity(rows: list[dict], lanes: list[dict], train_size: int, now: float) -
     if zero:
         hit("swift-zero-tests", zero, "swift-zero-tests")
     steps = [s for x in lanes for s in x.get("steps", [])]
-    waiting = [s for s in steps if s.get("state") == "train" and not s.get("train_id")]
+    waiting = [s for s in steps if s.get("state") == "train" and not s.get("train_id") and s.get("owed_wait_until", 0) <= now]  # a step in its owed-not-run wait is not stalled
     if waiting and not any(s.get("train_id") for s in steps):  # a running train holds its steps' train_id
         last = max([_ts(r["ts"]) for r in rows if r.get("event") == "train"] + [min(s.get("train_since", 0.0) for s in waiting)])
         if now - last > 20 * 60:

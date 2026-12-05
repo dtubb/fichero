@@ -56,34 +56,110 @@ def github_milestones(root, gh: str = "gh") -> set[str] | None:
     return set(r.stdout.splitlines()) if r.returncode == 0 else None
 
 
+def breaks(d: dict, in_order: list[str], parked: list[str], on_github: set[str] | None) -> dict[str, list]:
+    """What is wrong with the roadmap, once: {"no-phase": [milestone], "not-on-github": [(phase, milestone)], "planned": [(phase, milestone)],
+    "other": [refusal text]}. `check` words them as refusals and notes, `gaps` counts them."""
+    other, seen, not_gh, planned = [], {}, [], []
+    ids = [p.get("id") for p in d["phases"]]
+    other += [f"phase id {i!r} is used twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
+    for p in d["phases"]:
+        pid = p.get("id") or "?"
+        if not p.get("id"):
+            other.append("a phase has no id")
+        if not str(p.get("exit") or "").strip():
+            other.append(f"phase {pid} has no exit")
+        for m in p.get("milestones") or ():
+            seen.setdefault(m, []).append(pid)
+            if m not in in_order and m not in parked:
+                other.append(f"phase {pid}: milestone {m!r} is not in build-order.md")
+            if on_github is not None and m not in on_github:
+                not_gh.append((pid, m))
+        rank = [in_order.index(m) for m in p.get("milestones") or () if m in in_order]
+        other += [f"phase {pid} lists {in_order[b]!r} after {in_order[a]!r}: build-order.md puts it before" for a, b in zip(rank, rank[1:]) if b < a]
+        planned += [(pid, m) for m in p.get("planned") or ()]
+    other += [f"milestone {m!r} is in {len(ps)} phases: {', '.join(ps)}" for m, ps in seen.items() if len(ps) > 1]
+    return {"no-phase": [m for m in in_order if m not in seen], "not-on-github": not_gh, "planned": planned, "other": other}
+
+
 def check(d: dict, in_order: list[str], parked: list[str], on_github: set[str] | None) -> tuple[list[str], list[str]]:
     """(refusals, notes). Refused: a phase with no id or no exit, a phase id twice, an In order milestone in no phase or in two, a
     phase's milestone not in build-order.md or not on GitHub, and a phase that lists two In order milestones the other way round
     from build-order.md (the only milestone order). Noted: each phase's `planned:` milestones, and a GitHub that did not answer."""
-    bad, notes, seen = [], [], {}
-    ids = [p.get("id") for p in d["phases"]]
-    bad += [f"phase id {i!r} is used twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
-    for p in d["phases"]:
-        pid = p.get("id") or "?"
-        if not p.get("id"):
-            bad.append("a phase has no id")
-        if not str(p.get("exit") or "").strip():
-            bad.append(f"phase {pid} has no exit")
-        for m in p.get("milestones") or ():
-            seen.setdefault(m, []).append(pid)
-            if m not in in_order and m not in parked:
-                bad.append(f"phase {pid}: milestone {m!r} is not in build-order.md")
-            if on_github is not None and m not in on_github:
-                bad.append(f"phase {pid}: milestone {m!r} is not on GitHub")
-        rank = [in_order.index(m) for m in p.get("milestones") or () if m in in_order]
-        bad += [f"phase {pid} lists {in_order[b]!r} after {in_order[a]!r}: build-order.md puts it before" for a, b in zip(rank, rank[1:]) if b < a]
-        notes += [f"phase {pid} plans {m!r}, not yet a milestone in build-order.md" + ("" if on_github is None or m in on_github else " or on GitHub")
-                  for m in p.get("planned") or ()]
-    bad += [f"milestone {m!r} is in {len(ps)} phases: {', '.join(ps)}" for m, ps in seen.items() if len(ps) > 1]
-    bad += [f"milestone {m!r} (build-order.md, In order) is in no phase" for m in in_order if m not in seen]
+    br = breaks(d, in_order, parked, on_github)
+    bad = br["other"] + [f"phase {pid}: milestone {m!r} is not on GitHub" for pid, m in br["not-on-github"]]
+    bad += [f"milestone {m!r} (build-order.md, In order) is in no phase" for m in br["no-phase"]]
+    notes = [f"phase {pid} plans {m!r}, not yet a milestone in build-order.md" + ("" if on_github is None or m in on_github else " or on GitHub")
+             for pid, m in br["planned"]]
     if on_github is None:
         notes.append("GitHub did not answer: the milestones were not checked against it")
     return bad, notes
+
+
+KINDS = ("spec-no-milestone", "milestone-no-phase", "milestone-not-on-github", "milestone-planned-only", "issue-no-milestone",
+         "issue-no-behaviour", "behaviour-no-issue", "phase-milestone-no-lane")
+_ALSO = re.compile(r"\bAlso:\s*([^—\n]+)")
+
+
+def open_issues(root, gh: str = "gh") -> list[dict] | None:
+    """Every open issue: {number, title, body, milestone (title or ''), labels}; None when gh cannot answer."""
+    from fichero_builder import issue_reconcile
+    try:
+        return issue_reconcile.issue_rows("open", "number,title,body,milestone,labels", 10000, gh=gh, cwd=root)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def placed_specs(root) -> set[str]:
+    """Spec paths (under specs/) that build-order.md's In order lines name, as `Spec:` or `Also:`."""
+    from fichero_builder import triage
+    text = (Path(root) / triage.BUILD_ORDER).read_text()
+    ordered = text.split("## In order", 1)[1].split("\n## ", 1)[0] if "## In order" in text else ""
+    out = {s for _, s in triage.build_order(root)[0] if s}
+    for m in _ALSO.finditer(ordered):
+        out |= {x.strip().strip("`") for x in m.group(1).split(",") if x.strip()}
+    return out
+
+
+def gaps(root, d: dict, in_order: list[str], parked: list[str], on_github: set[str] | None, issues: list[dict] | None,
+         lanes: list[dict] | None) -> dict[str, list[str]]:
+    """The strict check (the chain roadmap phase -> milestone -> spec -> behaviour -> issue -> lane): {kind: rows} for every kind in
+    KINDS, each row one break. It only reports; a kind it cannot judge (no GitHub, no queue) has no rows, and main names it as
+    unjudged. Open issues of an ops bucket (`Bugs - *`, `Lint - *`, ...) owe no spec behaviour."""
+    from fichero_builder import issue_reconcile, triage
+    out: dict[str, list[str]] = {k: [] for k in KINDS}
+    names = set(in_order) | set(parked)
+    placed = placed_specs(root)
+    specs = [(str(sp.relative_to(Path(root) / triage.SPECS)), sp.read_text()) for sp in triage.spec_files(root)]
+    bullets = [b for rel, text in specs for b in issue_reconcile.parse_bullets(rel, text)]
+    out["spec-no-milestone"] = [f"{p['spec']}: {p['problem']}" for p in issue_reconcile.spec_milestone_problems(
+        [(rel, t) for rel, t in specs if rel not in placed], lambda path, n: "" if triage.matches(n, names) else f"milestone {n!r} is not in build-order.md")]
+    br = breaks(d, in_order, parked, on_github)
+    out["milestone-no-phase"] = [f"{m} (build-order.md, In order)" for m in br["no-phase"]]
+    out["milestone-not-on-github"] = [f"{m} (phase {pid})" for pid, m in br["not-on-github"]]
+    out["milestone-planned-only"] = [f"{m} (phase {pid}) is planned, not yet a milestone" for pid, m in br["planned"]]
+    if issues is not None:
+        opened: dict[str, int] = {}
+        for i in issues:
+            opened[i["milestone"]] = opened.get(i["milestone"], 0) + 1
+            if not i["milestone"]:
+                out["issue-no-milestone"].append(f"#{i['number']}")
+        by_n = {i["number"]: i for i in issues}
+        out["issue-no-behaviour"] = [f"#{n} ({by_n[n]['milestone']})" for n in issue_reconcile.issues_without_spec_link(specs, bullets, by_n)
+                                     if by_n[n]["milestone"] and not triage.is_ops(by_n[n]["milestone"])]
+        out["behaviour-no-issue"] = [f"{r['spec']}: {r['id']} [{r['tag']}] names no open issue"
+                                     for r in issue_reconcile.nonok_without_open_issue(bullets, by_n)]
+        cur = current(d, opened.get)
+        if cur is not None and lanes is not None:
+            from fichero_builder import queue
+            have = {x["id"] for x in lanes} | {x.get("milestone") for x in lanes} | set(cur.get("lane_ids") or ())
+            out["phase-milestone-no-lane"] = [f"{m} (phase {cur['id']})" for m in cur.get("milestones") or ()
+                                              if m not in have and queue.slug(m) not in have]
+    return out
+
+
+def report(g: dict[str, list[str]], unjudged: list[str]) -> dict:
+    """What the console shows: a number per kind, the rows behind them, and the kinds nobody could judge."""
+    return {"counts": {k: len(v) for k, v in g.items()}, "rows": g, "unjudged": unjudged}
 
 
 def current(d: dict, open_of) -> dict | None:
@@ -120,13 +196,27 @@ def main(a) -> int:
             return 0
         d = load(a.root)
         ino, parked = build_order(a.root)
-        bad, notes = check(d, ino, parked, github_milestones(a.root, a.gh))
+        on_gh = github_milestones(a.root, a.gh)
+        bad, notes = check(d, ino, parked, on_gh)
+        from fichero_builder import queue
+        issues = open_issues(a.root, a.gh)
+        lanes = queue.load() if (journal.STATE / "queue.json").is_file() else None
+        unjudged = [n for n, v in (("github milestones", on_gh), ("open issues", issues), ("queue lanes", lanes)) if v is None]
+        rep = report(gaps(a.root, d, ino, parked, on_gh, issues, lanes), unjudged)
+        journal.append("roadmap", verb="gaps", ok=True, counts=rep["counts"], unjudged=unjudged)
     except Missing as e:
         journal.append("roadmap", verb=a.what, ok=False, detail=str(e))
         print(f"REFUSED: {e}")
         return 2
+    if a.json:
+        print(json.dumps({**rep, "refused": bad, "notes": notes}, indent=1, ensure_ascii=False))
+        return 0 if not bad else 1
     for n in notes:
         print(f"note: {n}")
+    for k, n in rep["counts"].items():
+        print(f"gap {k}: {n}")
+    for u in unjudged:
+        print(f"note: could not read {u}: the gaps that need it were not counted")
     for b in bad:
         print(f"REFUSED: {b}")
     print("roadmap: OK" if not bad else f"roadmap: {len(bad)} problem(s)")

@@ -1940,7 +1940,7 @@ def done(lane_id: str, sha: str = "") -> str:
             if not why:
                 s.pop("settling", None)
                 s.pop("retry_of", None)  # #6506: a fresh done is green-first again
-                for k in ("train_cleared", "train_id", "train_back", "train_since"):  # a new head is not the one a train judged
+                for k in ("train_cleared", "train_id", "train_back", "train_since", "owed_not_run", "owed_wait_until"):  # a new head is not the one a train judged
                     s.pop(k, None)
                 s.update(state="done", head=sha, why=f"DONE {sha} (external)", rounds=0, restarts=0, **({"land_tree": path} if path else {}))
                 save(lanes)
@@ -3445,7 +3445,8 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
     """The steps the next train takes, with their `train_id` set: (tid, spec, size, left, area); None when none is due. `area` is ""
     with `[train].by_area` off."""
     touches_app = procs.touches_app if procs else (lambda lane, step: True)
-    waiting = _under_first([(x, s) for x, s in _waiting_for_train() if not s.get("train_id") and not s.get("train_wait_land")])  # a step another train holds is not taken twice; a held one is rebased first
+    waiting = _under_first([(x, s) for x, s in _waiting_for_train()
+                            if not s.get("train_id") and not s.get("train_wait_land") and s.get("owed_wait_until", 0) <= _now()])  # a step another train holds is not taken twice; a held one is rebased first
     keys = {f"{x['id']}/{s['step']}" for x, s in waiting}
     # local.train.swift-down-holds-app-steps (2026-12-04 09:39-12:19: six trains cancelled on a Swift NOT RUN, each carrying an app step)
     down = check_tool.swift_down() if TRAIN[0].swift_down_holds_app_only else None
@@ -3648,6 +3649,7 @@ def apply_train(res: train.Result, spec: list) -> None:
     in train order), a sent-back one gets its failure as `train_back` (the next tick sends it to the lane), an unjudged one waits again.
     A step whose head moved while the train ran (a newer `builder done`) is left alone."""
     heads = {x["key"]: x["head"] for x in spec}
+    alerts: list[tuple] = []
     with journal.Lock("queue"):
         lanes = load()
         for lane in lanes:
@@ -3660,8 +3662,16 @@ def apply_train(res: train.Result, spec: list) -> None:
                 ran = {d for r in res.rungs if r.get("name") == "whole-tests" and r.get("ok") for d in r.get("dirs") or ()}
                 if key in res.landed and (short := sorted(set(st.get("owed") or ()) - ran)):  # local.train.whole-tests-against-base
                     st.pop("train_id", None)
+                    # a train that ran none of what a step owes proved nothing: the step waits [train].max_wait_min before it boards again,
+                    # and the second time raises one alert instead of looping every minute
+                    st["owed_not_run"] = st.get("owed_not_run", 0) + 1
+                    st["owed_wait_until"] = _now() + TRAIN[0].max_wait_min * 60
                     journal.append("queue", lane=lane["id"], step=st["step"], state="owed-not-run",
-                                   detail=f"{res.id} did not run the whole-tests dirs it owes ({', '.join(short)}): it waits for the next train")
+                                   detail=f"{res.id} did not run the whole-tests dirs it owes ({', '.join(short)}): it waits "
+                                          f"{TRAIN[0].max_wait_min:g} min for the next train")
+                    if st["owed_not_run"] == 2:
+                        alerts.append((lane["id"], st["step"], f"{key} came back owed-not-run twice ({res.id} ran none of {', '.join(short)}): "
+                                       f"it waits {TRAIN[0].max_wait_min:g} min between trains"))
                     continue
                 if key in res.landed:
                     st.update(state="done", why=f"cleared by {res.id}: lands next", entered_at=_now(), train_cleared=res.id)
@@ -3686,6 +3696,8 @@ def apply_train(res: train.Result, spec: list) -> None:
                 journal.append("queue", lane=lane["id"], step=st["step"], state="train-cleared" if key in res.landed else "train-sent-back",
                                detail=f"{res.id}: " + ("green; lands in train order" if key in res.landed else res.back[key]["why"][:200]))
         save(lanes)
+    for lane_id, step, why in alerts:
+        alert(lane_id, step, why, str(journal.path()), [])
 
 
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:

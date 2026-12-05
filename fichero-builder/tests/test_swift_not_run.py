@@ -448,3 +448,42 @@ def test_a_down_fact_older_than_2_hours_with_no_probe_raises_one_alert(state, mo
     _probe_tick(now + 30)
     alerts = [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "rung-swift-down"]
     assert len(alerts) == 1 and "no probe has run" in alerts[0]["what"] and calls == []
+
+def _commit_file(r, name):
+    def g(*a):
+        return subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()
+    (r / name).write_text("x\n")
+    g("add", ".")
+    g("commit", "-qm", name)
+    return g("rev-parse", "HEAD")
+
+
+def test_a_one_step_train_whose_candidate_checks_nothing_is_not_run_never_green(tmp_path, monkeypatch):
+    """2026-12-05: six one-step trains were green in 1-3 s with no case run, then owed-not-run, and boarded again 35 s later."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    cand = _commit_file(r, "a.txt")
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
+    ran = []
+    monkeypatch.setattr(check_tool, "green_runs", lambda *a, **k: ran.append(1) or {"ok": True, "runs": [{"stdout_tail": "no tests ran in 0.01s"}]})
+    monkeypatch.setattr(check_tool, "build", lambda *a, **k: ran.append("build") or {"ok": True, "skipped": True, "results": []})
+    _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ())
+    ok, said = rung("whole-tests", base)
+    assert ok is None and "NOT RUN" in said and "no dir ran" in said, "a candidate equal to its base owes and runs no dir"
+    assert ran == [], "no pytest started"
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ("pkg/tests",))
+    ok, said = rung("whole-tests", cand)
+    assert ok is None and "executed no test case" in said, "a pytest run of zero cases is NOT RUN"
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ())
+    ok, said = rung("whole-tests", cand)
+    assert ok is None and "no dir ran" in said, "a diff under no whole-tests prefix ran nothing"
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ("pkg/tests",))
+    monkeypatch.setattr(check_tool, "green_runs", lambda *a, **k: {"ok": True, "runs": [{"stdout_tail": "3 passed in 0.1s"}]})
+    assert rung("whole-tests", cand)[0] is True, "a run with cases is still green"
+    res = train.run_train([{"key": "a", "head": "h1"}], merge=lambda heads: ("c", {}), rung=lambda name, cand, only=(): (None, "NOT RUN"),
+                          rungs_for=lambda h: ["build", "whole-tests"], tid="t1")
+    assert res.result == "cancelled" and not res.landed and res.again == ["a"]

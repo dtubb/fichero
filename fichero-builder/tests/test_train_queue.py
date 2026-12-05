@@ -418,6 +418,9 @@ def test_a_step_never_lands_from_a_train_that_did_not_run_its_owed_dirs(world):
     assert any(r.get("state") == "owed-not-run" and r["step"] == "1" for r in journal.read())
     ran["dirs"] = ["pkg/tests"]
     queue.TRAIN[0] = train.Cfg(min_steps=1)
+    lanes = queue.load()
+    [st.pop("owed_wait_until", None) for x in lanes for st in x["steps"]]  # the back-off is the next test's
+    queue.save(lanes)
     for _ in range(4):
         queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
     assert states()["l1"] == "landed"
@@ -992,3 +995,39 @@ def test_an_area_passed_over_by_three_trains_boards_next(world):
     procs = types.SimpleNamespace(area_of=lambda h: {"d": "docs", "a": "app"}[h[0]])
     boarded = [queue._choose_area([_wait(1, "d1", 200), _wait(2, "a1", 100), _wait(3, "a2", 100)], "", procs)[0] for _ in range(4)]
     assert boarded == ["docs", "docs", "docs", "app"]
+
+
+def test_a_step_back_from_owed_not_run_waits_max_wait_min_and_the_second_time_raises_one_alert(world, monkeypatch):
+    """2026-12-05: a step came back owed-not-run and boarded the next train 35 s later, six times."""
+    t = Trained(*world, ["1"], cfg=train.Cfg(min_steps=1, max_wait_min=45.0))
+    t.chain = lambda lane, step, stage: {"ok": True, "head": "h" + step["step"], "why": "", "findings": "", "owed": ["pkg/tests"]}
+    t.fake.procs.chain = t.chain
+    now = [1000.0]
+    monkeypatch.setattr(queue, "_now", lambda: now[0])
+
+    def run_train(spec, tid):
+        t.trains.append([x["key"] for x in spec])
+        return train.Result(id=tid, candidate="c", steps=[x["key"] for x in spec], landed=[x["key"] for x in spec], result="green",
+                            rungs=[{"name": "whole-tests", "ok": True, "dirs": []}])
+    t.fake.procs.train_run = run_train
+    queue.TRAIN_SIZE[0] = 0
+    hs: dict = {}
+
+    def ticks(n=6):
+        for _ in range(n):
+            queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    ticks()
+    assert len(t.trains) == 1 and states()["l1"] == "train", "the first train ran none of the owed dirs"
+    now[0] += 600
+    ticks()
+    assert len(t.trains) == 1, "it waits max_wait_min (45 min) before it boards again"
+    assert not [r for r in journal.read() if r.get("event") == "alert"]
+    now[0] += 45 * 60
+    ticks()
+    assert len(t.trains) == 2, "after the wait it boards"
+    alerts = [r for r in journal.read() if r.get("event") == "alert" and "owed-not-run twice" in r.get("what", "")]
+    assert len(alerts) == 1, "the second time raises one alert"
+    now[0] += 45 * 60 + 1
+    ticks()
+    assert len(t.trains) == 3
+    assert len([r for r in journal.read() if r.get("event") == "alert" and "owed-not-run twice" in r.get("what", "")]) == 1, "only the second time"

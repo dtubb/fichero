@@ -1054,9 +1054,14 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         judged on the train's base, kept per base sha and selection: red only for cases that fail here and pass there."""
         from fichero_builder import ci
         dirs = check_tool._whole_tests(files, cfg)
+        if not dirs:  # the steps owe dirs (rungs_for judged them), the candidate's diff names none: nothing ran, so it is not green
+            return None, "whole-tests: NOT RUN: the candidate's diff is under no [check.whole_tests] prefix, so no dir ran"
         facts.last = {"dirs": list(dirs)}
         r = check_tool.green_runs(tree, [], dirs, cfg, 1800)
         out = "\n".join((x.get("stdout_tail") or "") + (x.get("stderr_tail") or "") for x in r.get("runs") or [r])[-3000:]
+        if r.get("ok") and (not r.get("runs") or INFRA_WORDS.search(out)):  # zero cases ran: NOT RUN, never green
+            facts.last = {}
+            return None, f"whole-tests: NOT RUN: the run executed no test case\n{out[-600:]}"
         if r.get("ok"):
             return True, f"whole-tests: {len(dirs)} dir(s) green on the candidate"
         if infra and (r.get("infra") or (not ci.failing(out) and INFRA_WORDS.search(out))):  # no runner answered, or it ran no case
